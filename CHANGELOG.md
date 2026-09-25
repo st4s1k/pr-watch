@@ -4,6 +4,23 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-25 · Setup page and automatic updates
+- **Added** Double-click `Install PR Watch.command`: a setup page checks your Mac (with a Fix button), lists your repos to tick, sets the options, Jira and the coding-agent extras, installs, and ends with the first check and a test notification. In a terminal, `./install.sh` asks three questions on its first run.
+- **Added** Install updates automatically (Settings, off by default): only when it is safe, once per new version, with one notification of what changed.
+- **Changed** `install.sh` adds the coding-agent session hook itself (with a backup), `--rules` prints the permission rules with real paths, `--jira` saves your token (the Jira site now lives only in config.json).
+- **Fixed** `--check` reports example values and skips repo checks when gh is not logged in; `--help` lists `--check`; no leftover temp file; `uninstall.sh --dry-run` no longer says it removed anything.
+
+## 2026-09-25 · Your turn first
+- **Changed** One list: Your turn (smallest first), Reviewing now, Author's turn, Quiet. One colour per card, one plain sentence with its age ("james replied · 48 min"), and every pill and Recent row opens its page on GitHub.
+- **Added** A running review shows its step, a progress bar and what it waits for; a lock with no update for 10 minutes turns red.
+- **Added** One health chip ("OK · 30 s ago", "GitHub down since 14:02", "Stopped"); a failing repo keeps its last cards, greyed. With terminal-notifier, a click on a notification opens the PR.
+- **Changed** Check now says what it found. Pause for 1 hour or until you resume, and it survives a restart; an open page reconnects after sleep. Switches and links work from the keyboard; Settings asks before dropping edits.
+
+## 2026-09-25 · Safer Stale-main guard
+- **Fixed** Unblock dismisses only the guard's own hold, never your review findings or a running review's lock, and first lists what it will dismiss (Cancel focused).
+- **Fixed** A wrong "Your login" is refused on Save ("gh is logged in as X, not Y"), and the watcher posts nothing while gh posts as someone else.
+- **Changed** "Rebase blocker" is now the **Stale-main guard**: it holds a PR until its checks have run on the latest main. Turning it on lists the PRs it will hold now; turning it off offers to release them. The config key stays `blocker`.
+
 ## Unreleased — review status: no leaks, no overwrites
 
 ### Fixed
@@ -44,6 +61,6 @@ update, and "What's new" for the version you run.
 
 ## 2026-09-25 · 7ac6dfa · Watcher, rebase blocker, dashboard and installer
 - **Added** A background watcher: new PRs, pushes and replies show up within a minute, with a macOS notification.
-- **Added** Rebase blocker: asks for a rebase when a PR's checks ran on an older main, and lifts the request once they run on the latest.
+- **Added** Rebase blocker (now the Stale-main guard): asks for a rebase when a PR's checks ran on an older main, and lifts the request once they run on the latest.
 - **Added** Dashboard: a card per PR, a tab per repo, a countdown to the next check, and Unblock.
 - **Added** `install.sh` and `uninstall.sh` for any macOS user.

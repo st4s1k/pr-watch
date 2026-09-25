@@ -34,7 +34,7 @@ decisions are counted per local day in <state_dir>/review-count.json.
 
 Environment: PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one); PR_WATCH_NOTIFIER_LOG writes
 notifications to that file instead of showing them; PR_WATCH_NO_SYSTEM_NOTIFIER=1 ignores a
-terminal-notifier outside PATH.
+terminal-notifier outside PATH; PR_WATCH_NOW fixes the clock of claims and the watch owner (tests).
 """
 import fcntl
 import json
@@ -791,6 +791,68 @@ def auto_review_line(config):
 
 def review_state_file(config, repo):
     return os.path.join(config["state_dir"], "review", f"{repo['name']}.json")
+
+
+# ---------- one session per review pass (watch-prs.py claim|release|heartbeat writes these) ----------
+CLAIM_TTL = timedelta(hours=2)                         # a claim older than this is taken over
+OWNER_SILENCE = timedelta(minutes=3)                   # a watch owner silent this long hands over
+
+
+def clock():
+    """Now, or the fixed time in PR_WATCH_NOW (an ISO stamp; the tests' clock)."""
+    fixed = os.environ.get("PR_WATCH_NOW")
+    return parse_stamp(fixed) if fixed else datetime.now(timezone.utc)
+
+
+def claims_dir(config):
+    return os.path.join(config["state_dir"], "claims")
+
+
+def claim_file(name, number, head):
+    return f"{name}.{number}.{head[:7].lower()}.json"
+
+
+def fresh(entry, key, limit, now=None):
+    """True while entry[key] (an ISO stamp) is younger than limit."""
+    try:
+        return (now or clock()) - parse_stamp(entry[key]) < limit
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def live_claims(config, now=None):
+    """{(repo name, pr number): claim} for every claim inside its 2 h; the newest per PR."""
+    found = {}
+    try:
+        names = sorted(os.listdir(claims_dir(config)))
+    except OSError:
+        return found
+    for name in names:
+        try:
+            with open(os.path.join(claims_dir(config), name)) as source:
+                claim = json.load(source)
+            key = (claim["repo"], int(claim["pr"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if fresh(claim, "at", CLAIM_TTL, now) and claim["at"] >= found.get(key, {}).get("at", ""):
+            found[key] = claim
+    return found
+
+
+def owner_path(config):
+    return os.path.join(config["state_dir"], "watch-owner.json")
+
+
+def watch_owner(config, now=None):
+    """The session that follows the events: {session, pid, heartbeat, live}, or None."""
+    try:
+        with open(owner_path(config)) as source:
+            owner = json.load(source)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(owner, dict) or not owner.get("session"):
+        return None
+    return dict(owner, live=fresh(owner, "heartbeat", OWNER_SILENCE, now))
 
 
 def save_config(raw, backup=False):

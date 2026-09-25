@@ -14,7 +14,8 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
 
     GET  /                 index.html (the setup wizard while there is no config.json)
     GET  /setup            setup.html, the wizard
-    GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age),
+    GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age,
+                           and the session that claimed its review pass), the session that watches the events,
                            timeline (GitHub data cached for 20 s; a repo that fails keeps its last good PRs)
     POST /api/action       {"action": "pause" [, "seconds": 3600] | "resume" | "run" | "blocker-on" |
                                       "blocker-off" [, "release": [...]] | notify-on|notify-off|auto-review-on|
@@ -659,6 +660,7 @@ def status(fresh=False):
     by_name = {repo["name"]: repo for repo in config["repos"]}
     done_today = prwatch.auto_today(config)
     events = event_lines()
+    claims = prwatch.live_claims(config)                 # who holds each running review pass
     repos = []
     for repo in data["repos"]:
         entry = by_name.get(repo["name"], {})
@@ -668,7 +670,8 @@ def status(fresh=False):
             turn = turn_of(pr)
             since = since_of(pr, turn, events.get((repo["name"], pr["number"])), marks.get(str(pr["number"])))
             prs.append(dict(pr, review=decision(config, entry, pr, done_today), turn=turn,
-                            reason=reason_of(pr, turn), since=since, repo=repo["name"]))
+                            reason=reason_of(pr, turn), since=since, repo=repo["name"],
+                            claim=claims.get((repo["name"], pr["number"]))))
         repos.append(dict(repo, prs=prs, blocker=bool(entry.get("blocker", False)),
                           autoReview=bool(entry.get("auto_review", True))))
     data["repos"] = repos
@@ -690,7 +693,8 @@ def status(fresh=False):
                  "github": dict(fetch, asOf=min((repo.get("asOf") or "" for repo in broken), default=None) or None)
                  if broken else None,
                  "limits": {"stale": STALE_SECONDS, "lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
-                 "guardName": prwatch.GUARD, "guardHint": prwatch.GUARD_HINT})
+                 "guardName": prwatch.GUARD, "guardHint": prwatch.GUARD_HINT,
+                 "watchOwner": prwatch.watch_owner(config)})
     return data
 
 

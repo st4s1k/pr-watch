@@ -16,14 +16,16 @@ The one place to pick up work on pr-watch in any session. Update it when an item
 - **UX round 1 — shipped** (`f56e4f5`, 2026-09-25): safety fixes, dashboard UX, setup page, "Stale-main guard"
   rename, automatic updates, test harness. One rule added during the round waits for the maintainer's yes: the
   guard never holds a PR on top of the reviewer's own open finding and never releases a hold from under it.
-- **Next:** queue item 1 (one session per review pass).
+- **One session per review pass — shipped** (branch `one-session`, 2026-09-25): claim file before the lock,
+  one watch owner with a heartbeat, claimer and owner on the dashboard, fake-clock tests.
+- **Next:** queue item 2 (check presets + coffee + Recent).
 
 ## Queue (fastest first, one small round each)
 
 Each round: build in a worktree → independent testers → fix → ship (rebase, push, update the live copy via the
 updater) → short report. ~5 items max, well under an hour.
 
-1. **One session per review pass.** Two sessions once reviewed the same PR 20 s apart. Fix all four causes:
+1. **One session per review pass — shipped 2026-09-25.** Two sessions once reviewed the same PR 20 s apart. Fix all four causes:
    - claim file: `watch-prs.py claim|release <repo> <pr> <head> <session>` — atomic, TTL 2 h, taken before the
      lock is posted; others skip the event; stale claims are taken over;
    - one watch owner: `session-start.sh` tells only the first live session to arm the Monitor (owner file with

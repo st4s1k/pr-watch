@@ -75,6 +75,7 @@
 .lockbox a:hover { text-decoration: underline; }
 .lockbox .what { font-weight: 650; color: var(--blue); }
 .lockbox.slow .what { color: var(--amber); } .lockbox.stuck .what { color: var(--red); }
+.owner { color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .bar { display: inline-flex; gap: 3px; }
 .bar i { width: 16px; height: 6px; border-radius: 3px; background: var(--grey-bg); }
 .bar i.done { background: var(--green); } .bar i.now { background: var(--blue); animation: pulse 1.4s ease-in-out infinite; }
@@ -170,6 +171,7 @@ a.item:hover { background: var(--grey-bg); }
         <circle class="fg" id="ringFg" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"/></svg>
       <span class="text" id="chipText">…</span><span class="next" id="chipNext"></span>
     </div>
+    <span class="owner" id="owner"></span>
     <span class="spacer"></span>
     <button class="updbtn" id="updBtn" title="A new version of this tool is available"></button>
     <button class="version" id="versionBtn" title="What's new in this version"></button>
@@ -343,6 +345,9 @@ function renderHeader() {
   const w = state.watcher;
   if (state.title) { $("title").textContent = state.title; document.title = state.title; }
   renderChip();
+  const o = state.watchOwner;                        // the one session that follows the events
+  $("owner").textContent = o && o.live ? `Watched by session ${o.session.slice(0, 8)}` : "No session watching";
+  $("owner").title = o ? `Session ${o.session}, pid ${o.pid}, last heartbeat ${hhmm(o.heartbeat)}` : "No coding-agent session follows the events";
   const paused = !!w.paused;
   $("pauseBtn").textContent = paused || !w.running ? "Resume" : "Pause";
   $("pauseBtn").className = paused || !w.running ? "primary" : "";
@@ -434,6 +439,7 @@ function lockHtml(pr) {
   return `<div class="lockbox ${level}" data-lock="${esc(lock.changedAt || "")}">${link}<span class="what">${what}</span>${lock.url ? "</a>" : "</span>"}
     <span class="bar">${segs}</span><span class="age" data-age="${esc(lock.changedAt || "")}">${esc(ago(lock.changedAt))}</span>
     ${lock.detail ? `<span class="meta">${esc(lock.detail)}</span>` : ""}
+    ${pr.claim ? `<span class="meta" title="Session ${esc(pr.claim.session)} claimed this pass at ${esc(hhmm(pr.claim.at))}">by session ${esc(pr.claim.session.slice(0, 8))}</span>` : ""}
     ${lock.waiting ? `<span class="waiting">Waiting for: ${esc(lock.waiting)}</span>` : ""}</div>`;
 }
 function cardOf(pr) {

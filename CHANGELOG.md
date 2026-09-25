@@ -4,6 +4,11 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-25 · One session per review pass
+- **Fixed** Two sessions no longer review the same PR. A session claims the PR before it posts the reviewing lock (`bin/watch-prs.py claim`); a second session is refused, with the holder's name, and skips the event. A claim expires after 2 hours and is then taken over; only its holder can release it.
+- **Changed** Only one session follows the events. The session hook tells the first live session to arm the monitor, and the others "another session is watching". The owner's monitor sends a heartbeat every minute; after 3 minutes without one, the next session to start takes over.
+- **Added** The dashboard shows who claimed a running review on its card, and which session watches in the header.
+
 ## 2026-09-25 · 130081b · Your own finding stays, uninstall asks in a terminal
 - **Fixed** Your own change request shows on its card also under a hold of the Stale-main guard. The guard never posts a hold on top of it, and Unblock, release and the automatic release never dismiss a hold that sits on it (that would lift your finding). A finding that only uses the word "reviewing" is no longer read as a review lock.
 - **Fixed** `./uninstall.sh` lists the guard's holds and asks **Release them now?** in a terminal; `--release-holds` and `--keep-holds` answer without asking.

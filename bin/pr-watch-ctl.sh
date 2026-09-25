@@ -1,32 +1,46 @@
 #!/bin/bash
 # Controls the PR watcher (the LaunchAgent named by "label" in config.json).
-#   pr-watch-ctl.sh status | pause | resume | run | events | log
-#                   blocker-on [repo] | blocker-off [repo]     no repo: the global switch; repo: its short name
+#   pr-watch-ctl.sh status | run | events | log | notify-test
+#                   pause [seconds]      no seconds: until you resume (also after a restart); seconds: a timed
+#                                        pause, the watcher starts again by itself when it ends
+#                   resume
+#                   blocker-on [repo] | blocker-off [repo]   the Stale-main guard ("Holds a PR until its checks
+#                                        have run on the latest main."): no repo = the top switch, repo = its short name
 #                   notify-on | notify-off
 #                   auto-review-on [repo] | auto-review-off [repo]   automatic review by a coding agent
+# PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
 export PATH="$(dirname "$(command -v gh 2>/dev/null || echo /opt/homebrew/bin/gh)"):/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+LAUNCHCTL=${PR_WATCH_LAUNCHCTL:-launchctl}
 cfg() { "$PY" "$HERE/prwatch.py" get "$1"; }
 LABEL=$(cfg label) || exit 1
 STATE=$(cfg state_dir)
 DOMAIN=gui/$(id -u)
 PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 
-loaded() { launchctl print "$DOMAIN/$LABEL" > /dev/null 2>&1; }
+loaded() { "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; }
 on_off() { [ -e "$STATE/$1" ] && echo off || echo on; }
+paused() { "$PY" "$HERE/prwatch.py" pause-state; }
+hhmm() { date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$1" +%s 2>/dev/null | xargs -I{} date -r {} "+%H:%M"; }
 
 status() {
-  if loaded; then echo "Watcher: running (checks every $(cfg check_interval) s)"; else echo "Watcher: paused"; fi
+  held=$(paused)
+  if [ -n "$held" ]; then
+    set -- $held
+    if [ "$4" = resume ]; then echo "Watcher: paused since $(hhmm "$2"), until you resume"
+    else echo "Watcher: paused since $(hhmm "$2"), until $(hhmm "$4")"; fi
+  elif loaded; then echo "Watcher: running (checks every $(cfg check_interval) s)"
+  else echo "Watcher: stopped (./install.sh or: $0 resume)"; fi
   if [ -s "$STATE/.pr-watchd.last" ]; then
     last=$(cat "$STATE/.pr-watchd.last")
     ago=$(( $(date -u +%s) - $(date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "$last" +%s) ))
-    echo "Last check: $(date -j -f "%Y-%m-%dT%H:%M:%SZ" "$last" "+%H:%M" 2>/dev/null) UTC, ${ago}s ago"
+    echo "Last check: $(hhmm "$last"), ${ago}s ago"
   else
     echo "Last check: never"
   fi
   "$PY" "$HERE/update.py" summary 2>/dev/null || true
-  echo "Rebase blocker: $(on_off .pr-watchd.no-block) (global)"
+  echo "Stale-main guard: $(on_off .pr-watchd.no-block) (top switch)"
   echo "Notifications: $(on_off .pr-watchd.no-notify)"
   "$PY" "$HERE/prwatch.py" auto-review
   echo
@@ -34,7 +48,7 @@ status() {
   "$PY" "$HERE/prwatch.py" repos | while read -r name host repo blocker; do
     pending=$("$PY" "$HERE/watch-prs.py" check "$name" 2>/dev/null)
     count=$(printf '%s' "$pending" | grep -c '^PR ' || true)
-    echo "  $name ($host/$repo): blocker $blocker, $count waiting for a review"
+    echo "  $name ($host/$repo): guard $blocker, $count waiting for a review"
     [ -n "$pending" ] && echo "$pending" | sed 's/^/    /'
   done
   echo
@@ -49,18 +63,46 @@ open_log() {
   if [ -d "/Applications/Visual Studio Code.app" ]; then open -a "Visual Studio Code" "$STATE/$1"; else open -t "$STATE/$1"; fi
 }
 
+pause() {
+  if [ -n "${1:-}" ] && [ "$1" -gt 0 ] 2>/dev/null; then
+    until=$("$PY" "$HERE/prwatch.py" pause-write "$1") || exit 1
+    "$LAUNCHCTL" enable "$DOMAIN/$LABEL"                       # stays loaded: it starts again by itself
+    if ! loaded && [ -f "$PLIST" ]; then "$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST" > /dev/null 2>&1; fi
+    echo "Watcher paused until $(hhmm "$until")"
+  else
+    "$PY" "$HERE/prwatch.py" pause-write 0 > /dev/null || exit 1
+    if loaded; then "$LAUNCHCTL" bootout "$DOMAIN/$LABEL" > /dev/null 2>&1; fi
+    "$LAUNCHCTL" disable "$DOMAIN/$LABEL"                      # stays off after a restart too
+    echo "Watcher paused until you resume"
+  fi
+}
+
+resume() {
+  "$PY" "$HERE/prwatch.py" pause-clear
+  "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
+  if loaded; then "$LAUNCHCTL" kickstart "$DOMAIN/$LABEL" > /dev/null 2>&1; echo "Watcher running"; return; fi
+  [ -f "$PLIST" ] || { echo "Watcher not installed: run ./install.sh"; exit 1; }
+  out=$("$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST" 2>&1) && echo "Watcher running" || { echo "Could not start the watcher: $out"; exit 1; }
+}
+
+run_now() {
+  if [ -n "$(paused)" ] || ! loaded; then echo "Resume first"; exit 1; fi
+  out=$("$LAUNCHCTL" kickstart -k "$DOMAIN/$LABEL" 2>&1) && echo "Check started" || { echo "Could not start a check: $out"; exit 1; }
+}
+
 case "$1" in
   status)      status ;;
-  pause)       launchctl bootout "$DOMAIN/$LABEL" && echo "Watcher paused" ;;
-  resume)      loaded && echo "Watcher already running" || { launchctl bootstrap "$DOMAIN" "$PLIST" && echo "Watcher running"; } ;;
-  run)         launchctl kickstart -k "$DOMAIN/$LABEL" && echo "Check started" ;;
-  blocker-on)  if [ -n "$2" ]; then "$PY" "$HERE/prwatch.py" set-blocker "$2" true; else rm -f "$STATE/.pr-watchd.no-block" && echo "Rebase blocker on"; fi ;;
-  blocker-off) if [ -n "$2" ]; then "$PY" "$HERE/prwatch.py" set-blocker "$2" false; else mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-block" && echo "Rebase blocker off"; fi ;;
+  pause)       pause "${2:-}" ;;
+  resume)      resume ;;
+  run)         run_now ;;
+  blocker-on)  if [ -n "$2" ]; then "$PY" "$HERE/prwatch.py" set-blocker "$2" true; else rm -f "$STATE/.pr-watchd.no-block" && echo "Stale-main guard on"; fi ;;
+  blocker-off) if [ -n "$2" ]; then "$PY" "$HERE/prwatch.py" set-blocker "$2" false; else mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-block" && echo "Stale-main guard off"; fi ;;
   auto-review-on)  "$PY" "$HERE/prwatch.py" set-auto-review true ${2:+"$2"} ;;
   auto-review-off) "$PY" "$HERE/prwatch.py" set-auto-review false ${2:+"$2"} ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
+  notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
   events)      open_log events.log ;;
   log)         open_log actions.log ;;
-  *)           echo "usage: $0 status|pause|resume|run|blocker-on [repo]|blocker-off [repo]|notify-on|notify-off|auto-review-on [repo]|auto-review-off [repo]|events|log"; exit 2 ;;
+  *)           echo "usage: $0 status|pause [seconds]|resume|run|blocker-on [repo]|blocker-off [repo]|notify-on|notify-off|notify-test|auto-review-on [repo]|auto-review-off [repo]|events|log"; exit 2 ;;
 esac

@@ -16,6 +16,8 @@ A PR needs a pass when, compared with the last mark:
   - the default branch moved while the reviewer's latest review on it is an approval (the checks
     behind the approval no longer ran on the latest default branch).
 Prints nothing when nothing changed. Closed and merged PRs are dropped from the state file.
+With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>" last: the open PRs that are not the
+reviewer's own (the watcher reads it for its health file).
 State: <state_dir>/review/<name>.json.
 """
 import fcntl
@@ -94,6 +96,11 @@ def my_latest_review(repo, number):
 
 def check(config, repo):
     """Lines for one repo, smallest PR first."""
+    return check_with_count(config, repo)[0]
+
+
+def check_with_count(config, repo):
+    """(lines for one repo, smallest PR first; open PRs not by the reviewer)."""
     path = prwatch.review_state_file(config, repo)
     state = load(path)
     prs = prwatch.gh(repo["host"], "pr", "list", "-R", repo["repo"], "--state", "open", "--json",
@@ -127,7 +134,8 @@ def check(config, repo):
                 reason = f"{branch} moved to {latest[:7]} after the approval"
         if reason:
             lines.append((size, f"PR {number} ({size} lines): {reason}"))
-    return [line for _, line in sorted(lines)]
+    others = sum(1 for pr in prs if pr["author"]["login"] != repo["me"])
+    return [line for _, line in sorted(lines)], others
 
 
 def mark(config, repo, number, head):
@@ -146,8 +154,11 @@ def main():
     config = prwatch.load()
     if sys.argv[1] == "check":
         if len(sys.argv) > 2:
-            for line in check(config, prwatch.find_repo(config, sys.argv[2])):
+            lines, count = check_with_count(config, prwatch.find_repo(config, sys.argv[2]))
+            for line in lines:
                 print(line)
+            if os.environ.get("PR_WATCH_COUNT") == "1":
+                print(f"# open {count}")
         else:
             for repo in config["repos"]:
                 for line in check(config, repo):

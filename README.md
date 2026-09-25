@@ -242,7 +242,7 @@ Without a terminal (a script) and without a flag it lists the holds and keeps th
 Nothing in the tests reaches GitHub or launchd, and nothing is left behind: `tests/run.sh` gives the tests their own temp folder and fails if anything is left in it. `tests/fake-gh/` holds a fake `gh` (answers from the JSON in `tests/fixtures/`, and writes every change it would make — reviews, dismissals, logins — to a log instead of sending it) and fake `launchctl`, `osascript`, `osacompile`, `terminal-notifier`, `open` and `brew`. Each test runs in a new temporary HOME (`tests/sandbox.py`).
 
 ```bash
-tests/run.sh                      # everything: decisions, server API, pages, installer, watcher, updates (~3 min)
+tests/run.sh                      # everything: decisions, server API, pages, installer, watcher, updates (about 6-7 min)
 tests/run.sh test_server          # one module; also e.g. test_install.Installer.test_dry_run_changes_nothing
 ```
 

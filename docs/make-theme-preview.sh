@@ -1,10 +1,11 @@
 #!/bin/bash
 # Builds docs/themes.png, the README's first picture: the same fixture dashboard in Light, Dark and Cosmic Purple,
-# cut into three labelled diagonal slices.
+# cut into three labelled diagonal slices that meet edge to edge (no lines on the seams).
 #   docs/make-theme-preview.sh [out.png [dir]]   default: docs/themes.png; dir also gets the three single shots
 # How: a sandbox (tests/sandbox.py: a throwaway HOME, the fake gh and the fake launchctl, so nothing reaches GitHub
 # or launchd) runs one watcher cycle and the dashboard; headless Chrome takes three shots (?theme=light|dark|cosmic);
-# an HTML page lays them over each other, cut with CSS clip-path polygons; Chrome shoots that page. No image
+# an HTML page lays them over each other (Light whole at the back, Dark and Cosmic cut with CSS clip-path polygons,
+# so each seam is one cut edge over a picture, never the page background); Chrome shoots that page. No image
 # libraries. Needs Google Chrome (CHROME=/path/to/chrome for another one). Chrome runs with its own profile folder
 # in the sandbox, a mock keychain and basic password storage, so macOS never asks for the keychain.
 set -euo pipefail
@@ -72,10 +73,8 @@ html, body { margin: 0; background: #0e0a24; }
 .stage { position: relative; width: 1240px; height: 900px; overflow: hidden;
   font: 650 15px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }
 .stage img { position: absolute; inset: 0; width: 1240px; height: 900px; }
-.light  { clip-path: polygon(0 0, 44% 0, 23% 100%, 0 100%); }
-.dark   { clip-path: polygon(44% 0, 77% 0, 56% 100%, 23% 100%); }
+.dark   { clip-path: polygon(44% 0, 100% 0, 100% 100%, 23% 100%); }
 .cosmic { clip-path: polygon(77% 0, 100% 0, 100% 100%, 56% 100%); }
-svg { position: absolute; inset: 0; }
 .label { position: absolute; bottom: 24px; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px;
   letter-spacing: -.005em; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.28); }
 .label.l { left: 150px; background: #ffffff; color: #16181d; box-shadow: 0 0 0 1px #e3e6ea, 0 6px 20px rgba(0,0,0,.14); }
@@ -85,14 +84,6 @@ svg { position: absolute; inset: 0; }
 </style>
 <div class="stage">
   <img class="light" src="light.png" alt=""><img class="dark" src="dark.png" alt=""><img class="cosmic" src="cosmic.png" alt="">
-  <svg viewBox="0 0 1240 900" aria-hidden="true">
-    <g stroke-linecap="square">
-      <line x1="545.6" y1="0" x2="285.2" y2="900" stroke="rgba(0,0,0,.28)" stroke-width="6"/>
-      <line x1="954.8" y1="0" x2="694.4" y2="900" stroke="rgba(0,0,0,.28)" stroke-width="6"/>
-      <line x1="545.6" y1="0" x2="285.2" y2="900" stroke="#ffffff" stroke-width="2.5"/>
-      <line x1="954.8" y1="0" x2="694.4" y2="900" stroke="#ffffff" stroke-width="2.5"/>
-    </g>
-  </svg>
   <span class="label l">Light</span><span class="label d">Dark</span><span class="label c">Cosmic Purple</span>
 </div>
 HTML

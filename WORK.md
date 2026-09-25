@@ -51,6 +51,12 @@ updater) → short report. ~5 items max, well under an hour.
      Light | Dark | Cosmic Purple — each slice labelled, clean diagonal seams (the classic theme-preview style). Built by a
      committed script (`docs/make-theme-preview.sh`: three headless-Chrome shots of the fixture dashboard, composed with
      an HTML page using CSS `clip-path` polygons and shot again — no image libraries), so it can be regenerated.
+2a. **Releases: the updater follows tags.** The update check looks for the newest release tag (semver `vX.Y.Z`) on the
+   upstream instead of the branch head; "Update available" appears only for a newer tag; Update fast-forwards to that
+   tag (refused as today on local changes or divergence); the dialog shows that release's CHANGELOG section (sections
+   become `## vX.Y.Z · YYYY-MM-DD`); the dashboard badge shows the version, not a commit. Releasing = tag the commit +
+   `gh release create vX.Y.Z` with the section as notes (a `bin/release.sh` helper that checks tests pass, the
+   changelog has the section, and the tree is clean). First release `v1.0.0` = main once item 2 is in.
 2b. **Company-neutral skills.** The review skill still names one company's CI job ("do not wait for `CI / Deploy`, the
    `test` job") and uses three examples from that company's code (a Spring Boot bump, a "ledger" client, a
    `common-core` filter). Make the non-waited check a config key (`approval_skip_checks`, a list of check/job names,
@@ -100,9 +106,11 @@ updater) → short report. ~5 items max, well under an hour.
 - Time-based features are tested with an injectable clock — no long sleeps.
 - Headless Chrome runs with `--use-mock-keychain --password-store=basic` and its own `--user-data-dir`
   (otherwise macOS asks for a keychain on the user's screen).
-- **Deliver incrementally: one feature per round**, shipped (push + live update) as soon as its own tests pass; a
-  queue item with several features becomes several rounds. Why: a batch holds every finished feature back until the
-  slowest one passes (the maintainer asked "why not deliver incrementally?").
+- **One feature per commit, delivered incrementally; releases are tags.** Build, test and push each feature to
+  `main` on its own (a short job, minutes not hours); a queue item with several features becomes several commits.
+  When a few features are on `main`, cut a release (tag + release notes from the CHANGELOG); installs update per
+  release, not per commit. Why: a batch holds every finished feature back until the slowest passes, and long
+  workflows block everything ("one feature per commit, deliver the commits incrementally and then make a tag/release").
 - One fixer per area when areas touch different files; one fixer when they share files.
 - No personal or company strings in tracked files, except `support.json` and `presets/default-presets.json`.
 - Commit messages plain; no tool attribution.

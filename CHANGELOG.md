@@ -4,6 +4,12 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## Unreleased — review skill: the author can overrule a comment
+
+### Changed
+- pr-review: every comment ends with "Wrong or disagree? Resolve this thread and the review won't hold the PR on it." A thread the author resolves is withdrawn: never reopened, never posted again, and it no longer holds the approval.
+- pr-review: a "done" reply is checked against the diff; a half-done fix keeps the thread open with only what is left.
+
 ## Unreleased — review skill: references for every claim
 
 ### Changed

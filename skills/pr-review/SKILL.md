@@ -166,7 +166,7 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
    A Monitor that takes the watch (first arm, or after that wait) first prints `PRs waiting for a review
    pass` — the same list as session-start.sh, so an event logged while nobody watched is not lost — then
    the new events. Treat that list like the one at session start. A re-arm while the session still owns the
-   watch prints no list.
+   watch prints no list; it resumes the logs where its last Monitor stopped, so nothing is lost.
    When the Monitor prints `another session is watching` or `another session took over the watch`, it has
    stopped: start the background wait it names.
 2. **Claim before the lock, skip when refused.** For every event you act on, before posting the lock:

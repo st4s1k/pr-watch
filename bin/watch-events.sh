@@ -6,8 +6,9 @@
 #                                     (first arm, or after the wait below) it first prints the PRs waiting for a
 #                                     pass (watch-prs.py waiting, the list session-start.sh prints): an event
 #                                     logged while nobody watched is not lost. A re-arm while it still owns the
-#                                     watch prints no list. tail's "==> file <==" headers and blank lines are
-#                                     dropped: each line wakes the session. When another session holds or takes
+#                                     watch prints no list but resumes the logs where its last Monitor stopped
+#                                     (bin/follow.py keeps the offsets per session), so nothing written while
+#                                     it was down is lost. Blank lines are dropped: each line wakes the session. When another session holds or takes
 #                                     the watch it prints one line and exits.
 #   watch-events.sh --wait <session>  a background wait (not a Monitor: no expiry, silent while it waits). Exits
 #                                     with one line once the owner has been silent 3 minutes: arm the Monitor.
@@ -32,6 +33,8 @@ if [ -n "$WAIT" ]; then
   exit 0
 fi
 
+size() { stat -f %z "$1" 2> /dev/null || echo 0; }
+EV0=$(size "$STATE/events.log"); AC0=$(size "$STATE/actions.log")   # before taking the watch: nothing is missed
 out=$("$PY" "$HERE/watch-prs.py" heartbeat "$SESSION" $$ 2>&1); rc=$?
 if [ $rc = 3 ]; then
   echo "$out: this Monitor stopped; wait in the background instead: $HERE/watch-events.sh --wait $SESSION"
@@ -39,8 +42,14 @@ if [ $rc = 3 ]; then
 elif [ $rc != 0 ]; then
   echo "could not take the watch: $out"; exit 1
 fi
-# the log first, then the list: an event logged while the list is read shows at least once
-tail -n 0 -F "$STATE/events.log" "$STATE/actions.log" 2> /dev/null > >(grep --line-buffered -v -E '^==> |^$') &
+# the log first, then the list: an event logged while the list is read shows at least once.
+# A session that just took the watch starts where the logs were before it took it (the list covers older
+# lines); a re-arm by the owner resumes where its last Monitor stopped reading, so the lines written while it
+# was down are printed, not lost.
+case $out in "took the watch"*) MODE=from ;; *) MODE=resume ;; esac
+SAFE=$(printf '%s' "$SESSION" | tr -c 'A-Za-z0-9._-' '_')
+"$PY" "$HERE/follow.py" "$STATE/sessions/$SAFE.offsets" $MODE \
+  "$STATE/events.log=$EV0" "$STATE/actions.log=$AC0" 2> /dev/null &
 TAIL=$!
 LIST=
 trap 'kill $TAIL $LIST 2> /dev/null' EXIT

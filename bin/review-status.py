@@ -17,8 +17,12 @@ Usage (run in the background, keep the task id):
 [session-dir]           ~/.claude/projects/<project>/<session-id>. Gives two things:
                         - <session-dir>.jsonl, the session's own log: each review step shows how many
                           tool calls ("steps") it took, so a solo review shows movement too;
-                        - <session-dir>/subagents/workflows: while a workflow runs, one more table per
-                          phase ("k of n done"): check, what it does, state.
+                        - <session-dir>/subagents/workflows: for the workflow runs attached to this
+                          review only, one more table per phase ("k of n done").
+<status-file>.workflows optional: one workflow run id (wf_…) per line, attached to this review. Other
+                        workflows of the session are never shown.
+The loop stops by itself when the PR closes or its lock is dismissed, so it can never write over the
+finished table.
 
 When to push:
   - within 15 s of a milestone: the status line changes, or a workflow check finishes;
@@ -159,10 +163,24 @@ def headline(current, detail, waiting=""):
     return f"### {WORKING} reviewing: step {current} of {len(REVIEW_STEPS)}, {name}\n\n{bar} {detail}{wait_line}"
 
 
+def attached_runs():
+    """Workflow runs attached to THIS review: one run id (wf_…) or run directory per line in
+    <status-file>.workflows. Nothing attached, nothing shown — a build running in the same session must
+    never leak onto someone's PR (seen on two PRs, 2026-09-25)."""
+    try:
+        with open(status + ".workflows") as runs:
+            return {os.path.basename(line.strip().rstrip("/")) for line in runs if line.strip()}
+    except OSError:
+        return set()
+
+
 def running_workflows():
-    if not wf_dir:
+    runs = attached_runs()
+    if not wf_dir or not runs:
         return
     for journal in sorted(glob.glob(os.path.join(wf_dir, "*", "journal.jsonl"))):
+        if os.path.basename(os.path.dirname(journal)) not in runs:
+            continue
         agents = {}
         with open(journal) as lines:
             for line in lines:
@@ -276,6 +294,13 @@ def heartbeat(running):
     return min(180, 60 + 10 * running + (30 if build else 0))
 
 
+def lock_dismissed():
+    """True once the marker review is dismissed: the pass is over, never write over its final table."""
+    state = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "--jq", ".state"],
+                           capture_output=True, text=True).stdout.strip()
+    return state == "DISMISSED"
+
+
 def pr_open():
     state = subprocess.run(["gh", "pr", "view", pr, "-R", repo, "--json", "state", "-q", ".state"],
                            capture_output=True, text=True).stdout.strip()
@@ -370,6 +395,9 @@ while os.path.exists(status):
             break
         if not pr_open():
             print(f"PR {pr} is not open, stopping")
+            break
+        if lock_dismissed():
+            print(f"lock {marker} is dismissed, stopping")
             break
         if not os.path.exists(status):
             break

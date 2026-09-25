@@ -4,6 +4,15 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## Unreleased — review status: no leaks, no overwrites
+
+### Fixed
+- The reviewing lock showed every workflow running in the session, so an unrelated build's steps appeared on other people's PRs. Only workflows attached to the review (`<status-file>.workflows`) are shown now.
+- The status loop could write over the finished table after the verdict. It now stops by itself once its lock is dismissed.
+
+### Changed
+- pr-review: before claiming a PR, check for another session's live lock or a finished record (two sessions can wake on the same event).
+
 ## Unreleased — review skill: the author can overrule a comment
 
 ### Changed

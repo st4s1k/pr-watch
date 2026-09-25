@@ -82,6 +82,21 @@ follow-up; say they are on `main` now. A PR can merge *while* you review it — 
 re-check before posting is for. If you already left comments on a PR that then merged, delete them
 (§6) and keep the findings in the record.
 
+**Another pass already running or done.** Two sessions can wake on the same watch event: every session
+opened in a repo with the hook arms the same Monitor. Before claiming, check both, and stop if either hits:
+
+```bash
+gh api "repos/$REPO/pulls/$PR/reviews" --jq '.[] | select(.user.login==env.ME)
+  | select(.state=="CHANGES_REQUESTED" and (.body|test("reviewing")))
+  | "live lock \(.id) at \(.commit_id[0:7])"'
+grep -n "PR $PR" "$TICKETS"/*/*/*/WORK.md "$TICKETS"/*/*/WORK.md 2>/dev/null | tail -3   # a record of this head?
+```
+
+A live `reviewing` lock of `$ME` on the current head means another session holds the pass; a record of
+the same head means it is done. Why: two sessions once claimed the same PR twenty seconds apart; the second lock sat on a PR the first had already approved and had to be dismissed by hand.
+If you find this only after claiming, stop your status loop first, then dismiss and minimize your own lock
+with `duplicate review pass withdrawn <UTC>`, and check `reviewDecision` is unchanged.
+
 ## 2. Pick one PR — the smallest, unless a stack says otherwise
 
 Review one PR at a time: take it to posted comments, its verdict and a written `WORK.md` before
@@ -457,6 +472,8 @@ short name":
 
 - Label agents `find:<lens>`, `verify:<lens>:<n>` and `critic`, and give phases plain titles (`Find`,
   `Verify`, `Critic` are shown as "Looking for problems", "Checking each finding", "Looking for gaps").
+- Attach the workflow to this review, or its tables never show: `echo <run id wf_…> >> $STATUS.workflows`.
+  Only attached runs are shown, so a build running in the same session never leaks onto a PR.
 - Write `$STATUS.agents.json` with a short name and one line per finder, in plain words:
   `{"find:ticket": ["ticket", "Compares the PR with the story's acceptance criteria"], …}`.
   Finding checks and the critic are described from their label — **never put a finding's text in the
@@ -507,6 +524,11 @@ What GitHub allows, tested on Enterprise 3.17:
   latest, so `reviewDecision` goes `APPROVED` -> `REVIEW_REQUIRED`; the old approval does not come
   back. On a PR you approved in an earlier round, re-approve at the end if nothing is outstanding.
   Seen once.
+- **Dismissing the marker also cancels a rebase request of yours** posted before it, for the same
+  reason: `reviewDecision` goes `CHANGES_REQUESTED` -> `REVIEW_REQUIRED` although the request still shows.
+  After the dismissal, if the checks still ran on an older main, dismiss the old request ("replaced by the
+  request below (same reason)") and post a fresh one, then the triage note. Seen once: the
+  stale-main block silently dropped when a recheck's lock came off.
 - The dismissal **message is required and permanent** — it lands in a `review_dismissed` timeline event
   with no edit or delete API, and a dismissed review cannot be re-dismissed. Write the timestamped line
   the first time; there is no second chance at it.

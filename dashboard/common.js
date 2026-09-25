@@ -1,6 +1,52 @@
 /* Shared by the pages: the server inlines it into the <head> of each page that has the COMMON_JS slot
    (index.html, setup.html). The page's own script comes after it, so the names here are the page's too. */
 
+// ---------- theme: set here, before the page paints ----------
+// Browser storage can be off or throw (private windows, blocked site data): every read and write is wrapped, and
+// the page works without it.
+const THEMES = [
+  {id: "auto", name: "Auto", hint: "Light or Dark, as macOS is set"},
+  {id: "light", name: "Light", hint: "Light grey and white"},
+  {id: "dark", name: "Dark", hint: "Dark grey"},
+  {id: "cosmic", name: "Cosmic Purple", hint: "Deep space violet"},
+];
+const THEME_KEY = "prwatch.theme";
+const THEME_ICON = {
+  auto: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11a5.5 5.5 0 0 0 0-11z" fill="currentColor" stroke="none"/></svg>',
+  light: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>',
+  dark: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg>',
+  cosmic: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6.5 1.8c.5 2.9 1.4 3.8 4.3 4.3-2.9.5-3.8 1.4-4.3 4.3-.5-2.9-1.4-3.8-4.3-4.3 2.9-.5 3.8-1.4 4.3-4.3z"/><path d="M12 9.6c.25 1.4.7 1.85 2.1 2.1-1.4.25-1.85.7-2.1 2.1-.25-1.4-.7-1.85-2.1-2.1 1.4-.25 1.85-.7 2.1-2.1z"/></svg>',
+};
+
+function themeKnown(id) { return THEMES.some(t => t.id === id); }
+function themeFromUrl() {                               // ?theme=cosmic shows that theme without saving it
+  try { const id = new URLSearchParams(location.search).get("theme"); return themeKnown(id) ? id : null; }
+  catch (e) { return null; }
+}
+function themeSaved() {
+  try { const id = localStorage.getItem(THEME_KEY); return themeKnown(id) ? id : "auto"; }
+  catch (e) { return "auto"; }                          // storage off: Auto
+}
+function themeChoice() { return themeFromUrl() || themeSaved(); }
+function applyTheme(id) {
+  try { document.documentElement.setAttribute("data-theme", themeKnown(id) ? id : "auto"); } catch (e) { /* no DOM */ }
+}
+function setTheme(id) {                                 // the picker's choice: shown now, kept in this browser if it can
+  if (!themeKnown(id)) return false;
+  applyTheme(id);
+  try {
+    if (themeFromUrl()) {                               // the link's ?theme= no longer wins
+      const url = new URL(location.href); url.searchParams.delete("theme");
+      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    }
+  } catch (e) { /* keep the URL */ }
+  try { localStorage.setItem(THEME_KEY, id); return true; } catch (e) { return false; }
+}
+applyTheme(themeChoice());
+try {                                                   // another tab picked a theme: follow it
+  window.addEventListener("storage", e => { if (e.key === THEME_KEY && !themeFromUrl()) applyTheme(themeSaved()); });
+} catch (e) { /* no window events */ }
+
 // ---------- pages of a list (Recent) ----------
 function pageSlice(items, page, per) {                  // {page (kept inside 1..pages), pages, items on that page}
   const pages = Math.max(1, Math.ceil(items.length / per));

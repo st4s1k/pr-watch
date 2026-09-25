@@ -37,12 +37,12 @@
 .tab { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 9px; cursor: pointer;
   font-weight: 600; color: var(--muted); border: 0; background: none; }
 .tab:hover { background: var(--grey-bg); color: var(--text); }
-.tab.on { background: var(--blue); color: #fff; }
+.tab.on { background: var(--primary-bg); color: var(--on-primary); }
 .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; font-size: 11px; font-weight: 700;
   display: inline-grid; place-items: center; }
-.badge.me { background: var(--me); color: #fff; }
-.badge.err { background: var(--red); color: #fff; }
-.tab.on .badge { box-shadow: 0 0 0 1.5px rgba(255,255,255,.8); }
+.badge.me { background: var(--me); color: var(--on-me); }
+.badge.err { background: var(--red); color: var(--on-red); }
+.tab.on .badge { box-shadow: 0 0 0 1.5px var(--on-primary); }
 .band { margin: 0 0 18px; }
 .band > h2 { display: flex; align-items: center; gap: 8px; }
 .band > h2 .n { color: var(--muted); font-weight: 600; }
@@ -114,14 +114,14 @@ a.item:hover { background: var(--grey-bg); }
 .gear { border: 0; background: var(--panel); box-shadow: var(--shadow); border-radius: 999px; padding: 7px 14px;
   display: inline-flex; align-items: center; color: var(--muted); font-weight: 600; }
 .gear:hover { color: var(--text); background: var(--panel); }
-.modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: flex-start;
+.modal { position: fixed; inset: 0; background: var(--scrim); display: none; align-items: flex-start;
   justify-content: center; padding: 40px 16px; overflow-y: auto; z-index: 20; }
 .modal.open { display: flex; }
 .sheet { background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); width: 100%; max-width: 760px; padding: 20px 22px; }
 .sheet h2 { margin: 0 0 4px; font-size: 18px; color: var(--text); text-transform: none; letter-spacing: -.01em; }
 .sheet .path { color: var(--muted); font-size: 12px; margin-bottom: 14px; word-break: break-all; }
 .field { display: grid; grid-template-columns: 180px 1fr; gap: 4px 14px; padding: 9px 0; border-top: 1px solid var(--line); }
-.field label.name { font-weight: 600; padding-top: 6px; }
+.field .name { font-weight: 600; padding-top: 6px; }
 .field .help { grid-column: 2; color: var(--muted); font-size: 12.5px; }
 .field .err, .repo-row .err { grid-column: 2; color: var(--red); font-size: 12.5px; font-weight: 600; }
 @media (max-width: 620px) { .field { grid-template-columns: 1fr; } .field .help, .field .err { grid-column: 1; } }
@@ -141,7 +141,7 @@ a.item:hover { background: var(--grey-bg); }
   color: var(--muted); font-size: 12.5px; font-weight: 550; }
 .version:hover { background: none; color: var(--text); }
 .version .auto { color: var(--green); font-weight: 650; }
-.updbtn { display: none; align-items: center; gap: 6px; background: var(--green); border-color: var(--green); color: #fff;
+.updbtn { display: none; align-items: center; gap: 6px; background: var(--green); border-color: var(--green); color: var(--on-green);
   padding: 6px 13px; border-radius: 999px; box-shadow: var(--shadow); }
 .updbtn:hover { background: var(--green); filter: brightness(1.08); }
 .updbtn.show { display: inline-flex; animation: pop .35s ease-out; }
@@ -167,20 +167,45 @@ a.item:hover { background: var(--grey-bg); }
 .presets button { border: 0; background: none; padding: 4px 7px; border-radius: 999px; font-size: 12.5px; font-weight: 650;
   color: var(--muted); font-variant-numeric: tabular-nums; }
 .presets button:hover { background: var(--grey-bg); color: var(--text); }
-.presets button.on, .presets button.on:hover { background: var(--blue-bg); color: var(--blue); }
+.presets button.on, .presets button.on:hover { background: var(--hl-bg); color: var(--hl); }
 .presets.busy { opacity: .5; pointer-events: none; }
 .coffee { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--amber-bg); color: var(--amber);
   box-shadow: var(--shadow); border-radius: 999px; padding: 7px 13px; font-weight: 600; }
 .coffee:hover { background: var(--amber-bg); filter: brightness(1.05); }
 .coffee[hidden] { display: none; }
 .coffee svg { width: 15px; height: 15px; flex: none; }
+.themepick { position: relative; }
+.themebtn { padding: 7px 10px; }
+.themebtn svg { width: 16px; height: 16px; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; width: 250px; padding: 6px; border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(0,0,0,.28); }
+.menu[hidden] { display: none; }
+.menu button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 7px 8px;
+  border-radius: 9px; text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: var(--grey-bg); }
+.menu button .tx { flex: 1; min-width: 0; } .menu button b { display: block; font-weight: 600; }
+.menu button svg { width: 14px; height: 14px; color: var(--hl); flex: none; }
+.sw { width: 26px; height: 26px; border-radius: 8px; flex: none; box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
+.sw-auto { background: linear-gradient(135deg, #f4f5f7 0 50%, #171a21 50% 100%); }
+.sw-light { background: linear-gradient(135deg, #ffffff 0 58%, #2563eb 58% 100%); }
+.sw-dark { background: linear-gradient(135deg, #171a21 0 58%, #7aa2ff 58% 100%); }
+.sw-cosmic { background: radial-gradient(circle at 28% 30%, #fff 0 1px, transparent 1.6px),
+  radial-gradient(circle at 70% 64%, #e9d5ff 0 1px, transparent 1.6px), linear-gradient(135deg, #1a1440 0 45%, #7c3aed 45% 72%, #b021c9 72% 100%); }
+.themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 620px) { .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.themeopt { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 7px; border: 1px solid var(--line);
+  border-radius: 12px; cursor: pointer; font-weight: 600; font-size: 12.5px; }
+.themeopt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.themeopt .sw { width: 100%; height: 40px; }
+.themeopt.on { border-color: var(--hl); box-shadow: 0 0 0 1px var(--hl); }
+.themeopt:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pager { display: flex; align-items: center; gap: 4px; padding: 7px 10px; border-top: 1px solid var(--line); }
 .pager[hidden] { display: none; }
 .pager .nums { display: flex; gap: 2px; margin: 0 auto; }
 .pager button { border: 0; background: none; padding: 3px 7px; min-width: 26px; border-radius: 8px; font-size: 12.5px;
   font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pager button:hover:not(:disabled) { background: var(--grey-bg); color: var(--text); }
-.pager button[aria-current="page"] { background: var(--blue-bg); color: var(--blue); }
+.pager button[aria-current="page"] { background: var(--hl-bg); color: var(--hl); }
 .pager .gap { color: var(--muted); padding: 0 2px; font-size: 12.5px; }
 </style>
 <script>/*{{COMMON_JS}}*/</script>
@@ -201,6 +226,10 @@ a.item:hover { background: var(--grey-bg); }
     <button class="updbtn" id="updBtn" title="A new version of this tool is available"></button>
     <button class="version" id="versionBtn" title="What's new in this version"></button>
     <button class="coffee" id="coffeeBtn" hidden></button>
+    <div class="themepick">
+      <button class="gear themebtn" id="themeBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu"></button>
+      <div class="menu" id="themeMenu" role="menu" aria-label="Theme" hidden></div>
+    </div>
     <button class="gear" id="gearBtn" title="Settings: everything in config.json">⚙&nbsp;Settings</button>
     </div>
   </header>
@@ -241,6 +270,9 @@ a.item:hover { background: var(--grey-bg); }
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
     <h2 id="cfgTitle" tabindex="-1">Settings</h2>
     <div class="path" id="cfgPath"></div>
+    <div class="field"><span class="name" id="themeLabel">Theme</span>
+      <div class="themes" id="themeRadios" role="radiogroup" aria-labelledby="themeLabel"></div>
+      <div class="help">Kept in this browser, not in config.json. Auto follows macOS between Light and Dark.</div></div>
     <div id="cfgForm"></div>
     <div class="actions">
       <button class="primary" id="cfgSave">Save</button>
@@ -707,7 +739,8 @@ function closeDialog() { if (!dialogBusy) finish("cancel"); }
 $("dialog").addEventListener("click", e => { if (e.target.id === "dialog") closeDialog(); });
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
-  if ($("dialog").classList.contains("open")) closeDialog();
+  if (!$("themeMenu").hidden) closeThemeMenu(true);
+  else if ($("dialog").classList.contains("open")) closeDialog();
   else if ($("settings").classList.contains("open")) tryCloseSettings();
 });
 
@@ -842,6 +875,47 @@ document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => 
 document.querySelectorAll("#presets [data-interval]").forEach(b => b.onclick = () =>
   act("interval", $("presets"), {seconds: Number(b.dataset.interval)}));   // rewrites and reloads the LaunchAgent
 $("coffeeBtn").onclick = showCoffee;
+
+// ---------- theme: the header menu and the row in Settings (common.js keeps the choice) ----------
+function themeName(id) { return (THEMES.find(t => t.id === id) || THEMES[0]).name; }
+function renderThemePickers() {
+  const current = themeChoice();
+  $("themeBtn").innerHTML = THEME_ICON[current];
+  $("themeBtn").title = `Theme: ${themeName(current)}`; $("themeBtn").setAttribute("aria-label", `Theme: ${themeName(current)}`);
+  $("themeMenu").innerHTML = THEMES.map(t => `<button role="menuitemradio" tabindex="-1" data-theme-pick="${t.id}" aria-checked="${t.id === current}">`
+    + `<span class="sw sw-${t.id}"></span><span class="tx"><b>${esc(t.name)}</b><span class="hint">${esc(t.hint)}</span></span>${t.id === current ? ICON.check : ""}</button>`).join("");
+  $("themeMenu").querySelectorAll("[data-theme-pick]").forEach(b => b.onclick = () => { pickTheme(b.dataset.themePick); closeThemeMenu(true); });
+  $("themeRadios").innerHTML = THEMES.map(t => `<label class="themeopt${t.id === current ? " on" : ""}" title="${esc(t.hint)}">`
+    + `<input type="radio" name="theme" value="${t.id}"${t.id === current ? " checked" : ""}><span class="sw sw-${t.id}"></span>${esc(t.name)}</label>`).join("");
+  $("themeRadios").querySelectorAll("input").forEach(r => r.onchange = () => {
+    pickTheme(r.value);
+    const again = $("themeRadios").querySelector(`input[value="${r.value}"]`); if (again) again.focus();
+  });
+}
+function pickTheme(id) {
+  const kept = setTheme(id);
+  renderThemePickers();
+  if (!kept) toast(`${themeName(id)} for now: this browser does not keep it (storage is off)`, true);
+}
+function openThemeMenu() {
+  $("themeMenu").hidden = false; $("themeBtn").setAttribute("aria-expanded", "true");
+  ($("themeMenu").querySelector('[aria-checked="true"]') || $("themeMenu").querySelector("button")).focus();
+}
+function closeThemeMenu(focusButton) {
+  if ($("themeMenu").hidden) return;
+  $("themeMenu").hidden = true; $("themeBtn").setAttribute("aria-expanded", "false");
+  if (focusButton) $("themeBtn").focus();
+}
+$("themeBtn").onclick = () => $("themeMenu").hidden ? openThemeMenu() : closeThemeMenu(false);
+$("themeMenu").addEventListener("keydown", e => {        // arrows move, Tab leaves, Escape closes (document handler)
+  const items = [...$("themeMenu").querySelectorAll("button")], at = items.indexOf(document.activeElement);
+  const go = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1}[e.key];
+  if (go !== undefined) { e.preventDefault(); items[(go + items.length) % items.length].focus(); }
+  else if (e.key === "Tab") closeThemeMenu(false);
+});
+document.addEventListener("click", e => { if (!e.target.closest(".themepick")) closeThemeMenu(false); });
+window.addEventListener("storage", e => { if (e.key === THEME_KEY) renderThemePickers(); });   // another tab chose
+renderThemePickers();
 
 setInterval(() => {                                   // keep the ages and the countdown moving between refreshes
   if (!state) return;

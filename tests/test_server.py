@@ -153,6 +153,8 @@ class Dashboard(unittest.TestCase):
         self.assertIn("Stale-main guard", html)
         self.assertNotIn("{{COMMON_CSS}}", html)
         self.assertNotIn("{{COMMON_JS}}", html)
+        self.assertIn('data-theme', html, "the theme is set in the <head>, before the page paints")
+        self.assertLess(html.index("function applyTheme"), html.index("<body>"))
         code, html = self.api.call("/setup")
         self.assertEqual(code, 200)
         self.assertIn("You and your repos", html)

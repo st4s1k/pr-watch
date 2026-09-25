@@ -4,7 +4,7 @@
 Usage:
     pr-watchd.py                              one cycle over every repo in config.json
     DRY_RUN=1 pr-watchd.py                    print what it would do; post, log, notify and write nothing
-    DRY_RUN=1 FORCE_BLOCK=1 pr-watchd.py      same, with every repo's blocker on
+    DRY_RUN=1 FORCE_BLOCK=1 pr-watchd.py      same, with the Stale-main guard on in every repo
 
 Each cycle, for every repo, for every open PR into the default branch that is not the reviewer's own
 ("me") and not a draft:
@@ -16,14 +16,16 @@ Each cycle, for every repo, for every open PR into the default branch that is no
    same decision. The first time a repo is watched, its PRs are logged one by one but notified once, as a
    count. A coding-agent session starts a review pass only for "review: auto" lines (config
    "auto_review": on/off, max_lines, max_per_day; per repo "auto_review": false).
-2. Block (repo "blocker": true, and no global .pr-watchd.no-block flag). The rule: request changes
-   whenever the checks did not run against the latest default branch. If the PR conflicts with it, or
-   its latest pull_request run was based on an older commit, post a REQUEST_CHANGES saying so — unless
-   one of ours already says it and still blocks. GitHub counts only a reviewer's latest review: an
-   APPROVED or DISMISSED review of ours after that request cancels its block, so the old request is
-   dismissed ("replaced by the request below (same reason)") and a fresh one posted. Once a run is based
-   on the latest commit and the PR merges clean, those requests are dismissed. A PR with a live
-   "reviewing" lock of ours is left to that review.
+2. Hold (the Stale-main guard: repo "blocker": true, and no global .pr-watchd.no-block flag). It holds a
+   PR until its checks have run on the latest default branch. If the PR conflicts with it, or its latest
+   pull_request run was based on an older commit, post a REQUEST_CHANGES saying so — unless one of ours
+   already says it and still blocks. GitHub counts only a reviewer's latest review: an APPROVED or
+   DISMISSED review of ours after that request cancels its block, so the old request is dismissed
+   ("replaced by the request below (same reason)") and a fresh one posted. Once a run is based on the
+   latest commit and the PR merges clean, those requests are dismissed. A PR with a live "reviewing" lock
+   of ours is left to that review. Before posting anything on a host, the cycle asks gh who it is logged
+   in as (`gh api user`): when that is not the configured "me", nothing is posted on that host (a wrong
+   login would never see its own earlier requests and post a new one every cycle).
 
 A PR unblocked from the dashboard is listed in <state_dir>/unblocked.json with its head at that moment;
 it is not blocked again until a new push, which clears the entry.
@@ -33,9 +35,16 @@ it is not blocked again until a new push, which clears the entry.
    behind: one notification ("Update available (N changes)") and one line in events.log. A failing fetch
    is recorded in update.json and never stops the PR checks.
 
-Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-block (no blocking in any repo),
-.pr-watchd.no-notify (no notifications; events are still logged). Each cycle writes its start time to
-.pr-watchd.last (launchd counts the interval from the start) and holds .pr-watchd.lock while it runs.
+Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for
+the same PR replaces the older), else osascript. Text: "api #209: reply from james".
+
+Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-block (no holds in any repo),
+.pr-watchd.no-notify (no notifications; events are still logged), .pr-watchd.paused ({"since", "until"}:
+the cycle does nothing while it stands; a timed pause that has run out is removed and the cycle runs).
+Each cycle writes its start time to .pr-watchd.last (launchd counts the interval from the start), holds
+.pr-watchd.lock while it runs, and writes health.json at the end: startedAt, finishedAt, lastGoodAt (the
+last cycle in which every GitHub call worked), badSince, and per repo ok / open PRs / error / failures in
+a row. A failure goes to actions.log once, not again while it repeats.
 Plain gh calls only.
 """
 import fcntl
@@ -59,6 +68,8 @@ STATE = "."
 UNBLOCKED = {}                                         # "<name>#<pr>" -> head, from unblocked.json
 AUTO = {"today": 0}                                    # automatic reviews today, counted as this cycle decides
 CLEARED = {}                                           # entries a new push made obsolete this cycle
+LOGINS = {}                                            # host -> (login or None, error or None), once per cycle
+HEALTH = {"repos": {}, "logins": {}, "previous": {}}   # what this cycle found, written to health.json
 
 
 def now():
@@ -70,21 +81,27 @@ def append(name, line):
         out.write(f"{now()} {line}\n")
 
 
-def notify(text):
+def notify(text, url=None, group=None, subtitle=None):
     if not CONFIG.get("notifications", True) or os.path.exists(os.path.join(STATE, ".pr-watchd.no-notify")):
         return
     if dry_run:
-        print(f"NOTIFY {text}")
+        print(f"NOTIFY {text}" + (f" · {subtitle}" if subtitle else "") + (f" -> {url}" if url else ""))
         return
-    script = f"display notification {json.dumps(text)} with title {json.dumps(CONFIG['title'])}"
-    subprocess.run(["osascript", "-e", script], capture_output=True)
+    prwatch.notify(CONFIG, text, url=url, group=group, subtitle=subtitle)
 
 
 def watch(repo, reported):
     """Reports each new line of `watch-prs.py check <repo>` once. Returns the repo's current lines."""
-    out = subprocess.run([sys.executable, os.path.join(HERE, "watch-prs.py"), "check", repo["name"]],
-                         capture_output=True, text=True, check=True).stdout
-    current = [line for line in out.splitlines() if line.strip()]
+    run = subprocess.run([sys.executable, os.path.join(HERE, "watch-prs.py"), "check", repo["name"]],
+                         capture_output=True, text=True, env=dict(os.environ, PR_WATCH_COUNT="1"))
+    if run.returncode != 0:                            # the last line of its traceback says what gh answered
+        raise RuntimeError((run.stderr.strip().splitlines() or ["watch-prs.py failed"])[-1][:300])
+    current = []
+    for line in run.stdout.splitlines():
+        if line.startswith("# open "):
+            HEALTH["repos"][repo["name"]]["prs"] = int(line.split()[-1])
+        elif line.strip():
+            current.append(line)
     first_time = repo["name"] not in reported
     seen = set(reported.get(repo["name"], []))
     fresh = [line for line in current if line not in seen]
@@ -102,16 +119,39 @@ def watch(repo, reported):
         else:
             append("events.log", entry)
         if not first_time:
-            notify(entry)
+            text, number = prwatch.short_event(repo["name"], line)
+            notify(text, url=prwatch.pr_url(repo, number) if number else None,
+                   group=f"{repo['name']}#{number}" if number else repo["name"], subtitle=f"review: {decision}")
     if first_time and fresh:
         split = "all auto" if autos == len(fresh) else "all notify only" if not autos else \
             f"{autos} auto, {len(fresh) - autos} notify only"
-        notify(f"{repo['name']}: {len(fresh)} open PR{'s' if len(fresh) > 1 else ''} to review · review: {split}")
+        notify(f"{repo['name']}: {len(fresh)} open PR{'s' if len(fresh) > 1 else ''} to review",
+               url=f"https://{repo['host']}/{repo['repo']}/pulls", group=repo["name"], subtitle=f"review: {split}")
     return current
+
+
+def login_problem(repo):
+    """None when gh posts as this repo's "me" on its host; otherwise why nothing may be posted there."""
+    host = repo["host"]
+    if host not in LOGINS:
+        try:
+            LOGINS[host] = (prwatch.gh_login(host), None)
+        except Exception as failure:
+            LOGINS[host] = (None, str(failure)[:200])
+        HEALTH["logins"][host] = {"login": LOGINS[host][0], "error": LOGINS[host][1]}
+    login, error = LOGINS[host]
+    if error:
+        return f"cannot tell who gh is logged in as on {host}: {error}"
+    if login != repo["me"]:
+        return f"gh is logged in as {login}, not {repo['me']}: nothing posted on {host}"
+    return None
 
 
 def block(repo, branch):
     host, me = repo["host"], repo["me"]
+    problem = login_problem(repo)
+    if problem:
+        raise RuntimeError(problem)
     head_of_branch = prwatch.gh(host, "api", f"repos/{repo['repo']}/branches/{branch}", "--jq", "{sha: .commit.sha}")["sha"]
     prs = prwatch.gh(host, "pr", "list", "-R", repo["repo"], "--state", "open", "--json",
                      "number,author,isDraft,baseRefName,headRefOid,mergeable") or []
@@ -163,7 +203,9 @@ def block(repo, branch):
             act(repo, f"PR {number}: request changes: {body}",
                 "api", f"repos/{repo['repo']}/pulls/{number}/reviews", "--input", "-",
                 payload=json.dumps({"event": "REQUEST_CHANGES", "body": body}))
-            notify(f"{repo['name']} PR {number} blocked: rebase on {branch}")
+            why = "conflicts with " + branch if pr["mergeable"] == "CONFLICTING" else "checks ran on old " + branch
+            notify(f"{repo['name']} #{number} held: {why}", url=prwatch.pr_url(repo, number),
+                   group=f"{repo['name']}#{number}", subtitle=prwatch.GUARD)
         elif base == head_of_branch and pr["mergeable"] == "MERGEABLE":
             for ask in asks:
                 act(repo, f"PR {number}: dismiss {ask['id']} (runs on {branch} {latest})",
@@ -186,10 +228,35 @@ def act(repo, what, *args, payload=None):
 
 
 def failed(repo, step, failure):
+    """Logs a failure once: the same failure again next cycle only adds to the count in health.json."""
+    text = str(failure)[:300]
+    before = HEALTH["previous"].get(repo["name"]) or {}
+    repeat = before.get("step") == step and before.get("error") == text
+    entry = HEALTH["repos"][repo["name"]]
+    if entry.get("ok", True):                          # the first failing step of this cycle is the one shown
+        count = (before.get("failures") or 0) + 1 if before.get("step") == step else 1
+        entry.update(ok=False, step=step, error=text, failures=count, kind=prwatch.failure_kind(text),
+                     since=before.get("since") if before.get("step") == step else now())
     if dry_run:
-        print(f"FAILED {repo['name']} {step}: {failure}")
-    else:
-        append("actions.log", f"{repo['name']} {step} failed: {failure}")
+        print(f"FAILED {repo['name']} {step}: {text}")
+    elif not repeat:
+        append("actions.log", f"{repo['name']} {step} failed: {text}")
+
+
+def write_health(started):
+    """health.json: the dashboard's chip and the installer's "first check OK" read it."""
+    good = all(entry.get("ok") for entry in HEALTH["repos"].values())
+    previous = prwatch.read_health(CONFIG)
+    finished = now()
+    data = {"startedAt": started, "finishedAt": finished, "repos": HEALTH["repos"], "logins": HEALTH["logins"],
+            "lastGoodAt": finished if good else previous.get("lastGoodAt"),
+            "badSince": None if good else (previous.get("badSince") or started)}
+    if dry_run:
+        print("HEALTH " + json.dumps({k: data[k] for k in ("lastGoodAt", "badSince")}) + " "
+              + ", ".join(f"{name}: {'ok' if e.get('ok') else e.get('step') + ' failed'}"
+                          for name, e in data["repos"].items()))
+        return
+    write_json(prwatch.health_path(CONFIG), data)
 
 
 def load_unblocked():
@@ -201,9 +268,24 @@ def load_unblocked():
 
 
 def write_json(path, data):
-    with open(path + ".tmp", "w") as out:
-        json.dump(data, out, indent=1, sort_keys=True)
-    os.replace(path + ".tmp", path)
+    prwatch.write_json(path, data)
+
+
+def pause_check():
+    """True while paused. A timed pause that has run out is removed here, with one line in events.log."""
+    flag = prwatch.pause_state(CONFIG, raw=True)
+    if not flag:
+        return False
+    if prwatch.pause_state(CONFIG):
+        if dry_run:
+            print(f"SKIP paused since {flag['since']}" + (f" until {flag['until']}" if flag["until"] else ""))
+        return True
+    if dry_run:
+        print(f"RESUME the pause until {flag['until']} has run out")
+    else:
+        prwatch.clear_paused(CONFIG)
+        append("events.log", f"pr-watch resumed: the pause until {flag['until']} ran out")
+    return False
 
 
 def main():
@@ -211,14 +293,18 @@ def main():
     CONFIG = prwatch.load()
     STATE = CONFIG["state_dir"]
     os.makedirs(STATE, exist_ok=True)
+    if pause_check():
+        return
     with open(os.path.join(STATE, ".pr-watchd.lock"), "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return                                     # the previous cycle is still running
+        started = now()
         if not dry_run:
             with open(os.path.join(STATE, ".pr-watchd.last"), "w") as last:
-                last.write(now() + "\n")
+                last.write(started + "\n")
+        HEALTH["previous"] = prwatch.read_health(CONFIG).get("repos") or {}
         reported_file = os.path.join(STATE, ".reported.json")
         try:
             with open(reported_file) as reported_in:
@@ -231,6 +317,7 @@ def main():
         if blocking_off and dry_run:
             print("SKIP block in every repo (.pr-watchd.no-block)")
         for repo in CONFIG["repos"]:                   # one failing repo must not stop the others
+            HEALTH["repos"][repo["name"]] = {"ok": True, "prs": None, "error": None, "step": None, "failures": 0}
             try:
                 reported[repo["name"]] = watch(repo, reported)
             except Exception as failure:
@@ -251,6 +338,7 @@ def main():
                 write_json(os.path.join(STATE, "unblocked.json"), held)
         if not dry_run:
             write_json(reported_file, reported)
+        write_health(started)
         check_for_update()
 
 
@@ -266,6 +354,10 @@ def check_for_update():
         if dry_run:
             print(f"UPDATE checked: behind {info.get('behind')}, ahead {info.get('ahead')}, "
                   f"new {info.get('new')}, error {info.get('error')}")
+        automatic = run_auto_update() if CONFIG.get("auto_update") and info.get("behind") and not info.get("error") \
+            else None
+        if automatic and automatic.get("action") in ("updated", "refused"):
+            return                                     # update.py auto sent the one notification
         if info.get("new"):
             count = info.get("behind") or 0
             line = f"pr-watch update available ({count} change{'s' if count != 1 else ''})"
@@ -273,10 +365,26 @@ def check_for_update():
                 print(f"EVENT {line}")
             else:
                 append("events.log", line)
-            notify(f"Update available ({count} change{'s' if count != 1 else ''})")
+            notify(f"Update available ({count} change{'s' if count != 1 else ''})", group="pr-watch-update",
+                   subtitle="Open the dashboard to read what changed")
     except Exception as failure:                       # an update problem must never break the PR checks
         if dry_run:
             print(f"UPDATE failed: {failure}")
+
+
+def run_auto_update():
+    """update.py auto in its own session: reloading this LaunchAgent (a changed plist) stops this process,
+    not the update. Returns its answer, or None."""
+    if dry_run:
+        print("UPDATE auto: would run update.py auto (same safe path as the Update button)")
+        return None
+    try:
+        child = subprocess.Popen([sys.executable, os.path.join(HERE, "update.py"), "auto"], stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, text=True, start_new_session=True)
+        out, _ = child.communicate(timeout=300)
+        return json.loads(out.strip().splitlines()[-1])
+    except Exception:                                  # never break the PR checks
+        return None
 
 
 if __name__ == "__main__":

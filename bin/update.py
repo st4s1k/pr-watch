@@ -9,6 +9,10 @@ Usage:
                                      Desktop app, LaunchAgent (only if its plist changed), skill links
     update.py changelog [<commit>]   the CHANGELOG.md sections of a commit (default HEAD), as JSON
     update.py summary                one line for `pr-watch-ctl.sh status`
+    update.py auto                   automatic update (config "auto_update": true), started by the watcher
+                                     after a periodic check found new commits: the same safe path as the
+                                     Update button, once per upstream commit, never while a review runs
+                                     here; one notification with what changed, or with why it was refused
 
 CHANGELOG.md sections are "## <date> · <short sha> · <title>" (the sha may be missing on the newest one)
 followed by bullets. The sections an update brings are the upstream ones whose date + title are not in
@@ -17,6 +21,9 @@ the local file; when there are none, the commit titles stand in.
     DRY_RUN=1            apply changes nothing: it says what it would do
     PR_WATCH_APPLY_DRY=1 apply fast-forwards git, but only reports the app / LaunchAgent / skills steps
                          (used by the tests, so a test never touches the real LaunchAgent)
+    PR_WATCH_LOCAL_REMOTES_ONLY=1   fetch only from a remote that is a local folder (the test sandbox)
+    PR_WATCH_REVIEW_PATTERN   what `pgrep -f` looks for to tell a review is running (default
+                         "/bin/review-status.py", the status loop of a review pass)
 
 The upstream branch is config "update_branch" ("main" = <remote>/main, or "origin/main"); empty means the
 current branch's upstream. Only a fast-forward is ever done: local changes to tracked files, or local
@@ -74,6 +81,10 @@ def upstream(config):
 def fetch(config):
     """Fetches the upstream branch. An https remote falls back to gh as the credential helper."""
     remote, branch, _ = upstream(config)
+    if os.environ.get("PR_WATCH_LOCAL_REMOTES_ONLY") == "1":
+        url = git("remote", "get-url", remote, check=False)
+        if not (url.startswith("/") or url.startswith("file://")):
+            raise RuntimeError(f"fetch skipped: {remote} is not a local folder (test sandbox)")
     try:
         git("fetch", "--quiet", remote, branch)
         return
@@ -191,6 +202,8 @@ def status(config):
     if saved.get("error") and not info.get("error"):
         info["error"] = saved["error"]             # the last fetch failed: show why
     info["checkInterval"] = int(config.get("update_check_interval") or 0)
+    info["autoUpdate"] = bool(config.get("auto_update"))
+    info["autoResult"] = saved.get("autoResult")
     return info
 
 
@@ -200,8 +213,9 @@ def log_action(config, line):
         out.write(f"{now()} pr-watch {line}\n")
 
 
-def apply(config):
-    """Fast-forwards to the upstream branch and re-applies. Returns {ok, message, steps, old, new}."""
+def apply(config, how="updated"):
+    """Fast-forwards to the upstream branch and re-applies. Returns {ok, message, steps, old, new}.
+    `how` starts the actions.log line ("updated", or "auto-updated" for an automatic update)."""
     dry = os.environ.get("DRY_RUN") == "1"
     os.makedirs(config["state_dir"], exist_ok=True)
     with open(os.path.join(config["state_dir"], ".update.lock"), "w") as lock:
@@ -242,11 +256,65 @@ def apply(config):
         except (ValueError, IndexError, KeyError):
             steps = [f"re-apply failed: {(result.stderr or result.stdout).strip()[:200]}"]
         ok = result.returncode == 0
-        log_action(config, f"updated {old[:7]} -> {new[:7]} ({count} change{'s' if count != 1 else ''}): "
+        log_action(config, f"{how} {old[:7]} -> {new[:7]} ({count} change{'s' if count != 1 else ''}): "
                            + "; ".join(steps))
         write_state(config, dict(read_state(config), **local_state(config), checkedAt=now()))
         return {"ok": ok, "message": f"updated {old[:7]} -> {new[:7]} ({count} change{'s' if count != 1 else ''})",
                 "steps": steps, "old": old, "new": new, "updated": True}
+
+
+def review_running():
+    """True while a review pass runs on this machine (its status loop keeps the lock on GitHub current)."""
+    pattern = os.environ.get("PR_WATCH_REVIEW_PATTERN") or "/bin/review-status.py"
+    return subprocess.run(["pgrep", "-f", pattern], capture_output=True).returncode == 0
+
+
+def first_change(commit="HEAD"):
+    """The first bullet of the newest changelog section, without its Added/Changed/Fixed tag."""
+    entries = changelog(commit)
+    if not entries or not entries[0]["lines"]:
+        return entries[0]["title"] if entries else ""
+    line = re.sub(r"^\s*[-*]\s+", "", entries[0]["lines"][0])
+    return re.sub(r"^\*\*(Added|Changed|Fixed|Removed|Security)\*\*\s*", "", line).replace("`", "")
+
+
+def auto(config):
+    """One automatic update attempt. Returns {"action": "none"|"deferred"|"updated"|"refused", "message"}.
+    Tries each upstream commit once: a refusal (local changes, diverged) is not retried until upstream moves,
+    and the Update button stays, with the reason."""
+    if not config.get("auto_update"):
+        return {"action": "none", "message": "auto_update is off"}
+    try:
+        info = local_state(config)
+    except Exception as failure:
+        return {"action": "none", "message": str(failure)[:200]}
+    if info.get("error") or not info.get("behind"):
+        return {"action": "none", "message": info.get("error") or "up to date"}
+    saved = read_state(config)
+    if saved.get("autoTried") == info["remote"]:
+        return {"action": "none", "message": f"already tried {info['remoteShort']}"}
+    if review_running():
+        return {"action": "deferred", "message": "a review is running; trying again at the next check"}
+    result = apply(config, how="auto-updated")
+    done = bool(result.get("ok") and result.get("updated"))
+    title = config.get("title") or "PR watch"
+    if done:
+        new = result["new"][:7]
+        text = f"PR watch updated to {new}: {first_change('HEAD')}"[:220]
+        message = text
+    elif result.get("ok"):                                 # nothing to do after all (someone updated by hand)
+        return {"action": "none", "message": result.get("message")}
+    else:
+        reason = result.get("message", "refused").replace("not updated: ", "")
+        text = f"Update not installed: {reason}"[:220]
+        message = text
+        log_action(config, f"auto-update refused: {reason}")
+    write_state(config, dict(read_state(config), autoTried=info["remote"],
+                             autoResult={"ok": done, "message": message, "at": now()}))
+    if not os.environ.get("DRY_RUN") == "1":
+        prwatch.notify(dict(config, title=title), text, group="pr-watch-update",
+                       subtitle=None if done else "Use Update on the dashboard")
+    return {"action": "updated" if done else "refused", "message": message}
 
 
 def changed(old, new, *paths):
@@ -276,13 +344,18 @@ def reapply(config, old, new):
             steps.append("watcher unchanged")
         elif dry:
             steps.append(f"would rewrite {os.path.basename(plist)} and reload the watcher")
-        else:
-            domain = f"gui/{os.getuid()}"
-            subprocess.run(["launchctl", "bootout", f"{domain}/{config['label']}"], capture_output=True)
+        elif (prwatch.pause_state(config) or {"until": 1})["until"] is None:   # paused until Resume: load it then
             with open(plist + ".tmp", "w") as out:
                 out.write(rendered)
             os.replace(plist + ".tmp", plist)
-            loaded = subprocess.run(["launchctl", "bootstrap", domain, plist], capture_output=True, text=True)
+            steps.append("watcher paused: its new settings load on Resume")
+        else:
+            domain = f"gui/{os.getuid()}"
+            prwatch.launchctl("bootout", f"{domain}/{config['label']}")
+            with open(plist + ".tmp", "w") as out:
+                out.write(rendered)
+            os.replace(plist + ".tmp", plist)
+            loaded = prwatch.launchctl("bootstrap", domain, plist)
             steps.append("watcher reloaded" if loaded.returncode == 0
                          else "watcher reload FAILED: " + loaded.stderr.strip()[:120])
 
@@ -360,6 +433,8 @@ def main():
         print(json.dumps({"steps": reapply(config, sys.argv[2], sys.argv[3])}))
     elif action == "changelog":
         print(json.dumps(changelog(sys.argv[2] if len(sys.argv) > 2 else "HEAD"), indent=1))
+    elif action == "auto":
+        print(json.dumps(auto(config)))
     elif action == "summary":                          # one line for `pr-watch-ctl.sh status`
         info = status(config)
         if not info.get("localShort"):

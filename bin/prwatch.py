@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared config for every pr-watch script.
+"""Shared config and helpers for every pr-watch script.
 
 The config file is $PR_WATCH_CONFIG, or config.json next to this repo's bin/ folder.
 
@@ -7,24 +7,39 @@ As a command (used by the shell scripts):
     prwatch.py get <key>                 print a top-level value (paths expanded; a list of plain values
                                          prints one per line; repo_dir = this repo)
     prwatch.py services                  the repo part of every watched repo (owner/<this>), one per line
-    prwatch.py repos                     one line per repo: <name> <host> <owner/repo> <blocker on|off>
-    prwatch.py set-blocker <name> <true|false>
+    prwatch.py repos                     one line per repo: <name> <host> <owner/repo> <stale-main guard on|off>
+    prwatch.py set-blocker <name> <true|false>   the Stale-main guard of one repo (config key "blocker")
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
     prwatch.py auto-review               one line on automatic review: on/off, limits, today's count
     prwatch.py hosts                     every GitHub host the config uses, one per line
+    prwatch.py notify <text> [<url>] [<group>] [<subtitle>]   one macOS notification (terminal-notifier
+                                         when installed, so a click opens <url>; else osascript)
+    prwatch.py notify-test               one test notification
+    prwatch.py examples                  the config keys that still hold the made-up example values
+    prwatch.py pause-write <seconds>     write the pause file (0 = until resumed); prints when it ends
+    prwatch.py pause-clear               remove the pause file
+    prwatch.py pause-state               "since <iso> until <iso|resume>" while paused, else nothing
+
+The Stale-main guard ("blocker" in config.json; "stale_main_guard" is read as the same key) holds a PR
+until its checks have run on the latest default branch.
 
 Automatic review ("auto_review" in config.json, per-repo "auto_review": false to exclude a repo) decides
 for each new event whether a coding-agent session should start a review pass ("auto") or only tell
 you ("notify only (<reason>)"): off, repo off, over max_lines, or max_per_day reached. The "auto"
 decisions are counted per local day in <state_dir>/review-count.json.
+
+Environment: PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one); PR_WATCH_NOTIFIER_LOG writes
+notifications to that file instead of showing them; PR_WATCH_NO_SYSTEM_NOTIFIER=1 ignores a
+terminal-notifier outside PATH.
 """
 import fcntl
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULTS = {
@@ -41,25 +56,50 @@ DEFAULTS = {
     "reference_repos": [],
     "update_check_interval": 1800,
     "update_branch": "",
+    "auto_update": False,
     "auto_review": {},
     "repos": [],
 }
 AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None}
 LINES = re.compile(r"\((\d+) lines?\)")
 PATH_KEYS = ("state_dir", "tickets_dir")
+GUARD = "Stale-main guard"
+GUARD_HINT = "Holds a PR until its checks have run on the latest main."
+STAMP = "%Y-%m-%dT%H:%M:%SZ"
+LAUNCHCTL = os.environ.get("PR_WATCH_LAUNCHCTL") or "launchctl"
+PAUSE_FILE = ".pr-watchd.paused"
+HEALTH_FILE = "health.json"
+PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
+REBASE_ASK = ("Checks ran against ", "The branch conflicts with ")   # how the guard's own requests start
+
+
+def now():
+    return datetime.now(timezone.utc).strftime(STAMP)
+
+
+def parse_stamp(text):
+    return datetime.strptime(text, STAMP).replace(tzinfo=timezone.utc)
+
+
+now_iso, parse_iso = now, parse_stamp
 
 
 def config_path():
     return os.path.expanduser(os.environ.get("PR_WATCH_CONFIG") or os.path.join(REPO_DIR, "config.json"))
 
 
-def load():
+def load(allow_missing=False):
+    """The config with defaults filled in. allow_missing: no config file yet (the setup wizard) gives the defaults."""
     path = config_path()
     try:
         with open(path) as source:
             raw = json.load(source)
     except OSError:
-        sys.exit(f"pr-watch: no config at {path}. Copy config.example.json to config.json and edit it.")
+        if not allow_missing:
+            sys.exit(f"pr-watch: no config at {path}. Run the setup: double-click \"Install PR Watch.command\", "
+                     "or ./install.sh in a terminal.")
+        raw = {}
+    raw = {key: value for key, value in raw.items() if not key.startswith("_")}   # "_help" and friends
     config = dict(DEFAULTS, **raw)
     for key in PATH_KEYS:
         config[key] = os.path.expanduser(config[key])
@@ -77,9 +117,14 @@ def repo_entry(config, entry):
         "name": entry.get("name") or owner_repo.split("/")[-1],
         "host": entry.get("host") or config["github_host"],
         "me": entry.get("me") or config["me"],
-        "blocker": entry.get("blocker", True),
+        "blocker": guard_of(entry),
         "auto_review": entry.get("auto_review", True),
     }
+
+
+def guard_of(entry):
+    """The Stale-main guard switch of a raw repo entry: "blocker", or its alias "stale_main_guard"; on by default."""
+    return bool(entry.get("blocker", entry.get("stale_main_guard", True)))
 
 
 def find_repo(config, key):
@@ -89,6 +134,99 @@ def find_repo(config, key):
             return repo
     sys.exit(f"pr-watch: unknown repo {key}; known: {', '.join(r['name'] for r in config['repos'])}")
 
+
+# ---------- launchd ----------
+
+def launchctl(*args):
+    """launchctl, or the fake one the tests put in PR_WATCH_LAUNCHCTL."""
+    return subprocess.run([LAUNCHCTL, *args], capture_output=True, text=True)
+
+
+def agent_loaded(label):
+    return launchctl("print", f"gui/{os.getuid()}/{label}").returncode == 0
+
+
+# ---------- pause ----------
+
+def pause_path(config):
+    return os.path.join(config["state_dir"], PAUSE_FILE)
+
+
+def pause_state(config, raw=False):
+    """{"since", "until"} while paused (until None = until resumed), else None. A timed pause that has run
+    out is None (raw=True returns it anyway, so the watcher can clear it)."""
+    try:
+        with open(pause_path(config)) as held:
+            info = json.load(held)
+    except (OSError, ValueError):
+        return None
+    info = {"since": info.get("since"), "until": info.get("until")}
+    if not raw and info["until"]:
+        try:
+            if parse_stamp(info["until"]) <= datetime.now(timezone.utc):
+                return None
+        except ValueError:
+            return None
+    return info
+
+
+paused = pause_state
+
+
+def set_paused(config, seconds=0):
+    """Writes the pause file; seconds > 0 is a timed pause. Returns its end, or None (until resumed)."""
+    os.makedirs(config["state_dir"], exist_ok=True)
+    until = None
+    if seconds and int(seconds) > 0:
+        until = (datetime.now(timezone.utc) + timedelta(seconds=int(seconds))).strftime(STAMP)
+    write_json(pause_path(config), {"since": now(), "until": until})
+    return until
+
+
+def clear_paused(config):
+    try:
+        os.remove(pause_path(config))
+        return True
+    except OSError:
+        return False
+
+
+# ---------- health (written by the watcher at the end of each cycle) ----------
+
+def health_path(config):
+    return os.path.join(config["state_dir"], HEALTH_FILE)
+
+
+def read_health(config):
+    """What the watcher's last cycle found: startedAt, finishedAt, lastGoodAt, badSince, repos, logins."""
+    try:
+        with open(health_path(config)) as saved:
+            return json.load(saved)
+    except (OSError, ValueError):
+        return {}
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path + ".tmp", "w") as out:
+        json.dump(data, out, indent=1, sort_keys=True)
+    os.replace(path + ".tmp", path)
+
+
+def failure_kind(text):
+    """"auth" (gh not logged in), "down" (GitHub or the network) or "error" (anything else), from an error text."""
+    low = str(text).lower()
+    if any(word in low for word in ("not logged in", "gh auth login", "authentication", "http 401", "bad credentials",
+                                    "requires authentication")):
+        return "auth"
+    if any(word in low for word in ("could not resolve", "connection", "connecting", "timeout", "timed out", "network",
+                                    "no such host", "unreachable", "dial tcp", "http 502", "http 503", "http 504",
+                                    "tls handshake", "eof")):
+        return "down"
+    return "error"
+
+
+# ---------- gh ----------
 
 def gh_env(host):
     env = dict(os.environ)
@@ -104,6 +242,180 @@ def gh(host, *args, payload=None, timeout=120):
         raise RuntimeError(f"gh {' '.join(args[:2])}: {result.stderr.strip()[:300]}")
     return json.loads(result.stdout) if result.stdout.strip() else None
 
+
+def gh_text(host, *args, timeout=30):
+    """Runs gh against one host and returns its plain output (for --jq answers that are not JSON)."""
+    result = subprocess.run(["gh", *args], capture_output=True, text=True, env=gh_env(host), timeout=timeout)
+    if result.returncode != 0:
+        raise RuntimeError(f"gh {' '.join(args[:2])}: {result.stderr.strip()[:300]}")
+    return result.stdout.strip()
+
+
+def gh_login(host):
+    """The login gh posts as on this host: `gh api user --jq .login`. Raises when gh is not logged in there."""
+    login = gh_text(host, "api", "user", "--jq", ".login", timeout=20)
+    if not login:
+        raise RuntimeError(f"gh gave no login for {host}")
+    return login
+
+
+def pr_url(repo, number):
+    """A PR's page; `repo` is a repo entry ({"host", "repo"})."""
+    return f"https://{repo['host']}/{repo['repo']}/pull/{number}"
+
+
+# ---------- plain words for log lines ----------
+
+def describe(text, source="event"):
+    """A log line (without its time) in plain short words, for notifications, toasts and the timeline.
+    Returns {"short", "kind", "name", "number"}; kind: new, push, reply, main, held, released, replaced,
+    failed, update, other."""
+    found = PR_LINE.match(text)
+    name, number = (found.group("name"), int(found.group("number"))) if found else (None, None)
+    tag = f"{name} #{number}" if found else ""
+    rest = text.split(": ", 1)[1] if ": " in text else text
+    rest = rest.split(" · review: ")[0]
+    if text.startswith("pr-watch "):
+        if "refused" in text or "failed" in text.split(":")[0]:
+            return {"short": "Update not installed: " + rest, "kind": "failed", "name": None, "number": None}
+        if text.startswith("pr-watch resumed"):
+            return {"short": "Pause ended: watching again", "kind": "other", "name": None, "number": None}
+        if " updated " in text or text.startswith("pr-watch updated") or "auto-updated" in text:
+            short = re.sub(r"^pr-watch (auto-)?updated (\w+) -> (\w+).*", r"Updated \2 → \3", text)
+            return {"short": short, "kind": "update", "name": None, "number": None}
+        return {"short": text.replace("pr-watch update available", "New version available"), "kind": "update",
+                "name": None, "number": None}
+    if source == "action":
+        body = text.split(": ", 1)[1] if ": " in text else text
+        if " failed: " in text and not found:
+            step = text.split(" failed: ")[0]
+            return {"short": step.replace(" ", ": ", 1) + " failed", "kind": "failed", "name": step.split()[0],
+                    "number": None}
+        if body.startswith("request changes"):
+            why = "conflicts with main" if "conflicts with" in body else "checks ran on old main"
+            return {"short": f"{tag} held: {why}", "kind": "held", "name": name, "number": number}
+        if "cancelled its block" in body:
+            return {"short": f"{tag}: old hold replaced", "kind": "replaced", "name": name, "number": number}
+        if "unblocked from the dashboard" in body:
+            return {"short": f"{tag} released: unblocked by you", "kind": "released", "name": name, "number": number}
+        if "guard turned off" in body:
+            return {"short": f"{tag} released: guard turned off", "kind": "released", "name": name, "number": number}
+        if body.startswith("dismiss"):
+            return {"short": f"{tag} released: checks now on latest main", "kind": "released", "name": name,
+                    "number": number}
+        if "failed" in body:
+            return {"short": f"{tag}: {body[:80]}", "kind": "failed", "name": name, "number": number}
+        return {"short": text, "kind": "other", "name": name, "number": number}
+    if not found:
+        return {"short": text, "kind": "other", "name": None, "number": None}
+    if rest.startswith("new PR by "):
+        who = rest[len("new PR by "):].split(":")[0]
+        return {"short": f"{tag}: new PR by {who}", "kind": "new", "name": name, "number": number}
+    if rest.startswith("pushed"):
+        return {"short": f"{tag}: new push", "kind": "push", "name": name, "number": number}
+    if rest.startswith("new replies or reviews from "):
+        who = rest[len("new replies or reviews from "):]
+        return {"short": f"{tag}: reply from {who}", "kind": "reply", "name": name, "number": number}
+    if " moved to " in rest and "after the approval" in rest:
+        branch = rest.split(" moved to ")[0]
+        return {"short": f"{tag}: {branch} moved after your approval", "kind": "main", "name": name,
+                "number": number}
+    return {"short": f"{tag}: {rest}", "kind": "other", "name": name, "number": number}
+
+
+def short_event(name, line):
+    """("api", "PR 209 (291 lines): new replies or reviews from james") -> ("api #209: reply from james", 209)."""
+    said = describe(f"{name} {line}")
+    return said["short"], said["number"]
+
+
+def example_values(raw):
+    """The keys of a raw config that still hold the made-up values of config.example.json."""
+    try:
+        with open(os.path.join(REPO_DIR, "config.example.json")) as source:
+            example = json.load(source)
+    except (OSError, ValueError):
+        return []
+    left = []
+    example_logins = {example.get("me")} | {r.get("me") for r in example.get("repos", []) if r.get("me")}
+    example_hosts = {r.get("host") for r in example.get("repos", []) if r.get("host")} - {"github.com"}
+    example_repos = {r.get("repo") for r in example.get("repos", [])}
+    if raw.get("me") in example_logins:
+        left.append("me")
+    if raw.get("github_host") in example_hosts:
+        left.append("github_host")
+    for index, repo in enumerate(raw.get("repos") or []):
+        if repo.get("repo") in example_repos or repo.get("host") in example_hosts or repo.get("me") in example_logins:
+            left.append(f"repos.{index}")
+    return left
+
+
+def example_hosts():
+    """The made-up hosts of config.example.json (never offered as a fix)."""
+    try:
+        with open(os.path.join(REPO_DIR, "config.example.json")) as source:
+            example = json.load(source)
+    except (OSError, ValueError):
+        return set()
+    return {r.get("host") for r in example.get("repos", []) if r.get("host")} - {"github.com"}
+
+
+# ---------- notifications ----------
+
+def notifier():
+    """terminal-notifier when installed (a click opens the PR), else None (osascript)."""
+    found = shutil.which("terminal-notifier")
+    if found:
+        return found
+    if os.environ.get("PR_WATCH_NO_SYSTEM_NOTIFIER") == "1":
+        return None
+    for folder in ("/opt/homebrew/bin", "/usr/local/bin"):   # launchd's PATH may not have it
+        path = os.path.join(folder, "terminal-notifier")
+        if os.access(path, os.X_OK):
+            return path
+    return None
+
+
+def applescript_text(text):
+    """A string literal AppleScript reads (it knows only \\ and \" escapes, so no \\uXXXX)."""
+    return '"' + str(text).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
+
+
+def notify(config, text, url=None, group=None, subtitle=None):
+    """One macOS notification. With terminal-notifier a click opens `url`, and a newer one with the same
+    `group` replaces the older; otherwise osascript (a click opens Script Editor). Returns the sender used."""
+    title = config.get("title") or DEFAULTS["title"]
+    log = os.environ.get("PR_WATCH_NOTIFIER_LOG")
+    if log:
+        with open(log, "a") as out:
+            out.write(json.dumps({"title": title, "text": text, "url": url, "group": group,
+                                  "subtitle": subtitle}) + "\n")
+        return "log"
+    tool = notifier()
+    if tool:
+        command = [tool, "-title", title, "-message", text]
+        if subtitle:
+            command += ["-subtitle", subtitle]
+        if url:
+            command += ["-open", url]
+        if group:
+            command += ["-group", group]
+        try:
+            if subprocess.run(command, capture_output=True, timeout=20).returncode == 0:
+                return "terminal-notifier"
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    script = f"display notification {applescript_text(text)} with title {applescript_text(title)}"
+    if subtitle:
+        script += f" subtitle {applescript_text(subtitle)}"
+    try:
+        subprocess.run(["osascript", "-e", script], capture_output=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return "none"
+    return "osascript"
+
+
+# ---------- automatic review, config files ----------
 
 def lines_in(text):
     """The PR size in an event line ("PR 47 (215 lines): pushed ..."), or None."""
@@ -268,8 +580,29 @@ def main():
         if not hits:
             sys.exit(f"unknown repo {name}")
         hits[0]["blocker"] = value
+        hits[0].pop("stale_main_guard", None)             # the alias would disagree with the written key
         save_config(raw)
-        print(f"Rebase blocker {'on' if value else 'off'} for {name}")
+        print(f"{GUARD} {'on' if value else 'off'} for {name}")
+    elif action == "notify":
+        args = sys.argv[2:] + [None] * 4
+        notify(config, args[0], url=args[1] or None, group=args[2] or None, subtitle=args[3] or None)
+    elif action == "notify-test":
+        sender = notify(config, "Notifications work: one for each new PR event.", subtitle="Test",
+                        group="pr-watch-test")
+        print("test notification sent" + (" (allow Script Editor in System Settings → Notifications)"
+                                          if sender == "osascript" else f" ({sender})"))
+    elif action == "pause-write":
+        until = set_paused(config, int(sys.argv[2]) if len(sys.argv) > 2 else 0)
+        print(until or "resume")
+    elif action == "pause-clear":
+        clear_paused(config)
+    elif action == "pause-state":
+        held = pause_state(config)
+        if held:
+            print(f"since {held['since']} until {held['until'] or 'resume'}")
+    elif action == "examples":
+        for key in example_values(read_raw()):
+            print(key)
     else:
         sys.exit(f"unknown action {action}")
 

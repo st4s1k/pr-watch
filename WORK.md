@@ -82,6 +82,13 @@ updater) → short report. ~5 items max, well under an hour.
    (timeouts, 401/403/404/422/500, rate limit, malformed JSON, broken state, read-only dirs, launchctl and
    notification failures).
 
+## Later (parked, not in the queue)
+
+- **Public copy on the maintainer's public GitHub.** A separate public repository with no mention of internal
+  projects, hosts, orgs or teams. Not now. When it is done: publish from a filtered export (never this repo's
+  history), check it with the company-string check, and ask the maintainer what the public copy ships in place of
+  `presets/default-presets.json`. The presets in this repo stay exactly as they are — do not change them for this.
+
 ## Rules for build rounds
 
 - Work in a worktree on a branch; tests only with the fake gh (`tests/fake-gh`) in temporary HOMEs; nothing

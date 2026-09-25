@@ -17,6 +17,8 @@ The one place to pick up work on pr-watch in any session. Update it when an item
   guard holds, test temp folders, a guard hold hiding a real finding, "reviewing" matched as a substring,
   card age from an older log line, "repo not found" shown as "GitHub down", a repeating failure logged every
   cycle). A targeted fix + retest + ship round is running; it rebases on `main` and updates the live copy.
+- `support.json` (the maintainer's donation details) and `presets/default-presets.json` (team preset seed) are
+  put back on `main` right after UX round 1 ships — that round's personal-string check predates their exemption.
 
 ## Queue (fastest first, one small round each)
 

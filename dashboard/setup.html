@@ -74,7 +74,10 @@ details.raw { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
 details.raw summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 details.raw pre { font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
   background: var(--grey-bg); border-radius: 10px; padding: 10px 12px; margin: 4px 0 0; max-height: 260px; overflow-y: auto; }
+.coffee-line { display: flex; align-items: center; gap: 6px; margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.coffee-line svg { width: 15px; height: 15px; color: var(--amber); flex: none; }
 </style>
+<script>/*{{COMMON_JS}}*/</script>
 </head>
 <body>
 <div class="wrap" id="page">
@@ -467,8 +470,10 @@ function stepInstall(job) {
     <li><b>Extras</b><span>${esc([a.jira.site ? "Jira" : "", a.skills ? "skills" : "", hookDirs.length ? `hook in ${hookDirs.length} repo${hookDirs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
   $("step").innerHTML = `<h2>5 · Install</h2><p class="lead">Writes config.json, starts the background watcher, builds the Desktop app, runs a first check.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
     ${summary}<div id="errors"></div><div id="progress"></div>
-    <div class="nav"><button class="primary" id="installBtn">${S.installed ? "Save and reinstall" : "Install"}</button></div>`;
+    <div class="nav"><button class="primary" id="installBtn">${S.installed ? "Save and reinstall" : "Install"}</button></div>
+    ${S.support ? `<p class="hint coffee-line">${COFFEE_ICON}<span>Like it?</span><button class="linkbtn" id="coffeeLink">${esc(S.support.label)}</button></p>` : ""}`;
   $("installBtn").onclick = install;
+  if (S.support) $("coffeeLink").onclick = showCoffee;
 }
 async function install() {
   const a = answers;
@@ -536,6 +541,12 @@ async function install() {
       break;
     }
   }
+}
+function showCoffee() {                                // the maintainer's details from support.json, and Copy
+  const s = S.support;
+  ask({title: s.label, sub: esc(s.note), body: coffeeBody(s, esc), buttons: [{label: "Close", value: "close"}], focus: "close"});
+  const copy = $("coffeeCopy");
+  if (copy) copy.onclick = () => coffeeCopy(s, ok => toast(ok ? "Copied " + s.phone : "Select the number and press ⌘C", !ok));
 }
 function guardDialog(guard) {                           // "Will block now": what the first check would hold, before it runs
   const list = guard.holds || [];

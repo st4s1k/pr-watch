@@ -255,3 +255,8 @@ The page tests (`tests/test_pages.py`) run the dashboard pages in headless Googl
 folder, a mock keychain); without Chrome they are skipped.
 
 > Working on pr-watch itself? Start with [`WORK.md`](WORK.md): status, queue and rules, so any session can pick up.
+
+---
+
+Like PR watch? **Buy me a coffee**: the button in the dashboard header, or the line on the setup page's last step,
+shows how (the details live in [`support.json`](support.json)).

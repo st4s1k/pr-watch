@@ -100,4 +100,9 @@ a.pill:hover { filter: brightness(.96); text-decoration: underline; }
 .steps li { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
 .steps li .icon { width: 22px; height: 22px; }
 .panel { background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); }
+dl.coffee-details { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: center; margin: 6px 0 12px; }
+dl.coffee-details dt { color: var(--muted); font-weight: 600; }
+dl.coffee-details dd { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+dl.coffee-details .value { font-weight: 650; font-size: 15px; font-variant-numeric: tabular-nums; user-select: all; }
+dl.coffee-details button { padding: 4px 12px; }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }

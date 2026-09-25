@@ -526,6 +526,37 @@ class Hook(unittest.TestCase):
         self.assertIn('"Edit(/tmp/some-repo/.claude/settings.local.json)"', rules)
 
 
+class Support(unittest.TestCase):
+    """Buy me a coffee: the details come only from support.json; missing or empty hides the button."""
+
+    def support_from(self, content):
+        folder = temp_folder(self)
+        path = os.path.join(folder, "support.json")
+        if content is not None:
+            with open(path, "w") as out:
+                out.write(content)
+        old, server.SUPPORT_FILE = server.SUPPORT_FILE, path
+        try:
+            return server.support_info()
+        finally:
+            server.SUPPORT_FILE = old
+
+    def test_missing_empty_or_silent_file_hides_it(self):
+        for content in (None, "", "{}", "[]", "not json", '{"label": "Buy me a coffee", "note": "thanks"}',
+                        '{"method": "  ", "phone": ""}'):
+            with self.subTest(content=content):
+                self.assertIsNone(self.support_from(content))
+
+    def test_details_are_read_and_the_label_has_a_default(self):
+        info = self.support_from(json.dumps({"method": "Bank transfer", "phone": "+10 000", "extra": "ignored"}))
+        self.assertEqual(info, {"label": "Buy me a coffee", "method": "Bank transfer", "phone": "+10 000", "note": ""})
+        info = self.support_from(json.dumps({"label": "Tip jar", "phone": 12345}))
+        self.assertEqual((info["label"], info["phone"]), ("Tip jar", "12345"))
+
+    def test_the_tracked_file_is_shown(self):
+        self.assertIsNotNone(server.support_info(), "support.json in the repo has the maintainer's details")
+
+
 class IntervalWords(unittest.TestCase):
     def test_presets_in_words(self):
         self.assertEqual([server.every_text(s) for s in server.INTERVAL_PRESETS], ["1 min", "5 min", "15 min", "30 min", "1 h"])

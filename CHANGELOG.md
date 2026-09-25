@@ -4,6 +4,11 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## Unreleased — review skill: references for every claim
+
+### Changed
+- pr-review: every comment ends with a `Refs:` line of links pinned to a commit (code permalink, ticket AC, ADR, CI run, earlier thread, or the exact command and result). Unverified facts are labelled and asked, not stated.
+
 ## 2026-09-25 · eba7107 · Automatic review on, off, or limited
 - **Added** An "Automatic review" switch in the dashboard, and one per repo. Off: new events only notify you, and a coding-agent session is never woken.
 - **Added** Limits in Settings: review automatically only PRs up to a size, and only so many a day ("3 / 5 today" in the top bar).

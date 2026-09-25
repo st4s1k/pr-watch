@@ -105,6 +105,17 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(d["guardName"], "Stale-main guard")
         self.assertEqual(d["health"]["text"], "Not installed")
 
+    def test_reviewing_card_shows_the_claimer_and_the_header_the_watch_owner(self):
+        session = "5e55a0b1-2c3d-4e5f-8a9b-0c1d2e3f4a5b"            # state-seed/claims and watch-owner.json
+        card = pr(self.data, "api", 214)
+        self.assertEqual((card["turn"], card["claim"]["session"]), ("reviewing", session))
+        self.assertIsNone(pr(self.data, "api", 215)["claim"])
+        self.assertEqual((self.data["watchOwner"]["session"], self.data["watchOwner"]["live"]), (session, True))
+        code, page = self.api.call("/")
+        self.assertEqual(code, 200)
+        self.assertIn('id="owner"', page)
+        self.assertIn("by session ${esc(pr.claim.session.slice(0, 8))}", page)
+
     def test_unblock_preview_lists_only_the_guard_hold(self):
         code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 80, "preview": True})
         self.assertEqual(code, 200)

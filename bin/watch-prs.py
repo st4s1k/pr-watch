@@ -8,6 +8,18 @@ Usage:
     watch-prs.py mark <repo> <pr> <head>      record that a pass on <pr> at that head finished.
                                               Give the head the pass read, not the current one: a push
                                               that landed mid-pass must still show up.
+    watch-prs.py claim <repo> <pr> <head> <session>
+                                              take the review pass of <pr> at <head> for <session> before the
+                                              lock is posted. Exit 3 and the holder when another session holds a
+                                              live claim on the same PR and head (claims expire after 2 h and are
+                                              then taken over). One file per claim in <state_dir>/claims/.
+    watch-prs.py release <repo> <pr> <session>
+                                              drop the claims of <session> on <pr> at the end of the pass.
+                                              Exit 3 and the holder when <session> does not hold it.
+    watch-prs.py heartbeat <session>          take or keep the watch: exit 0 when <session> owns it (heartbeat
+                                              refreshed), 3 and "another session is watching (<owner>)" when
+                                              another session sent a heartbeat in the last 3 min.
+                                              <state_dir>/watch-owner.json {session, pid, heartbeat}.
 
 A PR needs a pass when, compared with the last mark:
   - it is open, not a draft, not the reviewer's own ("me" in config.json), and has never been marked;
@@ -19,10 +31,12 @@ Prints nothing when nothing changed. Closed and merged PRs are dropped from the 
 With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>" last: the open PRs that are not the
 reviewer's own (the watcher reads it for its health file).
 State: <state_dir>/review/<name>.json.
+PR_WATCH_NOW=<ISO stamp> fixes the clock of claim, release and heartbeat (the tests).
 """
 import fcntl
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -148,11 +162,125 @@ def mark(config, repo, number, head):
     print(f"marked {repo['name']} PR {number} at {head[:7]}")
 
 
+REFUSED = 3                                           # exit code: another session holds it
+SESSION_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
+
+
+def claim(config, repo, number, head, session, now=None):
+    """(True, the new claim, the expired claim it took over or None) or (False, the holder's claim, None).
+    O_EXCL makes the file the claim; the folder lock makes taking over an expired one safe."""
+    now = now or prwatch.clock()
+    folder = prwatch.claims_dir(config)
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, prwatch.claim_file(repo["name"], number, head))
+    mine = {"session": session, "repo": repo["name"], "pr": int(number), "head": head,
+            "at": now.strftime(prwatch.STAMP), "pid": os.getppid()}
+    taken = None
+    with locked(folder):
+        for name in os.listdir(folder):                   # drop expired claims of other PRs as we pass
+            other = os.path.join(folder, name)
+            if other != path and not prwatch.fresh(load(other), "at", prwatch.CLAIM_TTL, now):
+                os.remove(other)
+        for _ in range(3):
+            try:
+                handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+            except FileExistsError:
+                held = load(path)
+                if held.get("session") != session and prwatch.fresh(held, "at", prwatch.CLAIM_TTL, now):
+                    return False, held, None
+                taken = held if held.get("session") != session else None
+                os.remove(path)                           # expired (or ours again): take it over
+                continue
+            with os.fdopen(handle, "w") as out:
+                json.dump(mine, out)
+            return True, mine, taken
+    raise SystemExit(f"could not write {path}")
+
+
+def release(config, repo, number, session):
+    """(True, number of claims dropped) or (False, the claim another session holds)."""
+    folder = prwatch.claims_dir(config)
+    prefix = f"{repo['name']}.{int(number)}."
+    with locked(folder):
+        try:
+            names = [name for name in os.listdir(folder) if name.startswith(prefix)]
+        except OSError:
+            names = []
+        held = [(os.path.join(folder, name), load(os.path.join(folder, name))) for name in names]
+        mine = [path for path, found in held if found.get("session") == session]
+        if not mine and held:
+            return False, held[0][1]
+        for path in mine:
+            os.remove(path)
+        return True, len(mine)
+
+
+def heartbeat(config, session, now=None):
+    """(True, the owner file) when <session> owns the watch now, or (False, the live owner's file)."""
+    now = now or prwatch.clock()
+    path = prwatch.owner_path(config)
+    with locked(path):
+        owner = load(path)
+        if owner.get("session") not in (None, session) and prwatch.fresh(owner, "heartbeat", prwatch.OWNER_SILENCE, now):
+            return False, owner
+        mine = {"session": session, "pid": os.getppid(), "heartbeat": now.strftime(prwatch.STAMP)}
+        save(path, mine)
+        return True, mine
+
+
+def session_arg(text):
+    if not SESSION_ID.fullmatch(text):
+        sys.exit(f"not a session id: {text!r}")
+    return text
+
+
+def pr_args(config, args):
+    repo = prwatch.find_repo(config, args[0])
+    if not args[1].isdigit():
+        sys.exit(f"not a PR number: {args[1]!r}")
+    return repo, int(args[1])
+
+
+def claims_main(config, action, args):
+    if action == "claim":
+        if len(args) != 4:
+            sys.exit("usage: watch-prs.py claim <repo> <pr> <head> <session>")
+        repo, number = pr_args(config, args)
+        if not re.fullmatch(r"[0-9a-fA-F]{7,40}", args[2]):
+            sys.exit(f"not a commit: {args[2]!r}")
+        done, found, taken = claim(config, repo, number, args[2], session_arg(args[3]))
+        what = f"{repo['name']} PR {number} at {args[2][:7]}"
+        if not done:
+            print(f"refused: {what} is claimed by {found.get('session')} since {found.get('at')}")
+            sys.exit(REFUSED)
+        print(f"claimed {what} for {found['session']}"
+              + (f" (took over the expired claim of {taken.get('session')})" if taken else ""))
+    elif action == "release":
+        if len(args) != 3:
+            sys.exit("usage: watch-prs.py release <repo> <pr> <session>")
+        repo, number = pr_args(config, args)
+        done, found = release(config, repo, number, session_arg(args[2]))
+        if not done:
+            print(f"refused: {repo['name']} PR {number} is claimed by {found.get('session')}, not {args[2]}")
+            sys.exit(REFUSED)
+        print(f"released {repo['name']} PR {number}" if found else f"nothing to release on {repo['name']} PR {number}")
+    else:
+        if len(args) != 1:
+            sys.exit("usage: watch-prs.py heartbeat <session>")
+        done, owner = heartbeat(config, session_arg(args[0]))
+        if not done:
+            print(f"another session is watching ({owner['session']}) - do not arm")
+            sys.exit(REFUSED)
+        print(f"watch owner: {owner['session']}")
+
+
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("check", "mark"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("check", "mark", "claim", "release", "heartbeat"):
         sys.exit(__doc__)
     config = prwatch.load()
-    if sys.argv[1] == "check":
+    if sys.argv[1] in ("claim", "release", "heartbeat"):
+        claims_main(config, sys.argv[1], sys.argv[2:])
+    elif sys.argv[1] == "check":
         if len(sys.argv) > 2:
             lines, count = check_with_count(config, prwatch.find_repo(config, sys.argv[2]))
             for line in lines:

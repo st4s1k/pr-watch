@@ -82,8 +82,9 @@ follow-up; say they are on `main` now. A PR can merge *while* you review it — 
 re-check before posting is for. If you already left comments on a PR that then merged, delete them
 (§6) and keep the findings in the record.
 
-**Another pass already running or done.** Two sessions can wake on the same watch event: every session
-opened in a repo with the hook arms the same Monitor. Before claiming, check both, and stop if either hits:
+**Another pass already running or done.** Two sessions can still meet on one PR (a pass asked for by
+hand while the watch owner reviews it). The claim file comes first (§2, "Watching for new work"); this
+check is the second guard. Before posting the lock, check both, and stop if either hits:
 
 ```bash
 gh api "repos/$REPO/pulls/$PR/reviews" --jq '.[] | select(.user.login==env.ME)
@@ -145,8 +146,31 @@ LaunchAgent <label>  (~/Library/LaunchAgents, every check_interval s, survives r
 Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
   <state_dir>/actions.log` wakes the session on each line (re-arm on its 30-minute
   expiry). The SessionStart hook (a repo's `.claude/settings.local.json`, merged by `install.sh --claude-hook`)
-  runs `$PRW/bin/session-start.sh`: the Monitor command plus the PRs waiting in every repo.
+  runs `$PRW/bin/session-start.sh`: this session's id, the Monitor command (only for the watch owner) plus
+  the PRs waiting in every repo.
 ```
+
+**One session per review pass.** Why: two sessions once reviewed the same PR 20 s apart. Three guards:
+
+1. **One watch owner.** Only the first live session arms the Monitor; `session-start.sh` tells the others
+   `another session is watching (<session>) - do not arm`, and then do not. The Monitor command it prints
+   runs `watch-prs.py heartbeat <session>` every minute (`<state_dir>/watch-owner.json`); after 3 minutes
+   without one the next session to start takes over. When the Monitor prints `another session took over
+   the watch`, stop it.
+2. **Claim before the lock, skip when refused.** For every event you act on, before posting the lock:
+   ```bash
+   SESSION=<this session's id, printed by session-start.sh>
+   HEAD=$(gh pr view "$PR" --json headRefOid -q .headRefOid)
+   $PRW/bin/watch-prs.py claim <repo> "$PR" "$HEAD" "$SESSION" || exit 0   # exit 3: another session has it
+   ```
+   Refused (exit 3, it prints the holder): skip the event, post nothing. A pass the person asked for: tell
+   them who holds it and stop. A claim is one file in `<state_dir>/claims/`, made with `O_EXCL`, so of two
+   sessions exactly one gets it; it expires after 2 h and is then taken over.
+3. **Live lock or finished record** (§1) stays as the second guard, after the claim.
+
+At the end of the pass, after `mark`: `$PRW/bin/watch-prs.py release <repo> "$PR" "$SESSION"` (only the
+holder can; exit 3 otherwise). The dashboard shows the claimer on the Reviewing now card and the watch
+owner in the header.
 
 - **Automatic review decides what wakes the session.** Every event line ends with `· review: auto` or
   `· review: notify only (<reason>)`: off, repo off, over `max_lines`, or daily limit (`max_per_day`)
@@ -180,7 +204,7 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
   `unblocked.json`, `.pr-watchd.last` (start of the last check), `.pr-watchd.lock` (held while a check
   runs), `health.json` (what the last check found: last good check, failures per repo), flags
   `.pr-watchd.no-block` (global off), `.pr-watchd.no-notify` and `.pr-watchd.paused` ({since, until}),
-  `pr-watchd.out`.
+  `pr-watchd.out`, `claims/` (one file per claimed pass) and `watch-owner.json` ({session, pid, heartbeat}).
 - A coding agent in auto mode may refuse to install the LaunchAgent ("Unauthorized Persistence")
   until the user adds permission rules for `launchctl`, `plutil`, the plist and the hook file (README →
   Troubleshooting); the user's "yes" alone does not clear it. Rejected: a 30-minute cron (wakes the
@@ -397,7 +421,7 @@ Post the verdict without being asked. The opening `REQUEST_CHANGES` is a **merge
 opinion about the code: it stops the PR being merged out from under a review that is still running,
 which is the failure the top of this file is about. It is what buys the time to be thorough.
 
-**Before reading the diff**, claim the PR:
+**Before reading the diff**, and after the claim file (§2, "One session per review pass"), claim the PR:
 
 ```bash
 MARKER_ID=$(gh api "repos/$REPO/pulls/$PR/reviews" --input - --jq .id <<'EOF'
@@ -501,6 +525,7 @@ comes off:
 2. Push the finished body once: every step green, `reviewed: all 6 steps done`, the finish time.
 3. Dismiss; the dismissal message is permanent, so it says when the pass finished.
 4. Minimize the entry. **Do not blank it**: the finished table is the record of the pass, folded away.
+5. After the verdict and `mark`: `$PRW/bin/watch-prs.py release <repo> "$PR" "$SESSION"`.
 
 ```bash
 FINAL=1 $PRW/bin/review-status.py "$REPO" "$PR" "$MARKER_ID" "$STATUS" "<session dir>"
@@ -783,6 +808,7 @@ zero and does not re-chase a ghost.
 
 - [ ] One PR, the smallest open one unless a stack says otherwise
 - [ ] Author is not the reviewer (`$ME`); PR is OPEN — re-checked right before posting
+- [ ] `watch-prs.py claim` taken before the lock (refused: skip); released at the end of the pass
 - [ ] `REQUEST_CHANGES` "reviewing: <step>" posted before reading the diff; status loop running,
       file rewritten at every step, progress only
 - [ ] Ticket read, or its absence stated

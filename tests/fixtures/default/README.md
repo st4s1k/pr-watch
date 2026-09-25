@@ -6,7 +6,7 @@ sandbox copies the fixtures (`{{now}}`, `{{now-<N>m}}`, `{{now-<N>h}}`, `{{hhmm-
 | Repo | PR | Meant to show |
 |---|---|---|
 | acme/api (`api`) | #209 | your turn: james replied after your last pass |
-| | #214 | reviewing now: a live "reviewing" lock, step 4 of 6 |
+| | #214 | reviewing now: a live "reviewing" lock, step 4 of 6, claimed by session 5e55a0b1 (`state-seed/claims/`) |
 | | #203 | quiet: approved by you, nothing new |
 | | #212 | quiet: draft |
 | | #215 | your turn: new PR, the smallest (listed first) |
@@ -16,3 +16,6 @@ sandbox copies the fixtures (`{{now}}`, `{{now-<N>m}}`, `{{now-<N>h}}`, `{{hhmm-
 
 The reviewer is `octo-reviewer` on github.com. A hold of the guard on top of the reviewer's own change request
 is set up by the tests that need it (`tests/test_server.py`, `tests/test_watcher.py`).
+
+Session 5e55a0b1 is also the watch owner (`state-seed/watch-owner.json`, heartbeat a minute ago). The
+one-session tests (`tests/test_sessions.py`) start without the seed and set their own clock (`PR_WATCH_NOW`).

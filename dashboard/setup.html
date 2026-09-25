@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up {{TITLE}}</title>
+<style>
+/*{{COMMON_CSS}}*/
+.wrap { max-width: 860px; }
+.stepper { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0; padding: 4px; background: var(--panel);
+  border-radius: 12px; box-shadow: var(--shadow); width: fit-content; max-width: 100%; }
+.stepper button { border: 0; background: none; display: flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 9px;
+  color: var(--muted); font-weight: 600; }
+.stepper button .n { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11.5px;
+  background: var(--grey-bg); color: var(--muted); }
+.stepper button.on { background: var(--blue); color: #fff; } .stepper button.on .n { background: #fff; color: var(--blue); }
+.stepper button.done .n { background: var(--green); color: #fff; }
+.card { background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); padding: 18px 22px; }
+.card h2 { font-size: 18px; color: var(--text); text-transform: none; letter-spacing: -.01em; margin: 0 0 2px; }
+.card .lead { color: var(--muted); margin: 0 0 14px; }
+.rows { margin: 4px 0 0; }
+.crow { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; }
+.crow + .crow { border-top: 1px solid var(--line); }
+.crow .icon { width: 24px; height: 24px; }
+.crow .main { flex: 1; min-width: 0; }
+.crow .main .t { font-weight: 550; overflow-wrap: anywhere; }
+.crow .fix { display: flex; gap: 6px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+.crow .fix code { user-select: all; }
+.group-title { margin: 14px 0 2px; }
+.logincode { margin: 8px 0 2px; padding: 12px 14px; border-radius: 12px; background: var(--blue-bg); color: var(--blue); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.logincode .code { font: 700 22px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .08em; color: var(--text); }
+.logincode a { color: var(--blue); font-weight: 650; }
+.form { display: grid; grid-template-columns: 170px 1fr; gap: 10px 14px; align-items: center; margin: 6px 0 4px; }
+@media (max-width: 620px) { .form { grid-template-columns: 1fr; } }
+.form > label { font-weight: 600; }
+.form .help { grid-column: 2; color: var(--muted); font-size: 12.5px; margin-top: -6px; }
+@media (max-width: 620px) { .form .help { grid-column: 1; } }
+input[type=text], input[type=number], input[type=password], input[type=search], select {
+  width: 100%; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+.err { color: var(--red); font-size: 12.5px; font-weight: 600; }
+.ok { color: var(--green); font-size: 12.5px; font-weight: 600; }
+.picker { border: 1px solid var(--line); border-radius: 12px; max-height: 340px; overflow-y: auto; margin-top: 8px; }
+.owner { padding: 8px 12px 2px; font-weight: 700; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
+  position: sticky; top: 0; background: var(--panel); }
+.pick { display: flex; gap: 8px; align-items: center; padding: 5px 12px; cursor: pointer; }
+.pick:hover { background: var(--grey-bg); }
+.pick .lock { color: var(--muted); font-size: 11.5px; }
+.chosen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chosen .pill { gap: 6px; }
+.chosen .pill button { border: 0; background: none; padding: 0 0 0 2px; color: inherit; font-size: 12px; }
+.addrow { display: flex; gap: 8px; margin-top: 8px; }
+.addrow input { flex: 1; }
+.opt { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; }
+.opt + .opt { border-top: 1px solid var(--line); }
+.opt .text { flex: 1; } .opt .text b { display: block; }
+.opt .more { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+.opt .more label { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.opt .more input { width: 90px; }
+.section { margin: 18px 0 6px; font-weight: 700; font-size: 15px; }
+.hookrow { display: grid; grid-template-columns: auto 120px 1fr; gap: 8px; align-items: center; padding: 5px 0; }
+.rules { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--grey-bg); border-radius: 10px; padding: 10px 12px;
+  white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+.nav { display: flex; gap: 10px; align-items: center; margin-top: 16px; }
+.summary { list-style: none; padding: 0; margin: 6px 0 12px; }
+.summary li { padding: 5px 0; display: flex; gap: 10px; }
+.summary li b { width: 130px; flex: none; }
+.bigdone { text-align: center; padding: 10px 0; }
+.bigdone .icon { width: 44px; height: 44px; border-radius: 14px; margin: 0 auto 8px; }
+.bigdone .icon svg { width: 22px; height: 22px; }
+.bigdone .what { font-weight: 700; font-size: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Set up {{TITLE}}</h1>
+    <span class="spacer"></span>
+    <a class="meta" id="toDash" href="#" style="display:none">Back to the dashboard</a>
+  </header>
+  <nav class="stepper" id="stepper" aria-label="Setup steps"></nav>
+  <main class="card" id="step"></main>
+  <div class="nav">
+    <button id="back">Back</button>
+    <button class="primary" id="next">Next</button>
+    <span class="spacer"></span>
+    <button class="linkbtn danger" id="uninstall" style="display:none" title="Remove the background job, the Desktop app and the skill links">Uninstall</button>
+  </div>
+</div>
+<div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+  <div class="box">
+    <div class="head"><h2 id="dlgTitle"></h2><div class="sub" id="dlgSub"></div></div>
+    <div class="body" id="dlgBody"></div>
+    <div class="foot" id="dlgFoot"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastClose" aria-label="Close">✕</button></div>
+<script>
+const TOKEN = new URLSearchParams(location.search).get("t");
+const Q = "?t=" + encodeURIComponent(TOKEN);
+const $ = id => document.getElementById(id);
+const ICON = {
+  check: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg>',
+  cross: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+  dot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor"/></svg>',
+  spinner: '<svg class="spin" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2a6 6 0 1 0 6 6"/></svg>',
+};
+const STEPS = ["Check", "You & repos", "Options", "Extras", "Install"];
+let S = null, step = 0, answers = null, owners = {}, readableState = {}, loginWho = {}, jiraResult = "", installing = false;
+
+function esc(text) { return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c])); }
+function toast(text, bad) {
+  const t = $("toast"); $("toastText").textContent = text; t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(toast.timer); if (!bad) toast.timer = setTimeout(() => t.className = "toast", 3500);
+}
+$("toastClose").onclick = () => { $("toast").className = "toast"; };
+async function get(path) { const a = await fetch(path + (path.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(TOKEN), {cache: "no-store"}); return a.json(); }
+async function post(path, body) {
+  const a = await fetch(path + Q, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+  try { return await a.json(); } catch (e) { return {ok: false, message: "HTTP " + a.status}; }
+}
+let dialogDone = null;
+function ask({title, sub = "", body = "", buttons, focus}) {
+  return new Promise(resolve => {
+    dialogDone = resolve;
+    $("dlgTitle").textContent = title; $("dlgSub").innerHTML = sub; $("dlgBody").innerHTML = body;
+    $("dlgFoot").innerHTML = buttons.map((b, i) => `<button id="dlgB${i}" class="${b.primary ? "primary" : ""} ${b.danger ? "danger" : ""}">${esc(b.label)}</button>`).join("");
+    buttons.forEach((b, i) => $("dlgB" + i).onclick = () => finish(b.value));
+    $("dialog").classList.add("open");
+    const i = buttons.findIndex(b => b.value === (focus ?? "cancel")); ($("dlgB" + (i < 0 ? 0 : i))).focus();
+  });
+}
+function finish(v) { $("dialog").classList.remove("open"); const d = dialogDone; dialogDone = null; if (d) d(v); }
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("dialog").classList.contains("open")) finish("cancel"); });
+$("dialog").addEventListener("click", e => { if (e.target.id === "dialog") finish("cancel"); });
+
+// ---------- state ----------
+function shortName(full, taken) {
+  let base = full.split("/")[1].replace(/[^A-Za-z0-9_-]/g, "-"), name = base, i = 2;
+  while (taken.has(name)) name = `${base}-${i++}`;
+  return name;
+}
+function initialAnswers() {
+  const c = S.config || {}, d = S.defaults || {};
+  const hosts = S.hosts || [];
+  const host = c.github_host || (hosts[0] && hosts[0].host) || "github.com";
+  const known = hosts.find(h => h.host === host);
+  return {
+    host, me: c.me && c.me !== "your-github-login" ? c.me : (known && known.login) || "",
+    repos: (c.repos || []).filter(r => !/^(team-rocket|rocket-labs)\//.test(r.repo)).map(r => Object.assign({}, r)),
+    title: c.title && c.title !== "Team Rocket PR watch" ? c.title : "PR watch",
+    guard: (c.repos || []).length ? (c.repos || []).some(r => r.blocker !== false && r.stale_main_guard !== false) : true,
+    notifications: c.notifications !== false, autoReview: (c.auto_review || {}).enabled !== false,
+    maxLines: (c.auto_review || {}).max_lines || "", maxPerDay: (c.auto_review || {}).max_per_day || "",
+    interval: c.check_interval || d.check_interval || 60, autoUpdate: c.auto_update === true,
+    jira: {site: c.jira_site || "", email: (S.jira || {}).email || "", token: ""},
+    skills: Object.values(S.skills || {}).some(Boolean), hooks: {},
+  };
+}
+function buildConfig() {
+  const c = Object.assign({}, S.config || {}), a = answers, d = S.defaults || {};
+  for (const k of Object.keys(c)) if (k.startsWith("_")) delete c[k];
+  Object.assign(c, {
+    title: a.title || "PR watch", github_host: a.host, me: a.me, check_interval: Number(a.interval) || 60,
+    notifications: a.notifications, auto_update: a.autoUpdate, jira_site: (a.jira.site || "").replace(/\/$/, ""),
+    auto_review: {enabled: a.autoReview, max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null},
+    repos: a.repos.map(r => { const e = Object.assign({}, r, {blocker: a.guard}); delete e.stale_main_guard; return e; }),
+  });
+  for (const k of ["state_dir", "label", "tickets_dir", "update_check_interval", "update_branch"]) if (c[k] === undefined) c[k] = d[k];
+  if (c.jira_team === undefined) c.jira_team = "";
+  if (c.reference_repos === undefined) c.reference_repos = [];
+  return c;
+}
+
+// ---------- render ----------
+function render() {
+  $("stepper").innerHTML = STEPS.map((name, i) => `<button class="${i === step ? "on" : i < step ? "done" : ""}" data-step="${i}"><span class="n">${i < step ? "✓" : i + 1}</span>${esc(name)}</button>`).join("");
+  document.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { if (!installing) { step = Number(b.dataset.step); render(); } });
+  $("back").style.visibility = step === 0 || installing ? "hidden" : "visible";
+  $("next").style.display = step === STEPS.length - 1 ? "none" : "";
+  $("uninstall").style.display = S.installed ? "" : "none";
+  $("toDash").style.display = S.configured ? "" : "none";
+  [stepCheck, stepRepos, stepOptions, stepExtras, stepInstall][step]();
+}
+function row(entry) {
+  const later = ["setup", "install"].includes(entry.action);       // this wizard does it in a later step
+  const colour = entry.state === "ok" ? "green" : entry.state === "missing" && !later ? "red" : "",
+        icon = entry.state === "ok" ? "check" : entry.state === "missing" && !later ? "cross" : "dot";
+  let fix = "";
+  if (entry.state !== "ok" && entry.fix) {
+    const act = entry.action && !["setup", "install"].includes(entry.action)
+      ? `<button class="${entry.state === "missing" ? "primary" : ""}" data-fix="${esc(entry.action)}">${entry.action.startsWith("login:") ? "Log in" : entry.action.startsWith("scopes:") ? "Add scopes" : "Fix"}</button>` : "";
+    const note = entry.action === "setup" ? '<span class="meta">This setup does it in the next steps.</span>' : entry.action === "install" ? '<span class="meta">Step 5 does it.</span>' : "";
+    fix = later ? `<div class="fix">${note}</div>` : /^https?:/.test(entry.fix)
+      ? `<div class="fix"><a href="${esc(entry.fix)}" target="_blank" rel="noopener">${esc(entry.fix)}</a></div>`
+      : `<div class="fix">${act}<code>${esc(entry.fix)}</code><button class="linkbtn" data-copy="${esc(entry.fix)}">Copy</button>${note}</div>`;
+  }
+  const host = (entry.action || "").includes(":") ? entry.action.split(":")[1] : null;
+  const code = host && loginWho[host] && loginWho[host].code && !loginWho[host].done ? loginBox(loginWho[host]) : "";
+  return `<div class="crow"><span class="icon ${colour}">${ICON[icon]}</span><div class="main"><div class="t">${esc(entry.text)}</div>${fix}${code}</div></div>`;
+}
+function loginBox(l) {
+  return `<div class="logincode"><span>Your code</span><span class="code">${esc(l.code)}</span><button data-copy="${esc(l.code)}">Copy code</button>
+    <a href="${esc(l.link)}" target="_blank" rel="noopener">Open ${esc(l.link.replace(/^https?:\/\//, ""))}</a><span class="meta">Waiting for GitHub…</span></div>`;
+}
+function wireCommon() {
+  document.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => {
+    navigator.clipboard.writeText(b.dataset.copy).then(() => toast("Copied"), () => toast("Select it and press ⌘C", true));
+  });
+}
+function stepCheck() {
+  const items = S.checks || [];
+  const req = items.filter(i => i.group === "required"), opt = items.filter(i => i.group === "optional");
+  const missing = req.filter(i => i.state === "missing" && !["setup", "install"].includes(i.action));
+  $("step").innerHTML = `<h2>1 · Check</h2><p class="lead">What this Mac needs. Green is ready. Red has a fix next to it.</p>
+    ${missing.length ? `<div class="warnbox">${missing.length} thing${missing.length === 1 ? "" : "s"} to fix before installing.</div>` : '<div class="warnbox good">Everything required is ready.</div>'}
+    <div class="group-title"><h2 style="font-size:13px;text-transform:uppercase;color:var(--muted)">Required</h2></div><div class="rows">${req.map(row).join("")}</div>
+    <div class="group-title"><h2 style="font-size:13px;text-transform:uppercase;color:var(--muted)">Optional</h2></div><div class="rows">${opt.map(row).join("")}</div>
+    <div class="nav" style="margin-top:10px"><button id="recheck">Check again</button></div>`;
+  $("recheck").onclick = refreshChecks;
+  document.querySelectorAll("[data-fix]").forEach(b => b.onclick = () => runFix(b.dataset.fix, b));
+  wireCommon();
+}
+async function refreshChecks() {
+  $("step").insertAdjacentHTML("afterbegin", `<p class="meta">${ICON.spinner.replace("<svg", '<svg width="14" height="14"')} Checking…</p>`);
+  S = await get("/api/setup/state"); render();
+}
+async function runFix(action, button) {
+  button.disabled = true; button.innerHTML = ICON.spinner.replace("<svg", '<svg width="14" height="14"') + " Working…";
+  const r = await post("/api/setup/fix", {action});
+  if (r.login) { loginWho[r.login.host] = r.login; pollLogin(r.login.host); window.open(r.login.link, "_blank", "noopener"); }
+  else toast(r.message || (r.ok ? "Done" : "Failed"), !r.ok);
+  if (!r.login) S = await get("/api/setup/state");
+  render();
+}
+async function pollLogin(host) {
+  for (let i = 0; i < 180; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    const l = await get("/api/setup/login?host=" + encodeURIComponent(host));
+    loginWho[host] = Object.assign(loginWho[host] || {}, l);
+    if (l.login || l.done) break;
+  }
+  if (loginWho[host].login) toast(`Logged in to ${host} as ${loginWho[host].login}`); else toast(`Login to ${host} did not finish`, true);
+  S = await get("/api/setup/state"); if (!answers.me && loginWho[host].login && host === answers.host) answers.me = loginWho[host].login;
+  if (host === answers.host) { delete loginWho["@" + host]; loadRepos(); }
+  render();
+}
+
+function stepRepos() {
+  const a = answers, hosts = (S.hosts || []).map(h => h.host);
+  if (a.host && !hosts.includes(a.host)) hosts.push(a.host);
+  const q = (window.repoQuery || "").toLowerCase();
+  const chosen = new Set(a.repos.map(r => r.repo));
+  const list = Object.entries(owners).map(([owner, repos]) => {
+    const shown = repos.filter(r => !q || r.repo.toLowerCase().includes(q));
+    return shown.length ? `<div class="owner">${esc(owner)}</div>` + shown.map(r => `<label class="pick"><input type="checkbox" data-pick="${esc(r.repo)}" ${chosen.has(r.repo) ? "checked" : ""}>
+      <span>${esc(r.name)}</span>${r.private ? '<span class="lock">private</span>' : ""}</label>`).join("") : "";
+  }).join("") || `<p class="meta" style="padding:10px 12px">${window.reposLoading ? "Loading your repos…" : window.reposError ? esc(window.reposError) : "No repos found. Add one by name below."}</p>`;
+  const who = loginWho["@" + a.host], flow = loginWho[a.host];
+  const whoNote = who === undefined ? "" : who.login ? (a.me && a.me !== who.login ? `<span class="err">gh is logged in as ${esc(who.login)}, not ${esc(a.me)}</span>` : `<span class="ok">gh is logged in as ${esc(who.login)}</span>`)
+    : `<span class="err">gh is not logged in to ${esc(a.host)}.</span> <button data-fix="login:${esc(a.host)}">Log in</button>`
+      + (flow && flow.code && !flow.done ? loginBox(flow) : "");
+  $("step").innerHTML = `<h2>2 · You and your repos</h2><p class="lead">Pick the repos whose PRs you review.</p>
+    <div class="form">
+      <label for="host">GitHub host</label><select id="host">${hosts.map(h => `<option ${h === a.host ? "selected" : ""}>${esc(h)}</option>`).join("")}<option value="__other">Other…</option></select>
+      <label for="me">Your login</label><input id="me" type="text" value="${esc(a.me)}" autocomplete="off">
+      <div class="help">${whoNote || "The account gh is logged in as on this host."}</div>
+    </div>
+    <div class="section">Repos · ${a.repos.length} chosen</div>
+    <input type="search" id="filter" placeholder="Search your repos" value="${esc(window.repoQuery || "")}" aria-label="Search your repos">
+    <div class="picker" id="picker">${list}</div>
+    <div class="addrow"><input type="text" id="addName" placeholder="owner/name (not in the list)" aria-label="Add a repo by name"><button id="addBtn">Add</button></div>
+    <div class="chosen">${a.repos.map(r => {
+      const st = readableState[r.repo];
+      const kind = st === undefined ? "" : st === null ? "green" : "red";
+      return `<span class="pill ${kind}" title="${esc(st || (st === null ? "readable" : "checking…"))}">${st === null ? ICON.check : st ? ICON.cross : ICON.dot}${esc(r.repo)}<button data-drop="${esc(r.repo)}" aria-label="Remove ${esc(r.repo)}">✕</button></span>`;
+    }).join("")}</div>`;
+  $("host").onchange = async e => {
+    let h = e.target.value;
+    if (h === "__other") { h = prompt("GitHub host (e.g. github.example.com)") || a.host; }
+    a.host = h.trim(); owners = {}; loadRepos(); render();
+  };
+  $("me").oninput = e => { a.me = e.target.value.trim(); };
+  $("me").onchange = () => render();
+  $("filter").oninput = e => { window.repoQuery = e.target.value; const pos = e.target.selectionStart; render(); const f = $("filter"); f.focus(); f.setSelectionRange(pos, pos); };
+  document.querySelectorAll("[data-pick]").forEach(box => box.onchange = () => toggleRepo(box.dataset.pick, box.checked));
+  document.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => toggleRepo(b.dataset.drop, false));
+  $("addBtn").onclick = () => { const v = $("addName").value.trim(); if (/^[\w.-]+\/[\w.-]+$/.test(v)) toggleRepo(v, true); else toast("owner/name, e.g. acme/api", true); };
+  document.querySelectorAll("[data-fix]").forEach(b => b.onclick = () => runFix(b.dataset.fix, b));
+  wireCommon();
+}
+function toggleRepo(full, on) {
+  const a = answers;
+  if (on && !a.repos.some(r => r.repo === full)) {
+    const taken = new Set(a.repos.map(r => r.name));
+    a.repos.push({repo: full, name: shortName(full, taken)});
+    checkReadable();
+  }
+  if (!on) a.repos = a.repos.filter(r => r.repo !== full);
+  render();
+}
+let readableTimer = null;
+function checkReadable() {
+  clearTimeout(readableTimer);
+  readableTimer = setTimeout(async () => {
+    const r = await post("/api/setup/readable", {host: answers.host, repos: answers.repos.map(x => x.repo)});
+    Object.assign(readableState, r.results || {});
+    loginWho["@" + answers.host] = {login: r.login};
+    if (!answers.me && r.login) answers.me = r.login;
+    if (step === 1) render();
+  }, 300);
+}
+async function loadRepos() {
+  window.reposLoading = true; window.reposError = "";
+  const r = await get("/api/setup/repos?host=" + encodeURIComponent(answers.host));
+  owners = r.owners || {}; window.reposLoading = false; window.reposError = r.error || "";
+  checkReadable();
+  if (step === 1) render();
+}
+
+function sw(id, on, label, hint) {
+  return `<div class="opt"><label class="switch"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><span class="track"></span></label>
+    <div class="text"><b>${esc(label)}</b><span class="hint">${esc(hint)}</span><div class="more" id="${id}More"></div></div></div>`;
+}
+function stepOptions() {
+  const a = answers;
+  $("step").innerHTML = `<h2>3 · Options</h2><p class="lead">You can change all of these later in ⚙ Settings.</p>
+    <div class="form"><label for="title">Name</label><input id="title" type="text" value="${esc(a.title)}">
+      <div class="help">On the dashboard, the notifications and the Desktop app.</div></div>
+    ${sw("oGuard", a.guard, S.guardName || "Stale-main guard", S.guardHint || "")}
+    ${sw("oNotify", a.notifications, "Notifications", "A macOS notification for each new PR event.")}
+    ${sw("oAuto", a.autoReview, "Automatic review", "A coding-agent session reviews new events by itself. Off: you only get notified.")}
+    ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}
+    <div class="form"><label for="interval">Check every (s)</label><input id="interval" type="number" min="30" value="${esc(a.interval)}">
+      <div class="help">At least 30.</div></div>`;
+  $("oAutoMore").innerHTML = `<label>up to <input id="maxLines" type="number" min="1" placeholder="any" value="${esc(a.maxLines)}"> lines</label>
+    <label><input id="maxPerDay" type="number" min="1" placeholder="any" value="${esc(a.maxPerDay)}"> a day</label>`;
+  $("title").oninput = e => a.title = e.target.value;
+  $("oGuard").onchange = e => a.guard = e.target.checked;
+  $("oNotify").onchange = e => a.notifications = e.target.checked;
+  $("oAuto").onchange = e => a.autoReview = e.target.checked;
+  $("oUpdate").onchange = e => a.autoUpdate = e.target.checked;
+  $("interval").oninput = e => a.interval = e.target.value;
+  $("maxLines").oninput = e => a.maxLines = e.target.value;
+  $("maxPerDay").oninput = e => a.maxPerDay = e.target.value;
+}
+
+function stepExtras() {
+  const a = answers;
+  const hooks = a.repos.map(r => {
+    const h = a.hooks[r.name] || {on: false, dir: ""};
+    return `<div class="hookrow"><input type="checkbox" data-hook="${esc(r.name)}" ${h.on ? "checked" : ""} aria-label="Hook for ${esc(r.name)}">
+      <span class="tag" style="font-weight:700">${esc(r.name)}</span><input type="text" data-hookdir="${esc(r.name)}" placeholder="local folder of ${esc(r.repo)}" value="${esc(h.dir)}"></div>`;
+  }).join("") || '<p class="meta">No repos chosen.</p>';
+  const dirs = Object.values(a.hooks).filter(h => h.on && h.dir).map(h => h.dir);
+  const rules = (S.rules || []).filter(r => !r.includes("<repo dir>")).concat(dirs.length ? dirs.map(d => `"Edit(${d.replace(/\/$/, "")}/.claude/settings.local.json)"`) : ['"Edit(<repo dir>/.claude/settings.local.json)"']);
+  $("step").innerHTML = `<h2>4 · Extras</h2><p class="lead">Optional. Skip this step if you do not use Jira or a coding agent.</p>
+    <div class="section">Jira (for the ticket skill)</div>
+    <div class="form">
+      <label for="jSite">Site</label><input id="jSite" type="text" placeholder="https://acme.atlassian.net" value="${esc(a.jira.site)}">
+      <label for="jEmail">Work email</label><input id="jEmail" type="text" value="${esc(a.jira.email)}" autocomplete="off">
+      <label for="jToken">API token</label><input id="jToken" type="password" placeholder="${(S.jira || {}).hasToken ? "saved (leave empty to keep)" : "from id.atlassian.com"}" value="${esc(a.jira.token)}" autocomplete="off">
+      <div class="help"><a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">Create a token</a>. Saved to ~/.config/jira/credentials (mode 600).</div>
+      <span></span><div><button id="jTest">Test</button> <span id="jResult">${jiraResult}</span></div>
+    </div>
+    <div class="section">Coding agent (Claude Code)</div>
+    <div class="opt"><label class="switch"><input type="checkbox" id="oSkills" ${a.skills ? "checked" : ""}><span class="track"></span></label>
+      <div class="text"><b>Install the review skills</b><span class="hint">Links pr-review, jira-ticket and simple-message into ~/.claude/skills. Never overwrites your own folders.</span></div></div>
+    <p class="hint" style="margin:10px 0 4px">Session hook per repo: new sessions in that folder list the PRs waiting. Added to its .claude/settings.local.json, with a backup.</p>
+    ${hooks}
+    <p class="hint" style="margin:12px 0 4px">In auto mode the agent needs these permission rules (add them to permissions.allow in ~/.claude/settings.json):</p>
+    <div class="rules" id="rules">${rules.map(esc).join(",\n")}</div><button class="linkbtn" data-copy="${esc(rules.join(",\n"))}">Copy rules</button>`;
+  $("jSite").oninput = e => a.jira.site = e.target.value.trim();
+  $("jEmail").oninput = e => a.jira.email = e.target.value.trim();
+  $("jToken").oninput = e => a.jira.token = e.target.value.trim();
+  $("jTest").onclick = async () => {
+    if (!a.jira.token) { toast("Enter the token to test it", true); return; }
+    $("jResult").innerHTML = ICON.spinner.replace("<svg", '<svg width="14" height="14"');
+    const r = await post("/api/setup/jira", a.jira);
+    jiraResult = `<span class="${r.ok ? "ok" : "err"}">${esc(r.message)}</span>`; $("jResult").innerHTML = jiraResult;
+  };
+  $("oSkills").onchange = e => a.skills = e.target.checked;
+  document.querySelectorAll("[data-hook]").forEach(b => b.onchange = () => { const n = b.dataset.hook; a.hooks[n] = Object.assign(a.hooks[n] || {dir: ""}, {on: b.checked}); render(); });
+  document.querySelectorAll("[data-hookdir]").forEach(i => i.onchange = () => { const n = i.dataset.hookdir; a.hooks[n] = Object.assign(a.hooks[n] || {on: true}, {dir: i.value.trim()}); render(); });
+  wireCommon();
+  const unknown = a.repos.filter(r => !(a.hooks[r.name] && a.hooks[r.name].dir)).map(r => r.name);
+  if (unknown.length && !stepExtras.guessed) {
+    stepExtras.guessed = true;
+    get("/api/setup/dirs?names=" + encodeURIComponent(unknown.join(","))).then(r => {
+      for (const [n, d] of Object.entries(r.dirs || {})) if (d) a.hooks[n] = Object.assign({on: false}, a.hooks[n] || {}, {dir: d});
+      if (step === 3) render();
+    });
+  }
+}
+
+function stepInstall(job) {
+  const a = answers;
+  const hookDirs = Object.values(a.hooks).filter(h => h.on && h.dir).map(h => h.dir);
+  const summary = `<ul class="summary">
+    <li><b>GitHub</b><span>${esc(a.me || "?")} on ${esc(a.host)}</span></li>
+    <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : '<span class="err">none chosen (step 2)</span>'}</span></li>
+    <li><b>Options</b><span>${esc([a.guard ? "Stale-main guard on" : "guard off", a.notifications ? "notifications" : "no notifications", a.autoReview ? "automatic review" : "no automatic review", a.autoUpdate ? "auto-update" : "", `every ${a.interval} s`].filter(Boolean).join(" · "))}</span></li>
+    <li><b>Extras</b><span>${esc([a.jira.site ? "Jira" : "", a.skills ? "skills" : "", hookDirs.length ? `hook in ${hookDirs.length} repo${hookDirs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
+  $("step").innerHTML = `<h2>5 · Install</h2><p class="lead">Writes config.json, starts the background watcher, builds the Desktop app, runs a first check.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
+    ${summary}<div id="errors"></div><div id="progress"></div>
+    <div class="nav"><button class="primary" id="installBtn">${S.installed ? "Save and reinstall" : "Install"}</button></div>`;
+  $("installBtn").onclick = install;
+}
+async function install() {
+  const a = answers;
+  if (!a.repos.length) { toast("Choose at least one repo (step 2)", true); return; }
+  installing = true; $("installBtn").disabled = true; $("back").style.visibility = "hidden";
+  render_progress([["blue", "spinner", "Checking your answers with GitHub…"]]);
+  const hookDirs = Object.values(a.hooks).filter(h => h.on && h.dir).map(h => h.dir);
+  const r = await post("/api/setup/install", {config: buildConfig(), skills: a.skills, hooks: hookDirs,
+    jira: a.jira.email && a.jira.token ? {email: a.jira.email, token: a.jira.token} : null});
+  if (!r.ok) {
+    installing = false; $("installBtn").disabled = false; $("progress").innerHTML = ""; $("back").style.visibility = "visible";
+    const errs = r.errors || {};
+    const where = k => k === "me" || k === "github_host" || k.startsWith("repos") ? 1 : 2;
+    $("errors").innerHTML = `<div class="warnbox bad">${esc(r.message || "Not installed.")}<ul class="plain">${Object.entries(errs).map(([k, v]) =>
+      `<li><b>${esc(k.startsWith("repos.") ? (a.repos[Number(k.split(".")[1])] || {}).repo || k : k)}</b> ${esc(v)} <button class="linkbtn" data-goto="${where(k)}">Fix in step ${where(k) + 1}</button></li>`).join("")}</ul></div>`;
+    document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { step = Number(b.dataset.goto); render(); });
+    return;
+  }
+  for (;;) {
+    await new Promise(res => setTimeout(res, 800));
+    const job = await get("/api/setup/progress");
+    render_progress(job.lines.map(l => {
+      const bad = /^✗|FAILED|failed|not installed|refused/.test(l) && !/^first check OK/.test(l);
+      return [bad ? "red" : /first check OK|Done|test notification/.test(l) ? "green" : "", bad ? "cross" : "check", esc(l.replace(/^[•✗]\s*/, ""))];
+    }).concat(job.done ? [] : [["blue", "spinner", "Working…"]]));
+    if (job.done) {
+      installing = false;
+      S = await get("/api/setup/state");
+      const firstOk = job.lines.some(l => l.startsWith("first check OK"));
+      $("progress").insertAdjacentHTML("beforeend", `<div class="bigdone"><div class="icon ${job.ok ? "green" : "red"}">${job.ok ? ICON.check : ICON.cross}</div>
+        <div class="what">${job.ok ? (firstOk ? "Installed and working" : "Installed") : "Not installed"}</div>
+        ${job.ok ? '<p class="meta">Opening the dashboard…</p><button class="primary" id="openDash">Open the dashboard</button>' : '<p class="meta">Fix the red line above, then press Install again.</p>'}</div>`);
+      $("installBtn").disabled = false; $("back").style.visibility = "visible";
+      if (job.ok) { $("openDash").onclick = () => location.href = "/" + Q; if (!S.dryRun) setTimeout(() => location.href = "/" + Q, 4000); }
+      break;
+    }
+  }
+}
+function render_progress(rows) {
+  $("progress").innerHTML = `<ul class="steps">${rows.map(([c, i, t]) => `<li><span class="icon ${c}">${ICON[i]}</span><span>${t}</span></li>`).join("")}</ul>`;
+}
+
+$("back").onclick = () => { if (step > 0) { step--; render(); } };
+$("next").onclick = () => {
+  if (step === 1 && !answers.repos.length) { toast("Choose at least one repo", true); return; }
+  if (step === 1 && !answers.me) { toast("Enter your login", true); return; }
+  if (step < STEPS.length - 1) { step++; render(); window.scrollTo(0, 0); }
+};
+$("toDash").onclick = e => { e.preventDefault(); location.href = "/" + Q; };
+$("uninstall").onclick = async () => {
+  const choice = await ask({title: "Uninstall PR watch?", sub: "Removes the background job, the Desktop app and the skill links. Keeps config.json and your logs.",
+    buttons: [{label: "Cancel", value: "cancel"}, {label: "Uninstall", value: "go", danger: true}], focus: "cancel"});
+  if (choice !== "go") return;
+  const r = await post("/api/setup/uninstall", {});
+  await ask({title: r.ok ? "Uninstalled" : "Uninstall failed", body: `<ul class="plain">${(r.lines || []).map(l => `<li>${esc(l)}</li>`).join("")}</ul>`,
+    buttons: [{label: "Close", value: "close", primary: true}], focus: "close"});
+  S = await get("/api/setup/state"); render();
+};
+
+(async () => {
+  $("step").innerHTML = `<p class="meta">${ICON.spinner.replace("<svg", '<svg width="14" height="14"')} Checking this Mac…</p>`;
+  S = await get("/api/setup/state");
+  answers = initialAnswers();
+  render();
+  loadRepos();
+})();
+</script>
+</body>
+</html>

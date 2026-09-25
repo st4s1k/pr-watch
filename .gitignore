@@ -1,0 +1,9 @@
+config.json
+*.tmp
+*.lock
+state/
+*.log
+*.out
+*.app/
+__pycache__/
+.DS_Store

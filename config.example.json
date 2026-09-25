@@ -1,0 +1,14 @@
+{
+  "title": "Team Rocket PR watch",
+  "github_host": "github.com",
+  "me": "your-github-login",
+  "state_dir": "~/.pr-watch",
+  "check_interval": 60,
+  "notifications": true,
+  "label": "local.pr-watch",
+  "repos": [
+    {"repo": "team-rocket/launch-api", "name": "api", "blocker": true},
+    {"repo": "team-rocket/launch-web", "name": "web", "blocker": false},
+    {"repo": "rocket-labs/telemetry", "name": "telemetry", "host": "github.example-corp.com", "me": "your-corp-login"}
+  ]
+}

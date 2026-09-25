@@ -99,6 +99,10 @@ come at the very end: every UI item above changes them.
     `dashboard-settings`, `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add
     `docs/make-screenshots.sh` (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they
     can be redone after any UI change. `themes.png` keeps all the themes.
+17. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
+    light page and on a dark one). Inspiration only, not a copy: take the palette from spring.io when built and tune
+    it with the contrast checks. They go under "Colour themes" in the picker and into `docs/themes.png`. Names to
+    settle when built: the brand name, or a neutral one as with Ocean Breeze.
 
 ## Later (parked, not in the queue)
 

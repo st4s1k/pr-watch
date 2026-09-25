@@ -184,6 +184,9 @@ def check(config, write=True):
     except Exception as failure:                   # offline, no access, no upstream: record, never raise
         info = dict(previous, error=str(failure)[:240])
     info["checkedAt"] = now()
+    for key in ("autoTried", "autoResult"):       # an automatic update tries each upstream commit once: keep
+        if key in previous:                        # the record, or a refusal would be retried (and notified)
+            info.setdefault(key, previous[key])    # after every check
     info["new"] = bool(info.get("behind")) and info.get("remote") != previous.get("notifiedRemote")
     info["notifiedRemote"] = info.get("remote") if info["new"] else previous.get("notifiedRemote")
     if write:
@@ -210,7 +213,7 @@ def status(config):
 def log_action(config, line):
     os.makedirs(config["state_dir"], exist_ok=True)
     with open(os.path.join(config["state_dir"], "actions.log"), "a") as out:
-        out.write(f"{now()} pr-watch {line}\n")
+        out.write(f"{now()} pr-watch {' '.join(str(line).split())}\n")
 
 
 def apply(config, how="updated"):

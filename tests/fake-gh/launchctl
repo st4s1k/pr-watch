@@ -2,16 +2,31 @@
 """A stub launchctl for the tests: keeps "loaded" and "disabled" per label under $HOME/.fake-gh/launchd and
 never talks to launchd. bootstrap (RunAtLoad) and kickstart run the plist's program once in the background,
 with the plist's environment, like launchd would. FAKE_LAUNCHCTL_NO_RUN=1 skips running it.
-Every call is logged to $HOME/.fake-gh/launchctl.log."""
+A plist whose PATH would find any gh but the fake one is refused (exit 78): a job started from it would call
+the real gh. Every call is logged to $HOME/.fake-gh/launchctl.log."""
 import json
 import os
 import plistlib
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
 
 ROOT = os.path.join(os.environ.get("FAKE_GH_DIR") or os.path.join(os.path.expanduser("~"), ".fake-gh"), "launchd")
 ARGS = sys.argv[1:]
+
+
+FAKE_BIN = os.path.dirname(os.path.realpath(__file__))
+
+
+def refuse_real_gh(plist):
+    """Exit 78 when the job's PATH finds a gh other than the fake one."""
+    path = (plist.get("EnvironmentVariables") or {}).get("PATH", "")
+    found = shutil.which("gh", path=path)
+    if not found or os.path.dirname(os.path.realpath(found)) != FAKE_BIN:
+        sys.stderr.write(f"fake launchctl: refused {plist.get('Label')}: its PATH ({path}) finds "
+                         f"{found or 'no gh'}, not the fake gh\n")
+        sys.exit(78)
 
 
 def label_of(target):
@@ -61,6 +76,7 @@ def main():
         with open(plist_path, "rb") as source:
             plist = plistlib.load(source)
         label = plist["Label"]
+        refuse_real_gh(plist)
         if os.path.exists(mark("disabled", label)):
             sys.stderr.write("Bootstrap failed: 5: Input/output error\n")
             sys.exit(5)
@@ -84,6 +100,8 @@ def main():
         if not os.path.exists(mark("loaded", label)):
             sys.stderr.write(f"Could not find service \"{label}\"\n")
             sys.exit(113)
+        with open(mark("loaded", label)) as held, open(held.read().strip(), "rb") as source:
+            refuse_real_gh(plistlib.load(source))
         start(label)
         return
     if command in ("enable", "disable"):

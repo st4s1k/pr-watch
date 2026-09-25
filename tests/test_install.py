@@ -131,6 +131,39 @@ class Installer(unittest.TestCase):
                 config = json.load(saved)
             self.assertEqual((config["github_host"], config["me"]), ("github.com", "octo-reviewer"))
             self.assertEqual([r["repo"] for r in config["repos"]], ["acme/api", "acme/web"])
+            # the guard would hold PRs at once: it lists them, and without a yes it stays off
+            self.assertIn("Will block now, under your name:", result.stdout)
+            self.assertIn("web #77  CI on old main", result.stdout)
+            self.assertEqual([r["blocker"] for r in config["repos"]], [False, False])
+            self.assertEqual(box.mutations(), [])
+
+    def test_first_run_turns_the_guard_on_after_a_yes(self):
+        with Sandbox(config=False) as box:
+            box.run(["/usr/bin/python3", "bin/setup.py", "init"], stdin="\n\nacme/api, acme/web\ny\n")
+            with open(box.config) as saved:
+                self.assertEqual([r["blocker"] for r in json.load(saved)["repos"]], [True, True])
+
+    def test_ctl_help_names_the_guard(self):
+        with Sandbox() as box:
+            result = box.run(["bin/pr-watch-ctl.sh", "nonsense"])
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Stale-main guard", result.stdout)
+            self.assertIn("blocker-on [repo]", result.stdout)
+
+    def test_the_fake_launchctl_refuses_a_job_that_would_run_the_real_gh(self):
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            with open(plist(box)) as source:
+                text = source.read()
+            fake_first = os.path.join(REPO, "tests", "fake-gh") + ":"
+            self.assertIn("<string>" + fake_first, text)
+            real = text.replace("<string>" + fake_first, "<string>/opt/homebrew/bin:/usr/local/bin:")
+            other = os.path.join(box.home, "other.plist")
+            with open(other, "w") as out:
+                out.write(real.replace(f"test.pr-watch.{box.id}", f"test.other.{box.id}"))
+            result = box.run([os.path.join(REPO, "tests", "fake-gh", "launchctl"), "bootstrap", f"gui/{os.getuid()}", other])
+            self.assertEqual(result.returncode, 78, result.stderr)
+            self.assertIn("not the fake gh", result.stderr)
 
     def test_jira_site_comes_from_the_config(self):
         with Sandbox() as box:

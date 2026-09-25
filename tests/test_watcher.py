@@ -1,6 +1,8 @@
 """One watcher cycle (bin/pr-watchd.py) at a time, in a sandbox with the fake gh."""
 import json
 import os
+import re
+import shutil
 import sys
 import unittest
 
@@ -83,6 +85,26 @@ class Watcher(unittest.TestCase):
             self.assertEqual(state["lastGoodAt"], good)
             self.assertIsNotNone(state["badSince"])
             self.assertEqual({e["kind"] for e in state["repos"].values()}, {"down"})
+            for line in box.state_file("actions.log").splitlines():   # gh's hint lines stay on the same line
+                self.assertRegex(line, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ ")
+
+    def test_first_look_reviews_nothing_by_itself(self):
+        with Sandbox() as box:
+            os.remove(os.path.join(box.state, ".reported.json"))       # a fresh install: nothing seen yet
+            shutil.rmtree(os.path.join(box.state, "review"))
+            before = len(box.state_file("events.log").splitlines())
+            box.run(CYCLE)
+            events = box.state_file("events.log").splitlines()[before:]
+            self.assertEqual(len(events), 7, events)
+            self.assertTrue(all(line.endswith("review: notify only (first look)") for line in events), events)
+            self.assertEqual(box.state_file("review-count.json"), "")
+            counts = [n for n in box.notifications() if any("open PRs to review" in part for part in n)]
+            self.assertEqual(len(counts), 2, "one count per repo, not one per PR")
+            box.repo("acme/api", lambda r: r["prs"].append({"number": 220, "title": "Later", "author": {"login": "mia"},
+                                                              "headRefOid": "2" * 40, "additions": 5, "deletions": 1}))
+            box.run(CYCLE)
+            self.assertTrue(box.state_file("events.log").rstrip().endswith("api PR 220 (6 lines): new PR by mia: Later · review: auto"))
+            self.assertEqual(json.loads(box.state_file("review-count.json")).popitem()[1], 1)
 
 
 if __name__ == "__main__":

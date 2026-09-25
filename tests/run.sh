@@ -48,7 +48,9 @@ fi
 [ $FAIL = 0 ] && echo "ok   every file parses"
 
 echo "== no personal or company strings in tracked files"
-if git grep -n -i -E "skim|acme|alex|acme|acme|acme|acme|501" -- . ':!*.png' ':!tests/run.sh'; then
+# each word is written with one letter in brackets: the pattern matches the word, but this file does not
+# contain it, so the check covers this file too
+if git grep -n -i -E "j[d]oe|b[i]gteam|a[l]ex|b[i]gshop|a[c]me-api|a[c]me88|s[h]opview|5[0]1" -- . ':!*.png'; then
   echo "FAIL personal or company strings above"; FAIL=1
 else
   echo "ok   none"

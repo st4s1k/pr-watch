@@ -14,9 +14,11 @@ Each cycle, for every repo, for every open PR into the default branch that is no
    the repo's short name and ending with the automatic-review decision ("api PR 47 (215 lines): pushed
    ... · review: auto", or "· review: notify only (over 400 lines)"), and to a macOS notification with the
    same decision. The first time a repo is watched, its PRs are logged one by one but notified once, as a
-   count. A coding-agent session starts a review pass only for "review: auto" lines (config
+   count, all as "review: notify only (first look)": the first look reviews nothing by itself and uses up
+   none of max_per_day. A coding-agent session starts a review pass only for "review: auto" lines (config
    "auto_review": on/off, max_lines, max_per_day; per repo "auto_review": false).
-2. Hold (the Stale-main guard: repo "blocker": true, and no global .pr-watchd.no-block flag). It holds a
+2. Hold (the Stale-main guard: repo "blocker": true, and no global .pr-watchd.no-block flag; the decision is
+   prwatch.guard_plan, the same one the dashboard's "Will block now" preview lists). It holds a
    PR until its checks have run on the latest default branch. If the PR conflicts with it, or its latest
    pull_request run was based on an older commit, post a REQUEST_CHANGES saying so — unless one of ours
    already says it and still blocks. GitHub counts only a reviewer's latest review: an APPROVED or
@@ -60,7 +62,6 @@ sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 import update  # noqa: E402
 
-REBASE_ASK = re.compile(r"^(Checks ran against \S+@|The branch conflicts with \S+ )")
 dry_run = os.environ.get("DRY_RUN") == "1"
 force_block = dry_run and os.environ.get("FORCE_BLOCK") == "1"
 CONFIG = {}
@@ -77,8 +78,9 @@ def now():
 
 
 def append(name, line):
+    """One line per entry: the dashboard reads each line as one timestamped entry."""
     with open(os.path.join(STATE, name), "a") as out:
-        out.write(f"{now()} {line}\n")
+        out.write(f"{now()} {' '.join(str(line).split())}\n")
 
 
 def notify(text, url=None, group=None, subtitle=None):
@@ -95,7 +97,8 @@ def watch(repo, reported):
     run = subprocess.run([sys.executable, os.path.join(HERE, "watch-prs.py"), "check", repo["name"]],
                          capture_output=True, text=True, env=dict(os.environ, PR_WATCH_COUNT="1"))
     if run.returncode != 0:                            # the last line of its traceback says what gh answered
-        raise RuntimeError((run.stderr.strip().splitlines() or ["watch-prs.py failed"])[-1][:300])
+        last = (run.stderr.strip().splitlines() or ["watch-prs.py failed"])[-1]
+        raise RuntimeError(re.sub(r"^\w*(Error|Exception): ", "", last)[:300])
     current = []
     for line in run.stdout.splitlines():
         if line.startswith("# open "):
@@ -105,11 +108,12 @@ def watch(repo, reported):
     first_time = repo["name"] not in reported
     seen = set(reported.get(repo["name"], []))
     fresh = [line for line in current if line not in seen]
-    autos = 0
     for line in fresh:
-        auto, decision = prwatch.review_decision(CONFIG, repo, prwatch.lines_in(line), AUTO["today"])
+        if first_time:                                 # the first look lists every open PR: none is reviewed
+            auto, decision = False, prwatch.FIRST_LOOK     # automatically and none counts toward max_per_day
+        else:
+            auto, decision = prwatch.review_decision(CONFIG, repo, prwatch.lines_in(line), AUTO["today"])
         if auto:
-            autos += 1
             AUTO["today"] += 1
             if not dry_run:
                 prwatch.count_auto(CONFIG)
@@ -123,10 +127,9 @@ def watch(repo, reported):
             notify(text, url=prwatch.pr_url(repo, number) if number else None,
                    group=f"{repo['name']}#{number}" if number else repo["name"], subtitle=f"review: {decision}")
     if first_time and fresh:
-        split = "all auto" if autos == len(fresh) else "all notify only" if not autos else \
-            f"{autos} auto, {len(fresh) - autos} notify only"
         notify(f"{repo['name']}: {len(fresh)} open PR{'s' if len(fresh) > 1 else ''} to review",
-               url=f"https://{repo['host']}/{repo['repo']}/pulls", group=repo["name"], subtitle=f"review: {split}")
+               url=f"https://{repo['host']}/{repo['repo']}/pulls", group=repo["name"],
+               subtitle=f"review: {prwatch.FIRST_LOOK}")
     return current
 
 
@@ -160,54 +163,31 @@ def block(repo, branch):
             continue
         number, head = pr["number"], pr["headRefOid"]
         key = f"{repo['name']}#{number}"
-        if key in UNBLOCKED:
-            if UNBLOCKED[key] == head:
-                explain(repo, number, "skipped: unblocked from the dashboard at this head")
-                continue
-            CLEARED[key] = UNBLOCKED[key]              # a new push: normal rules apply again
-        reviews = sorted((r for r in prwatch.gh(host, "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
-                          if r["user"]["login"] == me), key=lambda r: (r.get("submitted_at") or "", r["id"]))
-        mine = [r for r in reviews if r["state"] == "CHANGES_REQUESTED"]
-        # GitHub counts only a reviewer's latest review: an APPROVED or DISMISSED one after a request
-        # cancels its block (a COMMENTED one does not). So "blocked" means our latest such review is a request.
-        decisive = [r for r in reviews if r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")]
-        blocked = bool(decisive) and decisive[-1]["state"] == "CHANGES_REQUESTED"
-        if any("reviewing" in (r.get("body") or "")[:80] for r in mine):
-            explain(repo, number, "skipped: a review pass holds it (live lock)")
-            continue
-        asks = [r for r in mine if REBASE_ASK.match(r.get("body") or "")]
+        if key in UNBLOCKED and UNBLOCKED[key] != head:
+            CLEARED[key] = UNBLOCKED[key]                  # a new push: normal rules apply again
+        reviews = prwatch.gh(host, "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
         runs = (prwatch.gh(host, "api", f"repos/{repo['repo']}/actions/runs?head_sha={head}&event=pull_request&per_page=20")
                 or {}).get("workflow_runs", [])
-        bases = [run["pull_requests"][0]["base"]["sha"] for run in runs if run.get("pull_requests")]
-        base = bases[0] if bases else None             # newest run first
-        latest = head_of_branch[:7]
-        if pr["mergeable"] == "CONFLICTING":
-            body = (f"The branch conflicts with {branch} (now {latest}), so no checks have run on {head[:7]}. "
-                    f"Rebase on {branch} and push so they run.")
-        elif base and base != head_of_branch:
-            body = (f"Checks ran against {branch}@{base[:7]}; {branch} is now {latest}. "
-                    f"Rebase on {branch} and push so they run again.")
-        else:
-            body = None
-        if body and asks and blocked:
-            explain(repo, number, f"already blocked: {asks[-1]['body'][:90]}")
-        elif body and asks:                            # the old request no longer blocks: replace it
-            for ask in asks:
+        # the same decision the dashboard's "Will block now" preview shows (prwatch.guard_plan)
+        plan = prwatch.guard_plan(pr, reviews, runs, branch, head_of_branch, me, UNBLOCKED.get(key))
+        action, latest = plan["action"], head_of_branch[:7]
+        if action in ("skip", "already", "fine"):
+            explain(repo, number, ("skipped: " if action == "skip" else "") + plan["why"])
+            continue
+        if action == "replace":                        # the old request no longer blocks: replace it
+            for ask in plan["asks"]:
                 act(repo, f"PR {number}: dismiss {ask['id']} (a later review of ours cancelled its block)",
                     "api", "-X", "PUT", f"repos/{repo['repo']}/pulls/{number}/reviews/{ask['id']}/dismissals",
                     "-f", "event=DISMISS", "-f", "message=replaced by the request below (same reason)")
-            asks = []
-        elif not body:
-            explain(repo, number, f"fine: CI on {branch}@{(base or 'none')[:7]}, latest {latest}, {pr['mergeable']}")
-        if body and not asks:
-            act(repo, f"PR {number}: request changes: {body}",
+        if action in ("hold", "replace"):
+            act(repo, f"PR {number}: request changes: {plan['body']}",
                 "api", f"repos/{repo['repo']}/pulls/{number}/reviews", "--input", "-",
-                payload=json.dumps({"event": "REQUEST_CHANGES", "body": body}))
+                payload=json.dumps({"event": "REQUEST_CHANGES", "body": plan["body"]}))
             why = "conflicts with " + branch if pr["mergeable"] == "CONFLICTING" else "checks ran on old " + branch
             notify(f"{repo['name']} #{number} held: {why}", url=prwatch.pr_url(repo, number),
                    group=f"{repo['name']}#{number}", subtitle=prwatch.GUARD)
-        elif base == head_of_branch and pr["mergeable"] == "MERGEABLE":
-            for ask in asks:
+        elif action == "release":
+            for ask in plan["asks"]:
                 act(repo, f"PR {number}: dismiss {ask['id']} (runs on {branch} {latest})",
                     "api", "-X", "PUT", f"repos/{repo['repo']}/pulls/{number}/reviews/{ask['id']}/dismissals",
                     "-f", "event=DISMISS",
@@ -229,7 +209,7 @@ def act(repo, what, *args, payload=None):
 
 def failed(repo, step, failure):
     """Logs a failure once: the same failure again next cycle only adds to the count in health.json."""
-    text = str(failure)[:300]
+    text = prwatch.one_line(failure)
     before = HEALTH["previous"].get(repo["name"]) or {}
     repeat = before.get("step") == step and before.get("error") == text
     entry = HEALTH["repos"][repo["name"]]

@@ -2,6 +2,7 @@
 make on GitHub is only recorded) and the fake launchctl."""
 import json
 import os
+import plistlib
 import sys
 import time
 import unittest
@@ -179,13 +180,78 @@ class Changes(unittest.TestCase):
 
     def test_guard_off_with_release(self):
         self.box.edit_config(lambda c: c["repos"][1].update(blocker=True))
-        code, answer = self.api.call("/api/action", {"action": "repo-blocker-off", "repo": "web", "release": True})
+        code, answer = self.api.call("/api/action", {"action": "repo-blocker-off", "repo": "web", "release": ["web#80"]})
         self.assertEqual(code, 200, answer)
         self.assertIn("released web #80", answer["message"])
         paths = [m["path"] for m in self.box.mutations()]
         self.assertEqual(paths, ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
         with open(self.box.config) as saved:
             self.assertFalse(json.load(saved)["repos"][1]["blocker"])
+
+    def hold_api_215(self):
+        """A guard hold on api #215 (api's guard is on; web's is off but web #80 still has an old hold)."""
+        self.box.repo("acme/api", lambda r: r.setdefault("reviews", {}).update({"215": [
+            {"id": 21577, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED",
+             "body": "Checks ran against main@c0c0c0c; main is now a0a0a0a. Rebase on main and push so they run again.",
+             "submitted_at": "2026-01-01T10:00:00Z"}]}))
+        self.box.stop(self.proc)                          # a new server reads the cards afresh
+        self.proc, base, token = self.box.start_server()
+        self.api = Client(base, token)
+        self.assertTrue(pr(self.api.status(), "api", 215)["rebaseBlock"])
+
+    def test_top_switch_off_releases_only_what_the_dialog_listed(self):
+        self.hold_api_215()
+        code, answer = self.api.call("/api/action", {"action": "blocker-off", "release": ["api#215"]})
+        self.assertEqual(code, 200, answer)
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/api/pulls/215/reviews/21577/dismissals"])
+        self.assertNotIn("web #80", answer["message"])
+
+    def test_release_true_keeps_to_the_repos_whose_switch_is_on(self):
+        self.hold_api_215()
+        self.api.call("/api/action", {"action": "blocker-off", "release": True})
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/api/pulls/215/reviews/21577/dismissals"])
+
+    def test_unblock_and_release_check_the_login_first(self):
+        self.box.hosts(lambda h: h["github.com"].update(login="someone-else"))
+        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 80, "ids": [8002]})
+        self.assertNotEqual(code, 200)
+        self.assertIn("gh is logged in as someone-else, not octo-reviewer: nothing dismissed", answer["message"])
+        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 80, "preview": True})
+        self.assertNotEqual(code, 200)
+        code, answer = self.api.call("/api/action", {"action": "repo-blocker-off", "repo": "web", "release": ["web#80"]})
+        self.assertIn("not released: gh is logged in as someone-else", answer["message"])
+        self.assertEqual(self.box.mutations(), [])
+
+    def test_settings_save_that_turns_the_guard_on_lists_the_holds_first(self):
+        _, saved = self.api.call("/api/config")
+        config = saved["config"]
+        config["repos"][1] = {"repo": "acme/web", "name": "web", "blocker": True}
+        code, answer = self.api.call("/api/config", {"config": config})
+        self.assertEqual(code, 400)
+        self.assertTrue(answer["needsGuard"])
+        self.assertEqual(answer["guard"]["repos"], ["web"])
+        self.assertEqual([(h["repo"], h["number"], h["why"]) for h in answer["guard"]["holds"]],
+                         [("web", 77, "CI on old main"), ("web", 81, "merge conflicts")])
+        with open(self.box.config) as current:
+            self.assertFalse(json.load(current)["repos"][1].get("blocker", False), "nothing saved yet")
+        code, answer = self.api.call("/api/config", {"config": config, "guardConfirmed": ["web"]})
+        self.assertEqual(code, 200, answer)
+        with open(self.box.config) as current:
+            self.assertTrue(json.load(current)["repos"][1]["blocker"])
+        # Undo puts the guard off again: no preview needed. Undo of that turns it on: preview first
+        code, answer = self.api.call("/api/config/rollback", {})
+        self.assertEqual(code, 200, answer)
+        code, answer = self.api.call("/api/config/rollback", {})
+        self.assertTrue(answer.get("needsGuard"), answer)
+        self.assertEqual(self.box.mutations(), [], "a preview posts nothing")
+
+    def test_top_switch_off_means_no_preview(self):
+        self.api.call("/api/action", {"action": "blocker-off"})
+        _, saved = self.api.call("/api/config")
+        config = saved["config"]
+        config["repos"][1] = {"repo": "acme/web", "name": "web", "blocker": True}
+        code, answer = self.api.call("/api/config", {"config": config})
+        self.assertEqual(code, 200, answer)
 
     def test_pause_until_resume_blocks_check_now(self):
         self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
@@ -223,6 +289,30 @@ class Changes(unittest.TestCase):
         mode = oct(os.stat(os.path.join(self.box.state, ".dashboard.json")).st_mode & 0o777)
         self.assertEqual(mode, "0o600")
 
+    def test_chip_after_one_failed_cycle_and_recent_stays_clean(self):
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.repo("acme/api", lambda r: r.update(error="gh: Server Error (HTTP 500)"))
+        self.box.repo("acme/web", lambda r: r.update(error="error connecting to api.github.com"))   # down
+        self.box.run(["/usr/bin/python3", os.path.join(os.path.dirname(TESTS), "bin", "pr-watchd.py")])
+        d = self.api.status()
+        self.assertEqual(d["health"]["level"], "amber", d["health"])
+        self.assertEqual(d["health"]["text"], "GitHub error in api, web")
+        for item in d["timeline"]:
+            self.assertRegex(item["at"], r"^\d{4}-\d\d-\d\dT")
+        self.assertTrue(any(item["short"] == "api: watch failed" for item in d["timeline"]), d["timeline"][:3])
+
+    def test_last_good_cards_survive_a_restart(self):
+        self.box.stop(self.proc)
+        self.box.hosts(lambda h: h["github.com"].update(state="down"))
+        proc, base, token = self.box.start_server()
+        d = Client(base, token).status()
+        counts = {r["name"]: (len(r["prs"]), r["stale"], r["errorKind"]) for r in d["repos"]}
+        self.assertEqual(counts, {"api": (5, True, "down"), "web": (3, True, "down")})
+        self.assertEqual(d["github"]["kind"], "down")
+        self.assertIsNotNone(d["github"]["asOf"])
+        mode = oct(os.stat(os.path.join(self.box.state, "dashboard-cards.json")).st_mode & 0o777)
+        self.assertEqual(mode, "0o600")
+
     def test_repo_down_keeps_its_last_good_cards(self):
         self.box.repo("acme/web", lambda r: r.update(error="error connecting to api.github.com"))
         deadline = time.time() + 60
@@ -236,6 +326,24 @@ class Changes(unittest.TestCase):
         self.assertEqual(len(web["prs"]), 3, "the last good PRs stay")
         self.assertEqual(d["github"]["repos"], ["web"])
         self.assertEqual(d["github"]["kind"], "down")
+
+
+class Reload(unittest.TestCase):
+    def test_a_new_interval_keeps_the_fake_gh_first_in_the_job(self):
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            proc, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            api = Client(base, token)
+            _, saved = api.call("/api/config")
+            code, answer = api.call("/api/config", {"config": dict(saved["config"], check_interval=90)})
+            self.assertEqual(code, 200, answer)
+            self.assertIn("watcher reloaded", " ".join(answer["applied"]))
+            path = os.path.join(box.home, "Library", "LaunchAgents", f"test.pr-watch.{box.id}.plist")
+            with open(path, "rb") as source:
+                job = plistlib.load(source)
+            self.assertEqual(job["StartInterval"], 90)
+            self.assertTrue(job["EnvironmentVariables"]["PATH"].startswith(os.path.join(os.path.dirname(TESTS), "tests", "fake-gh") + ":"),
+                            job["EnvironmentVariables"]["PATH"])
 
 
 class Wizard(unittest.TestCase):
@@ -254,8 +362,13 @@ class Wizard(unittest.TestCase):
                                  {"repo": "acme/web", "name": "web", "blocker": True}])
             hook_dir = os.path.join(box.home, "code", "api")
             os.makedirs(hook_dir)
-            code, answer = api.call("/api/setup/install", {"config": config, "skills": True, "hooks": [hook_dir],
-                                                          "jira": {"email": "me@example.com", "token": "t0k3n"}})
+            request = {"config": config, "skills": True, "hooks": [hook_dir],
+                       "jira": {"email": "me@example.com", "token": "t0k3n"}}
+            code, answer = api.call("/api/setup/install", request)
+            self.assertEqual(code, 400, "the guard lists what it would hold before anything is installed")
+            self.assertEqual([(h["repo"], h["number"]) for h in answer["guard"]["holds"]], [("web", 77), ("web", 81)])
+            self.assertFalse(os.path.exists(box.config), "nothing saved yet")
+            code, answer = api.call("/api/setup/install", dict(request, guardConfirmed=answer["guard"]["repos"]))
             self.assertEqual(code, 200, answer)
             job = box.wait_for(lambda: (lambda d: d if d["done"] else None)(api.call("/api/setup/progress")[1]), 120, 1)
             text = "\n".join(job["lines"])
@@ -269,6 +382,25 @@ class Wizard(unittest.TestCase):
             self.assertEqual(sorted(m["path"] for m in holds), ["repos/acme/web/pulls/77/reviews",
                                                                 "repos/acme/web/pulls/81/reviews"])
             self.assertTrue(any("-open" in n for n in box.notifications()), box.notifications())
+            events = box.state_file("events.log").splitlines()
+            self.assertEqual(len(events), 7)
+            self.assertTrue(all(line.endswith("review: notify only (first look)") for line in events), events)
+            self.assertEqual(box.state_file("review-count.json"), "", "the first look uses up no automatic review")
+
+    def test_install_with_the_guard_off_holds_nothing(self):
+        with Sandbox(config=False, seed=False) as box:
+            proc, base, token = box.start_server("--setup")
+            api = Client(base, token)
+            _, state = api.call("/api/setup/state")
+            config = dict(state["defaults"], github_host="github.com", me="octo-reviewer", state_dir=box.state,
+                          label=f"test.pr-watch.{box.id}", tickets_dir=os.path.join(box.home, "t"), update_check_interval=0,
+                          repos=[{"repo": "acme/api", "name": "api", "blocker": False},
+                                 {"repo": "acme/web", "name": "web", "blocker": False}])
+            code, answer = api.call("/api/setup/install", {"config": config})
+            self.assertEqual(code, 200, answer)
+            job = box.wait_for(lambda: (lambda d: d if d["done"] else None)(api.call("/api/setup/progress")[1]), 120, 1)
+            self.assertIn("first check OK", "\n".join(job["lines"]))
+            self.assertEqual([m for m in box.mutations() if m["method"] != "AUTH"], [])
 
     def test_gh_login_shows_the_code(self):
         with Sandbox(config=False, seed=False) as box:

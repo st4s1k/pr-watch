@@ -84,6 +84,22 @@ class AutoUpdate(unittest.TestCase):
         self.assertIn("already tried", again["message"])
         self.assertEqual(len([t for t in self.texts() if t.startswith("Update not installed")]), 1, "no loop")
 
+    def test_a_refusal_is_not_retried_by_later_checks(self):
+        self.box.edit_config(lambda c: c.update(auto_update=True))
+        with open(os.path.join(self.installed, "README.md"), "a") as out:
+            out.write("\nlocal edit\n")
+        state = os.path.join(self.box.state, "update.json")
+        for _ in range(3):
+            self.cycle()
+            with open(state) as saved:                     # the next cycle's check is due again
+                info = json.load(saved)
+            info["checkedAt"] = "2020-01-01T00:00:00Z"
+            with open(state, "w") as out:
+                json.dump(info, out)
+        self.assertEqual(len([t for t in self.texts() if t.startswith("Update not installed")]), 1, self.texts())
+        refused = [line for line in self.box.state_file("actions.log").splitlines() if "auto-update refused" in line]
+        self.assertEqual(len(refused), 1, refused)
+
     def test_diverged_is_refused(self):
         self.box.edit_config(lambda c: c.update(auto_update=True))
         with open(os.path.join(self.installed, "NOTES.txt"), "w") as out:

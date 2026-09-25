@@ -5,7 +5,8 @@ Usage:
     setup.py check [--json]          every dependency: OK / MISSING (with the fix) / OPTIONAL / SKIPPED.
                                      Exit 1 when something required is missing.
     setup.py init                    first run in a terminal: asks the GitHub host, your login and your repos,
-                                     writes config.json
+                                     writes config.json. When the Stale-main guard would hold PRs right away, it
+                                     lists them and asks before turning it on (default: off)
     setup.py examples                exit 1 (and say which) when config.json still has the example values
     setup.py logins                  exit 1 when gh is not logged in, or logged in as someone else than "me"
     setup.py readable                exit 1 when a watched repo cannot be read with gh
@@ -410,9 +411,36 @@ def init():
     if any(problem for _, problem in problems):
         print("   fix the names above and start again.")
         return 1
-    prwatch.save_config(new_config(host, me, repos))
+    config = new_config(host, me, repos)
+    guard = ask_guard(prwatch.expand(config)["repos"])
+    for repo in config["repos"]:
+        repo["blocker"] = guard
+    prwatch.save_config(config)
     print(f"\nWrote {prwatch.config_path()}.")
     return 0
+
+
+def ask_guard(repos):
+    """The guard's "Will block now" list, then whether to turn it on. Nothing is posted here."""
+    print(f"\n{prwatch.GUARD}: {prwatch.GUARD_HINT}")
+    holds, errors = prwatch.guard_preview(repos)
+    if errors:
+        print("   Could not list the PRs it would hold (" + "; ".join(errors) + ").")
+        print("   It stays off. Turn it on in the dashboard: it lists them first.")
+        return False
+    if not holds:
+        print("   No PR needs a hold right now. It is on.")
+        return True
+    print("   Will block now, under your name:")
+    for hold in holds:
+        print(f"     {hold['repo']} #{hold['number']}  {hold['why']}  ({hold['title'][:60]})")
+    try:
+        answer = input("4. Turn it on now? [y/N]: ").strip().lower()
+    except EOFError:
+        answer = ""
+    on = answer in ("y", "yes")
+    print("   On." if on else "   Off. Turn it on in the dashboard when you want it.")
+    return on
 
 
 def examples():

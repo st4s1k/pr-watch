@@ -22,6 +22,23 @@ PRW=$($CFG repo_dir)                                          # the pr-watch rep
 Ticket folders follow the `jira-ticket` skill: `$TICKETS/<service>/<ROOT-KEY>/`, and a
 story under an epic sits at `<service>/<EPIC>/<STORY>/`. `ls` before writing a `WORK.md`.
 
+## The review advises; it never has the last word
+
+This review is a helper: it finds problems people might miss, and it can be wrong. The author and the
+human reviewers decide. Why: an automated reviewer that blocks on its own findings turns its mistakes
+into stalled PRs.
+
+- **Findings never block.** They are posted as `COMMENT` reviews, never `REQUEST_CHANGES`. Withholding
+  our approval is not a block: other reviewers can still approve and merge.
+- **Only two things may block, and both are mechanical:**
+  1. the **stale-main guard** — checks did not run against the latest main (or the branch conflicts);
+  2. the short **"reviewing" lock** while a pass runs — it always comes off at the end of the pass, and
+     the dashboard's Unblock can drop it at any time.
+- **The author can overrule any finding** by resolving its thread (every comment says so); a resolved
+  thread is withdrawn and never raised again.
+- Write findings as plain facts with their sources linked, so they are easy to check — and easy to
+  reject when they are wrong.
+
 ## The one rule that outranks the others: a review after the merge is worth nothing
 
 One PR merged 45 minutes into a review that had 15 verified findings ready. Another merged while a

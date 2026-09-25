@@ -23,7 +23,8 @@ shipped is in `CHANGELOG.md`.
   Why: a local platform library checkout was found 3 days behind GitHub; the user may have their own work in those folders.
 - **Squashing is never an ask.**
 - **The maintainer's payment details show in every install**, read only from `support.json`.
-- **The theme preview has no lines between the slices.**
+- **The theme preview has no lines between the slices**, only a slight shadow to the right of each cut, as if each
+  slice lay on the next. Slices: Light, Ocean Breeze, Steampunk, Dark, Cosmic Purple.
 - **Themes: Light, Dark, Ocean Breeze, Cosmic Purple, Steampunk, and Auto** (the default; follows the OS between
   Light and Dark). Ocean Breeze is the light blue one, Cosmic Purple the dark one with character, Steampunk the warm
   dark one (brass, copper and patina, inspired by gruvbox dark, not a copy).

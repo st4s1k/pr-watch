@@ -148,8 +148,8 @@ LaunchAgent <label>  (~/Library/LaunchAgents, every check_interval s, survives r
           main@…"; once CI runs on the latest -> dismiss it. Posts nothing when gh is logged in as
           someone else than "me".
 Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
-  <state_dir>/actions.log` wakes the session on each line (re-arm on its 30-minute
-  expiry). The SessionStart hook (a repo's `.claude/settings.local.json`, merged by `install.sh --claude-hook`)
+  <state_dir>/actions.log` (tail's `==> file <==` headers and blank lines dropped) wakes the session on each
+  line (re-arm on its 30-minute expiry). The SessionStart hook (a repo's `.claude/settings.local.json`, merged by `install.sh --claude-hook`)
   runs `$PRW/bin/session-start.sh`: this session's id, the Monitor command (`watch-events.sh <session>`) or,
   when another session watches, the background wait (`watch-events.sh --wait <session>`), plus the PRs
   waiting in every repo.
@@ -163,6 +163,10 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
    `run_in_background`, not a Monitor: silent, no expiry, no usage). The Monitor sends
    `watch-prs.py heartbeat <session>` every minute (`<state_dir>/watch-owner.json`). When the owner closes,
    its heartbeat stops; after 3 minutes the wait prints `the watch is free: arm the Monitor now` — arm it.
+   A Monitor that takes the watch (first arm, or after that wait) first prints `PRs waiting for a review
+   pass` — the same list as session-start.sh, so an event logged while nobody watched is not lost — then
+   the new events. Treat that list like the one at session start. A re-arm while the session still owns the
+   watch prints no list.
    When the Monitor prints `another session is watching` or `another session took over the watch`, it has
    stopped: start the background wait it names.
 2. **Claim before the lock, skip when refused.** For every event you act on, before posting the lock:

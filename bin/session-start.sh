@@ -23,6 +23,7 @@ if [ "$("$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); import prwatch; p
   if [ $rc = 0 ]; then
     echo "No other session is watching: arm a Monitor (30 min, re-arm it when it expires) on"
     echo "  $HERE/watch-events.sh $SESSION"
+    echo "It first prints the PRs waiting for a pass (the same list as below), then each new event."
   elif [ $rc = 3 ]; then
     echo "$owner. Instead, run this in the background (Bash, not a Monitor: it stays silent and"
     echo "prints one line once that session has been quiet for 3 minutes; then arm the Monitor it names):"
@@ -37,11 +38,7 @@ else
   echo "Automatic review is OFF: do NOT arm the monitor. No session wake-ups, zero usage."
   echo "Review only when the person asks; the list below is for reference."
 fi
-pending=$("$PY" "$HERE/watch-prs.py" check 2>/dev/null)
-if [ -n "$pending" ]; then
-  echo "PRs waiting for a review pass (one at a time, smallest first, in that repo's folder):"
-  echo "$pending"
-fi
+"$PY" "$HERE/watch-prs.py" waiting 2>/dev/null
 echo "Before a pass: $HERE/watch-prs.py claim <repo> <pr> <head> $SESSION (exit 3: another session has it, skip;"
 echo "any other failure: stop and tell the person)."
 echo "After a pass: $HERE/watch-prs.py mark <repo> <pr> <head the pass read>, then release <repo> <pr> $SESSION."

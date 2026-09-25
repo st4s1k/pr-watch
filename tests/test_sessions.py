@@ -194,7 +194,8 @@ class WatchOwner(unittest.TestCase):
         self.assertEqual(self.owner()["pid"], b2.pid)
         self.event("api PR 216 (3 lines): new PR · review: auto")
         self.assertTrue(self.printed(b2_out, "api PR 216 (3 lines): new PR"))
-        self.assertNotIn("PR 215", self.box.read("tmp", os.path.basename(b2_out)))
+        self.assertNotIn("api PR 215 (12 lines)", self.box.read("tmp", os.path.basename(b2_out)),
+                         "the Monitor starts at the end of the log")
 
         again, again_out = self.loop("session-a")                          # a re-armed Monitor finds b watching
         self.assertEqual(again.wait(timeout=15), 0)
@@ -207,6 +208,74 @@ class WatchOwner(unittest.TestCase):
         self.assertIn("another session took over the watch: this Monitor stopped; wait in the background instead: "
                       f"{EVENTS} --wait session-b", self.box.read("tmp", os.path.basename(b2_out)))
         self.assertTrue(self.box.wait_for(lambda: not self.tails(), step=0.05))
+
+    def test_an_event_in_the_handover_gap_is_printed_at_takeover(self):
+        a, a_out = self.loop("session-a")                                  # first arm: the list, then the log
+        self.assertTrue(self.printed(a_out, "PRs waiting for a review pass"))
+        self.assertTrue(self.printed(a_out, "api PR 215 (2 lines): new PR by lena"))
+        b, b_out = self.loop("--wait", "session-b")
+        a.send_signal(signal.SIGTERM)                                       # session-a closes
+        a.wait(timeout=10)
+
+        self.set_clock(minutes=1)                                           # nobody follows the log now
+        self.box.repo("acme/api", lambda data: data["prs"].append({
+            "number": 300, "title": "Add a health check", "author": {"login": "lena"}, "additions": 4,
+            "deletions": 1, "headRefOid": "3000000000000000000000000000000000000300"}))
+        self.event("2026-09-25T10:01:00Z api PR 300 (5 lines): new PR by lena: Add a health check · review: auto")
+        self.assertNotIn("PR 300", self.box.read("tmp", os.path.basename(a_out)))
+
+        self.set_clock(minutes=3, seconds=1)                                # the wait ends: session-b takes over
+        self.assertEqual(b.wait(timeout=15), 0)
+        self.assertIn("the watch is free", self.box.read("tmp", os.path.basename(b_out)))
+        b2, b2_out = self.loop("session-b")
+        self.assertTrue(self.printed(b2_out, "api PR 300 (5 lines): new PR by lena: Add a health check"),
+                        self.box.read("tmp", os.path.basename(b2_out)))
+        shown = self.box.read("tmp", os.path.basename(b2_out))
+        self.assertTrue(shown.startswith("PRs waiting for a review pass (one at a time, smallest first, "
+                                         "in that repo's folder):\n"), shown)
+        self.assertNotIn("review: auto", shown, "the list, not the old log line")
+
+        hook = self.start("session-c", at(minutes=3, seconds=2))             # the same list as the hook prints
+        listed = hook[hook.index("PRs waiting for a review pass"):].splitlines()
+        count = next(n for n, line in enumerate(listed[1:], 1) if not line.startswith(("api ", "web ")))
+        self.assertEqual(shown.splitlines(), listed[:count])
+
+    def test_a_rearm_by_the_owner_prints_no_list(self):
+        a, a_out = self.loop("session-a")
+        self.assertTrue(self.printed(a_out, "PRs waiting for a review pass"))
+        a.send_signal(signal.SIGTERM)                                       # the Monitor expired
+        a.wait(timeout=10)
+        self.set_clock(minutes=2)                                           # re-armed within 3 min
+        calls, before = len(self.box.calls()), len(self.box.read("tmp", os.path.basename(a_out)))
+        again, again_out = self.loop("session-a")                          # appends to the same output file
+        self.assertTrue(self.box.wait_for(lambda: self.owner().get("pid") == again.pid, step=0.05))
+        self.event("api PR 216 (3 lines): new PR · review: auto")
+        self.assertTrue(self.printed(again_out, "api PR 216 (3 lines): new PR"))
+        time.sleep(1)
+        self.assertEqual(self.box.read("tmp", os.path.basename(again_out))[before:],
+                         "api PR 216 (3 lines): new PR · review: auto\n")
+        self.assertEqual(len(self.box.calls()), calls, "no gh call: the list was not read")
+
+    def test_took_the_watch_only_when_it_was_not_already_held(self):
+        said = lambda session, clock: self.heartbeat(session, clock).stdout.strip()   # noqa: E731
+        self.assertEqual(said("session-a", at()), "took the watch: session-a")
+        self.assertEqual(said("session-a", at(minutes=2)), "watch owner: session-a")
+        self.assertEqual(said("session-a", at(minutes=5)), "took the watch: session-a", "its own heartbeat went silent")
+        self.assertEqual(said("session-b", at(minutes=8)), "took the watch: session-b")
+
+    def test_the_monitor_drops_tail_headers_and_blank_lines(self):
+        a, a_out = self.loop("session-a")
+        self.assertTrue(self.printed(a_out, "PRs waiting for a review pass"))
+        self.assertTrue(self.printed(a_out, "web PR 77"))                   # the list is done (largest last)
+        lines = ["one · review: auto", "two", "three · review: auto", "four"]
+        for number, line in enumerate(lines):
+            name = "events.log" if number % 2 == 0 else "actions.log"
+            with open(os.path.join(self.box.state, name), "a") as log:
+                log.write(line + "\n")
+            self.assertTrue(self.printed(a_out, line))
+        shown = self.box.read("tmp", os.path.basename(a_out)).splitlines()
+        self.assertEqual(shown[-len(lines):], lines)
+        self.assertEqual([line for line in shown if line.startswith("==> ") or not line.strip()], [], shown)
 
     def test_an_odd_session_id_is_made_safe(self):
         out = self.start("id with spaces/and:colons", at())

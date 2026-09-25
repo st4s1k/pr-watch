@@ -5,6 +5,10 @@ Usage:
     watch-prs.py check [<repo>]               one line per PR that needs a pass, smallest first.
                                               With <repo> (short name or owner/repo): "PR 12 (40 lines): reason".
                                               Without: every configured repo, lines prefixed with its name.
+    watch-prs.py waiting                      the list a session reads: "PRs waiting for a review pass ...:" and
+                                              then `check` over every repo; nothing when none waits. A repo that
+                                              fails is left out. session-start.sh prints it, and so does
+                                              watch-events.sh when a session takes the watch.
     watch-prs.py mark <repo> <pr> <head>      record that a pass on <pr> at that head finished.
                                               Give the head the pass read, not the current one: a push
                                               that landed mid-pass must still show up.
@@ -17,7 +21,9 @@ Usage:
                                               drop the claims of <session> on <pr> at the end of the pass.
                                               Exit 3 and the holder when <session> does not hold it.
     watch-prs.py heartbeat <session> [<pid>]  take or keep the watch: exit 0 when <session> owns it (heartbeat
-                                              refreshed), 3 and "another session is watching (<owner>)" when
+                                              refreshed; "took the watch: <session>" when it did not own a live
+                                              watch before, else "watch owner: <session>"),
+                                              3 and "another session is watching (<owner>)" when
                                               another session sent a heartbeat in the last 3 min. <pid>: the
                                               loop that keeps the heartbeat (bin/watch-events.sh passes its
                                               own; default the caller). <state_dir>/watch-owner.json {session,
@@ -156,6 +162,20 @@ def check_with_count(config, repo):
     return [line for _, line in sorted(lines)], others
 
 
+WAITING = "PRs waiting for a review pass (one at a time, smallest first, in that repo's folder):"
+
+
+def waiting(config):
+    """`check` over every repo, each line prefixed with the repo's name; a repo that fails is left out."""
+    lines = []
+    for repo in config["repos"]:
+        try:
+            lines += [f"{repo['name']} {line}" for line in check(config, repo)]
+        except Exception as failure:                      # gh down for one repo must not hide the others
+            print(f"{repo['name']}: {failure}", file=sys.stderr)
+    return lines
+
+
 def mark(config, repo, number, head):
     path = prwatch.review_state_file(config, repo)
     with locked(path):
@@ -220,16 +240,18 @@ def release(config, repo, number, session):
 
 
 def heartbeat(config, session, pid=None, now=None):
-    """(True, the owner file) when <session> owns the watch now, or (False, the live owner's file)."""
+    """(True, the owner file, took) when <session> owns the watch now, or (False, the live owner's file, False).
+    took: <session> did not own a live watch before (first arm, a takeover, or its own heartbeat went silent)."""
     now = now or prwatch.clock()
     path = prwatch.owner_path(config)
     with locked(path):
         owner = load(path)
-        if owner.get("session") not in (None, session) and prwatch.fresh(owner, "heartbeat", prwatch.OWNER_SILENCE, now):
-            return False, owner
+        live = prwatch.fresh(owner, "heartbeat", prwatch.OWNER_SILENCE, now)
+        if owner.get("session") not in (None, session) and live:
+            return False, owner, False
         mine = {"session": session, "pid": pid or os.getppid(), "heartbeat": now.strftime(prwatch.STAMP)}
         save(path, mine)
-        return True, mine
+        return True, mine, not (owner.get("session") == session and live)
 
 
 def session_arg(text):
@@ -272,19 +294,23 @@ def claims_main(config, action, args):
         if not (len(args) == 1 or (action == "heartbeat" and len(args) == 2 and args[1].isdigit())):
             sys.exit("usage: watch-prs.py heartbeat <session> [<pid>] | owner <session>")
         session = session_arg(args[0])
+        took = False
         if action == "heartbeat":
-            done, owner = heartbeat(config, session, int(args[1]) if len(args) == 2 else None)
+            done, owner, took = heartbeat(config, session, int(args[1]) if len(args) == 2 else None)
         else:
             owner = prwatch.watch_owner(config) or {}
             done = not owner.get("live") or owner.get("session") == session
         if not done:
             print(f"another session is watching ({owner['session']}) - do not arm")
             sys.exit(REFUSED)
-        print(f"watch owner: {owner['session']}" if owner.get("session") == session else "the watch is free")
+        if took:
+            print(f"took the watch: {session}")
+        else:
+            print(f"watch owner: {owner['session']}" if owner.get("session") == session else "the watch is free")
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("check", "mark", "claim", "release", "heartbeat", "owner"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("check", "waiting", "mark", "claim", "release", "heartbeat", "owner"):
         sys.exit(__doc__)
     config = prwatch.load()
     if sys.argv[1] in ("claim", "release", "heartbeat", "owner"):
@@ -300,6 +326,10 @@ def main():
             for repo in config["repos"]:
                 for line in check(config, repo):
                     print(f"{repo['name']} {line}")
+    elif sys.argv[1] == "waiting":
+        lines = waiting(config)
+        if lines:
+            print("\n".join([WAITING] + lines))
     else:
         if len(sys.argv) != 5:
             sys.exit("usage: watch-prs.py mark <repo> <pr> <head>")

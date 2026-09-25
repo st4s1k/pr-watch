@@ -64,13 +64,10 @@ class Dashboard(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.box = Sandbox()
+        cls.addClassCleanup(cls.box.close)                # also when the server does not start
         proc, base, token = cls.box.start_server()
         cls.api = Client(base, token)
         cls.data = cls.api.status()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.box.close()
 
     def test_needs_the_token(self):
         code, _ = self.api.call("/api/status", token=False)
@@ -170,13 +167,18 @@ class Changes(unittest.TestCase):
 
     def setUp(self):
         self.box = Sandbox()
+        self.addCleanup(self.box.close)                   # also when setUp fails half way
         proc, base, token = self.box.start_server()
         self.proc = proc
         self.api = Client(base, token)
         self.api.status()
 
-    def tearDown(self):
-        self.box.close()
+    def restart(self):
+        """A new server reads the cards afresh."""
+        self.box.stop(self.proc)
+        self.proc, base, token = self.box.start_server()
+        self.api = Client(base, token)
+        return self.api.status()
 
     def test_unblock_dismisses_only_the_hold(self):
         code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 80, "ids": [8002, 8001]})
@@ -322,6 +324,65 @@ class Changes(unittest.TestCase):
         self.assertEqual(answer["holds"], [])
         self.api.call("/api/action", {"action": "repo-blocker-off", "repo": "web", "release": ["web#81"]})
         self.assertEqual(self.box.mutations(), [])
+
+    def own_finding_under_a_hold(self, hold_state="CHANGES_REQUESTED"):
+        """web #81: my own finding 8101, and the guard's conflicts hold 8102 posted on top of it."""
+        self.box.repo("acme/web", lambda r: r["reviews"].update({"81": [
+            {"id": 8101, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED",
+             "body": "The footer covers the last row on mobile. Please fix.", "submitted_at": "2026-01-01T09:00:00Z"},
+            {"id": 8102, "user": {"login": "octo-reviewer"}, "state": hold_state, "submitted_at": "2026-01-01T13:00:00Z",
+             "body": "The branch conflicts with main (now b0b0b0b), so no checks have run on 0810000. "
+                     "Rebase on main and push so they run."}]}))
+        return pr(self.restart(), "web", 81)
+
+    def test_own_finding_under_a_hold_is_shown_and_never_lifted(self):
+        """Item: a guard hold on top of my own finding hid it on the card, and Unblock or release lifted it."""
+        card = self.own_finding_under_a_hold()
+        self.assertTrue(card["changesRequested"])
+        self.assertEqual(card["changesBy"], ["octo-reviewer"])
+        self.assertTrue(card["changesUrl"].endswith("#pullrequestreview-8101"))
+        self.assertEqual((card["rebaseBlock"], card["holdOverFinding"]), (True, True))
+        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 81, "preview": True})
+        self.assertNotEqual(code, 200)
+        self.assertIn("your own change request is under", answer["message"])
+        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 81, "ids": [8102]})
+        self.assertNotEqual(code, 200)
+        self.box.edit_config(lambda c: c["repos"][1].update(blocker=True))
+        code, answer = self.api.call("/api/action", {"action": "repo-blocker-off", "repo": "web",
+                                                      "release": ["web#80", "web#81"]})
+        self.assertEqual(code, 200, answer)
+        self.assertIn("released web #80", answer["message"])
+        self.assertIn("kept web #81: your own change request is under the hold", answer["message"])
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+        code, answer = self.api.call("/api/setup/uninstall", {"preview": True})
+        self.assertEqual([(h["repo"], h["number"]) for h in answer["holds"]], [], "not offered for release")
+
+    def test_own_finding_stays_after_an_old_unblock(self):
+        card = self.own_finding_under_a_hold(hold_state="DISMISSED")   # dismissed before this rule existed
+        self.assertTrue(card["changesRequested"])
+        self.assertEqual((card["rebaseBlock"], card["holdOverFinding"]), (False, False))
+
+    def test_a_finding_with_the_word_reviewing_is_not_a_lock(self):
+        """Item: "While reviewing the footer ..." put the PR under Reviewing now with a stuck lock."""
+        self.box.repo("acme/web", lambda r: r["reviews"].update({"81": [
+            {"id": 8103, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED", "submitted_at": "2026-01-01T09:00:00Z",
+             "body": "While reviewing the footer I found it breaks on mobile. Please fix."}]}))
+        card = pr(self.restart(), "web", 81)
+        self.assertEqual((card["turn"], card["liveLock"], card["lock"]), ("author", False, None))
+        self.assertTrue(card["changesRequested"])
+
+    def test_a_missing_repo_is_not_github_down(self):
+        """Item: "Could not resolve to a Repository" (a renamed or missing repo) showed as GitHub down."""
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        for full in ("acme/api", "acme/web"):
+            self.box.repo(full, lambda r, full=full: r.update(
+                error=f"GraphQL: Could not resolve to a Repository with the name '{full}'. (repository)"))
+        self.box.run(["/usr/bin/python3", os.path.join(os.path.dirname(TESTS), "bin", "pr-watchd.py")])
+        d = self.restart()
+        self.assertEqual((d["health"]["level"], d["health"]["kind"]), ("amber", "plain"), d["health"])
+        self.assertEqual(d["health"]["text"], "api, web: repo not found or no access")
+        self.assertEqual(d["github"]["kind"], "repo")
+        self.assertNotIn("down", {r.get("errorKind") for r in d["repos"]})
 
     def test_the_age_is_the_reply_not_the_later_hold(self):
         with open(os.path.join(self.box.state, "actions.log"), "a") as out:   # the guard holds api #209 now

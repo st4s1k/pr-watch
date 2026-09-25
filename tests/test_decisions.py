@@ -1,7 +1,11 @@
 """Unit-ish checks of the decisions: what each card says, when the chip turns red, what Unblock may touch,
-how config values and log lines are read. No server, no subprocess except review-status.py in dry run."""
+how config values and log lines are read. No server, no subprocess except review-status.py in dry run.
+Every folder these tests make lives in UNIT_HOME, which is deleted when the test process ends."""
+import atexit
+import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,13 +17,22 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 UNIT_HOME = tempfile.mkdtemp(prefix="pr-watch-unit-")
+atexit.register(shutil.rmtree, UNIT_HOME, True)    # also when only some of these tests run
 os.environ["HOME"] = UNIT_HOME                     # nothing here may read or write the real home folder
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"        # a child python writes no cache into it
 os.environ["PR_WATCH_CONFIG"] = os.path.join(UNIT_HOME, "config.json")
 import prwatch  # noqa: E402
 import server  # noqa: E402
 import setup  # noqa: E402
 
 ME = {"name": "web", "repo": "acme/web", "host": "github.com", "me": "octo"}
+
+
+def temp_folder(test):
+    """A folder inside UNIT_HOME, deleted when the test ends."""
+    folder = tempfile.mkdtemp(dir=UNIT_HOME)
+    test.addCleanup(shutil.rmtree, folder, True)
+    return folder
 
 
 def stamp(minutes_ago=0):
@@ -67,6 +80,44 @@ class ReviewFacts(unittest.TestCase):
         self.assertEqual(lock["waiting"], "the verify checks")
         self.assertTrue(lock["url"].endswith("#pullrequestreview-5"))
 
+    def test_own_finding_under_a_hold_stays_on_the_card(self):
+        """Item: a guard hold posted on top of my own finding hid it, before and after Unblock."""
+        finding = review(1, "CHANGES_REQUESTED", "The header overlaps the menu. Please add a test.", minutes_ago=300)
+        hold = review(2, "CHANGES_REQUESTED", HOLD, minutes_ago=40)
+        facts = server.review_facts(ME, 80, [finding, hold], "https://x/pull/80")
+        self.assertTrue(facts["changesRequested"], "my finding is hidden by the hold")
+        self.assertEqual(facts["changesBy"], ["octo"])
+        self.assertTrue(facts["changesUrl"].endswith("#pullrequestreview-1"))
+        self.assertTrue(facts["rebaseBlock"])
+        self.assertTrue(facts["holdOverFinding"], "Unblock would lift my finding")
+        card = dict(facts, ci={"state": "green"}, mergeable="MERGEABLE", defaultBranch="main")
+        self.assertEqual(server.reason_of(card, server.turn_of(card)), "Author must fix: changes requested by octo")
+        self.assertEqual(server.since_of(card, "author", []), finding["submitted_at"])
+        # the hold dismissed on top of it (an Unblock from before this rule): the finding is still shown
+        dismissed = dict(hold, state="DISMISSED")
+        facts = server.review_facts(ME, 80, [finding, dismissed], "https://x/pull/80")
+        self.assertTrue(facts["changesRequested"])
+        self.assertEqual((facts["rebaseBlock"], facts["holdOverFinding"]), (False, False))
+        # my own later verdict still counts: an approval after the finding closes it
+        facts = server.review_facts(ME, 80, [finding, hold, review(3, "APPROVED", "ok", minutes_ago=5)], "https://x/pull/80")
+        self.assertFalse(facts["changesRequested"])
+
+    def test_the_word_reviewing_in_a_finding_is_not_a_lock(self):
+        """Item: "While reviewing the footer ..." counted as a live review lock."""
+        finding = "While reviewing the footer I found it breaks on mobile. Please fix."
+        facts = server.review_facts(ME, 81, [review(4, "CHANGES_REQUESTED", finding)], "https://x/pull/81")
+        self.assertFalse(facts["liveLock"])
+        self.assertIsNone(facts["lock"])
+        self.assertTrue(facts["changesRequested"])
+        for body in (finding, "reviewing the docs later", "### Reviewing notes", "Still reviewing: step 2 of 6",
+                     "### While reviewing: the footer breaks"):
+            self.assertFalse(prwatch.is_lock(body), body)
+        status = ("### \U0001F7E1 reviewing: step 4 of 6, Find\n\n\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E8\u2B1C\u2B1C "
+                  "looking\n\nUpdated 10:00 UTC.")
+        for body in ("reviewing: starting.", status, "### \U0001F7E1 reviewing: reading the ticket", "\n reviewing: x"):
+            self.assertTrue(prwatch.is_lock(body), body)
+            self.assertTrue(server.is_lock({"body": body}), body)
+
     def test_other_reviewers_change_request_is_linked(self):
         facts = server.review_facts(ME, 9, [review(7, "CHANGES_REQUESTED", "Rename this.", login="anna")], "https://x/pull/9")
         self.assertTrue(facts["changesRequested"])
@@ -75,7 +126,7 @@ class ReviewFacts(unittest.TestCase):
 
     def test_lock_body_from_review_status_script(self):
         """The body review-status.py really writes is read back as step, detail and waiting."""
-        folder = tempfile.mkdtemp()
+        folder = temp_folder(self)
         status = os.path.join(folder, "status")
         with open(status, "w") as out:
             out.write("3 reading the code, 9 of 19 files\nthe build\n")
@@ -158,9 +209,9 @@ class GuardPlan(unittest.TestCase):
 
     def test_a_standing_hold_is_not_listed_again(self):
         self.assertEqual(self.plan([review(1, "CHANGES_REQUESTED", HOLD)])["action"], "already")
-        # the guard's hold, then a real change request of mine: still blocked by me, nothing new is posted
+        # the guard's hold, then a real change request of mine: my finding blocks it, the guard does nothing
         later = [review(1, "CHANGES_REQUESTED", HOLD, minutes_ago=60), review(2, "CHANGES_REQUESTED", "Add a test.")]
-        self.assertEqual(self.plan(later)["action"], "already")
+        self.assertEqual(self.plan(later)["action"], "skip")
         self.assertIsNone(prwatch.would_block(self.plan(later)))
 
     def test_an_approval_after_the_hold_means_a_new_hold(self):
@@ -174,10 +225,27 @@ class GuardPlan(unittest.TestCase):
             body = self.plan(**fields)["body"]
             self.assertTrue(prwatch.is_guard_ask(body), body)
             self.assertEqual(self.plan([review(1, "CHANGES_REQUESTED", body)], **fields)["action"], "already")
-        # a finding of mine that starts like a hold is not one: the guard posts its own hold
+        # a finding of mine that starts like a hold is not one: it is my own finding, which already blocks
         plan = self.plan([review(1, "CHANGES_REQUESTED", LOOKALIKE)])
-        self.assertEqual((plan["action"], plan["asks"]), ("hold", []))
+        self.assertEqual((plan["action"], plan["asks"]), ("skip", []))
+        self.assertIn("your own change request 1", plan["why"])
         self.assertIsNone(prwatch.standing_hold([review(1, "CHANGES_REQUESTED", LOOKALIKE)], "octo"))
+
+    def test_never_holds_over_or_releases_from_under_your_own_finding(self):
+        """Item: the guard posted a hold on top of my own finding; dismissing that hold would lift the finding."""
+        finding = review(1, "CHANGES_REQUESTED", "Please add a test.", minutes_ago=300)
+        hold = review(2, "CHANGES_REQUESTED", HOLD, minutes_ago=60)
+        for reviews, base in (([finding], OLD), ([finding, hold], OLD), ([finding, hold], MAIN),
+                              ([finding, dict(hold, state="DISMISSED")], OLD)):
+            plan = self.plan(reviews, base=base)
+            self.assertEqual(plan["action"], "skip", (reviews, base))
+            self.assertIsNone(prwatch.would_block(plan))
+        # my finding dismissed (by me), or answered by my approval: the guard works as before
+        self.assertEqual(self.plan([dict(finding, state="DISMISSED")])["action"], "hold")
+        self.assertEqual(self.plan([finding, hold, review(3, "APPROVED", "ok")], base=MAIN)["action"], "release")
+        # a finding that uses the word "reviewing" is a finding, not a live lock
+        plan = self.plan([review(4, "CHANGES_REQUESTED", "While reviewing the footer I found a bug.")])
+        self.assertIn("your own change request", plan["why"])
 
     def test_release_once_checks_ran_on_the_latest_main(self):
         plan = self.plan([review(1, "CHANGES_REQUESTED", HOLD)], base=MAIN)
@@ -207,8 +275,20 @@ class Age(unittest.TestCase):
         self.assertEqual(self.since("author", marked="2026-09-25T10:00:00Z", ci={"state": "green"}), "2026-09-25T10:00:00Z")
         self.assertEqual(self.since("author", mergeable="CONFLICTING"), "2026-09-25T13:05:31Z")
 
+    def test_your_turn_age_is_a_line_after_the_last_mark(self):
+        """Item: after a review pass, an older line with the same words ("james replied" before the pass)
+        gave the card its age until the watcher logged the new one."""
+        why = "new replies or reviews from james"
+        mark = "2026-09-25T14:47:39Z"
+        older = [("2026-09-23T10:00:00Z", why), ("2026-09-25T13:56:19Z", why)]
+        self.assertIsNone(server.since_of({"waitingForReview": why}, "me", older, mark), "no age rather than a wrong one")
+        newer = older + [("2026-09-25T14:48:09Z", why)]
+        self.assertEqual(server.since_of({"waitingForReview": why}, "me", newer, mark), "2026-09-25T14:48:09Z")
+        self.assertEqual(server.since_of({"waitingForReview": why}, "me", older, None), "2026-09-25T13:56:19Z",
+                         "never marked: every line counts")
+
     def test_the_status_reads_only_events_log(self):
-        folder = tempfile.mkdtemp()
+        folder = temp_folder(self)
         saved = server.WATCH_DIR
         with open(os.path.join(folder, "events.log"), "w") as out:
             out.write("2026-09-25T13:05:31Z api PR 209 (291 lines): new replies or reviews from james · review: auto\n")
@@ -258,6 +338,22 @@ class Health(unittest.TestCase):
         self.assertEqual((seen["level"], seen["text"]), ("amber", "GitHub error in web"),
                          "the banner shows an error: the chip does not say OK")
 
+    def test_a_missing_repo_is_not_github_down(self):
+        """Item: "Could not resolve to a Repository" (renamed or missing repo) showed as "GitHub down"."""
+        gone = "gh api: GraphQL: Could not resolve to a Repository with the name 'acme/api'. (repository)"
+        self.assertEqual(prwatch.failure_kind(gone), "repo")
+        self.assertEqual(prwatch.failure_kind("gh: Not Found (HTTP 404)"), "repo")
+        self.assertEqual(prwatch.failure_kind("could not resolve host: api.github.com"), "down")
+        self.assertEqual(prwatch.failure_kind("gh: HTTP 503: Service Unavailable"), "down")
+        both = {"badSince": stamp(10), "repos": {"api": {"ok": False, "kind": "repo", "step": "watch", "error": gone},
+                                                  "web": {"ok": False, "kind": "repo", "step": "watch", "error": gone}}}
+        chip = server.health_of(self.W, both)
+        self.assertEqual((chip["level"], chip["kind"], chip["text"]), ("amber", "plain", "api, web: repo not found or no access"))
+        one = server.health_of(self.W, {"repos": {"api": both["repos"]["api"], "web": {"ok": True}}})
+        self.assertEqual(one["text"], "api: repo not found or no access")
+        fetch = server.health_of(self.W, {"repos": {"api": {"ok": True}}}, fetch={"repos": ["api"], "kind": "repo", "detail": gone})
+        self.assertEqual(fetch["text"], "api: repo not found or no access")
+
     def test_auth_and_wrong_login_are_red(self):
         auth = {"repos": {"api": {"ok": False, "kind": "auth", "error": "gh auth login"}}}
         self.assertEqual(server.health_of(self.W, auth)["text"], "gh not logged in")
@@ -278,15 +374,22 @@ class Words(unittest.TestCase):
         released = prwatch.describe("web PR 77: dismiss 5 (runs on main b0b0b0b)", "action")
         self.assertEqual(released["short"], "web #77 released: checks now on latest main")
         for why in ("guard turned off", "watcher removed"):
-            said = prwatch.describe(f"web PR 80: released from the dashboard ({why})", "action")
-            self.assertEqual((said["short"], said["kind"]), (f"web #80 released: {why}", "released"))
+            for by in ("the dashboard", "the terminal"):
+                said = prwatch.describe(f"web PR 80: released from {by} ({why})", "action")
+                self.assertEqual((said["short"], said["kind"]), (f"web #80 released: {why}", "released"))
+
+    def test_failure_log_lines_in_recent(self):
+        still = prwatch.describe("api block still failing since 14:02 UTC: gh api: error connecting", "action")
+        self.assertEqual((still["short"], still["kind"]), ("api: block still failing", "failed"))
+        back = prwatch.describe("api block recovered (failing since 14:02 UTC)", "action")
+        self.assertEqual((back["short"], back["kind"]), ("api: block works again", "recovered"))
 
     def test_errors_are_one_line(self):
         self.assertEqual(prwatch.one_line("error connecting to api.github.com\ncheck your internet connection"),
                          "error connecting to api.github.com check your internet connection")
 
     def test_recent_skips_the_extra_lines_of_an_old_multi_line_error(self):
-        folder = tempfile.mkdtemp()
+        folder = temp_folder(self)
         saved = server.WATCH_DIR
         with open(os.path.join(folder, "actions.log"), "w") as out:
             out.write(f"{stamp(3)} api block failed: gh api repos/acme/api: error connecting to api.github.com\n"
@@ -302,10 +405,69 @@ class Words(unittest.TestCase):
     def test_failure_kinds(self):
         self.assertEqual(prwatch.failure_kind("error connecting to api.github.com"), "down")
         self.assertEqual(prwatch.failure_kind("To get started with GitHub CLI, please run:  gh auth login"), "auth")
-        self.assertEqual(prwatch.failure_kind("HTTP 404: Not Found"), "error")
+        self.assertEqual(prwatch.failure_kind("HTTP 404: Not Found"), "repo")
 
     def test_applescript_text_keeps_unicode(self):
         self.assertEqual(prwatch.applescript_text('a "b" · c'), '"a \\"b\\" · c"')
+
+
+def watcher_module():
+    """bin/pr-watchd.py as a module (its file name has a dash)."""
+    spec = importlib.util.spec_from_file_location("pr_watchd", os.path.join(REPO, "bin", "pr-watchd.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class FailureLog(unittest.TestCase):
+    """Item: a repeating failure was logged every cycle for the second failing step. Each (repo, step,
+    message) goes to actions.log once, "still failing" at most every 30 min, "recovered" once. A fake clock:
+    one cycle a minute, no waiting."""
+    STEPS = ("api watch", "api block", "web watch", "web block")
+
+    def run_cycles(self, minutes, failing):
+        """failing(minute) -> {"api block": "message", ...}; the other steps work. Returns actions.log lines."""
+        wd = watcher_module()
+        wd.STATE, wd.dry_run = temp_folder(self), False
+        start = datetime(2026, 9, 25, 14, 0, tzinfo=timezone.utc)
+        previous = {}
+        for minute in range(minutes):
+            at = (start + timedelta(minutes=minute)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            wd.now = lambda at=at: at
+            wd.HEALTH.update(repos={"api": {"ok": True}, "web": {"ok": True}}, previous={}, failing={},
+                             was_failing=previous)
+            wd.RAN_OK.clear()
+            now_failing = failing(minute)
+            for key in self.STEPS:
+                name, step = key.split()
+                if key in now_failing:
+                    wd.failed({"name": name}, step, now_failing[key])
+                else:
+                    wd.RAN_OK.add(key)
+            wd.log_recoveries()
+            previous = json.loads(json.dumps(wd.HEALTH["failing"]))   # what health.json keeps
+        try:
+            with open(os.path.join(wd.STATE, "actions.log")) as log:
+                return [line.rstrip("\n") for line in log]
+        except OSError:
+            return []
+
+    def test_once_then_every_30_min_then_recovered_once(self):
+        down = "gh api: error connecting to api.github.com"
+        lines = self.run_cycles(120, lambda m: {"api watch": down, "api block": down} if m < 90 else {})
+        self.assertEqual(lines, [
+            f"2026-09-25T14:00:00Z api watch failed: {down}",
+            f"2026-09-25T14:00:00Z api block failed: {down}",
+            f"2026-09-25T14:30:00Z api watch still failing since 14:00 UTC: {down}",
+            f"2026-09-25T14:30:00Z api block still failing since 14:00 UTC: {down}",
+            f"2026-09-25T15:00:00Z api watch still failing since 14:00 UTC: {down}",
+            f"2026-09-25T15:00:00Z api block still failing since 14:00 UTC: {down}",
+            "2026-09-25T15:30:00Z api block recovered (failing since 14:00 UTC)",
+            "2026-09-25T15:30:00Z api watch recovered (failing since 14:00 UTC)"])
+
+    def test_a_new_message_is_a_new_line(self):
+        lines = self.run_cycles(10, lambda m: {"web block": "HTTP 500" if m < 5 else "HTTP 502"})
+        self.assertEqual([line.split(" ", 1)[1] for line in lines], ["web block failed: HTTP 500", "web block failed: HTTP 502"])
 
 
 class Config(unittest.TestCase):
@@ -327,7 +489,7 @@ class Config(unittest.TestCase):
             self.assertIn(key, example["_help"], key)
 
     def test_timed_pause_runs_out(self):
-        folder = tempfile.mkdtemp()
+        folder = temp_folder(self)
         config = {"state_dir": folder}
         prwatch.set_paused(config, 3600)
         self.assertIsNotNone(prwatch.pause_state(config)["until"])
@@ -340,7 +502,7 @@ class Config(unittest.TestCase):
 
 class Hook(unittest.TestCase):
     def test_merge_keeps_other_settings_and_backs_up(self):
-        folder = tempfile.mkdtemp()
+        folder = temp_folder(self)
         os.makedirs(os.path.join(folder, ".claude"))
         path = os.path.join(folder, ".claude", "settings.local.json")
         with open(path, "w") as out:

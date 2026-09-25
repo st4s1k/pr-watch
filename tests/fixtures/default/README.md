@@ -11,7 +11,8 @@ sandbox copies the fixtures (`{{now}}`, `{{now-<N>m}}`, `{{now-<N>h}}`, `{{hhmm-
 | | #212 | quiet: draft |
 | | #215 | your turn: new PR, the smallest (listed first) |
 | acme/web (`web`) | #77 | author's turn; CI ran on old main, no hold yet: the guard would hold it |
-| | #80 | author's turn: held by the guard, and a real change request of yours under it |
+| | #80 | author's turn: held by the guard (hold 8002), and a real change request from anna (8001) |
 | | #81 | author's turn: merge conflicts |
 
-The reviewer is `octo-reviewer` on github.com.
+The reviewer is `octo-reviewer` on github.com. A hold of the guard on top of the reviewer's own change request
+is set up by the tests that need it (`tests/test_server.py`, `tests/test_watcher.py`).

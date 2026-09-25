@@ -210,9 +210,11 @@ def watcher(config=None):
 
 
 def failing_text(names, kinds):
-    """"GitHub down for api, web" or "GitHub error in api, web" (the banner's words)."""
+    """"GitHub down for api, web", "api, web: repo not found or no access" or "GitHub error in api, web"."""
     if kinds == {"auth"}:
         return "gh not logged in for " + ", ".join(names)
+    if kinds == {"repo"}:                                 # a renamed or missing repo is not a GitHub outage
+        return ", ".join(names) + ": " + prwatch.REPO_MISSING
     return ("GitHub down for " if kinds == {"down"} else "GitHub error in ") + ", ".join(names)
 
 
@@ -250,7 +252,9 @@ def health_of(w, health, now=None, fetch=None):
                 "detail": next(iter(failing.values())).get("error")}
     if failing:                                           # one failed check is enough: never "OK" then
         names = sorted(failing)
-        if len(names) == 1:
+        if len(names) == 1 and failing[names[0]].get("kind") == "repo":
+            text = f"{names[0]}: {prwatch.REPO_MISSING}"
+        elif len(names) == 1:
             entry = failing[names[0]]
             count = entry.get("failures") or 1
             text = f"{names[0]}: {entry.get('step') or 'check'} failed" + (f" {count} times" if count >= 2 else "")
@@ -301,8 +305,7 @@ def ci_of(runs, main):
             "redAt": failing["at"] if failing else None}
 
 
-def is_lock(review):
-    return "reviewing" in (review.get("body") or "")[:80]
+is_lock = prwatch.is_lock                             # the lock's exact format, never the bare word "reviewing"
 
 
 def parse_lock(body):
@@ -364,9 +367,9 @@ def pr_facts(config, pr, branch, main, held):
 
 
 def review_facts(config, number, reviews, url=""):
-    """What the reviews of one PR mean for the card: lock, the guard's hold, other change requests."""
-    mine = sorted((r for r in reviews if r["user"]["login"] == config["me"] and r["state"] == "CHANGES_REQUESTED"),
-                  key=lambda r: (r.get("submitted_at") or "", r["id"]))
+    """What the reviews of one PR mean for the card: lock, the guard's hold, real change requests (yours
+    too, also under a hold of the guard, standing or dismissed)."""
+    mine = [r for r in prwatch.by_time(reviews) if r["user"]["login"] == config["me"] and r["state"] == "CHANGES_REQUESTED"]
     locks = [r for r in mine if is_lock(r)]
     lock = None
     if locks:
@@ -380,13 +383,13 @@ def review_facts(config, number, reviews, url=""):
     # finding of ours that merely starts like one ("Checks ran against the old schema") is a real finding
     hold = prwatch.standing_hold(reviews, config["me"])
     asks = [r for r in mine if prwatch.is_guard_ask(r)]
-    latest = {}
-    for review in sorted(reviews, key=lambda r: (r.get("submitted_at") or "", r["id"])):   # latest verdict each
-        if review["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
-            latest[review["user"]["login"]] = review
-    changes = sorted((r for r in latest.values() if r["state"] == "CHANGES_REQUESTED" and not is_lock(r)
-                      and not prwatch.is_guard_ask(r)), key=lambda r: (r.get("submitted_at") or "", r["id"]))
+    # each reviewer's open change request: the latest verdict with the guard's holds left out, so a hold
+    # posted (or dismissed) on top of your own finding never hides it
+    changes = prwatch.by_time(found for found in (prwatch.open_finding(reviews, login)
+                                                  for login in {r["user"]["login"] for r in reviews}) if found)
+    own = prwatch.open_finding(reviews, config["me"])
     return {"liveLock": bool(locks), "lock": lock, "rebaseBlock": hold is not None,
+            "holdOverFinding": hold is not None and own is not None,   # no Unblock: it would lift your finding
             "rebaseKind": ("conflicts" if (hold.get("body") or "").startswith("The branch conflicts")
                            else "old-main") if hold else None,
             "rebaseUrl": f"{url}#pullrequestreview-{hold['id']}" if hold and url else None,
@@ -536,7 +539,7 @@ def reason_of(pr, turn):
             return f"{moved.group(1)} moved after your approval"
         return why or "Needs your review"
     if turn == "author":
-        if pr.get("rebaseBlock"):
+        if pr.get("rebaseBlock") and not pr.get("holdOverFinding"):   # your own finding comes first
             return f"Author must rebase: conflicts with {branch}" if pr.get("rebaseKind") == "conflicts" \
                 else f"Author must rebase: CI ran on old {branch}"
         if pr.get("mergeable") == "CONFLICTING":
@@ -588,10 +591,12 @@ def since_of(pr, turn, events, marked=None):
         return (pr.get("lock") or {}).get("changedAt")
     if turn == "me":
         why = pr.get("waitingForReview") or ""
-        same = [at for at, text in events if text == why]   # the watcher logs each new reason once
+        # the watcher logs each new reason once, after your last review pass: a line with the same words
+        # from before that pass is an older episode (james replied then too), never this one's age
+        same = [at for at, text in events if text == why and (not marked or at > marked)]
         return max(same) if same else None               # not logged yet: no age rather than a wrong one
     if turn == "author":
-        if pr.get("rebaseBlock"):
+        if pr.get("rebaseBlock") and not pr.get("holdOverFinding"):
             return pr.get("holdAt") or newest_event
         if pr.get("mergeable") == "CONFLICTING":
             return newest_event
@@ -721,44 +726,34 @@ def first_line(text):
 
 
 def holds_on(config, number):
-    """(the guard's standing holds of ours on one PR, a "reviewing" lock is on)."""
-    reviews = gh(config["host"], "api", f"repos/{config['repo']}/pulls/{number}/reviews?per_page=100") or []
-    mine = [r for r in reviews if r["user"]["login"] == config["me"] and r["state"] == "CHANGES_REQUESTED"]
-    return [r for r in mine if prwatch.is_guard_ask(r)], any(is_lock(r) for r in mine)
+    """(the guard's holds of ours on one PR, a review lock is on, our own open change request or None)."""
+    return prwatch.guard_asks_on(config, number)
 
 
 def dismiss(config, number, holds, message):
-    failures = []
-    for review in holds:
-        try:
-            gh(config["host"], "api", "-X", "PUT",
-               f"repos/{config['repo']}/pulls/{number}/reviews/{review['id']}/dismissals",
-               "-f", "event=DISMISS", "-f", f"message={message}")
-        except RuntimeError as failure:
-            failures.append(f"{review['id']}: {failure}")
-    return failures
+    return prwatch.dismiss_reviews(config, number, holds, message)
 
 
 def log_action(line):
-    try:
-        with open(os.path.join(WATCH_DIR, "actions.log"), "a") as log:
-            log.write(f"{stamp()} {prwatch.one_line(line, 1000)}\n")
-    except OSError:                                       # e.g. the state folder was just removed (uninstall --purge)
-        pass
+    prwatch.log_action(WATCH_DIR, line)
 
 
 def unblock(name, number, ids=None, preview=False):
     """Dismisses the Stale-main guard's holds on one PR (only those; never a real review, never during a
-    review). Returns (ok, message, holds [{id, line}])."""
+    review, never a hold on top of your own change request: GitHub counts only your latest review, so
+    dismissing that hold would lift your finding). Returns (ok, message, holds [{id, line}])."""
     config = next((c for c in repos_config() if c["name"] == name), None)
     if config is None or not isinstance(number, int):
         return False, "unknown repo or PR", []
     problem = prwatch.login_problem(config["host"], config["me"], "dismissed")
     if problem:                                           # another account would dismiss under its own name
         return False, f"{name} #{number}: {problem}", []
-    holds, locked = holds_on(config, number)
+    holds, locked, finding = holds_on(config, number)
     if locked:
         return False, f"{name} #{number}: a review is running on it; not unblocked", []
+    if finding and holds:
+        return False, (f"{name} #{number}: your own change request is under the {prwatch.GUARD}'s hold; "
+                       "dismissing the hold would lift it, so nothing is dismissed"), []
     if ids is not None:
         holds = [r for r in holds if r["id"] in set(ids)]
     listed = [{"id": r["id"], "line": first_line(r.get("body"))} for r in holds]
@@ -785,39 +780,10 @@ def unblock(name, number, ids=None, preview=False):
 def release(configs, only=None, why="guard turned off"):
     """Dismisses the Stale-main guard's holds in these repos (entries as prwatch.load gives them; a save that
     drops a repo passes its old entry): only the PRs in `only` ({"web#80", ...}: what a dialog listed) when
-    given, else every PR it holds there now. Never a real finding, never during a review, never while gh
-    posts as someone else. Returns [short results]."""
-    by_name = {config["name"]: config for config in configs}
-    if only is None:
-        targets = [(hold["repo"], hold["number"]) for hold in prwatch.guard_holds(configs)[0]]
-    else:
-        targets = []
-        for item in sorted({str(item) for item in only}):
-            name, _, number = item.partition("#")
-            if name in by_name and number.isdigit():
-                targets.append((name, int(number)))
-    done, logins = [], {}
-    for name, number in targets:
-        config = by_name[name]
-        who = (config["host"], config["me"])
-        if who not in logins:                             # another account would dismiss under its own name
-            logins[who] = prwatch.login_problem(config["host"], config["me"], "dismissed")
-            if logins[who]:
-                done.append("not released: " + logins[who])
-        if logins[who]:
-            continue
-        try:
-            holds, locked = holds_on(config, number)
-            if locked or not holds:
-                continue
-            if DRY_RUN:
-                done.append(f"would release {name} #{number}")
-                continue
-            failures = dismiss(config, number, holds, f"released: {why}")
-            log_action(f"{name} PR {number}: released from the dashboard ({why})")
-            done.append(f"released {name} #{number}" + (" (partly failed)" if failures else ""))
-        except Exception as failure:
-            done.append(f"{name} #{number}: release failed ({str(failure)[:80]})")
+    given, else every PR it holds there now (prwatch.release_holds: never a real finding, never a hold on
+    top of your own change request, never during a review, never while gh posts as someone else).
+    Returns [short results]."""
+    done = prwatch.release_holds(configs, only, why, WATCH_DIR, dry=DRY_RUN)
     cache["at"] = 0.0
     return done
 
@@ -1355,8 +1321,10 @@ def setup_uninstall(purge=False, listed=None, preview=False):
     if preview:
         holds, errors = prwatch.guard_holds(configs) if configs else ([], [])
         return {"ok": True, "holds": holds, "errors": errors}
-    command = [os.path.join(REPO_DIR, "uninstall.sh")] + (["--dry-run"] if DRY_RUN else []) + (["--purge"] if purge else [])
-    done = subprocess.run(command, capture_output=True, text=True, timeout=120,
+    # the page asked already: uninstall.sh must not ask again (--keep-holds); the release follows below
+    command = [os.path.join(REPO_DIR, "uninstall.sh"), "--keep-holds"] + (["--dry-run"] if DRY_RUN else []) \
+        + (["--purge"] if purge else [])
+    done = subprocess.run(command, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL,
                           env=dict(os.environ, PR_WATCH_CONFIG=prwatch.config_path()))
     lines = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
     if done.returncode == 0 and isinstance(listed, list) and listed:

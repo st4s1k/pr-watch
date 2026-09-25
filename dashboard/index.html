@@ -255,7 +255,7 @@ const ICON = {
 };
 const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], main: ["me", "main"],
   held: ["amber", "lock"], released: ["green", "unlock"], replaced: ["", "lock"], failed: ["red", "error"],
-  update: ["green", "update"], other: ["", "dot"]};
+  recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
 let state = null, busy = false, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
 const OPEN_SETTINGS = location.hash === "#settings";
 let tab = "all";
@@ -378,7 +378,8 @@ function renderBanner() {                              // one short line, never 
   if (serverDown) html = "Dashboard server stopped. Open the app again: this page reconnects by itself.";
   else if (state.github) {
     const g = state.github, list = g.repos.join(", ");
-    const what = g.kind === "auth" ? "gh not logged in for " + list : g.kind === "down" ? "GitHub unreachable for " + list : "GitHub error in " + list;
+    const what = g.kind === "auth" ? "gh not logged in for " + list : g.kind === "down" ? "GitHub unreachable for " + list
+      : g.kind === "repo" ? list + ": repo not found or no access" : "GitHub error in " + list;
     html = esc(what) + (g.asOf ? ` · cards as of ${esc(hhmm(g.asOf))}` : "") + `<span class="detail" title="${esc(g.detail)}">details</span>`;
     amber = g.kind === "down";
   } else if (state.error) html = "GitHub unreachable · cards as of " + esc(hhmm(state.fetchedAt));
@@ -437,7 +438,8 @@ function lockHtml(pr) {
 }
 function cardOf(pr) {
   const ci = pr.ci || {state: "none"}, pills = [];
-  if (pr.rebaseBlock) pills.push(pill("amber", "Held: " + (pr.rebaseKind === "conflicts" ? "conflicts" : "CI on old " + (pr.defaultBranch || "main")), "lock", pr.rebaseUrl, "The Stale-main guard's hold, on GitHub"));
+  if (pr.rebaseBlock) pills.push(pill("amber", "Held: " + (pr.rebaseKind === "conflicts" ? "conflicts" : "CI on old " + (pr.defaultBranch || "main")), "lock", pr.rebaseUrl,
+    pr.holdOverFinding ? "The Stale-main guard's hold, on top of your own change request: it stays, so your finding keeps blocking" : "The Stale-main guard's hold, on GitHub"));
   if (pr.changesRequested) pills.push(pill("", "Changes requested", "cross", pr.changesUrl, "The change request, on GitHub"));
   if (pr.mergeable === "CONFLICTING" && !(pr.rebaseBlock && pr.rebaseKind === "conflicts")) pills.push(pill("red", "Conflicts", "cross"));
   if (ci.state === "red") pills.push(pill("red", "CI red", "cross", ci.url, "The failing run"));
@@ -446,7 +448,7 @@ function cardOf(pr) {
   const notes = [];
   if (pr.unblockedByMe) notes.push("unblocked by you until the next push");
   if (pr.review && pr.turn !== "reviewing") notes.push(pr.review.auto ? "review: auto" : pr.review.text);
-  const unblock = pr.rebaseBlock && !pr.liveLock
+  const unblock = pr.rebaseBlock && !pr.liveLock && !pr.holdOverFinding   // dismissing it would lift your finding
     ? `<button class="linkbtn unblock" data-unblock="${esc(pr.repo)}#${pr.number}" title="Dismiss the Stale-main guard's hold on this PR">Unblock</button>` : "";
   const stale = pr.repoStale ? ` <span class="age">· as of ${esc(hhmm(pr.asOf))}</span>` : "";
   const why = pr.turn === "reviewing" ? "" : `<div class="why">${esc(pr.reason)}${ageHtml(pr)}${stale}</div>`;
@@ -709,7 +711,7 @@ async function guardSwitch(box, repo) {
     act(actionName, sw, extra);
     return;
   }
-  const held = (repo ? allPrs().filter(p => p.repo === repo) : guardScope(null)).filter(p => p.rebaseBlock);
+  const held = (repo ? allPrs().filter(p => p.repo === repo) : guardScope(null)).filter(p => p.rebaseBlock && !p.holdOverFinding);
   if (!held.length) { act(actionName, sw, extra); return; }
   const choice = await askRelease(held);
   if (choice === "cancel") { box.checked = true; return; }

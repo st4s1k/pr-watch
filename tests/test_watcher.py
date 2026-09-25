@@ -88,6 +88,62 @@ class Watcher(unittest.TestCase):
             for line in box.state_file("actions.log").splitlines():   # gh's hint lines stay on the same line
                 self.assertRegex(line, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ ")
 
+    def test_a_failure_is_logged_once_and_its_recovery_once(self):
+        """Item: while GitHub was down, the second failing step ("block") was logged every cycle."""
+        with Sandbox() as box:
+            box.edit_config(lambda c: c["repos"][1].update(blocker=True))
+            box.hosts(lambda h: h["github.com"].update(state="down"))
+            for _ in range(3):
+                box.run(CYCLE)
+            lines = [line.split(" ", 1)[1] for line in box.state_file("actions.log").splitlines()
+                     if " failed: " in line or " still failing " in line]
+            self.assertEqual(sorted(line.split(" failed: ")[0] for line in lines),
+                             ["api block", "api watch", "web block", "web watch"], lines)
+            self.assertEqual(sorted(health(box)["failing"]), ["api block", "api watch", "web block", "web watch"])
+            box.hosts(lambda h: h["github.com"].update(state="ok"))
+            box.run(CYCLE)
+            box.run(CYCLE)
+            back = [line.split(" ", 1)[1] for line in box.state_file("actions.log").splitlines() if " recovered " in line]
+            self.assertEqual(sorted(line.split(" recovered ")[0] for line in back),
+                             ["api block", "api watch", "web block", "web watch"], back)
+            self.assertEqual(health(box)["failing"], {})
+
+    def test_a_missing_repo_is_a_repo_error(self):
+        """Item: "Could not resolve to a Repository" was counted as GitHub down."""
+        with Sandbox() as box:
+            box.repo("acme/web", lambda r: r.update(
+                error="GraphQL: Could not resolve to a Repository with the name 'acme/web'. (repository)"))
+            box.run(CYCLE)
+            state = health(box)
+            self.assertEqual((state["repos"]["web"]["kind"], state["repos"]["api"]["ok"]), ("repo", True))
+
+    def test_the_guard_never_holds_over_your_own_finding(self):
+        """Item: the guard posted its hold on top of the reviewer's own finding (and could dismiss it later)."""
+        with Sandbox() as box:
+            box.edit_config(lambda c: c["repos"][1].update(blocker=True))
+            box.repo("acme/web", lambda r: r["reviews"].update({
+                "77": [{"id": 7701, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED",
+                        "submitted_at": "2026-01-01T09:00:00Z", "body": "Please split this PR."}],
+                "81": [{"id": 8101, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED",
+                        "submitted_at": "2026-01-01T09:00:00Z", "body": "While reviewing the footer I found a bug."},
+                       {"id": 8102, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED",
+                        "submitted_at": "2026-01-01T13:00:00Z",
+                        "body": "The branch conflicts with main (now b0b0b0b), so no checks have run on 0810000. "
+                                "Rebase on main and push so they run."}]}))
+            def fine_81(r):                                # #81 now merges clean and its checks ran on the latest main:
+                r["prs"][2].update(mergeable="MERGEABLE")  # before, the guard released its hold here
+                r["runs"]["0810000000000000000000000000000000000081"] = [
+                    {"name": "test", "status": "completed", "conclusion": "success",
+                     "html_url": "https://github.com/acme/web/actions/runs/81",
+                     "pull_requests": [{"base": {"sha": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"}}]}]
+            box.repo("acme/web", fine_81)
+            result = box.run(CYCLE)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual([m for m in box.mutations() if m["method"] != "AUTH"], [], "no hold, no release")
+            dry = box.run(CYCLE, env={"DRY_RUN": "1"}).stdout
+            self.assertIn("CHECKED web PR 77: skipped: your own change request 7701 blocks it", dry)
+            self.assertIn("CHECKED web PR 81: skipped: your own change request 8101 blocks it", dry)
+
     def test_first_look_reviews_nothing_by_itself(self):
         with Sandbox() as box:
             os.remove(os.path.join(box.state, ".reported.json"))       # a fresh install: nothing seen yet

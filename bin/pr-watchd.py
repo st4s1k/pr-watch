@@ -45,8 +45,11 @@ Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-block (no holds 
 the cycle does nothing while it stands; a timed pause that has run out is removed and the cycle runs).
 Each cycle writes its start time to .pr-watchd.last (launchd counts the interval from the start), holds
 .pr-watchd.lock while it runs, and writes health.json at the end: startedAt, finishedAt, lastGoodAt (the
-last cycle in which every GitHub call worked), badSince, and per repo ok / open PRs / error / failures in
-a row. A failure goes to actions.log once, not again while it repeats.
+last cycle in which every GitHub call worked), badSince, per repo ok / open PRs / error / failures in a
+row, and "failing": each step that fails now ("api block") with its message and since when.
+actions.log gets each failure once per (repo, step, message): "api block failed: <message>". While the
+same failure goes on, one "api block still failing since 14:02 UTC: <message>" at most every 30 min; when
+that step works again, one "api block recovered (failing since 14:02 UTC)".
 Plain gh calls only.
 """
 import fcntl
@@ -70,7 +73,9 @@ UNBLOCKED = {}                                         # "<name>#<pr>" -> head, 
 AUTO = {"today": 0}                                    # automatic reviews today, counted as this cycle decides
 CLEARED = {}                                           # entries a new push made obsolete this cycle
 LOGINS = {}                                            # host -> (login or None, error or None), once per cycle
-HEALTH = {"repos": {}, "logins": {}, "previous": {}}   # what this cycle found, written to health.json
+HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
+RAN_OK = set()                                         # "<repo> <step>" that ran and worked this cycle
+REMIND_SECONDS = 30 * 60                               # a failure that goes on is logged again at most this often
 
 
 def now():
@@ -208,19 +213,52 @@ def act(repo, what, *args, payload=None):
 
 
 def failed(repo, step, failure):
-    """Logs a failure once: the same failure again next cycle only adds to the count in health.json."""
+    """A failing step: shown in health.json (the first failing step of the repo this cycle), and logged by
+    failure_line: once per (repo, step, message), then "still failing" at most every 30 min."""
     text = prwatch.one_line(failure)
     before = HEALTH["previous"].get(repo["name"]) or {}
-    repeat = before.get("step") == step and before.get("error") == text
     entry = HEALTH["repos"][repo["name"]]
     if entry.get("ok", True):                          # the first failing step of this cycle is the one shown
         count = (before.get("failures") or 0) + 1 if before.get("step") == step else 1
         entry.update(ok=False, step=step, error=text, failures=count, kind=prwatch.failure_kind(text),
                      since=before.get("since") if before.get("step") == step else now())
+    line = failure_line(HEALTH["failing"], HEALTH["was_failing"], f"{repo['name']} {step}", text, now())
     if dry_run:
-        print(f"FAILED {repo['name']} {step}: {text}")
-    elif not repeat:
-        append("actions.log", f"{repo['name']} {step} failed: {text}")
+        print(f"FAILED {repo['name']} {step}: {text}" + ("" if line else " (already logged)"))
+    elif line:
+        append("actions.log", line)
+
+
+def failure_line(failing, previous, key, text, at):
+    """The actions.log line for one failing step this cycle, or None, and its record in `failing`.
+    key: "api block"; previous: the "failing" records of the last cycle; at: now (a stamp)."""
+    old = previous.get(key)
+    if old and old.get("error") == text and old.get("since") and old.get("loggedAt"):
+        record = dict(old, count=int(old.get("count") or 1) + 1)
+        failing[key] = record
+        if (prwatch.parse_stamp(at) - prwatch.parse_stamp(old["loggedAt"])).total_seconds() < REMIND_SECONDS:
+            return None
+        record["loggedAt"] = at
+        return f"{key} still failing since {old['since'][11:16]} UTC: {text}"
+    failing[key] = {"error": text, "since": at, "loggedAt": at, "count": 1}
+    return f"{key} failed: {text}"
+
+
+def log_recoveries():
+    """After the last step of a cycle: one "recovered" line for each step that failed in the last cycle and
+    worked in this one."""
+    for line in recovery_lines(HEALTH["was_failing"], HEALTH["failing"], RAN_OK):
+        if dry_run:
+            print(f"RECOVERED {line}")
+        else:
+            append("actions.log", line)
+
+
+def recovery_lines(previous, failing, ran_ok):
+    """One line for each step that failed in the last cycle and ran fine in this one. A step that did not
+    run (the guard went off, the repo was dropped) is forgotten without a line."""
+    return [f"{key} recovered (failing since {old.get('since', '')[11:16]} UTC)"
+            for key, old in sorted(previous.items()) if key not in failing and key in ran_ok]
 
 
 def write_health(started):
@@ -229,7 +267,7 @@ def write_health(started):
     previous = prwatch.read_health(CONFIG)
     finished = now()
     data = {"startedAt": started, "finishedAt": finished, "repos": HEALTH["repos"], "logins": HEALTH["logins"],
-            "lastGoodAt": finished if good else previous.get("lastGoodAt"),
+            "failing": HEALTH["failing"], "lastGoodAt": finished if good else previous.get("lastGoodAt"),
             "badSince": None if good else (previous.get("badSince") or started)}
     if dry_run:
         print("HEALTH " + json.dumps({k: data[k] for k in ("lastGoodAt", "badSince")}) + " "
@@ -284,7 +322,9 @@ def main():
         if not dry_run:
             with open(os.path.join(STATE, ".pr-watchd.last"), "w") as last:
                 last.write(started + "\n")
-        HEALTH["previous"] = prwatch.read_health(CONFIG).get("repos") or {}
+        last = prwatch.read_health(CONFIG)
+        HEALTH["previous"] = last.get("repos") or {}
+        HEALTH["was_failing"] = last.get("failing") or {}
         reported_file = os.path.join(STATE, ".reported.json")
         try:
             with open(reported_file) as reported_in:
@@ -300,14 +340,17 @@ def main():
             HEALTH["repos"][repo["name"]] = {"ok": True, "prs": None, "error": None, "step": None, "failures": 0}
             try:
                 reported[repo["name"]] = watch(repo, reported)
+                RAN_OK.add(f"{repo['name']} watch")
             except Exception as failure:
                 failed(repo, "watch", failure)
             if (repo["blocker"] or force_block) and not blocking_off:
                 try:
                     branch = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
                     block(repo, branch)
+                    RAN_OK.add(f"{repo['name']} block")
                 except Exception as failure:
                     failed(repo, "block", failure)
+        log_recoveries()
         if CLEARED and not dry_run:
             with open(os.path.join(STATE, "unblocked.json.lock"), "w") as held_lock:
                 fcntl.flock(held_lock, fcntl.LOCK_EX)  # the dashboard writes this file too

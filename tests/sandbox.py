@@ -11,6 +11,10 @@ As a command, to try the dashboard or the wizard by hand:
 The server prints its URL; open it in a browser. --keep leaves the folder (its path is printed first).
 
 In tests:  with Sandbox() as box: box.run(["./install.sh", "--check"]); box.mutations()
+
+Nothing is left behind: close() stops the servers and every job the fake launchctl started, then deletes the
+folder. PYTHONDONTWRITEBYTECODE=1 keeps a Python child from writing its bytecode cache into
+~/Library/Caches (Apple's python3 does that) after the folder is gone.
 """
 import json
 import os
@@ -46,13 +50,20 @@ def fill(text, values):
 class Sandbox:
     def __init__(self, scenario="default", config=True, seed=True):
         self.home = os.path.realpath(tempfile.mkdtemp(prefix="pr-watch-sandbox-"))
+        self.processes = []
+        try:
+            self.setup(scenario, config, seed)
+        except BaseException:
+            self.close()
+            raise
+
+    def setup(self, scenario, config, seed):
         self.id = re.sub(r"[^A-Za-z0-9]", "", os.path.basename(self.home))[-8:].lower()
         self.fake = os.path.join(self.home, ".fake-gh")
         self.state = os.path.join(self.home, "state")
         self.config = os.path.join(self.home, "config.json")
         self.tmp = os.path.join(self.home, "tmp")
         self.values = {"sandbox": self.home, "id": self.id}
-        self.processes = []
         source = os.path.join(FIXTURES, scenario)
         os.makedirs(os.path.join(self.fake, "fixtures"))
         os.makedirs(self.tmp)
@@ -73,6 +84,7 @@ class Sandbox:
             "PR_WATCH_NO_SYSTEM_NOTIFIER": "1", "PR_WATCH_LOCAL_REMOTES_ONLY": "1",
             "PR_WATCH_REVIEW_PATTERN": "no-review-runs-in-the-sandbox-" + self.id,
             "PR_WATCH_FIRST_CHECK_TIMEOUT": "30", "FAKE_GH_LOGIN_DELAY": "0.5",
+            "PYTHONDONTWRITEBYTECODE": "1",             # no late ~/Library/Caches/com.apple.python write
         }
 
     def copy(self, source, target):
@@ -179,17 +191,53 @@ class Sandbox:
         with open(self.config, "w") as out:
             json.dump(data, out, indent=2)
 
+    def jobs(self):
+        """The pids of the jobs the fake launchctl started (bootstrap with RunAtLoad, kickstart)."""
+        try:
+            with open(os.path.join(self.home, ".fake-gh", "launchd", "pids")) as listed:
+                return [int(line) for line in listed if line.strip().isdigit()]
+        except OSError:
+            return []
+
+    def stop_jobs(self, timeout=10):
+        """Stops those jobs (each leads its own session) and waits until they are gone: a watcher cycle that
+        is still running would write into the folder after it was deleted."""
+        pids = self.jobs()
+        for pid in pids:
+            try:
+                os.killpg(pid, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass
+        end = time.time() + timeout
+        for pid in pids:
+            while time.time() < end and alive(pid):
+                time.sleep(0.05)
+
     def close(self, keep=False):
         for proc in self.processes:
             self.stop(proc)
+        self.processes = []
+        self.stop_jobs()
         if not keep:
             shutil.rmtree(self.home, ignore_errors=True)
+            if os.path.exists(self.home):                 # something wrote into it while it was being deleted
+                shutil.rmtree(self.home, ignore_errors=True)
 
     def __enter__(self):
         return self
 
     def __exit__(self, *exc):
         self.close()
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:                               # the pid was reused by someone else's process
+        return False
 
 
 def main():

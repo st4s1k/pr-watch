@@ -4,6 +4,12 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-25 · Your own finding stays, uninstall asks in a terminal
+- **Fixed** Your own change request shows on its card also under a hold of the Stale-main guard. The guard never posts a hold on top of it, and Unblock, release and the automatic release never dismiss a hold that sits on it (that would lift your finding). A finding that only uses the word "reviewing" is no longer read as a review lock.
+- **Fixed** `./uninstall.sh` lists the guard's holds and asks **Release them now?** in a terminal; `--release-holds` and `--keep-holds` answer without asking.
+- **Fixed** A renamed or missing repo says **api: repo not found or no access**, not "GitHub down". A failure goes to the actions log once, then at most every 30 minutes while it goes on, and once when it works again. A card's age comes from a line after your last review pass.
+- **Fixed** The tests leave no temp folders behind; `tests/run.sh` fails if they do.
+
 ## 2026-09-25 · Release asks everywhere, a hook typo stops early
 - **Fixed** Turning the Stale-main guard off asks **Also release the PRs it blocked?** everywhere: the switch (also with the top switch off), ⚙ Settings, **Undo last save**, the setup page, and **Uninstall**. The list is read fresh from GitHub.
 - **Fixed** A finding of yours that starts like a hold ("Checks ran against the old schema…") is a finding: no **Unblock**, never released, and the guard holds the PR by its own words.

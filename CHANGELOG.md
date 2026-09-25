@@ -4,6 +4,11 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-25 · Themes
+- **Added** Themes **Light**, **Dark** and **Cosmic Purple** (deep-space violet with a faint starfield), and **Auto**, the default, which follows macOS between Light and Dark. Pick one with the button next to ⚙ Settings or in ⚙ Settings → **Theme**; this browser keeps it, and the pages still work when browser storage is off. `&theme=cosmic` in the address shows one without keeping it.
+- **Fixed** Every theme's colours are checked for contrast: text, pills, badges, dialogs and focus rings stay readable in each. Filled buttons in Dark now have dark text.
+- **Added** The README opens with the dashboard in the three themes (`docs/themes.png`, rebuilt by `docs/make-theme-preview.sh`).
+
 ## 2026-09-25 · Buy me a coffee
 - **Added** **Buy me a coffee** in the header, on the setup page's last step and in the README: the maintainer's details from `support.json`, with a Copy button for the phone number. Hidden when the file is missing or empty; nothing is sent anywhere.
 - **Changed** "Watched by session" sits under the title, so the header keeps to one line.

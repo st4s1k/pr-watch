@@ -1,9 +1,11 @@
-"""The pages themselves: the dashboard and the setup page in headless Chrome (tests/browser.py) against a sandbox
-server: the check presets (through the fake launchctl), Buy me a coffee and Recent's pages. Without Google Chrome
-these are skipped."""
+"""The pages themselves. Every theme's colours are checked from common.css (no browser). The rest runs the dashboard
+and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
+fake launchctl), Buy me a coffee, Recent's pages, the themes, and the page with browser storage off. Without
+Google Chrome those are skipped."""
 import json
 import os
 import plistlib
+import re
 import sys
 import unittest
 
@@ -12,6 +14,88 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 import browser  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
+
+CSS = os.path.join(REPO, "dashboard", "common.css")
+STORAGE_OFF = ("Object.defineProperty(window, 'localStorage', {configurable: true,"
+               " get() { throw new DOMException('The operation is insecure.', 'SecurityError'); }});")
+
+
+# ---------- colours: every theme readable ----------
+
+def themes():
+    """{"light": {"--bg": "#f4f5f7", ...}, "dark (auto)": ..., "dark": ..., "cosmic": ...}, from the blocks that
+    follow a "/* theme: <name> */" comment in common.css."""
+    with open(CSS) as source:
+        text = source.read()
+    found = {}
+    for name, block in re.findall(r"/\* theme: ([a-z ()]+) \*/\s*[^{]*\{([^}]*)\}", text):
+        found[name] = dict(re.findall(r"(--[a-z-]+):\s*([^;]+);", block))
+    return found
+
+
+def rgb(colour):
+    colour = colour.strip().lstrip("#")
+    return tuple(int(colour[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def luminance(colour):
+    def channel(value):
+        value /= 255
+        return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
+    r, g, b = (channel(c) for c in rgb(colour))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(one, two):
+    high, low = sorted((luminance(one), luminance(two)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+# (text, on background): 4.5 is WCAG AA for text; the focus ring needs 3 against what it sits on
+TEXT_PAIRS = [("--text", "--bg"), ("--text", "--panel"), ("--text", "--grey-bg"), ("--muted", "--panel"),
+              ("--muted", "--bg"), ("--muted", "--grey-bg"), ("--grey", "--grey-bg"), ("--blue", "--panel"),
+              ("--blue", "--bg"), ("--blue", "--blue-bg"), ("--amber", "--amber-bg"), ("--amber", "--panel"),
+              ("--green", "--green-bg"), ("--green", "--panel"), ("--red", "--red-bg"), ("--red", "--panel"),
+              ("--me", "--me-bg"), ("--me", "--panel"), ("--me", "--bg"), ("--hl", "--hl-bg"), ("--hl", "--panel"),
+              ("--on-green", "--green"), ("--on-red", "--red"), ("--on-me", "--me"),
+              ("--on-primary", "--primary-ink")]
+
+
+class Colours(unittest.TestCase):
+    def test_every_theme_has_every_token_and_both_darks_match(self):
+        found = themes()
+        self.assertEqual(sorted(found), ["cosmic", "dark", "dark (auto)", "light"])
+        names = set(found["light"])
+        for name, tokens in found.items():
+            self.assertEqual(set(tokens), names, name)
+        self.assertEqual(found["dark (auto)"], found["dark"], "Auto's dark and the Dark theme drifted apart")
+
+    def test_text_is_readable_in_every_theme(self):
+        for name, tokens in themes().items():
+            for text, background in TEXT_PAIRS:
+                with self.subTest(theme=name, pair=f"{text} on {background}"):
+                    self.assertGreaterEqual(contrast(tokens[text], tokens[background]), 4.5)
+            for stop in re.findall(r"#[0-9a-fA-F]{6}", tokens["--primary-bg"]):   # a filled button: every colour
+                with self.subTest(theme=name, pair=f"--on-primary on {stop}"):
+                    self.assertGreaterEqual(contrast(tokens["--on-primary"], stop), 4.5)
+            for background in ("--panel", "--bg"):
+                with self.subTest(theme=name, pair=f"--focus on {background}"):
+                    self.assertGreaterEqual(contrast(tokens["--focus"], tokens[background]), 3)
+
+    def test_cosmic_sky_keeps_the_headings_readable(self):
+        """Section titles sit on the sky itself: each colour of its gradient, also under the violet glow."""
+        with open(CSS) as source:
+            sky = re.search(r':root\[data-theme="cosmic"\] body \{(.*?)\n\}', source.read(), re.S).group(1)
+        stops = re.findall(r"#[0-9a-fA-F]{6}", re.search(r"linear-gradient\(([^)]*)\)", sky).group(1))
+        glow = re.search(r"rgba\((\d+),(\d+),(\d+),(\.\d+)\)", re.search(r"radial-gradient\(1200px[^;]*?\)", sky).group(0))
+        r, g, b, alpha = int(glow[1]), int(glow[2]), int(glow[3]), float(glow[4])
+        base = rgb(stops[0])                              # the glow is brightest over the first stop
+        lit = "#" + "".join(f"{round(alpha * top + (1 - alpha) * under):02x}" for top, under in zip((r, g, b), base))
+        tokens = themes()["cosmic"]
+        for background in stops + [lit]:
+            for text in ("--text", "--muted", "--me"):
+                with self.subTest(pair=f"{text} on {background}"):
+                    self.assertGreaterEqual(contrast(tokens[text], background), 4.5)
 
 
 # ---------- the pages in Chrome ----------
@@ -138,6 +222,76 @@ class Pages(unittest.TestCase):
                 self.assertEqual(page.errors() + setup.errors(), [])
                 page.close(); setup.close()
                 box.stop(proc)
+
+    def test_themes_auto_follows_macos_and_the_choice_is_kept(self):
+        page = self.page()
+        bg = "getComputedStyle(document.body).backgroundColor"
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "auto")
+        page.dark(False)
+        self.assertEqual(page.js(bg), "rgb(244, 245, 247)")
+        page.dark(True)
+        self.assertEqual(page.js(bg), "rgb(15, 17, 21)")
+        page.click("#themeBtn")                           # the header menu
+        self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu [role=menuitemradio]')].map(b => b.querySelector('b').textContent)"),
+                         ["Auto", "Light", "Dark", "Cosmic Purple"])
+        page.click('#themeMenu [data-theme-pick="cosmic"]')
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "cosmic")
+        self.assertEqual(page.js(bg), "rgb(14, 10, 36)")
+        self.assertIn("radial-gradient", page.js("getComputedStyle(document.body).backgroundImage"), "the starfield")
+        self.assertTrue(page.js("document.getElementById('themeMenu').hidden"))
+        self.assertEqual(page.js("document.activeElement.id"), "themeBtn")
+        page.click("#gearBtn")                            # the same choice in Settings
+        page.wait("document.querySelector('#themeRadios input[value=\"cosmic\"]').checked")
+        page.click('#themeRadios input[value="light"]')
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "light")
+        self.assertEqual(page.js("document.querySelector('#themeMenu [aria-checked=\"true\"]').dataset.themePick"), "light")
+        page.dark(True)
+        self.assertEqual(page.js(bg), "rgb(244, 245, 247)", "Light stays light on a dark Mac")
+        page.open(self.url)                               # kept in this browser
+        page.wait("document.querySelectorAll('.card').length > 0")
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "light")
+        page.open(self.url + "&theme=dark")               # a link can show another theme without keeping it
+        page.wait("document.querySelectorAll('.card').length > 0")
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "dark")
+        self.assertEqual(page.js("localStorage.getItem('prwatch.theme')"), "light")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_pages_work_with_browser_storage_off(self):
+        page = self.page(before=STORAGE_OFF)
+        self.assertEqual(page.js("(() => { try { localStorage; return 'reachable'; } catch (e) { return 'throws'; } })()"), "throws")
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "auto")
+        page.click("#themeBtn")
+        page.click('#themeMenu [data-theme-pick="dark"]')
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "dark")
+        self.assertIn("does not keep it", page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"))
+        page.click('#pager [data-page="next"]')           # the rest of the page still works
+        self.assertEqual(page.js("document.querySelector('#pager [aria-current=\"page\"]').textContent"), "2")
+        setup = self.page(f"{self.base}/setup?t={self.token}", before=STORAGE_OFF,
+                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        self.assertEqual(setup.js("document.documentElement.dataset.theme"), "auto")
+        self.assertEqual(page.errors() + setup.errors(), [])
+
+    def test_every_theme_shows_dialogs_and_focus_rings(self):
+        colour = "(v => { const e = document.createElement('i'); e.style.color = `var(${v})`; document.body.append(e);" \
+                 " const c = getComputedStyle(e).color; e.remove(); return c; })"
+        for theme in ("light", "dark", "cosmic"):
+            with self.subTest(theme=theme):
+                page = self.page(f"{self.url}&theme={theme}")
+                self.assertEqual(page.js("document.documentElement.dataset.theme"), theme)
+                page.click("#pauseBtn")                   # "Pause the watcher?" asks first
+                page.wait("document.getElementById('dialog').classList.contains('open')")
+                self.assertEqual(page.js("getComputedStyle(document.querySelector('.dialog .box')).backgroundColor"),
+                                 page.js(f"{colour}('--panel')"))
+                page.key("Tab", 9)                        # keyboard focus inside the dialog: a visible ring
+                ring = page.js("(() => { const s = getComputedStyle(document.activeElement);"
+                               " return [s.outlineStyle, s.outlineColor, !!document.activeElement.closest('#dialog')]; })()")
+                self.assertEqual(ring, ["solid", page.js(f"{colour}('--focus')"), True])
+                setup = self.page(f"{self.base}/setup?t={self.token}&theme={theme}",
+                                  ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+                self.assertEqual(setup.js("document.documentElement.dataset.theme"), theme)
+                self.assertEqual(setup.js("getComputedStyle(document.querySelector('.card')).backgroundColor"),
+                                 setup.js(f"{colour}('--panel')"))
+                self.assertEqual(page.errors() + setup.errors(), [])
 
 
 if __name__ == "__main__":

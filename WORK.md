@@ -15,22 +15,6 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-**Check presets, coffee, Recent pages, themes** — branch `item-2`, worktree `../pr-watch-dev`. Started 2026-09-25 by a
-build workflow running in another session, which finishes and pushes it by itself.
-
-- On the branch: `5d27571` Recent in pages, `6a99227` check presets 1m · 5m · 15m · 30m · 1h.
-- Staged, not committed yet: Buy me a coffee (from `support.json`), themes Light / Dark / Cosmic Purple / Auto with the
-  picker, `docs/themes.png` + `docs/make-theme-preview.sh`, page tests in headless Chrome (`tests/browser.py`,
-  `tests/test_pages.py`), README and CHANGELOG.
-- Left in that build: two commits (coffee, themes), full `tests/run.sh`, a look at every screen in the three themes,
-  then rebase and `git push origin item-2:main`, remove the worktree.
-- **Is it still running?** If files in `../pr-watch-dev` changed in the last few minutes, yes: do not touch it.
-  If it stopped and `item-2` is not on `main`: finish it by hand in the worktree (commit coffee, then themes; run
-  `tests/run.sh`; rebase; push), no workflow.
-- When it rebases over this file: keep this file as it is on `main`, and only move this section's item out.
-- **After it is on `main`:** press Update in the dashboard, check one clean watcher cycle (`health.json`), open the
-  dashboard and look at it in all three themes.
-
 **Live install state:** automatic review is off since Friday 2026-09-25 evening (weekend). The maintainer turns it back
 on from the dashboard. The watcher and the stale-main guard keep running.
 

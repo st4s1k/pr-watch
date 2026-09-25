@@ -1,19 +1,74 @@
 /* Shared by index.html (dashboard) and setup.html (wizard); the server inlines it into both pages. */
+/* Themes: Light, Dark, Cosmic Purple, and Auto (no data-theme, or "auto": Light or Dark as macOS is set).
+   <html data-theme> is set by common.js before the page paints. Every theme defines the same tokens; the
+   tests check that, the contrast of each text/background pair, and that both copies of Dark stay equal.
+   --on-* is the text on a filled colour (buttons, badges); --hl is the highlight (current preset, page). */
+/* theme: light */
 :root {
-  --bg: #f4f5f7; --panel: #ffffff; --line: #e3e6ea; --text: #16181d; --muted: #6b7280;
-  --blue: #2563eb; --blue-bg: #e8efff; --amber: #b45309; --amber-bg: #fff4e0;
-  --green: #15803d; --green-bg: #e3f6ea; --red: #c2261d; --red-bg: #fde8e7;
-  --me: #d9480f; --me-bg: #fff0e6; --focus: #2563eb;
-  --grey: #6b7280; --grey-bg: #eef0f3; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+  color-scheme: light;
+  --bg: #f4f5f7; --panel: #ffffff; --line: #e3e6ea; --text: #16181d; --muted: #646b78;
+  --blue: #2563eb; --blue-bg: #edf2ff; --amber: #b45309; --amber-bg: #fff4e0;
+  --green: #15803d; --green-bg: #ebf8f0; --red: #c2261d; --red-bg: #fde8e7;
+  --me: #c2410c; --me-bg: #fff0e6; --focus: #2563eb; --hl: #1d4ed8; --hl-bg: #e8efff;
+  --grey: #646b78; --grey-bg: #eef0f3; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+  --primary-bg: #2563eb; --primary-ink: #2563eb; --on-primary: #ffffff;
+  --on-green: #ffffff; --on-red: #ffffff; --on-me: #ffffff; --scrim: rgba(8,10,14,.45);
 }
+:root:not([data-theme]), :root[data-theme="auto"] { color-scheme: light dark; }
 @media (prefers-color-scheme: dark) {
-  :root {
+  /* theme: dark (auto) */
+  :root:not([data-theme="light"]):not([data-theme="cosmic"]) {
     --bg: #0f1115; --panel: #171a21; --line: #262a33; --text: #e7e9ee; --muted: #8b93a1;
     --blue: #7aa2ff; --blue-bg: #1b2540; --amber: #f5b454; --amber-bg: #33260f;
     --green: #5fd38a; --green-bg: #12301f; --red: #ff7b72; --red-bg: #3a1716;
-    --me: #ff8a4c; --me-bg: #3a2113; --focus: #7aa2ff;
+    --me: #ff8a4c; --me-bg: #3a2113; --focus: #7aa2ff; --hl: #7aa2ff; --hl-bg: #1b2540;
     --grey: #9aa3b2; --grey-bg: #222630; --shadow: 0 1px 2px rgba(0,0,0,.4);
+    --primary-bg: #7aa2ff; --primary-ink: #7aa2ff; --on-primary: #0b1020;
+    --on-green: #06170d; --on-red: #1f0605; --on-me: #1f0d03; --scrim: rgba(0,0,0,.55);
   }
+}
+/* theme: dark */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1115; --panel: #171a21; --line: #262a33; --text: #e7e9ee; --muted: #8b93a1;
+  --blue: #7aa2ff; --blue-bg: #1b2540; --amber: #f5b454; --amber-bg: #33260f;
+  --green: #5fd38a; --green-bg: #12301f; --red: #ff7b72; --red-bg: #3a1716;
+  --me: #ff8a4c; --me-bg: #3a2113; --focus: #7aa2ff; --hl: #7aa2ff; --hl-bg: #1b2540;
+  --grey: #9aa3b2; --grey-bg: #222630; --shadow: 0 1px 2px rgba(0,0,0,.4);
+  --primary-bg: #7aa2ff; --primary-ink: #7aa2ff; --on-primary: #0b1020;
+  --on-green: #06170d; --on-red: #1f0605; --on-me: #1f0d03; --scrim: rgba(0,0,0,.55);
+}
+/* theme: cosmic */
+:root[data-theme="cosmic"] {
+  color-scheme: dark;
+  --bg: #0e0a24; --panel: #1a1440; --line: #2f2766; --text: #eee9ff; --muted: #aea4dc;
+  --blue: #b9a2ff; --blue-bg: #2a2163; --amber: #fcd36a; --amber-bg: #3a2a17;
+  --green: #6ee7b7; --green-bg: #12353a; --red: #ff8fa3; --red-bg: #431a3d;
+  --me: #f58ee0; --me-bg: #3d1a4f; --focus: #5ee6f5; --hl: #6ff0ff; --hl-bg: #123a52;
+  --grey: #b3aad9; --grey-bg: #2a2256;
+  --shadow: 0 0 0 1px rgba(185,162,255,.13), 0 10px 30px rgba(4,2,16,.55);
+  --primary-bg: linear-gradient(135deg, #7c3aed, #b021c9); --primary-ink: #7c3aed; --on-primary: #ffffff;
+  --on-green: #07151a; --on-red: #1d0612; --on-me: #1d0620; --scrim: rgba(6,3,20,.62);
+}
+/* Cosmic Purple's sky: a violet/indigo gradient and three layers of faint stars (CSS only, fixed, no motion) */
+:root[data-theme="cosmic"] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1px 1px at 23px 41px, rgba(255,255,255,.75) 50%, transparent 52%),
+    radial-gradient(1px 1px at 131px 17px, rgba(214,200,255,.6) 50%, transparent 52%),
+    radial-gradient(1px 1px at 187px 139px, rgba(255,255,255,.55) 50%, transparent 52%),
+    radial-gradient(1px 1px at 71px 173px, rgba(190,240,255,.5) 50%, transparent 52%),
+    radial-gradient(1.5px 1.5px at 89px 97px, rgba(255,255,255,.7) 50%, transparent 52%),
+    radial-gradient(1.5px 1.5px at 241px 263px, rgba(230,210,255,.6) 50%, transparent 52%),
+    radial-gradient(2px 2px at 311px 59px, rgba(255,255,255,.55) 50%, transparent 52%),
+    radial-gradient(1200px 720px at 8% -12%, rgba(124,58,237,.34), transparent 62%),
+    radial-gradient(900px 640px at 105% 108%, rgba(192,38,211,.20), transparent 60%),
+    radial-gradient(700px 420px at 70% 30%, rgba(79,70,229,.14), transparent 70%),
+    linear-gradient(165deg, #171042 0%, #0e0a2a 45%, #080519 100%);
+  background-size: 211px 211px, 211px 211px, 211px 211px, 211px 211px, 293px 293px, 293px 293px, 397px 397px,
+    100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-attachment: fixed;
+  min-height: 100vh;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text);
@@ -29,7 +84,7 @@ a { color: var(--blue); }
 button { font: inherit; font-weight: 550; border: 1px solid var(--line); background: var(--panel); color: var(--text);
   padding: 7px 14px; border-radius: 10px; cursor: pointer; transition: background .15s, transform .05s; }
 button:hover { background: var(--grey-bg); } button:active { transform: scale(.98); }
-button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+button.primary { background: var(--primary-bg); border-color: var(--primary-ink); color: var(--on-primary); }
 button.primary:hover { filter: brightness(1.08); }
 button.danger { color: var(--red); border-color: var(--red-bg); }
 button:disabled { opacity: .5; cursor: default; }
@@ -74,9 +129,9 @@ a.pill:hover { filter: brightness(.96); text-decoration: underline; }
   background: var(--text); color: var(--bg); padding: 9px 12px 9px 16px; border-radius: 10px; font-weight: 600;
   transition: all .25s; pointer-events: none; box-shadow: 0 6px 24px rgba(0,0,0,.2); display: flex; gap: 10px; align-items: center; z-index: 40; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-.toast.bad { background: var(--red); color: #fff; }
-.toast button { border: 0; background: rgba(255,255,255,.18); color: inherit; padding: 2px 8px; border-radius: 6px; }
-.dialog { position: fixed; inset: 0; background: rgba(8,10,14,.45); display: none; align-items: center; justify-content: center;
+.toast.bad { background: var(--red); color: var(--on-red); }
+.toast button { border: 0; background: rgba(127,127,127,.22); color: inherit; padding: 2px 8px; border-radius: 6px; }
+.dialog { position: fixed; inset: 0; background: var(--scrim); display: none; align-items: center; justify-content: center;
   padding: 24px 16px; z-index: 30; backdrop-filter: blur(2px); }
 .dialog.open { display: flex; }
 .dialog .box { background: var(--panel); border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.3); width: 100%; max-width: 560px;

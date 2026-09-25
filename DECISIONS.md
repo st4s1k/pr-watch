@@ -28,6 +28,10 @@ shipped is in `CHANGELOG.md`.
 - **Themes: Light, Dark, Ocean Breeze, Cosmic Purple, Steampunk, and Auto** (the default; follows the OS between
   Light and Dark). Ocean Breeze is the light blue one, Cosmic Purple the dark one with character, Steampunk the warm
   dark one (brass, copper and patina, inspired by gruvbox dark, not a copy).
+- **The theme picker has two groups: Default (Auto, Light, Dark) and Colour themes** (Ocean Breeze, Cosmic Purple,
+  Steampunk, and every later one).
+  Why: the plain vs colourful split the maintainer asked for, in words people know from Discord ("Default Themes" /
+  "Color Themes"); a new theme always has an obvious place.
 - **README pictures are in the Dark theme**, except `themes.png`, which shows every theme.
 
 ## How we build

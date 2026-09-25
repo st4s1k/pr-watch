@@ -341,9 +341,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(bg), "rgb(244, 245, 247)")
         page.dark(True)
         self.assertEqual(page.js(bg), "rgb(15, 17, 21)")
-        page.click("#themeBtn")                           # the header menu
-        self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu [role=menuitemradio]')].map(b => b.querySelector('b').textContent)"),
-                         ["Auto", "Light", "Dark", "Ocean Breeze", "Cosmic Purple", "Steampunk"])
+        page.click("#themeBtn")                           # the header menu: two headings, each group's themes under it
+        self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu .menuhead, #themeMenu [role=menuitemradio] b')].map(e => e.textContent)"),
+                         ["Default", "Auto", "Light", "Dark", "Colour themes", "Ocean Breeze", "Cosmic Purple", "Steampunk"])
         page.click('#themeMenu [data-theme-pick="cosmic"]')
         self.assertEqual(page.js("document.documentElement.dataset.theme"), "cosmic")
         self.assertEqual(page.js(bg), "rgb(14, 10, 36)")
@@ -364,6 +364,49 @@ class Pages(unittest.TestCase):
         page.wait("document.querySelectorAll('.card').length > 0")
         self.assertEqual(page.js("document.documentElement.dataset.theme"), "dark")
         self.assertEqual(page.js("localStorage.getItem('prwatch.theme')"), "light")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_theme_picker_has_two_groups_and_the_arrows_cross_them(self):
+        page = self.page(f"{self.url}&theme=dark")
+        page.click("#themeBtn")                           # the menu holds two groups, each named by its heading
+        self.assertEqual(page.js("[...document.getElementById('themeMenu').children].map(g => [g.getAttribute('role'),"
+                                 " document.getElementById(g.getAttribute('aria-labelledby')).textContent,"
+                                 " [...g.querySelectorAll('[role=menuitemradio] b')].map(b => b.textContent)])"),
+                         [["group", "Default", ["Auto", "Light", "Dark"]],
+                          ["group", "Colour themes", ["Ocean Breeze", "Cosmic Purple", "Steampunk"]]])
+        heads = page.js("[...document.querySelectorAll('#themeMenu .menuhead')].map(h => [h.textContent,"
+                        " h.matches('button, a[href], input, [role], [tabindex]') || (h.focus(), document.activeElement === h),"
+                        " h.getClientRects().length > 0])")
+        self.assertEqual(heads, [["Default", False, True], ["Colour themes", False, True]], "shown, not items, no focus")
+        self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu button, #themeMenu a[href], #themeMenu input,"
+                                 " #themeMenu [tabindex]')].map(e => e.dataset.themePick)"),
+                         ["auto", "light", "dark", "ocean", "cosmic", "steampunk"], "only the themes can take the focus")
+        self.assertEqual(page.js("document.activeElement.dataset.themePick"), "dark", "the current theme has the focus")
+        self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu [aria-checked=true]')].map(b => b.dataset.themePick)"),
+                         ["dark"])
+        moves = []
+        for name, code in (("ArrowDown", 40), ("ArrowUp", 38), ("End", 35), ("ArrowDown", 40), ("ArrowUp", 38), ("Home", 36)):
+            page.key(name, code)
+            moves.append(page.js("document.activeElement.dataset.themePick"))
+        self.assertEqual(moves, ["ocean", "dark", "steampunk", "auto", "steampunk", "auto"], "over the headings, round the ends")
+        page.key("Escape", 27)
+        page.click("#gearBtn")                            # Settings: a label above each row, still one radio group
+        page.wait("cfgLoaded && document.querySelector('#themeRadios input[value=\"dark\"]').checked")
+        rows = page.js("[...document.querySelectorAll('#themeRadios .themes')].map(r => [r.previousElementSibling.className,"
+                       " r.previousElementSibling.textContent, [...r.querySelectorAll('input')].map(i => i.value),"
+                       " new Set([...r.children].map(l => l.getBoundingClientRect().top)).size,"
+                       " r.previousElementSibling.getBoundingClientRect().bottom <= r.getBoundingClientRect().top])")
+        self.assertEqual(rows, [["themegroup", "Default", ["auto", "light", "dark"], 1, True],
+                                ["themegroup", "Colour themes", ["ocean", "cosmic", "steampunk"], 1, True]])
+        self.assertEqual(page.js("document.querySelectorAll('#settings [role=radiogroup]').length"), 1)
+        self.assertEqual(page.js("[...new Set([...document.querySelectorAll('#themeRadios input')].map(i => i.name))]"), ["theme"])
+        page.js("document.querySelector('#themeRadios input[value=\"dark\"]').focus()")
+        page.key("ArrowRight", 39)                        # from the end of Default to the first colour theme
+        page.wait("document.documentElement.dataset.theme === 'ocean'")
+        self.assertEqual(page.js("document.activeElement.value"), "ocean")
+        page.key("ArrowLeft", 37)
+        page.wait("document.documentElement.dataset.theme === 'dark'")
+        self.assertEqual(page.js("document.activeElement.value"), "dark")
         self.assertEqual(page.errors(), [])
 
     def band_is_readable(self, page):

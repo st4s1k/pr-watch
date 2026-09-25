@@ -4,6 +4,9 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · Theme picker in two groups
+- **Changed** The theme picker has two groups, as in Discord: **Default** (Auto, Light, Dark) and **Colour themes** (Ocean Breeze, Cosmic Purple, Steampunk). The theme button's menu has a heading over each group; ⚙ Settings → **Theme** has a labelled row for each. The arrow keys still move across all six.
+
 ## 2026-09-26 · Steampunk theme
 - **Added** Theme **Steampunk**: warm and dark, inspired by gruvbox dark (not a copy). Leather-brown cards in a dark workshop under a faint lamp glow, cream text, copper buttons, verdigris links and a thin brass and copper trim under the header; sage, amber and brick for the states. No bright white anywhere, the setup page included. It passes the same contrast checks as the others. Order in the picker: Auto, Light, Dark, Ocean Breeze, Cosmic Purple, Steampunk.
 - **Changed** The README's theme picture has a fifth slice, Steampunk: Light, Ocean Breeze, Steampunk, Dark, Cosmic Purple.

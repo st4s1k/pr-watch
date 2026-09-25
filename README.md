@@ -109,7 +109,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | See what needs you | Open the Desktop app. **Your turn** is on top, smallest first; each card says why, and how long ago that happened (amber after 3 h) |
 | Jump to a PR | Click the card title, a pill (CI red, the hold, a change request) or a row in **Recent** (5 a page, newest first; **Previous** / **Next**) |
 | Check more or less often | **1m 5m 15m 30m 1h** next to the countdown; the current one is lit. It saves `check_interval` and reloads the watcher, like ⚙ Settings |
-| Change the look | The theme button next to ⚙ Settings, or ⚙ Settings → **Theme**: **Light**, **Dark**, **Ocean Breeze**, **Cosmic Purple**, **Steampunk**, or **Auto** (follows macOS; the default). This browser keeps it |
+| Change the look | The theme button next to ⚙ Settings, or ⚙ Settings → **Theme**, in two groups: **Default** (Auto, Light, Dark) and **Colour themes** (Ocean Breeze, Cosmic Purple, Steampunk). Auto follows macOS and is the default. This browser keeps it |
 | Check right now | **Check now** — it says what it found ("held web #77", "nothing new"). Or `bin/pr-watch-ctl.sh run` |
 | Stop everything for a while | **Pause** → *1 hour* or *until I resume*. It stays paused after a restart. `pr-watch-ctl.sh pause [seconds]` / `resume` |
 | Silence notifications | the **Notifications** switch, or `pr-watch-ctl.sh notify-off` |

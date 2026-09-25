@@ -70,7 +70,8 @@ REPO_ACTIONS = {"repo-blocker-on": "blocker-on", "repo-blocker-off": "blocker-of
 REBASE_ASK = ("Checks ran against ", "The branch conflicts with ")
 NOT_CI = ("slack",)                      # notification workflows are not checks
 
-os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+# The caller's PATH first (their gh wins); Homebrew's usual places only as a fallback for a bare launchd env.
+os.environ["PATH"] = os.environ.get("PATH", "/usr/bin:/bin:/usr/sbin:/sbin") + ":/opt/homebrew/bin:/usr/local/bin"
 os.environ["PR_WATCH_CONFIG"] = prwatch.config_path()     # the helper scripts read the same config
 
 TOKEN = secrets.token_urlsafe(18)

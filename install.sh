@@ -6,12 +6,14 @@
 #   ./install.sh --skills            also link the repo's skills into ~/.claude/skills (see README)
 #   ./install.sh --force-skills      like --skills, and replace existing skill folders (moved to a backup)
 #   ./install.sh --no-app            skip the Desktop app
+#   ./install.sh --check             check every dependency, print OK / MISSING with the fix, change nothing
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "$0")" && pwd)
-DRY=0; HOOK_DIR=""; SKILLS=0; FORCE_SKILLS=0; APP=1
+DRY=0; HOOK_DIR=""; SKILLS=0; FORCE_SKILLS=0; APP=1; CHECK=0
 while [ $# -gt 0 ]; do
   case "$1" in
+    --check) CHECK=1 ;;
     --dry-run) DRY=1 ;;
     --claude-hook) HOOK_DIR=${2:?--claude-hook needs a directory}; shift ;;
     --skills) SKILLS=1 ;;
@@ -26,6 +28,75 @@ done
 say()  { echo "• $*"; }
 run()  { if [ $DRY = 1 ]; then echo "  would run: $*"; else "$@"; fi; }
 fail() { echo "✗ $*" >&2; exit 1; }
+
+# --check: every dependency, one line each. Required ones make the exit code non-zero.
+if [ $CHECK = 1 ]; then
+  BAD=0
+  ok()   { printf '  OK        %s\n' "$1"; }
+  miss() { printf '  MISSING   %s\n            fix: %s\n' "$1" "$2"; BAD=1; }
+  opt()  { printf '  OPTIONAL  %s\n            to enable: %s\n' "$1" "$2"; }
+  echo "Required"
+  [ "$(uname -s)" = Darwin ] && ok "macOS $(sw_vers -productVersion 2>/dev/null) (launchd, osascript)" || miss "macOS" "runs on macOS only"
+  command -v osascript > /dev/null && ok "osascript (notifications, Desktop app)" || miss "osascript" "part of macOS; check your PATH"
+  if [ -x /usr/bin/python3 ]; then ok "$(/usr/bin/python3 --version 2>&1) at /usr/bin/python3 (3.9 or newer)"
+  else miss "Python 3 at /usr/bin/python3" "xcode-select --install"; fi
+  GH=$(command -v gh || true)
+  if [ -n "$GH" ]; then ok "gh $(gh --version | head -1 | awk '{print $3}') at $GH"; else miss "GitHub CLI (gh)" "brew install gh"; fi
+  CFG=${PR_WATCH_CONFIG:-$REPO_DIR/config.json}
+  if [ ! -f "$CFG" ]; then
+    miss "config.json" "./install.sh (creates it from config.example.json), then edit it"
+  else
+    ok "config at $CFG"
+    export PR_WATCH_CONFIG=$CFG
+    if [ -n "$GH" ]; then
+      AGENT_PATH="$(dirname "$GH"):/usr/bin:/bin:/usr/sbin:/sbin"
+      for host in $(/usr/bin/python3 "$REPO_DIR/bin/prwatch.py" hosts); do
+        status=$(env -i HOME="$HOME" USER="$USER" PATH="$AGENT_PATH" gh auth status --hostname "$host" 2>&1 || true)
+        if echo "$status" | grep -q "Logged in"; then
+          scopes=$(echo "$status" | grep -i 'scopes' | head -1)
+          if echo "$scopes" | grep -q "'repo'" && echo "$scopes" | grep -q "read:org"; then
+            ok "gh logged in to $host, scopes repo + read:org, works without a login shell"
+          else
+            miss "gh scopes on $host ($scopes)" "gh auth refresh --hostname $host --scopes repo,read:org"
+          fi
+        else
+          miss "gh login for $host (checked the way launchd runs it: no login shell)" "gh auth login --hostname $host"
+        fi
+      done
+      /usr/bin/python3 "$REPO_DIR/bin/prwatch.py" repos | while read -r name host repo blocker; do
+        push=$(GH_HOST=$host gh api "repos/$repo" --jq '.permissions.push' 2>/dev/null || echo error)
+        case "$push" in
+          true)  ok "write access to $host/$repo (reviews can be posted and dismissed)" ;;
+          false) miss "write access to $host/$repo" "ask a repo admin for write (or triage) access" ;;
+          *)     miss "read access to $host/$repo" "check the repo name, or ask for access" ;;
+        esac
+      done
+    fi
+    LABEL=$(/usr/bin/python3 "$REPO_DIR/bin/prwatch.py" get label)
+    if launchctl print "gui/$(id -u)/$LABEL" > /dev/null 2>&1; then ok "watcher loaded ($LABEL)"
+    else miss "watcher not loaded ($LABEL)" "./install.sh"; fi
+  fi
+  echo "Optional (review skills, coding agent)"
+  if [ -f "$HOME/.config/jira/credentials" ]; then
+    mode=$(stat -f %Lp "$HOME/.config/jira/credentials")
+    keys=$(grep -c -E '^(JIRA_SITE|JIRA_EMAIL|JIRA_TOKEN)=' "$HOME/.config/jira/credentials" || true)
+    if [ "$keys" = 3 ] && [ "$mode" = 600 ]; then ok "Jira credentials (~/.config/jira/credentials, mode 600)"
+    else miss "Jira credentials incomplete (keys $keys/3, mode $mode)" "see README → Jira credentials; chmod 600 ~/.config/jira/credentials"; fi
+  else
+    opt "Jira credentials for the jira-ticket skill" "README → Jira credentials"
+  fi
+  command -v claude > /dev/null && ok "Claude Code $(claude --version 2>/dev/null | head -1)" || opt "Claude Code" "https://docs.claude.com/en/docs/claude-code"
+  for skill in "$REPO_DIR"/skills/*/; do
+    [ -d "$skill" ] || continue
+    name=$(basename "$skill")
+    if [ -L "$HOME/.claude/skills/$name" ] && [ "$(readlink "$HOME/.claude/skills/$name")" = "${skill%/}" ]; then ok "skill $name linked"
+    else opt "skill $name not linked" "./install.sh --skills"; fi
+  done
+  command -v docker > /dev/null && ok "Docker (optional; e.g. promtool checks in reviews)" || opt "Docker" "brew install --cask docker"
+  echo
+  [ $BAD = 0 ] && echo "Everything required is in place." || echo "Fix the MISSING lines above, then run ./install.sh --check again."
+  exit $BAD
+fi
 
 # 1. Requirements
 [ "$(uname -s)" = Darwin ] || fail "macOS only (it uses launchd and macOS notifications)."
@@ -103,7 +174,8 @@ if [ $SKILLS = 1 ]; then
       run ln -sfn "${skill%/}" "$target"; say "skill $name: link updated"
     elif [ -e "$target" ]; then
       if [ $FORCE_SKILLS = 1 ]; then
-        backup="$target.backup-$(date +%Y%m%d%H%M%S)"
+        backup="$HOME/.claude/skill-backups/$name-$(date +%Y%m%d%H%M%S)"   # outside skills/: no duplicate skill
+        run mkdir -p "$HOME/.claude/skill-backups"
         run mv "$target" "$backup"; run ln -s "${skill%/}" "$target"; say "skill $name: old folder moved to $backup, linked"
       else
         say "skill $name: $target is a real folder, left alone (use --force-skills to replace it)"

@@ -4,7 +4,9 @@
 The config file is $PR_WATCH_CONFIG, or config.json next to this repo's bin/ folder.
 
 As a command (used by the shell scripts):
-    prwatch.py get <key>                 print a top-level value (state_dir and paths expanded)
+    prwatch.py get <key>                 print a top-level value (paths expanded; a list of plain values
+                                         prints one per line; repo_dir = this repo)
+    prwatch.py services                  the repo part of every watched repo (owner/<this>), one per line
     prwatch.py repos                     one line per repo: <name> <host> <owner/repo> <blocker on|off>
     prwatch.py set-blocker <name> <true|false>
     prwatch.py hosts                     every GitHub host the config uses, one per line
@@ -24,6 +26,7 @@ DEFAULTS = {
     "notifications": True,
     "label": "local.pr-watch",
     "jira_site": "",
+    "jira_team": "",
     "tickets_dir": "~/tickets",
     "reference_repos": [],
     "repos": [],
@@ -131,8 +134,16 @@ def main():
     action = sys.argv[1]
     config = load()
     if action == "get":
-        value = config[sys.argv[2]]
-        print(json.dumps(value) if isinstance(value, (list, dict, bool)) else value)
+        key = sys.argv[2]
+        value = REPO_DIR if key == "repo_dir" else config[key]
+        if isinstance(value, list) and all(isinstance(item, str) for item in value):
+            for item in value:
+                print(item)
+        else:
+            print(json.dumps(value) if isinstance(value, (list, dict, bool)) else value)
+    elif action == "services":
+        for repo in config["repos"]:
+            print(repo["repo"].split("/")[-1])
     elif action == "repos":
         for repo in config["repos"]:
             print(repo["name"], repo["host"], repo["repo"], "on" if repo["blocker"] else "off")

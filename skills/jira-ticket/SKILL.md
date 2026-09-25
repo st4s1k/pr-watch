@@ -29,19 +29,21 @@ Jira needs auth. Anonymous `curl` returns **HTTP 202 with an empty body**, and t
 302-redirects to `id.atlassian.com` — both look like "it worked" if you do not check. Browser
 cookies are not an option (reading a browser cookie store is blocked, correctly).
 
-Use an API token:
+Use an API token. The site is `jira_site` in the pr-watch config (one place only); the credentials file
+keeps just the email and the token:
 
 ```bash
 # The user creates the token once at:
 #   https://id.atlassian.com/manage-profile/security/api-tokens
-mkdir -p ~/.config/jira
-cat > ~/.config/jira/credentials <<'EOF'
-JIRA_SITE=<jira_site from the config, e.g. https://acme.atlassian.net>
-JIRA_EMAIL=<the atlassian account email>
-JIRA_TOKEN=<the api token>
-EOF
-chmod 600 ~/.config/jira/credentials
+# then, in the pr-watch folder (asks for the work email and the token, writes the file with mode 600):
+./install.sh --jira
+# the file it writes, ~/.config/jira/credentials:
+#   JIRA_EMAIL=<the atlassian account email>
+#   JIRA_TOKEN=<the api token>
 ```
+
+The setup wizard (Extras step) does the same and tests the token. An older file that still has
+`JIRA_SITE=` keeps working; `jira_site` in the config wins when both are set.
 
 If that file is missing, **stop and ask for it** — do not guess, do not fall back to scraping, and
 do not claim to know the ticket. Say exactly which file is missing and the URL to create the token.

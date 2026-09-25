@@ -4,61 +4,53 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
-## 2026-09-25 · Your own finding stays, uninstall asks in a terminal
+## 2026-09-25 · 130081b · Your own finding stays, uninstall asks in a terminal
 - **Fixed** Your own change request shows on its card also under a hold of the Stale-main guard. The guard never posts a hold on top of it, and Unblock, release and the automatic release never dismiss a hold that sits on it (that would lift your finding). A finding that only uses the word "reviewing" is no longer read as a review lock.
 - **Fixed** `./uninstall.sh` lists the guard's holds and asks **Release them now?** in a terminal; `--release-holds` and `--keep-holds` answer without asking.
 - **Fixed** A renamed or missing repo says **api: repo not found or no access**, not "GitHub down". A failure goes to the actions log once, then at most every 30 minutes while it goes on, and once when it works again. A card's age comes from a line after your last review pass.
 - **Fixed** The tests leave no temp folders behind; `tests/run.sh` fails if they do.
 
-## 2026-09-25 · Release asks everywhere, a hook typo stops early
+## 2026-09-25 · 3fcd205 · Release asks everywhere, a hook typo stops early
 - **Fixed** Turning the Stale-main guard off asks **Also release the PRs it blocked?** everywhere: the switch (also with the top switch off), ⚙ Settings, **Undo last save**, the setup page, and **Uninstall**. The list is read fresh from GitHub.
 - **Fixed** A finding of yours that starts like a hold ("Checks ran against the old schema…") is a finding: no **Unblock**, never released, and the guard holds the PR by its own words.
 - **Fixed** A wrong session-hook folder is shown in red as you type it, and the setup (or `./install.sh --claude-hook`) stops before it installs anything. A hook that fails later no longer skips the first check; the page says **Installed, one step failed**.
 - **Fixed** A card's age is the time of what its sentence says (the reply, the hold, the change request, the red run, your last look), not of the newest log line.
 
-## 2026-09-25 · The guard asks first, an honest health chip
+## 2026-09-25 · dc1df63 · The guard asks first, an honest health chip
 - **Fixed** The Stale-main guard lists the PRs it would hold before it holds any, however it is turned on: the switch, ⚙ Settings, Undo last save, the setup page, the first run in a terminal. Release dismisses only the PRs its dialog listed. Unblock and release refuse under another `gh` login.
 - **Fixed** The first check after install reviews nothing by itself and uses up none of the daily limit ("notify only (first look)"). The setup page says **Installed and working** in a few short lines; the full output stays under "All output".
 - **Fixed** The chip turns amber from the first failed check and never says OK while the banner shows an error. The last good cards survive a dashboard restart. Recent shows no raw `gh` text.
 - **Fixed** Settings and dialogs keep the keyboard focus inside and give it back when they close. A refused automatic update is tried and notified once, not after every check. `pr-watch-ctl.sh` help names the Stale-main guard.
 
-## 2026-09-25 · Setup page and automatic updates
+## 2026-09-25 · 38a09be · Setup page and automatic updates
 - **Added** Double-click `Install PR Watch.command`: a setup page checks your Mac (with a Fix button), lists your repos to tick, sets the options, Jira and the coding-agent extras, installs, and ends with the first check and a test notification. In a terminal, `./install.sh` asks three questions on its first run.
 - **Added** Install updates automatically (Settings, off by default): only when it is safe, once per new version, with one notification of what changed.
 - **Changed** `install.sh` adds the coding-agent session hook itself (with a backup), `--rules` prints the permission rules with real paths, `--jira` saves your token (the Jira site now lives only in config.json).
 - **Fixed** `--check` reports example values and skips repo checks when gh is not logged in; `--help` lists `--check`; no leftover temp file; `uninstall.sh --dry-run` no longer says it removed anything.
 
-## 2026-09-25 · Your turn first
+## 2026-09-25 · 38a09be · Your turn first
 - **Changed** One list: Your turn (smallest first), Reviewing now, Author's turn, Quiet. One colour per card, one plain sentence with its age ("james replied · 48 min"), and every pill and Recent row opens its page on GitHub.
 - **Added** A running review shows its step, a progress bar and what it waits for; a lock with no update for 10 minutes turns red.
 - **Added** One health chip ("OK · 30 s ago", "GitHub down since 14:02", "Stopped"); a failing repo keeps its last cards, greyed. With terminal-notifier, a click on a notification opens the PR.
 - **Changed** Check now says what it found. Pause for 1 hour or until you resume, and it survives a restart; an open page reconnects after sleep. Switches and links work from the keyboard; Settings asks before dropping edits.
 
-## 2026-09-25 · Safer Stale-main guard
+## 2026-09-25 · 38a09be · Safer Stale-main guard
 - **Fixed** Unblock dismisses only the guard's own hold, never your review findings or a running review's lock, and first lists what it will dismiss (Cancel focused).
 - **Fixed** A wrong "Your login" is refused on Save ("gh is logged in as X, not Y"), and the watcher posts nothing while gh posts as someone else.
 - **Changed** "Rebase blocker" is now the **Stale-main guard**: it holds a PR until its checks have run on the latest main. Turning it on lists the PRs it will hold now; turning it off offers to release them. The config key stays `blocker`.
 
-## Unreleased — review status: no leaks, no overwrites
+## 2026-09-25 · 03765bb · Review status: no leaks, no overwrites
+- **Fixed** The reviewing lock showed every workflow running in the session, so an unrelated build's steps appeared on other people's PRs. Only workflows attached to the review (`<status-file>.workflows`) are shown now.
+- **Fixed** The status loop could write over the finished table after the verdict. It now stops by itself once its lock is dismissed.
+- **Changed** pr-review: before claiming a PR, check for another session's live lock or a finished record (two sessions can wake on the same event).
 
-### Fixed
-- The reviewing lock showed every workflow running in the session, so an unrelated build's steps appeared on other people's PRs. Only workflows attached to the review (`<status-file>.workflows`) are shown now.
-- The status loop could write over the finished table after the verdict. It now stops by itself once its lock is dismissed.
+## 2026-09-25 · 85582e0 · Review skill: the author can overrule a comment
+- **Changed** pr-review: the review advises and never has the last word. Findings are COMMENT reviews and never block; only the stale-main guard and the short reviewing lock may block.
+- **Changed** pr-review: every comment ends with "Wrong or disagree? Resolve this thread and the review won't hold the PR on it." A thread the author resolves is withdrawn: never reopened, never posted again, and it no longer holds the approval.
+- **Changed** pr-review: a "done" reply is checked against the diff; a half-done fix keeps the thread open with only what is left.
 
-### Changed
-- pr-review: before claiming a PR, check for another session's live lock or a finished record (two sessions can wake on the same event).
-
-## Unreleased — review skill: the author can overrule a comment
-
-### Changed
-- pr-review: the review advises and never has the last word. Findings are COMMENT reviews and never block; only the stale-main guard and the short reviewing lock may block.
-- pr-review: every comment ends with "Wrong or disagree? Resolve this thread and the review won't hold the PR on it." A thread the author resolves is withdrawn: never reopened, never posted again, and it no longer holds the approval.
-- pr-review: a "done" reply is checked against the diff; a half-done fix keeps the thread open with only what is left.
-
-## Unreleased — review skill: references for every claim
-
-### Changed
-- pr-review: every claim links its source inside the sentence that makes it, pinned to a commit (code permalink, ticket AC, ADR, CI run, earlier thread, or the exact command and result). Unverified facts are labelled and asked, not stated.
+## 2026-09-25 · 19e7ff8 · Review skill: references for every claim
+- **Changed** pr-review: every claim links its source inside the sentence that makes it, pinned to a commit (code permalink, ticket AC, ADR, CI run, earlier thread, or the exact command and result). Unverified facts are labelled and asked, not stated.
 
 ## 2026-09-25 · eba7107 · Automatic review on, off, or limited
 - **Added** An "Automatic review" switch in the dashboard, and one per repo. Off: new events only notify you, and a coding-agent session is never woken.

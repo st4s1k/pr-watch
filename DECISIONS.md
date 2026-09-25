@@ -24,7 +24,9 @@ shipped is in `CHANGELOG.md`.
 - **Squashing is never an ask.**
 - **The maintainer's payment details show in every install**, read only from `support.json`.
 - **The theme preview has no lines between the slices.**
-- **README pictures are in the Dark theme**, except `themes.png`, which shows all three.
+- **Themes: Light, Dark, Ocean Breeze, Cosmic Purple, and Auto** (the default; follows the OS between Light and
+  Dark). Ocean Breeze is the light blue one, Cosmic Purple the dark one with character.
+- **README pictures are in the Dark theme**, except `themes.png`, which shows every theme.
 
 ## How we build
 

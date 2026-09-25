@@ -24,6 +24,7 @@ shipped is in `CHANGELOG.md`.
 - **Squashing is never an ask.**
 - **A support file ships with the app**, read only from `support.json`.
 - **The theme preview has no lines between the slices.**
+- **README pictures are in the Dark theme**, except `themes.png`, which shows all three.
 
 ## How we build
 

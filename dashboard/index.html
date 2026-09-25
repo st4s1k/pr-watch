@@ -75,7 +75,10 @@
 .lockbox a:hover { text-decoration: underline; }
 .lockbox .what { font-weight: 650; color: var(--blue); }
 .lockbox.slow .what { color: var(--amber); } .lockbox.stuck .what { color: var(--red); }
-.owner { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.titlebox { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.owner { color: var(--muted); font-size: 12px; font-weight: 500; }
+header { gap: 12px; }
+.hright { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .bar { display: inline-flex; gap: 3px; }
 .bar i { width: 16px; height: 6px; border-radius: 3px; background: var(--grey-bg); }
 .bar i.done { background: var(--green); } .bar i.now { background: var(--blue); animation: pulse 1.4s ease-in-out infinite; }
@@ -166,6 +169,11 @@ a.item:hover { background: var(--grey-bg); }
 .presets button:hover { background: var(--grey-bg); color: var(--text); }
 .presets button.on, .presets button.on:hover { background: var(--blue-bg); color: var(--blue); }
 .presets.busy { opacity: .5; pointer-events: none; }
+.coffee { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--amber-bg); color: var(--amber);
+  box-shadow: var(--shadow); border-radius: 999px; padding: 7px 13px; font-weight: 600; }
+.coffee:hover { background: var(--amber-bg); filter: brightness(1.05); }
+.coffee[hidden] { display: none; }
+.coffee svg { width: 15px; height: 15px; flex: none; }
 .pager { display: flex; align-items: center; gap: 4px; padding: 7px 10px; border-top: 1px solid var(--line); }
 .pager[hidden] { display: none; }
 .pager .nums { display: flex; gap: 2px; margin: 0 auto; }
@@ -180,7 +188,7 @@ a.item:hover { background: var(--grey-bg); }
 <body>
 <div class="wrap" id="page">
   <header>
-    <h1 id="title">{{TITLE}}</h1>
+    <div class="titlebox"><h1 id="title">{{TITLE}}</h1><span class="owner" id="owner"></span></div>
     <div class="chip grey" id="chip" title="">
       <svg class="ring" id="ring" viewBox="0 0 22 22" aria-hidden="true"><circle class="bg" cx="11" cy="11" r="8"/>
         <circle class="fg" id="ringFg" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"/></svg>
@@ -189,11 +197,12 @@ a.item:hover { background: var(--grey-bg); }
     <div class="presets" id="presets" role="group" aria-label="Check every">
       <button data-interval="60" title="Check every minute">1m</button><button data-interval="300" title="Check every 5 minutes">5m</button><button data-interval="900" title="Check every 15 minutes">15m</button><button data-interval="1800" title="Check every 30 minutes">30m</button><button data-interval="3600" title="Check every hour">1h</button>
     </div>
-    <span class="owner" id="owner"></span>
-    <span class="spacer"></span>
+    <div class="hright">
     <button class="updbtn" id="updBtn" title="A new version of this tool is available"></button>
     <button class="version" id="versionBtn" title="What's new in this version"></button>
+    <button class="coffee" id="coffeeBtn" hidden></button>
     <button class="gear" id="gearBtn" title="Settings: everything in config.json">⚙&nbsp;Settings</button>
+    </div>
   </header>
 
   <div class="controls">
@@ -394,6 +403,7 @@ function renderHeader() {
     strip.classList.add("show");
   } else strip.classList.remove("show");
   renderPresets();
+  renderCoffee();
   renderBanner();
   renderVersion();
 }
@@ -404,6 +414,21 @@ function renderPresets() {                             // 1m 5m 15m 30m 1h: the 
     const on = Number(b.dataset.interval) === every;
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
   });
+}
+function renderCoffee() {                              // hidden when support.json is missing or empty
+  const s = state.support, b = $("coffeeBtn");
+  b.hidden = !s;
+  if (!s) return;
+  const html = `${COFFEE_ICON}<span>${esc(s.label)}</span>`;
+  if (b.innerHTML !== html) b.innerHTML = html;
+  b.title = s.method ? `${s.label}: ${s.method}` : s.label;
+}
+function showCoffee() {
+  const s = state && state.support;
+  if (!s) return;
+  ask({title: s.label, sub: esc(s.note), body: coffeeBody(s, esc), buttons: [{label: "Close", value: "close"}], focus: "close"});
+  const copy = $("coffeeCopy");
+  if (copy) copy.onclick = () => coffeeCopy(s, ok => toast(ok ? "Copied " + s.phone : "Select the number and press ⌘C", !ok));
 }
 
 function renderBanner() {                              // one short line, never one raw error per repo
@@ -816,6 +841,7 @@ $("autoReview").onchange = e => act(e.target.checked ? "auto-review-on" : "auto-
 document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => act(a.dataset.action));
 document.querySelectorAll("#presets [data-interval]").forEach(b => b.onclick = () =>
   act("interval", $("presets"), {seconds: Number(b.dataset.interval)}));   // rewrites and reloads the LaunchAgent
+$("coffeeBtn").onclick = showCoffee;
 
 setInterval(() => {                                   // keep the ages and the countdown moving between refreshes
   if (!state) return;

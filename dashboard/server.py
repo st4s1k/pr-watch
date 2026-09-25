@@ -56,7 +56,9 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
                            before it saves anything. uninstall {"preview": true} lists the guard's standing holds;
                            {"release": ["web#77", ...]} dismisses those after the watcher is removed.
 
-/api/status also carries "version" and "update" (see bin/update.py).
+/api/status also carries "version" and "update" (see bin/update.py), and "support": the maintainer's details from
+the tracked support.json for "Buy me a coffee" ({label, method, phone, note}; null when the file is missing or
+empty, and the button is hidden). /api/setup/state carries "support" too. Nothing is sent anywhere.
 """
 import fcntl
 import json
@@ -101,6 +103,7 @@ ACTIONS = {"pause": "pause", "resume": "resume", "run": "run", "blocker-on": "bl
 REPO_ACTIONS = {"repo-blocker-on": "blocker-on", "repo-blocker-off": "blocker-off",
                 "repo-auto-review-on": "auto-review-on", "repo-auto-review-off": "auto-review-off"}
 INTERVAL_PRESETS = (60, 300, 900, 1800, 3600)       # the header's 1m 5m 15m 30m 1h
+SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
 NOT_CI = ("slack",)                                  # notification workflows are not checks
 LOCK_STEP = re.compile(r"reviewing: step (\d+) of (\d+), (\w+)")
 LOCK_UPDATED = re.compile(r"Updated (\d{1,2}):(\d{2}) UTC")
@@ -698,7 +701,7 @@ def status(fresh=False):
                  if broken else None,
                  "limits": {"stale": STALE_SECONDS, "lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
                  "guardName": prwatch.GUARD, "guardHint": prwatch.GUARD_HINT,
-                 "watchOwner": prwatch.watch_owner(config)})
+                 "watchOwner": prwatch.watch_owner(config), "support": support_info()})
     return data
 
 
@@ -883,6 +886,25 @@ def restart_after_update():
         RESTART["handed_over"].set()
 
     threading.Thread(target=hand_over, daemon=True).start()
+
+
+# ---------- Buy me a coffee ----------
+
+def support_info():
+    """{label, method, phone, note} from support.json (tracked; the maintainer's donation details), or None when
+    the file is missing, unreadable or says nothing: then the page hides the button."""
+    try:
+        with open(SUPPORT_FILE, encoding="utf-8") as source:
+            raw = json.load(source)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    info = {key: str(raw.get(key) or "").strip()[:200] for key in ("label", "method", "phone", "note")}
+    if not (info["method"] or info["phone"]):
+        return None
+    info["label"] = info["label"] or "Buy me a coffee"
+    return info
 
 
 # ---------- the check interval presets in the header ----------
@@ -1240,7 +1262,7 @@ def setup_state():
                      "mode": mode},
             "skills": setup.skills_state(), "hookCommand": setup.hook_command(),
             "rules": setup.rules(config), "guardName": prwatch.GUARD, "guardHint": prwatch.GUARD_HINT,
-            "brew": bool(setup.which("brew")), "dryRun": DRY_RUN}
+            "brew": bool(setup.which("brew")), "dryRun": DRY_RUN, "support": support_info()}
 
 
 def setup_fix(action):

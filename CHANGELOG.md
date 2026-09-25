@@ -4,6 +4,10 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-25 · Buy me a coffee
+- **Added** **Buy me a coffee** in the header, on the setup page's last step and in the README: the maintainer's details from `support.json`, with a Copy button for the phone number. Hidden when the file is missing or empty; nothing is sent anywhere.
+- **Changed** "Watched by session" sits under the title, so the header keeps to one line.
+
 ## 2026-09-25 · Check presets
 - **Added** **1m 5m 15m 30m 1h** next to the countdown, the current one lit. A click saves `check_interval` and reloads the watcher the way ⚙ Settings does ("checking every 5 min"); a watcher paused until you resume takes it on Resume.
 

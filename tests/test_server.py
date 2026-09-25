@@ -157,6 +157,16 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("You and your repos", html)
 
+    def test_support_details_come_from_support_json(self):
+        with open(os.path.join(os.path.dirname(TESTS), "support.json")) as source:
+            tracked = json.load(source)
+        wanted = {key: tracked[key] for key in ("label", "method", "phone", "note")}
+        self.assertEqual(self.data["support"], wanted)
+        code, state = self.api.call("/api/setup/state")
+        self.assertEqual(state["support"], wanted)
+        code, html = self.api.call("/")
+        self.assertIn('<button class="coffee" id="coffeeBtn" hidden>', html, "hidden until the status says otherwise")
+
     def test_setup_api(self):
         code, state = self.api.call("/api/setup/state")
         self.assertEqual(code, 200)

@@ -1,5 +1,6 @@
-"""The pages themselves: the dashboard in headless Chrome (tests/browser.py) against a sandbox server: the check
-presets (through the fake launchctl) and Recent's pages. Without Google Chrome these are skipped."""
+"""The pages themselves: the dashboard and the setup page in headless Chrome (tests/browser.py) against a sandbox
+server: the check presets (through the fake launchctl), Buy me a coffee and Recent's pages. Without Google Chrome
+these are skipped."""
 import json
 import os
 import plistlib
@@ -14,6 +15,11 @@ from sandbox import Sandbox  # noqa: E402
 
 
 # ---------- the pages in Chrome ----------
+
+def support_file():
+    with open(os.path.join(REPO, "support.json")) as source:
+        return json.load(source)
+
 
 @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
 class Pages(unittest.TestCase):
@@ -81,6 +87,57 @@ class Pages(unittest.TestCase):
         self.assertEqual(len(texts), min(5, webs))
         self.assertEqual(page.js("document.getElementById('pager').hidden"), webs <= 5)
         self.assertEqual(page.errors(), [])
+
+    def test_coffee_shows_the_details_and_copies_the_phone(self):
+        support = support_file()
+        page = self.page()
+        self.assertGreater(page.js("document.getElementById('coffeeBtn').getClientRects().length"), 0, "shown")
+        self.assertEqual(page.js("document.getElementById('coffeeBtn').textContent"), support["label"])
+        page.js("document.getElementById('coffeeBtn').focus()")
+        page.key("Enter", 13)                             # from the keyboard, so the focus can come back to it
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(page.js("document.getElementById('dlgTitle').textContent"), support["label"])
+        self.assertEqual(page.js("document.getElementById('dlgSub').textContent"), support["note"])
+        self.assertEqual(page.js("document.getElementById('coffeePhone').textContent"), support["phone"])
+        self.assertIn(support["method"], page.js("document.getElementById('dlgBody').textContent"))
+        page.call("Browser.grantPermissions", {"permissions": ["clipboardReadWrite", "clipboardSanitizedWrite"],
+                                               "origin": self.base}, browser=True)
+        page.click("#coffeeCopy")
+        self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
+                         "Copied " + support["phone"])
+        self.assertEqual(page.js("navigator.clipboard.readText()"), support["phone"])
+        page.key("Escape", 27)
+        page.wait("!document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(page.js("document.activeElement.id"), "coffeeBtn", "the focus goes back")
+        # the setup page's last step has the same line and dialog
+        setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        setup.js("step = 4; render()")
+        self.assertEqual(setup.js("document.getElementById('coffeeLink').textContent"), support["label"])
+        setup.click("#coffeeLink")
+        self.assertEqual(setup.wait("document.getElementById('coffeePhone') && document.getElementById('coffeePhone').textContent"),
+                         support["phone"])
+        self.assertEqual(page.errors() + setup.errors(), [])
+
+    def test_coffee_is_hidden_without_support_json(self):
+        box = Sandbox()                                   # its own server: one per sandbox answers
+        self.addCleanup(box.close)
+        path = os.path.join(box.home, "support.json")
+        for content in (None, "", "{}", '{"label": "Buy me a coffee"}'):
+            with self.subTest(support=content):
+                if content is not None:
+                    with open(path, "w") as out:
+                        out.write(content)
+                proc, base, token = box.start_server(env={"PR_WATCH_SUPPORT": path})
+                page = self.page(f"{base}/?t={token}", box=box)
+                self.assertEqual(page.js("document.getElementById('coffeeBtn').getClientRects().length"), 0, "not shown")
+                self.assertIsNone(page.js("state.support"))
+                setup = self.page(f"{base}/setup?t={token}", box=box,
+                                  ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+                setup.js("step = 4; render()")
+                self.assertFalse(setup.js("!!document.getElementById('coffeeLink')"))
+                self.assertEqual(page.errors() + setup.errors(), [])
+                page.close(); setup.close()
+                box.stop(proc)
 
 
 if __name__ == "__main__":

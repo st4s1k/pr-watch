@@ -1,0 +1,21 @@
+{
+  "title": "Test PR watch",
+  "github_host": "github.com",
+  "me": "octo-reviewer",
+  "state_dir": "{{sandbox}}/state",
+  "check_interval": 60,
+  "notifications": true,
+  "label": "test.pr-watch.{{id}}",
+  "auto_review": {"enabled": true, "max_lines": 400, "max_per_day": null},
+  "auto_update": false,
+  "update_check_interval": 0,
+  "update_branch": "",
+  "jira_site": "",
+  "jira_team": "",
+  "tickets_dir": "{{sandbox}}/tickets",
+  "reference_repos": [],
+  "repos": [
+    {"repo": "acme/api", "name": "api", "blocker": true},
+    {"repo": "acme/web", "name": "web", "stale_main_guard": false}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+ "host": "github.com", "full_name": "acme/web", "default_branch": "main", "private": false,
+ "main_sha": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0", "permissions": {"push": true, "pull": true},
+ "prs": [
+  {"number": 77, "title": "New checkout page", "author": {"login": "lena"}, "additions": 300, "deletions": 20,
+   "headRefOid": "0770000000000000000000000000000000000077"},
+  {"number": 80, "title": "Fix the header on small screens", "author": {"login": "james"}, "additions": 40, "deletions": 12,
+   "headRefOid": "0800000000000000000000000000000000000080", "reviewDecision": "CHANGES_REQUESTED"},
+  {"number": 81, "title": "Move the footer", "author": {"login": "lena"}, "additions": 60, "deletions": 60,
+   "headRefOid": "0810000000000000000000000000000000000081", "mergeable": "CONFLICTING"}
+ ],
+ "reviews": {
+  "80": [{"id": 8001, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED", "submitted_at": "{{now-5h}}",
+          "body": "The header overlaps the menu below 400 px. Please add a test for it."},
+         {"id": 8002, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED", "submitted_at": "{{now-46m}}",
+          "body": "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again."}]
+ },
+ "runs": {
+  "0770000000000000000000000000000000000077": [{"name": "test", "status": "completed", "conclusion": "success", "html_url": "https://github.com/acme/web/actions/runs/77",
+     "pull_requests": [{"base": {"sha": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"}}]}],
+  "0800000000000000000000000000000000000080": [{"name": "test", "status": "completed", "conclusion": "failure", "html_url": "https://github.com/acme/web/actions/runs/80",
+     "pull_requests": [{"base": {"sha": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"}}]}]
+ },
+ "issue_comments": {}, "review_comments": {}
+}

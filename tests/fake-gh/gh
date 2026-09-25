@@ -1,0 +1,327 @@
+#!/usr/bin/python3
+"""A stub gh for the tests: answers the calls pr-watch makes from JSON fixtures and never touches GitHub.
+
+State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a temporary HOME):
+    fixtures/hosts.json              {"<host>": {"login", "scopes": [...], "state": "ok|logged-out|down"}}
+    fixtures/repos/<owner>__<name>.json   one repo: default_branch, main_sha, permissions, prs, reviews, runs,
+                                     issue_comments, review_comments, "error" (makes every call on it fail)
+    calls.log                        every call, one JSON line
+    mutations.log                    every call that would change GitHub (POST/PUT/PATCH/DELETE, auth login):
+                                     recorded here and applied to the fixtures, never sent
+
+Supported: --version; auth status [--hostname]; auth login --web; auth refresh; api (GET, and -X/-f/--input
+writes) with --jq for the simple forms the code uses; pr list; pr view. Anything else fails loudly and is
+logged as "unhandled".
+"""
+import fcntl
+import json
+import os
+import re
+import sys
+import time
+from datetime import datetime, timezone
+
+HOME = os.path.expanduser("~")
+ROOT = os.environ.get("FAKE_GH_DIR") or os.path.join(HOME, ".fake-gh")
+FIX = os.path.join(ROOT, "fixtures")
+ARGS = sys.argv[1:]
+HOST = os.environ.get("GH_HOST") or "github.com"
+
+
+def now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def log(name, entry):
+    with open(os.path.join(ROOT, name), "a") as out:
+        fcntl.flock(out, fcntl.LOCK_EX)
+        out.write(json.dumps(entry) + "\n")
+
+
+def die(text, code=1, kind=None):
+    if kind:
+        log("calls.log", {"args": ARGS, "host": HOST, "unhandled": kind})
+    sys.stderr.write(text.rstrip() + "\n")
+    sys.exit(code)
+
+
+class Locked:
+    def __enter__(self):
+        self.handle = open(os.path.join(ROOT, ".lock"), "w")
+        fcntl.flock(self.handle, fcntl.LOCK_EX)
+
+    def __exit__(self, *exc):
+        fcntl.flock(self.handle, fcntl.LOCK_UN)
+        self.handle.close()
+
+
+def load(path, default=None):
+    try:
+        with open(path) as source:
+            return json.load(source)
+    except FileNotFoundError:
+        return default
+
+
+def save(path, data):
+    with open(path + ".tmp", "w") as out:
+        json.dump(data, out, indent=1)
+    os.replace(path + ".tmp", path)
+
+
+def hosts():
+    return load(os.path.join(FIX, "hosts.json"), {})
+
+
+def host_state(host):
+    return hosts().get(host) or {"state": "logged-out"}
+
+
+def repo_path(full):
+    return os.path.join(FIX, "repos", full.replace("/", "__") + ".json")
+
+
+def repo(full):
+    data = load(repo_path(full))
+    if data is None or data.get("host", "github.com") != HOST:
+        die(f"gh: Not Found (HTTP 404)")
+    if data.get("error"):
+        die(data["error"])
+    return data
+
+
+def need_login():
+    state = host_state(HOST).get("state")
+    if state == "down":
+        die(f"error connecting to api.{HOST}\ncheck your internet connection or https://githubstatus.com")
+    if state != "ok":
+        die(f"To get started with GitHub CLI, please run:  gh auth login\nAlternatively, populate the GH_TOKEN "
+            f"environment variable with a GitHub API authentication token. (not logged in to {HOST})", 4)
+
+
+def jq(value, expr):
+    """The --jq forms the code uses: .a.b and {k: .a.b, ...}."""
+    def path(obj, dotted):
+        for part in [p for p in dotted.strip().lstrip(".").split(".") if p]:
+            obj = obj.get(part) if isinstance(obj, dict) else None
+        return obj
+    expr = expr.strip()
+    if expr.startswith("{"):
+        out = {}
+        for pair in expr.strip("{} ").split(","):
+            key, _, dotted = pair.partition(":")
+            out[key.strip()] = path(value, dotted)
+        return json.dumps(out)
+    found = path(value, expr)
+    return found if isinstance(found, str) else json.dumps(found)
+
+
+def emit(value, expr=None):
+    if expr:
+        print(jq(value, expr))
+    else:
+        print(json.dumps(value))
+
+
+def option(name, default=None, args=None):
+    args = ARGS if args is None else args
+    if name in args:
+        index = args.index(name)
+        return args[index + 1] if index + 1 < len(args) else default
+    return default
+
+
+# ---------- auth ----------
+
+def auth():
+    sub = ARGS[1] if len(ARGS) > 1 else ""
+    if sub == "status":
+        wanted = option("--hostname")
+        table = hosts()
+        shown = [h for h in table if (wanted is None or h == wanted) and table[h].get("state") in ("ok", "down")]
+        if not shown:
+            die(f"You are not logged into any GitHub hosts. To log in, run: gh auth login" if wanted is None
+                else f"You are not logged into any accounts on {wanted}")
+        for host in shown:
+            entry = table[host]
+            scopes = ", ".join(f"'{s}'" for s in entry.get("scopes", []))
+            print(f"{host}\n  ✓ Logged in to {host} account {entry.get('login')} (keyring)\n  - Active account: true\n"
+                  f"  - Git operations protocol: https\n  - Token: gho_************************************\n"
+                  f"  - Token scopes: {scopes}")
+        return
+    if sub in ("login", "refresh"):
+        host = option("--hostname", HOST)
+        log("mutations.log", {"at": now(), "host": host, "method": "AUTH", "path": f"auth {sub}", "args": ARGS})
+        print("! First copy your one-time code: FAKE-1234", flush=True)
+        print(f"Open this URL to continue in your web browser: https://{host}/login/device", flush=True)
+        time.sleep(float(os.environ.get("FAKE_GH_LOGIN_DELAY", "1.5")))
+        with Locked():
+            table = hosts()
+            entry = table.setdefault(host, {})
+            entry.update(state="ok", login=entry.get("login") or os.environ.get("FAKE_GH_LOGIN_AS", "octo-reviewer"),
+                         scopes=sorted(set(entry.get("scopes", [])) | {"repo", "read:org"}))
+            save(os.path.join(FIX, "hosts.json"), table)
+        print(f"✓ Logged in as {table[host]['login']}")
+        return
+    die(f"fake gh: unsupported auth call: {' '.join(ARGS)}", kind="auth")
+
+
+# ---------- api ----------
+
+def api():
+    args = ARGS[1:]
+    method, fields, stdin, expr, target = None, {}, None, None, None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg in ("-X", "--method"):
+            method = args[i + 1].upper(); i += 2
+        elif arg in ("-f", "-F", "--raw-field", "--field"):
+            key, _, value = args[i + 1].partition("="); fields[key] = value; i += 2
+        elif arg == "--input":
+            stdin = sys.stdin.read() if args[i + 1] == "-" else open(args[i + 1]).read(); i += 2
+        elif arg in ("--jq", "-q"):
+            expr = args[i + 1]; i += 2
+        elif arg in ("-H", "--header"):
+            i += 2
+        elif arg in ("--paginate", "--silent", "-i", "--include"):
+            i += 1
+        else:
+            target = arg; i += 1
+    method = method or ("POST" if fields or stdin is not None else "GET")
+    need_login()
+    path, _, query = (target or "").partition("?")
+    params = dict(part.split("=", 1) for part in query.split("&") if "=" in part)
+    if method != "GET":
+        return write(method, path, fields, stdin, expr)
+    login = host_state(HOST).get("login")
+    if path == "user":
+        return emit({"login": login}, expr)
+    if path == "user/orgs":
+        return emit([], expr)
+    if path == "user/repos":
+        found = []
+        folder = os.path.join(FIX, "repos")
+        for name in sorted(os.listdir(folder)):
+            data = load(os.path.join(folder, name))
+            if data.get("host", "github.com") == HOST and not data.get("error") and not data.get("hidden"):
+                found.append({"full_name": data["full_name"], "name": data["full_name"].split("/")[1],
+                              "private": data.get("private", True), "archived": False,
+                              "owner": {"login": data["full_name"].split("/")[0]}})
+        for full in host_state(HOST).get("extra_repos", []):
+            found.append({"full_name": full, "name": full.split("/")[1], "private": False, "archived": False,
+                          "owner": {"login": full.split("/")[0]}})
+        return emit(found, expr)
+    found = re.match(r"^repos/([^/]+/[^/]+)(/.*)?$", path)
+    if not found:
+        die(f"fake gh: no fixture for GET {target}", kind="api")
+    full, rest = found.group(1), found.group(2) or ""
+    data = repo(full)
+    if rest == "":
+        return emit({"full_name": full, "default_branch": data.get("default_branch", "main"),
+                     "permissions": data.get("permissions", {"push": True, "pull": True}),
+                     "private": data.get("private", True)}, expr)
+    branch = re.match(r"^/branches/(.+)$", rest)
+    if branch:
+        return emit({"name": branch.group(1), "commit": {"sha": data["main_sha"]}}, expr)
+    reviews = re.match(r"^/pulls/(\d+)/reviews$", rest)
+    if reviews:
+        return emit(data.get("reviews", {}).get(reviews.group(1), []), expr)
+    if rest == "/actions/runs":
+        return emit({"workflow_runs": data.get("runs", {}).get(params.get("head_sha", ""), [])}, expr)
+    comments = re.match(r"^/(issues|pulls)/(\d+)/comments$", rest)
+    if comments:
+        key = "issue_comments" if comments.group(1) == "issues" else "review_comments"
+        since = params.get("since", "")
+        return emit([c for c in data.get(key, {}).get(comments.group(2), []) if c.get("created_at", "") > since], expr)
+    pull = re.match(r"^/pulls/(\d+)$", rest)
+    if pull:
+        return emit(pr_object(data, full, int(pull.group(1))), expr)
+    die(f"fake gh: no fixture for GET {target}", kind="api")
+
+
+def write(method, path, fields, stdin, expr):
+    """Records a change GitHub would get, applies it to the fixtures, and answers like GitHub."""
+    entry = {"at": now(), "host": HOST, "method": method, "path": path, "fields": fields}
+    if stdin is not None:
+        try:
+            entry["input"] = json.loads(stdin)
+        except ValueError:
+            entry["input"] = stdin
+    log("mutations.log", entry)
+    found = re.match(r"^repos/([^/]+/[^/]+)/pulls/(\d+)/reviews(?:/(\d+))?(/dismissals)?$", path)
+    if not found:
+        return emit({}, expr)
+    full, number, review_id, dismissal = found.group(1), found.group(2), found.group(3), found.group(4)
+    with Locked():
+        data = repo(full)
+        reviews = data.setdefault("reviews", {}).setdefault(number, [])
+        answer = {}
+        if review_id:
+            for review in reviews:
+                if str(review["id"]) == review_id:
+                    if dismissal:
+                        review["state"] = "DISMISSED"
+                    if "body" in fields:
+                        review["body"] = fields["body"]
+                    answer = review
+        else:
+            body = entry.get("input") if isinstance(entry.get("input"), dict) else fields
+            ids = [r["id"] for part in data["reviews"].values() for r in part]
+            answer = {"id": max(ids + [9000]) + 1, "user": {"login": host_state(HOST).get("login")},
+                      "state": {"REQUEST_CHANGES": "CHANGES_REQUESTED", "APPROVE": "APPROVED",
+                                "COMMENT": "COMMENTED"}.get(body.get("event"), "COMMENTED"),
+                      "body": body.get("body", ""), "submitted_at": now()}
+            reviews.append(answer)
+        save(repo_path(full), data)
+    return emit(answer, expr)
+
+
+# ---------- pr ----------
+
+def pr_object(data, full, number):
+    for pr in data.get("prs", []):
+        if pr["number"] == number:
+            return dict({"url": f"https://{HOST}/{full}/pull/{number}", "state": "OPEN", "baseRefName":
+                         data.get("default_branch", "main"), "isDraft": False, "mergeable": "MERGEABLE",
+                         "reviewDecision": "REVIEW_REQUIRED", "additions": 10, "deletions": 0}, **pr)
+    die(f"GraphQL: Could not resolve to a PullRequest with the number of {number}.")
+
+
+def pr():
+    sub = ARGS[1] if len(ARGS) > 1 else ""
+    need_login()
+    full = option("-R") or option("--repo")
+    data = repo(full)
+    fields = (option("--json") or "").split(",")
+    expr = option("-q") or option("--jq")
+    pick = lambda obj: {k: obj.get(k) for k in fields if k} if fields != [""] else obj
+    if sub == "list":
+        state = option("--state", "open")
+        found = [pr_object(data, full, p["number"]) for p in data.get("prs", [])]
+        found = [p for p in found if state == "all" or p["state"].lower() == state]
+        found.sort(key=lambda p: -p["number"])
+        return emit([pick(p) for p in found], expr)
+    if sub == "view":
+        return emit(pick(pr_object(data, full, int(ARGS[2]))), expr)
+    die(f"fake gh: unsupported pr call: {' '.join(ARGS)}", kind="pr")
+
+
+def main():
+    if not os.path.isdir(ROOT):
+        die(f"fake gh: no {ROOT}: run it through tests/sandbox.sh or tests/run.sh", 2)
+    log("calls.log", {"at": now(), "args": ARGS, "host": HOST})
+    if not ARGS or ARGS[0] in ("--version", "version"):
+        print("gh version 2.99.0-fake (2026-01-01)\nhttps://github.com/cli/cli/releases/tag/v2.99.0-fake")
+        return
+    if ARGS[0] == "auth":
+        return auth()
+    if ARGS[0] == "api":
+        return api()
+    if ARGS[0] == "pr":
+        return pr()
+    die(f"fake gh: unsupported call: {' '.join(ARGS)}", kind="other")
+
+
+if __name__ == "__main__":
+    main()

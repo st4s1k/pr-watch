@@ -1,0 +1,5 @@
+#!/bin/bash
+# A stub brew for the tests: records the call in $HOME/.fake-gh/brew.log and does nothing else.
+ROOT=${FAKE_GH_DIR:-$HOME/.fake-gh}
+[ -d "$ROOT" ] || { echo "fake brew: no sandbox (~/.fake-gh); refusing" >&2; exit 2; }
+/usr/bin/python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@" >> "$ROOT/brew.log"

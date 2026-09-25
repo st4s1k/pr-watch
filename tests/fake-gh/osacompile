@@ -1,0 +1,6 @@
+#!/bin/bash
+# A stub osacompile for the tests: records the call and creates an empty .app folder at -o.
+ROOT=${FAKE_GH_DIR:-$HOME/.fake-gh}
+[ -d "$ROOT" ] || { echo "fake osacompile: no sandbox (~/.fake-gh); refusing" >&2; exit 2; }
+/usr/bin/python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@" >> "$ROOT/osacompile.log"
+while [ $# -gt 0 ]; do if [ "$1" = -o ]; then mkdir -p "$2/Contents"; shift; fi; shift; done

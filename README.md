@@ -104,7 +104,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | You want to… | Do this |
 |---|---|
 | See what needs you | Open the Desktop app. **Your turn** is on top, smallest first; each card says why, and how long ago that happened (amber after 3 h) |
-| Jump to a PR | Click the card title, a pill (CI red, the hold, a change request) or a row in **Recent** |
+| Jump to a PR | Click the card title, a pill (CI red, the hold, a change request) or a row in **Recent** (5 a page, newest first; **Previous** / **Next**) |
 | Check right now | **Check now** — it says what it found ("held web #77", "nothing new"). Or `bin/pr-watch-ctl.sh run` |
 | Stop everything for a while | **Pause** → *1 hour* or *until I resume*. It stays paused after a restart. `pr-watch-ctl.sh pause [seconds]` / `resume` |
 | Silence notifications | the **Notifications** switch, or `pr-watch-ctl.sh notify-off` |
@@ -237,7 +237,7 @@ Without a terminal (a script) and without a flag it lists the holds and keeps th
 Nothing in the tests reaches GitHub or launchd, and nothing is left behind: `tests/run.sh` gives the tests their own temp folder and fails if anything is left in it. `tests/fake-gh/` holds a fake `gh` (answers from the JSON in `tests/fixtures/`, and writes every change it would make — reviews, dismissals, logins — to a log instead of sending it) and fake `launchctl`, `osascript`, `osacompile`, `terminal-notifier`, `open` and `brew`. Each test runs in a new temporary HOME (`tests/sandbox.py`).
 
 ```bash
-tests/run.sh                      # everything: decisions, server API, installer, watcher, updates (~2 min)
+tests/run.sh                      # everything: decisions, server API, pages, installer, watcher, updates (~3 min)
 tests/run.sh test_server          # one module; also e.g. test_install.Installer.test_dry_run_changes_nothing
 ```
 
@@ -249,5 +249,8 @@ tests/sandbox.py --keep --no-config -- /usr/bin/python3 dashboard/server.py --se
 ```
 
 Each prints its URL; open it in a browser, stop with Ctrl-C. `--keep` leaves the temporary HOME (its path is printed first): the fake gh's log of would-be changes is `.fake-gh/mutations.log` there. The fixtures are described in `tests/fixtures/default/README.md`.
+
+The page tests (`tests/test_pages.py`) run the dashboard pages in headless Google Chrome (its own profile
+folder, a mock keychain); without Chrome they are skipped.
 
 > Working on pr-watch itself? Start with [`WORK.md`](WORK.md): status, queue and rules, so any session can pick up.

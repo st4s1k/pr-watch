@@ -152,6 +152,7 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("Stale-main guard", html)
         self.assertNotIn("{{COMMON_CSS}}", html)
+        self.assertNotIn("{{COMMON_JS}}", html)
         code, html = self.api.call("/setup")
         self.assertEqual(code, 200)
         self.assertIn("You and your repos", html)

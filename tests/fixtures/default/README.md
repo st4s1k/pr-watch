@@ -14,6 +14,8 @@ sandbox copies the fixtures (`{{now}}`, `{{now-<N>m}}`, `{{now-<N>h}}`, `{{hhmm-
 | | #80 | author's turn: held by the guard (hold 8002), and a real change request from anna (8001) |
 | | #81 | author's turn: merge conflicts |
 
+`state-seed/actions.txt` also holds older holds and releases (web #74, api #205), so Recent has two pages.
+
 The reviewer is `octo-reviewer` on github.com. A hold of the guard on top of the reviewer's own change request
 is set up by the tests that need it (`tests/test_server.py`, `tests/test_watcher.py`).
 

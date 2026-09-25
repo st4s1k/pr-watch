@@ -160,7 +160,16 @@ a.item:hover { background: var(--grey-bg); }
 .done-big { text-align: center; padding: 18px 0 8px; }
 .done-big .icon { width: 44px; height: 44px; border-radius: 14px; margin: 0 auto 8px; }
 .done-big .icon svg { width: 22px; height: 22px; }
+.pager { display: flex; align-items: center; gap: 4px; padding: 7px 10px; border-top: 1px solid var(--line); }
+.pager[hidden] { display: none; }
+.pager .nums { display: flex; gap: 2px; margin: 0 auto; }
+.pager button { border: 0; background: none; padding: 3px 7px; min-width: 26px; border-radius: 8px; font-size: 12.5px;
+  font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pager button:hover:not(:disabled) { background: var(--grey-bg); color: var(--text); }
+.pager button[aria-current="page"] { background: var(--blue-bg); color: var(--blue); }
+.pager .gap { color: var(--muted); padding: 0 2px; font-size: 12.5px; }
 </style>
+<script>/*{{COMMON_JS}}*/</script>
 </head>
 <body>
 <div class="wrap" id="page">
@@ -206,7 +215,7 @@ a.item:hover { background: var(--grey-bg); }
     <section id="prs" aria-label="Open PRs"></section>
     <div class="side">
       <section><h2>Repos</h2><div class="panel repos" id="repoList"></div></section>
-      <section><h2>Recent</h2><div class="panel timeline" id="timeline"></div></section>
+      <section><h2>Recent</h2><div class="panel"><div class="timeline" id="timeline"></div><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav></div></section>
     </div>
   </div>
 </div>
@@ -261,6 +270,8 @@ const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"],
 let state = null, busy = false, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
 const OPEN_SETTINGS = location.hash === "#settings";
 let tab = "all";
+let recentPage = 1;                                     // Recent's page: kept across the 10 s refresh, 1 on a new tab
+const RECENT_PER_PAGE = 5;
 
 function parseHash() {                                  // #api, #api/209 (a card), #settings, #update, #whatsnew
   const h = decodeURIComponent((location.hash || "").slice(1));
@@ -274,7 +285,7 @@ function parseHash() {                                  // #api, #api/209 (a car
   try { tab = localStorage.getItem("prwatch.tab") || "all"; } catch (e) { tab = "all"; }
 })();
 function chooseTab(name) {
-  tab = name;
+  tab = name; recentPage = 1;
   try { localStorage.setItem("prwatch.tab", name); } catch (e) { /* storage off: the tab still works */ }
   history.replaceState(null, "", name === "all" ? location.pathname + location.search : "#" + encodeURIComponent(name));
   render();
@@ -282,7 +293,7 @@ function chooseTab(name) {
 window.addEventListener("hashchange", () => {
   if (location.hash === "#settings") { openSettings(); return; }
   const want = parseHash();
-  tab = want ? want.name : "all"; flashWanted = want && want.pr ? want : null; render();
+  tab = want ? want.name : "all"; recentPage = 1; flashWanted = want && want.pr ? want : null; render();
 });
 
 function esc(text) {
@@ -521,8 +532,12 @@ function renderRepos() {
     act(e.target.checked ? "repo-auto-review-on" : "repo-auto-review-off", e.target.closest(".switch"), {repo: box.dataset.autoRepo}));
 }
 
-function renderTimeline() {
-  const items = (state.timeline || []).filter(item => tab === "all" || item.repo === tab || (item.text || "").startsWith(tab + " ")).slice(0, 25);
+function renderTimeline() {                           // newest first (the server sorts), 5 a page
+  const all = (state.timeline || []).filter(item => tab === "all" || item.repo === tab || (item.text || "").startsWith(tab + " "));
+  const view = pageSlice(all, recentPage, RECENT_PER_PAGE);
+  recentPage = view.page;                               // fewer pages than before: the last one
+  renderPager(view);
+  const items = view.items;
   if (!items.length) { $("timeline").innerHTML = '<div class="item"><span class="when">Nothing yet</span></div>'; return; }
   $("timeline").innerHTML = items.map(item => {
     const [colour, icon] = KIND[item.kind] || KIND.other;
@@ -532,7 +547,29 @@ function renderTimeline() {
   }).join("");
 }
 
-function render() { if (!state) return; document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderRepos(); renderTimeline(); }
+function renderPager(view) {
+  const nav = $("pager");
+  nav.hidden = view.pages <= 1;
+  if (nav.hidden) { nav.innerHTML = ""; return; }
+  const numbers = pageNumbers(view.page, view.pages).map(n => n === null ? '<span class="gap" aria-hidden="true">…</span>'
+    : `<button data-page="${n}" aria-label="Page ${n} of ${view.pages}"${n === view.page ? ' aria-current="page"' : ""}>${n}</button>`).join("");
+  nav.innerHTML = `<button data-page="prev" ${view.page === 1 ? "disabled" : ""}>Previous</button><span class="nums">${numbers}</span>`
+    + `<button data-page="next" ${view.page === view.pages ? "disabled" : ""}>Next</button>`;
+  nav.querySelectorAll("[data-page]").forEach(b => b.onclick = () => {
+    const key = b.dataset.page;
+    recentPage = key === "prev" ? view.page - 1 : key === "next" ? view.page + 1 : Number(key);
+    renderTimeline();
+    const twin = nav.querySelector(`[data-page="${key}"]`);   // keep the keyboard where it was
+    (twin && !twin.disabled ? twin : nav.querySelector('[aria-current="page"]')).focus();
+  });
+}
+
+function render() {
+  if (!state) return;
+  const saved = remember();                             // a re-render must not drop the keyboard focus
+  document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderRepos(); renderTimeline();
+  keepFocus(saved);
+}
 
 async function load() {
   try {
@@ -586,8 +623,13 @@ document.addEventListener("keydown", e => {
 function remember() {                                   // the focused element, and how to find its twin after a re-render
   const el = document.activeElement;
   if (!el || el === document.body) return null;
-  const attr = ["data-repo", "data-auto-repo", "data-unblock", "data-action", "data-tab"].find(a => el.hasAttribute(a));
+  const attr = ["data-repo", "data-auto-repo", "data-unblock", "data-action", "data-tab", "data-page"].find(a => el.hasAttribute(a));
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
+}
+function keepFocus(saved) {                            // after a re-render: the twin of what had the focus
+  if (!saved || !saved.key || document.contains(saved.el)) return;
+  const twin = document.querySelector(saved.key);
+  if (twin && !twin.disabled && !twin.closest("[inert]")) twin.focus({preventScroll: true});
 }
 function giveBack(saved) {
   const el = saved && (document.contains(saved.el) ? saved.el : saved.key ? document.querySelector(saved.key) : null);

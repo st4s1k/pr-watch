@@ -1339,11 +1339,13 @@ def setup_uninstall(purge=False, listed=None, preview=False):
 # ---------- HTTP ----------
 
 def page(name):
-    """An HTML page with the shared style inlined (the page's policy allows only inline styles)."""
+    """An HTML page with the shared style and script inlined (the page's policy allows only inline ones)."""
     with open(os.path.join(HERE, name), encoding="utf-8") as source:
         html = source.read()
     with open(os.path.join(HERE, "common.css"), encoding="utf-8") as css:
         html = html.replace("/*{{COMMON_CSS}}*/", css.read())
+    with open(os.path.join(HERE, "common.js"), encoding="utf-8") as script:
+        html = html.replace("/*{{COMMON_JS}}*/", script.read())
     return html.replace("{{TITLE}}", escape(prwatch.load(allow_missing=True)["title"]))
 
 

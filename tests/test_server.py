@@ -508,6 +508,70 @@ class Reload(unittest.TestCase):
                             job["EnvironmentVariables"]["PATH"])
 
 
+class IntervalPresets(unittest.TestCase):
+    """The header's 1m 5m 15m 30m 1h: config.json, then the LaunchAgent rewritten and reloaded (fake launchctl)."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        installed = self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+        proc, base, token = self.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.api = Client(base, token)
+        self.plist = os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist")
+
+    def job(self):
+        with open(self.plist, "rb") as source:
+            return plistlib.load(source)
+
+    def saved(self):
+        with open(self.box.config) as source:
+            return json.load(source)["check_interval"]
+
+    def reloads(self, since):
+        return [call[0] for call in self.box.launchctl()[since:] if call[0] in ("bootout", "bootstrap")]
+
+    def test_a_preset_rewrites_and_reloads_the_watcher(self):
+        before = len(self.box.launchctl())
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 300})
+        self.assertEqual((code, answer["message"]), (200, "checking every 5 min"), answer)
+        self.assertEqual(self.reloads(before), ["bootout", "bootstrap"])
+        self.assertEqual((self.job()["StartInterval"], self.saved()), (300, 300))
+        self.assertTrue(self.job()["EnvironmentVariables"]["PATH"].startswith(os.path.join(os.path.dirname(TESTS), "tests", "fake-gh") + ":"))
+        self.assertEqual(answer["status"]["watcher"]["interval"], 300, "the countdown and the lit button follow")
+        self.assertFalse(os.path.exists(self.box.config + ".bak"), "a preset is a switch: Undo keeps the last Settings save")
+        before = len(self.box.launchctl())                # the same preset again: nothing to reload
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 300})
+        self.assertEqual((code, answer["message"], self.reloads(before)), (200, "checking every 5 min", []))
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 3600})
+        self.assertEqual((code, answer["message"], self.job()["StartInterval"]), (200, "checking every 1 h", 3600))
+
+    def test_only_the_presets_are_taken(self):
+        before = len(self.box.launchctl())
+        for seconds in (120, 30, "300", True, None):
+            code, answer = self.api.call("/api/action", {"action": "interval", "seconds": seconds})
+            self.assertEqual(code, 400, (seconds, answer))
+            self.assertIn("not a preset", answer["message"])
+        self.assertEqual((self.saved(), self.job()["StartInterval"], self.reloads(before)), (60, 60, []))
+
+    def test_paused_until_resume_loads_the_new_interval_on_resume(self):
+        code, answer = self.api.call("/api/action", {"action": "pause"})
+        self.assertEqual(code, 200, answer)
+        before = len(self.box.launchctl())
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 900})
+        self.assertEqual((code, answer["message"]), (200, "checking every 15 min once you resume"), answer)
+        self.assertEqual(self.job()["StartInterval"], 900)
+        self.assertNotIn("bootstrap", self.reloads(before), "a paused watcher stays unloaded")
+        self.assertIsNotNone(self.api.status()["watcher"]["paused"])
+
+    def test_not_installed_only_saves_the_config(self):
+        os.remove(self.plist)
+        before = len(self.box.launchctl())
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 1800})
+        self.assertEqual((code, answer["message"]), (200, "checking every 30 min once the watcher is installed"), answer)
+        self.assertEqual((self.saved(), self.reloads(before)), (1800, []))
+
+
 class Wizard(unittest.TestCase):
     def test_install_from_the_wizard(self):
         with Sandbox(config=False, seed=False) as box:

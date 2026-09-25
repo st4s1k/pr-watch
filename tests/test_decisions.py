@@ -526,5 +526,11 @@ class Hook(unittest.TestCase):
         self.assertIn('"Edit(/tmp/some-repo/.claude/settings.local.json)"', rules)
 
 
+class IntervalWords(unittest.TestCase):
+    def test_presets_in_words(self):
+        self.assertEqual([server.every_text(s) for s in server.INTERVAL_PRESETS], ["1 min", "5 min", "15 min", "30 min", "1 h"])
+        self.assertEqual(server.every_text(90), "90 s")
+
+
 if __name__ == "__main__":
     unittest.main()

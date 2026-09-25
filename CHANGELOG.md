@@ -4,6 +4,9 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-25 · Check presets
+- **Added** **1m 5m 15m 30m 1h** next to the countdown, the current one lit. A click saves `check_interval` and reloads the watcher the way ⚙ Settings does ("checking every 5 min"); a watcher paused until you resume takes it on Resume.
+
 ## 2026-09-25 · Recent in pages
 - **Changed** Recent shows 5 entries a page, newest first, with **Previous** / **Next** and page numbers. The page stays through the 10-second refresh; a repo tab filters the same list, from page 1.
 

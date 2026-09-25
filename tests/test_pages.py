@@ -1,6 +1,8 @@
-"""The pages themselves: the dashboard in headless Chrome (tests/browser.py) against a sandbox server: Recent's
-pages. Without Google Chrome these are skipped."""
+"""The pages themselves: the dashboard in headless Chrome (tests/browser.py) against a sandbox server: the check
+presets (through the fake launchctl) and Recent's pages. Without Google Chrome these are skipped."""
+import json
 import os
+import plistlib
 import sys
 import unittest
 
@@ -31,6 +33,28 @@ class Pages(unittest.TestCase):
         page.open(url or self.url, before=before)
         page.wait(ready)
         return page
+
+    def plist(self):
+        with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"), "rb") as source:
+            return plistlib.load(source)
+
+    def test_check_presets_light_the_interval_and_reload_the_watcher(self):
+        page = self.page()
+        pressed = page.js("[...document.querySelectorAll('#presets [data-interval]')].map(b => b.textContent + '=' + b.getAttribute('aria-pressed'))")
+        self.assertEqual(pressed, ["1m=true", "5m=false", "15m=false", "30m=false", "1h=false"])
+        before = len(self.box.launchctl())
+        page.click('#presets [data-interval="900"]')
+        self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
+                         "checking every 15 min")
+        page.wait("document.querySelector('[data-interval=\"900\"]').getAttribute('aria-pressed') === 'true'")
+        self.assertEqual(page.js("document.querySelectorAll('#presets .on').length"), 1)
+        calls = [call for call in self.box.launchctl()[before:] if call[0] in ("bootout", "bootstrap")]
+        self.assertEqual([call[0] for call in calls], ["bootout", "bootstrap"], "reloaded the way a Settings save does")
+        self.assertTrue(calls[1][-1].endswith(f"/LaunchAgents/test.pr-watch.{self.box.id}.plist"), calls)
+        self.assertEqual(self.plist()["StartInterval"], 900)
+        with open(self.box.config) as saved:
+            self.assertEqual(json.load(saved)["check_interval"], 900)
+        self.assertEqual(page.errors(), [])
 
     def test_recent_shows_five_a_page_newest_first_and_keeps_the_page(self):
         page = self.page()

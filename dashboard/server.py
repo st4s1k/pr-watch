@@ -21,7 +21,10 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
                                       "blocker-off" [, "release": [...]] | notify-on|notify-off|auto-review-on|
                                       auto-review-off|open-events|open-log}, or
                            {"action": "repo-blocker-on|repo-blocker-off|repo-auto-review-on|repo-auto-review-off",
-                            "repo": "<short name>" [, "release": ["web#80", ...]]}  -> pr-watch-ctl.sh
+                            "repo": "<short name>" [, "release": ["web#80", ...]]}  -> pr-watch-ctl.sh, or
+                           {"action": "interval", "seconds": 60|300|900|1800|3600}: a header preset; sets
+                           check_interval in config.json, then rewrites and reloads the LaunchAgent like a
+                           Settings save ("checking every 5 min")
                            "run" waits for the check to finish and says what it did ("held web #77", "nothing
                            new"); it is refused while paused. "release" also dismisses the Stale-main guard's
                            holds on the PRs listed (the ones the dialog showed), in the repos switched off.
@@ -97,6 +100,7 @@ ACTIONS = {"pause": "pause", "resume": "resume", "run": "run", "blocker-on": "bl
            "open-events": "events", "open-log": "log"}
 REPO_ACTIONS = {"repo-blocker-on": "blocker-on", "repo-blocker-off": "blocker-off",
                 "repo-auto-review-on": "auto-review-on", "repo-auto-review-off": "auto-review-off"}
+INTERVAL_PRESETS = (60, 300, 900, 1800, 3600)       # the header's 1m 5m 15m 30m 1h
 NOT_CI = ("slack",)                                  # notification workflows are not checks
 LOCK_STEP = re.compile(r"reviewing: step (\d+) of (\d+), (\w+)")
 LOCK_UPDATED = re.compile(r"Updated (\d{1,2}):(\d{2}) UTC")
@@ -881,6 +885,41 @@ def restart_after_update():
     threading.Thread(target=hand_over, daemon=True).start()
 
 
+# ---------- the check interval presets in the header ----------
+
+def every_text(seconds):
+    """60 -> "1 min", 3600 -> "1 h"."""
+    seconds = int(seconds)
+    if seconds % 3600 == 0:
+        return f"{seconds // 3600} h"
+    return f"{seconds // 60} min" if seconds % 60 == 0 else f"{seconds} s"
+
+
+def set_interval(seconds):
+    """A header preset: check_interval in config.json, then the LaunchAgent rewritten and reloaded the way a
+    Settings save does it (reload_agent; paused until you resume: it loads on Resume; not installed: only the
+    config). Returns (ok, message)."""
+    if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in INTERVAL_PRESETS:
+        return False, "not a preset: " + ", ".join(every_text(s) for s in INTERVAL_PRESETS)
+    if not config_exists():
+        return False, "no config.json yet: run the setup first"
+    old = prwatch.load()
+    every = f"checking every {every_text(seconds)}"
+    installed = os.path.exists(os.path.join(HOME, "Library", "LaunchAgents", old["label"] + ".plist"))
+    if int(old["check_interval"]) == seconds and (not installed or interval() == seconds):
+        return True, every
+    if DRY_RUN:
+        return True, f"would be {every} (dry run)"
+    raw = prwatch.read_raw()
+    raw["check_interval"] = seconds
+    prwatch.save_config(raw)
+    use_settings(prwatch.load())
+    if not installed:
+        return True, every + " once the watcher is installed"
+    done = reload_agent(old["label"], SETTINGS)
+    return True, every + (" once you resume" if any("paused" in line for line in done) else "")
+
+
 # ---------- Settings ----------
 
 LABEL_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -1474,6 +1513,13 @@ class Handler(BaseHTTPRequestHandler):
         if action == "run":
             ok, message = run_check()
             self.send(200 if ok else 409, {"ok": ok, "message": message, "status": status(fresh=ok)})
+            return
+        if action == "interval":
+            try:
+                ok, message = set_interval(request.get("seconds"))
+            except Exception as failure:                  # e.g. launchctl bootstrap failed
+                ok, message = False, f"watcher not reloaded: {str(failure)[:200]}"
+            self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action in REPO_ACTIONS and repo in {config["name"] for config in repos_config()}:
             command = [CTL, REPO_ACTIONS[action], repo]

@@ -8,6 +8,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS)
@@ -44,6 +45,13 @@ class Client:
                 return data
             time.sleep(0.5)
         raise AssertionError("status never loaded")
+
+
+STAMP = "%Y-%m-%dT%H:%M:%SZ"
+
+
+def stamp(moment):
+    return moment.strftime(STAMP)
 
 
 def pr(status, name, number):
@@ -238,12 +246,93 @@ class Changes(unittest.TestCase):
         self.assertEqual(code, 200, answer)
         with open(self.box.config) as current:
             self.assertTrue(json.load(current)["repos"][1]["blocker"])
-        # Undo puts the guard off again: no preview needed. Undo of that turns it on: preview first
+        # Undo puts the guard off again: it asks about web #80's hold (Keep). Undo of that turns it on: preview first
         code, answer = self.api.call("/api/config/rollback", {})
+        self.assertTrue(answer.get("needsRelease"), answer)
+        code, answer = self.api.call("/api/config/rollback", {"releaseDecided": True, "release": []})
         self.assertEqual(code, 200, answer)
         code, answer = self.api.call("/api/config/rollback", {})
         self.assertTrue(answer.get("needsGuard"), answer)
         self.assertEqual(self.box.mutations(), [], "a preview posts nothing")
+
+    def web_guard_on(self):
+        """web's guard on in the saved config (web #80 carries its hold 8002, over a real finding 8001)."""
+        self.box.edit_config(lambda c: c["repos"][1].update(blocker=True))
+        _, saved = self.api.call("/api/config")
+        return saved["config"]
+
+    def test_settings_save_that_turns_the_guard_off_asks_to_release(self):
+        config = self.web_guard_on()
+        config["repos"][1]["blocker"] = False
+        code, answer = self.api.call("/api/config", {"config": config})
+        self.assertEqual(code, 400)
+        self.assertTrue(answer["needsRelease"], answer)
+        self.assertEqual(answer["release"]["repos"], ["web"])
+        self.assertEqual([(h["repo"], h["number"]) for h in answer["release"]["holds"]], [("web", 80)])
+        with open(self.box.config) as current:
+            self.assertTrue(json.load(current)["repos"][1]["blocker"], "nothing saved before the answer")
+        code, answer = self.api.call("/api/config", {"config": config, "releaseDecided": True, "release": ["web#80"]})
+        self.assertEqual(code, 200, answer)
+        self.assertIn("released web #80", " · ".join(answer["applied"]))
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+        with open(self.box.config) as current:
+            self.assertFalse(json.load(current)["repos"][1]["blocker"])
+
+    def test_keep_saves_and_releases_nothing(self):
+        config = self.web_guard_on()
+        config["repos"][1]["blocker"] = False
+        code, answer = self.api.call("/api/config", {"config": config, "releaseDecided": True, "release": []})
+        self.assertEqual(code, 200, answer)
+        self.assertEqual(self.box.mutations(), [])
+
+    def test_dropping_a_guarded_repo_asks_too(self):
+        config = self.web_guard_on()
+        config["repos"] = config["repos"][:1]
+        code, answer = self.api.call("/api/config", {"config": config})
+        self.assertTrue(answer.get("needsRelease"), answer)
+        code, answer = self.api.call("/api/config", {"config": config, "releaseDecided": True, "release": ["web#80"]})
+        self.assertEqual(code, 200, answer)
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+
+    def test_undo_that_turns_the_guard_off_asks_to_release(self):
+        _, saved = self.api.call("/api/config")
+        config = saved["config"]
+        config["repos"][1] = {"repo": "acme/web", "name": "web", "blocker": True}
+        code, answer = self.api.call("/api/config", {"config": config, "guardConfirmed": ["web"]})
+        self.assertEqual(code, 200, answer)
+        code, answer = self.api.call("/api/config/rollback", {})
+        self.assertTrue(answer.get("needsRelease"), answer)
+        code, answer = self.api.call("/api/config/rollback", {"releaseDecided": True, "release": ["web#80"]})
+        self.assertEqual(code, 200, answer)
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+
+    def test_a_finding_that_starts_like_a_hold_is_never_dismissed(self):
+        finding = "Checks ran against the old schema only. Please add a migration test."
+        self.box.repo("acme/web", lambda r: r["reviews"].update({"81": [
+            {"id": 8101, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED", "body": finding,
+             "submitted_at": "2026-01-01T10:00:00Z"}]}))
+        self.box.stop(self.proc)
+        self.proc, base, token = self.box.start_server()
+        self.api = Client(base, token)
+        card = pr(self.api.status(), "web", 81)
+        self.assertFalse(card["rebaseBlock"])
+        self.assertTrue(card["changesRequested"])
+        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 81, "preview": True})
+        self.assertNotEqual(code, 200)
+        self.assertEqual(answer["holds"], [])
+        self.api.call("/api/action", {"action": "repo-blocker-off", "repo": "web", "release": ["web#81"]})
+        self.assertEqual(self.box.mutations(), [])
+
+    def test_the_age_is_the_reply_not_the_later_hold(self):
+        with open(os.path.join(self.box.state, "actions.log"), "a") as out:   # the guard holds api #209 now
+            out.write(f"{stamp(datetime.now(timezone.utc))} api PR 209: request changes: "
+                      "Checks ran against main@c0c0c0c; main is now a0a0a0a. Rebase on main and push so they run again.\n")
+        card = pr(self.api.status(), "api", 209)
+        self.assertEqual(card["reason"], "james replied")
+        age = datetime.now(timezone.utc) - datetime.strptime(card["since"], STAMP).replace(tzinfo=timezone.utc)
+        self.assertGreater(age.total_seconds(), 40 * 60, card["since"])   # the reply was logged 48 min ago
+        held = pr(self.api.status(), "web", 80)
+        self.assertEqual(held["since"], held["holdAt"])
 
     def test_top_switch_off_means_no_preview(self):
         self.api.call("/api/action", {"action": "blocker-off"})
@@ -386,6 +475,57 @@ class Wizard(unittest.TestCase):
             self.assertEqual(len(events), 7)
             self.assertTrue(all(line.endswith("review: notify only (first look)") for line in events), events)
             self.assertEqual(box.state_file("review-count.json"), "", "the first look uses up no automatic review")
+
+    def test_a_hook_folder_typo_stops_before_anything_is_installed(self):
+        with Sandbox(config=False, seed=False) as box:
+            proc, base, token = box.start_server("--setup")
+            api = Client(base, token)
+            _, state = api.call("/api/setup/state")
+            config = dict(state["defaults"], github_host="github.com", me="octo-reviewer", state_dir=box.state,
+                          label=f"test.pr-watch.{box.id}", tickets_dir=os.path.join(box.home, "t"), update_check_interval=0,
+                          repos=[{"repo": "acme/api", "name": "api", "blocker": False}])
+            typo = os.path.join(box.home, "code", "api-typo")
+            code, answer = api.call("/api/setup/hook-preview", {"dir": typo})
+            self.assertEqual((code, answer["ok"]), (400, False))
+            self.assertIn("no folder", answer["status"])
+            code, answer = api.call("/api/setup/install", {"config": config, "hooks": [typo]})
+            self.assertEqual(code, 400)
+            self.assertIn("no folder", answer["errors"]["hooks.0"])
+            self.assertFalse(os.path.exists(box.config), "nothing saved")
+            self.assertEqual(api.call("/api/setup/progress")[1].get("idle"), True, "install.sh never ran")
+
+    def test_rerun_with_the_guard_off_asks_to_release(self):
+        with Sandbox() as box:
+            box.edit_config(lambda c: c["repos"][1].update(blocker=True))
+            proc, base, token = box.start_server("--setup")
+            api = Client(base, token)
+            _, saved = api.call("/api/config")
+            config = saved["config"]
+            for repo in config["repos"]:
+                repo["blocker"] = False
+            code, answer = api.call("/api/setup/install", {"config": config})
+            self.assertEqual(code, 400)
+            self.assertEqual([(h["repo"], h["number"]) for h in answer["release"]["holds"]], [("web", 80)])
+            code, answer = api.call("/api/setup/install", {"config": config, "releaseDecided": True, "release": ["web#80"]})
+            self.assertEqual(code, 200, answer)
+            job = box.wait_for(lambda: (lambda d: d if d["done"] else None)(api.call("/api/setup/progress")[1]), 120, 1)
+            self.assertEqual(job["lines"][0], "released web #80")
+            self.assertEqual([m["path"] for m in box.mutations() if m["method"] != "AUTH"],
+                             ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+
+    def test_uninstall_offers_to_release(self):
+        with Sandbox() as box:
+            proc, base, token = box.start_server("--setup")
+            api = Client(base, token)
+            code, answer = api.call("/api/setup/uninstall", {"preview": True})
+            self.assertEqual(code, 200, answer)
+            self.assertEqual([(h["repo"], h["number"]) for h in answer["holds"]], [("web", 80)])
+            self.assertEqual(box.mutations(), [])
+            code, answer = api.call("/api/setup/uninstall", {"release": ["web#80"]})
+            self.assertEqual(code, 200, answer)
+            self.assertIn("released web #80", answer["lines"])
+            self.assertEqual([m["path"] for m in box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+            self.assertIn("web PR 80: released from the dashboard (watcher removed)", box.state_file("actions.log"))
 
     def test_install_with_the_guard_off_holds_nothing(self):
         with Sandbox(config=False, seed=False) as box:

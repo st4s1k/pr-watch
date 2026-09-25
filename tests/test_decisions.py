@@ -31,6 +31,7 @@ def review(id_, state, body, login="octo", minutes_ago=10):
 
 
 HOLD = "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again."
+LOOKALIKE = "Checks ran against the old schema only. Please add a migration test."   # a person's finding
 
 
 class ReviewFacts(unittest.TestCase):
@@ -43,6 +44,16 @@ class ReviewFacts(unittest.TestCase):
         self.assertEqual(facts["rebaseAsks"], 1)
         self.assertTrue(facts["rebaseUrl"].endswith("#pullrequestreview-2"))
         self.assertFalse(facts["liveLock"])
+
+    def test_a_finding_that_starts_like_a_hold_is_a_finding(self):
+        facts = server.review_facts(ME, 81, [review(3, "CHANGES_REQUESTED", LOOKALIKE)], "https://x/pull/81")
+        self.assertFalse(facts["rebaseBlock"], "Unblock would dismiss a real finding")
+        self.assertEqual(facts["rebaseAsks"], 0)
+        self.assertTrue(facts["changesRequested"])
+        self.assertEqual(facts["changesBy"], ["octo"])
+        self.assertFalse(prwatch.is_guard_ask(LOOKALIKE))
+        self.assertFalse(prwatch.is_guard_ask("The branch conflicts with main in the footer, please look."))
+        self.assertTrue(prwatch.is_guard_ask(HOLD))
 
     def test_lock_is_parsed_and_never_counts_as_changes_requested(self):
         body = ("### 🟡 reviewing: step 4 of 6, Find\n\n🟩🟩🟩🟨⬜⬜ looking for problems\n\n"
@@ -158,10 +169,57 @@ class GuardPlan(unittest.TestCase):
         self.assertEqual((plan["action"], [a["id"] for a in plan["asks"]]), ("replace", [1]))
         self.assertEqual(prwatch.would_block(plan), "CI on old main")
 
+    def test_the_guard_recognises_exactly_its_own_words(self):
+        for fields in ({}, {"mergeable": "CONFLICTING", "base": MAIN}):
+            body = self.plan(**fields)["body"]
+            self.assertTrue(prwatch.is_guard_ask(body), body)
+            self.assertEqual(self.plan([review(1, "CHANGES_REQUESTED", body)], **fields)["action"], "already")
+        # a finding of mine that starts like a hold is not one: the guard posts its own hold
+        plan = self.plan([review(1, "CHANGES_REQUESTED", LOOKALIKE)])
+        self.assertEqual((plan["action"], plan["asks"]), ("hold", []))
+        self.assertIsNone(prwatch.standing_hold([review(1, "CHANGES_REQUESTED", LOOKALIKE)], "octo"))
+
     def test_release_once_checks_ran_on_the_latest_main(self):
         plan = self.plan([review(1, "CHANGES_REQUESTED", HOLD)], base=MAIN)
         self.assertEqual(plan["action"], "release")
         self.assertIsNone(prwatch.would_block(plan))
+
+
+class Age(unittest.TestCase):
+    """The age on a card is the time of the thing its reason names, not of the newest log line."""
+    EVENTS = [("2026-09-25T09:00:00Z", "new PR by james: Add a thing"),
+              ("2026-09-25T13:05:31Z", "new replies or reviews from james")]
+
+    def since(self, turn, events=EVENTS, marked=None, **pr):
+        return server.since_of(pr, turn, list(events), marked)
+
+    def test_a_hold_after_the_reply_does_not_reset_it(self):
+        # actions.log (the guard's hold at 14:10:49) is not read for a "your turn" card at all
+        self.assertEqual(self.since("me", waitingForReview="new replies or reviews from james", rebaseBlock=True,
+                                    holdAt="2026-09-25T14:10:49Z"), "2026-09-25T13:05:31Z")
+        self.assertIsNone(self.since("me", waitingForReview="pushed a -> b"), "not logged yet: no age")
+
+    def test_author_turn_uses_the_hold_the_request_the_run_or_the_last_look(self):
+        self.assertEqual(self.since("author", rebaseBlock=True, holdAt="2026-09-25T14:10:49Z"), "2026-09-25T14:10:49Z")
+        self.assertEqual(self.since("author", changesRequested=True, changesAt="2026-09-25T11:00:00Z"),
+                         "2026-09-25T11:00:00Z")
+        self.assertEqual(self.since("author", ci={"state": "red", "redAt": "2026-09-25T12:00:00Z"}), "2026-09-25T12:00:00Z")
+        self.assertEqual(self.since("author", marked="2026-09-25T10:00:00Z", ci={"state": "green"}), "2026-09-25T10:00:00Z")
+        self.assertEqual(self.since("author", mergeable="CONFLICTING"), "2026-09-25T13:05:31Z")
+
+    def test_the_status_reads_only_events_log(self):
+        folder = tempfile.mkdtemp()
+        saved = server.WATCH_DIR
+        with open(os.path.join(folder, "events.log"), "w") as out:
+            out.write("2026-09-25T13:05:31Z api PR 209 (291 lines): new replies or reviews from james · review: auto\n")
+        with open(os.path.join(folder, "actions.log"), "w") as out:
+            out.write(f"2026-09-25T14:10:49Z api PR 209: request changes: {HOLD}\n")
+        try:
+            server.WATCH_DIR = folder
+            lines = server.event_lines()
+        finally:
+            server.WATCH_DIR = saved
+        self.assertEqual(lines, {("api", 209): [("2026-09-25T13:05:31Z", "new replies or reviews from james")]})
 
 
 class Health(unittest.TestCase):
@@ -219,6 +277,9 @@ class Words(unittest.TestCase):
         self.assertEqual((held["short"], held["kind"]), ("web #77 held: checks ran on old main", "held"))
         released = prwatch.describe("web PR 77: dismiss 5 (runs on main b0b0b0b)", "action")
         self.assertEqual(released["short"], "web #77 released: checks now on latest main")
+        for why in ("guard turned off", "watcher removed"):
+            said = prwatch.describe(f"web PR 80: released from the dashboard ({why})", "action")
+            self.assertEqual((said["short"], said["kind"]), (f"web #80 released: {why}", "released"))
 
     def test_errors_are_one_line(self):
         self.assertEqual(prwatch.one_line("error connecting to api.github.com\ncheck your internet connection"),

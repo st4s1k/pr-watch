@@ -683,13 +683,24 @@ function confirmGuard(guard, offLabel) {                // a save that turns the
   return ask({title: `Turn on the Stale-main guard for ${guard.repos.join(", ")}?`, sub: esc((state && state.guardHint) || ""),
     body: holdsHtml(guard.holds || []) + errors, buttons, focus: "cancel"});
 }
+function askRelease(held, errors) {                     // the guard goes off where it holds PRs: release them too?
+  const note = (errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(errors.join("; "))}</div>` : "";
+  return ask({title: held.length ? `Also release the ${held.length} PR${held.length === 1 ? "" : "s"} it blocked?` : "Also release the PRs it blocked?",
+    sub: "Off stops new holds. Holds already posted stay unless you release them.",
+    body: (held.length ? `<ul class="plain">${held.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.title)}</span></li>`).join("")}</ul>`
+      : "<p>No PR is held right now.</p>") + note,
+    buttons: [{label: "Cancel", value: "cancel"}, {label: "Keep", value: "keep"}, {label: "Release", value: "release", primary: true}], focus: "cancel"});
+}
+function releaseAnswer(choice, held) {                 // what the server gets back: only the PRs the dialog listed
+  return {releaseDecided: true, release: choice === "release" ? held.map(p => `${p.repo}#${p.number}`) : []};
+}
 function guardScope(repo) { return allPrs().filter(p => repo ? p.repo === repo : (state.repos.find(r => r.name === p.repo) || {}).blocker); }
 async function guardSwitch(box, repo) {
   const on = box.checked, sw = box.closest(".switch");
   const topOn = state.watcher.blocker;
   const actionName = repo ? (on ? "repo-blocker-on" : "repo-blocker-off") : (on ? "blocker-on" : "blocker-off");
   const extra = repo ? {repo} : {};
-  if (repo && !topOn) { act(actionName, sw, extra); return; }       // top switch off: nothing happens on GitHub
+  if (on && repo && !topOn) { act(actionName, sw, extra); return; } // top switch off: nothing is posted
   if (on) {
     const list = guardScope(repo).filter(p => p.wouldHold);
     const choice = await ask({title: `Turn on the Stale-main guard${repo ? " for " + repo : ""}?`, sub: esc(state.guardHint), body: holdsHtml(list),
@@ -698,12 +709,9 @@ async function guardSwitch(box, repo) {
     act(actionName, sw, extra);
     return;
   }
-  const held = guardScope(repo).filter(p => p.rebaseBlock);
+  const held = (repo ? allPrs().filter(p => p.repo === repo) : guardScope(null)).filter(p => p.rebaseBlock);
   if (!held.length) { act(actionName, sw, extra); return; }
-  const choice = await ask({title: `Also release the ${held.length} PR${held.length === 1 ? "" : "s"} it blocked?`,
-    sub: "Off stops new holds. Holds already posted stay unless you release them.",
-    body: `<ul class="plain">${held.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.title)}</span></li>`).join("")}</ul>`,
-    buttons: [{label: "Cancel", value: "cancel"}, {label: "Keep", value: "keep"}, {label: "Release", value: "release", primary: true}], focus: "cancel"});
+  const choice = await askRelease(held);
   if (choice === "cancel") { box.checked = true; return; }
   // only the PRs this dialog listed are released, nothing else
   act(actionName, sw, Object.assign({release: choice === "release" ? held.map(p => `${p.repo}#${p.number}`) : false}, extra));
@@ -890,9 +898,14 @@ async function sendConfig(check) {
   setSaving(true);
   $("cfgNote").textContent = check ? "Checking… (each repo and your login are read from GitHub)" : "Saving… (checking with GitHub first)";
   try {
-    let data, confirmed = null;
-    for (;;) {                                          // a save that turns the guard on lists what it would hold first
-      data = await post("/api/config", {config: cfg, check, guardConfirmed: confirmed});
+    let data, confirmed = null, released = {};
+    for (;;) {                                          // a save that switches the guard lists what it would hold (or release) first
+      data = await post("/api/config", Object.assign({config: cfg, check, guardConfirmed: confirmed}, released));
+      if (data.needsRelease) {
+        const choice = await askRelease(data.release.holds || [], data.release.errors);
+        if (choice === "cancel") { $("cfgNote").textContent = "Not saved."; return; }
+        released = releaseAnswer(choice, data.release.holds || []); continue;
+      }
       if (!data.needsGuard) break;
       const choice = await confirmGuard(data.guard, "Save, guard off");
       if (choice === "on") { confirmed = data.guard.repos; continue; }
@@ -916,12 +929,22 @@ async function undoConfig() {
   const choice = await ask({title: "Put back the previous config?", sub: "The version before the last save.",
     buttons: [{label: "Cancel", value: "cancel"}, {label: "Put it back", value: "go", primary: true}], focus: "cancel"});
   if (choice !== "go") return;
-  let data = await post("/api/config/rollback");
-  if (data.needsGuard) {                                // the old version has the guard on where it is off now
-    if (await confirmGuard(data.guard, null) !== "on") { toast("Not restored"); return; }
-    data = await post("/api/config/rollback", {guardConfirmed: data.guard.repos});
+  let data, answers = {};
+  for (;;) {                                            // the old version may switch the guard on or off somewhere
+    data = await post("/api/config/rollback", answers);
+    if (data.needsGuard) {
+      if (await confirmGuard(data.guard, null) !== "on") { toast("Not restored"); return; }
+      answers = Object.assign({}, answers, {guardConfirmed: data.guard.repos}); continue;
+    }
+    if (data.needsRelease) {
+      const choice = await askRelease(data.release.holds || [], data.release.errors);
+      if (choice === "cancel") { toast("Not restored"); return; }
+      answers = Object.assign({}, answers, releaseAnswer(choice, data.release.holds || [])); continue;
+    }
+    break;
   }
-  toast(data.message || (data.ok ? "Restored" : "Could not restore"), !data.ok);
+  const released = (data.applied || []).filter(line => /release/.test(line));
+  toast([data.message || (data.ok ? "Restored" : "Could not restore")].concat(released).join(" · "), !data.ok);
   if (data.ok) { closeSettings(); load(); }
 }
 $("gearBtn").onclick = openSettings;

@@ -202,3 +202,5 @@ The dialog says why: local changes (`git status`) or local commits the upstream 
 ./uninstall.sh            # removes the background job, the Desktop app and the skill links
 ./uninstall.sh --purge    # also deletes the state folder
 ```
+
+> Working on pr-watch itself? Start with [`WORK.md`](WORK.md): status, queue and rules, so any session can pick up.

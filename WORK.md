@@ -56,6 +56,10 @@ updater) → short report. ~5 items max, well under an hour.
    `common-core` filter). Make the non-waited check a config key (`approval_skip_checks`, a list of check/job names,
    default empty) read by the skill and the dashboard, and rewrite the examples as neutral ones with the same lesson.
    Add these words to the personal/company-string check.
+   Also two header fixes seen live: (1) "Watched by session X" stays after that session stopped — show "nobody is
+   watching (last seen HH:MM)" once the owner's heartbeat is older than 3 min; (2) "OK · 2 min ago · checking…" is
+   confusing while a ~45 s check runs — show "checking now" alone during a check and "OK · N s ago" (from the last
+   finished check) otherwise.
 3. **Resolved threads.** A reviewer thread that someone else resolved since the last mark is a change that
    needs a pass (GraphQL `reviewThreads`: `isResolved`, `resolvedBy`); card reason "<author> resolved your
    comment on <path>". Fake-gh GraphQL fixtures.

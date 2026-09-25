@@ -160,6 +160,12 @@ a.item:hover { background: var(--grey-bg); }
 .done-big { text-align: center; padding: 18px 0 8px; }
 .done-big .icon { width: 44px; height: 44px; border-radius: 14px; margin: 0 auto 8px; }
 .done-big .icon svg { width: 22px; height: 22px; }
+.presets { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--panel); box-shadow: var(--shadow); }
+.presets button { border: 0; background: none; padding: 4px 7px; border-radius: 999px; font-size: 12.5px; font-weight: 650;
+  color: var(--muted); font-variant-numeric: tabular-nums; }
+.presets button:hover { background: var(--grey-bg); color: var(--text); }
+.presets button.on, .presets button.on:hover { background: var(--blue-bg); color: var(--blue); }
+.presets.busy { opacity: .5; pointer-events: none; }
 .pager { display: flex; align-items: center; gap: 4px; padding: 7px 10px; border-top: 1px solid var(--line); }
 .pager[hidden] { display: none; }
 .pager .nums { display: flex; gap: 2px; margin: 0 auto; }
@@ -179,6 +185,9 @@ a.item:hover { background: var(--grey-bg); }
       <svg class="ring" id="ring" viewBox="0 0 22 22" aria-hidden="true"><circle class="bg" cx="11" cy="11" r="8"/>
         <circle class="fg" id="ringFg" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"/></svg>
       <span class="text" id="chipText">…</span><span class="next" id="chipNext"></span>
+    </div>
+    <div class="presets" id="presets" role="group" aria-label="Check every">
+      <button data-interval="60" title="Check every minute">1m</button><button data-interval="300" title="Check every 5 minutes">5m</button><button data-interval="900" title="Check every 15 minutes">15m</button><button data-interval="1800" title="Check every 30 minutes">30m</button><button data-interval="3600" title="Check every hour">1h</button>
     </div>
     <span class="owner" id="owner"></span>
     <span class="spacer"></span>
@@ -384,8 +393,17 @@ function renderHeader() {
       + (held ? `, ${held} PR${held === 1 ? "" : "s"} still blocked by you` : "");
     strip.classList.add("show");
   } else strip.classList.remove("show");
+  renderPresets();
   renderBanner();
   renderVersion();
+}
+
+function renderPresets() {                             // 1m 5m 15m 30m 1h: the one the watcher runs at is lit
+  const every = Number(state.watcher.interval);
+  document.querySelectorAll("#presets [data-interval]").forEach(b => {
+    const on = Number(b.dataset.interval) === every;
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
 }
 
 function renderBanner() {                              // one short line, never one raw error per repo
@@ -623,7 +641,7 @@ document.addEventListener("keydown", e => {
 function remember() {                                   // the focused element, and how to find its twin after a re-render
   const el = document.activeElement;
   if (!el || el === document.body) return null;
-  const attr = ["data-repo", "data-auto-repo", "data-unblock", "data-action", "data-tab", "data-page"].find(a => el.hasAttribute(a));
+  const attr = ["data-repo", "data-auto-repo", "data-unblock", "data-action", "data-tab", "data-page", "data-interval"].find(a => el.hasAttribute(a));
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
 }
 function keepFocus(saved) {                            // after a re-render: the twin of what had the focus
@@ -796,6 +814,8 @@ $("blocker").onchange = e => guardSwitch(e.target, null);
 $("notify").onchange = e => act(e.target.checked ? "notify-on" : "notify-off", $("notifySw"));
 $("autoReview").onchange = e => act(e.target.checked ? "auto-review-on" : "auto-review-off", $("autoSw"));
 document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => act(a.dataset.action));
+document.querySelectorAll("#presets [data-interval]").forEach(b => b.onclick = () =>
+  act("interval", $("presets"), {seconds: Number(b.dataset.interval)}));   // rewrites and reloads the LaunchAgent
 
 setInterval(() => {                                   // keep the ages and the countdown moving between refreshes
   if (!state) return;
@@ -820,7 +840,7 @@ const FIELDS = [
   ["title", "Title", "text", "Name on this page, the notifications and the Desktop app."],
   ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host."],
   ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post a new hold every minute."],
-  ["check_interval", "Check every (s)", "number", "Seconds between checks, at least 30. Changing it reloads the watcher."],
+  ["check_interval", "Check every (s)", "number", "Seconds between checks, at least 30. Changing it reloads the watcher. The 1m to 1h buttons next to the countdown set it too."],
   ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event."],
   ["state_dir", "State folder", "text", "Logs and review state. A new folder starts empty."],
   ["label", "LaunchAgent name", "text", "The background job's name. Changing it reloads the watcher."],

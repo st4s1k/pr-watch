@@ -85,7 +85,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | `github_host` | Default GitHub host — `github.com` or your Enterprise host | `github.com` |
 | `me` | The login `gh` posts as: your own PRs are skipped, your reviews recognised. Checked on save | — |
 | `repos` | `[{repo, name, blocker}]`; `blocker` is the Stale-main guard for that repo (`stale_main_guard` works too); add `host` / `me` for a repo on another host | — |
-| `check_interval` | Seconds between checks (30 or more) | `60` |
+| `check_interval` | Seconds between checks (30 or more); the header's presets set 1 min to 1 h | `60` |
 | `notifications` | macOS notifications | `true` |
 | `state_dir` | Logs, review state, switches | `~/.pr-watch` |
 | `label` | Name of the background job | `local.pr-watch` |
@@ -105,6 +105,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 |---|---|
 | See what needs you | Open the Desktop app. **Your turn** is on top, smallest first; each card says why, and how long ago that happened (amber after 3 h) |
 | Jump to a PR | Click the card title, a pill (CI red, the hold, a change request) or a row in **Recent** (5 a page, newest first; **Previous** / **Next**) |
+| Check more or less often | **1m 5m 15m 30m 1h** next to the countdown; the current one is lit. It saves `check_interval` and reloads the watcher, like ⚙ Settings |
 | Check right now | **Check now** — it says what it found ("held web #77", "nothing new"). Or `bin/pr-watch-ctl.sh run` |
 | Stop everything for a while | **Pause** → *1 hour* or *until I resume*. It stays paused after a restart. `pr-watch-ctl.sh pause [seconds]` / `resume` |
 | Silence notifications | the **Notifications** switch, or `pr-watch-ctl.sh notify-off` |

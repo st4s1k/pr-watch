@@ -19,20 +19,21 @@ if [ ! -f "$CRED" ]; then
   cat >&2 <<EOF
 jira-fetch: no credentials at $CRED
 
-Create an API token at https://id.atlassian.com/manage-profile/security/api-tokens then:
-
-  mkdir -p ~/.config/jira
-  printf 'JIRA_SITE=$SITE_HINT\nJIRA_EMAIL=<work email>\nJIRA_TOKEN=<token>\n' > ~/.config/jira/credentials
-  chmod 600 ~/.config/jira/credentials
+Create an API token at https://id.atlassian.com/manage-profile/security/api-tokens then run, in the
+pr-watch folder:  ./install.sh --jira   (it asks for your work email and the token, and saves them
+with mode 600). The site comes from jira_site in the pr-watch config (now: $SITE_HINT).
 EOF
   exit 3
 fi
 
 # shellcheck disable=SC1090
 set -a; . "$CRED"; set +a
-: "${JIRA_SITE:?JIRA_SITE missing in $CRED}"
-: "${JIRA_EMAIL:?JIRA_EMAIL missing in $CRED}"
-: "${JIRA_TOKEN:?JIRA_TOKEN missing in $CRED}"
+# The site lives in the pr-watch config (jira_site); an old credentials file may still carry JIRA_SITE.
+CONFIG_SITE="$("$HERE/config.sh" jira_site 2>/dev/null || true)"
+JIRA_SITE="${CONFIG_SITE:-${JIRA_SITE:-}}"
+: "${JIRA_SITE:?no Jira site: set jira_site in the pr-watch Settings}"
+: "${JIRA_EMAIL:?JIRA_EMAIL missing in $CRED (./install.sh --jira)}"
+: "${JIRA_TOKEN:?JIRA_TOKEN missing in $CRED (./install.sh --jira)}"
 
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT

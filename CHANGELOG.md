@@ -4,6 +4,11 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · Steampunk theme
+- **Added** Theme **Steampunk**: warm and dark, inspired by gruvbox dark (not a copy). Leather-brown cards in a dark workshop under a faint lamp glow, cream text, copper buttons, verdigris links and a thin brass and copper trim under the header; sage, amber and brick for the states. No bright white anywhere, the setup page included. It passes the same contrast checks as the others. Order in the picker: Auto, Light, Dark, Ocean Breeze, Cosmic Purple, Steampunk.
+- **Changed** The README's theme picture has a fifth slice, Steampunk: Light, Ocean Breeze, Steampunk, Dark, Cosmic Purple.
+- **Fixed** Auto is now the only theme that turns dark when macOS is dark: no other theme can pick up Dark's colours by mistake.
+
 ## 2026-09-26 · Theme preview with every theme
 - **Changed** The README's first picture shows every theme: Light, Ocean Breeze, Dark and Cosmic Purple. `docs/make-theme-preview.sh` takes them from one list, so a new theme is one more line.
 - **Fixed** Changing the theme no longer moves the page: every theme leaves the same room around the header (Ocean Breeze paints its blue band into it).

@@ -24,9 +24,9 @@ shipped is in `CHANGELOG.md`.
 - **Squashing is never an ask.**
 - **The maintainer's payment details show in every install**, read only from `support.json`.
 - **The theme preview has no lines between the slices.**
-- **Themes: Light, Dark, Ocean Breeze, Cosmic Purple, Vintage, and Auto** (the default; follows the OS between Light
-  and Dark). Ocean Breeze is the light blue one, Cosmic Purple the dark one with character, Vintage the cozy mid-tone
-  one (neither dark nor light).
+- **Themes: Light, Dark, Ocean Breeze, Cosmic Purple, Steampunk, and Auto** (the default; follows the OS between
+  Light and Dark). Ocean Breeze is the light blue one, Cosmic Purple the dark one with character, Steampunk the warm
+  dark one (brass, copper and patina, inspired by gruvbox dark, not a copy).
 - **README pictures are in the Dark theme**, except `themes.png`, which shows every theme.
 
 ## How we build

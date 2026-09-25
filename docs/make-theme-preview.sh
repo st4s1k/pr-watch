@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds docs/themes.png, the README's first picture: the same fixture dashboard in every theme (THEMES below, in
-# picker order without Auto), cut into labelled diagonal slices that meet edge to edge (no lines on the seams).
+# Builds docs/themes.png, the README's first picture: the same fixture dashboard in every theme (THEMES below,
+# without Auto), cut into labelled diagonal slices that meet edge to edge (no lines on the seams).
 #   docs/make-theme-preview.sh [out.png [dir]]   default: docs/themes.png; dir also gets the single shots
 # How: a sandbox (tests/sandbox.py: a throwaway HOME, the fake gh and the fake launchctl, so nothing reaches GitHub
 # or launchd) runs one watcher cycle and the dashboard; headless Chrome takes one shot per theme (?theme=<id>);
@@ -15,6 +15,7 @@ W=1240; H=900                                          # one shot, and the whole
 # id|label|label style, left to right. A new theme is one more line; the slices share the width evenly.
 THEMES='light|Light|background: #ffffff; color: #16181d; box-shadow: 0 0 0 1px #e3e6ea, 0 6px 20px rgba(0,0,0,.14);
 ocean|Ocean Breeze|background: linear-gradient(135deg, #0077b8, #1d63ed); color: #ffffff; box-shadow: 0 0 0 1px rgba(255,255,255,.4), 0 6px 22px rgba(0,98,160,.35);
+steampunk|Steampunk|background: linear-gradient(135deg, #3a2e27, #2b2420); color: #ebe4da; box-shadow: 0 0 0 1.5px #d8ae5e, 0 6px 20px rgba(8,5,3,.5);
 dark|Dark|background: #171a21; color: #e7e9ee; box-shadow: 0 0 0 1px #343a46, 0 6px 20px rgba(0,0,0,.4);
 cosmic|Cosmic Purple|background: linear-gradient(135deg, #7c3aed, #b021c9); color: #ffffff; box-shadow: 0 0 0 1px rgba(233,213,255,.35), 0 6px 24px rgba(124,58,237,.45);'
 
@@ -66,9 +67,18 @@ shoot() {                                              # shoot <url> <png> [more
   kill $pid 2> /dev/null; wait $pid 2> /dev/null || true
   grep -q "bytes written to file" "$work/chrome.out" && [ -s "$png" ] || { echo "Chrome made no $png:"; cat "$work/chrome.out"; exit 1; }
 }
+stamp() {                                              # the last check is now: every shot's chip says "OK · just now"
+  "$PY" -c 'import os, sys, time; sys.path.insert(0, "bin"); import prwatch
+config = prwatch.load(); at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+with open(os.path.join(config["state_dir"], ".pr-watchd.last"), "w") as last:
+    last.write(at + "\n")
+health = prwatch.read_health(config); health.update(startedAt=at, finishedAt=at, lastGoodAt=at)
+prwatch.write_json(prwatch.health_path(config), health)'
+}
 ids=()
 while IFS='|' read -r id _; do
   flags=(); [ "$id" = dark ] && flags=(--force-dark-mode)
+  stamp
   shoot "$url&theme=$id" "$work/$id.png" ${flags[@]+"${flags[@]}"}
   ids+=("$id")
 done <<< "$THEMES"

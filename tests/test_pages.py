@@ -26,8 +26,8 @@ STORAGE_OFF = ("Object.defineProperty(window, 'localStorage', {configurable: tru
 # ---------- colours: every theme readable ----------
 
 def themes():
-    """{"light": {"--bg": "#f4f5f7", ...}, "dark (auto)": ..., "dark": ..., "ocean": ..., "cosmic": ...}, from the
-    blocks that follow a "/* theme: <name> */" comment in common.css."""
+    """{"light": {"--bg": "#f4f5f7", ...}, "dark (auto)": ..., "dark": ..., "ocean": ..., "cosmic": ...,
+    "steampunk": ...}, from the blocks that follow a "/* theme: <name> */" comment in common.css."""
     with open(CSS) as source:
         text = source.read()
     found = {}
@@ -93,6 +93,18 @@ def hover_brightness(name):
     return 1.0
 
 
+def page_colours(name):
+    """Every colour of a theme's own page (its ':root[data-theme="<name>"] body' rule): each stop of its linear
+    gradient, and each wide glow (a radial gradient's rgba colour, 100px or more: not a star) at its strongest over
+    each stop."""
+    [(_, page)] = rules(f':root[data-theme="{name}"] body')
+    stops = re.findall(r"#[0-9a-fA-F]{6}", re.search(r"linear-gradient\(([^)]*)\)", page).group(1))
+    glows = [glow for size, glow in re.findall(r"radial-gradient\(([\d.]+)px[^,]*,\s*(rgba\([^)]*\))", page)
+             if float(size) >= 100]
+    assert len(stops) >= 2 and glows, page
+    return stops + [lit(glow, stop) for glow in glows for stop in stops]
+
+
 def band():
     """The colours of Ocean Breeze's header band: the gradient in the border-image of the header's own rule."""
     bodies = [body for names, body in rules(':root[data-theme="ocean"] header')
@@ -127,7 +139,7 @@ TEXT_PAIRS = [("--text", "--bg"), ("--text", "--panel"), ("--text", "--grey-bg")
 class Colours(unittest.TestCase):
     def test_every_theme_has_every_token_and_both_darks_match(self):
         found = themes()
-        self.assertEqual(sorted(found), ["cosmic", "dark", "dark (auto)", "light", "ocean"])
+        self.assertEqual(sorted(found), ["cosmic", "dark", "dark (auto)", "light", "ocean", "steampunk"])
         names = set(found["light"])
         for name, tokens in found.items():
             self.assertEqual(set(tokens), names, name)
@@ -149,33 +161,32 @@ class Colours(unittest.TestCase):
                 with self.subTest(theme=name, pair=f"--focus on {background}"):
                     self.assertGreaterEqual(contrast(tokens["--focus"], tokens[background]), 3)
 
-    def test_cosmic_sky_keeps_the_headings_readable(self):
-        """Section titles sit on the sky itself: each colour of its gradient, also under the violet glow."""
-        with open(CSS) as source:
-            sky = re.search(r':root\[data-theme="cosmic"\] body \{(.*?)\n\}', source.read(), re.S).group(1)
-        stops = re.findall(r"#[0-9a-fA-F]{6}", re.search(r"linear-gradient\(([^)]*)\)", sky).group(1))
-        glow = re.search(r"rgba\((\d+),(\d+),(\d+),(\.\d+)\)", re.search(r"radial-gradient\(1200px[^;]*?\)", sky).group(0))
-        r, g, b, alpha = int(glow[1]), int(glow[2]), int(glow[3]), float(glow[4])
-        base = rgb(stops[0])                              # the glow is brightest over the first stop
-        lit = "#" + "".join(f"{round(alpha * top + (1 - alpha) * under):02x}" for top, under in zip((r, g, b), base))
-        tokens = themes()["cosmic"]
-        for background in stops + [lit]:
-            for text in ("--text", "--muted", "--me"):
-                with self.subTest(pair=f"{text} on {background}"):
+    def page_is_readable(self, name):
+        """A theme that paints its own page: section titles, muted lines, links and "your turn" sit on it, so each
+        passes 4.5 on every colour of it (page_colours)."""
+        tokens = themes()[name]
+        for background in page_colours(name):
+            for text in ("--text", "--muted", "--me", "--blue"):
+                with self.subTest(theme=name, pair=f"{text} on {background}"):
                     self.assertGreaterEqual(contrast(tokens[text], background), 4.5)
 
+    def test_cosmic_sky_keeps_the_headings_readable(self):
+        """The sky's gradient, also under the violet glows."""
+        self.page_is_readable("cosmic")
+
     def test_ocean_page_keeps_the_headings_readable(self):
-        """Ocean Breeze's section titles sit on the page itself: each colour of its gradient, also under the teal
-        glow (taken at its strongest, over each colour)."""
-        [(_, page)] = rules(':root[data-theme="ocean"] body')
-        stops = re.findall(r"#[0-9a-fA-F]{6}", re.search(r"linear-gradient\(([^)]*)\)", page).group(1))
-        glows = re.findall(r"rgba\(\d+,\d+,\d+,\.\d+\)", page)
-        self.assertEqual((len(stops), len(glows)), (2, 1), page)
-        tokens = themes()["ocean"]
-        for background in stops + [lit(glow, stop) for glow in glows for stop in stops]:
-            for text in ("--text", "--muted", "--me", "--blue"):
-                with self.subTest(pair=f"{text} on {background}"):
-                    self.assertGreaterEqual(contrast(tokens[text], background), 4.5)
+        """Light sky blue to sea foam, also under the teal glow."""
+        self.page_is_readable("ocean")
+
+    def test_steampunk_page_keeps_the_headings_readable(self):
+        """The dark workshop, also under the lamp's glow and the verdigris."""
+        self.page_is_readable("steampunk")
+
+    def test_steampunk_buttons_stay_off_white_under_the_mouse(self):
+        """The plain hover brightens a filled button: Steampunk's cream text would turn white. Its own hover must
+        not make the cream any lighter."""
+        cream = themes()["steampunk"]["--on-primary"]
+        self.assertLessEqual(luminance(brightened(cream, hover_brightness("steampunk"))), luminance(cream))
 
     def test_ocean_header_band_keeps_its_text_readable(self):
         """Ocean Breeze's header is a blue band: every text colour its rules set passes 4.5 on each colour of the
@@ -332,7 +343,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(bg), "rgb(15, 17, 21)")
         page.click("#themeBtn")                           # the header menu
         self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu [role=menuitemradio]')].map(b => b.querySelector('b').textContent)"),
-                         ["Auto", "Light", "Dark", "Ocean Breeze", "Cosmic Purple"])
+                         ["Auto", "Light", "Dark", "Ocean Breeze", "Cosmic Purple", "Steampunk"])
         page.click('#themeMenu [data-theme-pick="cosmic"]')
         self.assertEqual(page.js("document.documentElement.dataset.theme"), "cosmic")
         self.assertEqual(page.js(bg), "rgb(14, 10, 36)")
@@ -432,6 +443,59 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.band_is_readable(setup), ({"H1", "toDash"}, {"toDash"}))
         self.assertEqual(page.errors() + setup.errors(), [])
 
+    def whites(self, page):
+        """What is brighter than Steampunk's brightest cream (#f4ece0, the text on its buttons) on the page: the text
+        colour or the fill of every visible element (a switch's own input is see-through: skipped), and the knob of
+        every switch. Returns "<element> <what> <colour>" lines."""
+        return page.js("(limit => { const lum = c => { const p = (c.match(/[\\d.]+/g) || []).map(Number);"
+                       " if (p.length < 3 || p[3] === 0) return 0;"
+                       " const ch = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;"
+                       " return 0.2126 * ch(p[0]) + 0.7152 * ch(p[1]) + 0.0722 * ch(p[2]); }; const out = [];"
+                       " for (const e of document.querySelectorAll('body, body *')) {"
+                       " const s = getComputedStyle(e); if (!e.getClientRects().length || s.visibility === 'hidden'"
+                       " || s.opacity === '0') continue;"
+                       " const knob = e.classList.contains('track') && getComputedStyle(e, '::after').backgroundColor;"
+                       " for (const [what, c] of [['color', s.color], ['fill', s.backgroundColor], ['knob', knob]])"
+                       " if (c && lum(c) > limit) out.push(`${e.id || e.className || e.tagName} ${what} ${c}`); }"
+                       f" return out; }})({luminance('#f4ece0') + 1e-6})")
+
+    def test_steampunk_keeps_its_colours_on_any_mac_with_no_white(self):
+        page = self.page(f"{self.url}&theme=steampunk")
+        for dark in (False, True):                        # neither Light nor Auto's dark takes over
+            page.dark(dark)
+            self.assertEqual(page.js("getComputedStyle(document.body).backgroundColor"), "rgb(31, 26, 23)", dark)
+        self.assertIn("radial-gradient", page.js("getComputedStyle(document.body).backgroundImage"), "the lamp's glow")
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('header')).borderImageSource"), "none", "no band")
+        self.assertIn("linear-gradient", page.js("getComputedStyle(document.querySelector('header'), '::after').backgroundImage"),
+                      "the trim under the header")
+        self.assertEqual(page.js("getComputedStyle(document.getElementById('title')).color"), "rgb(235, 228, 218)")
+        room = "(h => [h.getBoundingClientRect().top, h.offsetHeight, h.nextElementSibling.getBoundingClientRect().top])" \
+               "(document.querySelector('header'))"
+        trimmed = page.js(room)
+        page.js("applyTheme('dark')")
+        self.assertEqual(page.js(room), trimmed, "the trim takes no room: the page does not move")
+        page.js("applyTheme('steampunk')")
+        self.assertEqual(self.whites(page), [], "the dashboard")
+        page.click("#themeBtn")
+        self.assertEqual(self.whites(page), [], "the theme menu")
+        page.key("Escape", 27)
+        page.click("#gearBtn")
+        page.wait("cfgLoaded && document.querySelector('#themeRadios input[value=\"steampunk\"]').checked")
+        self.assertEqual(self.whites(page), [], "Settings")
+        page.click("#cfgClose")
+        page.click("#pauseBtn")                           # "Pause the watcher?" asks first
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(self.whites(page), [], "a dialog")
+        setup = self.page(f"{self.base}/setup?t={self.token}&theme=steampunk",
+                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        setup.dark(False)
+        self.assertEqual(setup.js("document.documentElement.dataset.theme"), "steampunk")
+        for step in range(5):                             # every step of the setup page
+            setup.js(f"step = {step}; render()")
+            with self.subTest(setup_step=step):
+                self.assertEqual(self.whites(setup), [])
+        self.assertEqual(page.errors() + setup.errors(), [])
+
     def test_the_pages_work_with_browser_storage_off(self):
         page = self.page(before=STORAGE_OFF)
         self.assertEqual(page.js("(() => { try { localStorage; return 'reachable'; } catch (e) { return 'throws'; } })()"), "throws")
@@ -450,7 +514,7 @@ class Pages(unittest.TestCase):
     def test_every_theme_shows_dialogs_and_focus_rings(self):
         colour = "(v => { const e = document.createElement('i'); e.style.color = `var(${v})`; document.body.append(e);" \
                  " const c = getComputedStyle(e).color; e.remove(); return c; })"
-        for theme in ("light", "dark", "ocean", "cosmic"):
+        for theme in ("light", "dark", "ocean", "cosmic", "steampunk"):
             with self.subTest(theme=theme):
                 page = self.page(f"{self.url}&theme={theme}")
                 self.assertEqual(page.js("document.documentElement.dataset.theme"), theme)

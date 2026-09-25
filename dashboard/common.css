@@ -1,7 +1,7 @@
 /* Shared by index.html (dashboard) and setup.html (wizard); the server inlines it into both pages. */
-/* Themes: Light, Dark, Ocean Breeze, Cosmic Purple, and Auto (no data-theme, or "auto": Light or Dark as macOS
-   is set). <html data-theme> is set by common.js before the page paints. Every theme defines the same tokens; the
-   tests check that, the contrast of each text/background pair, and that both copies of Dark stay equal.
+/* Themes: Light, Dark, Ocean Breeze, Cosmic Purple, Steampunk, and Auto (no data-theme, or "auto": Light or Dark as
+   macOS is set). <html data-theme> is set by common.js before the page paints. Every theme defines the same tokens;
+   the tests check that, the contrast of each text/background pair, and that both copies of Dark stay equal.
    --on-* is the text on a filled colour (buttons, badges); --hl is the highlight (current preset, page). */
 /* theme: light */
 :root {
@@ -17,7 +17,7 @@
 :root:not([data-theme]), :root[data-theme="auto"] { color-scheme: light dark; }
 @media (prefers-color-scheme: dark) {
   /* theme: dark (auto) */
-  :root:not([data-theme="light"]):not([data-theme="ocean"]):not([data-theme="cosmic"]) {
+  :root:not([data-theme]), :root[data-theme="auto"] {   /* Auto only: no other theme turns dark on a dark Mac */
     --bg: #0f1115; --panel: #171a21; --line: #262a33; --text: #e7e9ee; --muted: #8b93a1;
     --blue: #7aa2ff; --blue-bg: #1b2540; --amber: #f5b454; --amber-bg: #33260f;
     --green: #5fd38a; --green-bg: #12301f; --red: #ff7b72; --red-bg: #3a1716;
@@ -108,6 +108,45 @@
   background-attachment: fixed;
   min-height: 100vh;
 }
+/* theme: steampunk */
+:root[data-theme="steampunk"] {
+  color-scheme: dark;
+  --bg: #1f1a17; --panel: #2b2420; --line: #453a33; --text: #ebe4da; --muted: #ada092;
+  --blue: #7fbfbd; --blue-bg: #1d3333; --amber: #e2aa5c; --amber-bg: #3b2d1b;
+  --green: #9dc493; --green-bg: #223224; --red: #ec8a78; --red-bg: #43231f;
+  --me: #e8956a; --me-bg: #42281c; --focus: #d8ae5e; --hl: #8ccdb8; --hl-bg: #1d3630;
+  --grey: #b6a99c; --grey-bg: #372e29;
+  --shadow: 0 0 0 1px #3d332d, inset 0 1px 0 rgba(235,228,218,.04), 0 8px 24px rgba(8,5,3,.45);
+  --primary-bg: linear-gradient(135deg, #8e4b24, #9a4e27); --primary-ink: #8e4b24; --on-primary: #f4ece0;
+  --on-green: #1a1512; --on-red: #1a1512; --on-me: #1a1512; --scrim: rgba(10,7,5,.62);
+}
+/* Steampunk's page: a dark workshop, a faint lamp glow from the top left and a trace of verdigris low on the right
+   (CSS only, fixed, no texture) */
+:root[data-theme="steampunk"] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 700px at 8% -12%, rgba(226,150,90,.10), transparent 65%),
+    radial-gradient(900px 600px at 105% 110%, rgba(110,175,155,.06), transparent 65%),
+    linear-gradient(180deg, #241e1b 0%, #191513 100%);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+/* Steampunk's header: a thin copper and brass trim along its bottom edge. A line laid over it, not a border: it
+   takes no room, so the page does not move when the theme changes */
+:root[data-theme="steampunk"] header { position: relative; }
+:root[data-theme="steampunk"] header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0;
+  height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(176,98,52,.75) 18%,
+    rgba(216,174,94,.9) 50%, rgba(176,98,52,.75) 82%, transparent); }
+/* Steampunk has no white: the switch knob is cream, filled buttons darken under the mouse (brightening takes their
+   cream text to white), and the native checkboxes (Chrome's blue on dark) are drawn in the theme's colours. Their
+   color is never seen, but Chrome's default for it is white, and the no-white test reads it */
+:root[data-theme="steampunk"] .track::after { background: var(--text); }
+:root[data-theme="steampunk"] button.primary:hover { filter: brightness(.94); }
+:root[data-theme="steampunk"] input[type=checkbox]:not(.switch input) {
+  appearance: none; width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: 4px;
+  background: var(--bg); color: var(--text); cursor: pointer; flex: none; }
+:root[data-theme="steampunk"] input[type=checkbox]:not(.switch input):checked { border-color: var(--primary-ink);
+  background: var(--primary-ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23f4ece0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.9'/%3E%3C/svg%3E") center / 11px no-repeat; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text);
   font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }

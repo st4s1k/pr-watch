@@ -185,6 +185,9 @@ a.item:hover { background: var(--grey-bg); }
 .menu button:hover, .menu button:focus-visible { background: var(--grey-bg); }
 .menu button .tx { flex: 1; min-width: 0; } .menu button b { display: block; font-weight: 600; }
 .menu button svg { width: 14px; height: 14px; color: var(--hl); flex: none; }
+.menuhead { padding: 6px 8px 4px; font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--muted); }
+.menu [role=group] + [role=group] { margin-top: 6px; }
 .sw { width: 26px; height: 26px; border-radius: 8px; flex: none; box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
 .sw-auto { background: linear-gradient(135deg, #f4f5f7 0 50%, #171a21 50% 100%); }
 .sw-light { background: linear-gradient(135deg, #ffffff 0 58%, #2563eb 58% 100%); }
@@ -193,7 +196,9 @@ a.item:hover { background: var(--grey-bg); }
 .sw-cosmic { background: radial-gradient(circle at 28% 30%, #fff 0 1px, transparent 1.6px),
   radial-gradient(circle at 70% 64%, #e9d5ff 0 1px, transparent 1.6px), linear-gradient(135deg, #1a1440 0 45%, #7c3aed 45% 72%, #b021c9 72% 100%); }
 .sw-steampunk { background: linear-gradient(135deg, #2b2420 0 46%, #d8ae5e 46% 53%, #9a4e27 53% 78%, #5e9e98 78% 100%); }
-.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }   /* 3 a row: 5 or 6 themes fit */
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }   /* 3 a row: a group's 3 fit */
+.themegroup { color: var(--muted); font-size: 12px; font-weight: 600; margin: 7px 0 6px; }
+.themes + .themegroup { margin-top: 14px; }
 @media (max-width: 620px) { .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .themeopt { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 7px; border: 1px solid var(--line);
   border-radius: 12px; cursor: pointer; font-weight: 600; font-size: 12.5px; }
@@ -273,7 +278,7 @@ a.item:hover { background: var(--grey-bg); }
     <h2 id="cfgTitle" tabindex="-1">Settings</h2>
     <div class="path" id="cfgPath"></div>
     <div class="field"><span class="name" id="themeLabel">Theme</span>
-      <div class="themes" id="themeRadios" role="radiogroup" aria-labelledby="themeLabel"></div>
+      <div id="themeRadios" role="radiogroup" aria-labelledby="themeLabel"></div>
       <div class="help">Kept in this browser, not in config.json. Auto follows macOS between Light and Dark.</div></div>
     <div id="cfgForm"></div>
     <div class="actions">
@@ -878,17 +883,23 @@ document.querySelectorAll("#presets [data-interval]").forEach(b => b.onclick = (
   act("interval", $("presets"), {seconds: Number(b.dataset.interval)}));   // rewrites and reloads the LaunchAgent
 $("coffeeBtn").onclick = showCoffee;
 
-// ---------- theme: the header menu and the row in Settings (common.js keeps the choice) ----------
+// ---------- theme: the header menu and the rows in Settings (common.js keeps the choice) ----------
 function themeName(id) { return (THEMES.find(t => t.id === id) || THEMES[0]).name; }
-function renderThemePickers() {
+function themeGroups() { return THEME_GROUPS.map(g => [g, THEMES.filter(t => t.group === g.id)]).filter(([, list]) => list.length); }
+function renderThemePickers() {                         // both in groups: a heading, then that group's themes in order
   const current = themeChoice();
   $("themeBtn").innerHTML = THEME_ICON[current];
   $("themeBtn").title = `Theme: ${themeName(current)}`; $("themeBtn").setAttribute("aria-label", `Theme: ${themeName(current)}`);
-  $("themeMenu").innerHTML = THEMES.map(t => `<button role="menuitemradio" tabindex="-1" data-theme-pick="${t.id}" aria-checked="${t.id === current}">`
-    + `<span class="sw sw-${t.id}"></span><span class="tx"><b>${esc(t.name)}</b><span class="hint">${esc(t.hint)}</span></span>${t.id === current ? ICON.check : ""}</button>`).join("");
+  $("themeMenu").innerHTML = themeGroups().map(([g, list]) => `<div role="group" aria-labelledby="themeMenu-${g.id}">`
+    + `<div class="menuhead" id="themeMenu-${g.id}" aria-hidden="true">${esc(g.name)}</div>`   // names the group, not an item
+    + list.map(t => `<button role="menuitemradio" tabindex="-1" data-theme-pick="${t.id}" aria-checked="${t.id === current}">`
+    + `<span class="sw sw-${t.id}"></span><span class="tx"><b>${esc(t.name)}</b><span class="hint">${esc(t.hint)}</span></span>${t.id === current ? ICON.check : ""}</button>`).join("")
+    + `</div>`).join("");
   $("themeMenu").querySelectorAll("[data-theme-pick]").forEach(b => b.onclick = () => { pickTheme(b.dataset.themePick); closeThemeMenu(true); });
-  $("themeRadios").innerHTML = THEMES.map(t => `<label class="themeopt${t.id === current ? " on" : ""}" title="${esc(t.hint)}">`
-    + `<input type="radio" name="theme" value="${t.id}"${t.id === current ? " checked" : ""}><span class="sw sw-${t.id}"></span>${esc(t.name)}</label>`).join("");
+  $("themeRadios").innerHTML = themeGroups().map(([g, list]) => `<div class="themegroup" id="themeRadios-${g.id}">${esc(g.name)}</div>`
+    + `<div class="themes">` + list.map(t => `<label class="themeopt${t.id === current ? " on" : ""}" title="${esc(t.hint)}">`
+    + `<input type="radio" name="theme" value="${t.id}" aria-describedby="themeRadios-${g.id}"${t.id === current ? " checked" : ""}><span class="sw sw-${t.id}"></span>${esc(t.name)}</label>`).join("")
+    + `</div>`).join("");                                // one name for every radio: arrows cross the rows
   $("themeRadios").querySelectorAll("input").forEach(r => r.onchange = () => {
     pickTheme(r.value);
     const again = $("themeRadios").querySelector(`input[value="${r.value}"]`); if (again) again.focus();
@@ -901,7 +912,7 @@ function pickTheme(id) {
 }
 function openThemeMenu() {
   $("themeMenu").hidden = false; $("themeBtn").setAttribute("aria-expanded", "true");
-  ($("themeMenu").querySelector('[aria-checked="true"]') || $("themeMenu").querySelector("button")).focus();
+  ($("themeMenu").querySelector('[aria-checked="true"]') || $("themeMenu").querySelector("[role=menuitemradio]")).focus();
 }
 function closeThemeMenu(focusButton) {
   if ($("themeMenu").hidden) return;
@@ -909,8 +920,8 @@ function closeThemeMenu(focusButton) {
   if (focusButton) $("themeBtn").focus();
 }
 $("themeBtn").onclick = () => $("themeMenu").hidden ? openThemeMenu() : closeThemeMenu(false);
-$("themeMenu").addEventListener("keydown", e => {        // arrows move, Tab leaves, Escape closes (document handler)
-  const items = [...$("themeMenu").querySelectorAll("button")], at = items.indexOf(document.activeElement);
+$("themeMenu").addEventListener("keydown", e => {        // arrows move over the themes, not the headings; Tab leaves, Escape closes (document handler)
+  const items = [...$("themeMenu").querySelectorAll("[role=menuitemradio]")], at = items.indexOf(document.activeElement);
   const go = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1}[e.key];
   if (go !== undefined) { e.preventDefault(); items[(go + items.length) % items.length].focus(); }
   else if (e.key === "Tab") closeThemeMenu(false);

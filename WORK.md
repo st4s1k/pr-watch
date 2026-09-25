@@ -31,7 +31,7 @@ One feature per commit, pushed to `main` as soon as its tests pass.
 By use: faster builds, reviews that are right, reviews that run by themselves, errors, teams. The README pictures
 come at the very end: every UI item above changes them.
 
-1. **Fast tests.** `tests/run.sh` runs 161 tests one at a time: about 6.5 minutes. Run the test files side by side across
+1. **Fast tests.** `tests/run.sh` runs 162 tests one at a time: about 6.5 minutes. Run the test files side by side across
    the CPU cores (keep one temp HOME per test). Keep `tests/run.sh <module>` for one file.
 2. **Two header fixes.** (1) "Watched by session X" stays after that session stopped: show "nobody is watching (last
    seen HH:MM)" once the owner's heartbeat is older than 3 min. (2) "OK · 2 min ago · checking…" is confusing while a

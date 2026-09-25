@@ -4,13 +4,17 @@
 // ---------- theme: set here, before the page paints ----------
 // Browser storage can be off or throw (private windows, blocked site data): every read and write is wrapped, and
 // the page works without it.
-const THEMES = [
-  {id: "auto", name: "Auto", hint: "Light or Dark, as macOS is set"},
-  {id: "light", name: "Light", hint: "Light grey and white"},
-  {id: "dark", name: "Dark", hint: "Dark grey"},
-  {id: "ocean", name: "Ocean Breeze", hint: "Light sea blue"},
-  {id: "cosmic", name: "Cosmic Purple", hint: "Deep space violet"},
-  {id: "steampunk", name: "Steampunk", hint: "Brass, copper, dark wood"},
+const THEMES = [                                        // picker order; a new theme names its group
+  {id: "auto", name: "Auto", hint: "Light or Dark, as macOS is set", group: "default"},
+  {id: "light", name: "Light", hint: "Light grey and white", group: "default"},
+  {id: "dark", name: "Dark", hint: "Dark grey", group: "default"},
+  {id: "ocean", name: "Ocean Breeze", hint: "Light sea blue", group: "colour"},
+  {id: "cosmic", name: "Cosmic Purple", hint: "Deep space violet", group: "colour"},
+  {id: "steampunk", name: "Steampunk", hint: "Brass, copper, dark wood", group: "colour"},
+];
+const THEME_GROUPS = [                                  // the picker's groups, in order, with their headings
+  {id: "default", name: "Default"},
+  {id: "colour", name: "Colour themes"},
 ];
 const THEME_KEY = "prwatch.theme";
 const THEME_ICON = {

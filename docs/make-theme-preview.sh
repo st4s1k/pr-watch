@@ -1,11 +1,13 @@
 #!/bin/bash
 # Builds docs/themes.png, the README's first picture: the same fixture dashboard in every theme (THEMES below,
-# without Auto), cut into labelled diagonal slices that meet edge to edge (no lines on the seams).
+# without Auto), cut into labelled diagonal slices that meet edge to edge: no lines on the seams, only a slight
+# shadow to the right of each, as if each slice lay on the next.
 #   docs/make-theme-preview.sh [out.png [dir]]   default: docs/themes.png; dir also gets the single shots
 # How: a sandbox (tests/sandbox.py: a throwaway HOME, the fake gh and the fake launchctl, so nothing reaches GitHub
 # or launchd) runs one watcher cycle and the dashboard; headless Chrome takes one shot per theme (?theme=<id>);
-# an HTML page lays them over each other (the first whole at the back, each next one cut with a CSS clip-path
-# polygon, so each seam is one cut edge over a picture, never the page background); Chrome shoots that page. No image
+# an HTML page lays them over each other (the last whole at the back, each one to its left cut with a CSS clip-path
+# polygon and laid on top, so each seam is one cut edge over a picture, never the page background, and its drop
+# shadow falls on the slice to its right); Chrome shoots that page. No image
 # libraries. Needs Google Chrome (CHROME=/path/to/chrome for another one). Chrome runs with its own profile folder
 # in the sandbox, a mock keychain and basic password storage, so macOS never asks for the keychain.
 set -euo pipefail
@@ -100,13 +102,18 @@ html, body {{ margin: 0; background: #0e0a24; }}
 .stage {{ position: relative; width: {width}px; height: {height}px; overflow: hidden;
   font: 650 15px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }}
 .stage img {{ position: absolute; inset: 0; width: {width}px; height: {height}px; }}
+.over {{ position: absolute; inset: 0; filter: drop-shadow(5px 0 7px rgba(0,0,0,.24)); }}
 .label {{ position: absolute; bottom: 24px; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px;
   letter-spacing: -.005em; white-space: nowrap; }}
 </style>
 <div class="stage">""")
-for k, (id_, name, style) in enumerate(themes):
-    clip = "" if k == 0 else f' style="clip-path: polygon({top[k]}% 0, 100% 0, 100% 100%, {bottom[k]}% 100%)"'
-    print(f'  <img src="{id_}.png" alt=""{clip}>')
+for k in reversed(range(n)):                           # the last whole at the back, each one to its left on top
+    id_ = themes[k][0]
+    if k == n - 1:
+        print(f'  <img src="{id_}.png" alt="">')
+    else:                                              # cut at its right seam; the shadow falls on the next slice
+        clip = f"clip-path: polygon(0 0, {top[k + 1]}% 0, {bottom[k + 1]}% 100%, 0 100%)"
+        print(f'  <div class="over"><img src="{id_}.png" alt="" style="{clip}"></div>')
 for k, (id_, name, style) in enumerate(themes):
     seams = [t + (b - t) * label_y for t, b in ((top[k], bottom[k]), (top[k + 1], bottom[k + 1]))]
     x = max(8, min(92, sum(seams) / 2))                 # the middle of the slice at the labels' height

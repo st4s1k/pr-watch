@@ -13,12 +13,10 @@ The one place to pick up work on pr-watch in any session. Update it when an item
 
 ## Now
 
-- **UX round 1 — finishing.** Built on branch `ux-round-1`; testers left 7 items open (uninstall releases
-  guard holds, test temp folders, a guard hold hiding a real finding, "reviewing" matched as a substring,
-  card age from an older log line, "repo not found" shown as "GitHub down", a repeating failure logged every
-  cycle). A targeted fix + retest + ship round is running; it rebases on `main` and updates the live copy.
-- `support.json` (the maintainer's donation details) and `presets/default-presets.json` (team preset seed) are
-  put back on `main` right after UX round 1 ships — that round's personal-string check predates their exemption.
+- **UX round 1 — shipped** (`f56e4f5`, 2026-09-25): safety fixes, dashboard UX, setup page, "Stale-main guard"
+  rename, automatic updates, test harness. One rule added during the round waits for the maintainer's yes: the
+  guard never holds a PR on top of the reviewer's own open finding and never releases a hold from under it.
+- **Next:** queue item 1 (one session per review pass).
 
 ## Queue (fastest first, one small round each)
 

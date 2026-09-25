@@ -1,0 +1,14 @@
+{
+  "_note": "Seed data for queue item 5 (team presets). Built-in presets of the maintainer's org. Exempt from the company-string check. The team presets round completes the mapping with evidence and turns this into the final format.",
+  "org": "acme",
+  "host": "git.example.com",
+  "presets": [
+    {"name": "acme", "repos": ["acme-billing", "acme-orders", "acme-trading", "acme-accounts", "acme-auth"],
+     "source": "the team's own services (jira-ticket skill); ticket tracker team field Acme-Shop"},
+    {"name": "Brake", "repos": ["acme-pricing", "acme-projections", "acme-cart"],
+     "source": "CODEOWNERS @brake on pricing and frontend-projections; cart tickets are Team = API-Brake"},
+    {"name": "Neptune", "repos": [],
+     "source": "to be derived from the ticket tracker's Team field and CODEOWNERS during the presets round"}
+  ],
+  "excluded": {"Toms": "UI team, no service repos to review (maintainer's decision)"}
+}

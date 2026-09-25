@@ -18,6 +18,9 @@ shipped is in `CHANGELOG.md`.
 - **Approval does not wait for the deploy/test job**, but does wait for the other checks. Never approve over a
   standing stale-main hold.
   Why: a red deploy/test job blocks the merge anyway; waiting for it only delays the approval.
+- **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
+  The tool never pulls, checks out or resets in those folders.
+  Why: a local platform library checkout was found 3 days behind GitHub; the user may have their own work in those folders.
 - **Squashing is never an ask.**
 - **The maintainer's payment details show in every install**, read only from `support.json`.
 - **The theme preview has no lines between the slices.**

@@ -28,30 +28,15 @@ on from the dashboard. The watcher and the stale-main guard keep running.
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.
+Ordered by use: faster builds first, then reviews that are right, then reviews that run by themselves, then
+errors and teams, looks last. The README pictures come at the very end: every UI item above changes them.
 
-1. **Ocean Breeze theme.** A fourth theme, light and blue (the maintainer's words: "ocean breeze, or docker blue, or
-   nextcloud blue"), next to Cosmic Purple, which is dark. Starting palette, tune it with the contrast checks:
-   - header band: a blue gradient `#0082C9` → `#1D63ED`, white text on it;
-   - page: very light blue `#EEF6FB` fading to sea foam `#E6F4F1`; cards white with a `#D3E6F2` border;
-   - text navy `#0B2540`, muted `#4A6379`; buttons and links blue `#0082C9` / `#0369A1`; highlight teal `#0EA5A4`;
-   - status colours green, amber, red tuned to pass contrast on white and on the light blue.
-   Picker order: Auto, Light, Dark, Ocean Breeze, Cosmic Purple (Auto still follows the OS between Light and Dark).
-   Page tests cover it like the other themes. Readable everywhere: cards, pills, dialogs, setup page, focus rings.
-2. **Vintage theme.** A fifth theme: cozy, warm, "like gruvbox, rusted" (the maintainer's words). Neither dark nor
-   light: a mid tone, like an old paper notebook under a lamp. Palette from the gruvbox family (MIT): page tan
-   `#d5c4a1`, cards parchment `#ebdbb2`, borders `#bdae93`, text dark brown `#3c3836`, muted `#665c54`; accents rust
-   `#af3a03` / `#d65d0e` (buttons, highlights), links `#076678`; status olive green `#79740e`, mustard `#b57614`,
-   brick red `#9d0006`. Soft, low-glare, no bright white anywhere. Tune with the contrast checks. Picker order: Auto,
-   Light, Dark, Ocean Breeze, Cosmic Purple, Vintage. Page tests cover it. Readable everywhere.
-3. **README pictures.** Two commits:
-   - `docs/themes.png`: five diagonal slices (Light, Ocean Breeze, Dark, Cosmic Purple, Vintage), each labelled, no
-     lines between them (already true for the three slices today: Light is the whole back picture, the others are cut
-     over it). Make the picture wider if the slices get too thin to read. Rebuild it.
-   - Every other README picture in the Dark theme: `dashboard-all`, `setup-wizard`, `dashboard-settings`,
-     `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add `docs/make-screenshots.sh`
-     (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they can be redone after any
-     UI change. `themes.png` keeps all the themes.
-4. **Reference repos at their latest main.** The review reads the reference repos (`reference_repos`: an
+1. **Fast tests.** `tests/run.sh` runs 155 tests one at a time: about 6.5 minutes. Run the test files side by side across
+   the CPU cores (keep one temp HOME per test). Keep `tests/run.sh <module>` for one file.
+2. **Two header fixes.** (1) "Watched by session X" stays after that session stopped: show "nobody is watching (last
+   seen HH:MM)" once the owner's heartbeat is older than 3 min. (2) "OK · 2 min ago · checking…" is confusing while a
+   check runs: show "checking now" alone during a check, and "OK · N s ago" (from the last finished check) otherwise.
+3. **Reference repos at their latest main.** The review reads the reference repos (`reference_repos`: an
    architecture repo, a platform library) from whatever the local folder holds; one was 3 days behind GitHub when
    checked. Fix, in the pr-review skill and a small helper (`bin/refs.py sync|show|grep|status`):
    - before a pass: `git fetch` each reference repo, then read only from `origin/<default branch>`
@@ -63,31 +48,24 @@ One feature per commit, pushed to `main` as soon as its tests pass.
    questions from the reference repos (decision records, service docs, event schemas, OpenAPI) using the same helper,
    so any session can use it, not only reviews. Linked by the installer like the other skills.
    Dashboard (Settings, reference repos): per repo "fetched N min ago · main at abc1234" and a Fetch now button.
-5. **Fast tests.** `tests/run.sh` runs 155 tests one at a time: about 6.5 minutes. Run the test files side by side across
-   the CPU cores (keep one temp HOME per test). Keep `tests/run.sh <module>` for one file.
-6. **Releases: the updater follows tags.** The update check looks for the newest release tag (`vX.Y.Z`) on the upstream,
+4. **Resolved threads.** A thread of yours that someone else resolved since the last mark is a change that needs a
+   pass (GraphQL `reviewThreads`: `isResolved`, `resolvedBy`). Card reason "<author> resolved your comment on
+   <path>". Fake-gh GraphQL fixtures.
+5. **Releases: the updater follows tags.** The update check looks for the newest release tag (`vX.Y.Z`) on the upstream,
    not the branch head. "Update available" only for a newer tag; Update fast-forwards to that tag (refused as today on
    local changes or divergence). The dialog shows that release's CHANGELOG section (sections become
    `## vX.Y.Z · YYYY-MM-DD`). The badge shows the version, not a commit. `bin/release.sh vX.Y.Z` checks tests pass, the
    changelog has the section and the tree is clean, then tags and runs `gh release create` with the section as notes.
-   First release `v1.0.0` = `main` with item 2 in.
-7. **Company-neutral skills.** The review skill names one company's CI job and uses three examples from its code (a
+   First release `v1.0.0` = `main` once this item is in.
+6. **Company-neutral skills.** The review skill names one company's CI job and uses three examples from its code (a
    Spring Boot bump, a "ledger" client, a `common-core` filter). Make the not-waited check a config key
    (`approval_skip_checks`, list of check/job names, default empty) read by the skill and the dashboard; rewrite the
    examples as neutral ones with the same lesson; add these words to the company-string check in `tests/run.sh`.
-8. **Two header fixes.** (1) "Watched by session X" stays after that session stopped: show "nobody is watching (last
-   seen HH:MM)" once the owner's heartbeat is older than 3 min. (2) "OK · 2 min ago · checking…" is confusing while a
-   check runs: show "checking now" alone during a check, and "OK · N s ago" (from the last finished check) otherwise.
-9. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
-   edge. Wrap them; no sideways scroll.
-10. **Resolved threads.** A thread of yours that someone else resolved since the last mark is a change that needs a
-   pass (GraphQL `reviewThreads`: `isResolved`, `resolvedBy`). Card reason "<author> resolved your comment on
-   <path>". Fake-gh GraphQL fixtures.
-11. **Automatic-review working hours.** `auto_review.hours = {from: "08:00", to: "19:00"}` (local time, default
+7. **Automatic-review working hours.** `auto_review.hours = {from: "08:00", to: "19:00"}` (local time, default
    08:00–19:00, windows across midnight work). Outside: "notify only (outside 08:00–19:00)". The stale-main guard runs
    24/7. Next to the switch on the dashboard: two time pickers and "active now" / "paused until 08:00". Settings +
    setup page; `session-start.sh` prints it. Fake-clock tests.
-12. **Background review sessions.** While automatic review is on, the watcher starts Claude by itself for each PR that
+8. **Background review sessions.** While automatic review is on, the watcher starts Claude by itself for each PR that
    needs a review, one at a time, in that repo's folder, with the pr-review skill and the claim/release steps. It is an
    interactive `claude "<review prompt>"` inside tmux (session `pr-watch-<repo>-<pr>`), so it survives a dashboard
    restart and `tmux attach` also works. It stays open 30 min after the pass for questions, then closes. Respects the
@@ -95,26 +73,50 @@ One feature per commit, pushed to `main` as soon as its tests pass.
    pass, tmux as a dependency (setup check + Fix button). "Reviewing now" card shows it with Stop and Close. Tested
    with a fake `claude` in the sandbox. Replaces the hand-opened session with the Monitor and the per-repo session
    hook.
-13. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
-    page: xterm.js (vendored, MIT) talks to a PTY on the local server running `tmux attach`. Type into it and answer
-    permission prompts there. Safety: localhost only, token required, Origin checked on every terminal request.
-14. **Team presets, part 1.** A preset = title + repos (guard / automatic-review flags) + optional hours and interval.
-    Built-ins in `presets/default-presets.json` (exempt from the company-string check), one per team of the
-    maintainer's org, each repo with its ownership evidence (CODEOWNERS, the ticket tracker's team field). Setup step
-    "Choose your team"; Apply shows a diff first.
-15. **Team presets, part 2.** Manager in Settings: edit, duplicate, delete (built-ins too, hidden locally), create
-    (blank or from the current config), restore built-ins.
-16. **Errors, part 1.** One error model (`report(source, severity, message, detail, fix_hint, link)`), `errors.log`
+9. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
+   page: xterm.js (vendored, MIT) talks to a PTY on the local server running `tmux attach`. Type into it and answer
+   permission prompts there. Safety: localhost only, token required, Origin checked on every terminal request.
+10. **Errors, part 1.** One error model (`report(source, severity, message, detail, fix_hint, link)`), `errors.log`
     (JSON lines, rotated, deduplicated with count + first/last seen); dashboard Errors panel (severity, count, times,
     fix hint, link, filters, acknowledge, copy details).
-17. **Errors, part 2.** Error notifications, OS + UI: first time, "still failing" after N min, "recovered"; critical
+11. **Errors, part 2.** Error notifications, OS + UI: first time, "still failing" after N min, "recovered"; critical
     always notifies. Health self-check (watcher alive, last good cycle per repo, gh login per host, disk writable,
     config valid, update state). Activity panel: everything done under the user's name (posted, dismissed, updated,
     config changed, unblocked), linked.
-18. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+12. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
     per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
     and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
     broken state, read-only folders, launchctl and notification failures).
+13. **Team presets, part 1.** A preset = title + repos (guard / automatic-review flags) + optional hours and interval.
+    Built-ins in `presets/default-presets.json` (exempt from the company-string check), one per team of the
+    maintainer's org, each repo with its ownership evidence (CODEOWNERS, the ticket tracker's team field). Setup step
+    "Choose your team"; Apply shows a diff first.
+14. **Team presets, part 2.** Manager in Settings: edit, duplicate, delete (built-ins too, hidden locally), create
+    (blank or from the current config), restore built-ins.
+15. **Ocean Breeze theme.** A fourth theme, light and blue (the maintainer's words: "ocean breeze, or docker blue, or
+    nextcloud blue"), next to Cosmic Purple, which is dark. Starting palette, tune it with the contrast checks:
+    - header band: a blue gradient `#0082C9` → `#1D63ED`, white text on it;
+    - page: very light blue `#EEF6FB` fading to sea foam `#E6F4F1`; cards white with a `#D3E6F2` border;
+    - text navy `#0B2540`, muted `#4A6379`; buttons and links blue `#0082C9` / `#0369A1`; highlight teal `#0EA5A4`;
+    - status colours green, amber, red tuned to pass contrast on white and on the light blue.
+    Picker order: Auto, Light, Dark, Ocean Breeze, Cosmic Purple (Auto still follows the OS between Light and Dark).
+    Page tests cover it like the other themes. Readable everywhere: cards, pills, dialogs, setup page, focus rings.
+16. **Vintage theme.** A fifth theme: cozy, warm, "like gruvbox, rusted" (the maintainer's words). Neither dark nor
+    light: a mid tone, like an old paper notebook under a lamp. Palette from the gruvbox family (MIT): page tan
+    `#d5c4a1`, cards parchment `#ebdbb2`, borders `#bdae93`, text dark brown `#3c3836`, muted `#665c54`; accents rust
+    `#af3a03` / `#d65d0e` (buttons, highlights), links `#076678`; status olive green `#79740e`, mustard `#b57614`,
+    brick red `#9d0006`. Soft, low-glare, no bright white anywhere. Tune with the contrast checks. Picker order: Auto,
+    Light, Dark, Ocean Breeze, Cosmic Purple, Vintage. Page tests cover it. Readable everywhere.
+17. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
+    edge. Wrap them; no sideways scroll.
+18. **README pictures.** Two commits:
+    - `docs/themes.png`: five diagonal slices (Light, Ocean Breeze, Dark, Cosmic Purple, Vintage), each labelled, no
+      lines between them (already true for the three slices today: Light is the whole back picture, the others are cut
+      over it). Make the picture wider if the slices get too thin to read. Rebuild it.
+    - Every other README picture in the Dark theme: `dashboard-all`, `setup-wizard`, `dashboard-settings`,
+      `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add `docs/make-screenshots.sh`
+      (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they can be redone after any
+      UI change. `themes.png` keeps all the themes.
 
 ## Later (parked, not in the queue)
 

@@ -51,6 +51,11 @@ updater) → short report. ~5 items max, well under an hour.
      Light | Dark | Cosmic Purple — each slice labelled, clean diagonal seams (the classic theme-preview style). Built by a
      committed script (`docs/make-theme-preview.sh`: three headless-Chrome shots of the fixture dashboard, composed with
      an HTML page using CSS `clip-path` polygons and shot again — no image libraries), so it can be regenerated.
+2b. **Company-neutral skills.** The review skill still names one company's CI job ("do not wait for `CI / Deploy`, the
+   `test` job") and uses three examples from that company's code (a Spring Boot bump, a "ledger" client, a
+   `common-core` filter). Make the non-waited check a config key (`approval_skip_checks`, a list of check/job names,
+   default empty) read by the skill and the dashboard, and rewrite the examples as neutral ones with the same lesson.
+   Add these words to the personal/company-string check.
 3. **Resolved threads.** A reviewer thread that someone else resolved since the last mark is a change that
    needs a pass (GraphQL `reviewThreads`: `isResolved`, `resolvedBy`); card reason "<author> resolved your
    comment on <path>". Fake-gh GraphQL fixtures.

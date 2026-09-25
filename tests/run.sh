@@ -1,0 +1,71 @@
+#!/bin/bash
+# Runs every automated check, headless, in throwaway HOME folders (tests/sandbox.py):
+#   decisions   what each card says, the health chip, Unblock's filter, config and log wording (no processes)
+#   server      the dashboard API against a temp config: turns, links, Unblock, login check, pause, release,
+#               Check now, port and token reuse, a repo that goes down, the setup wizard's install and gh login
+#   install     install.sh --help / --check / --dry-run / a real install / uninstall.sh, the three questions
+#   watcher     one cycle: holds, a wrong login, notifications, pause, GitHub down
+#   update      automatic updates against a local bare remote
+# Nothing reaches GitHub or launchd: tests/fake-gh holds a fake gh (answers from tests/fixtures, records every
+# change in the sandbox's ~/.fake-gh/mutations.log instead of sending it) and fake launchctl, osascript,
+# osacompile, terminal-notifier, open and brew.
+#   tests/run.sh                 everything
+#   tests/run.sh test_server     one module (or any unittest name, e.g. test_server.Changes)
+set -u
+cd "$(dirname "$0")/.." || exit 1
+PY=/usr/bin/python3
+FAIL=0
+
+echo "== safety"
+tmp_home=$(mktemp -d)
+found=$(env -i HOME="$tmp_home" PATH="$PWD/tests/fake-gh:/usr/bin:/bin:/usr/sbin:/sbin" sh -c 'command -v gh; command -v launchctl' | tr '\n' ' ')
+rm -rf "$tmp_home"
+if [ "$found" = "$PWD/tests/fake-gh/gh $PWD/tests/fake-gh/launchctl " ]; then
+  echo "ok   the sandbox PATH finds the fake gh and the fake launchctl first"
+else
+  echo "FAIL the sandbox PATH does not find the fakes first: $found"; exit 1
+fi
+
+echo "== syntax"
+for file in bin/*.py dashboard/server.py tests/*.py tests/fake-gh/gh tests/fake-gh/launchctl; do
+  "$PY" -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$file" || { echo "FAIL $file"; FAIL=1; }
+done
+for file in install.sh uninstall.sh "Install PR Watch.command" bin/*.sh tests/run.sh skills/*/*.sh; do
+  bash -n "$file" || { echo "FAIL $file"; FAIL=1; }
+done
+if command -v node > /dev/null; then
+  for page in dashboard/index.html dashboard/setup.html; do
+    work=$(mktemp -d)
+    "$PY" -c 'import re, sys; print("\n".join(re.findall(r"<script>(.*?)</script>", open(sys.argv[1]).read(), re.S)))' \
+      "$page" > "$work/page.js"
+    if node --check "$work/page.js" 2> "$work/errors"; then echo "ok   $page script"
+    else echo "FAIL $page script"; cat "$work/errors"; FAIL=1; fi
+    rm -rf "$work"
+  done
+else
+  echo "skip page scripts (node not installed)"
+fi
+[ $FAIL = 0 ] && echo "ok   every file parses"
+
+echo "== no personal or company strings in tracked files"
+if git grep -n -i -E "skim|acme|alex|acme|acme|acme|acme|501" -- . ':!*.png' ':!tests/run.sh'; then
+  echo "FAIL personal or company strings above"; FAIL=1
+else
+  echo "ok   none"
+fi
+
+echo "== tests"
+report=$(mktemp -t pr-watch-tests)
+if [ $# -gt 0 ]; then
+  targets=(); for name in "$@"; do targets+=("tests.$name"); done
+  "$PY" -W ignore::ResourceWarning -m unittest -v "${targets[@]}" 2>&1 | tee "$report"
+else
+  "$PY" -W ignore::ResourceWarning -m unittest discover -s tests -t . -p 'test_*.py' -v 2>&1 | tee "$report"
+fi
+status=${PIPESTATUS[0]}
+summary=$(grep -E "^(Ran|OK|FAILED)" "$report" | tr '\n' ' ')
+rm -f "$report"
+[ "$status" = 0 ] || FAIL=1
+echo
+if [ $FAIL = 0 ]; then echo "ALL CHECKS PASSED ($summary)"; else echo "SOME CHECKS FAILED ($summary)"; fi
+exit $FAIL

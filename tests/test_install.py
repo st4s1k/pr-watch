@@ -1,0 +1,148 @@
+"""install.sh and uninstall.sh in a sandbox HOME, with the fake gh and the fake launchctl."""
+import json
+import os
+import shutil
+import sys
+import unittest
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, TESTS)
+from sandbox import Sandbox  # noqa: E402
+
+
+def plist(box):
+    return os.path.join(box.home, "Library", "LaunchAgents", f"test.pr-watch.{box.id}.plist")
+
+
+class Installer(unittest.TestCase):
+    def test_help_lists_every_option(self):
+        with Sandbox() as box:
+            out = box.run(["./install.sh", "--help"]).stdout
+            for option in ("--check", "--dry-run", "--claude-hook", "--skills", "--jira", "--rules", "--setup"):
+                self.assertIn(option, out)
+
+    def test_check_with_the_example_config(self):
+        with Sandbox() as box:
+            shutil.copy(os.path.join(REPO, "config.example.json"), box.config)
+            result = box.run(["./install.sh", "--check"])
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("config still has example values: me, repos.0, repos.1, repos.2", result.stdout)
+            self.assertNotIn("github.example-corp.com", result.stdout, "a made-up host is never offered as a fix")
+            self.assertNotIn("read access", result.stdout)
+
+    def test_check_all_good_but_not_loaded(self):
+        with Sandbox() as box:
+            result = box.run(["./install.sh", "--check"])
+            out = result.stdout
+            self.assertIn("OK        gh logged in to github.com, scopes repo + read:org", out)
+            self.assertIn("OK        gh posts as octo-reviewer on github.com (matches \"me\")", out)
+            self.assertIn("OK        write access to github.com/acme/api", out)
+            self.assertIn("MISSING   watcher not loaded", out)
+            self.assertEqual(result.returncode, 1)
+
+    def test_check_skips_repos_when_gh_is_not_logged_in(self):
+        with Sandbox() as box:
+            box.hosts(lambda h: h["github.com"].update(state="logged-out"))
+            out = box.run(["./install.sh", "--check"]).stdout
+            self.assertIn("MISSING   gh login for github.com", out)
+            self.assertIn("fix: gh auth login --hostname github.com", out)
+            self.assertIn("SKIPPED   github.com/acme/api: not checked, gh is not logged in to github.com", out)
+            self.assertNotIn("read access", out)
+
+    def test_check_wrong_login(self):
+        with Sandbox() as box:
+            box.edit_config(lambda c: c.update(me="someone-else"))
+            out = box.run(["./install.sh", "--check"]).stdout
+            self.assertIn("MISSING   gh is logged in as octo-reviewer on github.com, not someone-else", out)
+
+    def test_dry_run_changes_nothing(self):
+        with Sandbox() as box:
+            hook_dir = os.path.join(box.home, "code", "api")
+            os.makedirs(hook_dir)
+            result = box.run(["./install.sh", "--dry-run", "--claude-hook", hook_dir])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("Dry run: nothing was changed.", result.stdout)
+            self.assertIn(f"hook: would write {hook_dir}/.claude/settings.local.json", result.stdout)
+            self.assertFalse(os.path.exists(plist(box)))
+            self.assertFalse(os.path.exists(os.path.join(hook_dir, ".claude")))
+            self.assertEqual([args for args in box.launchctl() if args[0] != "print"], [])
+            self.assertEqual(box.mutations(), [])
+
+    def test_real_install_shows_it_working(self):
+        with Sandbox() as box:
+            hook_dir = os.path.join(box.home, "code", "api")
+            os.makedirs(os.path.join(hook_dir, ".claude"))
+            with open(os.path.join(hook_dir, ".claude", "settings.local.json"), "w") as out:
+                json.dump({"permissions": {"allow": []}}, out)
+            result = box.run(["./install.sh", "--claude-hook", hook_dir, "--skills"], timeout=180)
+            out = result.stdout
+            self.assertEqual(result.returncode, 0, out + result.stderr)
+            self.assertIn("first check OK: 2 repos, 8 open PRs", out)
+            self.assertIn("test notification sent (terminal-notifier)", out)
+            self.assertIn(f"hook: added to {hook_dir}/.claude/settings.local.json (backup:", out)
+            self.assertIn(f'"Edit({hook_dir}/.claude/settings.local.json)"', out)
+            self.assertTrue(os.path.exists(plist(box)))
+            self.assertIn(["bootstrap", f"gui/{os.getuid()}", plist(box)], box.launchctl())
+            self.assertTrue(os.path.islink(os.path.join(box.home, ".claude", "skills", "pr-review")))
+            self.assertTrue(os.path.isdir(os.path.join(box.home, "Desktop", "Test PR watch.app")))
+            self.assertEqual(os.listdir(box.tmp), [], "install.sh leaves no temp files")
+            self.assertEqual(box.unhandled(), [])
+
+    def test_wrong_login_stops_before_loading(self):
+        with Sandbox() as box:
+            box.edit_config(lambda c: c.update(me="someone-else"))
+            result = box.run(["./install.sh", "--no-app"])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("gh is logged in as octo-reviewer on github.com, not someone-else", result.stderr)
+            self.assertFalse(os.path.exists(plist(box)))
+
+    def test_unreadable_repo_stops_before_loading(self):
+        with Sandbox() as box:
+            box.edit_config(lambda c: c["repos"].append({"repo": "acme/nope"}))
+            result = box.run(["./install.sh", "--no-app"])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("NOT readable: github.com/acme/nope", result.stderr)
+            self.assertFalse(os.path.exists(plist(box)))
+
+    def test_install_keeps_a_pause(self):
+        with Sandbox() as box:
+            box.run([os.path.join(REPO, "bin", "prwatch.py"), "pause-write", "0"])
+            result = box.run(["./install.sh", "--no-app"])
+            self.assertIn("watcher paused: not started", result.stdout)
+            self.assertNotIn("bootstrap", [args[0] for args in box.launchctl()])
+
+    def test_uninstall(self):
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            dry = box.run(["./uninstall.sh", "--dry-run"]).stdout
+            self.assertIn("Dry run: nothing was removed.", dry)
+            self.assertNotIn("Removed the LaunchAgent", dry)
+            self.assertTrue(os.path.exists(plist(box)))
+            real = box.run(["./uninstall.sh"]).stdout
+            self.assertIn("Removed the LaunchAgent", real)
+            self.assertFalse(os.path.exists(plist(box)))
+
+    def test_first_run_in_a_terminal_asks_three_questions(self):
+        with Sandbox(config=False) as box:
+            result = box.run(["/usr/bin/python3", "bin/setup.py", "init"], stdin="\n\nacme/api, acme/web\n")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            with open(box.config) as saved:
+                config = json.load(saved)
+            self.assertEqual((config["github_host"], config["me"]), ("github.com", "octo-reviewer"))
+            self.assertEqual([r["repo"] for r in config["repos"]], ["acme/api", "acme/web"])
+
+    def test_jira_site_comes_from_the_config(self):
+        with Sandbox() as box:
+            box.edit_config(lambda c: c.update(jira_site="https://acme.atlassian.net"))
+            os.makedirs(os.path.join(box.home, ".config", "jira"))
+            path = os.path.join(box.home, ".config", "jira", "credentials")
+            with open(path, "w") as out:
+                out.write("JIRA_EMAIL=me@example.com\nJIRA_TOKEN=x\n")
+            os.chmod(path, 0o600)
+            out = box.run(["./install.sh", "--check"]).stdout
+            self.assertIn("OK        Jira: https://acme.atlassian.net with a token", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

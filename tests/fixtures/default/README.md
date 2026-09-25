@@ -1,0 +1,17 @@
+# Fixture "default"
+
+What the fake gh answers (see `tests/fake-gh/gh`). `{{now-5m}}` style placeholders (in `config.template.json` and `state-seed/` too) are filled in when the
+sandbox copies the fixtures (`{{now}}`, `{{now-<N>m}}`, `{{now-<N>h}}`, `{{hhmm-<N>m}}` = HH:MM UTC).
+
+| Repo | PR | Meant to show |
+|---|---|---|
+| acme/api (`api`) | #209 | your turn: james replied after your last pass |
+| | #214 | reviewing now: a live "reviewing" lock, step 4 of 6 |
+| | #203 | quiet: approved by you, nothing new |
+| | #212 | quiet: draft |
+| | #215 | your turn: new PR, the smallest (listed first) |
+| acme/web (`web`) | #77 | author's turn; CI ran on old main, no hold yet: the guard would hold it |
+| | #80 | author's turn: held by the guard, and a real change request of yours under it |
+| | #81 | author's turn: merge conflicts |
+
+The reviewer is `octo-reviewer` on github.com.

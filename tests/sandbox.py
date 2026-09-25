@@ -1,0 +1,216 @@
+#!/usr/bin/python3
+"""A throwaway HOME with fake gh, launchctl, osascript, osacompile, terminal-notifier, open and brew.
+
+Nothing inside it can reach GitHub or launchd: tests/fake-gh is first on PATH and PR_WATCH_LAUNCHCTL points at
+the fake launchctl; HOME is a new temporary folder (the real gh finds no login there either).
+
+As a command, to try the dashboard or the wizard by hand:
+    tests/sandbox.py [--scenario default] [--no-config] [--keep] -- <command ...>
+    tests/sandbox.py --keep -- /usr/bin/python3 dashboard/server.py            # dashboard, fixture PRs
+    tests/sandbox.py --keep --no-config -- /usr/bin/python3 dashboard/server.py --setup   # the wizard
+The server prints its URL; open it in a browser. --keep leaves the folder (its path is printed first).
+
+In tests:  with Sandbox() as box: box.run(["./install.sh", "--check"]); box.mutations()
+"""
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timedelta, timezone
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+FAKE_BIN = os.path.join(TESTS, "fake-gh")
+FIXTURES = os.path.join(TESTS, "fixtures")
+PLACEHOLDER = re.compile(r"\{\{(now|hhmm)(?:-(\d+)([smh]))?\}\}")
+
+
+def fill(text, values):
+    def when(found):
+        moment = datetime.now(timezone.utc)
+        if found.group(2):
+            unit = {"s": "seconds", "m": "minutes", "h": "hours"}[found.group(3)]
+            moment -= timedelta(**{unit: int(found.group(2))})
+        return moment.strftime("%H:%M") if found.group(1) == "hhmm" else moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+    text = PLACEHOLDER.sub(when, text)
+    for key, value in values.items():
+        text = text.replace("{{" + key + "}}", value)
+    return text
+
+
+class Sandbox:
+    def __init__(self, scenario="default", config=True, seed=True):
+        self.home = os.path.realpath(tempfile.mkdtemp(prefix="pr-watch-sandbox-"))
+        self.id = re.sub(r"[^A-Za-z0-9]", "", os.path.basename(self.home))[-8:].lower()
+        self.fake = os.path.join(self.home, ".fake-gh")
+        self.state = os.path.join(self.home, "state")
+        self.config = os.path.join(self.home, "config.json")
+        self.tmp = os.path.join(self.home, "tmp")
+        self.values = {"sandbox": self.home, "id": self.id}
+        self.processes = []
+        source = os.path.join(FIXTURES, scenario)
+        os.makedirs(os.path.join(self.fake, "fixtures"))
+        os.makedirs(self.tmp)
+        for name in ("hosts.json", "repos"):
+            self.copy(os.path.join(source, name), os.path.join(self.fake, "fixtures", name))
+        if seed and os.path.isdir(os.path.join(source, "state-seed")):
+            self.copy(os.path.join(source, "state-seed"), self.state)
+            for name in ("events", "actions"):
+                seeded = os.path.join(self.state, name + ".txt")
+                if os.path.exists(seeded):
+                    os.replace(seeded, os.path.join(self.state, name + ".log"))
+        if config:
+            self.copy(os.path.join(source, "config.template.json"), self.config)
+        self.env = {
+            "HOME": self.home, "USER": os.environ.get("USER", "tester"), "LANG": "en_US.UTF-8", "TMPDIR": self.tmp,
+            "PATH": f"{FAKE_BIN}:/usr/bin:/bin:/usr/sbin:/sbin",
+            "PR_WATCH_CONFIG": self.config, "PR_WATCH_LAUNCHCTL": os.path.join(FAKE_BIN, "launchctl"),
+            "PR_WATCH_NO_SYSTEM_NOTIFIER": "1", "PR_WATCH_LOCAL_REMOTES_ONLY": "1",
+            "PR_WATCH_REVIEW_PATTERN": "no-review-runs-in-the-sandbox-" + self.id,
+            "PR_WATCH_FIRST_CHECK_TIMEOUT": "30", "FAKE_GH_LOGIN_DELAY": "0.5",
+        }
+
+    def copy(self, source, target):
+        if os.path.isdir(source):
+            for folder, _, files in os.walk(source):
+                for name in files:
+                    path = os.path.join(folder, name)
+                    self.copy(path, os.path.join(target, os.path.relpath(path, source)))
+            return
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(source) as src, open(target, "w") as out:
+            out.write(fill(src.read(), self.values))
+
+    # ---------- running things ----------
+    def run(self, command, timeout=120, env=None, cwd=REPO, stdin=None):
+        return subprocess.run(command, cwd=cwd, env=dict(self.env, **(env or {})), capture_output=True, text=True,
+                              timeout=timeout, input=stdin)
+
+    def start_server(self, *args, env=None):
+        """Starts dashboard/server.py; returns (process, base URL, token)."""
+        proc = subprocess.Popen(["/usr/bin/python3", os.path.join(REPO, "dashboard", "server.py"), *args], cwd=REPO,
+                                env=dict(self.env, **(env or {})), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, start_new_session=True)
+        self.processes.append(proc)
+        line = proc.stdout.readline().strip()
+        found = re.match(r"(http://127\.0\.0\.1:\d+)/(?:setup)?\?t=(\S+)", line)
+        if not found:
+            raise RuntimeError(f"server did not print its URL: {line!r}")
+        return proc, found.group(1), found.group(2)
+
+    def stop(self, proc):
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+            proc.wait(timeout=10)
+        except (ProcessLookupError, subprocess.TimeoutExpired):
+            pass
+        if proc.stdout:
+            proc.stdout.close()
+
+    def wait_for(self, check, timeout=30, step=0.25):
+        end = time.time() + timeout
+        while time.time() < end:
+            value = check()
+            if value:
+                return value
+            time.sleep(step)
+        return None
+
+    # ---------- what happened ----------
+    def lines(self, name):
+        try:
+            with open(os.path.join(self.fake, name)) as log:
+                return [json.loads(line) for line in log if line.strip()]
+        except FileNotFoundError:
+            return []
+
+    def mutations(self):
+        return self.lines("mutations.log")
+
+    def calls(self):
+        return self.lines("calls.log")
+
+    def unhandled(self):
+        return [call for call in self.calls() if call.get("unhandled")]
+
+    def launchctl(self):
+        return [entry["args"] for entry in self.lines("launchctl.log")]
+
+    def notifications(self):
+        return self.lines("terminal-notifier.log")
+
+    def read(self, *parts):
+        with open(os.path.join(self.home, *parts)) as source:
+            return source.read()
+
+    def state_file(self, name):
+        path = os.path.join(self.state, name)
+        if not os.path.exists(path):
+            return ""
+        with open(path) as source:
+            return source.read()
+
+    # ---------- changing the fixtures ----------
+    def hosts(self, change):
+        path = os.path.join(self.fake, "fixtures", "hosts.json")
+        with open(path) as source:
+            data = json.load(source)
+        change(data)
+        with open(path, "w") as out:
+            json.dump(data, out)
+
+    def repo(self, full, change):
+        path = os.path.join(self.fake, "fixtures", "repos", full.replace("/", "__") + ".json")
+        with open(path) as source:
+            data = json.load(source)
+        change(data)
+        with open(path, "w") as out:
+            json.dump(data, out)
+
+    def edit_config(self, change):
+        with open(self.config) as source:
+            data = json.load(source)
+        change(data)
+        with open(self.config, "w") as out:
+            json.dump(data, out, indent=2)
+
+    def close(self, keep=False):
+        for proc in self.processes:
+            self.stop(proc)
+        if not keep:
+            shutil.rmtree(self.home, ignore_errors=True)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def main():
+    args = sys.argv[1:]
+    if "--" not in args:
+        sys.exit(__doc__)
+    split = args.index("--")
+    options, command = args[:split], args[split + 1:]
+    scenario = options[options.index("--scenario") + 1] if "--scenario" in options else "default"
+    box = Sandbox(scenario, config="--no-config" not in options)
+    keep = "--keep" in options
+    print(f"sandbox: {box.home}" + (" (kept)" if keep else ""), file=sys.stderr, flush=True)
+    try:
+        result = subprocess.run(command, cwd=REPO, env=box.env)
+        code = result.returncode
+    except KeyboardInterrupt:
+        code = 130
+    finally:
+        box.close(keep=keep)
+    sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()

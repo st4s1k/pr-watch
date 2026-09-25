@@ -1,0 +1,2 @@
+{"github.com": {"login": "octo-reviewer", "scopes": ["gist", "read:org", "repo", "workflow"], "state": "ok",
+                "extra_repos": ["octo-reviewer/dotfiles", "acme/docs"]}}

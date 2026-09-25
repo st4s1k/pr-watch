@@ -1,0 +1,34 @@
+{
+ "host": "github.com", "full_name": "acme/api", "default_branch": "main", "private": true,
+ "main_sha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0", "permissions": {"push": true, "pull": true},
+ "prs": [
+  {"number": 209, "title": "Retry billing on timeout", "author": {"login": "james"}, "additions": 240, "deletions": 51,
+   "headRefOid": "2090000000000000000000000000000000000209", "reviewDecision": "REVIEW_REQUIRED"},
+  {"number": 214, "title": "Split the ledger writer", "author": {"login": "mia"}, "additions": 120, "deletions": 30,
+   "headRefOid": "2140000000000000000000000000000000000214", "reviewDecision": "CHANGES_REQUESTED"},
+  {"number": 203, "title": "Bump the HTTP client", "author": {"login": "mia"}, "additions": 4, "deletions": 4,
+   "headRefOid": "2030000000000000000000000000000000000203", "reviewDecision": "APPROVED"},
+  {"number": 212, "title": "WIP: new fee model", "author": {"login": "james"}, "additions": 900, "deletions": 10,
+   "headRefOid": "2120000000000000000000000000000000000212", "isDraft": true},
+  {"number": 215, "title": "Fix a typo in the README", "author": {"login": "lena"}, "additions": 1, "deletions": 1,
+   "headRefOid": "2150000000000000000000000000000000000215"},
+  {"number": 199, "title": "My own change", "author": {"login": "octo-reviewer"}, "additions": 10, "deletions": 1,
+   "headRefOid": "1990000000000000000000000000000000000199"}
+ ],
+ "reviews": {
+  "214": [{"id": 71401, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED", "submitted_at": "{{now-30m}}",
+           "body": "### 🟡 reviewing: step 4 of 6, Find\n\n🟩🟩🟩🟨⬜⬜ looking for problems in 12 files\n\n⏳ **Waiting for:** the verify checks\n\n| | Step | What it does | State |\n|---|---|---|---|\n\nUpdated {{hhmm-1m}} UTC."}],
+  "203": [{"id": 70301, "user": {"login": "octo-reviewer"}, "state": "APPROVED", "submitted_at": "{{now-2h}}", "body": "Looks good."}],
+  "209": [{"id": 70901, "user": {"login": "octo-reviewer"}, "state": "COMMENTED", "submitted_at": "{{now-3h}}", "body": "Two questions inline."}]
+ },
+ "runs": {
+  "2090000000000000000000000000000000000209": [{"name": "build", "status": "completed", "conclusion": "success", "html_url": "https://github.com/acme/api/actions/runs/1",
+     "pull_requests": [{"base": {"sha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"}}]}],
+  "2030000000000000000000000000000000000203": [{"name": "build", "status": "completed", "conclusion": "success", "html_url": "https://github.com/acme/api/actions/runs/2",
+     "pull_requests": [{"base": {"sha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"}}]}],
+  "2150000000000000000000000000000000000215": [{"name": "build", "status": "in_progress", "conclusion": null, "html_url": "https://github.com/acme/api/actions/runs/3",
+     "pull_requests": [{"base": {"sha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"}}]}]
+ },
+ "issue_comments": {"209": [{"user": {"login": "james"}, "created_at": "{{now-48m}}", "body": "Done, see the new commit message."}]},
+ "review_comments": {}
+}

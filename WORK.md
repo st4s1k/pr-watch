@@ -8,7 +8,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 1. Work from a Claude session opened in this folder (`cd ~/Workspace/pr-watch && claude`), never from a session in a
    service repo.
 2. `git fetch && git log --oneline -5 origin/main` and `git worktree list`: a build in progress lives in the worktree
-   `../pr-watch-dev` on a branch named after the item.
+   `../pr-watch-dev` on a branch named after the item; `../pr-watch-test` is only for test runs.
 3. Read `DECISIONS.md`, then **In progress** below, then take the first item of **Queue**.
 4. This checkout is the running app. Change it only by pushing to `main` and pressing Update in the dashboard (or
    `bin/update.py`). The one exception: edit this file here and push it at once.
@@ -120,7 +120,11 @@ run by themselves, errors, teams. The README pictures come at the very end: ever
 - One feature per commit, pushed to `main` as soon as its tests pass; a queue item with several features becomes
   several commits. When a few features are on `main`, cut a release (tag + notes from CHANGELOG). Keep each job to
   minutes, not hours.
-- Full `tests/run.sh` once before each push; between commits run only the files you touched (`tests/run.sh test_x`).
+- Full `tests/run.sh` once before each push, in `../pr-watch-test`, never in the build folder: commit in
+  `../pr-watch-dev`, `git -C ../pr-watch-test checkout --detach <commit>`, run the suite there and keep building
+  meanwhile; push that commit when it passes. Between commits run only the files you touched (`tests/run.sh test_x`).
+  Two runs at once slow each other down: a server test can drop a connection under load; rerun that module before
+  calling it a failure.
 - Do not push this file while a build is running in `../pr-watch-dev`: it forces the build to rebase.
 - Tests only with the fake gh (`tests/fake-gh`) in temporary HOMEs; nothing may reach real GitHub or the real
   LaunchAgent. Time-based features use the injectable clock, no long sleeps.

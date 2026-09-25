@@ -1,17 +1,22 @@
 #!/bin/bash
-# Builds docs/themes.png, the README's first picture: the same fixture dashboard in Light, Dark and Cosmic Purple,
-# cut into three labelled diagonal slices that meet edge to edge (no lines on the seams).
-#   docs/make-theme-preview.sh [out.png [dir]]   default: docs/themes.png; dir also gets the three single shots
+# Builds docs/themes.png, the README's first picture: the same fixture dashboard in every theme (THEMES below, in
+# picker order without Auto), cut into labelled diagonal slices that meet edge to edge (no lines on the seams).
+#   docs/make-theme-preview.sh [out.png [dir]]   default: docs/themes.png; dir also gets the single shots
 # How: a sandbox (tests/sandbox.py: a throwaway HOME, the fake gh and the fake launchctl, so nothing reaches GitHub
-# or launchd) runs one watcher cycle and the dashboard; headless Chrome takes three shots (?theme=light|dark|cosmic);
-# an HTML page lays them over each other (Light whole at the back, Dark and Cosmic cut with CSS clip-path polygons,
-# so each seam is one cut edge over a picture, never the page background); Chrome shoots that page. No image
+# or launchd) runs one watcher cycle and the dashboard; headless Chrome takes one shot per theme (?theme=<id>);
+# an HTML page lays them over each other (the first whole at the back, each next one cut with a CSS clip-path
+# polygon, so each seam is one cut edge over a picture, never the page background); Chrome shoots that page. No image
 # libraries. Needs Google Chrome (CHROME=/path/to/chrome for another one). Chrome runs with its own profile folder
 # in the sandbox, a mock keychain and basic password storage, so macOS never asks for the keychain.
 set -euo pipefail
 cd "$(dirname "$0")/.." || exit 1
 PY=/usr/bin/python3
-W=1240; H=900                                          # one shot; the seams run from 44% / 77% at the top to 23% / 56%
+W=1240; H=900                                          # one shot, and the whole picture
+# id|label|label style, left to right. A new theme is one more line; the slices share the width evenly.
+THEMES='light|Light|background: #ffffff; color: #16181d; box-shadow: 0 0 0 1px #e3e6ea, 0 6px 20px rgba(0,0,0,.14);
+ocean|Ocean Breeze|background: linear-gradient(135deg, #0077b8, #1d63ed); color: #ffffff; box-shadow: 0 0 0 1px rgba(255,255,255,.4), 0 6px 22px rgba(0,98,160,.35);
+dark|Dark|background: #171a21; color: #e7e9ee; box-shadow: 0 0 0 1px #343a46, 0 6px 20px rgba(0,0,0,.4);
+cosmic|Cosmic Purple|background: linear-gradient(135deg, #7c3aed, #b021c9); color: #ffffff; box-shadow: 0 0 0 1px rgba(233,213,255,.35), 0 6px 24px rgba(124,58,237,.45);'
 
 if [ "${1:-}" != --in-sandbox ]; then
   out=${1:-docs/themes.png}
@@ -61,34 +66,45 @@ shoot() {                                              # shoot <url> <png> [more
   kill $pid 2> /dev/null; wait $pid 2> /dev/null || true
   grep -q "bytes written to file" "$work/chrome.out" && [ -s "$png" ] || { echo "Chrome made no $png:"; cat "$work/chrome.out"; exit 1; }
 }
-shoot "$url&theme=light" "$work/light.png"
-shoot "$url&theme=dark" "$work/dark.png" --force-dark-mode
-shoot "$url&theme=cosmic" "$work/cosmic.png"
+ids=()
+while IFS='|' read -r id _; do
+  flags=(); [ "$id" = dark ] && flags=(--force-dark-mode)
+  shoot "$url&theme=$id" "$work/$id.png" ${flags[@]+"${flags[@]}"}
+  ids+=("$id")
+done <<< "$THEMES"
 
-cat > "$work/slices.html" << 'HTML'
-<!DOCTYPE html>
+# the slices: seam k sits at k/n of the width on average, leaning by SLANT% of the width from top to bottom
+THEMES="$THEMES" "$PY" - "$W" "$H" > "$work/slices.html" << 'PY'
+import html, os, sys
+width, height = int(sys.argv[1]), int(sys.argv[2])
+themes = [line.split("|", 2) for line in os.environ["THEMES"].strip().splitlines()]
+n, slant = len(themes), 18                             # slant: how far a seam leans, in % of the width
+top = [100 * k / n + slant / 2 for k in range(n + 1)]
+bottom = [100 * k / n - slant / 2 for k in range(n + 1)]
+top[0] = bottom[0] = 0; top[n] = bottom[n] = 100
+label_y = (height - 42) / height                       # where the labels sit, as a share of the height
+print(f"""<!DOCTYPE html>
 <meta charset="utf-8">
 <style>
-html, body { margin: 0; background: #0e0a24; }
-.stage { position: relative; width: 1240px; height: 900px; overflow: hidden;
-  font: 650 15px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }
-.stage img { position: absolute; inset: 0; width: 1240px; height: 900px; }
-.dark   { clip-path: polygon(44% 0, 100% 0, 100% 100%, 23% 100%); }
-.cosmic { clip-path: polygon(77% 0, 100% 0, 100% 100%, 56% 100%); }
-.label { position: absolute; bottom: 24px; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px;
-  letter-spacing: -.005em; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.28); }
-.label.l { left: 150px; background: #ffffff; color: #16181d; box-shadow: 0 0 0 1px #e3e6ea, 0 6px 20px rgba(0,0,0,.14); }
-.label.d { left: 505px; background: #171a21; color: #e7e9ee; box-shadow: 0 0 0 1px #343a46, 0 6px 20px rgba(0,0,0,.4); }
-.label.c { left: 975px; background: linear-gradient(135deg, #7c3aed, #b021c9); color: #ffffff;
-  box-shadow: 0 0 0 1px rgba(233,213,255,.35), 0 6px 24px rgba(124,58,237,.45); }
+html, body {{ margin: 0; background: #0e0a24; }}
+.stage {{ position: relative; width: {width}px; height: {height}px; overflow: hidden;
+  font: 650 15px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }}
+.stage img {{ position: absolute; inset: 0; width: {width}px; height: {height}px; }}
+.label {{ position: absolute; bottom: 24px; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px;
+  letter-spacing: -.005em; white-space: nowrap; }}
 </style>
-<div class="stage">
-  <img class="light" src="light.png" alt=""><img class="dark" src="dark.png" alt=""><img class="cosmic" src="cosmic.png" alt="">
-  <span class="label l">Light</span><span class="label d">Dark</span><span class="label c">Cosmic Purple</span>
-</div>
-HTML
+<div class="stage">""")
+for k, (id_, name, style) in enumerate(themes):
+    clip = "" if k == 0 else f' style="clip-path: polygon({top[k]}% 0, 100% 0, 100% 100%, {bottom[k]}% 100%)"'
+    print(f'  <img src="{id_}.png" alt=""{clip}>')
+for k, (id_, name, style) in enumerate(themes):
+    seams = [t + (b - t) * label_y for t, b in ((top[k], bottom[k]), (top[k + 1], bottom[k + 1]))]
+    x = max(8, min(92, sum(seams) / 2))                 # the middle of the slice at the labels' height
+    print(f'  <span class="label" style="left: {x:.2f}%; {html.escape(style)}">{html.escape(name)}</span>')
+print("</div>")
+PY
 shoot "file://$work/slices.html" "$work/themes.png"
 mkdir -p "$(dirname "$out")"
 cp "$work/themes.png" "$out"
-[ -z "$keep" ] || cp "$work/light.png" "$work/dark.png" "$work/cosmic.png" "$keep/"
+if [ -n "$keep" ]; then for id in "${ids[@]}"; do cp "$work/$id.png" "$keep/"; done; fi
 echo "wrote $out"

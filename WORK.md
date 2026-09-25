@@ -36,7 +36,8 @@ run by themselves, errors, teams. The README pictures come at the very end: ever
    `#d5c4a1`, cards parchment `#ebdbb2`, borders `#bdae93`, text dark brown `#3c3836`, muted `#665c54`; accents rust
    `#af3a03` / `#d65d0e` (buttons, highlights), links `#076678`; status olive green `#79740e`, mustard `#b57614`,
    brick red `#9d0006`. Soft, low-glare, no bright white anywhere. Tune with the contrast checks. Picker order: Auto,
-   Light, Dark, Ocean Breeze, Cosmic Purple, Vintage. Page tests cover it. Readable everywhere.
+   Light, Dark, Ocean Breeze, Cosmic Purple, Vintage. Page tests cover it. Readable everywhere. Add it as the last
+   line of `THEMES` in `docs/make-theme-preview.sh` and rebuild `docs/themes.png` (wider if the slices get too thin).
 2. **Fast tests.** `tests/run.sh` runs 158 tests one at a time: about 6.5 minutes. Run the test files side by side across
    the CPU cores (keep one temp HOME per test). Keep `tests/run.sh <module>` for one file.
 3. **Two header fixes.** (1) "Watched by session X" stays after that session stopped: show "nobody is watching (last
@@ -101,14 +102,10 @@ run by themselves, errors, teams. The README pictures come at the very end: ever
     (blank or from the current config), restore built-ins.
 16. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
     edge. Wrap them; no sideways scroll.
-17. **README pictures.** Two commits:
-    - `docs/themes.png`: five diagonal slices (Light, Ocean Breeze, Dark, Cosmic Purple, Vintage), each labelled, no
-      lines between them (already true for the three slices today: Light is the whole back picture, the others are cut
-      over it). Make the picture wider if the slices get too thin to read. Rebuild it.
-    - Every other README picture in the Dark theme: `dashboard-all`, `setup-wizard`, `dashboard-settings`,
-      `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add `docs/make-screenshots.sh`
-      (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they can be redone after any
-      UI change. `themes.png` keeps all the themes.
+17. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
+    `dashboard-settings`, `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add
+    `docs/make-screenshots.sh` (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they
+    can be redone after any UI change. `themes.png` keeps all the themes.
 
 ## Later (parked, not in the queue)
 

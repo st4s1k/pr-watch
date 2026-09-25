@@ -100,6 +100,9 @@ updater) → short report. ~5 items max, well under an hour.
 - Time-based features are tested with an injectable clock — no long sleeps.
 - Headless Chrome runs with `--use-mock-keychain --password-store=basic` and its own `--user-data-dir`
   (otherwise macOS asks for a keychain on the user's screen).
+- **Deliver incrementally: one feature per round**, shipped (push + live update) as soon as its own tests pass; a
+  queue item with several features becomes several rounds. Why: a batch holds every finished feature back until the
+  slowest one passes (the maintainer asked "why not deliver incrementally?").
 - One fixer per area when areas touch different files; one fixer when they share files.
 - No personal or company strings in tracked files, except `support.json` and `presets/default-presets.json`.
 - Commit messages plain; no tool attribution.

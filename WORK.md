@@ -43,9 +43,13 @@ on from the dashboard. The watcher and the stale-main guard keep running.
 
 One feature per commit, pushed to `main` as soon as its tests pass.
 
-1. **Theme preview without seam lines.** `docs/themes.png` has a white line with a dark shadow on each diagonal seam.
-   Remove them: delete the `<g>` with the four `<line>`s in `docs/make-theme-preview.sh`, so the slices meet edge to
-   edge. Rebuild the picture.
+1. **README pictures.** Two commits:
+   - `docs/themes.png` has a white line with a dark shadow on each diagonal seam. Remove them: delete the `<g>` with
+     the four `<line>`s in `docs/make-theme-preview.sh`, so the slices meet edge to edge. Rebuild the picture.
+   - Every other README picture in the Dark theme: `dashboard-all`, `setup-wizard`, `dashboard-settings`,
+     `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add `docs/make-screenshots.sh`
+     (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they can be redone after any
+     UI change. `themes.png` stays three themes.
 2. **Reference repos at their latest main.** The review reads the reference repos (`reference_repos`: an
    architecture repo, a platform library) from whatever the local folder holds; one was 3 days behind GitHub when
    checked. Fix, in the pr-review skill and a small helper (`bin/refs.py sync|show|grep|status`):

@@ -1,24 +1,30 @@
 """One session per review pass: the claim file (watch-prs.py claim|release) and the watch owner
-(session-start.sh, watch-prs.py heartbeat). A sandbox with the fake gh; PR_WATCH_NOW is the clock."""
+(session-start.sh, watch-events.sh, watch-prs.py heartbeat|owner). A sandbox with the fake gh; PR_WATCH_NOW is
+the clock (a stamp, or a file the running loops read), PR_WATCH_BEAT their short beat."""
 import json
 import os
+import signal
 import subprocess
 import sys
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
-from sandbox import Sandbox  # noqa: E402
+from sandbox import Sandbox, alive  # noqa: E402
 
 WATCH = ["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py")]
 START = [os.path.join(REPO, "bin", "session-start.sh")]
+EVENTS = os.path.join(REPO, "bin", "watch-events.sh")
 HEAD = "2150000000000000000000000000000000000215"
 T0 = datetime(2026, 9, 25, 10, 0, tzinfo=timezone.utc)
-# what the pr-review skill does on a watch event: claim, skip when refused, then post the lock
+# what the pr-review skill does on a watch event: claim, skip when refused (exit 3), then post the lock
 ON_EVENT = f"""
-"{REPO}/bin/watch-prs.py" claim api 215 {HEAD} "$1" || {{ echo "skipped by $1"; exit 0; }}
+"{REPO}/bin/watch-prs.py" claim api 215 {HEAD} "$1"; rc=$?
+[ $rc = 3 ] && {{ echo "skipped by $1"; exit 0; }}
+[ $rc = 0 ] || exit $rc
 gh api repos/acme/api/pulls/215/reviews --input - <<'EOF'
 {{"event": "REQUEST_CHANGES", "body": "reviewing: starting."}}
 EOF
@@ -99,6 +105,12 @@ class WatchOwner(unittest.TestCase):
     def setUp(self):
         self.box = Sandbox(seed=False)
         self.addCleanup(self.box.close)
+        self.clock = os.path.join(self.box.tmp, "now")          # the clock of the running loops
+        self.set_clock()
+
+    def set_clock(self, **when):
+        with open(self.clock, "w") as out:
+            out.write(at(**when)["PR_WATCH_NOW"])
 
     def start(self, session, clock):
         result = self.box.run(START, env=clock, stdin=json.dumps({"session_id": session, "hook_event_name": "SessionStart"}))
@@ -108,29 +120,113 @@ class WatchOwner(unittest.TestCase):
     def heartbeat(self, session, clock):
         return self.box.run(WATCH + ["heartbeat", session], env=clock)
 
-    def test_only_the_first_live_session_arms_and_the_watch_passes_after_3_minutes(self):
+    def owner(self):
+        text = self.box.state_file("watch-owner.json")
+        return json.loads(text) if text else {}
+
+    def loop(self, *args):
+        """watch-events.sh as a session runs it; returns (process, its output file)."""
+        out = os.path.join(self.box.tmp, "-".join(args) + ".out")
+        with open(out, "a") as sink:
+            proc = subprocess.Popen([EVENTS, *args], cwd=REPO, stdout=sink, stderr=subprocess.STDOUT,
+                                    env=dict(self.box.env, PR_WATCH_NOW=self.clock, PR_WATCH_BEAT="0.05"),
+                                    start_new_session=True)
+        self.box.processes.append(proc)
+        return proc, out
+
+    def printed(self, out, text):
+        return self.box.wait_for(lambda: text in self.box.read("tmp", os.path.basename(out)), timeout=15, step=0.05)
+
+    def event(self, line):
+        with open(os.path.join(self.box.state, "events.log"), "a") as log:
+            log.write(line + "\n")
+
+    def tails(self):
+        found = subprocess.run(["pgrep", "-f", f"tail -n 0 -F {self.box.state}/events.log"], capture_output=True, text=True)
+        return found.stdout.split()
+
+    def test_the_hook_says_arm_or_wait_and_writes_nothing(self):
         first = self.start("session-a", at())
         self.assertIn("This session: session-a", first)
-        self.assertIn("arm the Monitor", first)
-        self.assertIn("heartbeat session-a", first, "the Monitor loop keeps the heartbeat")
+        self.assertIn(f"arm a Monitor (30 min, re-arm it when it expires) on\n  {EVENTS} session-a", first)
+        self.assertEqual(self.box.state_file("watch-owner.json"), "", "the hook only reads the owner file")
+        self.assertEqual(self.heartbeat("session-a", at()).returncode, 0)          # session-a's Monitor runs
         second = self.start("session-b", at(minutes=1))
         self.assertIn("another session is watching (session-a) - do not arm", second)
-        self.assertNotIn("arm the Monitor", second)
+        self.assertIn(f"{EVENTS} --wait session-b", second)
+        self.assertNotIn("arm a Monitor", second)
+        self.assertIn("review: auto", second, "the waiting session knows what to do once it owns the watch")
         self.assertEqual(self.heartbeat("session-a", at(minutes=2)).returncode, 0)
         self.assertIn("another session is watching (session-a)", self.start("session-b", at(minutes=4, seconds=59)))
-        third = self.start("session-b", at(minutes=5))              # 3 min since session-a's last heartbeat
-        self.assertIn("arm the Monitor", third)
+        self.assertIn("arm a Monitor", self.start("session-b", at(minutes=5)))  # 3 min since the last heartbeat
+        self.assertEqual((self.owner()["session"], self.owner()["heartbeat"]), ("session-a", "2026-09-25T10:02:00Z"))
+        taken = self.heartbeat("session-b", at(minutes=5))
+        self.assertEqual(taken.returncode, 0, taken.stdout + taken.stderr)
         stale = self.heartbeat("session-a", at(minutes=5, seconds=30))
         self.assertEqual(stale.returncode, 3)
         self.assertIn("another session is watching (session-b)", stale.stdout)
-        owner = json.loads(self.box.state_file("watch-owner.json"))
-        self.assertEqual((owner["session"], owner["heartbeat"]), ("session-b", "2026-09-25T10:05:00Z"))
-        self.assertEqual(sorted(owner), ["heartbeat", "pid", "session"])
+        self.assertEqual(sorted(self.owner()), ["heartbeat", "pid", "session"])
+
+    def test_an_open_session_takes_over_when_the_owner_closes(self):
+        a, a_out = self.loop("session-a")                                  # session-a's Monitor
+        self.assertTrue(self.box.wait_for(lambda: self.owner().get("session") == "session-a", step=0.05))
+        self.assertEqual(self.owner()["pid"], a.pid, "the owner file names the live loop")
+        b, b_out = self.loop("--wait", "session-b")                        # session-b opened while a watches
+        self.event("api PR 215 (12 lines): new PR · review: auto")
+        self.assertTrue(self.printed(a_out, "api PR 215 (12 lines): new PR"))
+        time.sleep(0.3)
+        self.assertIsNone(b.poll(), "the wait goes on while the owner's heartbeat is fresh")
+        self.assertEqual(self.box.read("tmp", os.path.basename(b_out)), "", "the wait is silent")
+
+        a.send_signal(signal.SIGTERM)                                       # session-a closes
+        a.wait(timeout=10)
+        self.assertTrue(self.box.wait_for(lambda: not self.tails(), step=0.05), "the Monitor's tail stops with it")
+        self.set_clock(minutes=2, seconds=59)
+        time.sleep(0.3)
+        self.assertIsNone(b.poll())
+        self.set_clock(minutes=3)                                           # 3 min without a heartbeat
+        self.assertEqual(b.wait(timeout=15), 0)
+        self.assertEqual(self.box.read("tmp", os.path.basename(b_out)),
+                         f"the watch is free: arm the Monitor now: {EVENTS} session-b\n")
+
+        b2, b2_out = self.loop("session-b")                                 # session-b arms the Monitor it named
+        self.assertTrue(self.box.wait_for(lambda: self.owner().get("session") == "session-b", step=0.05))
+        self.assertEqual(self.owner()["pid"], b2.pid)
+        self.event("api PR 216 (3 lines): new PR · review: auto")
+        self.assertTrue(self.printed(b2_out, "api PR 216 (3 lines): new PR"))
+        self.assertNotIn("PR 215", self.box.read("tmp", os.path.basename(b2_out)))
+
+        again, again_out = self.loop("session-a")                          # a re-armed Monitor finds b watching
+        self.assertEqual(again.wait(timeout=15), 0)
+        self.assertIn("another session is watching (session-b) - do not arm: this Monitor stopped; wait in the "
+                      f"background instead: {EVENTS} --wait session-a", self.box.read("tmp", os.path.basename(again_out)))
+        self.assertEqual(self.owner()["session"], "session-b")
+
+        self.assertEqual(self.heartbeat("session-a", at(minutes=7)).returncode, 0)   # b silent 4 min: a takes it
+        self.assertEqual(b2.wait(timeout=15), 0)
+        self.assertIn("another session took over the watch: this Monitor stopped; wait in the background instead: "
+                      f"{EVENTS} --wait session-b", self.box.read("tmp", os.path.basename(b2_out)))
+        self.assertTrue(self.box.wait_for(lambda: not self.tails(), step=0.05))
+
+    def test_an_odd_session_id_is_made_safe(self):
+        out = self.start("id with spaces/and:colons", at())
+        self.assertIn("This session: id_with_spaces_and_colons", out)
+        self.assertIn(f"{EVENTS} id_with_spaces_and_colons", out)
+        claim = self.box.run(WATCH + ["claim", "api", "215", HEAD, "id_with_spaces_and_colons"], env=at())
+        self.assertEqual(claim.returncode, 0, claim.stdout + claim.stderr)
+
+    def test_the_owner_file_pid_is_the_loop_not_the_hook(self):
+        self.start("session-a", at())
+        self.assertEqual(self.owner(), {}, "the hook writes no pid that dies with it")
+        a, _ = self.loop("session-a")
+        self.assertTrue(self.box.wait_for(lambda: self.owner().get("session") == "session-a", step=0.05))
+        self.assertTrue(alive(self.owner()["pid"]))
 
     def test_automatic_review_off_takes_no_watch(self):
         self.box.edit_config(lambda c: c["auto_review"].update(enabled=False))
         out = self.start("session-a", at())
         self.assertIn("do NOT arm", out)
+        self.assertNotIn("watch-events.sh", out)
         self.assertEqual(self.box.state_file("watch-owner.json"), "")
 
 

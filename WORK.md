@@ -28,8 +28,9 @@ updater) → short report. ~5 items max, well under an hour.
 1. **One session per review pass — shipped 2026-09-25.** Two sessions once reviewed the same PR 20 s apart. Fix all four causes:
    - claim file: `watch-prs.py claim|release <repo> <pr> <head> <session>` — atomic, TTL 2 h, taken before the
      lock is posted; others skip the event; stale claims are taken over;
-   - one watch owner: `session-start.sh` tells only the first live session to arm the Monitor (owner file with
-     heartbeat; handover after 3 min silence); the dashboard shows the owner;
+   - one watch owner: `session-start.sh` tells a session to arm the Monitor (`watch-events.sh`) only when nobody
+     watches; an open session waits in the background (`watch-events.sh --wait`) and takes over 3 min after
+     the owner's heartbeat stops; the dashboard shows the owner;
    - keep the skill's "live lock or finished record?" check as a second guard;
    - tests with two simulated sessions: exactly one claims and locks; handover; expired claim taken over.
 2. **Check presets + coffee + Recent.**

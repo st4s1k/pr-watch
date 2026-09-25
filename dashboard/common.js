@@ -8,6 +8,7 @@ const THEMES = [
   {id: "auto", name: "Auto", hint: "Light or Dark, as macOS is set"},
   {id: "light", name: "Light", hint: "Light grey and white"},
   {id: "dark", name: "Dark", hint: "Dark grey"},
+  {id: "ocean", name: "Ocean Breeze", hint: "Light sea blue"},
   {id: "cosmic", name: "Cosmic Purple", hint: "Deep space violet"},
 ];
 const THEME_KEY = "prwatch.theme";
@@ -15,6 +16,7 @@ const THEME_ICON = {
   auto: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11a5.5 5.5 0 0 0 0-11z" fill="currentColor" stroke="none"/></svg>',
   light: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>',
   dark: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg>',
+  ocean: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 6.2c1.6 0 1.6-1.7 3.25-1.7S6.4 6.2 8 6.2s1.6-1.7 3.25-1.7 1.65 1.7 3.25 1.7"/><path d="M1.5 11c1.6 0 1.6-1.7 3.25-1.7S6.4 11 8 11s1.6-1.7 3.25-1.7 1.65 1.7 3.25 1.7"/></svg>',
   cosmic: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6.5 1.8c.5 2.9 1.4 3.8 4.3 4.3-2.9.5-3.8 1.4-4.3 4.3-.5-2.9-1.4-3.8-4.3-4.3 2.9-.5 3.8-1.4 4.3-4.3z"/><path d="M12 9.6c.25 1.4.7 1.85 2.1 2.1-1.4.25-1.85.7-2.1 2.1-.25-1.4-.7-1.85-2.1-2.1 1.4-.25 1.85-.7 2.1-2.1z"/></svg>',
 };
 

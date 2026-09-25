@@ -189,9 +189,10 @@ a.item:hover { background: var(--grey-bg); }
 .sw-auto { background: linear-gradient(135deg, #f4f5f7 0 50%, #171a21 50% 100%); }
 .sw-light { background: linear-gradient(135deg, #ffffff 0 58%, #2563eb 58% 100%); }
 .sw-dark { background: linear-gradient(135deg, #171a21 0 58%, #7aa2ff 58% 100%); }
+.sw-ocean { background: linear-gradient(135deg, #eef6fb 0 46%, #0ea5a4 46% 56%, #0077b8 56% 78%, #1d63ed 78% 100%); }
 .sw-cosmic { background: radial-gradient(circle at 28% 30%, #fff 0 1px, transparent 1.6px),
   radial-gradient(circle at 70% 64%, #e9d5ff 0 1px, transparent 1.6px), linear-gradient(135deg, #1a1440 0 45%, #7c3aed 45% 72%, #b021c9 72% 100%); }
-.themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }   /* 3 a row: 5 or 6 themes fit */
 @media (max-width: 620px) { .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .themeopt { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 7px; border: 1px solid var(--line);
   border-radius: 12px; cursor: pointer; font-weight: 600; font-size: 12.5px; }

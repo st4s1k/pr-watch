@@ -3,6 +3,7 @@
 #   pr-watch-ctl.sh status | pause | resume | run | events | log
 #                   blocker-on [repo] | blocker-off [repo]     no repo: the global switch; repo: its short name
 #                   notify-on | notify-off
+#                   auto-review-on [repo] | auto-review-off [repo]   automatic review by a coding agent
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
 export PATH="$(dirname "$(command -v gh 2>/dev/null || echo /opt/homebrew/bin/gh)"):/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
@@ -24,8 +25,10 @@ status() {
   else
     echo "Last check: never"
   fi
+  "$PY" "$HERE/update.py" summary 2>/dev/null || true
   echo "Rebase blocker: $(on_off .pr-watchd.no-block) (global)"
   echo "Notifications: $(on_off .pr-watchd.no-notify)"
+  "$PY" "$HERE/prwatch.py" auto-review
   echo
   echo "Repos:"
   "$PY" "$HERE/prwatch.py" repos | while read -r name host repo blocker; do
@@ -53,9 +56,11 @@ case "$1" in
   run)         launchctl kickstart -k "$DOMAIN/$LABEL" && echo "Check started" ;;
   blocker-on)  if [ -n "$2" ]; then "$PY" "$HERE/prwatch.py" set-blocker "$2" true; else rm -f "$STATE/.pr-watchd.no-block" && echo "Rebase blocker on"; fi ;;
   blocker-off) if [ -n "$2" ]; then "$PY" "$HERE/prwatch.py" set-blocker "$2" false; else mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-block" && echo "Rebase blocker off"; fi ;;
+  auto-review-on)  "$PY" "$HERE/prwatch.py" set-auto-review true ${2:+"$2"} ;;
+  auto-review-off) "$PY" "$HERE/prwatch.py" set-auto-review false ${2:+"$2"} ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   events)      open_log events.log ;;
   log)         open_log actions.log ;;
-  *)           echo "usage: $0 status|pause|resume|run|blocker-on [repo]|blocker-off [repo]|notify-on|notify-off|events|log"; exit 2 ;;
+  *)           echo "usage: $0 status|pause|resume|run|blocker-on [repo]|blocker-off [repo]|notify-on|notify-off|auto-review-on [repo]|auto-review-off [repo]|events|log"; exit 2 ;;
 esac

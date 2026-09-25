@@ -1,4 +1,17 @@
 {
+  "_help": {
+    "title": "Name on the dashboard, the notifications and the Desktop app.",
+    "github_host": "Default GitHub host: github.com or your Enterprise host.",
+    "me": "Your GitHub login: your own PRs are skipped, your reviews recognised.",
+    "state_dir": "Logs, review state and switches.",
+    "check_interval": "Seconds between PR checks (30 or more).",
+    "notifications": "macOS notifications on each change.",
+    "label": "Name of the background job (LaunchAgent).",
+    "auto_review": "Whether a coding-agent session reviews new events by itself. enabled: on/off; max_lines: bigger PRs only notify; max_per_day: after that many, only notify until tomorrow. null = no limit.",
+    "update_check_interval": "Seconds between looks for a new version of this tool. 0 turns it off. Default 1800 (30 min).",
+    "update_branch": "Where new versions come from, e.g. main or origin/main. Empty: the branch this copy tracks.",
+    "repos": "One entry per repo. 'host' and 'me' only when that repo lives on another GitHub host; 'auto_review': false keeps one repo notify-only."
+  },
   "title": "Team Rocket PR watch",
   "github_host": "github.com",
   "me": "your-github-login",
@@ -6,6 +19,9 @@
   "check_interval": 60,
   "notifications": true,
   "label": "local.pr-watch",
+  "auto_review": {"enabled": true, "max_lines": null, "max_per_day": null},
+  "update_check_interval": 1800,
+  "update_branch": "",
   "repos": [
     {"repo": "team-rocket/launch-api", "name": "api", "blocker": true},
     {"repo": "team-rocket/launch-web", "name": "web", "blocker": false},

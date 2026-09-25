@@ -8,6 +8,7 @@
 - **Tells you** with a macOS notification when a PR is opened, pushed, or answered.
 - **Blocks** (optional, per repo) a PR whose checks ran on an older default branch, and unblocks it once CI runs on the latest.
 - **Shows it all** on a local dashboard: one card per PR, a tab per repo, and every setting editable in place.
+- **Keeps itself current**: when this repo gets a new version, the dashboard offers it — with the changelog — in one click.
 
 ## Quick start
 
@@ -29,7 +30,8 @@ Then open the app on your Desktop — it is named after your `title`. You can ch
  watcher  (LaunchAgent: runs without any app open, survives restarts)
    ├── notifications ─────────── macOS
    ├── events.log · actions.log ─ state folder
-   └── rebase blocker ─────────── posts / takes back one change request per stale PR
+   ├── rebase blocker ─────────── posts / takes back one change request per stale PR
+   └── update check ──────────── git fetch of this repo, every 30 min
         ▲
  dashboard  (Desktop app → a local page on 127.0.0.1, token-protected)
 ```
@@ -80,6 +82,9 @@ Only for the `jira-ticket` skill.
 | `notifications` | macOS notifications | `true` |
 | `state_dir` | Logs, review state, switches | `~/.pr-watch` |
 | `label` | Name of the background job | `local.pr-watch` |
+| `auto_review` | `{enabled, max_lines, max_per_day}` — whether a coding agent reviews new events by itself, and its limits; per repo `"auto_review": false` | on, no limits |
+| `update_check_interval` | Seconds between looks for a new version of this tool; `0` turns it off | `1800` |
+| `update_branch` | Where new versions come from, e.g. `main` or `origin/main`; empty = the branch this copy tracks | — |
 | `jira_site` · `jira_team` · `tickets_dir` · `reference_repos` | Used by the review skills | — |
 
 **Everything is editable on the dashboard: ⚙ Settings.** It checks each value (every repo must be readable with `gh`), keeps the previous version as `config.json.bak` ("Undo last save"), and reloads the watcher when the interval or label changes.
@@ -94,14 +99,39 @@ Only for the `jira-ticket` skill.
 | Check right now | **Check now**, or `bin/pr-watch-ctl.sh run` |
 | Stop everything for a while | **Pause** / **Resume**, or `pr-watch-ctl.sh pause` / `resume` |
 | Silence notifications | the **Notifications** switch, or `pr-watch-ctl.sh notify-off` |
+| Stop (or limit) automatic reviews | the **Automatic review** switch, per repo **Auto review**, limits in ⚙ Settings, or `pr-watch-ctl.sh auto-review-off [repo]` — see [Automatic review](#automatic-review-on-off-or-limited) |
 | Turn the rebase blocker off | the switch — for all repos in the top bar, per repo next to its name — or `pr-watch-ctl.sh blocker-off [repo]` |
 | Take your change requests off one PR | **Unblock** on its card. It stays unblocked until the author pushes again |
 | Read the logs | **Events log** / **Actions log**, or `pr-watch-ctl.sh events` / `log` |
-| Status in a terminal | `bin/pr-watch-ctl.sh status` |
+| Status in a terminal | `bin/pr-watch-ctl.sh status` (also shows the version and any update) |
+| Get the newest version | **Update available · N** in the top bar — see [Updating](#updating) |
 
 ![One repo's tab](docs/dashboard-tab.png)
 
 **What the blocker does.** When a PR's latest checks ran against an older commit of the default branch (or it conflicts with it), the watcher posts one change request: *"Checks ran against main@abc1234; main is now def5678. Rebase on main and push so they run again."* When CI runs on the latest commit, it dismisses that request by itself. It never touches your own PRs, drafts, or a PR you are in the middle of reviewing.
+
+## Updating
+
+The watcher looks for a new version of this repo every 30 minutes (`update_check_interval`; `0` turns it off). When there is one:
+
+1. You get **one** notification, and a green **Update available · N** button appears in the dashboard.
+2. Click it to read what changed — the entries from [CHANGELOG.md](CHANGELOG.md) — then **Update now** (or **Cancel**).
+3. The dashboard fast-forwards this copy, refreshes what the new version needs (Desktop app, background job, skill links — only what changed), and restarts itself. The page reloads on its own.
+
+Click the version next to ⚙ Settings to see **What's new** in the version you run, or **Check for updates** to look right away.
+
+![The update dialog: what changed, then Update now](docs/dashboard-update.png)
+
+**It only ever fast-forwards.** It refuses — and tells you why — when:
+
+| Refused because | What to do |
+|---|---|
+| Files in this copy have local changes | commit or revert them (`git status`), then update |
+| This copy has commits that are not on the upstream branch | push them, or `git reset` to the upstream branch |
+
+**By hand:** `git pull --ff-only && ./install.sh` does the same.
+
+**For contributors:** every change adds a section at the top of `CHANGELOG.md` — date, short commit, title, then one to four bullets starting with **Added**, **Changed** or **Fixed**. That is what people read before they update.
 
 ## Automatic reviews with Claude Code *(optional)*
 
@@ -126,6 +156,19 @@ While a session runs, follow the watcher live with a background monitor on
 `tail -n 0 -F <state_dir>/events.log <state_dir>/actions.log`. After a review, mark the PR seen:
 `bin/watch-prs.py mark <repo> <pr> <head>`.
 
+### Automatic review: on, off, or limited
+
+Not everyone has a large usage plan. So you decide how much the coding agent does by itself:
+
+| Setting | Effect |
+|---|---|
+| **Automatic review** switch (top bar) | Off: every event only notifies you. The session is never woken — zero usage. |
+| **Auto review** switch per repo | The same, for one repo |
+| Auto review up to *N* lines (`auto_review.max_lines`) | Bigger PRs only notify you |
+| Auto reviews per day (`auto_review.max_per_day`) | After *N* in a day, events only notify you until tomorrow. The top bar shows "3 / 5 today" |
+
+Every event says what happens next — in the log, the notification and the PR card: **review: auto**, or **notify only** with the reason (off · repo off · over 400 lines · daily limit 5 reached). A session starts a review only for `review: auto`. When automatic review is off, the session hook tells it not to follow events at all.
+
 **Claude Code refuses to install the watcher ("Unauthorized Persistence").**
 Its auto mode blocks new background jobs until you allow them. Either run `./install.sh` yourself, or add these to `permissions.allow` in `~/.claude/settings.json`:
 `"Bash(launchctl:*)"`, `"Bash(plutil:*)"`, `"Edit(~/Library/LaunchAgents/<label>.plist)"`, and `"Edit(//<repo dir>/.claude/settings.local.json)"` for the hook.
@@ -146,6 +189,12 @@ The watcher reads it on every check. A new `check_interval` or `label` needs **S
 
 **No notifications appear.**
 Check the **Notifications** switch, and allow notifications for *Script Editor* in System Settings → Notifications.
+
+**"Update available" never shows up, or "What's new" says the last look failed.**
+`bin/update.py check` runs the same fetch and prints the error. The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt (`ssh -o BatchMode=yes -T git@<host>`); an https remote uses `gh` as its credential helper.
+
+**The update was refused.**
+The dialog says why: local changes (`git status`) or local commits the upstream branch does not have. Fix that, then **Update now** again.
 
 ## Uninstall
 

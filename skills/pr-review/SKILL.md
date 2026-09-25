@@ -104,7 +104,8 @@ is the pr-watch repo (**`$PRW`**, README there), configured by its `config.json`
 ```
 LaunchAgent <label>  (~/Library/LaunchAgents, every check_interval s, survives restart and reboot)
   └─ $PRW/bin/pr-watchd.py   (reads config.json; gh calls, no tokens)
-       ├─ watch: per repo `watch-prs.py check <repo>` -> new line -> events.log ("api PR 178 …") + notification
+       ├─ watch: per repo `watch-prs.py check <repo>` -> new line -> events.log ("api PR 178 … · review: auto")
+       │         + notification; the line ends with the automatic-review decision
        └─ block: PR conflicts with the default branch, or its CI ran on an older commit ->
           REQUEST_CHANGES "Checks ran against main@…"; once CI runs on the latest -> dismiss it.
 Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
@@ -113,7 +114,18 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
   runs `$PRW/bin/session-start.sh`: the Monitor command plus the PRs waiting in every repo.
 ```
 
-- Repos: `config.json` → `repos` (repo, short name, `blocker`, optional `host`/`me`). A repo added
+- **Automatic review decides what wakes the session.** Every event line ends with `· review: auto` or
+  `· review: notify only (<reason>)`: off, repo off, over `max_lines`, or daily limit (`max_per_day`)
+  reached. Start a review pass **only** for `review: auto` lines. A `notify only` line needs nothing — the
+  person already got the notification; mention it only when asked what is waiting. When automatic review
+  is off, the SessionStart hook says so: do not arm the Monitor at all (no wake-ups, zero usage), and
+  review only on request. Switches: the dashboard (header and per repo), Settings, or
+  `pr-watch-ctl.sh auto-review-on|off [repo]`; config `auto_review` {enabled, max_lines, max_per_day},
+  per repo `"auto_review": false`. The "auto" decisions are counted per local day in
+  `<state_dir>/review-count.json`.
+  Why: not everyone has a large usage plan ("some people don't have [a large plan] like me, limited
+  usage"), so automatic review must be switchable per person and per repo, with a size and a daily limit.
+- Repos: `config.json` → `repos` (repo, short name, `blocker`, optional `host`/`me`/`auto_review`). A repo added
   without `"blocker"` counts as on (why: "turn on all blockers by default").
 - The blocker leaves alone: the reviewer's own PRs, drafts, PRs not into the default branch, a PR with a live
   "reviewing" lock, and a PR unblocked from the dashboard until its next push. GitHub counts only a

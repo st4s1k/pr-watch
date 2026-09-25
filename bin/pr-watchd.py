@@ -11,8 +11,11 @@ Each cycle, for every repo, for every open PR into the default branch that is no
 
 1. Watch. `watch-prs.py check <repo>` lists the PRs that need a review pass (new, pushed, answered, the
    default branch moved after an approval). A line not reported before goes to events.log, prefixed with
-   the repo's short name ("api PR 47 ..."), and to a macOS notification. The first time a repo is
-   watched, its PRs are logged one by one but notified once, as a count.
+   the repo's short name and ending with the automatic-review decision ("api PR 47 (215 lines): pushed
+   ... · review: auto", or "· review: notify only (over 400 lines)"), and to a macOS notification with the
+   same decision. The first time a repo is watched, its PRs are logged one by one but notified once, as a
+   count. A coding-agent session starts a review pass only for "review: auto" lines (config
+   "auto_review": on/off, max_lines, max_per_day; per repo "auto_review": false).
 2. Block (repo "blocker": true, and no global .pr-watchd.no-block flag). The rule: request changes
    whenever the checks did not run against the latest default branch. If the PR conflicts with it, or
    its latest pull_request run was based on an older commit, post a REQUEST_CHANGES saying so — unless
@@ -24,6 +27,11 @@ Each cycle, for every repo, for every open PR into the default branch that is no
 
 A PR unblocked from the dashboard is listed in <state_dir>/unblocked.json with its head at that moment;
 it is not blocked again until a new push, which clears the entry.
+
+3. Updates. Every update_check_interval seconds (0 = never) it fetches this repo's upstream branch
+   (bin/update.py) and writes <state_dir>/update.json. The first time a new upstream commit is seen while
+   behind: one notification ("Update available (N changes)") and one line in events.log. A failing fetch
+   is recorded in update.json and never stops the PR checks.
 
 Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-block (no blocking in any repo),
 .pr-watchd.no-notify (no notifications; events are still logged). Each cycle writes its start time to
@@ -41,6 +49,7 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
+import update  # noqa: E402
 
 REBASE_ASK = re.compile(r"^(Checks ran against \S+@|The branch conflicts with \S+ )")
 dry_run = os.environ.get("DRY_RUN") == "1"
@@ -48,6 +57,7 @@ force_block = dry_run and os.environ.get("FORCE_BLOCK") == "1"
 CONFIG = {}
 STATE = "."
 UNBLOCKED = {}                                         # "<name>#<pr>" -> head, from unblocked.json
+AUTO = {"today": 0}                                    # automatic reviews today, counted as this cycle decides
 CLEARED = {}                                           # entries a new push made obsolete this cycle
 
 
@@ -78,15 +88,25 @@ def watch(repo, reported):
     first_time = repo["name"] not in reported
     seen = set(reported.get(repo["name"], []))
     fresh = [line for line in current if line not in seen]
+    autos = 0
     for line in fresh:
+        auto, decision = prwatch.review_decision(CONFIG, repo, prwatch.lines_in(line), AUTO["today"])
+        if auto:
+            autos += 1
+            AUTO["today"] += 1
+            if not dry_run:
+                prwatch.count_auto(CONFIG)
+        entry = f"{repo['name']} {line} · review: {decision}"
         if dry_run:
-            print(f"EVENT {repo['name']} {line}")
+            print(f"EVENT {entry}")
         else:
-            append("events.log", f"{repo['name']} {line}")
+            append("events.log", entry)
         if not first_time:
-            notify(f"{repo['name']} {line}")
+            notify(entry)
     if first_time and fresh:
-        notify(f"{repo['name']}: {len(fresh)} open PR{'s' if len(fresh) > 1 else ''} to review")
+        split = "all auto" if autos == len(fresh) else "all notify only" if not autos else \
+            f"{autos} auto, {len(fresh) - autos} notify only"
+        notify(f"{repo['name']}: {len(fresh)} open PR{'s' if len(fresh) > 1 else ''} to review · review: {split}")
     return current
 
 
@@ -206,6 +226,7 @@ def main():
         except (OSError, ValueError):
             reported = {}
         UNBLOCKED.update(load_unblocked())
+        AUTO["today"] = prwatch.auto_today(CONFIG)
         blocking_off = os.path.exists(os.path.join(STATE, ".pr-watchd.no-block"))
         if blocking_off and dry_run:
             print("SKIP block in every repo (.pr-watchd.no-block)")
@@ -230,6 +251,32 @@ def main():
                 write_json(os.path.join(STATE, "unblocked.json"), held)
         if not dry_run:
             write_json(reported_file, reported)
+        check_for_update()
+
+
+def check_for_update():
+    """Step 3: a periodic look for a new version of this repo. Never raises."""
+    try:
+        if not update.due(CONFIG):
+            if dry_run:
+                print("UPDATE not due (update_check_interval "
+                      f"{CONFIG.get('update_check_interval')} s, last check {update.read_state(CONFIG).get('checkedAt')})")
+            return
+        info = update.check(CONFIG, write=not dry_run)
+        if dry_run:
+            print(f"UPDATE checked: behind {info.get('behind')}, ahead {info.get('ahead')}, "
+                  f"new {info.get('new')}, error {info.get('error')}")
+        if info.get("new"):
+            count = info.get("behind") or 0
+            line = f"pr-watch update available ({count} change{'s' if count != 1 else ''})"
+            if dry_run:
+                print(f"EVENT {line}")
+            else:
+                append("events.log", line)
+            notify(f"Update available ({count} change{'s' if count != 1 else ''})")
+    except Exception as failure:                       # an update problem must never break the PR checks
+        if dry_run:
+            print(f"UPDATE failed: {failure}")
 
 
 if __name__ == "__main__":

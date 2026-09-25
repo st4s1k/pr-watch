@@ -1,0 +1,98 @@
+---
+name: simple-message
+description: Write stupid-simple messages for people out of context — Jira comments, architect questions, Slack notes. Plain short words, current vs expected behavior, no code or file references. Use when a finding, question or inconsistency must leave the repo and be read by someone who has not seen the code.
+when_to_use: User asks to "write a jira comment", "write a message for the architect", "ask the architect", "make it simple / low IQ / stupid simple", "explain it to someone out of context", or wants findings turned into something paste-able.
+argument-hint: [topic]
+metadata:
+  skill-docs-version: "1"
+---
+
+# Stupid-simple messages
+
+The reader is a non-native English speaker who has not seen our code, our notes, or this chat.
+The message must work with zero context.
+
+## Rules
+
+- Short words, short sentences. One idea per sentence.
+- No code identifiers, no file paths, no local document names, no ADR numbers. Event and API
+  names from shared contracts (e.g. `orderdone`) are allowed — they are the shared language.
+- No jargon, no abbreviations the reader may not know. If a term is unavoidable, explain it in
+  five words the first time ("PARTIAL means some combinations won and some lost").
+- Every problem item shows two things: **what happens now** and **what is expected**. Nothing else.
+- Number the items. One item, one problem. Never mix two problems in one item.
+- A question is one paste-able block: the facts in two or three sentences, then one question
+  sentence, then what it blocks.
+- End the message with who must do what: which items need a decision, which need an owner,
+  which are information only.
+- Cut everything that does not change what the reader will do. History, effort, apologies,
+  hedging — all out.
+- **Blunt. Lead with the conclusion as a flat fact, in the strongest true words.** "The exception is
+  never thrown. The try/catch is useless." Say it first, then the one fact the reader needs to act.
+  Never walk the reader through the mechanism to arrive at the point — they should know what is wrong
+  from the first sentence. Words like "never runs", "dead", "useless", "wrong", "does nothing" are
+  the right words when they are true; do not soften them to "may not", "in some cases", "could".
+- Never mention Claude or AI anywhere in the message. No footers, no attribution.
+
+## Format
+
+- **Jira**: plain text only. Jira markup does NOT render in comments — no `*bold*`, no `# ` lists,
+  no `{{monospace}}`. Use `1.` `2.` for numbered lines, a plain heading line for each section, and
+  double quotes around literal values.
+- **Slack / chat**: plain text, no markup, max ~10 lines.
+- Always write the result **to a file** so it can be copied, and say the path. When working a
+  ticket, put it in the ticket folder: `<tickets_dir>/<service>/<STORY-KEY>/` (`tickets_dir` from the pr-watch
+  config, `~/.claude/skills/simple-message/config.sh tickets_dir`; e.g. `JIRA-COMMENT.md`,
+  `ARCHITECT-QUESTIONS.md`). Otherwise ask where, or use the job tmp dir.
+
+## Shape of one item
+
+```
+*1. <One-line claim, plain words.>*
+<What happens now, 1–2 sentences.>
+Expected: <what should happen, 1 sentence>.
+<Optional: one note for QA or one question.>
+```
+
+## Anti-patterns
+
+- "As per the registry rewrite driven by adr-0001 D3…" — the reader has no idea what that is.
+- "We might want to consider possibly aligning…" — say "Expected: X".
+- Explaining the investigation ("I unzipped the jar and checked…") — state only the fact
+  ("The newest library version still does not have these events").
+- One giant paragraph. Numbered items or it will not be read.
+- Building up to the point: "save calls merge. It does not flush. The update runs at commit, and
+  commit happens after the method returns, outside the try. So a failed write never reaches the
+  catch." Four sentences before the reader learns anything. Blunt: "save never throws here. The
+  catch never runs. The rollback code inside it is dead." Same facts, conclusion first.
+
+## This skill is unfinished on purpose
+
+It is a record of what has been learned so far, not a fixed specification, and Claude should edit it during a
+session rather than at the end of one. Update it the moment a pattern shows itself:
+
+- **The user corrects the same thing twice.** One correction is a mistake; the second is a missing rule. Write
+  the rule down, with the reason, so the third correction never has to happen.
+- **A step turns out to be wrong, incomplete or in the wrong order** — fix the step, do not work around it.
+- **Something cost real time to work out** — a non-obvious gotcha, a tool that needed a specific flag, a check
+  that had to be read before it could be trusted. That belongs here while it is still fresh.
+- **A decision was taken and an alternative rejected.** Record the rejected one and why, or it will be proposed
+  again in a later session.
+- **The user states a preference about how the work is done**, not just what the work is. That is a standing
+  instruction and outlives the task.
+
+**You have standing permission to edit this file at any time — do not ask first.** The user has said so
+explicitly; treating each edit as something to be approved is the failure mode this section exists to prevent.
+Edit it mid-session, the moment the pattern shows, not in a tidy-up at the end.
+
+Write the rule plus its reason — a rule whose reason is missing gets dropped the first time it is inconvenient.
+Say plainly, in the reply, that the skill was updated and what changed, so the user can veto it. Two things are
+still worth raising rather than deciding alone: a new rule that contradicts one already written here, and
+anything that would rewrite an instruction the user gave in their own words.
+
+## Learned rules
+
+- **No colons as connectors; write whole sentences joined by words.** Use "because", "but", "so",
+  "which", "while", "if … then" instead of "X: Y" or "e.g." fragments. Start an example with "Take a
+  single of 10.00 on…". Why: colon-packed one-liners were rejected as hard to read — "use words,
+  grammar, make it easy to read, tie together parts of the sentence".

@@ -129,10 +129,9 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .none { color: var(--muted); font-size: 13px; padding: 10px 14px; background: var(--panel); border-radius: 12px;
   box-shadow: var(--shadow); }
 .repo-error { color: var(--red); font-size: 13px; padding: 8px 12px; background: var(--red-bg); border-radius: 10px; }
-.gear { border: 0; background: var(--panel); box-shadow: var(--shadow); border-radius: 999px; width: 34px; height: 34px;
-  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--muted); }
+.gear { border: 0; background: var(--panel); box-shadow: var(--shadow); border-radius: 999px; padding: 7px 14px;
+  display: inline-flex; align-items: center; cursor: pointer; color: var(--muted); font: inherit; font-weight: 600; }
 .gear:hover { color: var(--text); }
-.gear svg { width: 18px; height: 18px; }
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: flex-start;
   justify-content: center; padding: 40px 16px; overflow-y: auto; z-index: 20; }
 .modal.open { display: flex; }
@@ -171,10 +170,7 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
     </div>
     <span class="meta" id="lastCheck"></span>
     <span class="spacer"></span>
-    <button class="gear" id="gearBtn" title="Settings: everything in config.json">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/>
-      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-    </button>
+    <button class="gear" id="gearBtn" title="Settings: everything in config.json">⚙&nbsp;Settings</button>
   </header>
 
   <div class="controls">
@@ -243,7 +239,8 @@ const ICON = {
   dot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor"/></svg>',
 };
 let state = null, busy = false;
-let tab = (location.hash || "").slice(1) || (() => { try { return localStorage.getItem("prwatch.tab") || "all"; } catch (e) { return "all"; } })();
+const OPEN_SETTINGS = location.hash === "#settings";   // #settings opens the Settings view directly
+let tab = (OPEN_SETTINGS ? "" : (location.hash || "").slice(1)) || (() => { try { return localStorage.getItem("prwatch.tab") || "all"; } catch (e) { return "all"; } })();
 
 function chooseTab(name) {
   tab = name;
@@ -251,7 +248,10 @@ function chooseTab(name) {
   history.replaceState(null, "", name === "all" ? location.pathname + location.search : "#" + name);
   render();
 }
-window.addEventListener("hashchange", () => { tab = location.hash.slice(1) || "all"; render(); });
+window.addEventListener("hashchange", () => {
+  if (location.hash === "#settings") { openSettings(); return; }
+  tab = location.hash.slice(1) || "all"; render();
+});
 
 function countsOf(prs) {
   return {wait: prs.filter(p => p.waitingForReview).length,
@@ -604,6 +604,7 @@ $("cfgSave").onclick = () => sendConfig(false);
 $("cfgCheck").onclick = () => sendConfig(true);
 $("cfgUndo").onclick = undoConfig;
 $("settings").addEventListener("click", e => { if (e.target.id === "settings") closeSettings(); });
+if (OPEN_SETTINGS) openSettings();
 </script>
 </body>
 </html>

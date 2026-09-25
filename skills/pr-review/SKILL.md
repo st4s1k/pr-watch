@@ -1,0 +1,739 @@
+---
+name: pr-review
+description: Review one pull request in any service repo and leave comments the author can act on — plain short English, one problem per comment, a small snippet showing the fix. Locks the PR with a REQUEST_CHANGES before reading it, its body a "reviewing: <step>" status refreshed about every minute, so the merge cannot land mid-review and the pass can take the time it needs. Covers the author/state gates, picking the smallest open PR, reading the ticket, finding and disproving, anchoring comments GitHub accepts, the triage note (what is green-but-wrong, reposted fresh each round with the previous one deleted), keeping old comments honest across rounds, the verdict (claim with a "reviewing" REQUEST_CHANGES, always dismiss it at the end, approve when nothing is outstanding), and the review record. Use for any "review PR N", "recheck PR N", "comment on the PR", or "which PR next".
+when_to_use: User asks to review a PR, recheck a PR after a push, leave or resolve PR comments, approve a PR, or asks whether a PR matches its ticket. Also before posting any GitHub review comment.
+allowed-tools: Bash(gh *) Bash(git *) Bash(python3 *) Read Write Edit Grep Glob
+metadata:
+  skill-docs-version: "1"
+---
+
+Works in whichever service repo you are standing in. Resolve the repo and the team's values once and
+reuse them. The values come from the pr-watch `config.json` (see its README; everything is also editable
+in the dashboard's Settings):
+
+```bash
+REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)   # e.g. acme/payments-api
+CFG=~/.claude/skills/pr-review/config.sh                      # prints one config value
+export ME=$($CFG me)                                          # the reviewer's GitHub login
+TICKETS=$($CFG tickets_dir)                                   # where ticket folders and WORK.md live
+PRW=$($CFG repo_dir)                                          # the pr-watch repo (watcher, dashboard, scripts)
+```
+
+Ticket folders follow the `jira-ticket` skill: `$TICKETS/<service>/<ROOT-KEY>/`, and a
+story under an epic sits at `<service>/<EPIC>/<STORY>/`. `ls` before writing a `WORK.md`.
+
+## The one rule that outranks the others: a review after the merge is worth nothing
+
+One PR merged 45 minutes into a review that had 15 verified findings ready. Another merged while a
+verification workflow was still running skeptics. Hours and a session's tokens, zero effect.
+
+So the review is locked before it starts: **a `REQUEST_CHANGES` whose body is a `reviewing: <step>`
+status line, posted before the diff is read and refreshed about every minute** (§5). That holds the merge while the pass runs, which is what makes a careful
+review affordable — the work cannot be thrown away by a merge landing mid-pass. The lock is the reason
+a review is allowed to take time.
+
+It is a lock, not an opinion, so it comes off the moment the pass ends, replaced by the real verdict.
+Leaving it up is the opposite failure: blocking a PR that is ready.
+
+With the merge held, still do not sit on what you already know. Post the one to three things that are
+plainly wrong as you find them, and deepen the same comment by editing it. Verification decides whether
+a finding is *right*, never whether it gets posted at all.
+
+- No Workflow for a PR review. It is a read plus, at most, one build you start in the background.
+- One mutation run, for the single claim whose cost of being wrong is real. Not one per finding.
+- One skeptic at most, only for a claim you cannot settle by reading. Never three.
+- A run killed by the session limit is not resumed. What survived is what you have.
+- Re-check `gh pr view --json state` before every post and before every deep run. Make the check
+  **stop the post**, not just print: `[ "$(gh pr view $PR --json state -q .state)" = OPEN ] && gh api …`.
+  A loop that echoed the state and posted anyway put a triage note on a PR a minute after it
+  merged.
+
+## 1. Gates — before reading a line of the diff
+
+```bash
+gh pr view "$PR" --json number,state,mergedAt,isDraft,author,headRefOid \
+  --jq '"PR \(.number) \(.state) merged=\(.mergedAt) draft=\(.isDraft) author=\(.author.login) head=\(.headRefOid[0:8])"'
+```
+
+**Author.** `$ME` (the reviewer) → stop. The reviewer reviews their own work; `gh` runs from their
+account, so anything posted there reads as them leaving notes for themselves. Their corrections go in the PR
+**description** (`gh pr edit <n> --body-file -`); measurements go in one "Measurements" comment
+naming the commit. Replying inside a thread someone else opened is fine.
+
+**State.** `MERGED` / `CLOSED` → stop. Findings that are real go into the ticket folder as a
+follow-up; say they are on `main` now. A PR can merge *while* you review it — that is what the
+re-check before posting is for. If you already left comments on a PR that then merged, delete them
+(§6) and keep the findings in the record.
+
+## 2. Pick one PR — the smallest, unless a stack says otherwise
+
+Review one PR at a time: take it to posted comments, its verdict and a written `WORK.md` before
+opening the next. Never mix findings of two PRs in one pass.
+
+When the ask covers several PRs ("review all open PRs"), go through them one after another in the
+same run **without stopping to ask** between them, and report once at the end. Why:
+"I said review all means sequentially but without me in the loop" — stopping for a "go" after each PR
+was the wrong reading. Stop only when the ask names a single PR.
+
+```bash
+gh pr list --state open --json number,title,author,additions,deletions,changedFiles,baseRefName \
+ --jq '.[] | select(.author.login != env.ME)
+       | "\(.additions + .deletions)\t\(.changedFiles) files\tPR \(.number)\t\(.author.login)\t->\(.baseRefName)\t\(.title)"' \
+ | sort -n
+```
+
+Smallest first is what gets the most PRs reviewed before usage runs out. Two overrides: **a stack's
+base before its children** (a base finding often deletes a child finding, and the child may rebase
+away from under you), and **re-measure after a base merges** — the child was probably rewritten.
+
+When a base merges, GitHub retargets the child to `main` and **dismisses its approvals** ("The base
+branch was changed"), even with the head unchanged. On a recheck, read `reviewDecision`, not just the
+head SHA, and re-approve by the approval rules in §5 (seen once). The retarget
+does not start the `test` job either, so a child that was pushed while stacked has still never been
+tested by CI; run it locally or wait for the next push.
+
+### Watching for new work
+
+Why: "check once half an hour for open PRs … that don't belong to me … and review them", then "I wish
+it would survive restart and work on callbacks", then "make the watcher universal for all [the team's]
+repos". True callbacks need a webhook, which needs repo admin rights and a URL the GitHub server can
+reach; a laptop usually has neither. So a **LaunchAgent** polls every `check_interval` seconds, with or
+without a session running, over every repo in the config, and hands changes to the session. The tooling
+is the pr-watch repo (**`$PRW`**, README there), configured by its `config.json` (git-ignored):
+
+```
+LaunchAgent <label>  (~/Library/LaunchAgents, every check_interval s, survives restart and reboot)
+  └─ $PRW/bin/pr-watchd.py   (reads config.json; gh calls, no tokens)
+       ├─ watch: per repo `watch-prs.py check <repo>` -> new line -> events.log ("api PR 178 …") + notification
+       └─ block: PR conflicts with the default branch, or its CI ran on an older commit ->
+          REQUEST_CHANGES "Checks ran against main@…"; once CI runs on the latest -> dismiss it.
+Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
+  <state_dir>/actions.log` wakes the session on each line (re-arm on its 30-minute
+  expiry). The SessionStart hook (a repo's `.claude/settings.local.json`, printed by `install.sh --claude-hook`)
+  runs `$PRW/bin/session-start.sh`: the Monitor command plus the PRs waiting in every repo.
+```
+
+- Repos: `config.json` → `repos` (repo, short name, `blocker`, optional `host`/`me`). A repo added
+  without `"blocker"` counts as on (why: "turn on all blockers by default").
+- The blocker leaves alone: the reviewer's own PRs, drafts, PRs not into the default branch, a PR with a live
+  "reviewing" lock, and a PR unblocked from the dashboard until its next push. GitHub counts only a
+  reviewer's latest review, so an approval or a dismissed review after a rebase request cancels its
+  block: the old request is dismissed ("replaced by the request below (same reason)") and a fresh one
+  posted.
+- `$PRW/bin/watch-prs.py check [<repo>]` lists PRs that need a pass: new (not
+  the reviewer's, not a draft), pushed, answered by someone else, or the default branch moved after our
+  approval. After every pass: `$PRW/bin/watch-prs.py mark <repo> <pr> <head the pass read>`
+  (`<repo>` = short name like `api`, or owner/repo) — the head that was read,
+  not the current one (a push mid-pass must still show). `check` and `mark` share a file lock (without
+  it a check overwrote a mark made in the same second).
+- State dir `<state_dir>`: `review/<repo>.json` (marks), `events.log`, `actions.log`, `.reported.json`,
+  `unblocked.json`, `.pr-watchd.last` (start of the last check), `.pr-watchd.lock` (held while a check
+  runs), flags `.pr-watchd.no-block` (global off) and `.pr-watchd.no-notify`, `pr-watchd.out`.
+- A coding agent in auto mode may refuse to install the LaunchAgent ("Unauthorized Persistence")
+  until the user adds permission rules for `launchctl`, `plutil`, the plist and the hook file (README →
+  Troubleshooting); the user's "yes" alone does not clear it. Rejected: a 30-minute cron (wakes the
+  session for nothing, up to 30 min late) and a session-only Monitor loop (dies with the session).
+- The SessionStart hook is per repo. A session opened in a repo without it gets no reminder; add it with
+  `install.sh --claude-hook <repo dir>` (a permission rule for that settings file first, in auto mode).
+
+**Dashboard.** Why: "control the watchers … from desktop", "more modern … easily visually
+understand what is happening", "different views for each repo", "see the cooldown of the watcher",
+"unblock the PRs from the dashboard", "all the possible configurations to be accessible in the UI".
+`~/Desktop/<title>.app` opens a local page (or the one already running):
+
+- Top: watcher dot (green, amber, red, grey when paused), a ring counting down to the next check
+  ("next check in 23 s", "checking…" while one runs, "check overdue" when late), "last check … ago".
+- Controls: Pause/Resume, Check now, switches Rebase blocker (all repos) and Notifications, logs.
+- Tabs: All, then one per repo, each with badges (amber: waiting for review, red: blocked). A repo tab
+  shows only its PRs, its events and its own blocker switch. `#api` links straight to a tab; the
+  last tab is remembered.
+- A card per open PR not by the reviewer: Reviewing now, Waiting for review, Approved, Changes requested,
+  Rebase needed, Conflicts, CI running/green/red, CI on old main, Draft, Unblocked by you. A card with a
+  standing change request of the reviewer's has an **Unblock** button: after a confirm it dismisses them
+  ("unblocked from the dashboard <UTC>"), logs it, and the watcher does not block that PR again until a
+  new push.
+- Settings (gear icon): every key of config.json, validated before saving (each repo must be readable
+  with gh), previous version kept as `config.json.bak` ("Undo last save"); a changed interval or label
+  rewrites the plist and reloads the watcher.
+
+Files under `$PRW/dashboard/`: `server.py` (127.0.0.1 only, a random token in the URL guards every request,
+GitHub data cached 20 s, stops after 15 min idle, pid and URL in `<state_dir>/.dashboard.json`,
+`DRY_RUN=1` makes Unblock only say what it would dismiss), `index.html`, `launch.applescript`
+(`$PRW/install.sh` compiles it). The buttons run `$PRW/bin/pr-watch-ctl.sh`,
+which does the same from a terminal: `status | pause | resume | run | blocker-on [repo] |
+blocker-off [repo] | notify-on | notify-off | events | log`.
+
+## 3. Read the ticket, then the whole files
+
+Use the `jira-ticket` skill for the ticket and its parent. Sub-task descriptions usually export
+empty; scope comes from the parent story's ACs. Never infer an AC from a PR title. If Jira is
+unreachable, say so in the record and mark verdicts unknown.
+
+Read whole files at PR head, never just the diff, and diff three-dot — two-dot lies when the branch
+is behind `main`:
+
+```bash
+git fetch origin "$BRANCH" --quiet
+git show "origin/$BRANCH:$PATH_IN_REPO"
+git diff "origin/main...origin/$BRANCH" -- "$PATH_IN_REPO"
+```
+
+The reference repos (`$CFG reference_repos`: for example an architecture repo with ADRs and
+per-domain docs, and a platform library — read the source) are the authorities on contracts and on
+what a shared library actually does. Sibling services are the authority on house convention.
+
+## 4. Find, disprove, then check it is not a decision already taken
+
+A finding may be posted only after a pass whose sole job is to **disprove** it:
+
+- "unused" → `git grep` the whole tree at head, on `main`, and in tests
+- "does not exist" → grep for it
+- "behaviour changed" → three-dot diff against `main`
+- "this test cannot fail" → name the production line you could delete with the test still green;
+  if it is the claim that matters, mutate and run once, and keep the surefire line
+- "this PR broke a test it does not touch" → **check the job attempts before blaming the PR.** A run
+  whose conclusion is `success` can still contain a failed first attempt, and `gh pr checks` shows
+  whichever it likes. Get the job's own run and compare attempts:
+  ```bash
+  gh api "repos/$REPO/actions/jobs/$JOB_ID" --jq '.run_id'
+  gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '.run_attempt'
+  for A in 1 2; do gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$A/jobs" \
+      --jq ".jobs[] | select(.name==\"test\") | \"attempt $A: \(.conclusion)\""; done
+  ```
+  Same commit, same base, red then green = a flaky test, and the PR is innocent. Real case: a red
+  build was blamed on a Spring Boot patch bump; attempt 2 passed unchanged, and the flake was in a
+  test on `main`. One green run on `main` is not a baseline for a test that can flake — comparing a
+  single green run against a single red one proves nothing.
+- "the contract says X" → read the schema or OpenAPI, not its examples; trace the value to the
+  producer. Real case: every doc example said `marketRef` was `mkt-<uuid>`, the schema said
+  `type: string`, and the producer emitted a bare UUID. The finding would have been wrong.
+- **"this is redundant, the value is already carried over there"** → redundancy is about **readers**,
+  not about the value existing twice. A header and a body field are different channels with different
+  consumers: a filter, a gateway or a mesh policy can act on a header without ever parsing the body.
+  Name who reads each channel before calling either one redundant. Real case: a PR added `X-Tenant-Id`
+  to the ledger client and the comment argued "the tenant is already a required body field". The
+  user pushed back — correctly — that a header and a body are not the same thing. The finding survived
+  only after checking consumers: cart/Catalog/auth/Pricing reject a call without the header
+  (`common-core`'s `TenantContextFilter`), ledger has no filter and no mesh policy reads it, and
+  its service design puts tenancy in the body on purpose. Same conclusion, sound reason — and the
+  comment had to be rewritten in place.
+
+Then search the repo's own history. "The ticket says X, the code does Y" is the exact shape of a
+finding that has usually already been argued out and settled the other way:
+
+```bash
+gh pr list --state all --limit 40 --json number --jq '.[].number' \
+  | xargs -I{} sh -c "gh api repos/$REPO/pulls/{}/comments --jq '.[].body' 2>/dev/null" \
+  | grep -i -C3 '<the name, flag or rule you are about to flag>'
+```
+
+A class that existed and was **deleted** is a decision, not an oversight — find the comment that
+removed it. Real case: `app.tenant_id` vs `app.current_scope` was raised across two rounds; PR 1
+had settled it weeks earlier and deleted the override on that decision.
+
+What does not survive goes in "Checked and clean" in the record, never on the PR.
+
+## 5. Write and post
+
+Follow the `simple-message` skill: the author may be a non-native speaker reading this cold.
+
+Plain, factual, straightforward. State what the code does and what it should do. No rhetorical framing,
+no verdict as a headline, no cleverness — "Green-but-wrong is inverted here: the red test is telling the
+truth" is a sentence the author has to decode before they learn anything. Write "The test fails because
+X. Expected: Y." Keep the same register in the triage note: it is a short factual statement of what is
+wrong, not a summary with a thesis.
+
+**Blunt. The conclusion is the first sentence, as a flat fact, in the strongest true words.** "`save`
+never throws here. This `catch` never runs. The rollback code inside it is dead." Then `Expected:` and
+the snippet. The mechanism — merge does not flush, the write happens at commit, commit is outside the
+`try` — is what *you* needed to be sure; the author does not need it to act, so it goes in `WORK.md`,
+not the comment. A comment that walks through four steps before saying what is wrong costs the author
+a read before it gives them anything. "Never runs", "dead", "useless", "wrong" are the right words when
+they are true; never soften a true one to "may not" or "in some cases".
+
+**Every comment must ask for a change.** No praise, no "just noting", no summary of the PR, nothing
+another reviewer already said, nothing already fixed — read the existing threads first. One problem
+per comment, under ~100 words, this shape:
+
+1. What happens now, in short sentences.
+2. Why, only if it is not obvious.
+3. `Expected:` one line.
+4. A **small snippet** with the fix — the few lines that change, never a whole method.
+
+> The order is read **before** `converge`. If this read fails, `converge` never runs and the order
+> stays PENDING.
+>
+> Expected: converge first, count after.
+>
+> ```java
+> Optional<ConvergedOrder> converged = orderConvergencePort.converge(transactionRef, outcome, failureReason);
+> converged.ifPresent(order -> ordersMetricsPort.recordcleanupsweepConverged(ageMs, outcome.getValue()));
+> ```
+
+Use a ` ```suggestion ` block only when the fix replaces exactly the commented lines; an empty one
+deletes them. The review body carries only what cannot be anchored to a changed line, or is empty.
+
+**An explanation earns its place only next to an ask.** Before posting, strike every sentence that just
+describes what the PR does. If what is left asks for nothing, the comment has nothing in it for the
+author — do not post it at all. Explaining the change back to the person who wrote it is the most
+common way a comment ends up costing them a read and giving them no action.
+### Checks must have run against the latest `main` — otherwise REQUEST_CHANGES
+
+Why: "request changes always if the checks didn't run against latest main, we had
+some problems when PRs were merged with green checks, but changes were made on main and checks remained
+green against the old main, and merge broke main." Green checks only prove the PR against the `main`
+they ran on.
+
+**Method — compare hashes, do not investigate.** Why: "don't check, just find the hash of the main
+that checks were made against, and compare it to the latest, if doesn't match, add a request changes
+with the reason." No test-merge, no build:
+
+```bash
+MAIN=$(gh api "repos/$REPO/branches/main" --jq .commit.sha)
+HEAD=$(gh pr view "$PR" --json headRefOid -q .headRefOid)
+gh api "repos/$REPO/actions/runs?head_sha=$HEAD&event=pull_request" \
+  --jq '.workflow_runs[] | "\(.name) base=\(.pull_requests[0].base.ref)@\(.pull_requests[0].base.sha[0:8]) \(.conclusion)"'
+```
+
+If the base the checks ran on is not `main` at `$MAIN` (behind `main`, or a stacked base like
+`ABC-123`), post a real `REQUEST_CHANGES` (not the `reviewing` lock) with the reason in the body, one
+line: `Checks ran against main@<old>; main is now <new>. Rebase on main and push so they run again.`
+Stacked children get it too. The triage note says it in words, last.
+
+**Never approve a PR whose base is not `main`.** Why: "don't approve PRs not into
+main". A stacked PR (base `ABC-123`) gets inline comments and `REQUEST_CHANGES` at most; the approval
+waits until it targets `main` and its checks ran against the latest `main`. Check `baseRefName` before
+every `APPROVE`.
+
+(Seen once: a PR, green and conflict-free, did not compile merged into `main` — another PR had landed a
+test calling an old constructor it changed. That is why the rule exists; finding such a break is
+not needed to apply it.)
+
+### The verdict — claim the review, then always clear it
+
+Post the verdict without being asked. The opening `REQUEST_CHANGES` is a **merge lock**, not an
+opinion about the code: it stops the PR being merged out from under a review that is still running,
+which is the failure the top of this file is about. It is what buys the time to be thorough.
+
+**Before reading the diff**, claim the PR:
+
+```bash
+MARKER_ID=$(gh api "repos/$REPO/pulls/$PR/reviews" --input - --jq .id <<'EOF'
+{"event": "REQUEST_CHANGES", "body": "reviewing: starting."}
+EOF
+)
+```
+
+**Keep the body a live status with visible progress.** Why: "update the status of
+the review instead of just 'reviewing' in requested changes message, about every 1 min", then "choose
+the interval dynamically based on the number of workflows and maybe something else", then, on a bare
+step line: "this is not enough … some kind of progress to be seen". A bare `reviewing` gives no sign
+the pass is alive or how far it got; a step line alone does not move for ten minutes while a workflow
+runs.
+
+`$PRW/bin/review-status.py` does it, with or without a workflow. The session writes
+`<step number> <what is happening>` into one file; the script builds the body from it:
+
+- **First, where we are:** a heading `🟡 reviewing: step 4 of 6, Find` and a bar `🟩🟩🟩🟨⬜⬜`
+  with the detail line. Why: "add some colors, unclear where we're at". Rows carry 🟢 done /
+  🟡 working / ⚪ waiting markers (these survive email and mobile), and the State cell is real
+  coloured text via math: `$\color{green}{\textsf{done}}$`. Tested on Enterprise 3.17 with
+  `gh api markdown`: `<span style=…>` loses its style and `<font color>` is dropped entirely, so HTML
+  cannot colour text; `<details>` and math `\color` both survive.
+- **Always:** a table of the six review steps — Lock, Ticket, Code, Find, Comments, Verdict — each
+  `done, N steps` / `working, N steps` / `waiting`, the current row in bold. N is the tool calls the
+  session made in that step, read from its own log, so a solo review shows movement too.
+- **Counts are only what is known.** `k of n done` and `step 4 of 6` are exact; a step count is how
+  many tool calls happened so far. There is no "N / total": an agent's total is not known in advance,
+  and an estimate from past runs is a guess (why: "don't guess … I asked if you know precisely").
+- **While a workflow runs:** "<step>, in detail", each phase a table — Check · What it does · State.
+  A finished phase is folded into `<details>` and lists every agent (why: "I like the spoilers,
+  actually you can show all agents now that they're hidden under a spoiler"). The running phase is
+  open; if it has finding checks, it shows one row per finder ("Tries to disprove the 4 findings of
+  the style check") with every agent in a fold under it, so the open part stays short (why:
+  "checking each finding section should be smaller").
+
+Start it with `run_in_background` right after the claim and keep its task id:
+
+```bash
+STATUS="<session scratchpad>/pr-<service>-$PR-status"   # "<n> <detail>", rewritten at every change
+echo "2 reading the ticket" > "$STATUS"
+$PRW/bin/review-status.py "$REPO" "$PR" "$MARKER_ID" "$STATUS" \
+  "~/.claude/projects/<project>/<session-id>"            # session dir: its .jsonl log and workflows
+```
+
+When it pushes: within 15 s of a milestone (the step line changes, or a check finishes); otherwise on a
+heartbeat of 60 s + 10 s per check running + 30 s while a Maven build runs, at most 180 s. More checks
+or a build means a longer step, so fewer refreshes are needed to show it moving. Write seconds into
+`$STATUS.interval` to override. It stops by itself when the PR is no longer OPEN. `DRY_RUN=1` prints
+the body once, to check it before starting.
+
+**What the approval waits for — and what it does not.** Why: "I don't want to wait on
+CI deploy / test before approving, if it fails PR merge is blocked anyway … a check will run on it
+anyway", then "but only deploy / test, a red CI on other checks can be non blocking for the merge".
+- **Do not wait for `CI / Deploy` (the `test` job).** It is required for merge, so a red run blocks
+  the merge by itself and the author has to act.
+- **Do wait for the other checks** (Code Quality, Security Scans, …). They are fast, and they do not
+  block the merge, so a red one is only caught if the review catches it. Red for a real reason: no
+  approval; red for infra: re-run it.
+- **Never approve while the checks ran on an older main, or while a rebase request of ours stands.**
+  Check `main` right before posting the approval. GitHub counts only a reviewer's **latest** review:
+  an approval posted after our rebase request cancels the block, and so does dismissing that approval
+  afterwards. Seen once: main moved seconds before the approval, the watcher's request was overridden,
+  and withdrawing the approval left the PR unblocked until a fresh request was posted.
+
+**Never end a pass while the verdict still waits.** If the approval only waits for CI, keep the lock
+up with the waiting line until the verdict is posted. Why: after a lock came off with the approval
+still waiting on CI, "nothing says that in the PR".
+
+**Say what the pass is waiting for.** Why: "put somewhere in the reviewing status
+what is it waiting for currently, cause Find step 4 is insufficient". Whenever the pass waits on
+something outside itself — a CI run, a re-run, an author's push — write it as the file's **second
+line**; it shows under the heading as "⏳ Waiting for: …". Name the run and the reason, e.g.
+`the test job re-run on main 078ceff (run 397304, attempt 2). The first run never tested: the CI runner
+could not reach Nexus.` Clear the line when the wait ends.
+
+Rewrite the file at every change. The detail says **progress only**, in plain words — `3 reading the
+code, 9 of 19 files`, `4 checking 6 findings`, `5 posting comments`. Never a finding, a verdict or a
+recap of the PR: text in a `REQUEST_CHANGES` body reads as an objection, and a finding belongs in an
+inline comment on its line.
+
+When launching a workflow — why: "see each agent short description what it does, maybe a
+short name":
+
+- Label agents `find:<lens>`, `verify:<lens>:<n>` and `critic`, and give phases plain titles (`Find`,
+  `Verify`, `Critic` are shown as "Looking for problems", "Checking each finding", "Looking for gaps").
+- Write `$STATUS.agents.json` with a short name and one line per finder, in plain words:
+  `{"find:ticket": ["ticket", "Compares the PR with the story's acceptance criteria"], …}`.
+  Finding checks and the critic are described from their label — **never put a finding's text in the
+  table**: it is unverified, and text in a `REQUEST_CHANGES` body reads as an objection.
+
+**When the pass is over, that marker always comes off** — it is scaffolding, never the last word.
+Why: "pr review status never reaches the last step, because the last step removes
+the lock". So the last status is pushed by hand, the finished table is kept, and only then the lock
+comes off:
+
+1. Stop the loop — `rm "$STATUS"`, then `TaskStop` its task — so it cannot write over the final body.
+2. Push the finished body once: every step green, `reviewed: all 6 steps done`, the finish time.
+3. Dismiss; the dismissal message is permanent, so it says when the pass finished.
+4. Minimize the entry. **Do not blank it**: the finished table is the record of the pass, folded away.
+
+```bash
+FINAL=1 $PRW/bin/review-status.py "$REPO" "$PR" "$MARKER_ID" "$STATUS" "<session dir>"
+gh api -X PUT "repos/$REPO/pulls/$PR/reviews/$MARKER_ID/dismissals" \
+  -f message="reviewed $(date -u +%Y-%m-%dT%H:%M:%SZ)" -f event=DISMISS
+NODE=$(gh api "repos/$REPO/pulls/$PR/reviews" --jq ".[] | select(.id==$MARKER_ID) | .node_id")
+gh api graphql -f query='mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:OUTDATED}){minimizedComment{isMinimized}}}' -F id="$NODE"
+```
+
+`FINAL=1` reads the step counts from `$STATUS.steps.json`, which the loop keeps, so run it before
+deleting that file. That leaves one timeline line — `reviewed 2026-09-17T16:40:02Z` — and a folded
+review whose body is the finished table.
+
+What GitHub allows, tested on Enterprise 3.17:
+
+- A submitted review **cannot be deleted** — REST `DELETE` and GraphQL `deletePullRequestReview` both
+  refuse anything non-pending.
+- An **`APPROVE` body can be empty** at submit time and can be blanked later with `PUT .../reviews/$ID`.
+  But an empty body is **one-way**: `PUT` on a review whose body is already empty returns
+  `422 Could not edit a review with a missing body`. So an approval submitted empty can never be given
+  text later — if CI goes red after the approval and the red is not the PR's fault, that goes in a new
+  issue comment, not in the approval. Tested on Enterprise 3.17.
+- The review **body can be blanked** with `PUT .../reviews/$ID`, which removes the status line —
+  but only *after* the dismissal. A review still in `COMMENTED` or `CHANGES_REQUESTED` must keep either
+  a body or at least one inline comment; `PUT` with an empty body on one that has neither returns
+  `422 Body required for pull request reviews that are comments or requesting changes`. So once a
+  round's inline comments are deleted, its `COMMENTED` review can no longer be blanked — **minimize it
+  instead**, same mutation as below. Tested on Enterprise 3.17.
+- A `COMMENT` review posted with an **empty body** disappears on its own once its last inline comment is
+  deleted — nothing is left to minimize, and its `node_id` lookup comes back empty. So post finding
+  reviews with `"body": ""`; deleting the thread is then the whole cleanup. Seen once.
+- The review **can be minimized** via GraphQL `minimizeComment`; `PullRequestReview` is `Minimizable`.
+- **Dismissing the marker also drops an earlier approval of yours.** The dismissed review becomes your
+  latest, so `reviewDecision` goes `APPROVED` -> `REVIEW_REQUIRED`; the old approval does not come
+  back. On a PR you approved in an earlier round, re-approve at the end if nothing is outstanding.
+  Seen once.
+- The dismissal **message is required and permanent** — it lands in a `review_dismissed` timeline event
+  with no edit or delete API, and a dismissed review cannot be re-dismissed. Write the timestamped line
+  the first time; there is no second chance at it.
+
+Then post the real outcome, re-checking `state` first:
+
+- **Nothing outstanding** — every finding of mine fixed or withdrawn, nothing left to ask for → approve
+  **with an empty body**. The approval is the whole message. `APPROVE` is the one event whose body may be
+  blank, so there is nothing left to write. Never recap what the PR does, what the author fixed, or what
+  you checked and found correct — they know what they wrote, and a recap is the same noise as a triage
+  note saying nothing is wrong. If one thing is still genuinely outstanding for someone else, that one
+  thing is the entire body and nothing else goes near it. CI red for reasons the PR did not cause (a base
+  scan flake) is named there too.
+- **Findings** — a `COMMENT` review carrying them, plus the triage note. Comments inform; they do not
+  hard-block, which is what the dismissal is for.
+
+```bash
+gh api "repos/$REPO/pulls/$PR/reviews" --input - <<'EOF'
+{"event": "APPROVE", "body": ""}
+EOF
+```
+
+Author and state gates still hold: never a verdict on the reviewer's (`$ME`) own PR, never on one already
+merged or closed.
+
+One review with all the inline comments. Build the bodies in Python and let `json.dumps` escape
+them — a shell heredoc breaks on backticks:
+
+```bash
+python3 - <<'PY'
+import json, subprocess
+REPO = "<owner/repo>"; PR = 0
+payload = {"event": "COMMENT", "body": "One line saying what the review is about.",
+           "comments": [{"path": "…/Foo.java", "line": 31, "side": "RIGHT", "body": """..."""}]}
+p = subprocess.run(["gh", "api", f"repos/{REPO}/pulls/{PR}/reviews", "--input", "-", "--jq", ".id"],
+                   input=json.dumps(payload), text=True, capture_output=True)
+print(p.stdout.strip() or p.stderr.strip())
+PY
+```
+
+**HTTP 422 = a line is not in the diff**, and the whole review is rejected. Anchor on a line inside a
+hunk of that file at the current head:
+
+```bash
+gh pr diff "$PR" | awk '/^\+\+\+ b\/.*Foo.java/{f=1;next} f&&/^diff --git/{f=0} f&&/^@@/{print}'
+```
+
+`@@ -132,18 +147,14 @@` → new lines 147..160 are commentable. A file not in the diff goes in the
+body. Re-compute anchors if the head moved since you read it.
+
+## 6. Triage — say what CI cannot
+
+The triage note exists for one case: the build is **green and the PR is still wrong**. That is the gap
+CI cannot cover.
+
+**Order is fixed: inline comments first, verdict, then the triage note last.** Why:
+"when reviewing, post comments with inline to code and suggested fix, then finally after review do
+triage notes". So:
+- Every ask about code is an **inline comment on its line, with the suggested fix**. Never put code or a
+  fix snippet in the triage note — it points at the inline comment by file and line instead.
+- The verdict must agree with what is open. **Never approve while any ask is open**, inline or in the
+  note. If a new finding turns up on a PR already approved, withdraw the approval first (dismiss it,
+  message `approval withdrawn <UTC>: <one line>`), then post the inline comment. An approval plus a note
+  asking for a code change was posted once and was called out as wrong.
+- Then, after the review is posted, the triage note: which open item matters most and what goes wrong if
+  it is not done. One or two sentences per item, no code.
+- **Squashing is never an ask.** Not inline, not in the triage note, not in the approval. The author
+  squashes from GitHub when merging. Why, on a PR held back only for a squash: "why didn't you
+  approve [it]?", then "squash is not a blocker, the author can do it from github". Messy
+  commit messages go in `WORK.md` only.
+- An ask that has no line to anchor on (push again so CI runs, get a registry fixed) goes in the note
+  only, in words. It is still an open ask, so no approval while it stands (an approval was removed for
+  exactly this once).
+- **Exactly one triage note per PR, and it is the last thing in the timeline.** Any action after it — an
+  approval withdrawn, a new review, a dismissal — means repost the note and delete the old one, so the
+  latest note always sits at the end. "Remove old triage, only one triage at the end, the latest triage."
+
+**No triage note at all when:**
+- the build is red for a real reason — CI already says stop, and repeating it is noise. A build red on a
+  **flake** is the opposite case: CI is saying stop and it is wrong, which is exactly what CI cannot tell
+  the author. Post the failing test, the one-line reason it is not theirs, and "re-run the job";
+- nothing is wrong — silence is the message; an approval already carries it.
+
+**Never open it by describing the PR.** Not what it now does, not what is fixed, not what is correct.
+A note that starts "the guard is in and both beans are excluded" has told the author nothing they can
+act on before they reach the sentence that matters. Start at the problem. Never write "nothing blocks
+the merge": the build's colour is already visible, and a note headed by a non-statement trains the
+author to skip the next one.
+
+Lead with, in this order of cost: a business rule misread (money, tenancy, grading first); an
+architecture or contract violation (cite document and line); an operational consequence (an alert
+that cannot fire, a scan on every heartbeat, a record dropped with only a log line); a claim the PR
+does not support (on a coverage PR, a test that cannot fail — say which AC cannot be ticked).
+Everything else is a follow-up on the story. Sort by cost of being wrong, not ease of fixing: a
+one-line pom duplicate Maven already prints is a follow-up; a value added to an enum the data model
+does not contain is not.
+
+```
+**Triage — one of these is wrong, the rest are cleanup.**
+<what to change, then what goes wrong if it is not changed — one sentence>
+Follow-up, not worth a round trip: <the rest>
+```
+
+If nothing is green-but-wrong, post no note. Then stop.
+
+Head the note with the commit it judges — `**Triage — head \`abc1234\`. …**` — so a reader can tell
+which push it describes. On any later round, post a fresh note and delete the previous one rather
+than editing; §7 says why.
+
+The note carries problems and fixes only. No list of what was checked and found correct, no "the build
+is green", no recap of the PR — the author reads it to find out what to do next, and a list of things
+already right buries the two lines that need action. The disprove pass still happens; what does not
+survive it goes in `WORK.md`, not on the PR.
+
+Every item leads with the action: "Sync the app before the rename, or a failed call leaves the two names
+different" — never "A failed call leaves the two names different". An item that only restates how the PR
+behaves, with its fix sitting in an inline thread, is a recap wearing a number. Give it the action or
+drop it and let the thread carry it.
+
+## 7. Next round — keep old comments honest
+
+A push, a reply, or a new PR in the same story can change an old comment's truth. List your threads
+and check each against the **new** head — `isOutdated` only says the line moved:
+
+```bash
+gh api graphql -f query='
+query($o:String!,$r:String!,$p:Int!){ repository(owner:$o,name:$r){ pullRequest(number:$p){
+  reviewThreads(first:50){ nodes{ id isResolved isOutdated
+    comments(first:5){ nodes{ databaseId author{login} path line body } } } } } } }' \
+ -F o="${REPO%/*}" -F r="${REPO#*/}" -F p="$PR" \
+ --jq '.data.repository.pullRequest.reviewThreads.nodes[] | "\(.id) resolved=\(.isResolved) \(.comments.nodes[0].author.login) \(.comments.nodes[0].path):\(.comments.nodes[0].line)", (.comments.nodes[1:][] | "   reply \(.author.login): \(.body[0:200])")'
+```
+
+**Only comments that still ask for something stay on the PR.** Anything the author cannot act on is
+noise that hides the one thing they can: a finding they have already fixed, a comment you withdrew as
+wrong, a correction about an earlier comment, a note that something is fine. Delete it — the reasoning
+belongs in `WORK.md`, which is where the round-by-round record lives. The exception is a finding the
+author fixed: that thread stays, replied to and resolved (below), as the record that it was asked and done.
+
+- **Fixed** → **reply, then resolve. Never delete it.** Why: "don't forget to reply and
+  resolve comments". The reply is one line naming the commit: `Fixed in \`abc1234\`: <what changed>.`
+  This replaces the earlier "resolve silently, delete later" rule.
+  ```bash
+  gh api "repos/$REPO/pulls/$PR/comments/$COMMENT_ID/replies" -f body='Fixed in `abc1234`: ...'
+  gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -F id="$THREAD_ID"
+  ```
+- **No longer applies, or you were wrong** → delete it.
+  `gh api -X DELETE "repos/$REPO/pulls/comments/$COMMENT_ID"`
+- **The `COMMENT` review those comments hung off** → minimize it once they are gone. Its body is a
+  summary of the round, which asks for nothing, and it cannot be blanked (see §5):
+  ```bash
+  NODE=$(gh api "repos/$REPO/pulls/$PR/reviews" --jq ".[] | select(.id==$REVIEW_ID) | .node_id")
+  gh api graphql -f query='mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:OUTDATED}){minimizedComment{isMinimized}}}' -F id="$NODE"
+  ```
+- **Still true, badly worded** → edit the inline comment in place, never pile on a new one.
+  Inline: `gh api -X PATCH "repos/$REPO/pulls/comments/$ID" -f body="$(cat b.md)"`
+  Review body: `gh api -X PUT "repos/$REPO/pulls/$PR/reviews/$REVIEW_ID" -f body="$(cat b.md)"`
+  Triage note: never patched — repost and delete, below.
+
+**Correct it, do not narrate the correction.** Own a mistake in one clause only if the author saw
+the old version and may have acted on it ("my round-1 comment asked for exactly this; the ask was
+wrong"). A version nobody saw is just fixed.
+
+**Every answered thread gets a decision, every round.** Why: "is resolving answered
+comments not a part of pr review skill?" — after a round that left three answered threads alone because
+the reviewer had written them by hand. **Threads from the `$ME` account are ours**, whether this
+skill posted them or the reviewer typed them; the same `gh` account posts both. Go through each one:
+
+| The author's answer | Action |
+|---|---|
+| Fixed in the code at the new head | Reply `Fixed in \`<sha>\`: <what changed>.`, then resolve |
+| "ok" / "will do", but the code has not changed | Leave open, no reply; check again at the next push |
+| A question of ours, answered | Resolve; reply only if the answer changes something |
+| Declines a nit, with a reason | Resolve (delivery over perfection); no reply needed |
+| Declines a real problem, with a reason that holds | Resolve; say in the next triage note that it was withdrawn |
+| Declines a real problem, reason does not hold | Reply once with the fact that decides it; keep open |
+| Contradicts an earlier decision of the reviewer's | Do not resolve; tell the reviewer in the report — their call |
+
+Before judging an answer, search for the decision behind the line: a thread asking "why do we log
+the ticket number?" was answered "got out" — but `ticket=` in that log came from the reviewer's own
+comment on an earlier PR. Taking it out reverses that request, so it went to the reviewer, not to a resolve.
+
+**Sweep stale change requests, every pass.** Why: "don't forget to check for stale
+requested changes". GitHub keeps **every** `CHANGES_REQUESTED` review of ours until it is dismissed —
+not only the latest. Once the round-3 rebase request was dismissed after the rebase, but the
+identical round-2 one stayed up and kept blocking. List them all, check each reason at the
+current head, and dismiss each one that no longer holds, with a message that says why:
+
+```bash
+gh api "repos/$REPO/pulls/$PR/reviews" --jq '.[] | select(.user.login==env.ME and .state=="CHANGES_REQUESTED") | "\(.id) at \(.commit_id[0:7]): \(.body)"'
+gh api -X PUT "repos/$REPO/pulls/$PR/reviews/$ID/dismissals" -f event=DISMISS \
+  -f message="rebased on main <sha>; checks now run on the latest main"
+```
+
+A rebase request holds while `git merge-base main <head>` is not the latest main. A dismissal is an
+action in the timeline, so the triage note is reposted after it (§6).
+
+Threads opened by other reviewers (not this account) are theirs to close — if they are fixed in the
+code, say so in the triage note and move on.
+
+**Replace the triage note, never edit it.** Post a new issue comment carrying the current state,
+then delete the previous one, so exactly one remains:
+
+```bash
+gh api "repos/$REPO/issues/$PR/comments" --input - <<< "$(jq -Rs '{body:.}' < note.md)"   # new first
+gh api -X DELETE "repos/$REPO/issues/comments/$OLD_ID"                                     # then the old
+```
+
+Post before deleting, so the PR is never left without one. An edited comment keeps its original
+position and timestamp, so by round three the newest assessment is dated to round one and sits buried
+above days of later activity — the author stops finding it, and a reply of theirs can appear *below*
+it as though it answered something newer. Inline comments are the opposite case: edit those in place,
+because they are anchored to a line and a second one reads as a separate complaint.
+
+Do not spend a mutation run re-proving a fix you
+can verify by reading — the one exception is a test that was proven vacuous: re-run the same
+mutation once and confirm it now goes red.
+
+## 8. Record it
+
+`$TICKETS/<service>/<ROOT-KEY>/WORK.md`, header line per the `jira-ticket` skill.
+**Read it before each round** — other sessions write there. Body:
+
+```markdown
+## Scope           PR, author, branch, base, what the ticket asked for; which sub-task owns what
+## Ticket vs PR    | AC | Ticket says | PR does | Verdict |   met / partly / missed / out of scope
+## Findings        numbered, one problem each, what was posted; UNVERIFIED labelled, never posted
+## Checked and clean   what was suspected and disproved, with the evidence
+## Todo            what is left, and who has to answer
+```
+
+The PR holds the conversation; the file holds the reasoning, so the next round does not start from
+zero and does not re-chase a ghost.
+
+## Checklist
+
+- [ ] One PR, the smallest open one unless a stack says otherwise
+- [ ] Author is not the reviewer (`$ME`); PR is OPEN — re-checked right before posting
+- [ ] `REQUEST_CHANGES` "reviewing: <step>" posted before reading the diff; status loop running,
+      file rewritten at every step, progress only
+- [ ] Ticket read, or its absence stated
+- [ ] Findings posted as they are found, not held for verification; no Workflow
+- [ ] Every finding survived a disprove pass and a prior-decision search
+- [ ] One problem per comment, under ~100 words, plain factual words with no rhetorical framing, a fix snippet, an anchor inside the diff
+- [ ] Blunt: the first sentence of every comment is the conclusion as a flat fact; the mechanism that
+      proved it is in `WORK.md`, not on the PR
+- [ ] Every comment asks for a change; nothing repeats another reviewer or something already fixed
+- [ ] No comment explains the PR back to its author — strike the describing sentences, and if no ask
+      is left, do not post it
+- [ ] Triage note only if the build is green and something is still wrong, and only for what the
+      inline comments do not already say; posted as a NEW comment headed by the head commit, previous one deleted
+- [ ] Nothing on the PR lists what was checked and found correct, or recaps what the PR does — not in a
+      comment, not in the triage note, not in the approval body; that lives in `WORK.md`
+- [ ] Every `CHANGES_REQUESTED` of ours listed, not just the latest; stale ones dismissed with the reason
+- [ ] Every answered thread decided by the table in §7, hand-written threads of the reviewer's account included;
+      old threads resolved, deleted, or edited in place — never narrated
+- [ ] Every comment left on the PR still asks for something; fixed, withdrawn and informational ones deleted
+- [ ] Status loop stopped first; finished body pushed (`FINAL=1`); marker dismissed with
+      `reviewed <UTC timestamp>` and minimized, not blanked; then the real verdict
+- [ ] `WORK.md` updated
+
+## This skill is unfinished on purpose
+
+It is a record of what has been learned so far, not a fixed specification, and Claude should edit it during a
+session rather than at the end of one. Update it the moment a pattern shows itself:
+
+- **The user corrects the same thing twice.** One correction is a mistake; the second is a missing rule. Write
+  the rule down, with the reason, so the third correction never has to happen.
+- **A step turns out to be wrong, incomplete or in the wrong order** — fix the step, do not work around it.
+- **Something cost real time to work out** — a non-obvious gotcha, a tool that needed a specific flag, a check
+  that had to be read before it could be trusted. That belongs here while it is still fresh.
+- **A decision was taken and an alternative rejected.** Record the rejected one and why, or it will be proposed
+  again in a later session.
+- **The user states a preference about how the work is done**, not just what the work is. That is a standing
+  instruction and outlives the task.
+
+**You have standing permission to edit this file at any time — do not ask first.** The user has said so
+explicitly; treating each edit as something to be approved is the failure mode this section exists to prevent.
+Edit it mid-session, the moment the pattern shows, not in a tidy-up at the end.
+
+Write the rule plus its reason — a rule whose reason is missing gets dropped the first time it is inconvenient.
+Say plainly, in the reply, that the skill was updated and what changed, so the user can veto it. Two things are
+still worth raising rather than deciding alone: a new rule that contradicts one already written here, and
+anything that would rewrite an instruction the user gave in their own words.

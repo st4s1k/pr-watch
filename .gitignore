@@ -7,3 +7,5 @@ state/
 *.app/
 __pycache__/
 .DS_Store
+config.json.bak
+*.bak

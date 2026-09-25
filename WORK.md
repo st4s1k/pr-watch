@@ -35,15 +35,22 @@ updater) → short report. ~5 items max, well under an hour.
      the owner's heartbeat stops; the dashboard shows the owner;
    - keep the skill's "live lock or finished record?" check as a second guard;
    - tests with two simulated sessions: exactly one claims and locks; handover; expired claim taken over.
-2. **Check presets + coffee + Recent + theme.**
+2. **Check presets + coffee + Recent + themes.**
    - header buttons 1m · 5m · 15m · 30m · 1h (current highlighted); rewrite + reload the LaunchAgent; toast;
    - "☕ Buy me a coffee" in the header, the wizard's last step and the README footer; dialog with the
      maintainer's payment details and a Copy button, read only from the tracked `support.json` (hidden if the
      file is missing); `support.json` is the one exception to the personal-string check;
    - Recent: 5 entries per page with pagination (newest first, Previous / Next + page numbers, keeps the page on
      refresh);
-   - theme switch Auto / Light / Dark in the header (remembered in the browser, storage wrapped in try/catch) and in
-     Settings; README screenshots retaken in dark and light (headless Chrome `--force-dark-mode` for dark).
+   - themes: **Light, Dark, Cosmic Purple**, plus **Auto** (follows the OS between Light and Dark; the default). A theme
+     picker in the header and in Settings, remembered in the browser (storage wrapped in try/catch). Cosmic Purple: deep
+     space background with a soft violet/indigo gradient and a faint CSS-only starfield, violet and magenta accents, a
+     cyan highlight, light lavender text; status colours tuned for it (green, amber, rose) with enough contrast. All three
+     themes readable everywhere (cards, pills, dialogs, setup page, focus rings).
+   - README hero image `docs/themes.png`: one picture of the same dashboard view cut into **three diagonal slices** —
+     Light | Dark | Cosmic Purple — each slice labelled, clean diagonal seams (the classic theme-preview style). Built by a
+     committed script (`docs/make-theme-preview.sh`: three headless-Chrome shots of the fixture dashboard, composed with
+     an HTML page using CSS `clip-path` polygons and shot again — no image libraries), so it can be regenerated.
 3. **Resolved threads.** A reviewer thread that someone else resolved since the last mark is a change that
    needs a pass (GraphQL `reviewThreads`: `isResolved`, `resolvedBy`); card reason "<author> resolved your
    comment on <path>". Fake-gh GraphQL fixtures.

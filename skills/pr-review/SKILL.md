@@ -272,6 +272,8 @@ per comment, under ~100 words, this shape:
 3. `Expected:` one line.
 4. A **small snippet** with the fix — the few lines that change, never a whole method.
 5. **Links inside the sentences** — each claim links its source right where it is made, never a list at the end.
+6. **The way out, as the last line**, in italics: `_Wrong or disagree? Resolve this thread and the review won't hold the PR on it._`
+   Why: the author must be able to overrule a comment without a round trip; a resolved thread is their answer.
 
 > The order is [read **before** `converge`](https://<host>/<org>/<repo>/blob/<head-sha>/src/…/cleanupsweepService.java#L88-L94).
 > If this read fails, `converge` never runs and the order stays PENDING, which
@@ -549,7 +551,8 @@ triage notes". So:
 - Every ask about code is an **inline comment on its line, with the suggested fix**. Never put code or a
   fix snippet in the triage note — it points at the inline comment by file and line instead.
 - The verdict must agree with what is open. **Never approve while any ask is open**, inline or in the
-  note. If a new finding turns up on a PR already approved, withdraw the approval first (dismiss it,
+  note. Open means **our threads that are still unresolved**, plus asks in the triage note; a thread the
+  author resolved is closed, whatever the reason. If a new finding turns up on a PR already approved, withdraw the approval first (dismiss it,
   message `approval withdrawn <UTC>: <one line>`), then post the inline comment. An approval plus a note
   asking for a code change was posted once and was called out as wrong.
 - Then, after the review is posted, the triage note: which open item matters most and what goes wrong if
@@ -659,8 +662,10 @@ skill posted them or the reviewer typed them; the same `gh` account posts both. 
 | The author's answer | Action |
 |---|---|
 | Fixed in the code at the new head | Reply `Fixed in \`<sha>\`: <what changed>.`, then resolve |
+| "done", but only part of the ask is in the code | Reply in the thread: what is fixed (one clause, commit link), then only what is left, with its link and a snippet; keep open. Never resolve on the word "done" — read the diff (seen once: three "done" replies, all three half done) |
 | "ok" / "will do", but the code has not changed | Leave open, no reply; check again at the next push |
 | A question of ours, answered | Resolve; reply only if the answer changes something |
+| **The author resolved our thread** without a fix (disagrees, or the comment is wrong) | The finding is withdrawn: it holds nothing, is not reopened, is never posted again in a later round, and is not repeated in the triage note. Record it in `WORK.md` as "withdrawn by the author". Only a new push that makes the same problem worse in a new place is a new finding |
 | Declines a nit, with a reason | Resolve (delivery over perfection); no reply needed |
 | Declines a real problem, with a reason that holds | Resolve; say in the next triage note that it was withdrawn |
 | Declines a real problem, reason does not hold | Reply once with the fact that decides it; keep open |

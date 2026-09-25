@@ -55,6 +55,8 @@ button:disabled { opacity: .5; cursor: default; }
 .switch input:checked + .track::after { transform: translateX(16px); }
 .switch.busy { opacity: .5; pointer-events: none; }
 .sep { width: 1px; height: 24px; background: var(--line); }
+.autocount { color: var(--muted); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.autocount.full { color: var(--amber); }
 a.link { color: var(--blue); text-decoration: none; font-weight: 550; cursor: pointer; }
 a.link:hover { text-decoration: underline; }
 .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; }
@@ -147,13 +149,58 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
   color: var(--text); font: inherit; }
 .field textarea { min-height: 56px; resize: vertical; }
 .bad input, .bad textarea { border-color: var(--red); }
-.repo-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr auto auto; gap: 6px; align-items: center; margin-top: 6px; }
+.repo-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 58px 78px auto; gap: 6px; align-items: center; margin-top: 6px; }
 .repo-row .err { grid-column: 1 / -1; }
-.repo-head-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr auto auto; gap: 6px; color: var(--muted);
+.repo-head-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 58px 78px auto; gap: 6px; color: var(--muted);
   font-size: 12px; margin-top: 8px; }
 .sheet .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
 .sheet .note { color: var(--amber); font-size: 12.5px; }
 .remove { border: 0; background: none; color: var(--red); cursor: pointer; font-size: 16px; }
+.version { border: 0; background: none; box-shadow: none; padding: 2px 4px; display: inline-flex; align-items: center; gap: 6px;
+  color: var(--muted); font-size: 12.5px; font-weight: 550; }
+.version:hover { background: none; color: var(--text); }
+.updbtn { display: none; align-items: center; gap: 6px; background: var(--green); border-color: var(--green); color: #fff;
+  padding: 6px 13px; border-radius: 999px; box-shadow: var(--shadow); }
+.updbtn:hover { background: var(--green); filter: brightness(1.08); }
+.updbtn.show { display: inline-flex; animation: pop .35s ease-out; }
+.updbtn svg { width: 14px; height: 14px; }
+@keyframes pop { 0% { transform: scale(.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.dialog { position: fixed; inset: 0; background: rgba(8,10,14,.45); display: none; align-items: center; justify-content: center;
+  padding: 24px 16px; z-index: 30; backdrop-filter: blur(2px); }
+.dialog.open { display: flex; }
+.dialog .box { background: var(--panel); border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.3); width: 100%; max-width: 620px;
+  max-height: calc(100vh - 48px); display: flex; flex-direction: column; overflow: hidden; }
+.dialog .head { padding: 18px 22px 10px; }
+.dialog .head h2 { font-size: 18px; margin: 0; color: var(--text); text-transform: none; letter-spacing: -.01em; }
+.dialog .head .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.dialog .body { padding: 4px 22px 8px; overflow-y: auto; }
+.dialog .foot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 14px 22px 18px;
+  border-top: 1px solid var(--line); }
+.dialog .foot .left { margin-right: auto; color: var(--muted); font-size: 12.5px; }
+.entry { padding: 12px 0; } .entry + .entry { border-top: 1px solid var(--line); }
+.entry .etitle { font-weight: 650; font-size: 14.5px; }
+.entry .emeta { color: var(--muted); font-size: 12px; margin: 2px 0 6px; display: flex; gap: 8px; align-items: center; }
+.entry ul { margin: 0; padding-left: 0; list-style: none; }
+.entry li { padding: 3px 0 3px 0; display: flex; gap: 8px; align-items: baseline; }
+.entry li .tag { flex: none; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  padding: 1px 7px; border-radius: 6px; background: var(--grey-bg); color: var(--grey); }
+.entry li .tag.added { background: var(--green-bg); color: var(--green); }
+.entry li .tag.changed { background: var(--blue-bg); color: var(--blue); }
+.entry li .tag.fixed { background: var(--amber-bg); color: var(--amber); }
+.entry code, .dialog code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; padding: 1px 5px;
+  border-radius: 5px; background: var(--grey-bg); }
+.warnbox { margin: 10px 0 4px; padding: 9px 12px; border-radius: 10px; background: var(--amber-bg); color: var(--amber); font-size: 13px; font-weight: 550; }
+.warnbox.bad { background: var(--red-bg); color: var(--red); }
+.steps { list-style: none; margin: 8px 0; padding: 0; }
+.steps li { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
+.steps li .icon { width: 22px; height: 22px; }
+.commits { margin: 4px 0 10px; color: var(--muted); font-size: 13px; }
+.commits summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.commits ul { list-style: none; margin: 0; padding: 0; }
+.commits li { padding: 3px 0; }
+.done-big { text-align: center; padding: 18px 0 8px; }
+.done-big .icon { width: 44px; height: 44px; border-radius: 14px; margin: 0 auto 8px; }
+.done-big .icon svg { width: 22px; height: 22px; }
 </style>
 </head>
 <body>
@@ -170,6 +217,8 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
     </div>
     <span class="meta" id="lastCheck"></span>
     <span class="spacer"></span>
+    <button class="updbtn" id="updBtn" title="A new version of this tool is available"></button>
+    <button class="version" id="versionBtn" title="What's new in this version"></button>
     <button class="gear" id="gearBtn" title="Settings: everything in config.json">⚙&nbsp;Settings</button>
   </header>
 
@@ -183,9 +232,14 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
     <label class="switch" id="notifySw" title="macOS notifications on each change">
       <input type="checkbox" id="notify"><span class="track"></span>Notifications
     </label>
+    <label class="switch" id="autoSw" title="A coding-agent session reviews new events by itself. Off: you only get notified (no usage).">
+      <input type="checkbox" id="autoReview"><span class="track"></span>Automatic review
+    </label>
+    <span class="autocount" id="autoCount"></span>
     <span class="spacer"></span>
     <a class="link" data-action="open-events">Events log</a>
     <a class="link" data-action="open-log">Actions log</a>
+    <a class="link" id="checkUpd" title="Look for a new version of this tool now">Check for updates</a>
   </div>
 
   <div class="banner" id="banner"></div>
@@ -217,6 +271,13 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
     </div>
   </div>
 </div>
+<div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+  <div class="box">
+    <div class="head"><h2 id="dlgTitle"></h2><div class="sub" id="dlgSub"></div></div>
+    <div class="body" id="dlgBody"></div>
+    <div class="foot" id="dlgFoot"></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -237,6 +298,9 @@ const ICON = {
   spinner: '<svg class="spin" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2a6 6 0 1 0 6 6"/></svg>',
   draft: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13l1-3 7-7 2 2-7 7z"/></svg>',
   dot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor"/></svg>',
+  spark: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l2 2M10 10l2 2M12 4l-2 2M6 10l-2 2"/></svg>',
+  bell: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3zM6.5 13.5a1.5 1.5 0 0 0 3 0"/></svg>',
+  update: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 12.5v1h11v-1"/></svg>',
 };
 let state = null, busy = false;
 const OPEN_SETTINGS = location.hash === "#settings";   // #settings opens the Settings view directly
@@ -305,9 +369,32 @@ function renderHeader() {
   $("pauseBtn").className = w.running ? "" : "primary";
   $("blocker").checked = w.blocker;
   $("notify").checked = w.notify;
+  const ar = state.autoReview || {enabled: true};
+  $("autoReview").checked = ar.enabled;
+  const limits = [ar.maxLines ? `PRs up to ${ar.maxLines} lines` : "", ar.maxPerDay ? `${ar.maxPerDay} a day` : ""].filter(Boolean).join(", ");
+  $("autoSw").title = "A coding-agent session reviews new events by itself" + (limits ? ` (${limits})` : "") + ". Off: you only get notified (no usage).";
+  const count = $("autoCount");
+  count.textContent = ar.enabled && ar.maxPerDay ? `${ar.today} / ${ar.maxPerDay} today` : "";
+  count.className = "autocount" + (ar.enabled && ar.maxPerDay && ar.today >= ar.maxPerDay ? " full" : "");
   const banner = $("banner");
   banner.style.display = state.error ? "block" : "none";
   banner.textContent = state.error ? "GitHub unreachable: " + state.error : "";
+  renderVersion();
+}
+
+function renderVersion() {                             // the version badge and the "Update available" button
+  const u = state.update || {};
+  const vb = $("versionBtn");
+  if (u.localShort) {
+    const day = u.localDate ? new Date(u.localDate).toLocaleDateString(undefined, {day: "numeric", month: "short"}) : "";
+    vb.innerHTML = `<span class="sha">${esc(u.localShort)}</span>${esc(day)}`;
+    vb.style.display = "";
+  } else vb.style.display = "none";
+  const up = $("updBtn");
+  if (u.behind > 0) {
+    up.innerHTML = `${ICON.update}Update available · ${u.behind}`;
+    if (!up.classList.contains("show")) up.classList.add("show");
+  } else up.classList.remove("show");
 }
 
 function cardOf(pr, repo) {
@@ -327,6 +414,9 @@ function cardOf(pr, repo) {
   else pills.push(pill("", "No CI", "dot"));
   if (ci.onLatestMain === false) pills.push(pill("amber", "CI on old main", "main"));
   if (pr.draft) pills.push(pill("", "Draft", "draft"));
+  if (pr.review) pills.push(pr.review.auto
+    ? pill("blue", "review: auto", "spark", "", "A coding-agent session reviews its next event by itself")
+    : pill("", pr.review.text, "bell", "", "Its next event only notifies you"));
   if (pr.base !== pr.defaultBranch) pills.push(pill("", "→ " + pr.base, "main"));
   const unblockBtn = pr.myRequests > 0
     ? `<button class="unblock" data-unblock="${esc(repo)}#${pr.number}" title="Dismiss your change requests on this PR">Unblock</button>` : "";
@@ -359,6 +449,9 @@ function renderPrs() {
         ${repo.main ? `<span class="sha" title="${esc(repo.branch)}">${esc(repo.main)}</span>` : ""}
         <span class="count">${prs.length} open</span>
         <span class="spacer"></span>
+        <label class="switch small" title="Automatic review for ${esc(repo.name)}">
+          <input type="checkbox" data-auto-repo="${esc(repo.name)}" ${repo.autoReview !== false ? "checked" : ""}><span class="track"></span>Auto review
+        </label>
         <label class="switch small" title="Rebase blocker for ${esc(repo.name)}">
           <input type="checkbox" data-repo="${esc(repo.name)}" ${repo.blocker ? "checked" : ""}><span class="track"></span>Blocker
         </label>
@@ -370,10 +463,17 @@ function renderPrs() {
   });
   document.querySelectorAll("input[data-repo]").forEach(box => box.onchange = e =>
     act(e.target.checked ? "repo-blocker-on" : "repo-blocker-off", e.target.closest(".switch"), {repo: box.dataset.repo}));
+  document.querySelectorAll("input[data-auto-repo]").forEach(box => box.onchange = e =>
+    act(e.target.checked ? "repo-auto-review-on" : "repo-auto-review-off", e.target.closest(".switch"), {repo: box.dataset.autoRepo}));
 }
 
 function kindOf(item) {
   const t = item.text;
+  if (t.startsWith("pr-watch ")) {                      // this tool's own lines: updates
+    if (t.includes("update available")) return ["green", "update", t.replace(/^pr-watch /, "New version: ")];
+    if (t.includes("updated")) return ["green", "update", t.replace(/^pr-watch updated (\w+) -> (\w+)(.*?):.*/, "Updated $1 → $2$3")];
+    return ["", "update", t];
+  }
   if (item.source === "action") {
     if (t.includes("request changes")) return ["red", "lock", t.replace(/: request changes: .*/, ": blocked, rebase needed")];
     if (t.includes("cancelled its block")) return ["amber", "lock", t.replace(/: dismiss .*/, ": old request replaced")];
@@ -461,6 +561,7 @@ $("pauseBtn").onclick = () => act(state && state.watcher.running ? "pause" : "re
 $("runBtn").onclick = () => act("run");
 $("blocker").onchange = e => act(e.target.checked ? "blocker-on" : "blocker-off", $("blockerSw"));
 $("notify").onchange = e => act(e.target.checked ? "notify-on" : "notify-off", $("notifySw"));
+$("autoReview").onchange = e => act(e.target.checked ? "auto-review-on" : "auto-review-off", $("autoSw"));
 document.querySelectorAll("a[data-action]").forEach(a => a.onclick = () => act(a.dataset.action));
 
 function tick() {                                     // the cooldown to the next check, every second
@@ -493,9 +594,9 @@ setInterval(() => {                                   // keep "x ago" and the co
   if (state.watcher.lastCheck) $("lastCheck").textContent = "last check " + ago(state.watcher.lastCheck);
   document.querySelectorAll("[data-at]").forEach(el => el.textContent = ago(el.dataset.at));
 }, 1000);
-setInterval(() => { if (!busy) load(); }, 10000);
+setInterval(() => { if (!busy && !dialogBusy) load(); }, 10000);
 setInterval(() => {                                   // a check just landed: refresh at once, not in 10 s
-  if (!busy && state && state.watcher.running && state.watcher.lastCheck
+  if (!busy && !dialogBusy && state && state.watcher.running && state.watcher.lastCheck
       && Date.now() - Date.parse(state.watcher.lastCheck) > (state.watcher.interval || 60) * 1000 + 3000) load();
 }, 5000);
 load();
@@ -512,6 +613,11 @@ const FIELDS = [
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Optional."],
   ["tickets_dir", "Tickets folder", "text", "Where the review skills keep ticket notes."],
   ["reference_repos", "Reference repos", "textarea", "Local folders the review skills read for decisions and contracts, one per line. Optional."],
+  ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage)."],
+  ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit."],
+  ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit."],
+  ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new version of this tool. 0 turns it off. Default 1800 (30 min)."],
+  ["update_branch", "Update from branch", "text", "Where new versions come from, e.g. main or origin/main. Empty: the branch this copy tracks."],
 ];
 let cfgLoaded = null;
 function openSettings() { $("settings").classList.add("open"); loadConfig(); }
@@ -527,22 +633,29 @@ async function loadConfig() {
 }
 function drawConfig(cfg, errors) {
   let html = FIELDS.map(([key, label, kind, help]) => {
-    const value = cfg[key] === undefined ? "" : cfg[key];
+    const raw = getKey(cfg, key);
+    const value = raw === undefined || raw === null ? "" : raw;
     let input;
-    if (kind === "checkbox") input = `<label class="switch small"><input type="checkbox" data-key="${key}" ${value !== false ? "checked" : ""}><span class="track"></span></label>`;
+    if (kind === "checkbox") input = `<label class="switch small"><input type="checkbox" data-key="${key}" ${raw !== false ? "checked" : ""}><span class="track"></span></label>`;
     else if (kind === "textarea") input = `<textarea data-key="${key}">${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
     else input = `<input type="${kind}" data-key="${key}" value="${esc(String(value))}">`;
     const err = errors[key] ? `<div class="err">${esc(errors[key])}</div>` : "";
     return `<div class="field ${errors[key] ? "bad" : ""}"><label>${label}</label><div>${input}</div><div class="help">${help}</div>${err}</div>`;
   }).join("");
-  html += `<div class="field ${errors.repos ? "bad" : ""}"><label>Repos</label><div class="help">One row per repo. Host empty = the default host. Blocker = the rebase blocker for that repo.</div>
+  html += `<div class="field ${errors.repos ? "bad" : ""}"><label>Repos</label><div class="help">One row per repo. Host empty = the default host. Blocker = the rebase blocker for that repo. Auto review = a coding-agent session reviews its events by itself.</div>
     ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}</div>
-    <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>blocker</span><span></span></div>
+    <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>blocker</span><span>auto review</span><span></span></div>
     <div id="repoRows">` + (cfg.repos || []).map((r, i) => repoRow(r, errors["repos." + i])).join("") + `</div>
     <button id="addRepo" style="margin-top:8px">+ Add repo</button>`;
   $("cfgForm").innerHTML = html;
   $("addRepo").onclick = () => { $("repoRows").insertAdjacentHTML("beforeend", repoRow({blocker: true})); wireRemove(); };
   wireRemove();
+}
+function getKey(cfg, key) { return key.split(".").reduce((o, k) => (o == null ? undefined : o[k]), cfg); }
+function setKey(cfg, key, value) {
+  const parts = key.split("."), last = parts.pop();
+  let o = cfg; parts.forEach(k => { o[k] = Object.assign({}, o[k] || {}); o = o[k]; });
+  o[last] = value;
 }
 function repoRow(r, err) {
   return `<div class="repo-row ${err ? "bad" : ""}">
@@ -550,6 +663,7 @@ function repoRow(r, err) {
     <input type="text" data-r="name" placeholder="short" value="${esc(r.name || "")}">
     <input type="text" data-r="host" placeholder="default" value="${esc(r.host || "")}">
     <label class="switch small"><input type="checkbox" data-r="blocker" ${r.blocker !== false ? "checked" : ""}><span class="track"></span></label>
+    <label class="switch small"><input type="checkbox" data-r="auto_review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span></label>
     <button class="remove" title="Remove this repo">✕</button>
     ${err ? `<div class="err">${esc(err)}</div>` : ""}</div>`;
 }
@@ -558,10 +672,12 @@ function readForm() {
   const cfg = Object.assign({}, cfgLoaded);
   document.querySelectorAll("#cfgForm [data-key]").forEach(el => {
     const key = el.dataset.key;
-    if (el.type === "checkbox") cfg[key] = el.checked;
-    else if (el.type === "number") cfg[key] = Number(el.value);
-    else if (key === "reference_repos") cfg[key] = el.value.split("\n").map(x => x.trim()).filter(Boolean);
-    else cfg[key] = el.value.trim();
+    let value;
+    if (el.type === "checkbox") value = el.checked;
+    else if (el.type === "number") value = el.value.trim() === "" ? null : Number(el.value);
+    else if (key === "reference_repos") value = el.value.split("\n").map(x => x.trim()).filter(Boolean);
+    else value = el.value.trim();
+    setKey(cfg, key, value);
   });
   const old = {}; (cfgLoaded.repos || []).forEach(r => old[r.repo] = r);
   cfg.repos = [...document.querySelectorAll("#repoRows .repo-row")].map(row => {
@@ -569,6 +685,7 @@ function readForm() {
     const entry = Object.assign({}, old[get("repo").value.trim()] || {});
     entry.repo = get("repo").value.trim(); entry.name = get("name").value.trim();
     entry.blocker = get("blocker").checked;
+    if (get("auto_review").checked) delete entry.auto_review; else entry.auto_review = false;
     const host = get("host").value.trim(); if (host) entry.host = host; else delete entry.host;
     return entry;
   }).filter(r => r.repo || r.name);
@@ -605,6 +722,137 @@ $("cfgCheck").onclick = () => sendConfig(true);
 $("cfgUndo").onclick = undoConfig;
 $("settings").addEventListener("click", e => { if (e.target.id === "settings") closeSettings(); });
 if (OPEN_SETTINGS) openSettings();
+
+// ---------- Updates: the changelog dialog, "Update now", "What's new" ----------
+let dialogBusy = false;
+function inline(text) {                                // tiny markdown: **bold**, `code`
+  return esc(text).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+}
+function entryHtml(entry) {
+  const items = entry.lines.map(line => {
+    const bullet = line.replace(/^\s*[-*]\s+/, "");
+    const tag = bullet.match(/^\*\*(Added|Changed|Fixed|Removed|Security)\*\*\s*(.*)$/i);
+    return tag ? `<li><span class="tag ${tag[1].toLowerCase()}">${esc(tag[1])}</span><span>${inline(tag[2])}</span></li>`
+               : `<li><span>${inline(bullet)}</span></li>`;
+  }).join("");
+  const sha = entry.sha ? `<span class="sha">${esc(entry.sha.slice(0, 7))}</span>` : "";
+  return `<div class="entry"><div class="etitle">${esc(entry.title)}</div>
+    <div class="emeta">${esc(entry.date)} ${sha}</div><ul>${items}</ul></div>`;
+}
+function openDialog(title, sub, body, buttons) {
+  $("dlgTitle").textContent = title; $("dlgSub").innerHTML = sub; $("dlgBody").innerHTML = body;
+  $("dlgFoot").innerHTML = buttons.map((b, i) => b.html ? b.html
+    : `<button id="dlgB${i}" class="${b.primary ? "primary" : ""}">${esc(b.label)}</button>`).join("");
+  buttons.forEach((b, i) => { if (!b.html) $("dlgB" + i).onclick = b.onclick; });
+  $("dialog").classList.add("open");
+  const primary = $("dlgFoot").querySelector("button.primary") || $("dlgFoot").querySelector("button");
+  if (primary) primary.focus();
+}
+function closeDialog() { if (!dialogBusy) $("dialog").classList.remove("open"); }
+$("dialog").addEventListener("click", e => { if (e.target.id === "dialog") closeDialog(); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if ($("dialog").classList.contains("open")) closeDialog();
+  else if ($("settings").classList.contains("open")) closeSettings();
+});
+
+function showWhatsNew() {
+  const u = (state && state.update) || {};
+  const when = u.localDate ? new Date(u.localDate).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"}) : "";
+  const body = u.current ? entryHtml(u.current) : '<p class="meta">No changelog entry for this version.</p>';
+  const checked = u.checkedAt ? `Last looked for updates ${ago(u.checkedAt)}` : "Not checked for updates yet";
+  openDialog("What's new", `Version <span class="sha">${esc(u.localShort || "?")}</span> · ${esc(when)}`, body,
+    [{html: `<span class="left">${esc(checked)}</span>`}, {label: "Close", primary: true, onclick: closeDialog}]);
+}
+
+function showUpdate() {
+  const u = (state && state.update) || {};
+  if (!(u.behind > 0)) { showWhatsNew(); return; }
+  const entries = (u.changes || []).map(entryHtml).join("");
+  const fallback = (u.commits || []).map(c => `<li><span><span class="sha">${esc(c.sha)}</span> ${esc(c.title)}</span></li>`).join("");
+  let body = entries
+    ? entries + `<details class="commits"><summary>All ${u.behind} commit${u.behind === 1 ? "" : "s"}</summary><ul>${fallback}</ul></details>`
+    : `<div class="entry"><div class="etitle">Changes</div><ul>${fallback}</ul></div>`;
+  if (u.dirty && u.dirty.length) body = `<div class="warnbox bad">This copy has local changes (${esc(u.dirty.slice(0, 3).join(", "))}${u.dirty.length > 3 ? " …" : ""}). The update will be refused until they are committed or reverted.</div>` + body;
+  else if (u.ahead > 0) body = `<div class="warnbox bad">This copy has ${u.ahead} local commit(s) that are not on ${esc(u.ref)}. Only a fast-forward is safe, so the update will be refused.</div>` + body;
+  const sub = `<span class="sha">${esc(u.localShort)}</span> → <span class="sha">${esc(u.remoteShort)}</span> · ${u.behind} change${u.behind === 1 ? "" : "s"} on ${esc(u.ref)}`;
+  openDialog("Update available", sub, body, [
+    {label: "Cancel", onclick: closeDialog},
+    {label: "Update now", primary: true, onclick: runUpdate}]);
+}
+
+function progress(rows) {
+  return `<ul class="steps">${rows.map(([colour, icon, text]) =>
+    `<li><span class="icon ${colour}">${ICON[icon]}</span><span>${text}</span></li>`).join("")}</ul>`;
+}
+
+async function runUpdate() {
+  dialogBusy = true;
+  $("dlgFoot").innerHTML = '<span class="left">Please keep this page open.</span>';
+  $("dlgBody").innerHTML = progress([["blue", "spinner", "Fetching the new version and fast-forwarding…"]]);
+  let result;
+  try {
+    const answer = await fetch("/api/update?t=" + encodeURIComponent(TOKEN), {method: "POST"});
+    result = await answer.json();
+  } catch (failure) {
+    result = {ok: false, message: "The dashboard did not answer. Try again, or run git pull and ./install.sh."};
+  }
+  if (!result.ok || !result.updated) {
+    dialogBusy = false;
+    const colour = result.ok ? "green" : "red", icon = result.ok ? "check" : "cross";
+    $("dlgBody").innerHTML = `<div class="done-big"><div class="icon ${colour}">${ICON[icon]}</div>
+      <div class="what">${esc(result.ok ? "Nothing to update" : "Not updated")}</div></div>
+      <div class="warnbox ${result.ok ? "" : "bad"}">${esc(result.message || "")}</div>`;
+    $("dlgFoot").innerHTML = '<button id="dlgClose" class="primary">Close</button>';
+    $("dlgClose").onclick = closeDialog; $("dlgClose").focus();
+    load();
+    return;
+  }
+  const rows = [["green", "check", `Fast-forwarded <span class="sha">${esc(result.old.slice(0, 7))}</span> → <span class="sha">${esc(result.new.slice(0, 7))}</span>`]]
+    .concat((result.steps || []).map(step => [/FAILED/.test(step) ? "red" : "green", /FAILED/.test(step) ? "cross" : "check", esc(step)]));
+  $("dlgBody").innerHTML = progress(rows.concat([["blue", "spinner", "Restarting the dashboard…"]]));
+  const started = Date.now();
+  while (Date.now() - started < 60000) {                // the server comes back on the same address
+    await new Promise(r => setTimeout(r, 1000));
+    try {
+      const answer = await fetch("/api/status?t=" + encodeURIComponent(TOKEN), {cache: "no-store"});
+      if (!answer.ok) continue;
+      const fresh = await answer.json();
+      if (fresh.update && fresh.update.local === result.new) {
+        $("dlgBody").innerHTML = progress(rows) + `<div class="done-big"><div class="icon green">${ICON.check}</div>
+          <div class="what">Updated to <span class="sha">${esc(result.new.slice(0, 7))}</span></div>
+          <div class="meta">Reloading the page…</div></div>`;
+        setTimeout(() => location.reload(), 1500);
+        return;
+      }
+    } catch (failure) { /* still restarting */ }
+  }
+  dialogBusy = false;
+  $("dlgBody").innerHTML = progress(rows) + '<div class="warnbox bad">Updated, but the dashboard did not come back. Open the app again.</div>';
+  $("dlgFoot").innerHTML = '<button id="dlgClose" class="primary">Close</button>';
+  $("dlgClose").onclick = closeDialog;
+}
+
+async function checkForUpdates() {
+  toast("Looking for updates…");
+  try {
+    const answer = await fetch("/api/update/check?t=" + encodeURIComponent(TOKEN), {method: "POST"});
+    const body = await answer.json();
+    if (state && body.update) { state.update = body.update; renderVersion(); }
+    toast(body.ok ? (body.update && body.update.behind > 0 ? `Update available: ${body.update.behind} change(s)` : "You have the latest version")
+                  : body.message || "Check failed", !body.ok);
+  } catch (failure) {
+    toast("Check failed", true);
+  }
+}
+$("updBtn").onclick = showUpdate;
+// #update / #whatsnew open those dialogs directly once the status is in (links from notifications, screenshots)
+if (location.hash === "#update" || location.hash === "#whatsnew") {
+  const want = location.hash; history.replaceState(null, "", location.pathname + location.search);
+  const wait = setInterval(() => { if (state && state.update) { clearInterval(wait); want === "#update" ? showUpdate() : showWhatsNew(); } }, 200);
+}
+$("versionBtn").onclick = showWhatsNew;
+$("checkUpd").onclick = checkForUpdates;
 </script>
 </body>
 </html>

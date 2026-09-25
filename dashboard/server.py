@@ -13,8 +13,9 @@ refreshes every 10 s, so it stays up while someone is looking at it.
     GET  /api/status       watcher (with its interval, for the countdown), repos with their PRs,
                            timeline (GitHub data cached for 20 s)
     POST /api/action       {"action": "pause|resume|run|blocker-on|blocker-off|notify-on|notify-off|
-                                        open-events|open-log"}, or
-                           {"action": "repo-blocker-on|repo-blocker-off", "repo": "<short name>"}
+                                        auto-review-on|auto-review-off|open-events|open-log"}, or
+                           {"action": "repo-blocker-on|repo-blocker-off|repo-auto-review-on|
+                                        repo-auto-review-off", "repo": "<short name>"}
                            -> pr-watch-ctl.sh
     GET  /api/config       config.json as saved (paths not expanded)
     POST /api/config       {"config": {...}, "check": true|false}: validates every field (each repo must be
@@ -27,6 +28,14 @@ refreshes every 10 s, so it stays up while someone is looking at it.
                            <UTC>") and records the PR's head in <watch-dir>/unblocked.json, so the watcher
                            does not block it again until a new push. DRY_RUN=1: says what it would dismiss,
                            changes nothing.
+    POST /api/update/check fetches the upstream branch now (bin/update.py check) and returns the update info
+    POST /api/update       fast-forwards this repo to its upstream branch (bin/update.py apply): refused, with
+                           the reason, when tracked files have local changes or the branches diverged. After an
+                           update the server restarts itself on the same port and token, so an open page
+                           reconnects on its own and then reloads with the new version.
+
+/api/status also carries "version" (this repo's commit, date, "What's new" from CHANGELOG.md) and "update"
+(commits behind the upstream branch, their changelog sections, when it was last checked).
 """
 import fcntl
 import json
@@ -51,6 +60,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BIN = os.path.join(os.path.dirname(HERE), "bin")
 sys.path.insert(0, BIN)
 import prwatch  # noqa: E402
+import update  # noqa: E402
 
 SETTINGS = prwatch.load()
 LABEL = SETTINGS["label"]
@@ -65,8 +75,10 @@ IDLE_SECONDS = 15 * 60
 CACHE_SECONDS = 20
 ACTIONS = {"pause": "pause", "resume": "resume", "run": "run", "blocker-on": "blocker-on",
            "blocker-off": "blocker-off", "notify-on": "notify-on", "notify-off": "notify-off",
+           "auto-review-on": "auto-review-on", "auto-review-off": "auto-review-off",
            "open-events": "events", "open-log": "log"}
-REPO_ACTIONS = {"repo-blocker-on": "blocker-on", "repo-blocker-off": "blocker-off"}
+REPO_ACTIONS = {"repo-blocker-on": "blocker-on", "repo-blocker-off": "blocker-off",
+                "repo-auto-review-on": "auto-review-on", "repo-auto-review-off": "auto-review-off"}
 REBASE_ASK = ("Checks ran against ", "The branch conflicts with ")
 NOT_CI = ("slack",)                      # notification workflows are not checks
 
@@ -74,7 +86,11 @@ NOT_CI = ("slack",)                      # notification workflows are not checks
 os.environ["PATH"] = os.environ.get("PATH", "/usr/bin:/bin:/usr/sbin:/sbin") + ":/opt/homebrew/bin:/usr/local/bin"
 os.environ["PR_WATCH_CONFIG"] = prwatch.config_path()     # the helper scripts read the same config
 
-TOKEN = secrets.token_urlsafe(18)
+# A server restarted after an update takes over its predecessor's port and token, so the open page reconnects.
+HANDOVER_PORT = int(os.environ.pop("PR_WATCH_DASH_PORT", "0") or 0)
+TOKEN = os.environ.pop("PR_WATCH_DASH_TOKEN", "") or secrets.token_urlsafe(18)
+SERVER = None
+RESTART = {"requested": threading.Event(), "handed_over": threading.Event()}
 last_request = time.time()
 cache = {"at": 0.0, "data": None}
 cache_lock = threading.Lock()
@@ -313,19 +329,65 @@ def status(fresh=False):
         data = dict(cache["data"] or {"repos": [], "fetchedAt": None})
         data["error"] = cache.get("error")
         data["loading"] = cache["data"] is None
-    blockers = {config["name"]: bool(config.get("blocker", True)) for config in repos_config()}
-    data["repos"] = [dict(repo, blocker=blockers.get(repo["name"], False)) for repo in data["repos"]]
+    config = prwatch.load()                               # switches change config.json while the server runs
+    by_name = {repo["name"]: repo for repo in config["repos"]}
+    done_today = prwatch.auto_today(config)
+    repos = []
+    for repo in data["repos"]:
+        entry = by_name.get(repo["name"], {})
+        prs = [dict(pr, review=decision(config, entry, pr, done_today)) for pr in repo.get("prs", [])]
+        repos.append(dict(repo, prs=prs, blocker=bool(entry.get("blocker", False)),
+                          autoReview=bool(entry.get("auto_review", True))))
+    data["repos"] = repos
+    settings = config["auto_review"]
+    data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
+                          "maxPerDay": settings.get("max_per_day"), "today": done_today}
     timeline = tail("events.log", "event") + tail("actions.log", "action")
     timeline.sort(key=lambda item: item["at"], reverse=True)
     data.update({"title": SETTINGS["title"], "watcher": watcher(), "timeline": timeline[:80],
-                 "now": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+                 "now": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "update": update_info()})
     return data
+
+
+def decision(config, entry, pr, done_today):
+    """What automatic review would do for this PR's next event: {"auto": bool, "text": "auto" | "notify only (…)"}."""
+    if not entry:
+        return {"auto": False, "text": "notify only (repo not configured)"}
+    auto, text = prwatch.review_decision(config, entry, pr.get("lines"), done_today)
+    return {"auto": auto, "text": text}
+
+
+def update_info():
+    """This repo's version and what an update would bring (local git only; the watcher does the fetching)."""
+    try:
+        return update.status(prwatch.load())
+    except Exception as failure:                          # e.g. not a git checkout: no badge, no button
+        return {"error": str(failure)[:200]}
+
+
+def restart_after_update():
+    """Stops this server and starts the updated one on the same port and token (the page keeps its URL)."""
+    port = SERVER.server_address[1]
+    RESTART["requested"].set()
+
+    def hand_over():
+        time.sleep(0.5)                                   # let the answer reach the page first
+        SERVER.shutdown()
+        SERVER.server_close()
+        env = dict(os.environ, PR_WATCH_DASH_PORT=str(port), PR_WATCH_DASH_TOKEN=TOKEN)
+        with open(os.path.join(WATCH_DIR, "dashboard.out"), "a") as out:
+            subprocess.Popen([sys.executable, os.path.join(HERE, "server.py")], env=env, stdout=out, stderr=out,
+                             stdin=subprocess.DEVNULL, start_new_session=True, cwd=os.path.dirname(HERE))
+        RESTART["handed_over"].set()
+
+    threading.Thread(target=hand_over, daemon=True).start()
 
 
 LABEL_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 HOST_OK = re.compile(r"^[A-Za-z0-9.-]+(:[0-9]+)?$")
 REPO_OK = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 NAME_OK = re.compile(r"^[A-Za-z0-9_-]+$")
+BRANCH_OK = re.compile(r"^[A-Za-z0-9._/-]+$")
 
 
 def creatable(path):
@@ -383,6 +445,38 @@ def validate(raw):
     if missing:
         errors["reference_repos"] = "not found: " + ", ".join(missing)
     clean["reference_repos"] = refs
+    review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
+    cleaned_review = {"enabled": bool(review.get("enabled", True))}
+    for key in ("max_lines", "max_per_day"):
+        value = review.get(key)
+        if value in (None, "", 0):
+            cleaned_review[key] = None
+            continue
+        try:
+            value = int(value)
+            if value < 1:
+                raise ValueError
+            cleaned_review[key] = value
+        except (TypeError, ValueError):
+            errors[f"auto_review.{key}"] = "a whole number of 1 or more, or empty for no limit"
+    clean["auto_review"] = cleaned_review
+    try:
+        every = int(raw.get("update_check_interval", 1800))
+        if every < 0 or 0 < every < 300:
+            errors["update_check_interval"] = "0 (off) or at least 300 seconds"
+        clean["update_check_interval"] = every
+    except (TypeError, ValueError):
+        errors["update_check_interval"] = "a number of seconds"
+    branch = text("update_branch", required=False)
+    if branch:
+        if not BRANCH_OK.match(branch):
+            errors["update_branch"] = "a branch name, e.g. main or origin/main"
+        else:
+            try:
+                _, _, ref = update.upstream(dict(clean, update_branch=branch))
+                update.git("rev-parse", "--verify", f"{ref}^{{commit}}")
+            except Exception:
+                errors["update_branch"] = "no such branch here yet (leave empty for the current branch's upstream)"
     repos, names = [], set()
     for index, entry in enumerate(raw.get("repos") or []):
         repo = str(entry.get("repo", "")).strip()
@@ -397,6 +491,8 @@ def validate(raw):
             errors[field] = "host must be a host name"
         names.add(name)
         cleaned = {"repo": repo, "name": name, "blocker": bool(entry.get("blocker", True))}
+        if entry.get("auto_review") is False:                 # on is the default and is not written
+            cleaned["auto_review"] = False
         if repo_host and repo_host != host:
             cleaned["host"] = repo_host
         if str(entry.get("me", "") or "").strip() and entry["me"].strip() != clean.get("me"):
@@ -529,6 +625,25 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"ok": False, "errors": {"_": str(failure)[:200]}}
             self.send(200 if result.get("ok") else 400, result)
             return
+        if path == "/api/update/check":
+            try:
+                info = update.check(prwatch.load(), write=not DRY_RUN)
+                ok, message = not info.get("error"), info.get("error") or (
+                    f"{info.get('behind')} change(s) available" if info.get("behind") else "up to date")
+            except Exception as failure:
+                ok, message = False, f"check failed: {str(failure)[:200]}"
+            self.send(200 if ok else 500, {"ok": ok, "message": message, "update": update_info()})
+            return
+        if path == "/api/update":
+            try:
+                result = update.apply(prwatch.load())
+            except Exception as failure:
+                result = {"ok": False, "message": f"update failed: {str(failure)[:200]}"}
+            result["restarting"] = bool(result.get("updated")) and SERVER is not None
+            self.send(200 if result.get("ok") else 409, result)
+            if result["restarting"]:
+                restart_after_update()
+            return
         if urllib.parse.urlparse(self.path).path == "/api/unblock":
             try:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -576,9 +691,21 @@ def running_dashboard():
     return None
 
 
+def bind(port):
+    """The handed-over port can take a moment to free up after the old server closes it."""
+    for attempt in range(40):
+        try:
+            return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        except OSError:
+            if not port or attempt == 39:
+                raise
+            time.sleep(0.25)
+
+
 def main():
-    opening = "--open" in sys.argv
-    existing = running_dashboard()
+    global SERVER
+    opening = "--open" in sys.argv and not HANDOVER_PORT
+    existing = None if HANDOVER_PORT else running_dashboard()
     if existing:
         if opening:
             subprocess.run(["open", existing])
@@ -586,7 +713,7 @@ def main():
             print(existing)
         return
     os.makedirs(WATCH_DIR, exist_ok=True)
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server = SERVER = bind(HANDOVER_PORT)
     url = f"http://127.0.0.1:{server.server_address[1]}/?t={TOKEN}"
     with open(RUNFILE, "w") as run:
         json.dump({"pid": os.getpid(), "url": url}, run)
@@ -602,10 +729,12 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
     if opening:
         subprocess.run(["open", url])
-    else:
+    elif not HANDOVER_PORT:
         print(url, flush=True)                           # not logged with --open: the URL carries the token
     try:
         server.serve_forever()
+        if RESTART["requested"].is_set():
+            RESTART["handed_over"].wait(timeout=15)      # do not exit before the new server is started
     finally:
         try:
             with open(RUNFILE) as run:

@@ -2,24 +2,38 @@
 
 **Your team's pull requests, watched from your Mac — so reviews start on time and nothing merges on stale checks.**
 
-![Dashboard: every open PR with its review and CI state](docs/dashboard-all.png)
+![Dashboard: your turn first, then reviews running, then the author's turn](docs/dashboard-all.png)
 
 - **Watches** every repo you list, every minute, even when no app is open.
-- **Tells you** with a macOS notification when a PR is opened, pushed, or answered.
-- **Blocks** (optional, per repo) a PR whose checks ran on an older default branch, and unblocks it once CI runs on the latest.
-- **Shows it all** on a local dashboard: one card per PR, a tab per repo, and every setting editable in place.
-- **Keeps itself current**: when this repo gets a new version, the dashboard offers it — with the changelog — in one click.
+- **Tells you** with a macOS notification when a PR is opened, pushed, or answered. A click opens the PR.
+- **Puts your turn first**: one list, "Your turn" on top, one colour per card, the reason and how long it waited.
+- **Stale-main guard** (optional, per repo): holds a PR until its checks have run on the latest main, and lets it go once they have.
+- **Keeps itself current**: a new version shows up with its changelog; install it in one click, or let it install itself.
 
 ## Quick start
 
 ```bash
-git clone <this repo> ~/pr-watch && cd ~/pr-watch
-./install.sh --check      # what is missing, and the command that fixes it
-./install.sh              # first run creates config.json — set "me" and your repos in it
-./install.sh              # installs the watcher and the Desktop app
+git clone <this repo> ~/pr-watch
 ```
 
-Then open the app on your Desktop — it is named after your `title`. You can change every setting later on the dashboard (⚙ Settings).
+Then double-click **`Install PR Watch.command`** in that folder. A setup page opens in your browser:
+
+1. **Check** — what your Mac needs, each with a **Fix** button (e.g. `brew install gh`, or a GitHub login with a one-time code).
+2. **You & repos** — your GitHub host and login, and a list of your repos to tick.
+3. **Options** — Stale-main guard, notifications, automatic review, how often to check.
+4. **Extras** — Jira token, the review skills and the session hook for a coding agent (optional).
+5. **Install** — one button. It ends with `first check OK: 3 repos, 7 open PRs`, a test notification, and the dashboard.
+
+In a terminal instead: `./install.sh` (the first run asks three questions: host, login, repos). `./install.sh --check` lists what is missing and the command that fixes it.
+
+> **What macOS will ask**
+> - **Notifications** for *Script Editor* (or *terminal-notifier*): allow them, or you get no pop-ups.
+> - **"Background Items Added"**: that is the watcher. It must stay allowed in System Settings → General → Login Items.
+> - **Desktop access**, once, when the Desktop app is built. No Gatekeeper prompt: the app is built on your Mac.
+
+You can change every setting later on the dashboard (⚙ Settings), or run the setup again from there.
+
+![The setup: check, repos, options, extras, install](docs/setup-wizard.png)
 
 ## How it fits together
 
@@ -28,66 +42,60 @@ Then open the app on your Desktop — it is named after your `title`. You can ch
         │  gh, every check_interval seconds — as you, nothing else is contacted
         ▼
  watcher  (LaunchAgent: runs without any app open, survives restarts)
-   ├── notifications ─────────── macOS
-   ├── events.log · actions.log ─ state folder
-   ├── rebase blocker ─────────── posts / takes back one change request per stale PR
+   ├── notifications ─────────── macOS (a click opens the PR)
+   ├── events.log · actions.log ─ state folder, health.json (what the last check found)
+   ├── Stale-main guard ───────── posts / takes back one change request per stale PR
    └── update check ──────────── git fetch of this repo, every 30 min
         ▲
- dashboard  (Desktop app → a local page on 127.0.0.1, token-protected)
+ dashboard  (Desktop app → a local page on 127.0.0.1, token-protected; the setup page too)
 ```
 
 ## Before you install
 
-| Dependency | Needed for | How to set it up | How to check |
-|---|---|---|---|
-| **macOS** | the background job (launchd) and notifications (osascript) | — | `sw_vers` |
-| **Python 3** (the system one, 3.9+) | every script | `xcode-select --install` | `/usr/bin/python3 --version` |
-| **GitHub CLI** `gh` | all GitHub calls | `brew install gh` | `gh --version` |
-| **gh logged in** to every host you watch, scopes `repo` + `read:org` | reading PRs, posting reviews | `gh auth login --hostname <host>` (add scopes: `gh auth refresh --hostname <host> --scopes repo,read:org`) | `gh auth status --hostname <host>` |
-| **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin | `./install.sh --check` |
-| Jira API token *(optional)* | the `jira-ticket` skill | see [Jira credentials](#jira-credentials) | `./install.sh --check` |
-| Claude Code *(optional)* | automatic reviews with the skills | [claude.com/claude-code](https://claude.com/claude-code) | `claude --version` |
-| Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` | `docker version` |
+The setup page checks all of this for you. For reference:
 
-`./install.sh --check` tests all of this in one go — including that `gh` works **without a login shell**, the way the background job runs it — and prints `OK` or `MISSING` with the fix.
+| Dependency | Needed for | How to set it up |
+|---|---|---|
+| **macOS** | the background job (launchd) and notifications | — |
+| **Python 3** (the system one, 3.9+) | every script | `xcode-select --install` |
+| **GitHub CLI** `gh` | all GitHub calls | `brew install gh` |
+| **gh logged in** to every host you watch, scopes `repo` + `read:org`, as the login in `me` | reading PRs, posting reviews | `gh auth login --hostname <host>` |
+| **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin |
+| terminal-notifier *(optional)* | a click on a notification opens the PR | `brew install terminal-notifier` |
+| Jira API token *(optional)* | the `jira-ticket` skill | `./install.sh --jira` |
+| Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` |
+
+`./install.sh --check` tests all of this in one go — including that `gh` works **without a login shell**, the way the background job runs it, and that `gh` posts as the login in `me` — and prints `OK` or `MISSING` with the fix. Config values still copied from the example are reported as such; no fix points at a made-up host.
 
 ### Jira credentials
 
-Only for the `jira-ticket` skill.
+Only for the `jira-ticket` skill. The site is `jira_site` in the config (Settings); the credentials file keeps only your email and token.
 
 1. Create a token: <https://id.atlassian.com/manage-profile/security/api-tokens>
-2. Save it:
-   ```bash
-   mkdir -p ~/.config/jira
-   cat > ~/.config/jira/credentials <<'EOF'
-   JIRA_SITE=https://<your-site>.atlassian.net
-   JIRA_EMAIL=<your work email>
-   JIRA_TOKEN=<the token>
-   EOF
-   chmod 600 ~/.config/jira/credentials
-   ```
+2. `./install.sh --jira` asks for your email and the token, and saves them to `~/.config/jira/credentials` (mode 600). The setup page's Extras step does the same and tests the token.
 3. Use your **work** email. A personal address gives HTTP 401 even with a valid token.
 
 ## Configuration
 
-`config.json` (git-ignored, created from `config.example.json`). Your team's real values live only in your copy — the example is made up.
+`config.json` (git-ignored). The setup writes it; `config.example.json` shows every key with a `_help` line. Your team's real values live only in your copy — the example is made up.
 
 | Key | What it does | Default |
 |---|---|---|
 | `title` | Name on the dashboard, notifications and Desktop app | `PR watch` |
 | `github_host` | Default GitHub host — `github.com` or your Enterprise host | `github.com` |
-| `me` | Your login: your own PRs are skipped, your reviews recognised | — |
-| `repos` | `[{repo, name, blocker}]`; add `host` / `me` for a repo on another host | — |
+| `me` | The login `gh` posts as: your own PRs are skipped, your reviews recognised. Checked on save | — |
+| `repos` | `[{repo, name, blocker}]`; `blocker` is the Stale-main guard for that repo (`stale_main_guard` works too); add `host` / `me` for a repo on another host | — |
 | `check_interval` | Seconds between checks (30 or more) | `60` |
 | `notifications` | macOS notifications | `true` |
 | `state_dir` | Logs, review state, switches | `~/.pr-watch` |
 | `label` | Name of the background job | `local.pr-watch` |
 | `auto_review` | `{enabled, max_lines, max_per_day}` — whether a coding agent reviews new events by itself, and its limits; per repo `"auto_review": false` | on, no limits |
+| `auto_update` | Install new versions by itself when it is safe | `false` |
 | `update_check_interval` | Seconds between looks for a new version of this tool; `0` turns it off | `1800` |
 | `update_branch` | Where new versions come from, e.g. `main` or `origin/main`; empty = the branch this copy tracks | — |
 | `jira_site` · `jira_team` · `tickets_dir` · `reference_repos` | Used by the review skills | — |
 
-**Everything is editable on the dashboard: ⚙ Settings.** It checks each value (every repo must be readable with `gh`), keeps the previous version as `config.json.bak` ("Undo last save"), and reloads the watcher when the interval or label changes.
+**Everything is editable on the dashboard: ⚙ Settings.** It checks each value (every repo must be readable with `gh`, and `gh` must be logged in as `me`), keeps the previous version as `config.json.bak` ("Undo last save"), and reloads the watcher when the interval or label changes.
 
 ![Settings](docs/dashboard-settings.png)
 
@@ -95,20 +103,23 @@ Only for the `jira-ticket` skill.
 
 | You want to… | Do this |
 |---|---|
-| See what needs you | Open the Desktop app. Each repo has a tab; amber = waiting for review, red = blocked |
-| Check right now | **Check now**, or `bin/pr-watch-ctl.sh run` |
-| Stop everything for a while | **Pause** / **Resume**, or `pr-watch-ctl.sh pause` / `resume` |
+| See what needs you | Open the Desktop app. **Your turn** is on top, smallest first; each card says why and for how long |
+| Jump to a PR | Click the card title, a pill (CI red, the hold, a change request) or a row in **Recent** |
+| Check right now | **Check now** — it says what it found ("held web #77", "nothing new"). Or `bin/pr-watch-ctl.sh run` |
+| Stop everything for a while | **Pause** → *1 hour* or *until I resume*. It stays paused after a restart. `pr-watch-ctl.sh pause [seconds]` / `resume` |
 | Silence notifications | the **Notifications** switch, or `pr-watch-ctl.sh notify-off` |
 | Stop (or limit) automatic reviews | the **Automatic review** switch, per repo **Auto review**, limits in ⚙ Settings, or `pr-watch-ctl.sh auto-review-off [repo]` — see [Automatic review](#automatic-review-on-off-or-limited) |
-| Turn the rebase blocker off | the switch — for all repos in the top bar, per repo next to its name — or `pr-watch-ctl.sh blocker-off [repo]` |
-| Take your change requests off one PR | **Unblock** on its card. It stays unblocked until the author pushes again |
+| Turn the Stale-main guard on or off | the switch — for all repos in the top bar, per repo in **Repos**. It shows which PRs it will hold before it starts, and offers to release its holds when you turn it off |
+| Let one held PR go | **Unblock** on its card. It dismisses only the guard's hold (never your review findings), and the PR stays free until the author pushes again |
 | Read the logs | **Events log** / **Actions log**, or `pr-watch-ctl.sh events` / `log` |
 | Status in a terminal | `bin/pr-watch-ctl.sh status` (also shows the version and any update) |
 | Get the newest version | **Update available · N** in the top bar — see [Updating](#updating) |
 
+The chip next to the title is the watcher's health: green **OK · 30 s ago**, amber **GitHub down since 14:02** or **api: block failed 3 times**, red **Stopped** or **gh not logged in**, grey **Paused since 14:02**. When the page's data is old, the cards turn grey and the chip says **data from 12:04**. A notification link like `#api/209` opens that card on the dashboard.
+
 ![One repo's tab](docs/dashboard-tab.png)
 
-**What the blocker does.** When a PR's latest checks ran against an older commit of the default branch (or it conflicts with it), the watcher posts one change request: *"Checks ran against main@abc1234; main is now def5678. Rebase on main and push so they run again."* When CI runs on the latest commit, it dismisses that request by itself. It never touches your own PRs, drafts, or a PR you are in the middle of reviewing.
+**What the Stale-main guard does.** It holds a PR until its checks have run on the latest main. When a PR's latest checks ran against an older commit of the default branch (or it conflicts with it), the watcher posts one change request: *"Checks ran against main@abc1234; main is now def5678. Rebase on main and push so they run again."* When CI runs on the latest commit, it dismisses that request by itself. It never touches your own PRs, drafts, or a PR you are in the middle of reviewing, and it posts nothing when `gh` is logged in as someone else than `me`.
 
 ## Updating
 
@@ -118,7 +129,9 @@ The watcher looks for a new version of this repo every 30 minutes (`update_check
 2. Click it to read what changed — the entries from [CHANGELOG.md](CHANGELOG.md) — then **Update now** (or **Cancel**).
 3. The dashboard fast-forwards this copy, refreshes what the new version needs (Desktop app, background job, skill links — only what changed), and restarts itself. The page reloads on its own.
 
-Click the version next to ⚙ Settings to see **What's new** in the version you run, or **Check for updates** to look right away.
+**Or let it install itself**: ⚙ Settings → **Install updates automatically** (`auto_update`, off by default). After a check finds a new version, the watcher runs the same safe update by itself — never while a review runs on this Mac, once per new version — and sends one notification: *"PR watch updated to 1a2b3c4: …"*. When it is not safe (see below) it leaves the **Update available** button and tells you why, once. The version next to ⚙ Settings then says **auto-update on**.
+
+Click the version to see **What's new** in the version you run, or **Check for updates** to look right away.
 
 ![The update dialog: what changed, then Update now](docs/dashboard-update.png)
 
@@ -135,6 +148,8 @@ Click the version next to ⚙ Settings to see **What's new** in the version you 
 
 ## Automatic reviews with Claude Code *(optional)*
 
+**Run `./install.sh` in your own terminal**, not from inside a coding-agent session: in auto mode Claude Code refuses to install background jobs ("Unauthorized Persistence").
+
 The repo ships the skills an automatic review uses. They read your `config.json`, so nothing personal lives in them.
 
 | Skill | What it does |
@@ -143,18 +158,19 @@ The repo ships the skills an automatic review uses. They read your `config.json`
 | `jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps a `WORK.md` per ticket |
 | `simple-message` | Writes plain, short messages for people without context (Jira comments, questions) |
 
-Set it up:
+Set it up (the setup page's Extras step does the same):
 
 ```bash
-./install.sh --skills                        # links the skills into ~/.claude/skills
-./install.sh --claude-hook ~/code/my-service  # prints a hook for that repo: new sessions list the PRs waiting
+./install.sh --skills                          # links the skills into ~/.claude/skills
+./install.sh --claude-hook ~/code/my-service   # adds the session hook to that repo (backup first); repeat per repo
+./install.sh --rules                           # the permission rules, with this install's real paths
 ```
 
-`--skills` never overwrites a folder you already have; `--force-skills` moves it to `~/.claude/skill-backups/` first. The skills edit themselves as they learn — those edits land in this repo, so commit them.
+`--skills` never overwrites a folder you already have; `--force-skills` moves it to `~/.claude/skill-backups/` first. The skills edit themselves as they learn — those edits land in this repo, so commit them. `--claude-hook DIR` merges a SessionStart hook into `DIR/.claude/settings.local.json` (the old file is kept as `.bak-<time>`; `--dry-run` shows the result first). New sessions in that folder then list the PRs waiting.
 
 While a session runs, follow the watcher live with a background monitor on
 `tail -n 0 -F <state_dir>/events.log <state_dir>/actions.log`. After a review, mark the PR seen:
-`bin/watch-prs.py mark <repo> <pr> <head>`.
+`bin/watch-prs.py mark <repo> <pr> <head>`. The dashboard shows a running review on its card — step, progress bar, what it waits for — and turns it red when the lock has not moved for 10 minutes.
 
 ### Automatic review: on, off, or limited
 
@@ -169,26 +185,30 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 
 Every event says what happens next — in the log, the notification and the PR card: **review: auto**, or **notify only** with the reason (off · repo off · over 400 lines · daily limit 5 reached). A session starts a review only for `review: auto`. When automatic review is off, the session hook tells it not to follow events at all.
 
-**Claude Code refuses to install the watcher ("Unauthorized Persistence").**
-Its auto mode blocks new background jobs until you allow them. Either run `./install.sh` yourself, or add these to `permissions.allow` in `~/.claude/settings.json`:
-`"Bash(launchctl:*)"`, `"Bash(plutil:*)"`, `"Edit(~/Library/LaunchAgents/<label>.plist)"`, and `"Edit(//<repo dir>/.claude/settings.local.json)"` for the hook.
+**Permission rules.** If you do want a session to run the installer, add the rules `./install.sh --rules` prints to `permissions.allow` in `~/.claude/settings.json`: `launchctl`, `plutil`, this install's plist, `install.sh`, `pr-watch-ctl.sh`, and each hooked repo's `.claude/settings.local.json`.
 
 ## Troubleshooting
 
-**`./install.sh` says gh is not logged in.**
-Run `gh auth login --hostname <host>` for that host, then `./install.sh --check`.
+**The setup or `./install.sh` says gh is not logged in.**
+Press **Log in** on the setup page (it shows a one-time code and the GitHub page to enter it), or run `gh auth login --hostname <host>`.
 
-**The dashboard shows "Paused" or "check overdue".**
+**"gh is logged in as X, not Y".**
+`me` must be the account `gh` posts as. Fix `me` in ⚙ Settings, or log `gh` in as that account. Until then nothing is posted on that host.
+
+**The chip says "Stopped" or "Paused".**
 Press **Resume**. Still stuck? `launchctl print gui/$(id -u)/<label>` shows the job, and errors are in `<state_dir>/pr-watchd.out`.
+
+**A card says "Lock stuck".**
+A review session stopped without taking its lock off, so the PR cannot merge. Click the pill to open the lock on GitHub and dismiss it, or restart the review.
 
 **I edited config.json by hand and nothing changed.**
 The watcher reads it on every check. A new `check_interval` or `label` needs **Save** in Settings, or `./install.sh`.
 
-**A repo shows "GitHub error".**
-`gh` cannot read it: check the name, your access, and `gh auth status --hostname <host>`.
+**The banner says "GitHub unreachable" or a tab shows a red "!".**
+`gh` cannot read that repo: check the name, your access, and `gh auth status --hostname <host>`. The cards stay, greyed, "as of" the last good check.
 
 **No notifications appear.**
-Check the **Notifications** switch, and allow notifications for *Script Editor* in System Settings → Notifications.
+Check the **Notifications** switch, and allow notifications for *Script Editor* (or *terminal-notifier*) in System Settings → Notifications. `bin/pr-watch-ctl.sh notify-test` sends one.
 
 **"Update available" never shows up, or "What's new" says the last look failed.**
 `bin/update.py check` runs the same fetch and prints the error. The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt (`ssh -o BatchMode=yes -T git@<host>`); an https remote uses `gh` as its credential helper.
@@ -198,9 +218,30 @@ The dialog says why: local changes (`git status`) or local commits the upstream 
 
 ## Uninstall
 
+The setup page has an **Uninstall** button (⚙ Settings → Re-run setup). Or:
+
 ```bash
 ./uninstall.sh            # removes the background job, the Desktop app and the skill links
+./uninstall.sh --dry-run  # says what it would remove
 ./uninstall.sh --purge    # also deletes the state folder
 ```
+
+## Development
+
+Nothing in the tests reaches GitHub or launchd. `tests/fake-gh/` holds a fake `gh` (answers from the JSON in `tests/fixtures/`, and writes every change it would make — reviews, dismissals, logins — to a log instead of sending it) and fake `launchctl`, `osascript`, `osacompile`, `terminal-notifier`, `open` and `brew`. Each test runs in a new temporary HOME (`tests/sandbox.py`).
+
+```bash
+tests/run.sh                      # everything: decisions, server API, installer, watcher, updates (~2 min)
+tests/run.sh test_server          # one module; also e.g. test_install.Installer.test_dry_run_changes_nothing
+```
+
+Try the dashboard or the setup page by hand, against the fixtures:
+
+```bash
+tests/sandbox.py --keep -- /usr/bin/python3 dashboard/server.py                          # dashboard
+tests/sandbox.py --keep --no-config -- /usr/bin/python3 dashboard/server.py --setup      # setup page
+```
+
+Each prints its URL; open it in a browser, stop with Ctrl-C. `--keep` leaves the temporary HOME (its path is printed first): the fake gh's log of would-be changes is `.fake-gh/mutations.log` there. The fixtures are described in `tests/fixtures/default/README.md`.
 
 > Working on pr-watch itself? Start with [`WORK.md`](WORK.md): status, queue and rules, so any session can pick up.

@@ -138,11 +138,13 @@ LaunchAgent <label>  (~/Library/LaunchAgents, every check_interval s, survives r
   └─ $PRW/bin/pr-watchd.py   (reads config.json; gh calls, no tokens)
        ├─ watch: per repo `watch-prs.py check <repo>` -> new line -> events.log ("api PR 178 … · review: auto")
        │         + notification; the line ends with the automatic-review decision
-       └─ block: PR conflicts with the default branch, or its CI ran on an older commit ->
-          REQUEST_CHANGES "Checks ran against main@…"; once CI runs on the latest -> dismiss it.
+       └─ Stale-main guard ("holds a PR until its checks have run on the latest main"): PR conflicts with
+          the default branch, or its CI ran on an older commit -> REQUEST_CHANGES "Checks ran against
+          main@…"; once CI runs on the latest -> dismiss it. Posts nothing when gh is logged in as
+          someone else than "me".
 Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
   <state_dir>/actions.log` wakes the session on each line (re-arm on its 30-minute
-  expiry). The SessionStart hook (a repo's `.claude/settings.local.json`, printed by `install.sh --claude-hook`)
+  expiry). The SessionStart hook (a repo's `.claude/settings.local.json`, merged by `install.sh --claude-hook`)
   runs `$PRW/bin/session-start.sh`: the Monitor command plus the PRs waiting in every repo.
 ```
 
@@ -157,9 +159,10 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
   `<state_dir>/review-count.json`.
   Why: not everyone has a large usage plan ("some people don't have [a large plan] like me, limited
   usage"), so automatic review must be switchable per person and per repo, with a size and a daily limit.
-- Repos: `config.json` → `repos` (repo, short name, `blocker`, optional `host`/`me`/`auto_review`). A repo added
-  without `"blocker"` counts as on (why: "turn on all blockers by default").
-- The blocker leaves alone: the reviewer's own PRs, drafts, PRs not into the default branch, a PR with a live
+- Repos: `config.json` → `repos` (repo, short name, `blocker` = the Stale-main guard, also read as
+  `stale_main_guard`, optional `host`/`me`/`auto_review`). A repo added without it counts as on (why: "turn
+  on all blockers by default"). Why the name: "Blocker is not descriptive enough".
+- The guard leaves alone: the reviewer's own PRs, drafts, PRs not into the default branch, a PR with a live
   "reviewing" lock, and a PR unblocked from the dashboard until its next push. GitHub counts only a
   reviewer's latest review, so an approval or a dismissed review after a rebase request cancels its
   block: the old request is dismissed ("replaced by the request below (same reason)") and a fresh one
@@ -172,40 +175,47 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
   it a check overwrote a mark made in the same second).
 - State dir `<state_dir>`: `review/<repo>.json` (marks), `events.log`, `actions.log`, `.reported.json`,
   `unblocked.json`, `.pr-watchd.last` (start of the last check), `.pr-watchd.lock` (held while a check
-  runs), flags `.pr-watchd.no-block` (global off) and `.pr-watchd.no-notify`, `pr-watchd.out`.
+  runs), `health.json` (what the last check found: last good check, failures per repo), flags
+  `.pr-watchd.no-block` (global off), `.pr-watchd.no-notify` and `.pr-watchd.paused` ({since, until}),
+  `pr-watchd.out`.
 - A coding agent in auto mode may refuse to install the LaunchAgent ("Unauthorized Persistence")
   until the user adds permission rules for `launchctl`, `plutil`, the plist and the hook file (README →
   Troubleshooting); the user's "yes" alone does not clear it. Rejected: a 30-minute cron (wakes the
   session for nothing, up to 30 min late) and a session-only Monitor loop (dies with the session).
 - The SessionStart hook is per repo. A session opened in a repo without it gets no reminder; add it with
-  `install.sh --claude-hook <repo dir>` (a permission rule for that settings file first, in auto mode).
+  `install.sh --claude-hook <repo dir>` (it merges the hook, with a backup; a permission rule for that
+  settings file first, in auto mode — `install.sh --rules` prints them with the real paths).
 
 **Dashboard.** Why: "control the watchers … from desktop", "more modern … easily visually
 understand what is happening", "different views for each repo", "see the cooldown of the watcher",
 "unblock the PRs from the dashboard", "all the possible configurations to be accessible in the UI".
 `~/Desktop/<title>.app` opens a local page (or the one already running):
 
-- Top: watcher dot (green, amber, red, grey when paused), a ring counting down to the next check
-  ("next check in 23 s", "checking…" while one runs, "check overdue" when late), "last check … ago".
-- Controls: Pause/Resume, Check now, switches Rebase blocker (all repos) and Notifications, logs.
-- Tabs: All, then one per repo, each with badges (amber: waiting for review, red: blocked). A repo tab
-  shows only its PRs, its events and its own blocker switch. `#api` links straight to a tab; the
-  last tab is remembered.
-- A card per open PR not by the reviewer: Reviewing now, Waiting for review, Approved, Changes requested,
-  Rebase needed, Conflicts, CI running/green/red, CI on old main, Draft, Unblocked by you. A card with a
-  standing change request of the reviewer's has an **Unblock** button: after a confirm it dismisses them
-  ("unblocked from the dashboard <UTC>"), logs it, and the watcher does not block that PR again until a
-  new push.
-- Settings (gear icon): every key of config.json, validated before saving (each repo must be readable
-  with gh), previous version kept as `config.json.bak` ("Undo last save"); a changed interval or label
-  rewrites the plist and reloads the watcher.
+- Top: one health chip: a ring counting down to the next check and "OK · 30 s ago" (green), amber
+  "GitHub down since 14:02" / "api: block failed 3 times", red "Stopped" / "gh not logged in", grey
+  "Paused since 14:02". Old data (server gone, or fetched over 2 min ago) greys the cards: "data from 12:04".
+- Controls: Pause (1 h, or until resumed; survives a restart) / Resume, Check now (says what the check did),
+  switches Stale-main guard (all repos) and Notifications, logs. Switching the guard on lists the PRs it
+  will hold now; off asks whether to release the holds it posted.
+- Tabs: All, then one per repo; badge = your turn; a red "!" when GitHub fails for that repo. `#api`
+  links to a tab, `#api/209` to a card (it flashes).
+- Cards in bands, one colour per card by whose turn it is: Your turn (smallest first), Reviewing now (step,
+  6-part bar, "waiting for", age of the lock; amber after 5 min, red "Lock stuck" after 10), Author's
+  turn, Quiet (approved, drafts; folded). Each card: repo tag, one plain sentence with its age ("james
+  replied · 48 min"), pills only for CI red, conflicts, the guard's hold and change requests, each linked.
+  **Unblock** (a quiet link, only on a PR the guard holds, never during a review) lists the holds it will
+  dismiss, Cancel focused; it dismisses only the guard's holds, and the watcher does not hold that PR
+  again until a new push.
+- Settings (gear icon): every key of config.json, validated before saving (each repo readable with gh,
+  and gh logged in as "me"), previous version kept as `config.json.bak` ("Undo last save"); asks before
+  dropping unsaved edits; "Re-run setup" opens the wizard.
 
 Files under `$PRW/dashboard/`: `server.py` (127.0.0.1 only, a random token in the URL guards every request,
-GitHub data cached 20 s, stops after 15 min idle, pid and URL in `<state_dir>/.dashboard.json`,
-`DRY_RUN=1` makes Unblock only say what it would dismiss), `index.html`, `launch.applescript`
-(`$PRW/install.sh` compiles it). The buttons run `$PRW/bin/pr-watch-ctl.sh`,
-which does the same from a terminal: `status | pause | resume | run | blocker-on [repo] |
-blocker-off [repo] | notify-on | notify-off | events | log`.
+GitHub data cached 20 s, stops after 15 min idle, pid, URL, port and token in `<state_dir>/.dashboard.json`
+so a reopened app keeps the address, `DRY_RUN=1` makes Unblock only say what it would dismiss),
+`index.html`, `setup.html` (the wizard), `common.css`, `launch.applescript` (`$PRW/install.sh` compiles it).
+The buttons run `$PRW/bin/pr-watch-ctl.sh`, which does the same from a terminal: `status | pause [seconds] |
+resume | run | blocker-on [repo] | blocker-off [repo] | notify-on | notify-off | notify-test | events | log`.
 
 ## 3. Read the ticket, then the whole files
 

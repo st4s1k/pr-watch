@@ -1,0 +1,30 @@
+# Decisions
+
+Settled choices and why. Do not reopen one without the maintainer. What is being built is in `WORK.md`; what
+shipped is in `CHANGELOG.md`.
+
+## Product
+
+- **Everything from the dashboard.** A feature that sends the user to a terminal, another app or a hand-opened Claude
+  session is not finished: add the UI path in the same feature. Terminal commands stay as a second way.
+  Why: friction pushes people away from the app.
+- **Reviews run in the background.** When automatic review is on, the watcher starts the Claude session itself
+  (inside tmux), and the dashboard has a terminal for it.
+  Why: chosen over opening a Terminal window, which must stay open and uses usage while it waits.
+- **The review advises; it does not rule.** Only the stale-main guard and the short "reviewing" lock may block a
+  merge. Findings are comments.
+  Why: the checker can be wrong; the stale-main check is the one thing it knows for sure.
+- **Authors can overrule any finding by resolving its thread.** A resolved thread is never raised again.
+- **Approval does not wait for the deploy/test job**, but does wait for the other checks. Never approve over a
+  standing stale-main hold.
+  Why: a red deploy/test job blocks the merge anyway; waiting for it only delays the approval.
+- **Squashing is never an ask.**
+- **The maintainer's payment details show in every install**, read only from `support.json`.
+- **The theme preview has no lines between the slices.**
+
+## How we build
+
+- **pr-watch is built from its own session** (opened in this folder), never from a session in a service repo.
+- **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.
+  Why: a batch holds every finished feature back until the slowest passes; one 20-item round took over 3 hours.
+- **The public copy keeps the presets out of it, not changed.** The presets in this repo stay as they are.

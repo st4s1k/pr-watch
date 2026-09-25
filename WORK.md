@@ -35,13 +35,15 @@ updater) → short report. ~5 items max, well under an hour.
      the owner's heartbeat stops; the dashboard shows the owner;
    - keep the skill's "live lock or finished record?" check as a second guard;
    - tests with two simulated sessions: exactly one claims and locks; handover; expired claim taken over.
-2. **Check presets + coffee + Recent.**
+2. **Check presets + coffee + Recent + theme.**
    - header buttons 1m · 5m · 15m · 30m · 1h (current highlighted); rewrite + reload the LaunchAgent; toast;
    - "☕ Buy me a coffee" in the header, the wizard's last step and the README footer; dialog with the
      maintainer's payment details and a Copy button, read only from the tracked `support.json` (hidden if the
      file is missing); `support.json` is the one exception to the personal-string check;
-   - Recent: up to 500 entries (`recent_limit`), fixed-height scroll box, newest on top, keeps the scroll
-     position on refresh, "Load older".
+   - Recent: 5 entries per page with pagination (newest first, Previous / Next + page numbers, keeps the page on
+     refresh);
+   - theme switch Auto / Light / Dark in the header (remembered in the browser, storage wrapped in try/catch) and in
+     Settings; README screenshots retaken in dark and light (headless Chrome `--force-dark-mode` for dark).
 3. **Resolved threads.** A reviewer thread that someone else resolved since the last mark is a change that
    needs a pass (GraphQL `reviewThreads`: `isResolved`, `resolvedBy`); card reason "<author> resolved your
    comment on <path>". Fake-gh GraphQL fixtures.

@@ -5,107 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{TITLE}}</title>
 <style>
-:root {
-  --bg: #f4f5f7; --panel: #ffffff; --line: #e3e6ea; --text: #16181d; --muted: #6b7280;
-  --blue: #2563eb; --blue-bg: #e8efff; --amber: #b45309; --amber-bg: #fff4e0;
-  --green: #15803d; --green-bg: #e3f6ea; --red: #c2261d; --red-bg: #fde8e7;
-  --grey: #6b7280; --grey-bg: #eef0f3; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1115; --panel: #171a21; --line: #262a33; --text: #e7e9ee; --muted: #8b93a1;
-    --blue: #7aa2ff; --blue-bg: #1b2540; --amber: #f5b454; --amber-bg: #33260f;
-    --green: #5fd38a; --green-bg: #12301f; --red: #ff7b72; --red-bg: #3a1716;
-    --grey: #9aa3b2; --grey-bg: #222630; --shadow: 0 1px 2px rgba(0,0,0,.4);
-  }
-}
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text);
-  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }
-.wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
-header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-h1 { font-size: 20px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
-.beat { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
-  background: var(--panel); box-shadow: var(--shadow); font-weight: 550; }
-.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--grey); position: relative; }
-.dot.green { background: var(--green); } .dot.amber { background: var(--amber); } .dot.red { background: var(--red); }
-.dot.pulse::after { content: ""; position: absolute; inset: -4px; border-radius: 50%;
-  border: 2px solid currentColor; opacity: 0; animation: ring 2s ease-out infinite; }
-.dot.green.pulse { color: var(--green); } .dot.amber.pulse { color: var(--amber); } .dot.red.pulse { color: var(--red); }
-@keyframes ring { 0% { transform: scale(.6); opacity: .7; } 100% { transform: scale(1.8); opacity: 0; } }
-.meta { color: var(--muted); font-size: 13px; }
-.sha { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; padding: 2px 6px;
-  border-radius: 6px; background: var(--grey-bg); color: var(--text); }
-.spacer { flex: 1; }
-.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 20px;
+/*{{COMMON_CSS}}*/
+.chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px;
+  background: var(--panel); box-shadow: var(--shadow); font-weight: 600; font-variant-numeric: tabular-nums; cursor: default; }
+.chip.green { color: var(--green); } .chip.amber { color: var(--amber); } .chip.red { color: var(--red); background: var(--red-bg); }
+.chip.grey { color: var(--grey); } .chip.stale { color: var(--grey); }
+.chip .text { color: var(--text); } .chip.red .text { color: var(--red); } .chip.amber .text { color: var(--amber); }
+.chip .next { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+.ring { width: 22px; height: 22px; transform: rotate(-90deg); flex: none; }
+.ring circle { fill: none; stroke-width: 3; }
+.ring .bg { stroke: var(--grey-bg); }
+.ring .fg { stroke: currentColor; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.ring.checking .fg { animation: spin 1s linear infinite; transform-origin: 50% 50%; stroke: var(--blue); }
+.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 14px;
   padding: 10px 12px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); }
-button { font: inherit; font-weight: 550; border: 1px solid var(--line); background: var(--panel); color: var(--text);
-  padding: 7px 14px; border-radius: 10px; cursor: pointer; transition: background .15s, transform .05s; }
-button:hover { background: var(--grey-bg); } button:active { transform: scale(.98); }
-button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
-button.primary:hover { filter: brightness(1.08); }
-button:disabled { opacity: .5; cursor: default; }
-.switch { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-weight: 550; }
-.switch input { display: none; }
-.track { width: 38px; height: 22px; border-radius: 999px; background: var(--grey-bg); border: 1px solid var(--line);
-  position: relative; transition: background .2s; }
-.track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .2s; }
-.switch input:checked + .track { background: var(--green); border-color: var(--green); }
-.switch input:checked + .track::after { transform: translateX(16px); }
-.switch.busy { opacity: .5; pointer-events: none; }
 .sep { width: 1px; height: 24px; background: var(--line); }
 .autocount { color: var(--muted); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .autocount.full { color: var(--amber); }
-a.link { color: var(--blue); text-decoration: none; font-weight: 550; cursor: pointer; }
-a.link:hover { text-decoration: underline; }
+#runBtn svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; }
+.strip { display: none; margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; background: var(--amber-bg); color: var(--amber);
+  font-weight: 600; align-items: center; gap: 10px; }
+.strip.show { display: flex; }
+.strip button { padding: 4px 12px; }
+.banner { display: none; margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; background: var(--red-bg); color: var(--red); font-weight: 600; }
+.banner.show { display: block; } .banner.amber { background: var(--amber-bg); color: var(--amber); }
+.banner .detail { font-weight: 450; font-size: 12.5px; opacity: .85; margin-left: 6px; }
 .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; }
 @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
-h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 650; }
-.card { background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); padding: 14px 16px;
-  margin-bottom: 12px; border-left: 4px solid var(--grey); }
-.card.blue { border-left-color: var(--blue); } .card.amber { border-left-color: var(--amber); }
-.card.green { border-left-color: var(--green); } .card.red { border-left-color: var(--red); }
-.card .top { display: flex; align-items: baseline; gap: 8px; }
-.card .num { font-weight: 700; color: var(--muted); }
-.card .title { font-weight: 600; text-decoration: none; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card .title:hover { color: var(--blue); }
-.card .sub { color: var(--muted); font-size: 12.5px; margin: 4px 0 10px; }
-.pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;
-  padding: 3px 9px; border-radius: 999px; background: var(--grey-bg); color: var(--grey); white-space: nowrap; }
-.pill.blue { background: var(--blue-bg); color: var(--blue); } .pill.amber { background: var(--amber-bg); color: var(--amber); }
-.pill.green { background: var(--green-bg); color: var(--green); } .pill.red { background: var(--red-bg); color: var(--red); }
-.pill.live { animation: glow 1.6s ease-in-out infinite; }
-@keyframes glow { 50% { box-shadow: 0 0 0 4px var(--blue-bg); } }
-.pill svg { width: 12px; height: 12px; flex: none; }
-.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
-.empty { text-align: center; padding: 40px 10px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); color: var(--muted); }
-.empty .big { font-size: 34px; margin-bottom: 6px; }
-.timeline { background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); padding: 6px 0; }
-.item { display: flex; gap: 10px; padding: 9px 14px; align-items: flex-start; }
-.item + .item { border-top: 1px solid var(--line); }
-.icon { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; flex: none;
-  background: var(--grey-bg); color: var(--grey); }
-.icon svg { width: 14px; height: 14px; }
-.icon.blue { background: var(--blue-bg); color: var(--blue); } .icon.amber { background: var(--amber-bg); color: var(--amber); }
-.icon.green { background: var(--green-bg); color: var(--green); } .icon.red { background: var(--red-bg); color: var(--red); }
-.item .what { font-weight: 550; } .item .when { color: var(--muted); font-size: 12px; }
-.banner { display: none; margin: -6px 0 16px; padding: 9px 12px; border-radius: 10px; background: var(--red-bg); color: var(--red); font-weight: 550; }
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0;
-  background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 10px; font-weight: 600;
-  transition: all .25s; pointer-events: none; box-shadow: 0 6px 24px rgba(0,0,0,.2); }
-.toast.show { opacity: 1; transform: translate(-50%, 0); }
-.toast.bad { background: var(--red); color: #fff; }
-.cool { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px;
-  background: var(--panel); box-shadow: var(--shadow); font-weight: 550; font-variant-numeric: tabular-nums; }
-.ring { width: 22px; height: 22px; transform: rotate(-90deg); }
-.ring circle { fill: none; stroke-width: 3; }
-.ring .bg { stroke: var(--grey-bg); }
-.ring .fg { stroke: var(--green); stroke-linecap: round; transition: stroke-dashoffset 1s linear, stroke .3s; }
-.ring.checking .fg { stroke: var(--blue); animation: spin 1s linear infinite; transform-origin: 50% 50%; }
-.ring.late .fg { stroke: var(--amber); } .ring.stalled .fg { stroke: var(--red); } .ring.paused .fg { stroke: var(--grey); }
-.repo { margin-bottom: 18px; }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 16px; padding: 4px; background: var(--panel);
   border-radius: 12px; box-shadow: var(--shadow); width: fit-content; max-width: 100%; }
 .tab { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 9px; cursor: pointer;
@@ -114,86 +40,118 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .tab.on { background: var(--blue); color: #fff; }
 .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; font-size: 11px; font-weight: 700;
   display: inline-grid; place-items: center; }
-.badge.wait { background: var(--amber-bg); color: var(--amber); }
-.badge.block { background: var(--red-bg); color: var(--red); }
-.tab.on .badge { box-shadow: 0 0 0 1.5px rgba(255,255,255,.7); }
-.card .top .unblock { margin-left: auto; flex: none; padding: 3px 10px; font-size: 12px; border-radius: 8px;
-  color: var(--red); border-color: var(--red-bg); background: var(--red-bg); }
-.card .top .unblock:hover { filter: brightness(1.1); }
-.repo-head { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 0 2px; }
-.repo-head .name { font-weight: 700; font-size: 15px; color: var(--text); text-decoration: none; }
-.repo-head .name:hover { color: var(--blue); }
-.repo-head .count { color: var(--muted); font-size: 12.5px; }
-.switch.small { font-size: 12.5px; color: var(--muted); gap: 6px; }
-.switch.small .track { width: 30px; height: 18px; }
-.switch.small .track::after { width: 12px; height: 12px; }
-.switch.small input:checked + .track::after { transform: translateX(12px); }
-.none { color: var(--muted); font-size: 13px; padding: 10px 14px; background: var(--panel); border-radius: 12px;
-  box-shadow: var(--shadow); }
-.repo-error { color: var(--red); font-size: 13px; padding: 8px 12px; background: var(--red-bg); border-radius: 10px; }
+.badge.me { background: var(--me); color: #fff; }
+.badge.err { background: var(--red); color: #fff; }
+.tab.on .badge { box-shadow: 0 0 0 1.5px rgba(255,255,255,.8); }
+.band { margin: 0 0 18px; }
+.band > h2 { display: flex; align-items: center; gap: 8px; }
+.band > h2 .n { color: var(--muted); font-weight: 600; }
+.band.me > h2 { color: var(--me); }
+.card { background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 16px;
+  margin-bottom: 10px; border-left: 4px solid var(--line); scroll-margin: 80px; }
+.card.me { border-left-color: var(--me); background: linear-gradient(90deg, var(--me-bg), var(--panel) 45%); }
+.card.reviewing { border-left-color: var(--blue); }
+.card.author { border-left-color: var(--grey-bg); }
+.card.stale, body.stale .card, body.stale .row, body.stale .timeline, body.stale .repos { filter: grayscale(1); opacity: .6; }
+.card.flash { animation: flash 1.6s ease-out 2; }
+@keyframes flash { 30% { box-shadow: 0 0 0 4px var(--blue); } }
+.card .top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 1px 7px; border-radius: 6px;
+  background: var(--grey-bg); color: var(--muted); }
+.card .num { font-weight: 700; color: var(--muted); flex: none; }
+.card .title { font-weight: 600; text-decoration: none; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.card .title:hover { color: var(--blue); }
+.card .unblock { margin-left: auto; flex: none; font-size: 12.5px; padding: 0 2px; color: var(--muted); }
+.card .unblock:hover { color: var(--red); }
+.card .why { margin: 4px 0 8px; font-size: 13.5px; font-weight: 550; }
+.card.me .why { color: var(--me); }
+.card.author .why { color: var(--muted); font-weight: 500; }
+.age { color: var(--muted); font-weight: 500; }
+.age.old { color: var(--amber); font-weight: 650; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pills .note { color: var(--muted); font-size: 12px; }
+.lockbox { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 8px; font-size: 13px; }
+.lockbox a { color: inherit; text-decoration: none; }
+.lockbox a:hover { text-decoration: underline; }
+.lockbox .what { font-weight: 650; color: var(--blue); }
+.lockbox.slow .what { color: var(--amber); } .lockbox.stuck .what { color: var(--red); }
+.bar { display: inline-flex; gap: 3px; }
+.bar i { width: 16px; height: 6px; border-radius: 3px; background: var(--grey-bg); }
+.bar i.done { background: var(--green); } .bar i.now { background: var(--blue); animation: pulse 1.4s ease-in-out infinite; }
+.lockbox.slow .bar i.now { background: var(--amber); animation: none; } .lockbox.stuck .bar i.now { background: var(--red); animation: none; }
+@keyframes pulse { 50% { opacity: .45; } }
+.lockbox .waiting { color: var(--muted); width: 100%; }
+details.quiet > summary { list-style: none; cursor: pointer; }
+details.quiet > summary::-webkit-details-marker { display: none; }
+details.quiet > summary h2 { display: inline-flex; gap: 8px; margin: 0 0 8px; }
+details.quiet > summary h2::before { content: "▸"; transition: transform .15s; display: inline-block; }
+details.quiet[open] > summary h2::before { transform: rotate(90deg); }
+.row { display: flex; gap: 8px; align-items: baseline; padding: 7px 12px; background: var(--panel); border-radius: 10px;
+  margin-bottom: 6px; font-size: 13px; box-shadow: var(--shadow); }
+.row a { color: var(--text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.row a:hover { color: var(--blue); }
+.row .state { margin-left: auto; flex: none; color: var(--green); font-weight: 600; font-size: 12px; }
+.row .state.draft { color: var(--muted); }
+.clear { color: var(--muted); font-size: 13px; padding: 10px 14px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 18px; }
+.empty { text-align: center; padding: 40px 10px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); color: var(--muted); }
+.side > section { margin-bottom: 20px; }
+.repos { padding: 4px 0; }
+.repo-line { display: flex; align-items: center; gap: 8px; padding: 8px 14px; flex-wrap: wrap; }
+.repo-line + .repo-line { border-top: 1px solid var(--line); }
+.repo-line .name { font-weight: 700; color: var(--text); text-decoration: none; }
+.repo-line .name:hover { color: var(--blue); }
+.repo-line .err { color: var(--red); font-weight: 700; }
+.repo-line .count { color: var(--muted); font-size: 12.5px; }
+.timeline { padding: 6px 0; }
+.item { display: flex; gap: 10px; padding: 9px 14px; align-items: flex-start; color: inherit; text-decoration: none; }
+a.item:hover { background: var(--grey-bg); }
+.item + .item { border-top: 1px solid var(--line); }
+.item .what { font-weight: 550; } .item .when { color: var(--muted); font-size: 12px; }
 .gear { border: 0; background: var(--panel); box-shadow: var(--shadow); border-radius: 999px; padding: 7px 14px;
-  display: inline-flex; align-items: center; cursor: pointer; color: var(--muted); font: inherit; font-weight: 600; }
-.gear:hover { color: var(--text); }
+  display: inline-flex; align-items: center; color: var(--muted); font-weight: 600; }
+.gear:hover { color: var(--text); background: var(--panel); }
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: flex-start;
   justify-content: center; padding: 40px 16px; overflow-y: auto; z-index: 20; }
 .modal.open { display: flex; }
 .sheet { background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); width: 100%; max-width: 760px; padding: 20px 22px; }
-.sheet h2 { margin: 0 0 4px; font-size: 18px; }
+.sheet h2 { margin: 0 0 4px; font-size: 18px; color: var(--text); text-transform: none; letter-spacing: -.01em; }
 .sheet .path { color: var(--muted); font-size: 12px; margin-bottom: 14px; word-break: break-all; }
-.field { display: grid; grid-template-columns: 170px 1fr; gap: 4px 14px; padding: 9px 0; border-top: 1px solid var(--line); }
-.field label { font-weight: 600; padding-top: 6px; }
+.field { display: grid; grid-template-columns: 180px 1fr; gap: 4px 14px; padding: 9px 0; border-top: 1px solid var(--line); }
+.field label.name { font-weight: 600; padding-top: 6px; }
 .field .help { grid-column: 2; color: var(--muted); font-size: 12.5px; }
-.field .err, .repo-row .err { grid-column: 2; color: var(--red); font-size: 12.5px; }
+.field .err, .repo-row .err { grid-column: 2; color: var(--red); font-size: 12.5px; font-weight: 600; }
+@media (max-width: 620px) { .field { grid-template-columns: 1fr; } .field .help, .field .err { grid-column: 1; } }
 .field input[type=text], .field input[type=number], .field textarea, .repo-row input[type=text] {
   width: 100%; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
   color: var(--text); font: inherit; }
 .field textarea { min-height: 56px; resize: vertical; }
 .bad input, .bad textarea { border-color: var(--red); }
-.repo-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 58px 78px auto; gap: 6px; align-items: center; margin-top: 6px; }
+.repo-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 64px 78px auto; gap: 6px; align-items: center; margin-top: 6px; }
 .repo-row .err { grid-column: 1 / -1; }
-.repo-head-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 58px 78px auto; gap: 6px; color: var(--muted);
+.repo-head-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 64px 78px auto; gap: 6px; color: var(--muted);
   font-size: 12px; margin-top: 8px; }
 .sheet .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
 .sheet .note { color: var(--amber); font-size: 12.5px; }
-.remove { border: 0; background: none; color: var(--red); cursor: pointer; font-size: 16px; }
+.remove { border: 0; background: none; color: var(--red); font-size: 16px; }
 .version { border: 0; background: none; box-shadow: none; padding: 2px 4px; display: inline-flex; align-items: center; gap: 6px;
   color: var(--muted); font-size: 12.5px; font-weight: 550; }
 .version:hover { background: none; color: var(--text); }
+.version .auto { color: var(--green); font-weight: 650; }
 .updbtn { display: none; align-items: center; gap: 6px; background: var(--green); border-color: var(--green); color: #fff;
   padding: 6px 13px; border-radius: 999px; box-shadow: var(--shadow); }
 .updbtn:hover { background: var(--green); filter: brightness(1.08); }
 .updbtn.show { display: inline-flex; animation: pop .35s ease-out; }
 .updbtn svg { width: 14px; height: 14px; }
 @keyframes pop { 0% { transform: scale(.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-.dialog { position: fixed; inset: 0; background: rgba(8,10,14,.45); display: none; align-items: center; justify-content: center;
-  padding: 24px 16px; z-index: 30; backdrop-filter: blur(2px); }
-.dialog.open { display: flex; }
-.dialog .box { background: var(--panel); border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.3); width: 100%; max-width: 620px;
-  max-height: calc(100vh - 48px); display: flex; flex-direction: column; overflow: hidden; }
-.dialog .head { padding: 18px 22px 10px; }
-.dialog .head h2 { font-size: 18px; margin: 0; color: var(--text); text-transform: none; letter-spacing: -.01em; }
-.dialog .head .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
-.dialog .body { padding: 4px 22px 8px; overflow-y: auto; }
-.dialog .foot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 14px 22px 18px;
-  border-top: 1px solid var(--line); }
-.dialog .foot .left { margin-right: auto; color: var(--muted); font-size: 12.5px; }
 .entry { padding: 12px 0; } .entry + .entry { border-top: 1px solid var(--line); }
 .entry .etitle { font-weight: 650; font-size: 14.5px; }
 .entry .emeta { color: var(--muted); font-size: 12px; margin: 2px 0 6px; display: flex; gap: 8px; align-items: center; }
 .entry ul { margin: 0; padding-left: 0; list-style: none; }
-.entry li { padding: 3px 0 3px 0; display: flex; gap: 8px; align-items: baseline; }
-.entry li .tag { flex: none; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
-  padding: 1px 7px; border-radius: 6px; background: var(--grey-bg); color: var(--grey); }
+.entry li { padding: 3px 0; display: flex; gap: 8px; align-items: baseline; }
 .entry li .tag.added { background: var(--green-bg); color: var(--green); }
 .entry li .tag.changed { background: var(--blue-bg); color: var(--blue); }
 .entry li .tag.fixed { background: var(--amber-bg); color: var(--amber); }
-.entry code, .dialog code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; padding: 1px 5px;
-  border-radius: 5px; background: var(--grey-bg); }
-.warnbox { margin: 10px 0 4px; padding: 9px 12px; border-radius: 10px; background: var(--amber-bg); color: var(--amber); font-size: 13px; font-weight: 550; }
-.warnbox.bad { background: var(--red-bg); color: var(--red); }
-.steps { list-style: none; margin: 8px 0; padding: 0; }
-.steps li { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
-.steps li .icon { width: 22px; height: 22px; }
+.entry li .tag { text-transform: uppercase; }
 .commits { margin: 4px 0 10px; color: var(--muted); font-size: 13px; }
 .commits summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .commits ul { list-style: none; margin: 0; padding: 0; }
@@ -207,15 +165,11 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 <div class="wrap">
   <header>
     <h1 id="title">{{TITLE}}</h1>
-    <div class="beat" title="The watcher checks GitHub every minute">
-      <span id="dot" class="dot"></span><span id="beatText">…</span>
-    </div>
-    <div class="cool" title="The watcher checks GitHub every minute; this is the time to the next check">
-      <svg class="ring" id="ring" viewBox="0 0 22 22"><circle class="bg" cx="11" cy="11" r="8"/>
+    <div class="chip grey" id="chip" title="">
+      <svg class="ring" id="ring" viewBox="0 0 22 22" aria-hidden="true"><circle class="bg" cx="11" cy="11" r="8"/>
         <circle class="fg" id="ringFg" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"/></svg>
-      <span id="nextText">…</span>
+      <span class="text" id="chipText">…</span><span class="next" id="chipNext"></span>
     </div>
-    <span class="meta" id="lastCheck"></span>
     <span class="spacer"></span>
     <button class="updbtn" id="updBtn" title="A new version of this tool is available"></button>
     <button class="version" id="versionBtn" title="What's new in this version"></button>
@@ -223,42 +177,40 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
   </header>
 
   <div class="controls">
-    <button id="pauseBtn" class="primary">Pause</button>
-    <button id="runBtn">Check now</button>
+    <button id="pauseBtn">Pause</button>
+    <button id="runBtn" class="primary">Check now</button>
     <span class="sep"></span>
-    <label class="switch" id="blockerSw" title="Master switch: blocks a PR whose checks ran on an older main, in every repo whose own switch is on">
-      <input type="checkbox" id="blocker"><span class="track"></span>Rebase blocker
+    <label class="switch" id="blockerSw">
+      <input type="checkbox" id="blocker"><span class="track"></span><span>Stale-main guard</span>
     </label>
-    <label class="switch" id="notifySw" title="macOS notifications on each change">
-      <input type="checkbox" id="notify"><span class="track"></span>Notifications
+    <label class="switch" id="notifySw" title="A macOS notification for each new PR event">
+      <input type="checkbox" id="notify"><span class="track"></span><span>Notifications</span>
     </label>
-    <label class="switch" id="autoSw" title="A coding-agent session reviews new events by itself. Off: you only get notified (no usage).">
-      <input type="checkbox" id="autoReview"><span class="track"></span>Automatic review
+    <label class="switch" id="autoSw">
+      <input type="checkbox" id="autoReview"><span class="track"></span><span>Automatic review</span>
     </label>
     <span class="autocount" id="autoCount"></span>
     <span class="spacer"></span>
-    <a class="link" data-action="open-events">Events log</a>
-    <a class="link" data-action="open-log">Actions log</a>
-    <a class="link" id="checkUpd" title="Look for a new version of this tool now">Check for updates</a>
+    <button class="linkbtn" data-action="open-events">Events log</button>
+    <button class="linkbtn" data-action="open-log">Actions log</button>
+    <button class="linkbtn" id="checkUpd" title="Look for a new version of this tool now">Check for updates</button>
   </div>
 
+  <div class="strip" id="pausedStrip"><span id="pausedText"></span><span class="spacer"></span><button id="stripResume">Resume</button></div>
   <div class="banner" id="banner"></div>
-  <nav class="tabs" id="tabs"></nav>
+  <nav class="tabs" id="tabs" aria-label="Repos"></nav>
 
   <div class="grid">
-    <section>
-      <h2 id="prsHead">Open PRs</h2>
-      <div id="prs"></div>
-    </section>
-    <section>
-      <h2>Recent</h2>
-      <div class="timeline" id="timeline"></div>
-    </section>
+    <section id="prs" aria-label="Open PRs"></section>
+    <div class="side">
+      <section><h2>Repos</h2><div class="panel repos" id="repoList"></div></section>
+      <section><h2>Recent</h2><div class="panel timeline" id="timeline"></div></section>
+    </div>
   </div>
 </div>
 <div class="modal" id="settings">
-  <div class="sheet">
-    <h2>Settings</h2>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
+    <h2 id="cfgTitle">Settings</h2>
     <div class="path" id="cfgPath"></div>
     <div id="cfgForm"></div>
     <div class="actions">
@@ -267,6 +219,7 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
       <button id="cfgUndo" title="Put back the version before the last save">Undo last save</button>
       <span class="note" id="cfgNote"></span>
       <span class="spacer"></span>
+      <button class="linkbtn" id="cfgSetup" title="The guided setup: checks, repos, options, extras, install">Re-run setup</button>
       <button id="cfgClose">Close</button>
     </div>
   </div>
@@ -278,10 +231,11 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
     <div class="foot" id="dlgFoot"></div>
   </div>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastClose" aria-label="Close">✕</button></div>
 
 <script>
 const TOKEN = new URLSearchParams(location.search).get("t");
+const Q = "?t=" + encodeURIComponent(TOKEN);
 const $ = id => document.getElementById(id);
 const ICON = {
   push: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="3"/><path d="M1 8h4M11 8h4"/></svg>',
@@ -294,92 +248,138 @@ const ICON = {
   eye: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg>',
   check: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg>',
   cross: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
-  clock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 2"/></svg>',
   spinner: '<svg class="spin" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2a6 6 0 1 0 6 6"/></svg>',
-  draft: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13l1-3 7-7 2 2-7 7z"/></svg>',
   dot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor"/></svg>',
-  spark: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l2 2M10 10l2 2M12 4l-2 2M6 10l-2 2"/></svg>',
-  bell: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3zM6.5 13.5a1.5 1.5 0 0 0 3 0"/></svg>',
   update: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 12.5v1h11v-1"/></svg>',
+  ext: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h4v4M13 3L7 9M11 10v3H3V5h3"/></svg>',
 };
-let state = null, busy = false;
-const OPEN_SETTINGS = location.hash === "#settings";   // #settings opens the Settings view directly
-let tab = (OPEN_SETTINGS ? "" : (location.hash || "").slice(1)) || (() => { try { return localStorage.getItem("prwatch.tab") || "all"; } catch (e) { return "all"; } })();
+const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], main: ["me", "main"],
+  held: ["amber", "lock"], released: ["green", "unlock"], replaced: ["", "lock"], failed: ["red", "error"],
+  update: ["green", "update"], other: ["", "dot"]};
+let state = null, busy = false, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
+const OPEN_SETTINGS = location.hash === "#settings";
+let tab = "all";
 
+function parseHash() {                                  // #api, #api/209 (a card), #settings, #update, #whatsnew
+  const h = decodeURIComponent((location.hash || "").slice(1));
+  if (!h || ["settings", "update", "whatsnew"].includes(h)) return null;
+  const [name, pr] = h.split("/");
+  return {name: name || "all", pr: pr ? Number(pr) : null};
+}
+(() => {
+  const want = parseHash();
+  if (want) { tab = want.name; flashWanted = want.pr ? want : null; return; }
+  try { tab = localStorage.getItem("prwatch.tab") || "all"; } catch (e) { tab = "all"; }
+})();
 function chooseTab(name) {
   tab = name;
   try { localStorage.setItem("prwatch.tab", name); } catch (e) { /* storage off: the tab still works */ }
-  history.replaceState(null, "", name === "all" ? location.pathname + location.search : "#" + name);
+  history.replaceState(null, "", name === "all" ? location.pathname + location.search : "#" + encodeURIComponent(name));
   render();
 }
 window.addEventListener("hashchange", () => {
   if (location.hash === "#settings") { openSettings(); return; }
-  tab = location.hash.slice(1) || "all"; render();
+  const want = parseHash();
+  tab = want ? want.name : "all"; flashWanted = want && want.pr ? want : null; render();
 });
-
-function countsOf(prs) {
-  return {wait: prs.filter(p => p.waitingForReview).length,
-          block: prs.filter(p => p.rebaseBlock || p.changesRequested || p.mergeable === "CONFLICTING").length};
-}
-function badges(c) {
-  return (c.wait ? `<span class="badge wait" title="waiting for review">${c.wait}</span>` : "")
-       + (c.block ? `<span class="badge block" title="blocked">${c.block}</span>` : "");
-}
-function renderTabs() {
-  const repos = state.repos || [];
-  if (tab !== "all" && !state.loading && !repos.some(r => r.name === tab)) tab = "all";   // stale deep link
-  const all = countsOf(repos.flatMap(r => r.prs || []));
-  $("tabs").innerHTML = [`<button class="tab ${tab === "all" ? "on" : ""}" data-tab="all">All ${badges(all)}</button>`]
-    .concat(repos.map(r => `<button class="tab ${tab === r.name ? "on" : ""}" data-tab="${esc(r.name)}">${esc(r.name)} ${badges(countsOf(r.prs || []))}</button>`))
-    .join("");
-  document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => chooseTab(b.dataset.tab));
-}
 
 function esc(text) {
   return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 }
-function ago(iso) {
-  if (!iso) return "";
-  const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
-  if (s < 10) return "just now";
-  if (s < 60) return s + " s ago";
-  if (s < 3600) return Math.round(s / 60) + " min ago";
-  if (s < 86400) return Math.round(s / 3600) + " h ago";
-  return Math.round(s / 86400) + " d ago";
+function secondsSince(iso) { return iso ? Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000)) : null; }
+function span(s) {                                      // 48 min, 3 h, 2 d
+  if (s < 60) return s + " s";
+  if (s < 3600) return Math.round(s / 60) + " min";
+  if (s < 86400) return Math.round(s / 3600) + " h";
+  return Math.round(s / 86400) + " d";
 }
-function pill(kind, label, icon, extra = "", title = "") {
-  return `<span class="pill ${kind} ${extra}" title="${esc(title)}">${ICON[icon] || ""}${esc(label)}</span>`;
+function ago(iso) { const s = secondsSince(iso); return s === null ? "" : s < 10 ? "just now" : span(s) + " ago"; }
+function hhmm(iso) { return iso ? new Date(iso).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : ""; }
+function pill(kind, label, icon, url, title) {
+  const inner = `${ICON[icon] || ""}${esc(label)}${url ? ICON.ext : ""}`;
+  return url ? `<a class="pill ${kind}" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(title || "Open on GitHub")}">${inner}</a>`
+             : `<span class="pill ${kind}" title="${esc(title || "")}">${inner}</span>`;
+}
+const allPrs = () => (state && state.repos || []).flatMap(r => (r.prs || []).map(p => Object.assign({}, p, {repoStale: r.stale, asOf: r.asOf})));
+const limits = () => (state && state.limits) || {stale: 120, lockSlow: 300, lockStuck: 600, ageOld: 10800};
+
+// ---------- header: one health chip (dot, countdown ring and last check in one) ----------
+function dataStale() {
+  if (serverDown) return true;
+  if (!state || !state.fetchedAt) return false;
+  return secondsSince(state.fetchedAt) > limits().stale;
+}
+function renderChip() {
+  if (!state) return;
+  const h = state.health || {level: "grey", kind: "plain", text: "…"}, w = state.watcher;
+  const chip = $("chip"), ring = $("ring"), fg = $("ringFg"), full = 50.27;
+  let level = h.level, text = h.text, next = "";
+  if (h.kind === "ok") text = h.since ? "OK · " + ago(h.since) : "OK";
+  if (h.kind === "down") text = "GitHub down since " + hhmm(h.since);
+  if (h.kind === "paused") text = "Paused since " + hhmm(h.since) + (h.until ? " · until " + hhmm(h.until) : "");
+  let ringClass = "ring", offset = full;
+  if (dataStale()) {                                     // stop the countdown: nothing here is current
+    level = "stale"; text = "data from " + hhmm(state.fetchedAt || state.now);
+  } else if (w.running && !w.paused) {
+    const period = w.interval || 60;
+    if (w.checking || !w.lastCheck) { ringClass = "ring checking"; offset = full * 0.75; next = "checking…"; }
+    else {
+      const left = Math.round((Date.parse(w.lastCheck) + period * 1000 - Date.now()) / 1000);
+      if (left > 0) { offset = full * (1 - left / period); next = `next in ${left} s`; }
+      else { ringClass = "ring checking"; offset = full * 0.75; next = "checking…"; }
+    }
+  }
+  chip.className = "chip " + level;
+  $("chipText").textContent = text; $("chipNext").textContent = next;
+  chip.title = (h.detail || "") + (next ? `\nNext check: ${next}` : "");
+  ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
 }
 
 function renderHeader() {
   const w = state.watcher;
   if (state.title) { $("title").textContent = state.title; document.title = state.title; }
-  const dot = $("dot");
-  let colour = "grey", text = "Paused";
-  if (w.running) {
-    const late = w.secondsAgo === null ? null : w.secondsAgo - (w.interval || 60);   // seconds past the due check
-    colour = late === null ? "amber" : late <= 120 ? "green" : late <= 300 ? "amber" : "red";
-    text = colour === "green" ? "Watching" : colour === "amber" ? "Slow" : "Stalled";
+  renderChip();
+  const paused = !!w.paused;
+  $("pauseBtn").textContent = paused || !w.running ? "Resume" : "Pause";
+  $("pauseBtn").className = paused || !w.running ? "primary" : "";
+  if (!runBusy) {
+    $("runBtn").disabled = paused || !w.running;
+    $("runBtn").title = paused || !w.running ? "Resume first" : "Check GitHub now and say what changed";
+    $("runBtn").className = paused || !w.running ? "" : "primary";
   }
-  dot.className = "dot " + colour + (w.running ? " pulse" : "");
-  $("beatText").textContent = text;
-  $("lastCheck").textContent = w.lastCheck ? "last check " + ago(w.lastCheck) : "no check yet";
-  tick();
-  $("pauseBtn").textContent = w.running ? "Pause" : "Resume";
-  $("pauseBtn").className = w.running ? "" : "primary";
   $("blocker").checked = w.blocker;
+  $("blockerSw").title = (state.guardHint || "") + " Top switch: every repo whose own switch is on.";
   $("notify").checked = w.notify;
   const ar = state.autoReview || {enabled: true};
   $("autoReview").checked = ar.enabled;
-  const limits = [ar.maxLines ? `PRs up to ${ar.maxLines} lines` : "", ar.maxPerDay ? `${ar.maxPerDay} a day` : ""].filter(Boolean).join(", ");
-  $("autoSw").title = "A coding-agent session reviews new events by itself" + (limits ? ` (${limits})` : "") + ". Off: you only get notified (no usage).";
+  const limitsText = [ar.maxLines ? `PRs up to ${ar.maxLines} lines` : "", ar.maxPerDay ? `${ar.maxPerDay} a day` : ""].filter(Boolean).join(", ");
+  $("autoSw").title = "A coding-agent session reviews new events by itself" + (limitsText ? ` (${limitsText})` : "") + ". Off: you only get notified (no usage).";
   const count = $("autoCount");
   count.textContent = ar.enabled && ar.maxPerDay ? `${ar.today} / ${ar.maxPerDay} today` : "";
   count.className = "autocount" + (ar.enabled && ar.maxPerDay && ar.today >= ar.maxPerDay ? " full" : "");
-  const banner = $("banner");
-  banner.style.display = state.error ? "block" : "none";
-  banner.textContent = state.error ? "GitHub unreachable: " + state.error : "";
+  const strip = $("pausedStrip");                     // while paused: how long, and what stays held
+  if (paused) {
+    const held = state.held || 0;
+    $("pausedText").textContent = `Paused ${span(secondsSince(w.paused.since) || 0)}` + (w.paused.until ? ` (until ${hhmm(w.paused.until)})` : "")
+      + (held ? `, ${held} PR${held === 1 ? "" : "s"} still blocked by you` : "");
+    strip.classList.add("show");
+  } else strip.classList.remove("show");
+  renderBanner();
   renderVersion();
+}
+
+function renderBanner() {                              // one short line, never one raw error per repo
+  const b = $("banner");
+  let html = "", amber = false;
+  if (serverDown) html = "Dashboard server stopped. Open the app again: this page reconnects by itself.";
+  else if (state.github) {
+    const g = state.github, list = g.repos.join(", ");
+    const what = g.kind === "auth" ? "gh not logged in for " + list : g.kind === "down" ? "GitHub unreachable for " + list : "GitHub error in " + list;
+    html = esc(what) + (g.asOf ? ` · cards as of ${esc(hhmm(g.asOf))}` : "") + `<span class="detail" title="${esc(g.detail)}">details</span>`;
+    amber = g.kind === "down";
+  } else if (state.error) html = "GitHub unreachable · cards as of " + esc(hhmm(state.fetchedAt));
+  b.className = "banner" + (html ? " show" : "") + (amber ? " amber" : "");
+  b.innerHTML = html;
 }
 
 function renderVersion() {                             // the version badge and the "Update available" button
@@ -387,7 +387,7 @@ function renderVersion() {                             // the version badge and 
   const vb = $("versionBtn");
   if (u.localShort) {
     const day = u.localDate ? new Date(u.localDate).toLocaleDateString(undefined, {day: "numeric", month: "short"}) : "";
-    vb.innerHTML = `<span class="sha">${esc(u.localShort)}</span>${esc(day)}`;
+    vb.innerHTML = `<span class="sha">${esc(u.localShort)}</span>${esc(day)}${u.autoUpdate ? ' <span class="auto">· auto-update on</span>' : ""}`;
     vb.style.display = "";
   } else vb.style.display = "none";
   const up = $("updBtn");
@@ -397,206 +397,308 @@ function renderVersion() {                             // the version badge and 
   } else up.classList.remove("show");
 }
 
-function cardOf(pr, repo) {
-  const pills = [];
-  let colour = "grey";
-  if (pr.liveLock) { pills.push(pill("blue", "Reviewing now", "eye", "live")); colour = "blue"; }
-  if (pr.waitingForReview) { pills.push(pill("amber", "Waiting for review", "clock", "", pr.waitingForReview)); if (colour === "grey") colour = "amber"; }
-  if (pr.rebaseBlock) { pills.push(pill("red", "Rebase needed", "lock")); colour = colour === "blue" ? colour : "red"; }
-  if (pr.mergeable === "CONFLICTING") { pills.push(pill("red", "Conflicts", "cross")); colour = colour === "blue" ? colour : "red"; }
-  if (pr.changesRequested) { pills.push(pill("red", "Changes requested", "cross")); colour = colour === "blue" ? colour : "red"; }
-  if (pr.reviewDecision === "APPROVED") { pills.push(pill("green", "Approved", "check")); if (colour === "grey") colour = "green"; }
-  if (pr.unblockedByMe) pills.push(pill("", "Unblocked by you", "unlock", "", "The watcher will not block it again until a new push"));
-  const ci = pr.ci || {state: "none"};
-  if (ci.state === "running") pills.push(pill("blue", "CI running", "spinner"));
-  else if (ci.state === "green") pills.push(pill("green", "CI green", "check"));
-  else if (ci.state === "red") { pills.push(pill("red", "CI red", "cross")); colour = colour === "blue" ? colour : "red"; }
-  else pills.push(pill("", "No CI", "dot"));
-  if (ci.onLatestMain === false) pills.push(pill("amber", "CI on old main", "main"));
-  if (pr.draft) pills.push(pill("", "Draft", "draft"));
-  if (pr.review) pills.push(pr.review.auto
-    ? pill("blue", "review: auto", "spark", "", "A coding-agent session reviews its next event by itself")
-    : pill("", pr.review.text, "bell", "", "Its next event only notifies you"));
-  if (pr.base !== pr.defaultBranch) pills.push(pill("", "→ " + pr.base, "main"));
-  const unblockBtn = pr.myRequests > 0
-    ? `<button class="unblock" data-unblock="${esc(repo)}#${pr.number}" title="Dismiss your change requests on this PR">Unblock</button>` : "";
-  return `<div class="card ${colour}">
-    <div class="top"><span class="num">#${pr.number}</span>
-      <a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)}">${esc(pr.title)}</a>${unblockBtn}</div>
-    <div class="sub">${esc(pr.author)} · ${pr.lines} lines · <span class="sha">${esc(pr.head)}</span></div>
-    <div class="pills">${pills.join("")}</div></div>`;
+// ---------- tabs ----------
+function renderTabs() {
+  const repos = state.repos || [];
+  if (tab !== "all" && !state.loading && !repos.some(r => r.name === tab)) tab = "all";   // stale deep link
+  const mine = prs => prs.filter(p => p.turn === "me").length;
+  const badge = (n, err) => (err ? '<span class="badge err" title="GitHub error">!</span>' : "")
+    + (n ? `<span class="badge me" title="your turn">${n}</span>` : "");
+  const ordered = [...repos].sort((a, b) => (b.error ? 1 : 0) - (a.error ? 1 : 0));   // erroring repos first
+  $("tabs").innerHTML = [`<button class="tab ${tab === "all" ? "on" : ""}" data-tab="all">All ${badge(mine(allPrs()), repos.some(r => r.error))}</button>`]
+    .concat(ordered.map(r => `<button class="tab ${tab === r.name ? "on" : ""}" data-tab="${esc(r.name)}">${esc(r.name)} ${badge(mine(r.prs || []), r.error)}</button>`))
+    .join("");
+  document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => chooseTab(b.dataset.tab));
 }
 
+// ---------- cards: one colour per card, set by whose turn it is ----------
+function ageHtml(pr) {
+  const s = secondsSince(pr.since);
+  if (s === null) return "";
+  return ` <span class="age ${s > limits().ageOld ? "old" : ""}" data-age="${esc(pr.since)}">· ${span(s)}</span>`;
+}
+function lockHtml(pr) {
+  const lock = pr.lock || {};
+  const age = secondsSince(lock.changedAt) ?? 0, L = limits();
+  const level = age >= L.lockStuck ? "stuck" : age >= L.lockSlow ? "slow" : "ok";
+  const segs = Array.from({length: lock.of || 6}, (_, i) => `<i class="${lock.step ? (i + 1 < lock.step ? "done" : i + 1 === lock.step ? "now" : "") : ""}"></i>`).join("");
+  let what = lock.step ? `Reviewing · ${lock.step}/${lock.of} ${esc(lock.name)}` : "Reviewing now";
+  if (level === "slow") what = `Reviewing · no update ${span(age)}`;
+  if (level === "stuck") what = `Lock stuck: no update for ${span(age)}`;
+  const link = lock.url ? `<a href="${esc(lock.url)}" target="_blank" rel="noopener" title="The lock on GitHub">` : "<span>";
+  return `<div class="lockbox ${level}" data-lock="${esc(lock.changedAt || "")}">${link}<span class="what">${what}</span>${lock.url ? "</a>" : "</span>"}
+    <span class="bar">${segs}</span><span class="age" data-age="${esc(lock.changedAt || "")}">${esc(ago(lock.changedAt))}</span>
+    ${lock.detail ? `<span class="meta">${esc(lock.detail)}</span>` : ""}
+    ${lock.waiting ? `<span class="waiting">Waiting for: ${esc(lock.waiting)}</span>` : ""}</div>`;
+}
+function cardOf(pr) {
+  const ci = pr.ci || {state: "none"}, pills = [];
+  if (pr.rebaseBlock) pills.push(pill("amber", "Held: " + (pr.rebaseKind === "conflicts" ? "conflicts" : "CI on old " + (pr.defaultBranch || "main")), "lock", pr.rebaseUrl, "The Stale-main guard's hold, on GitHub"));
+  if (pr.changesRequested) pills.push(pill("", "Changes requested", "cross", pr.changesUrl, "The change request, on GitHub"));
+  if (pr.mergeable === "CONFLICTING" && !(pr.rebaseBlock && pr.rebaseKind === "conflicts")) pills.push(pill("red", "Conflicts", "cross"));
+  if (ci.state === "red") pills.push(pill("red", "CI red", "cross", ci.url, "The failing run"));
+  if (ci.state === "running") pills.push(pill("", "CI running", "spinner", ci.url, "The run"));
+  if (pr.base && pr.defaultBranch && pr.base !== pr.defaultBranch) pills.push(pill("", "→ " + pr.base, "main"));
+  const notes = [];
+  if (pr.unblockedByMe) notes.push("unblocked by you until the next push");
+  if (pr.review && pr.turn !== "reviewing") notes.push(pr.review.auto ? "review: auto" : pr.review.text);
+  const unblock = pr.rebaseBlock && !pr.liveLock
+    ? `<button class="linkbtn unblock" data-unblock="${esc(pr.repo)}#${pr.number}" title="Dismiss the Stale-main guard's hold on this PR">Unblock</button>` : "";
+  const stale = pr.repoStale ? ` <span class="age">· as of ${esc(hhmm(pr.asOf))}</span>` : "";
+  const why = pr.turn === "reviewing" ? "" : `<div class="why">${esc(pr.reason)}${ageHtml(pr)}${stale}</div>`;
+  return `<div class="card ${pr.turn}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">
+    <div class="top"><span class="tag">${esc(pr.repo)}</span><span class="num">#${pr.number}</span>
+      <a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${esc(pr.author)} · ${pr.lines} lines">${esc(pr.title)}</a>${unblock}</div>
+    ${pr.turn === "reviewing" ? lockHtml(pr) : why}
+    ${pills.length || notes.length ? `<div class="pills">${pills.join("")}${notes.map(n => `<span class="note">${esc(n)}</span>`).join(" · ")}</div>` : ""}</div>`;
+}
+function quietRow(pr) {
+  return `<div class="row${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}"><span class="tag">${esc(pr.repo)}</span><span class="meta">#${pr.number}</span>
+    <a href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)}">${esc(pr.title)}</a>
+    <span class="state ${pr.draft ? "draft" : ""}">${esc(pr.reason)}</span></div>`;
+}
+let quietOpen = false;
 function renderPrs() {
   const repos = state.repos || [];
-  const inView = tab === "all" ? repos : repos.filter(r => r.name === tab);
-  const total = inView.reduce((n, r) => n + (r.prs || []).length, 0);
-  $("prsHead").textContent = (tab === "all" ? "Open PRs" : `${tab} · open PRs`) + (total ? ` · ${total}` : "");
-  if (state.loading) {
-    $("prs").innerHTML = '<div class="empty"><div class="big spin" style="display:inline-block">◌</div><br>Loading from GitHub…</div>';
-    return;
-  }
-  if (!repos.length) { $("prs").innerHTML = '<div class="empty">No repos watched</div>'; return; }
-  const shown = tab === "all" ? repos : repos.filter(r => r.name === tab);
-  const sorted = tab === "all" ? [...shown].sort((a, b) => (b.prs || []).length - (a.prs || []).length) : shown;
-  $("prs").innerHTML = sorted.map(repo => {
-    const prs = repo.prs || [];
-    const body = repo.error ? `<div class="repo-error">GitHub error: ${esc(repo.error)}</div>`
-      : prs.length ? prs.map(pr => cardOf(pr, repo.name)).join("") : '<div class="none">☀︎ Nothing open</div>';
-    return `<div class="repo">
-      <div class="repo-head">
-        <a class="name" href="${esc(repo.url)}" target="_blank" rel="noopener">${esc(repo.name)}</a>
-        ${repo.main ? `<span class="sha" title="${esc(repo.branch)}">${esc(repo.main)}</span>` : ""}
-        <span class="count">${prs.length} open</span>
-        <span class="spacer"></span>
-        <label class="switch small" title="Automatic review for ${esc(repo.name)}">
-          <input type="checkbox" data-auto-repo="${esc(repo.name)}" ${repo.autoReview !== false ? "checked" : ""}><span class="track"></span>Auto review
-        </label>
-        <label class="switch small" title="Rebase blocker for ${esc(repo.name)}">
-          <input type="checkbox" data-repo="${esc(repo.name)}" ${repo.blocker ? "checked" : ""}><span class="track"></span>Blocker
-        </label>
-      </div>${body}</div>`;
-  }).join("");
+  if (state.loading) { $("prs").innerHTML = '<div class="empty"><div class="spin" style="display:inline-block;font-size:28px">◌</div><br>Loading from GitHub…</div>'; return; }
+  if (!repos.length) { $("prs").innerHTML = '<div class="empty">No repos watched yet. Open ⚙ Settings or Re-run setup.</div>'; return; }
+  const prs = allPrs().filter(p => tab === "all" || p.repo === tab);
+  const by = t => prs.filter(p => p.turn === t);
+  const me = by("me").sort((a, b) => a.lines - b.lines || a.number - b.number);   // smallest first, like the watcher
+  const reviewing = by("reviewing"), author = by("author"), done = by("done");
+  const band = (cls, title, list, empty) => `<div class="band ${cls}"><h2>${title} <span class="n">${list.length || ""}</span></h2>`
+    + (list.length ? list.map(cardOf).join("") : `<div class="clear">${empty}</div>`) + "</div>";
+  let html = band("me", "Your turn", me, "☀︎ Nothing needs you right now");
+  if (reviewing.length) html += band("reviewing", "Reviewing now", reviewing, "");
+  if (author.length) html += band("author", "Author's turn", author, "");
+  if (done.length) html += `<details class="quiet band" ${quietOpen ? "open" : ""}><summary><h2>Quiet <span class="n">${done.length}</span><span class="n">· approved, drafts</span></h2></summary>${done.map(quietRow).join("")}</details>`;
+  $("prs").innerHTML = html;
+  const d = document.querySelector("details.quiet");
+  if (d) d.ontoggle = () => { quietOpen = d.open; };
   document.querySelectorAll("[data-unblock]").forEach(button => button.onclick = () => {
     const [repo, pr] = button.dataset.unblock.split("#");
-    if (confirm(`Unblock ${repo} PR ${pr}? This dismisses your change requests on it.`)) unblockPr(repo, Number(pr), button);
+    unblockPr(repo, Number(pr));
   });
-  document.querySelectorAll("input[data-repo]").forEach(box => box.onchange = e =>
-    act(e.target.checked ? "repo-blocker-on" : "repo-blocker-off", e.target.closest(".switch"), {repo: box.dataset.repo}));
+  if (flashWanted) {                                    // #api/209: open that card and make it flash
+    const want = flashWanted, el = $(`pr-${want.name}-${want.pr}`);
+    if (el) {
+      flashWanted = null;
+      const parent = el.closest("details"); if (parent) parent.open = true;
+      el.scrollIntoView({block: "center"}); el.classList.add("flash");
+      setTimeout(() => el.classList.remove("flash"), 3400);
+    }
+  }
+}
+
+function renderRepos() {
+  const repos = (state.repos || []).filter(r => tab === "all" || r.name === tab);
+  const top = state.watcher.blocker;
+  const ordered = [...repos].sort((a, b) => (b.error ? 1 : 0) - (a.error ? 1 : 0));
+  $("repoList").innerHTML = ordered.map(r => `<div class="repo-line">
+      <a class="name" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>
+      ${r.error ? `<span class="err" title="${esc(r.error)}">!</span>` : ""}
+      <span class="count">${(r.prs || []).length} open${r.stale && r.asOf ? " · as of " + esc(hhmm(r.asOf)) : ""}</span>
+      <span class="spacer"></span>
+      <label class="switch small" title="Automatic review for ${esc(r.name)}">
+        <input type="checkbox" data-auto-repo="${esc(r.name)}" ${r.autoReview !== false ? "checked" : ""}><span class="track"></span>Auto review</label>
+      <label class="switch small ${top ? "" : "dim"}" title="${top ? esc(state.guardName + " for " + r.name + ": " + state.guardHint) : "top switch is off"}">
+        <input type="checkbox" data-repo="${esc(r.name)}" ${r.blocker ? "checked" : ""}><span class="track"></span>Guard</label>
+    </div>`).join("") || '<div class="repo-line meta">No repos</div>';
+  document.querySelectorAll("input[data-repo]").forEach(box => box.onchange = e => guardSwitch(e.target, box.dataset.repo));
   document.querySelectorAll("input[data-auto-repo]").forEach(box => box.onchange = e =>
     act(e.target.checked ? "repo-auto-review-on" : "repo-auto-review-off", e.target.closest(".switch"), {repo: box.dataset.autoRepo}));
 }
 
-function kindOf(item) {
-  const t = item.text;
-  if (t.startsWith("pr-watch ")) {                      // this tool's own lines: updates
-    if (t.includes("update available")) return ["green", "update", t.replace(/^pr-watch /, "New version: ")];
-    if (t.includes("updated")) return ["green", "update", t.replace(/^pr-watch updated (\w+) -> (\w+)(.*?):.*/, "Updated $1 → $2$3")];
-    return ["", "update", t];
-  }
-  if (item.source === "action") {
-    if (t.includes("request changes")) return ["red", "lock", t.replace(/: request changes: .*/, ": blocked, rebase needed")];
-    if (t.includes("cancelled its block")) return ["amber", "lock", t.replace(/: dismiss .*/, ": old request replaced")];
-    if (t.includes("dismiss")) return ["green", "unlock", t.replace(/: dismiss .*/, ": unblocked, on latest main")];
-    if (t.includes("failed")) return ["red", "error", t];
-    return ["", "dot", t];
-  }
-  const short = t.replace(/ \(\d+ lines\)/, "");
-  if (t.includes("pushed")) return ["blue", "push", short.replace(/pushed \w+ -> /, "pushed ")];
-  if (t.includes("replies or reviews")) return ["amber", "reply", short.replace("new replies or reviews from", "reply from")];
-  if (t.includes("new PR")) return ["green", "plus", short.replace(/new PR by ([^:]+):.*/, "opened by $1")];
-  if (t.includes("main moved")) return ["amber", "main", short];
-  return ["", "dot", short];
-}
-
 function renderTimeline() {
-  const items = (state.timeline || []).filter(item => tab === "all" || item.text.startsWith(tab + " ")).slice(0, 25);
+  const items = (state.timeline || []).filter(item => tab === "all" || item.repo === tab || (item.text || "").startsWith(tab + " ")).slice(0, 25);
   if (!items.length) { $("timeline").innerHTML = '<div class="item"><span class="when">Nothing yet</span></div>'; return; }
   $("timeline").innerHTML = items.map(item => {
-    const [colour, icon, text] = kindOf(item);
-    return `<div class="item"><span class="icon ${colour}">${ICON[icon]}</span>
-      <div><div class="what">${esc(text)}</div><div class="when" data-at="${esc(item.at)}">${ago(item.at)}</div></div></div>`;
+    const [colour, icon] = KIND[item.kind] || KIND.other;
+    const inner = `<span class="icon ${colour}">${ICON[icon]}</span>
+      <div><div class="what">${esc(item.short || item.text)}</div><div class="when" data-at="${esc(item.at)}">${ago(item.at)}</div></div>`;
+    return item.url ? `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener" title="Open the PR">${inner}</a>` : `<div class="item">${inner}</div>`;
   }).join("");
 }
 
-function render() { if (!state) return; renderHeader(); renderTabs(); renderPrs(); renderTimeline(); }
+function render() { if (!state) return; document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderRepos(); renderTimeline(); }
 
 async function load() {
   try {
-    const answer = await fetch("/api/status?t=" + encodeURIComponent(TOKEN), {cache: "no-store"});
+    const answer = await fetch("/api/status" + Q, {cache: "no-store"});
     if (!answer.ok) throw new Error("HTTP " + answer.status);
-    state = await answer.json();
+    state = await answer.json(); serverDown = false; lastOk = Date.now();
+    if (state.configured === false) { location.href = "/setup" + Q; return; }
+    const local = state.update && state.update.local;       // new code on disk (e.g. an automatic update): reload
+    if (local && !firstLocal) firstLocal = local;
+    else if (local && local !== firstLocal && !dialogBusy && !$("dialog").classList.contains("open")
+             && !$("settings").classList.contains("open")) { location.reload(); return; }
     render();
     if (state.loading) setTimeout(load, 1500);          // first fetch still running
   } catch (failure) {
-    const banner = $("banner");
-    banner.style.display = "block";
-    banner.textContent = "Dashboard server stopped. Open the app again.";
+    serverDown = true;
+    if (state) render(); else { $("banner").className = "banner show"; $("banner").textContent = "Dashboard server stopped. Open the app again: this page reconnects by itself."; }
   }
 }
 
+// ---------- toasts: errors stay until closed ----------
 function toast(text, bad) {
   const t = $("toast");
-  t.textContent = text; t.className = "toast show" + (bad ? " bad" : "");
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.className = "toast", 2600);
+  $("toastText").textContent = text; t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(toast.timer);
+  if (!bad) toast.timer = setTimeout(() => t.className = "toast", 3500);
 }
+$("toastClose").onclick = () => { $("toast").className = "toast"; };
 
+// ---------- dialogs: in the page, Cancel focused ----------
+let dialogDone = null;
+function ask({title, sub = "", body = "", buttons, focus}) {
+  return new Promise(resolve => {
+    dialogDone = resolve;
+    $("dlgTitle").textContent = title; $("dlgSub").innerHTML = sub; $("dlgBody").innerHTML = body;
+    $("dlgFoot").innerHTML = buttons.map((b, i) => b.html ? b.html
+      : `<button id="dlgB${i}" class="${b.primary ? "primary" : ""} ${b.danger ? "danger" : ""}">${esc(b.label)}</button>`).join("");
+    buttons.forEach((b, i) => { if (!b.html) $("dlgB" + i).onclick = () => { if (b.onclick) b.onclick(); else finish(b.value); }; });
+    $("dialog").classList.add("open");
+    const index = buttons.findIndex(b => !b.html && b.value === (focus ?? "cancel"));
+    const target = index >= 0 ? $("dlgB" + index) : $("dlgFoot").querySelector("button");
+    if (target) target.focus();
+  });
+}
+function finish(value) { $("dialog").classList.remove("open"); const done = dialogDone; dialogDone = null; if (done) done(value); }
+function closeDialog() { if (!dialogBusy) finish("cancel"); }
+$("dialog").addEventListener("click", e => { if (e.target.id === "dialog") closeDialog(); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if ($("dialog").classList.contains("open")) closeDialog();
+  else if ($("settings").classList.contains("open")) tryCloseSettings();
+});
+
+// ---------- actions ----------
+async function post(path, body) {
+  const answer = await fetch(path + Q, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+  let data = {};
+  try { data = await answer.json(); } catch (e) { data = {ok: false, message: "HTTP " + answer.status}; }
+  return data;
+}
 async function act(action, control, extra = {}) {
   if (busy) return;
   busy = true;
-  document.querySelectorAll("button").forEach(b => b.disabled = true);
   if (control) control.classList.add("busy");
   try {
-    const answer = await fetch("/api/action?t=" + encodeURIComponent(TOKEN), {
-      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action, ...extra})});
-    const body = await answer.json();
+    const body = await post("/api/action", Object.assign({action}, extra));
     if (body.status) { state = body.status; render(); }
     toast(body.message || action, !body.ok);
   } catch (failure) {
-    toast("Action failed", true);
+    toast("Action failed: the dashboard did not answer", true);
   } finally {
     busy = false;
-    document.querySelectorAll("button").forEach(b => b.disabled = false);
     if (control) control.classList.remove("busy");
   }
 }
 
-async function unblockPr(repo, pr, button) {
-  if (busy) return;
-  busy = true; button.disabled = true;
+let runBusy = false;
+async function checkNow() {                            // spinner at once; the toast says what the check did
+  if (runBusy) return;
+  runBusy = true;
+  const b = $("runBtn");
+  b.disabled = true; b.innerHTML = ICON.spinner + "Checking…";
   try {
-    const answer = await fetch("/api/unblock?t=" + encodeURIComponent(TOKEN), {
-      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({repo, pr})});
-    const body = await answer.json();
+    const body = await post("/api/action", {action: "run"});
+    if (body.status) { state = body.status; }
+    toast(body.ok ? "Check done: " + body.message : body.message, !body.ok);
+  } catch (failure) {
+    toast("Check failed: the dashboard did not answer", true);
+  } finally {
+    runBusy = false; b.textContent = "Check now"; render();
+  }
+}
+
+async function pauseOrResume() {
+  const w = state && state.watcher;
+  if (!w) return;
+  if (w.paused || !w.running) { act("resume", $("pauseBtn")); return; }
+  const held = state.held || 0;
+  const choice = await ask({title: "Pause the watcher?", sub: "No checks, no holds, no notifications while paused.",
+    body: held ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you resume.</div>` : "",
+    buttons: [{label: "Cancel", value: "cancel"}, {label: "1 hour", value: "hour"}, {label: "Until I resume", value: "until", primary: true}],
+    focus: "cancel"});
+  if (choice === "hour") act("pause", $("pauseBtn"), {seconds: 3600});
+  else if (choice === "until") act("pause", $("pauseBtn"));
+}
+
+// The Stale-main guard: say what switching it will do on GitHub, before it happens.
+function guardScope(repo) { return allPrs().filter(p => repo ? p.repo === repo : (state.repos.find(r => r.name === p.repo) || {}).blocker); }
+async function guardSwitch(box, repo) {
+  const on = box.checked, sw = box.closest(".switch");
+  const topOn = state.watcher.blocker;
+  const actionName = repo ? (on ? "repo-blocker-on" : "repo-blocker-off") : (on ? "blocker-on" : "blocker-off");
+  const extra = repo ? {repo} : {};
+  if (repo && !topOn) { act(actionName, sw, extra); return; }       // top switch off: nothing happens on GitHub
+  if (on) {
+    const list = guardScope(repo).filter(p => p.wouldHold);
+    const body = list.length
+      ? `<p>Will block now, under your name:</p><ul class="plain">${list.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.wouldHold)}</span></li>`).join("")}</ul>`
+      : "<p>No PR needs a hold right now.</p>";
+    const choice = await ask({title: `Turn on the Stale-main guard${repo ? " for " + repo : ""}?`, sub: esc(state.guardHint), body,
+      buttons: [{label: "Cancel", value: "cancel"}, {label: "Turn on", value: "on", primary: true}], focus: "cancel"});
+    if (choice !== "on") { box.checked = false; return; }
+    act(actionName, sw, extra);
+    return;
+  }
+  const held = guardScope(repo).filter(p => p.rebaseBlock);
+  if (!held.length) { act(actionName, sw, extra); return; }
+  const choice = await ask({title: `Also release the ${held.length} PR${held.length === 1 ? "" : "s"} it blocked?`,
+    sub: "Off stops new holds. Holds already posted stay unless you release them.",
+    body: `<ul class="plain">${held.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.title)}</span></li>`).join("")}</ul>`,
+    buttons: [{label: "Cancel", value: "cancel"}, {label: "Keep", value: "keep"}, {label: "Release", value: "release", primary: true}], focus: "cancel"});
+  if (choice === "cancel") { box.checked = true; return; }
+  act(actionName, sw, Object.assign({release: choice === "release"}, extra));
+}
+
+async function unblockPr(repo, pr) {                    // only the guard's own holds; lists each one first
+  if (busy) return;
+  let preview;
+  try { preview = await post("/api/unblock", {repo, pr, preview: true}); }
+  catch (e) { toast("Unblock failed: the dashboard did not answer", true); return; }
+  if (!preview.ok) { toast(preview.message || "Nothing to unblock", true); return; }
+  const holds = preview.holds || [];
+  const choice = await ask({title: `Unblock ${repo} #${pr}?`, sub: "Dismisses only the Stale-main guard's hold. Not blocked again until the author pushes.",
+    body: `<ul class="plain">${holds.map(h => `<li>${ICON.lock.replace("<svg", '<svg width="14" height="14"')}<span>${esc(h.line)}</span></li>`).join("")}</ul>`,
+    buttons: [{label: "Cancel", value: "cancel"}, {label: holds.length === 1 ? "Dismiss 1 hold" : `Dismiss ${holds.length} holds`, value: "go", danger: true}],
+    focus: "cancel"});
+  if (choice !== "go") return;
+  busy = true;
+  try {
+    const body = await post("/api/unblock", {repo, pr, ids: holds.map(h => h.id)});
     if (body.status) { state = body.status; render(); }
     toast(body.message || "Unblock sent", !body.ok);
   } catch (failure) {
     toast("Unblock failed", true);
-  } finally {
-    busy = false; button.disabled = false;
-  }
+  } finally { busy = false; }
 }
 
-$("pauseBtn").onclick = () => act(state && state.watcher.running ? "pause" : "resume");
-$("runBtn").onclick = () => act("run");
-$("blocker").onchange = e => act(e.target.checked ? "blocker-on" : "blocker-off", $("blockerSw"));
+$("pauseBtn").onclick = pauseOrResume;
+$("stripResume").onclick = () => act("resume", $("pauseBtn"));
+$("runBtn").onclick = checkNow;
+$("blocker").onchange = e => guardSwitch(e.target, null);
 $("notify").onchange = e => act(e.target.checked ? "notify-on" : "notify-off", $("notifySw"));
 $("autoReview").onchange = e => act(e.target.checked ? "auto-review-on" : "auto-review-off", $("autoSw"));
-document.querySelectorAll("a[data-action]").forEach(a => a.onclick = () => act(a.dataset.action));
+document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => act(a.dataset.action));
 
-function tick() {                                     // the cooldown to the next check, every second
+setInterval(() => {                                   // keep the ages and the countdown moving between refreshes
   if (!state) return;
-  const w = state.watcher, ring = $("ring"), fg = $("ringFg"), full = 50.27;
-  const period = w.interval || 60;
-  if (!w.running) {
-    ring.setAttribute("class", "ring paused"); fg.style.strokeDashoffset = full; $("nextText").textContent = "paused"; return;
-  }
-  if (!w.lastCheck || (w.checking && Date.now() - Date.parse(w.lastCheck) < period * 1000)) {
-    ring.setAttribute("class", "ring checking"); fg.style.strokeDashoffset = full * 0.75;
-    $("nextText").textContent = "checking…"; return;                     // a check is running right now
-  }
-  const left = Math.round((Date.parse(w.lastCheck) + period * 1000 - Date.now()) / 1000);
-  if (left > 0) {
-    ring.setAttribute("class", "ring");
-    fg.style.strokeDashoffset = (full * (1 - left / period)).toFixed(2);   // empties over the interval
-    $("nextText").textContent = `next check in ${left} s`;
-  } else {
-    const late = -left;
-    ring.setAttribute("class", "ring " + (late > 300 ? "stalled" : late > 120 ? "late" : "checking"));
-    fg.style.strokeDashoffset = late > 120 ? 0 : full * 0.75;
-    $("nextText").textContent = late > 120 ? `check overdue ${Math.round(late / 60)} min` : "checking…";
-  }
-}
-
-setInterval(() => {                                   // keep "x ago" and the countdown moving between refreshes
-  if (!state) return;
-  tick();
-  if (state.watcher.lastCheck) $("lastCheck").textContent = "last check " + ago(state.watcher.lastCheck);
+  renderChip();
+  document.body.classList.toggle("stale", dataStale());
   document.querySelectorAll("[data-at]").forEach(el => el.textContent = ago(el.dataset.at));
+  document.querySelectorAll(".why [data-age]").forEach(el => {
+    const s = secondsSince(el.dataset.age); el.textContent = "· " + span(s); el.classList.toggle("old", s > limits().ageOld);
+  });
+  document.querySelectorAll(".lockbox .age[data-age]").forEach(el => el.textContent = ago(el.dataset.age));
+  if (state.watcher.paused) renderHeader();
 }, 1000);
-setInterval(() => { if (!busy && !dialogBusy) load(); }, 10000);
+setInterval(() => { if (!busy && !dialogBusy && !runBusy) load(); }, 10000);
 setInterval(() => {                                   // a check just landed: refresh at once, not in 10 s
-  if (!busy && !dialogBusy && state && state.watcher.running && state.watcher.lastCheck
+  if (!busy && !dialogBusy && !runBusy && state && state.watcher.running && state.watcher.lastCheck
       && Date.now() - Date.parse(state.watcher.lastCheck) > (state.watcher.interval || 60) * 1000 + 3000) load();
 }, 5000);
 load();
@@ -605,46 +707,62 @@ load();
 const FIELDS = [
   ["title", "Title", "text", "Name on this page, the notifications and the Desktop app."],
   ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host."],
-  ["me", "Your login", "text", "Your GitHub login: your own PRs are skipped, your reviews recognised."],
+  ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post a new hold every minute."],
   ["check_interval", "Check every (s)", "number", "Seconds between checks, at least 30. Changing it reloads the watcher."],
-  ["notifications", "Notifications", "checkbox", "A macOS notification on each change."],
+  ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event."],
   ["state_dir", "State folder", "text", "Logs and review state. A new folder starts empty."],
   ["label", "LaunchAgent name", "text", "The background job's name. Changing it reloads the watcher."],
-  ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Optional."],
+  ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials."],
+  ["jira_team", "Jira team", "text", "Your team's value in the Jira \"Team\" field. Optional."],
   ["tickets_dir", "Tickets folder", "text", "Where the review skills keep ticket notes."],
   ["reference_repos", "Reference repos", "textarea", "Local folders the review skills read for decisions and contracts, one per line. Optional."],
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage)."],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit."],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit."],
+  ["auto_update", "Install updates automatically", "checkbox", "Installs new versions by itself when it is safe; you get a notification with what changed."],
   ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new version of this tool. 0 turns it off. Default 1800 (30 min)."],
   ["update_branch", "Update from branch", "text", "Where new versions come from, e.g. main or origin/main. Empty: the branch this copy tracks."],
 ];
-let cfgLoaded = null;
+const OFF_BY_DEFAULT = new Set(["auto_update"]);
+let cfgLoaded = null, cfgDrawn = "", saving = false;
 function openSettings() { $("settings").classList.add("open"); loadConfig(); }
-function closeSettings() { $("settings").classList.remove("open"); }
+function closeSettings() { $("settings").classList.remove("open"); if (location.hash === "#settings") history.replaceState(null, "", location.pathname + location.search); }
+async function tryCloseSettings() {                    // unsaved edits: ask first
+  if (cfgLoaded && JSON.stringify(readForm()) !== cfgDrawn) {
+    const choice = await ask({title: "Discard changes?", sub: "Your edits in Settings are not saved.",
+      buttons: [{label: "Keep editing", value: "cancel", primary: true}, {label: "Discard", value: "discard", danger: true}], focus: "cancel"});
+    if (choice !== "discard") return;
+  }
+  closeSettings();
+}
 async function loadConfig() {
   $("cfgNote").textContent = "";
-  const answer = await fetch("/api/config?t=" + encodeURIComponent(TOKEN), {cache: "no-store"});
+  const answer = await fetch("/api/config" + Q, {cache: "no-store"});
   const data = await answer.json();
-  cfgLoaded = data.config;
+  cfgLoaded = data.config || {};
   $("cfgPath").textContent = data.path;
   $("cfgUndo").disabled = !data.hasBackup;
-  drawConfig(data.config, {});
+  drawConfig(cfgLoaded, {});
+  cfgDrawn = JSON.stringify(readForm());
 }
 function drawConfig(cfg, errors) {
   let html = FIELDS.map(([key, label, kind, help]) => {
     const raw = getKey(cfg, key);
     const value = raw === undefined || raw === null ? "" : raw;
+    const id = "f_" + key.replace(/\./g, "_");
     let input;
-    if (kind === "checkbox") input = `<label class="switch small"><input type="checkbox" data-key="${key}" ${raw !== false ? "checked" : ""}><span class="track"></span></label>`;
-    else if (kind === "textarea") input = `<textarea data-key="${key}">${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
-    else input = `<input type="${kind}" data-key="${key}" value="${esc(String(value))}">`;
+    if (kind === "checkbox") {
+      const on = OFF_BY_DEFAULT.has(key) ? raw === true : raw !== false;
+      input = `<label class="switch small"><input type="checkbox" id="${id}" data-key="${key}" ${on ? "checked" : ""}><span class="track"></span></label>`;
+    } else if (kind === "textarea") input = `<textarea id="${id}" data-key="${key}">${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
+    else input = `<input id="${id}" type="${kind}" data-key="${key}" value="${esc(String(value))}">`;
     const err = errors[key] ? `<div class="err">${esc(errors[key])}</div>` : "";
-    return `<div class="field ${errors[key] ? "bad" : ""}"><label>${label}</label><div>${input}</div><div class="help">${help}</div>${err}</div>`;
+    return `<div class="field ${errors[key] ? "bad" : ""}"><label class="name" for="${id}">${label}</label><div>${input}</div><div class="help">${help}</div>${err}</div>`;
   }).join("");
-  html += `<div class="field ${errors.repos ? "bad" : ""}"><label>Repos</label><div class="help">One row per repo. Host empty = the default host. Blocker = the rebase blocker for that repo. Auto review = a coding-agent session reviews its events by itself.</div>
+  html += `<div class="field ${errors.repos ? "bad" : ""}"><label class="name">Repos</label><div class="help">One row per repo. Host empty = the default host.
+    Guard = the Stale-main guard for that repo (${esc((state && state.guardHint) || "")}). Auto review = a coding-agent session reviews its events by itself.</div>
     ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}</div>
-    <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>blocker</span><span>auto review</span><span></span></div>
+    <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>guard</span><span>auto review</span><span></span></div>
     <div id="repoRows">` + (cfg.repos || []).map((r, i) => repoRow(r, errors["repos." + i])).join("") + `</div>
     <button id="addRepo" style="margin-top:8px">+ Add repo</button>`;
   $("cfgForm").innerHTML = html;
@@ -658,13 +776,14 @@ function setKey(cfg, key, value) {
   o[last] = value;
 }
 function repoRow(r, err) {
+  const guard = r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false;
   return `<div class="repo-row ${err ? "bad" : ""}">
-    <input type="text" data-r="repo" placeholder="owner/name" value="${esc(r.repo || "")}">
-    <input type="text" data-r="name" placeholder="short" value="${esc(r.name || "")}">
-    <input type="text" data-r="host" placeholder="default" value="${esc(r.host || "")}">
-    <label class="switch small"><input type="checkbox" data-r="blocker" ${r.blocker !== false ? "checked" : ""}><span class="track"></span></label>
-    <label class="switch small"><input type="checkbox" data-r="auto_review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span></label>
-    <button class="remove" title="Remove this repo">✕</button>
+    <input type="text" data-r="repo" placeholder="owner/name" aria-label="owner/name" value="${esc(r.repo || "")}">
+    <input type="text" data-r="name" placeholder="short" aria-label="short name" value="${esc(r.name || "")}">
+    <input type="text" data-r="host" placeholder="default" aria-label="host" value="${esc(r.host || "")}">
+    <label class="switch small" title="Stale-main guard"><input type="checkbox" data-r="blocker" aria-label="Stale-main guard" ${guard ? "checked" : ""}><span class="track"></span></label>
+    <label class="switch small" title="Automatic review"><input type="checkbox" data-r="auto_review" aria-label="Automatic review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span></label>
+    <button class="remove" title="Remove this repo" aria-label="Remove this repo">✕</button>
     ${err ? `<div class="err">${esc(err)}</div>` : ""}</div>`;
 }
 function wireRemove() { document.querySelectorAll("#repoRows .remove").forEach(b => b.onclick = () => b.closest(".repo-row").remove()); }
@@ -684,47 +803,59 @@ function readForm() {
     const get = k => row.querySelector(`[data-r="${k}"]`);
     const entry = Object.assign({}, old[get("repo").value.trim()] || {});
     entry.repo = get("repo").value.trim(); entry.name = get("name").value.trim();
-    entry.blocker = get("blocker").checked;
+    entry.blocker = get("blocker").checked; delete entry.stale_main_guard;
     if (get("auto_review").checked) delete entry.auto_review; else entry.auto_review = false;
     const host = get("host").value.trim(); if (host) entry.host = host; else delete entry.host;
     return entry;
   }).filter(r => r.repo || r.name);
   return cfg;
 }
+function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo"].forEach(id => $(id).disabled = on || (id === "cfgUndo" && !cfgLoaded)); }
 async function sendConfig(check) {
+  if (saving) return;                                   // no double save while one runs
   const cfg = readForm();
   const restarts = cfgLoaded && (Number(cfg.check_interval) !== Number(cfgLoaded.check_interval) || cfg.label !== cfgLoaded.label);
-  if (!check && restarts && !confirm("Saving changes the check interval or the LaunchAgent name, so the watcher is reloaded (a few seconds). Continue?")) return;
-  $("cfgNote").textContent = check ? "Checking… (each repo is read from GitHub)" : "Saving…";
-  const answer = await fetch("/api/config?t=" + encodeURIComponent(TOKEN), {method: "POST",
-    headers: {"Content-Type": "application/json"}, body: JSON.stringify({config: cfg, check})});
-  const data = await answer.json();
-  if (!data.ok) {
-    $("cfgNote").textContent = data.errors && data.errors._ ? data.errors._ : "Some fields need a fix.";
-    drawConfig(cfg, data.errors || {});
-    return;
+  if (!check && restarts) {
+    const choice = await ask({title: "Reload the watcher?", sub: "The check interval or the LaunchAgent name changed, so the watcher restarts (a few seconds).",
+      buttons: [{label: "Cancel", value: "cancel"}, {label: "Save and reload", value: "go", primary: true}], focus: "cancel"});
+    if (choice !== "go") return;
   }
-  if (check) { $("cfgNote").textContent = "All good. Nothing saved yet."; drawConfig(cfg, {}); return; }
-  toast((data.applied || ["Saved"]).join(" · "));
-  closeSettings(); load();
+  setSaving(true);
+  $("cfgNote").textContent = check ? "Checking… (each repo and your login are read from GitHub)" : "Saving… (checking with GitHub first)";
+  try {
+    const answer = await fetch("/api/config" + Q, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({config: cfg, check})});
+    const data = await answer.json();
+    if (!data.ok) {
+      $("cfgNote").textContent = data.errors && data.errors._ ? data.errors._ : "Some fields need a fix.";
+      drawConfig(cfg, data.errors || {});
+      return;
+    }
+    if (check) { $("cfgNote").textContent = "All good. Nothing saved yet."; drawConfig(cfg, {}); return; }
+    toast((data.applied || ["Saved"]).join(" · "));
+    cfgDrawn = JSON.stringify(readForm());
+    closeSettings(); load();
+  } catch (failure) {
+    $("cfgNote").textContent = "The dashboard did not answer.";
+  } finally { setSaving(false); }
 }
 async function undoConfig() {
-  if (!confirm("Put back the version before the last save?")) return;
-  const answer = await fetch("/api/config/rollback?t=" + encodeURIComponent(TOKEN), {method: "POST"});
-  const data = await answer.json();
+  const choice = await ask({title: "Put back the previous config?", sub: "The version before the last save.",
+    buttons: [{label: "Cancel", value: "cancel"}, {label: "Put it back", value: "go", primary: true}], focus: "cancel"});
+  if (choice !== "go") return;
+  const data = await post("/api/config/rollback");
   toast(data.message || (data.ok ? "Restored" : "Could not restore"), !data.ok);
   if (data.ok) { closeSettings(); load(); }
 }
 $("gearBtn").onclick = openSettings;
-$("cfgClose").onclick = closeSettings;
+$("cfgClose").onclick = tryCloseSettings;
 $("cfgSave").onclick = () => sendConfig(false);
 $("cfgCheck").onclick = () => sendConfig(true);
 $("cfgUndo").onclick = undoConfig;
-$("settings").addEventListener("click", e => { if (e.target.id === "settings") closeSettings(); });
+$("cfgSetup").onclick = () => { location.href = "/setup" + Q; };
+$("settings").addEventListener("click", e => { if (e.target.id === "settings") tryCloseSettings(); });
 if (OPEN_SETTINGS) openSettings();
 
 // ---------- Updates: the changelog dialog, "Update now", "What's new" ----------
-let dialogBusy = false;
 function inline(text) {                                // tiny markdown: **bold**, `code`
   return esc(text).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
 }
@@ -739,30 +870,15 @@ function entryHtml(entry) {
   return `<div class="entry"><div class="etitle">${esc(entry.title)}</div>
     <div class="emeta">${esc(entry.date)} ${sha}</div><ul>${items}</ul></div>`;
 }
-function openDialog(title, sub, body, buttons) {
-  $("dlgTitle").textContent = title; $("dlgSub").innerHTML = sub; $("dlgBody").innerHTML = body;
-  $("dlgFoot").innerHTML = buttons.map((b, i) => b.html ? b.html
-    : `<button id="dlgB${i}" class="${b.primary ? "primary" : ""}">${esc(b.label)}</button>`).join("");
-  buttons.forEach((b, i) => { if (!b.html) $("dlgB" + i).onclick = b.onclick; });
-  $("dialog").classList.add("open");
-  const primary = $("dlgFoot").querySelector("button.primary") || $("dlgFoot").querySelector("button");
-  if (primary) primary.focus();
-}
-function closeDialog() { if (!dialogBusy) $("dialog").classList.remove("open"); }
-$("dialog").addEventListener("click", e => { if (e.target.id === "dialog") closeDialog(); });
-document.addEventListener("keydown", e => {
-  if (e.key !== "Escape") return;
-  if ($("dialog").classList.contains("open")) closeDialog();
-  else if ($("settings").classList.contains("open")) closeSettings();
-});
 
 function showWhatsNew() {
   const u = (state && state.update) || {};
   const when = u.localDate ? new Date(u.localDate).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"}) : "";
   const body = u.current ? entryHtml(u.current) : '<p class="meta">No changelog entry for this version.</p>';
-  const checked = u.checkedAt ? `Last looked for updates ${ago(u.checkedAt)}` : "Not checked for updates yet";
-  openDialog("What's new", `Version <span class="sha">${esc(u.localShort || "?")}</span> · ${esc(when)}`, body,
-    [{html: `<span class="left">${esc(checked)}</span>`}, {label: "Close", primary: true, onclick: closeDialog}]);
+  const checked = (u.checkedAt ? `Last looked for updates ${ago(u.checkedAt)}` : "Not checked for updates yet") + (u.autoUpdate ? " · auto-update on" : "");
+  const auto = u.autoResult && !u.autoResult.ok ? `<div class="warnbox">${esc(u.autoResult.message)}</div>` : "";
+  ask({title: "What's new", sub: `Version <span class="sha">${esc(u.localShort || "?")}</span> · ${esc(when)}`, body: auto + body,
+    buttons: [{html: `<span class="left">${esc(checked)}</span>`}, {label: "Close", value: "close", primary: true}], focus: "close"});
 }
 
 function showUpdate() {
@@ -775,10 +891,9 @@ function showUpdate() {
     : `<div class="entry"><div class="etitle">Changes</div><ul>${fallback}</ul></div>`;
   if (u.dirty && u.dirty.length) body = `<div class="warnbox bad">This copy has local changes (${esc(u.dirty.slice(0, 3).join(", "))}${u.dirty.length > 3 ? " …" : ""}). The update will be refused until they are committed or reverted.</div>` + body;
   else if (u.ahead > 0) body = `<div class="warnbox bad">This copy has ${u.ahead} local commit(s) that are not on ${esc(u.ref)}. Only a fast-forward is safe, so the update will be refused.</div>` + body;
+  if (u.autoResult && !u.autoResult.ok) body = `<div class="warnbox">${esc(u.autoResult.message)}</div>` + body;
   const sub = `<span class="sha">${esc(u.localShort)}</span> → <span class="sha">${esc(u.remoteShort)}</span> · ${u.behind} change${u.behind === 1 ? "" : "s"} on ${esc(u.ref)}`;
-  openDialog("Update available", sub, body, [
-    {label: "Cancel", onclick: closeDialog},
-    {label: "Update now", primary: true, onclick: runUpdate}]);
+  ask({title: "Update available", sub, body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Update now", primary: true, onclick: runUpdate}], focus: "cancel"});
 }
 
 function progress(rows) {
@@ -792,20 +907,19 @@ async function runUpdate() {
   $("dlgBody").innerHTML = progress([["blue", "spinner", "Fetching the new version and fast-forwarding…"]]);
   let result;
   try {
-    const answer = await fetch("/api/update?t=" + encodeURIComponent(TOKEN), {method: "POST"});
+    const answer = await fetch("/api/update" + Q, {method: "POST"});
     result = await answer.json();
   } catch (failure) {
     result = {ok: false, message: "The dashboard did not answer. Try again, or run git pull and ./install.sh."};
   }
+  const closeButton = () => { $("dlgFoot").innerHTML = '<button id="dlgClose" class="primary">Close</button>'; $("dlgClose").onclick = () => finish("close"); $("dlgClose").focus(); };
   if (!result.ok || !result.updated) {
     dialogBusy = false;
     const colour = result.ok ? "green" : "red", icon = result.ok ? "check" : "cross";
     $("dlgBody").innerHTML = `<div class="done-big"><div class="icon ${colour}">${ICON[icon]}</div>
       <div class="what">${esc(result.ok ? "Nothing to update" : "Not updated")}</div></div>
       <div class="warnbox ${result.ok ? "" : "bad"}">${esc(result.message || "")}</div>`;
-    $("dlgFoot").innerHTML = '<button id="dlgClose" class="primary">Close</button>';
-    $("dlgClose").onclick = closeDialog; $("dlgClose").focus();
-    load();
+    closeButton(); load();
     return;
   }
   const rows = [["green", "check", `Fast-forwarded <span class="sha">${esc(result.old.slice(0, 7))}</span> → <span class="sha">${esc(result.new.slice(0, 7))}</span>`]]
@@ -815,7 +929,7 @@ async function runUpdate() {
   while (Date.now() - started < 60000) {                // the server comes back on the same address
     await new Promise(r => setTimeout(r, 1000));
     try {
-      const answer = await fetch("/api/status?t=" + encodeURIComponent(TOKEN), {cache: "no-store"});
+      const answer = await fetch("/api/status" + Q, {cache: "no-store"});
       if (!answer.ok) continue;
       const fresh = await answer.json();
       if (fresh.update && fresh.update.local === result.new) {
@@ -829,15 +943,13 @@ async function runUpdate() {
   }
   dialogBusy = false;
   $("dlgBody").innerHTML = progress(rows) + '<div class="warnbox bad">Updated, but the dashboard did not come back. Open the app again.</div>';
-  $("dlgFoot").innerHTML = '<button id="dlgClose" class="primary">Close</button>';
-  $("dlgClose").onclick = closeDialog;
+  closeButton();
 }
 
 async function checkForUpdates() {
   toast("Looking for updates…");
   try {
-    const answer = await fetch("/api/update/check?t=" + encodeURIComponent(TOKEN), {method: "POST"});
-    const body = await answer.json();
+    const body = await post("/api/update/check");
     if (state && body.update) { state.update = body.update; renderVersion(); }
     toast(body.ok ? (body.update && body.update.behind > 0 ? `Update available: ${body.update.behind} change(s)` : "You have the latest version")
                   : body.message || "Check failed", !body.ok);

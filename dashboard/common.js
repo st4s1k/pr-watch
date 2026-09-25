@@ -10,6 +10,7 @@ const THEMES = [
   {id: "dark", name: "Dark", hint: "Dark grey"},
   {id: "ocean", name: "Ocean Breeze", hint: "Light sea blue"},
   {id: "cosmic", name: "Cosmic Purple", hint: "Deep space violet"},
+  {id: "steampunk", name: "Steampunk", hint: "Brass, copper, dark wood"},
 ];
 const THEME_KEY = "prwatch.theme";
 const THEME_ICON = {
@@ -18,6 +19,7 @@ const THEME_ICON = {
   dark: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg>',
   ocean: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 6.2c1.6 0 1.6-1.7 3.25-1.7S6.4 6.2 8 6.2s1.6-1.7 3.25-1.7 1.65 1.7 3.25 1.7"/><path d="M1.5 11c1.6 0 1.6-1.7 3.25-1.7S6.4 11 8 11s1.6-1.7 3.25-1.7 1.65 1.7 3.25 1.7"/></svg>',
   cosmic: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6.5 1.8c.5 2.9 1.4 3.8 4.3 4.3-2.9.5-3.8 1.4-4.3 4.3-.5-2.9-1.4-3.8-4.3-4.3 2.9-.5 3.8-1.4 4.3-4.3z"/><path d="M12 9.6c.25 1.4.7 1.85 2.1 2.1-1.4.25-1.85.7-2.1 2.1-.25-1.4-.7-1.85-2.1-2.1 1.4-.25 1.85-.7 2.1-2.1z"/></svg>',
+  steampunk: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="7.6" r="5.6"/><path d="M8 2.7v.9M3.76 5.15l.78.45M12.24 5.15l-.78.45M8 7.6l2.4-2.4M8 13.2V15M6.3 15h3.4"/><circle cx="8" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>',
 };
 
 function themeKnown(id) { return THEMES.some(t => t.id === id); }

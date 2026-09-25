@@ -240,6 +240,17 @@ class WatchOwner(unittest.TestCase):
         count = next(n for n, line in enumerate(listed[1:], 1) if not line.startswith(("api ", "web ")))
         self.assertEqual(shown.splitlines(), listed[:count])
 
+    def test_a_rearm_prints_what_was_logged_while_the_monitor_was_down(self):
+        a, a_out = self.loop("session-a")
+        self.assertTrue(self.printed(a_out, "PRs waiting for a review pass"))
+        a.send_signal(signal.SIGTERM)                                       # the Monitor expired
+        a.wait(timeout=10)
+        self.set_clock(minutes=1)
+        self.event("api PR 217 (4 lines): new PR · review: auto")          # logged while nobody followed
+        self.set_clock(minutes=2)                                           # re-armed within 3 min
+        again, again_out = self.loop("session-a")
+        self.assertTrue(self.printed(again_out, "api PR 217 (4 lines): new PR"))
+
     def test_a_rearm_by_the_owner_prints_no_list(self):
         a, a_out = self.loop("session-a")
         self.assertTrue(self.printed(a_out, "PRs waiting for a review pass"))

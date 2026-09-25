@@ -19,6 +19,8 @@ The one place to pick up work on pr-watch in any session. Update it when an item
 - **One session per review pass — shipped** (branch `one-session`, 2026-09-25): claim file before the lock,
   one watch owner with a heartbeat, claimer and owner on the dashboard, fake-clock tests.
 - **Next:** queue item 2 (check presets + coffee + Recent).
+- **Added to the queue:** the dashboard fits phone screens (header controls, repo tabs and repo switches run off
+  the right edge at phone width today) — a small round after item 2.
 
 ## Queue (fastest first, one small round each)
 

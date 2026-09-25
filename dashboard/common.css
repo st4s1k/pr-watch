@@ -1,6 +1,6 @@
 /* Shared by index.html (dashboard) and setup.html (wizard); the server inlines it into both pages. */
-/* Themes: Light, Dark, Cosmic Purple, and Auto (no data-theme, or "auto": Light or Dark as macOS is set).
-   <html data-theme> is set by common.js before the page paints. Every theme defines the same tokens; the
+/* Themes: Light, Dark, Ocean Breeze, Cosmic Purple, and Auto (no data-theme, or "auto": Light or Dark as macOS
+   is set). <html data-theme> is set by common.js before the page paints. Every theme defines the same tokens; the
    tests check that, the contrast of each text/background pair, and that both copies of Dark stay equal.
    --on-* is the text on a filled colour (buttons, badges); --hl is the highlight (current preset, page). */
 /* theme: light */
@@ -17,7 +17,7 @@
 :root:not([data-theme]), :root[data-theme="auto"] { color-scheme: light dark; }
 @media (prefers-color-scheme: dark) {
   /* theme: dark (auto) */
-  :root:not([data-theme="light"]):not([data-theme="cosmic"]) {
+  :root:not([data-theme="light"]):not([data-theme="ocean"]):not([data-theme="cosmic"]) {
     --bg: #0f1115; --panel: #171a21; --line: #262a33; --text: #e7e9ee; --muted: #8b93a1;
     --blue: #7aa2ff; --blue-bg: #1b2540; --amber: #f5b454; --amber-bg: #33260f;
     --green: #5fd38a; --green-bg: #12301f; --red: #ff7b72; --red-bg: #3a1716;
@@ -38,6 +38,44 @@
   --primary-bg: #7aa2ff; --primary-ink: #7aa2ff; --on-primary: #0b1020;
   --on-green: #06170d; --on-red: #1f0605; --on-me: #1f0d03; --scrim: rgba(0,0,0,.55);
 }
+/* theme: ocean */
+:root[data-theme="ocean"] {
+  color-scheme: light;
+  --bg: #eef6fb; --panel: #ffffff; --line: #d3e6f2; --text: #0b2540; --muted: #4a6379;
+  --blue: #0369a1; --blue-bg: #e3f1fa; --amber: #a15c07; --amber-bg: #fff3dc;
+  --green: #047857; --green-bg: #e3f6ee; --red: #b42318; --red-bg: #fdecea;
+  --me: #ad3d0d; --me-bg: #ffede3; --focus: #1d63ed; --hl: #0f766e; --hl-bg: #ddf4f2;
+  --grey: #4a6379; --grey-bg: #eaf2f8;
+  --shadow: 0 0 0 1px #d3e6f2, 0 1px 2px rgba(11,37,64,.05), 0 6px 18px rgba(0,98,160,.07);
+  --primary-bg: linear-gradient(135deg, #0077b8, #1d63ed); --primary-ink: #0077b8; --on-primary: #ffffff;
+  --on-green: #ffffff; --on-red: #ffffff; --on-me: #ffffff; --scrim: rgba(11,37,64,.42);
+}
+/* Ocean Breeze's page: light sky blue at the top fading to sea foam, a faint teal glow low on the right (fixed) */
+:root[data-theme="ocean"] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(900px 560px at 100% 100%, rgba(14,165,164,.10), transparent 65%),
+    linear-gradient(180deg, #eef6fb 0%, #e6f4f1 100%);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+/* Ocean Breeze's header, on both pages: a blue band across the whole window, white text on it. The band is the
+   header's border-image pushed out to the window's edges: it paints there but takes no room and adds no sideways
+   scroll, so the header keeps its width; -20px takes it up over .wrap's top padding. The image is a window wider
+   on each side, so its two colours sit at 50% -/+ 50vw: the window's edges. Only what has no fill of its own turns
+   white (title, owner line, version, the setup page's link); the pills keep theirs, and the theme menu inside
+   stays a normal white panel. */
+:root[data-theme="ocean"] header {
+  border-image: linear-gradient(100deg, #0077b8 calc(50% - 50vw), #1d63ed calc(50% + 50vw)) fill 0 / 0 / 0 100vw;
+  color: #ffffff; margin-top: -20px; padding: 18px 0 16px;
+}
+:root[data-theme="ocean"] header h1, :root[data-theme="ocean"] header .owner, :root[data-theme="ocean"] header > a,
+:root[data-theme="ocean"] header .version, :root[data-theme="ocean"] header .version .auto { color: #ffffff; }
+:root[data-theme="ocean"] header .version:hover { text-decoration: underline; }   /* stays white: underlined */
+:root[data-theme="ocean"] header > a:focus-visible, :root[data-theme="ocean"] header .hright > button:focus-visible,
+:root[data-theme="ocean"] header .themebtn:focus-visible { outline-color: #ffffff; }
+/* Ocean's filled buttons darken under the mouse: the usual 1.08 takes white on their blue under 4.5 */
+:root[data-theme="ocean"] button.primary:hover { filter: brightness(.94); }
 /* theme: cosmic */
 :root[data-theme="cosmic"] {
   color-scheme: dark;

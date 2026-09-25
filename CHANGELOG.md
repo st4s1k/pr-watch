@@ -4,6 +4,10 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · Ocean Breeze theme
+- **Added** Theme **Ocean Breeze**: light sea blue. A blue band runs across the top with white text on it (dashboard and setup page); white cards sit on a page that fades from sky blue to sea foam. It stays light when macOS is dark, and its colours pass the same contrast checks as the others, the band included. Order in the picker: Auto, Light, Dark, Ocean Breeze, Cosmic Purple.
+- **Changed** ⚙ Settings → **Theme** shows three themes a row (two on a narrow window).
+
 ## 2026-09-25 · Themes
 - **Added** Themes **Light**, **Dark** and **Cosmic Purple** (deep-space violet with a faint starfield), and **Auto**, the default, which follows macOS between Light and Dark. Pick one with the button next to ⚙ Settings or in ⚙ Settings → **Theme**; this browser keeps it, and the pages still work when browser storage is off. `&theme=cosmic` in the address shows one without keeping it.
 - **Fixed** Every theme's colours are checked for contrast: text, pills, badges, dialogs and focus rings stay readable in each. Filled buttons in Dark now have dark text.

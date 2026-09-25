@@ -2,12 +2,15 @@
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
 fake launchctl), Buy me a coffee, Recent's pages, the themes, and the page with browser storage off. Without
 Google Chrome those are skipped."""
+import base64
 import json
 import os
 import plistlib
 import re
+import struct
 import sys
 import unittest
+import zlib
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -23,8 +26,8 @@ STORAGE_OFF = ("Object.defineProperty(window, 'localStorage', {configurable: tru
 # ---------- colours: every theme readable ----------
 
 def themes():
-    """{"light": {"--bg": "#f4f5f7", ...}, "dark (auto)": ..., "dark": ..., "cosmic": ...}, from the blocks that
-    follow a "/* theme: <name> */" comment in common.css."""
+    """{"light": {"--bg": "#f4f5f7", ...}, "dark (auto)": ..., "dark": ..., "ocean": ..., "cosmic": ...}, from the
+    blocks that follow a "/* theme: <name> */" comment in common.css."""
     with open(CSS) as source:
         text = source.read()
     found = {}
@@ -51,6 +54,66 @@ def contrast(one, two):
     return (high + 0.05) / (low + 0.05)
 
 
+def rules(prefix):
+    """[(selectors, body)] of the common.css rules whose every selector starts with the prefix."""
+    with open(CSS) as source:
+        text = re.sub(r"/\*.*?\*/", "", source.read(), flags=re.S)
+    found = []
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+        names = [name.strip() for name in selectors.split(",")]
+        if all(name.startswith(prefix) for name in names):
+            found.append((names, body))
+    return found
+
+
+def lit(glow, under):
+    """The colour an rgba(r,g,b,a) glow makes over a solid colour."""
+    r, g, b, alpha = re.match(r"rgba\((\d+),(\d+),(\d+),(\.\d+)\)", glow).groups()
+    return "#" + "".join(f"{round(float(alpha) * int(top) + (1 - float(alpha)) * low):02x}"
+                         for top, low in zip((r, g, b), rgb(under)))
+
+
+def hexed(css):
+    """"rgb(255, 255, 255)" (what Chrome reports) as "#ffffff"."""
+    return "#" + "".join(f"{int(float(value)):02x}" for value in re.findall(r"[\d.]+", css)[:3])
+
+
+def brightened(colour, factor):
+    """A colour under filter: brightness(factor), which scales each channel."""
+    return "#" + "".join(f"{min(255, round(value * factor)):02x}" for value in rgb(colour))
+
+
+def hover_brightness(name):
+    """The brightness filter a filled button gets under the mouse in a theme: the theme's own, or the plain one."""
+    for selector in (f':root[data-theme="{name}"] button.primary:hover', "button.primary:hover"):
+        for names, body in rules(selector):
+            found = re.search(r"filter:\s*brightness\(([\d.]+)\)", body)
+            if names == [selector] and found:
+                return float(found.group(1))
+    return 1.0
+
+
+def band():
+    """The colours of Ocean Breeze's header band: the gradient in the border-image of the header's own rule."""
+    bodies = [body for names, body in rules(':root[data-theme="ocean"] header')
+              if names == [':root[data-theme="ocean"] header']]
+    assert len(bodies) == 1, bodies
+    return re.findall(r"#[0-9a-fA-F]{6}", re.search(r"border-image:([^;]*)", bodies[0]).group(1))
+
+
+def pixel(page, x, y):
+    """The colour on screen at one point of the window, as "#rrggbb": a one-pixel screenshot, read from its PNG."""
+    png = base64.b64decode(page.call("Page.captureScreenshot", {"format": "png", "clip": {
+        "x": x, "y": y, "width": 1, "height": 1, "scale": 1}})["data"])
+    data, at = b"", 8
+    while at < len(png):                                  # the chunks: length, type, data, checksum
+        size, kind = struct.unpack(">I4s", png[at:at + 8])
+        if kind == b"IDAT":
+            data += png[at + 8:at + 8 + size]
+        at += 12 + size
+    return "#" + zlib.decompress(data)[1:4].hex()        # the filter byte, then the pixel: no filter changes a lone one
+
+
 # (text, on background): 4.5 is WCAG AA for text; the focus ring needs 3 against what it sits on
 TEXT_PAIRS = [("--text", "--bg"), ("--text", "--panel"), ("--text", "--grey-bg"), ("--muted", "--panel"),
               ("--muted", "--bg"), ("--muted", "--grey-bg"), ("--grey", "--grey-bg"), ("--blue", "--panel"),
@@ -64,7 +127,7 @@ TEXT_PAIRS = [("--text", "--bg"), ("--text", "--panel"), ("--text", "--grey-bg")
 class Colours(unittest.TestCase):
     def test_every_theme_has_every_token_and_both_darks_match(self):
         found = themes()
-        self.assertEqual(sorted(found), ["cosmic", "dark", "dark (auto)", "light"])
+        self.assertEqual(sorted(found), ["cosmic", "dark", "dark (auto)", "light", "ocean"])
         names = set(found["light"])
         for name, tokens in found.items():
             self.assertEqual(set(tokens), names, name)
@@ -75,9 +138,13 @@ class Colours(unittest.TestCase):
             for text, background in TEXT_PAIRS:
                 with self.subTest(theme=name, pair=f"{text} on {background}"):
                     self.assertGreaterEqual(contrast(tokens[text], tokens[background]), 4.5)
+            hover = hover_brightness(name)                # under the mouse the filter scales the text and the fill
             for stop in re.findall(r"#[0-9a-fA-F]{6}", tokens["--primary-bg"]):   # a filled button: every colour
                 with self.subTest(theme=name, pair=f"--on-primary on {stop}"):
                     self.assertGreaterEqual(contrast(tokens["--on-primary"], stop), 4.5)
+                with self.subTest(theme=name, pair=f"--on-primary on {stop}, hover x{hover}"):
+                    self.assertGreaterEqual(contrast(brightened(tokens["--on-primary"], hover),
+                                                     brightened(stop, hover)), 4.5)
             for background in ("--panel", "--bg"):
                 with self.subTest(theme=name, pair=f"--focus on {background}"):
                     self.assertGreaterEqual(contrast(tokens["--focus"], tokens[background]), 3)
@@ -96,6 +163,38 @@ class Colours(unittest.TestCase):
             for text in ("--text", "--muted", "--me"):
                 with self.subTest(pair=f"{text} on {background}"):
                     self.assertGreaterEqual(contrast(tokens[text], background), 4.5)
+
+    def test_ocean_page_keeps_the_headings_readable(self):
+        """Ocean Breeze's section titles sit on the page itself: each colour of its gradient, also under the teal
+        glow (taken at its strongest, over each colour)."""
+        [(_, page)] = rules(':root[data-theme="ocean"] body')
+        stops = re.findall(r"#[0-9a-fA-F]{6}", re.search(r"linear-gradient\(([^)]*)\)", page).group(1))
+        glows = re.findall(r"rgba\(\d+,\d+,\d+,\.\d+\)", page)
+        self.assertEqual((len(stops), len(glows)), (2, 1), page)
+        tokens = themes()["ocean"]
+        for background in stops + [lit(glow, stop) for glow in glows for stop in stops]:
+            for text in ("--text", "--muted", "--me", "--blue"):
+                with self.subTest(pair=f"{text} on {background}"):
+                    self.assertGreaterEqual(contrast(tokens[text], background), 4.5)
+
+    def test_ocean_header_band_keeps_its_text_readable(self):
+        """Ocean Breeze's header is a blue band: every text colour its rules set passes 4.5 on each colour of the
+        band's gradient, and the focus ring there 3."""
+        found = rules(':root[data-theme="ocean"] header')
+        stops = band()
+        self.assertEqual(len(stops), 2, found)
+        texts = {value.strip() for _, body in found for value in re.findall(r"(?<![-\w])color:([^;}]+)", body)}
+        rings = {value.strip() for _, body in found for value in re.findall(r"outline-color:([^;}]+)", body)}
+        self.assertTrue(texts and rings, found)
+        for colour in texts | rings:                      # plain colours only, so this test can check each one
+            self.assertRegex(colour, r"^#[0-9a-fA-F]{6}$")
+        for stop in stops:
+            for colour in texts:
+                with self.subTest(pair=f"text {colour} on {stop}"):
+                    self.assertGreaterEqual(contrast(colour, stop), 4.5)
+            for colour in rings:
+                with self.subTest(pair=f"focus {colour} on {stop}"):
+                    self.assertGreaterEqual(contrast(colour, stop), 3)
 
 
 # ---------- the pages in Chrome ----------
@@ -233,7 +332,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(bg), "rgb(15, 17, 21)")
         page.click("#themeBtn")                           # the header menu
         self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu [role=menuitemradio]')].map(b => b.querySelector('b').textContent)"),
-                         ["Auto", "Light", "Dark", "Cosmic Purple"])
+                         ["Auto", "Light", "Dark", "Ocean Breeze", "Cosmic Purple"])
         page.click('#themeMenu [data-theme-pick="cosmic"]')
         self.assertEqual(page.js("document.documentElement.dataset.theme"), "cosmic")
         self.assertEqual(page.js(bg), "rgb(14, 10, 36)")
@@ -256,6 +355,83 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("localStorage.getItem('prwatch.theme')"), "light")
         self.assertEqual(page.errors(), [])
 
+    def band_is_readable(self, page):
+        """On Ocean Breeze's blue band: every text with no fill of its own passes 4.5 on each colour of the band, and
+        every focus ring in the header (Tab from the top) 3 on what it sits on: the band, or a pill's fill. Returns
+        the names of both, so the test can say which were seen."""
+        stops = band()
+        texts = page.js("[...document.querySelectorAll('header *')].filter(e => !e.closest('.menu') && e.getClientRects().length"
+                        " && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())"
+                        " && (a => { for (; a.tagName !== 'HEADER'; a = a.parentElement) { const s = getComputedStyle(a);"
+                        " if (s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none') return false; }"
+                        " return true; })(e)).map(e => [e.id || e.className || e.tagName, getComputedStyle(e).color])")
+        for name, colour in texts:
+            for stop in stops:
+                with self.subTest(text=name, on=stop):
+                    self.assertGreaterEqual(contrast(hexed(colour), stop), 4.5, colour)
+        rings = []
+        for _ in range(20):                               # nothing has the focus yet: Tab goes through the header first
+            page.key("Tab", 9)
+            ring = page.js("(e => { if (!e.closest('header')) return null; let a = e.parentElement;"
+                           " while (a.tagName !== 'HEADER' && getComputedStyle(a).backgroundColor === 'rgba(0, 0, 0, 0)') a = a.parentElement;"
+                           " const s = getComputedStyle(e); return [e.id || e.textContent, s.outlineStyle, s.outlineColor,"
+                           " a.tagName === 'HEADER' ? null : getComputedStyle(a).backgroundColor]; })(document.activeElement)")
+            if ring is None:
+                break
+            rings.append(ring)
+        for name, style, colour, under in rings:
+            for background in [hexed(under)] if under else stops:
+                with self.subTest(ring=name, on=background):
+                    self.assertEqual(style, "solid")
+                    self.assertGreaterEqual(contrast(hexed(colour), background), 3, colour)
+        page.js("document.activeElement.blur()")
+        return {name for name, _ in texts}, {name for name, *_ in rings}
+
+    def band_reaches_the_window_edges(self, page):
+        """Ocean Breeze's band starts at the window's top and runs out to both sides: the header sits at the top, and
+        the screen's two top corners show the band's colour on that side, not the page's."""
+        self.assertEqual(page.js("scrollY + document.querySelector('header').getBoundingClientRect().top"), 0)
+        stops, width = band(), page.js("innerWidth")
+        for x, stop in ((2, stops[0]), (width - 3, stops[-1])):
+            with self.subTest(corner=x, band=stop):
+                seen = pixel(page, x, 2)
+                self.assertLessEqual(max(abs(a - b) for a, b in zip(rgb(seen), rgb(stop))), 16, seen)
+
+    def test_ocean_stays_light_on_a_dark_mac_with_a_blue_header(self):
+        page = self.page(f"{self.url}&theme=ocean")
+        page.dark(True)
+        style = "(s => [s.backgroundColor, s.color])(getComputedStyle(document.querySelector({})))"
+        self.assertEqual(page.js("getComputedStyle(document.body).backgroundColor"), "rgb(238, 246, 251)")
+        self.assertIn("linear-gradient", page.js("getComputedStyle(document.body).backgroundImage"), "sky to sea foam")
+        self.assertIn("linear-gradient", page.js("getComputedStyle(document.querySelector('header')).borderImageSource"))
+        self.band_reaches_the_window_edges(page)
+        self.assertEqual(page.js("getComputedStyle(document.getElementById('title')).color"), "rgb(255, 255, 255)")
+        page.js("(() => { const plain = renderVersion; renderVersion = function () {"   # Update and "auto-update on" show
+                " state.update = Object.assign({localShort: 'abc1234', localDate: new Date().toISOString()},"
+                " state.update, {behind: 3, autoUpdate: true}); plain(); }; renderVersion(); })()")
+        texts, rings = self.band_is_readable(page)
+        self.assertLessEqual({"title", "owner", "versionBtn", "auto"}, texts)
+        self.assertLessEqual({"1m", "updBtn", "versionBtn", "coffeeBtn", "themeBtn", "gearBtn"}, rings)
+        self.assertEqual(page.js(style.format("'.card:not(.me)'")), ["rgb(255, 255, 255)", "rgb(11, 37, 64)"])
+        page.click("#themeBtn")                           # the menu inside the band stays a white panel, navy text
+        self.assertEqual(page.js(style.format("'#themeMenu'"))[0], "rgb(255, 255, 255)")
+        self.assertEqual(page.js(style.format("'#themeMenu b'"))[1], "rgb(11, 37, 64)")
+        self.assertTrue(page.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
+                        "the band adds no sideways scroll")
+        page.click('#themeMenu [data-theme-pick="light"]')
+        self.assertEqual(page.js("getComputedStyle(document.getElementById('title')).color"), "rgb(22, 24, 29)")
+        for theme in ("light", "auto", "dark", "cosmic"):   # no band in the other themes
+            page.js(f"applyTheme('{theme}')")
+            with self.subTest(theme=theme):
+                self.assertEqual(page.js("getComputedStyle(document.querySelector('header')).borderImageSource"), "none")
+        setup = self.page(f"{self.base}/setup?t={self.token}&theme=ocean",
+                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        self.assertIn("linear-gradient", setup.js("getComputedStyle(document.querySelector('header')).borderImageSource"))
+        self.band_reaches_the_window_edges(setup)
+        self.assertEqual(setup.js("getComputedStyle(document.querySelector('header h1')).color"), "rgb(255, 255, 255)")
+        self.assertEqual(self.band_is_readable(setup), ({"H1", "toDash"}, {"toDash"}))
+        self.assertEqual(page.errors() + setup.errors(), [])
+
     def test_the_pages_work_with_browser_storage_off(self):
         page = self.page(before=STORAGE_OFF)
         self.assertEqual(page.js("(() => { try { localStorage; return 'reachable'; } catch (e) { return 'throws'; } })()"), "throws")
@@ -274,7 +450,7 @@ class Pages(unittest.TestCase):
     def test_every_theme_shows_dialogs_and_focus_rings(self):
         colour = "(v => { const e = document.createElement('i'); e.style.color = `var(${v})`; document.body.append(e);" \
                  " const c = getComputedStyle(e).color; e.remove(); return c; })"
-        for theme in ("light", "dark", "cosmic"):
+        for theme in ("light", "dark", "ocean", "cosmic"):
             with self.subTest(theme=theme):
                 page = self.page(f"{self.url}&theme={theme}")
                 self.assertEqual(page.js("document.documentElement.dataset.theme"), theme)

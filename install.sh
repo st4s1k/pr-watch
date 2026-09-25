@@ -104,6 +104,13 @@ else echo "$out" >&2; fail "gh must post as the login in config.json (\"me\"), o
 if out=$(setup_py readable 2>&1); then say "every repo is readable"
 elif [ $DRY = 1 ]; then echo "$out" | grep -v '^readable' | sed 's/^/• WARNING: /'
 else echo "$out" | grep -v '^readable' >&2; fail "fix the repo names (owner/name) or your access, then run ./install.sh again"; fi
+# every --claude-hook folder must take the hook: a typo stops here, before the watcher is loaded
+for dir in ${HOOK_DIRS[@]+"${HOOK_DIRS[@]}"}; do
+  if ! out=$(setup_py hook "$dir" --dry-run 2>&1); then
+    if [ $DRY = 1 ]; then echo "$out" | head -1 | sed 's/^/• WARNING: /'
+    else echo "$out" | head -1 >&2; fail "fix the folder given to --claude-hook, then run ./install.sh again"; fi
+  fi
+done
 
 # 4. State folder
 say "state folder: $STATE"
@@ -172,8 +179,10 @@ if [ $SKILLS = 1 ]; then
 fi
 
 # 8. Optional: the SessionStart hook, merged into each repo's .claude/settings.local.json (backup first)
+HOOK_FAILED=0                                      # checked above; a failure here must not skip the first check
 for dir in ${HOOK_DIRS[@]+"${HOOK_DIRS[@]}"}; do
-  if [ $DRY = 1 ]; then setup_py hook "$dir" --dry-run | sed 's/^/• /'; else setup_py hook "$dir" | sed 's/^/• /'; fi
+  if [ $DRY = 1 ]; then setup_py hook "$dir" --dry-run | sed 's/^/• /' || true
+  else setup_py hook "$dir" | sed 's/^/• /' || HOOK_FAILED=1; fi
 done
 if [ $SKILLS = 1 ] || [ ${#HOOK_DIRS[@]} -gt 0 ] || [ $RULES = 1 ]; then
   echo
@@ -192,4 +201,5 @@ if [ $WAIT = 1 ]; then
   say "$(setup_py first-check "$START" "${PR_WATCH_FIRST_CHECK_TIMEOUT:-90}" || true)"
   say "$("$PY" "$REPO_DIR/bin/prwatch.py" notify-test)"
 fi
+[ $HOOK_FAILED = 0 ] || fail "installed and running, but the session hook was not added (the hook line above)"
 echo "Done. Open the dashboard: the \"$TITLE\" app on your Desktop, or: bin/pr-watch-ctl.sh status"

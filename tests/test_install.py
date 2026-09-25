@@ -105,6 +105,31 @@ class Installer(unittest.TestCase):
             self.assertIn("NOT readable: github.com/acme/nope", result.stderr)
             self.assertFalse(os.path.exists(plist(box)))
 
+    def test_a_hook_folder_typo_stops_before_loading(self):
+        with Sandbox() as box:
+            typo = os.path.join(box.home, "code", "api-typo")
+            result = box.run(["./install.sh", "--no-app", "--claude-hook", typo])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f"hook: failed: no folder {typo}", result.stderr)
+            self.assertFalse(os.path.exists(plist(box)), "the watcher is not loaded")
+            self.assertEqual([args for args in box.launchctl() if args[0] != "print"], [])
+
+    def test_a_late_hook_failure_still_runs_the_first_check(self):
+        with Sandbox() as box:
+            hook_dir = os.path.join(box.home, "code", "api")
+            os.makedirs(os.path.join(hook_dir, ".claude"))
+            os.chmod(os.path.join(hook_dir, ".claude"), 0o500)          # the check passes, the write fails
+            try:
+                result = box.run(["./install.sh", "--no-app", "--claude-hook", hook_dir], timeout=180)
+            finally:
+                os.chmod(os.path.join(hook_dir, ".claude"), 0o700)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("first check OK", result.stdout)
+            self.assertIn("test notification sent", result.stdout)
+            self.assertIn("installed and running, but the session hook was not added", result.stderr)
+            self.assertIn("hook: failed: cannot write", result.stdout)
+            self.assertTrue(os.path.exists(plist(box)))
+
     def test_install_keeps_a_pause(self):
         with Sandbox() as box:
             box.run([os.path.join(REPO, "bin", "prwatch.py"), "pause-write", "0"])

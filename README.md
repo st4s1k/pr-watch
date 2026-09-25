@@ -103,13 +103,13 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 
 | You want to… | Do this |
 |---|---|
-| See what needs you | Open the Desktop app. **Your turn** is on top, smallest first; each card says why and for how long |
+| See what needs you | Open the Desktop app. **Your turn** is on top, smallest first; each card says why, and how long ago that happened (amber after 3 h) |
 | Jump to a PR | Click the card title, a pill (CI red, the hold, a change request) or a row in **Recent** |
 | Check right now | **Check now** — it says what it found ("held web #77", "nothing new"). Or `bin/pr-watch-ctl.sh run` |
 | Stop everything for a while | **Pause** → *1 hour* or *until I resume*. It stays paused after a restart. `pr-watch-ctl.sh pause [seconds]` / `resume` |
 | Silence notifications | the **Notifications** switch, or `pr-watch-ctl.sh notify-off` |
 | Stop (or limit) automatic reviews | the **Automatic review** switch, per repo **Auto review**, limits in ⚙ Settings, or `pr-watch-ctl.sh auto-review-off [repo]` — see [Automatic review](#automatic-review-on-off-or-limited) |
-| Turn the Stale-main guard on or off | the switch — for all repos in the top bar, per repo in **Repos**. It lists the PRs it will hold before it starts (also when ⚙ Settings, **Undo last save** or the setup turn it on), and offers to release the PRs it lists when you turn it off |
+| Turn the Stale-main guard on or off | the switch — for all repos in the top bar, per repo in **Repos**. It lists the PRs it will hold before it starts, and asks **Also release the PRs it blocked?** when it goes off — the same with ⚙ Settings, **Undo last save**, the setup and **Uninstall** |
 | Let one held PR go | **Unblock** on its card. It dismisses only the guard's hold (never your review findings), and the PR stays free until the author pushes again. Unblock and release do nothing while `gh` is logged in as someone else than `me` |
 | Read the logs | **Events log** / **Actions log**, or `pr-watch-ctl.sh events` / `log` |
 | Status in a terminal | `bin/pr-watch-ctl.sh status` (also shows the version and any update) |
@@ -218,7 +218,7 @@ The dialog says why: local changes (`git status`) or local commits the upstream 
 
 ## Uninstall
 
-The setup page has an **Uninstall** button (⚙ Settings → Re-run setup). Or:
+The setup page has an **Uninstall** button (⚙ Settings → Re-run setup). It lists the PRs the guard still holds and can release them: nothing else will once the watcher is gone. Or:
 
 ```bash
 ./uninstall.sh            # removes the background job, the Desktop app and the skill links

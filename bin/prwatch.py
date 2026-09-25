@@ -70,8 +70,10 @@ LAUNCHCTL = os.environ.get("PR_WATCH_LAUNCHCTL") or "launchctl"
 PAUSE_FILE = ".pr-watchd.paused"
 HEALTH_FILE = "health.json"
 PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
-REBASE_ASK = ("Checks ran against ", "The branch conflicts with ")   # how the guard's own requests start
-GUARD_ASK = re.compile(r"^(Checks ran against \S+@|The branch conflicts with \S+ )")
+# The guard's own requests, word for word up to the first full stop (guard_plan writes them). A person's
+# finding that only starts the same way ("Checks ran against the old schema only.") is not one of them.
+GUARD_ASK = re.compile(r"^(Checks ran against \S+@[0-9a-f]{7}; \S+ is now [0-9a-f]{7}\. "
+                       r"|The branch conflicts with \S+ \(now [0-9a-f]{7}\), so no checks have run on [0-9a-f]{7}\. )")
 NO_BLOCK_FILE = ".pr-watchd.no-block"
 FIRST_LOOK = "notify only (first look)"                # the first cycle over a repo: nothing is auto-reviewed
 
@@ -295,6 +297,22 @@ def guard_active(config):
     return not os.path.exists(os.path.join(config["state_dir"], NO_BLOCK_FILE))
 
 
+def is_guard_ask(review):
+    """True for a review (or a review body) the Stale-main guard wrote; never for a person's finding."""
+    body = review.get("body") if isinstance(review, dict) else review
+    return bool(GUARD_ASK.match(body or ""))
+
+
+def standing_hold(reviews, me):
+    """The guard's request that blocks the PR now, or None. GitHub counts only a reviewer's latest decisive
+    review (APPROVED, CHANGES_REQUESTED, DISMISSED): it blocks when it is one of the guard's requests."""
+    mine = sorted((r for r in reviews if r["user"]["login"] == me), key=lambda r: (r.get("submitted_at") or "", r["id"]))
+    decisive = [r for r in mine if r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")]
+    if decisive and decisive[-1]["state"] == "CHANGES_REQUESTED" and is_guard_ask(decisive[-1]):
+        return decisive[-1]
+    return None
+
+
 def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=None):
     """What the guard does with one open PR now. The watcher acts on it; the "Will block now" preview lists
     the PRs whose action is "hold" or "replace", so the preview and the watcher cannot disagree.
@@ -321,7 +339,7 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
     blocked = bool(decisive) and decisive[-1]["state"] == "CHANGES_REQUESTED"
     if any("reviewing" in (r.get("body") or "")[:80] for r in requests):
         return dict(plan, why="a review pass holds it (live lock)")
-    asks = [r for r in requests if GUARD_ASK.match(r.get("body") or "")]
+    asks = [r for r in requests if is_guard_ask(r)]
     bases = [run["pull_requests"][0]["base"]["sha"] for run in runs if run.get("pull_requests")]
     base = bases[0] if bases else None                     # newest run first
     latest = head_of_branch[:7]
@@ -346,6 +364,36 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
         return dict(plan, action="release", why=f"checks now run on {branch} {latest}")
     return dict(plan, action="fine", why=f"fine: CI on {branch}@{(base or 'none')[:7]}, latest {latest}, "
                                          f"{pr.get('mergeable')}")
+
+
+def guard_holds(repos):
+    """The PRs where one of the guard's requests blocks now, in these repos (entries as in load()["repos"]),
+    read with gh, posting nothing: what "Also release the PRs it blocked?" lists before the guard goes off
+    or the watcher is removed. Returns ([{"repo", "number", "title", "url"}], [errors])."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(repo):
+        host = repo["host"]
+        prs = gh(host, "pr", "list", "-R", repo["repo"], "--state", "open", "--json", "number,title,url,author") or []
+        found = []
+        for pr in sorted(prs, key=lambda p: p["number"]):
+            if pr["author"]["login"] == repo["me"]:
+                continue
+            reviews = gh(host, "api", f"repos/{repo['repo']}/pulls/{pr['number']}/reviews?per_page=100") or []
+            if standing_hold(reviews, repo["me"]):
+                found.append({"repo": repo["name"], "number": pr["number"], "title": pr["title"],
+                              "url": pr.get("url") or pr_url(repo, pr["number"])})
+        return found
+
+    holds, errors = [], []
+    with ThreadPoolExecutor(max_workers=max(1, min(8, len(repos)))) as pool:
+        futures = [(repo, pool.submit(one, repo)) for repo in repos]
+        for repo, future in futures:
+            try:
+                holds += future.result()
+            except Exception as failure:
+                errors.append(f"{repo['name']}: {one_line(failure, 160)}")
+    return holds, errors
 
 
 def would_block(plan):
@@ -424,8 +472,9 @@ def describe(text, source="event"):
             return {"short": f"{tag}: old hold replaced", "kind": "replaced", "name": name, "number": number}
         if "unblocked from the dashboard" in body:
             return {"short": f"{tag} released: unblocked by you", "kind": "released", "name": name, "number": number}
-        if "guard turned off" in body:
-            return {"short": f"{tag} released: guard turned off", "kind": "released", "name": name, "number": number}
+        if "released from the dashboard (" in body:        # "(guard turned off)", "(watcher removed)"
+            why = body.split("released from the dashboard (", 1)[1].rstrip(")")
+            return {"short": f"{tag} released: {why}", "kind": "released", "name": name, "number": number}
         if body.startswith("dismiss"):
             return {"short": f"{tag} released: checks now on latest main", "kind": "released", "name": name,
                     "number": number}

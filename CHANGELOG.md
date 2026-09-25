@@ -4,6 +4,12 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-25 · Release asks everywhere, a hook typo stops early
+- **Fixed** Turning the Stale-main guard off asks **Also release the PRs it blocked?** everywhere: the switch (also with the top switch off), ⚙ Settings, **Undo last save**, the setup page, and **Uninstall**. The list is read fresh from GitHub.
+- **Fixed** A finding of yours that starts like a hold ("Checks ran against the old schema…") is a finding: no **Unblock**, never released, and the guard holds the PR by its own words.
+- **Fixed** A wrong session-hook folder is shown in red as you type it, and the setup (or `./install.sh --claude-hook`) stops before it installs anything. A hook that fails later no longer skips the first check; the page says **Installed, one step failed**.
+- **Fixed** A card's age is the time of what its sentence says (the reply, the hold, the change request, the red run, your last look), not of the newest log line.
+
 ## 2026-09-25 · The guard asks first, an honest health chip
 - **Fixed** The Stale-main guard lists the PRs it would hold before it holds any, however it is turned on: the switch, ⚙ Settings, Undo last save, the setup page, the first run in a terminal. Release dismisses only the PRs its dialog listed. Unblock and release refuse under another `gh` login.
 - **Fixed** The first check after install reviews nothing by itself and uses up none of the daily limit ("notify only (first look)"). The setup page says **Installed and working** in a few short lines; the full output stays under "All output".

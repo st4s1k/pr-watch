@@ -58,6 +58,7 @@ input[type=text], input[type=number], input[type=password], input[type=search], 
 .opt .more input { width: 90px; }
 .section { margin: 18px 0 6px; font-weight: 700; font-size: 15px; }
 .hookrow { display: grid; grid-template-columns: auto 120px 1fr; gap: 8px; align-items: center; padding: 5px 0; }
+.hookrow .note { grid-column: 3; margin-top: -4px; }
 .rules { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--grey-bg); border-radius: 10px; padding: 10px 12px;
   white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
 .nav { display: flex; gap: 10px; align-items: center; margin-top: 16px; }
@@ -111,6 +112,7 @@ const ICON = {
 };
 const STEPS = ["Check", "You & repos", "Options", "Extras", "Install"];
 let S = null, step = 0, answers = null, owners = {}, readableState = {}, loginWho = {}, jiraResult = "", installing = false;
+let hookState = {};                                     // folder -> {ok, text}: can this folder take the session hook?
 
 function esc(text) { return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c])); }
 function toast(text, bad) {
@@ -385,10 +387,14 @@ function stepExtras() {
   const a = answers;
   const hooks = a.repos.map(r => {
     const h = a.hooks[r.name] || {on: false, dir: ""};
+    const st = h.dir ? hookState[h.dir] : null;
+    const note = !h.on ? "" : !h.dir ? '<span class="err">Enter the folder</span>'
+      : !st ? '<span class="meta">Checking…</span>' : st.ok ? `<span class="ok">${esc(st.text)}</span>` : `<span class="err">${esc(st.text)}</span>`;
     return `<div class="hookrow"><input type="checkbox" data-hook="${esc(r.name)}" ${h.on ? "checked" : ""} aria-label="Hook for ${esc(r.name)}">
-      <span class="tag" style="font-weight:700">${esc(r.name)}</span><input type="text" data-hookdir="${esc(r.name)}" placeholder="local folder of ${esc(r.repo)}" value="${esc(h.dir)}"></div>`;
+      <span class="tag" style="font-weight:700">${esc(r.name)}</span><input type="text" data-hookdir="${esc(r.name)}" placeholder="local folder of ${esc(r.repo)}" value="${esc(h.dir)}">
+      ${note ? `<div class="note">${note}</div>` : ""}</div>`;
   }).join("") || '<p class="meta">No repos chosen.</p>';
-  const dirs = Object.values(a.hooks).filter(h => h.on && h.dir).map(h => h.dir);
+  const dirs = Object.values(a.hooks).filter(h => h.on && h.dir && !(hookState[h.dir] && !hookState[h.dir].ok)).map(h => h.dir);
   const rules = (S.rules || []).filter(r => !r.includes("<repo dir>")).concat(dirs.length ? dirs.map(d => `"Edit(${d.replace(/\/$/, "")}/.claude/settings.local.json)"`) : ['"Edit(<repo dir>/.claude/settings.local.json)"']);
   $("step").innerHTML = `<h2>4 · Extras</h2><p class="lead">Optional. Skip this step if you do not use Jira or a coding agent.</p>
     <div class="section">Jira (for the ticket skill)</div>
@@ -416,8 +422,9 @@ function stepExtras() {
     jiraResult = `<span class="${r.ok ? "ok" : "err"}">${esc(r.message)}</span>`; $("jResult").innerHTML = jiraResult;
   };
   $("oSkills").onchange = e => a.skills = e.target.checked;
-  document.querySelectorAll("[data-hook]").forEach(b => b.onchange = () => { const n = b.dataset.hook; a.hooks[n] = Object.assign(a.hooks[n] || {dir: ""}, {on: b.checked}); render(); });
-  document.querySelectorAll("[data-hookdir]").forEach(i => i.onchange = () => { const n = i.dataset.hookdir; a.hooks[n] = Object.assign(a.hooks[n] || {on: true}, {dir: i.value.trim()}); render(); });
+  document.querySelectorAll("[data-hook]").forEach(b => b.onchange = () => { const n = b.dataset.hook; a.hooks[n] = Object.assign(a.hooks[n] || {dir: ""}, {on: b.checked}); delete hookState[a.hooks[n].dir]; render(); });
+  document.querySelectorAll("[data-hookdir]").forEach(i => i.onchange = () => { const n = i.dataset.hookdir, dir = i.value.trim(); a.hooks[n] = Object.assign(a.hooks[n] || {on: true}, {dir}); delete hookState[dir]; render(); });
+  checkHooks();
   wireCommon();
   const unknown = a.repos.filter(r => !(a.hooks[r.name] && a.hooks[r.name].dir)).map(r => r.name);
   if (unknown.length && !stepExtras.guessed) {
@@ -427,6 +434,23 @@ function stepExtras() {
       if (step === 3) render();
     });
   }
+}
+
+function hooksOn() {                                    // [[repo name, folder]] for every hook switched on
+  return answers.repos.filter(r => (answers.hooks[r.name] || {}).on).map(r => [r.name, answers.hooks[r.name].dir || ""]);
+}
+const hookChecking = new Set();
+async function checkHooks() {                           // each folder is checked as soon as it is typed
+  const todo = hooksOn().map(([, dir]) => dir).filter(dir => dir && !hookState[dir] && !hookChecking.has(dir));
+  if (!todo.length) return;
+  todo.forEach(dir => hookChecking.add(dir));
+  await Promise.all(todo.map(async dir => {
+    const r = await post("/api/setup/hook-preview", {dir});
+    hookState[dir] = r.ok ? {ok: true, text: r.status === "present" ? "Hook already there" : "Folder found"}
+      : {ok: false, text: (r.status || r.message || "cannot use this folder").replace(/^failed: /, "")};
+    hookChecking.delete(dir);
+  }));
+  if (step === 3) render();
 }
 
 function guardSummary() {
@@ -451,11 +475,17 @@ async function install() {
   if (!a.repos.length) { toast("Choose at least one repo (step 2)", true); return; }
   installing = true; $("installBtn").disabled = true; $("back").style.visibility = "hidden"; $("errors").innerHTML = "";
   render_progress([["blue", "spinner", "Checking your answers with GitHub…"]]);
-  const hookDirs = Object.values(a.hooks).filter(h => h.on && h.dir).map(h => h.dir);
-  let r, confirmed = null;
-  for (;;) {                                            // the guard lists what it would hold before it holds anything
-    r = await post("/api/setup/install", {config: buildConfig(), skills: a.skills, hooks: hookDirs, guardConfirmed: confirmed,
-      jira: a.jira.email && a.jira.token ? {email: a.jira.email, token: a.jira.token} : null});
+  const hookList = hooksOn(), hookDirs = hookList.map(([, dir]) => dir);
+  let r, confirmed = null, released = null;
+  for (;;) {                                            // the guard lists what it would hold (or release) first
+    r = await post("/api/setup/install", Object.assign({config: buildConfig(), skills: a.skills, hooks: hookDirs, guardConfirmed: confirmed,
+      jira: a.jira.email && a.jira.token ? {email: a.jira.email, token: a.jira.token} : null}, released ? {releaseDecided: true, release: released} : {}));
+    if (r.needsRelease) {                               // the guard goes off where it holds PRs: release them too?
+      const choice = await releaseDialog(r.release);
+      if (choice === "release" || choice === "keep") { released = choice === "release" ? r.release.holds.map(p => `${p.repo}#${p.number}`) : []; continue; }
+      installing = false; $("installBtn").disabled = false; $("progress").innerHTML = ""; $("back").style.visibility = "visible";
+      return;
+    }
     if (!r.needsGuard) break;
     const choice = await guardDialog(r.guard);
     if (choice === "on") { confirmed = r.guard.repos; continue; }
@@ -471,9 +501,12 @@ async function install() {
   if (!r.ok) {
     installing = false; $("installBtn").disabled = false; $("progress").innerHTML = ""; $("back").style.visibility = "visible";
     const errs = r.errors || {};
-    const where = k => k === "me" || k === "github_host" || k.startsWith("repos") ? 1 : 2;
+    const where = k => k === "me" || k === "github_host" || k.startsWith("repos") ? 1 : k.startsWith("hooks.") ? 3 : 2;
+    const label = k => k.startsWith("repos.") ? (a.repos[Number(k.split(".")[1])] || {}).repo || k
+      : k.startsWith("hooks.") ? `Session hook for ${(hookList[Number(k.split(".")[1])] || [k])[0]}` : k;
+    for (const [k, v] of Object.entries(errs)) if (k.startsWith("hooks.") && hookDirs[Number(k.split(".")[1])]) hookState[hookDirs[Number(k.split(".")[1])]] = {ok: false, text: v};
     $("errors").innerHTML = `<div class="warnbox bad">${esc(r.message || "Not installed.")}<ul class="plain">${Object.entries(errs).map(([k, v]) =>
-      `<li><b>${esc(k.startsWith("repos.") ? (a.repos[Number(k.split(".")[1])] || {}).repo || k : k)}</b> ${esc(v)} <button class="linkbtn" data-goto="${where(k)}">Fix in step ${where(k) + 1}</button></li>`).join("")}</ul></div>`;
+      `<li><b>${esc(label(k))}</b> ${esc(v)} <button class="linkbtn" data-goto="${where(k)}">Fix in step ${where(k) + 1}</button></li>`).join("")}</ul></div>`;
     document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { step = Number(b.dataset.goto); render(); });
     return;
   }
@@ -487,15 +520,19 @@ async function install() {
       installing = false;
       S = await get("/api/setup/state");
       const firstOk = job.lines.some(l => bare(l).startsWith("first check OK"));
-      const title = job.ok ? (firstOk ? "Installed and working" : "Installed") : "Not installed";
-      const note = !job.ok ? "Fix the red line above, then press Install again."
+      const started = job.lines.some(l => /^LaunchAgent: /.test(bare(l)));   // the watcher was (re)loaded
+      const runs = job.ok || (started && S.installed);
+      const title = job.ok ? (firstOk ? "Installed and working" : "Installed")
+        : started && S.installed ? "Installed, one step failed" : S.installed ? "Not reinstalled" : "Not installed";
+      const again = S.installed ? "Save and reinstall" : "Install";
+      const note = !job.ok ? `Fix the red line above, then press ${again}.`
         : firstOk ? "Opening the dashboard…" : rows.some(x => x[0] === "red") ? "The first check found a problem (red line above)."
         : "The first check did not finish yet. The dashboard shows it.";
-      $("progress").insertAdjacentHTML("beforeend", `<div class="bigdone"><div class="icon ${job.ok ? (firstOk ? "green" : "amber") : "red"}">${job.ok ? ICON.check : ICON.cross}</div>
+      $("progress").insertAdjacentHTML("beforeend", `<div class="bigdone"><div class="icon ${job.ok && firstOk ? "green" : runs ? "amber" : "red"}">${runs ? ICON.check : ICON.cross}</div>
         <div class="what">${title}</div><p class="meta">${note}</p>
-        ${job.ok ? '<button class="primary" id="openDash">Open the dashboard</button>' : ""}</div>`);
-      $("installBtn").disabled = false; $("back").style.visibility = "visible";
-      if (job.ok) { $("openDash").onclick = () => location.href = "/" + Q; if (!S.dryRun && firstOk) setTimeout(() => location.href = "/" + Q, 4000); }
+        ${runs ? '<button class="primary" id="openDash">Open the dashboard</button>' : ""}</div>`);
+      $("installBtn").disabled = false; $("installBtn").textContent = again; $("back").style.visibility = "visible";
+      if (runs) { $("openDash").onclick = () => location.href = "/" + Q; if (job.ok && !S.dryRun && firstOk) setTimeout(() => location.href = "/" + Q, 4000); }
       break;
     }
   }
@@ -508,6 +545,17 @@ function guardDialog(guard) {                           // "Will block now": wha
     + ((guard.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(guard.errors.join("; "))}</div>` : "");
   return ask({title: `Turn on the Stale-main guard for ${guard.repos.join(", ")}?`, sub: esc(S.guardHint || ""), body,
     buttons: [{label: "Cancel", value: "cancel"}, {label: "Install, guard off", value: "off"}, {label: "Turn on", value: "on", primary: true}], focus: "cancel"});
+}
+function heldList(holds) {
+  return `<ul class="plain">${holds.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.title)}</span></li>`).join("")}</ul>`;
+}
+function releaseDialog(rel) {                           // the guard goes off where it holds PRs: release them too?
+  const list = rel.holds || [];
+  const errors = (rel.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(rel.errors.join("; "))}</div>` : "";
+  return ask({title: list.length ? `Also release the ${list.length} PR${list.length === 1 ? "" : "s"} it blocked?` : "Also release the PRs it blocked?",
+    sub: `The ${esc(S.guardName || "Stale-main guard")} goes off for ${esc(rel.repos.join(", "))}. Its holds stay unless you release them.`,
+    body: (list.length ? heldList(list) : "<p>No PR is held right now.</p>") + errors,
+    buttons: [{label: "Cancel", value: "cancel"}, {label: "Keep", value: "keep"}, {label: "Release", value: "release", primary: true}], focus: "cancel"});
 }
 function bare(line) { return line.replace(/^[•✗]\s*/, "").trim(); }
 // install.sh prints every detail (paths, rules); the page shows one short line per step, the rest under "All output"
@@ -524,11 +572,12 @@ const STEP_WORDS = [
   [/^(first check: |no check finished)/, l => l.replace(/^first check: /, "First check: "), "red"],
   [/^test notification sent/, () => "Test notification sent", "green"],
   [/^Dry run: nothing was changed/, l => l],
+  [/^(released|would release) /, l => l[0].toUpperCase() + l.slice(1), "green"],
 ];
 function shortSteps(lines) {
   const rows = [], seen = new Set();
   for (const line of lines) {
-    const text = bare(line), failed = /^✗/.test(line) || /^(hook: failed|NOT readable)/.test(text);
+    const text = bare(line), failed = /^✗/.test(line) || /^(hook: failed|NOT readable|not released|\S+ #\d+: release failed)/.test(text);
     let row = null;
     if (failed) row = ["red", "cross", text];
     else for (const [re, say, colour] of STEP_WORDS) if (re.test(text)) { row = [colour || "", colour === "red" ? "cross" : "check", say(text)]; break; }
@@ -553,10 +602,19 @@ $("next").onclick = () => {
 };
 $("toDash").onclick = e => { e.preventDefault(); location.href = "/" + Q; };
 $("uninstall").onclick = async () => {
+  const button = $("uninstall");
+  button.disabled = true; button.innerHTML = ICON.spinner.replace("<svg", '<svg width="14" height="14"') + " Checking…";
+  const pre = await post("/api/setup/uninstall", {preview: true});   // the guard's holds: nothing releases them later
+  button.disabled = false; button.textContent = "Uninstall";
+  const held = pre.holds || [];
+  const errors = (pre.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(pre.errors.join("; "))}</div>` : "";
   const choice = await ask({title: "Uninstall PR watch?", sub: "Removes the background job, the Desktop app and the skill links. Keeps config.json and your logs.",
-    buttons: [{label: "Cancel", value: "cancel"}, {label: "Uninstall", value: "go", danger: true}], focus: "cancel"});
-  if (choice !== "go") return;
-  const r = await post("/api/setup/uninstall", {});
+    body: (held.length ? `<p><b>Also release the ${held.length} PR${held.length === 1 ? "" : "s"} it blocked?</b> Nothing releases them after this.</p>${heldList(held)}` : "") + errors,
+    buttons: held.length
+      ? [{label: "Cancel", value: "cancel"}, {label: "Uninstall, keep holds", value: "go", danger: true}, {label: "Uninstall and release", value: "release", danger: true}]
+      : [{label: "Cancel", value: "cancel"}, {label: "Uninstall", value: "go", danger: true}], focus: "cancel"});
+  if (choice !== "go" && choice !== "release") return;
+  const r = await post("/api/setup/uninstall", {release: choice === "release" ? held.map(p => `${p.repo}#${p.number}`) : []});
   await ask({title: r.ok ? "Uninstalled" : "Uninstall failed", body: `<ul class="plain">${(r.lines || []).map(l => `<li>${esc(l)}</li>`).join("")}</ul>`,
     buttons: [{label: "Close", value: "close", primary: true}], focus: "close"});
   S = await get("/api/setup/state"); render();

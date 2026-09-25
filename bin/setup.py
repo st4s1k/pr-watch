@@ -519,13 +519,16 @@ def merge_hook(folder, dry=False):
     if dry:
         return "would add", path, (path + ".bak-<time>") if os.path.exists(path) else None, text
     backup = None
-    if os.path.exists(path):
-        backup = f"{path}.bak-{datetime.now().strftime('%Y%m%d%H%M%S')}"
-        shutil.copy2(path, backup)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "w") as out:
-        out.write(text)
-    os.replace(path + ".tmp", path)
+    try:
+        if os.path.exists(path):
+            backup = f"{path}.bak-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+            shutil.copy2(path, backup)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "w") as out:
+            out.write(text)
+        os.replace(path + ".tmp", path)
+    except OSError as failure:                             # e.g. a read-only folder: one line, no traceback
+        return f"failed: cannot write {path} ({failure.strerror or failure})", path, backup, ""
     return "added", path, backup, text
 
 

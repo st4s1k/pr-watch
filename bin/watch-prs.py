@@ -16,10 +16,14 @@ Usage:
     watch-prs.py release <repo> <pr> <session>
                                               drop the claims of <session> on <pr> at the end of the pass.
                                               Exit 3 and the holder when <session> does not hold it.
-    watch-prs.py heartbeat <session>          take or keep the watch: exit 0 when <session> owns it (heartbeat
+    watch-prs.py heartbeat <session> [<pid>]  take or keep the watch: exit 0 when <session> owns it (heartbeat
                                               refreshed), 3 and "another session is watching (<owner>)" when
-                                              another session sent a heartbeat in the last 3 min.
-                                              <state_dir>/watch-owner.json {session, pid, heartbeat}.
+                                              another session sent a heartbeat in the last 3 min. <pid>: the
+                                              loop that keeps the heartbeat (bin/watch-events.sh passes its
+                                              own; default the caller). <state_dir>/watch-owner.json {session,
+                                              pid, heartbeat}.
+    watch-prs.py owner <session>              the same answer, but writes nothing: exit 0 when the watch is
+                                              free or held by <session>, 3 and the owner otherwise.
 
 A PR needs a pass when, compared with the last mark:
   - it is open, not a draft, not the reviewer's own ("me" in config.json), and has never been marked;
@@ -31,7 +35,7 @@ Prints nothing when nothing changed. Closed and merged PRs are dropped from the 
 With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>" last: the open PRs that are not the
 reviewer's own (the watcher reads it for its health file).
 State: <state_dir>/review/<name>.json.
-PR_WATCH_NOW=<ISO stamp> fixes the clock of claim, release and heartbeat (the tests).
+PR_WATCH_NOW=<ISO stamp, or a file holding one> fixes the clock of claim, heartbeat and owner (the tests).
 """
 import fcntl
 import json
@@ -215,7 +219,7 @@ def release(config, repo, number, session):
         return True, len(mine)
 
 
-def heartbeat(config, session, now=None):
+def heartbeat(config, session, pid=None, now=None):
     """(True, the owner file) when <session> owns the watch now, or (False, the live owner's file)."""
     now = now or prwatch.clock()
     path = prwatch.owner_path(config)
@@ -223,7 +227,7 @@ def heartbeat(config, session, now=None):
         owner = load(path)
         if owner.get("session") not in (None, session) and prwatch.fresh(owner, "heartbeat", prwatch.OWNER_SILENCE, now):
             return False, owner
-        mine = {"session": session, "pid": os.getppid(), "heartbeat": now.strftime(prwatch.STAMP)}
+        mine = {"session": session, "pid": pid or os.getppid(), "heartbeat": now.strftime(prwatch.STAMP)}
         save(path, mine)
         return True, mine
 
@@ -264,21 +268,26 @@ def claims_main(config, action, args):
             print(f"refused: {repo['name']} PR {number} is claimed by {found.get('session')}, not {args[2]}")
             sys.exit(REFUSED)
         print(f"released {repo['name']} PR {number}" if found else f"nothing to release on {repo['name']} PR {number}")
-    else:
-        if len(args) != 1:
-            sys.exit("usage: watch-prs.py heartbeat <session>")
-        done, owner = heartbeat(config, session_arg(args[0]))
+    else:                                                 # heartbeat takes the watch, owner only asks
+        if not (len(args) == 1 or (action == "heartbeat" and len(args) == 2 and args[1].isdigit())):
+            sys.exit("usage: watch-prs.py heartbeat <session> [<pid>] | owner <session>")
+        session = session_arg(args[0])
+        if action == "heartbeat":
+            done, owner = heartbeat(config, session, int(args[1]) if len(args) == 2 else None)
+        else:
+            owner = prwatch.watch_owner(config) or {}
+            done = not owner.get("live") or owner.get("session") == session
         if not done:
             print(f"another session is watching ({owner['session']}) - do not arm")
             sys.exit(REFUSED)
-        print(f"watch owner: {owner['session']}")
+        print(f"watch owner: {owner['session']}" if owner.get("session") == session else "the watch is free")
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("check", "mark", "claim", "release", "heartbeat"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("check", "mark", "claim", "release", "heartbeat", "owner"):
         sys.exit(__doc__)
     config = prwatch.load()
-    if sys.argv[1] in ("claim", "release", "heartbeat"):
+    if sys.argv[1] in ("claim", "release", "heartbeat", "owner"):
         claims_main(config, sys.argv[1], sys.argv[2:])
     elif sys.argv[1] == "check":
         if len(sys.argv) > 2:

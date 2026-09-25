@@ -6,7 +6,8 @@ update, and "What's new" for the version you run.
 
 ## 2026-09-25 · One session per review pass
 - **Fixed** Two sessions no longer review the same PR. A session claims the PR before it posts the reviewing lock (`bin/watch-prs.py claim`); a second session is refused, with the holder's name, and skips the event. A claim expires after 2 hours and is then taken over; only its holder can release it.
-- **Changed** Only one session follows the events. The session hook tells the first live session to arm the monitor, and the others "another session is watching". The owner's monitor sends a heartbeat every minute; after 3 minutes without one, the next session to start takes over.
+- **Changed** Only one session follows the events. The session hook tells a session to arm the monitor (`bin/watch-events.sh`) when nobody watches, and otherwise to wait in the background, silent. The owner's monitor sends a heartbeat every minute; 3 minutes after it stops (the session closed), a waiting session takes over. A session id with odd characters is made safe (`_`).
+- **Fixed** The review skill releases its claim on every stop after it, not only at the end: a pass that finds the PR merged or already reviewed no longer blocks that head for 2 hours. A claim that fails for another reason than "held" says so instead of skipping quietly.
 - **Added** The dashboard shows who claimed a running review on its card, and which session watches in the header.
 
 ## 2026-09-25 · 130081b · Your own finding stays, uninstall asks in a terminal

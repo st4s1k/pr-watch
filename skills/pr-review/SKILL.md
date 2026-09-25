@@ -98,6 +98,10 @@ the same head means it is done. Why: two sessions once claimed the same PR twent
 If you find this only after claiming, stop your status loop first, then dismiss and minimize your own lock
 with `duplicate review pass withdrawn <UTC>`, and check `reviewDecision` is unchanged.
 
+**Every stop after the claim releases it.** A gate above, the re-check before a post, an error: once
+`watch-prs.py claim` said yes, run `watch-prs.py release <repo> "$PR" "$SESSION"` before you stop. Why: a
+claim left behind blocks every pass on that head, also one the person asks for, for 2 hours.
+
 ## 2. Pick one PR — the smallest, unless a stack says otherwise
 
 Review one PR at a time: take it to posted comments, its verdict and a written `WORK.md` before
@@ -146,29 +150,35 @@ LaunchAgent <label>  (~/Library/LaunchAgents, every check_interval s, survives r
 Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
   <state_dir>/actions.log` wakes the session on each line (re-arm on its 30-minute
   expiry). The SessionStart hook (a repo's `.claude/settings.local.json`, merged by `install.sh --claude-hook`)
-  runs `$PRW/bin/session-start.sh`: this session's id, the Monitor command (only for the watch owner) plus
-  the PRs waiting in every repo.
+  runs `$PRW/bin/session-start.sh`: this session's id, the Monitor command (`watch-events.sh <session>`) or,
+  when another session watches, the background wait (`watch-events.sh --wait <session>`), plus the PRs
+  waiting in every repo.
 ```
 
 **One session per review pass.** Why: two sessions once reviewed the same PR 20 s apart. Three guards:
 
-1. **One watch owner.** Only the first live session arms the Monitor; `session-start.sh` tells the others
-   `another session is watching (<session>) - do not arm`, and then do not. The Monitor command it prints
-   runs `watch-prs.py heartbeat <session>` every minute (`<state_dir>/watch-owner.json`); after 3 minutes
-   without one the next session to start takes over. When the Monitor prints `another session took over
-   the watch`, stop it.
+1. **One watch owner.** Only one live session follows the events. `session-start.sh` says which command to
+   run: the Monitor `$PRW/bin/watch-events.sh <session>` when nobody watches; otherwise `another session is
+   watching (<session>) - do not arm`, and `watch-events.sh --wait <session>` in the background (Bash
+   `run_in_background`, not a Monitor: silent, no expiry, no usage). The Monitor sends
+   `watch-prs.py heartbeat <session>` every minute (`<state_dir>/watch-owner.json`). When the owner closes,
+   its heartbeat stops; after 3 minutes the wait prints `the watch is free: arm the Monitor now` — arm it.
+   When the Monitor prints `another session is watching` or `another session took over the watch`, it has
+   stopped: start the background wait it names.
 2. **Claim before the lock, skip when refused.** For every event you act on, before posting the lock:
    ```bash
    SESSION=<this session's id, printed by session-start.sh>
    HEAD=$(gh pr view "$PR" --json headRefOid -q .headRefOid)
-   $PRW/bin/watch-prs.py claim <repo> "$PR" "$HEAD" "$SESSION" || exit 0   # exit 3: another session has it
+   $PRW/bin/watch-prs.py claim <repo> "$PR" "$HEAD" "$SESSION"; echo "claim exit $?"
    ```
-   Refused (exit 3, it prints the holder): skip the event, post nothing. A pass the person asked for: tell
-   them who holds it and stop. A claim is one file in `<state_dir>/claims/`, made with `O_EXCL`, so of two
-   sessions exactly one gets it; it expires after 2 h and is then taken over.
+   Exit 0: yours. Exit 3 (it prints the holder): skip the event, post nothing; a pass the person asked
+   for: tell them who holds it and stop. Any other exit (a bad argument, a broken config): stop and tell
+   the person — never read it as "skip". A claim is one file in `<state_dir>/claims/`, made with `O_EXCL`,
+   so of two sessions exactly one gets it; it expires after 2 h and is then taken over.
 3. **Live lock or finished record** (§1) stays as the second guard, after the claim.
 
-At the end of the pass, after `mark`: `$PRW/bin/watch-prs.py release <repo> "$PR" "$SESSION"` (only the
+Release the claim at the end of the pass, after `mark`, **and on every stop after the claim** (the second
+guard, MERGED / CLOSED, an error): `$PRW/bin/watch-prs.py release <repo> "$PR" "$SESSION"` (only the
 holder can; exit 3 otherwise). The dashboard shows the claimer on the Reviewing now card and the watch
 owner in the header.
 
@@ -808,7 +818,8 @@ zero and does not re-chase a ghost.
 
 - [ ] One PR, the smallest open one unless a stack says otherwise
 - [ ] Author is not the reviewer (`$ME`); PR is OPEN — re-checked right before posting
-- [ ] `watch-prs.py claim` taken before the lock (refused: skip); released at the end of the pass
+- [ ] `watch-prs.py claim` taken before the lock (exit 3: skip; other exit: stop and say so); released at
+      the end of the pass and on every early stop after it
 - [ ] `REQUEST_CHANGES` "reviewing: <step>" posted before reading the diff; status loop running,
       file rewritten at every step, progress only
 - [ ] Ticket read, or its absence stated

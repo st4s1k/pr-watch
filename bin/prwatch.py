@@ -34,7 +34,8 @@ decisions are counted per local day in <state_dir>/review-count.json.
 
 Environment: PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one); PR_WATCH_NOTIFIER_LOG writes
 notifications to that file instead of showing them; PR_WATCH_NO_SYSTEM_NOTIFIER=1 ignores a
-terminal-notifier outside PATH; PR_WATCH_NOW fixes the clock of claims and the watch owner (tests).
+terminal-notifier outside PATH; PR_WATCH_NOW (a stamp, or a file holding one) fixes the clock of claims
+and the watch owner (tests).
 """
 import fcntl
 import json
@@ -799,8 +800,12 @@ OWNER_SILENCE = timedelta(minutes=3)                   # a watch owner silent th
 
 
 def clock():
-    """Now, or the fixed time in PR_WATCH_NOW (an ISO stamp; the tests' clock)."""
+    """Now, or the tests' clock PR_WATCH_NOW: an ISO stamp, or a file holding one (a running process then
+    sees the time move when the test rewrites the file)."""
     fixed = os.environ.get("PR_WATCH_NOW")
+    if fixed and os.path.isfile(fixed):
+        with open(fixed) as source:
+            fixed = source.read().strip()
     return parse_stamp(fixed) if fixed else datetime.now(timezone.utc)
 
 

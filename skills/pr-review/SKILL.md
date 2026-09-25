@@ -163,7 +163,10 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
   `stale_main_guard`, optional `host`/`me`/`auto_review`). A repo added without it counts as on (why: "turn
   on all blockers by default"). Why the name: "Blocker is not descriptive enough".
 - The guard leaves alone: the reviewer's own PRs, drafts, PRs not into the default branch, a PR with a live
-  "reviewing" lock, and a PR unblocked from the dashboard until its next push. GitHub counts only a
+  lock (a body that starts `reviewing:`, or the `### 🟡 reviewing: …` heading of review-status.py; the bare
+  word "reviewing" in a finding is not a lock), a PR where the reviewer's own change request already blocks
+  it (no hold on top, and none released from under it: that would lift the finding), and a PR unblocked
+  from the dashboard until its next push. GitHub counts only a
   reviewer's latest review, so an approval or a dismissed review after a rebase request cancels its
   block: the old request is dismissed ("replaced by the request below (same reason)") and a fresh one
   posted.

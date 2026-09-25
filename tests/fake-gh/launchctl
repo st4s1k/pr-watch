@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """A stub launchctl for the tests: keeps "loaded" and "disabled" per label under $HOME/.fake-gh/launchd and
 never talks to launchd. bootstrap (RunAtLoad) and kickstart run the plist's program once in the background,
-with the plist's environment, like launchd would. FAKE_LAUNCHCTL_NO_RUN=1 skips running it.
+with the plist's environment, like launchd would; its pid goes to launchd/pids (the sandbox stops it before it
+deletes its folder). FAKE_LAUNCHCTL_NO_RUN=1 skips running it.
 A plist whose PATH would find any gh but the fake one is refused (exit 78): a job started from it would call
 the real gh. Every call is logged to $HOME/.fake-gh/launchctl.log."""
 import json
@@ -46,14 +47,16 @@ def start(label):
         plist = plistlib.load(source)
     env = dict(plist.get("EnvironmentVariables") or {})
     for key in ("FAKE_GH_DIR", "PR_WATCH_LAUNCHCTL", "PR_WATCH_NO_SYSTEM_NOTIFIER", "PR_WATCH_NOTIFIER_LOG",
-                "PR_WATCH_LOCAL_REMOTES_ONLY", "PR_WATCH_REVIEW_PATTERN"):
+                "PR_WATCH_LOCAL_REMOTES_ONLY", "PR_WATCH_REVIEW_PATTERN", "PYTHONDONTWRITEBYTECODE"):
         if key in os.environ:                           # the sandbox's own switches reach the job too
             env[key] = os.environ[key]
     out = plist.get("StandardOutPath") or os.devnull
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "a") as log:
-        subprocess.Popen(plist["ProgramArguments"], env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
-                         start_new_session=True)
+        child = subprocess.Popen(plist["ProgramArguments"], env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
+                                 start_new_session=True)
+    with open(os.path.join(ROOT, "pids"), "a") as pids:   # the sandbox stops these before it deletes its folder
+        pids.write(f"{child.pid}\n")
 
 
 def main():

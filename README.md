@@ -110,16 +110,16 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | Silence notifications | the **Notifications** switch, or `pr-watch-ctl.sh notify-off` |
 | Stop (or limit) automatic reviews | the **Automatic review** switch, per repo **Auto review**, limits in ⚙ Settings, or `pr-watch-ctl.sh auto-review-off [repo]` — see [Automatic review](#automatic-review-on-off-or-limited) |
 | Turn the Stale-main guard on or off | the switch — for all repos in the top bar, per repo in **Repos**. It lists the PRs it will hold before it starts, and asks **Also release the PRs it blocked?** when it goes off — the same with ⚙ Settings, **Undo last save**, the setup and **Uninstall** |
-| Let one held PR go | **Unblock** on its card. It dismisses only the guard's hold (never your review findings), and the PR stays free until the author pushes again. Unblock and release do nothing while `gh` is logged in as someone else than `me` |
+| Let one held PR go | **Unblock** on its card. It dismisses only the guard's hold (never your review findings), and the PR stays free until the author pushes again. Unblock and release do nothing while `gh` is logged in as someone else than `me`, and never touch a hold that sits on your own change request (GitHub counts only your latest review, so dismissing that hold would lift your finding) |
 | Read the logs | **Events log** / **Actions log**, or `pr-watch-ctl.sh events` / `log` |
 | Status in a terminal | `bin/pr-watch-ctl.sh status` (also shows the version and any update) |
 | Get the newest version | **Update available · N** in the top bar — see [Updating](#updating) |
 
-The chip next to the title is the watcher's health: green **OK · 30 s ago**, amber **GitHub down since 14:02**, **GitHub error in api, web** or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since 14:02**. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip says **data from 12:04**. A notification link like `#api/209` opens that card on the dashboard.
+The chip next to the title is the watcher's health: green **OK · 30 s ago**, amber **GitHub down since 14:02** (no network, or GitHub answers 502–504), **GitHub error in api, web**, **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since 14:02**. The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one "recovered" line when it works again. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip says **data from 12:04**. A notification link like `#api/209` opens that card on the dashboard.
 
 ![One repo's tab](docs/dashboard-tab.png)
 
-**What the Stale-main guard does.** It holds a PR until its checks have run on the latest main. When a PR's latest checks ran against an older commit of the default branch (or it conflicts with it), the watcher posts one change request: *"Checks ran against main@abc1234; main is now def5678. Rebase on main and push so they run again."* When CI runs on the latest commit, it dismisses that request by itself. It never touches your own PRs, drafts, or a PR you are in the middle of reviewing, and it posts nothing when `gh` is logged in as someone else than `me`.
+**What the Stale-main guard does.** It holds a PR until its checks have run on the latest main. When a PR's latest checks ran against an older commit of the default branch (or it conflicts with it), the watcher posts one change request: *"Checks ran against main@abc1234; main is now def5678. Rebase on main and push so they run again."* When CI runs on the latest commit, it dismisses that request by itself. It never touches your own PRs, drafts, a PR you are in the middle of reviewing, or a PR your own change request already blocks (no hold on top of your finding, and none released from under it), and it posts nothing when `gh` is logged in as someone else than `me`. A card always shows your open change request, also under a hold.
 
 ## Updating
 
@@ -218,17 +218,21 @@ The dialog says why: local changes (`git status`) or local commits the upstream 
 
 ## Uninstall
 
-The setup page has an **Uninstall** button (⚙ Settings → Re-run setup). It lists the PRs the guard still holds and can release them: nothing else will once the watcher is gone. Or:
+The setup page has an **Uninstall** button (⚙ Settings → Re-run setup). It lists the PRs the guard still holds and can release them: nothing else will once the watcher is gone. Or in a terminal:
 
 ```bash
-./uninstall.sh            # removes the background job, the Desktop app and the skill links
-./uninstall.sh --dry-run  # says what it would remove
-./uninstall.sh --purge    # also deletes the state folder
+./uninstall.sh                  # removes the background job, the Desktop app and the skill links; lists the
+                                # guard's holds and asks "Release them now? [y/N]"
+./uninstall.sh --release-holds  # releases them without asking (--keep-holds: keeps them, no question)
+./uninstall.sh --dry-run        # says what it would remove and release
+./uninstall.sh --purge          # also deletes the state folder
 ```
+
+Without a terminal (a script) and without a flag it lists the holds and keeps them; `./uninstall.sh --release-holds` releases them later, as long as `config.json` is there. Only the guard's own holds are dismissed, after the watcher is removed.
 
 ## Development
 
-Nothing in the tests reaches GitHub or launchd. `tests/fake-gh/` holds a fake `gh` (answers from the JSON in `tests/fixtures/`, and writes every change it would make — reviews, dismissals, logins — to a log instead of sending it) and fake `launchctl`, `osascript`, `osacompile`, `terminal-notifier`, `open` and `brew`. Each test runs in a new temporary HOME (`tests/sandbox.py`).
+Nothing in the tests reaches GitHub or launchd, and nothing is left behind: `tests/run.sh` gives the tests their own temp folder and fails if anything is left in it. `tests/fake-gh/` holds a fake `gh` (answers from the JSON in `tests/fixtures/`, and writes every change it would make — reviews, dismissals, logins — to a log instead of sending it) and fake `launchctl`, `osascript`, `osacompile`, `terminal-notifier`, `open` and `brew`. Each test runs in a new temporary HOME (`tests/sandbox.py`).
 
 ```bash
 tests/run.sh                      # everything: decisions, server API, installer, watcher, updates (~2 min)

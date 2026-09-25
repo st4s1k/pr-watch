@@ -11,13 +11,20 @@
 # osacompile, terminal-notifier, open and brew.
 #   tests/run.sh                 everything
 #   tests/run.sh test_server     one module (or any unittest name, e.g. test_server.Changes)
+# The tests run with their own temp folder (TMPDIR): whatever is left in it afterwards is a FAIL, and it is
+# deleted in any case, also on Ctrl-C.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 PY=/usr/bin/python3
 FAIL=0
+export PYTHONDONTWRITEBYTECODE=1                         # no __pycache__ here, no ~/Library/Caches/com.apple.python
+RUN_TMP=$(mktemp -d -t pr-watch-run) || exit 1
+report="$RUN_TMP.report"
+trap 'rm -rf "$RUN_TMP" "$report"' EXIT
+trap 'exit 130' INT TERM
 
 echo "== safety"
-tmp_home=$(mktemp -d)
+tmp_home="$RUN_TMP/safety-home"; mkdir "$tmp_home"
 found=$(env -i HOME="$tmp_home" PATH="$PWD/tests/fake-gh:/usr/bin:/bin:/usr/sbin:/sbin" sh -c 'command -v gh; command -v launchctl' | tr '\n' ' ')
 rm -rf "$tmp_home"
 if [ "$found" = "$PWD/tests/fake-gh/gh $PWD/tests/fake-gh/launchctl " ]; then
@@ -35,7 +42,7 @@ for file in install.sh uninstall.sh "Install PR Watch.command" bin/*.sh tests/ru
 done
 if command -v node > /dev/null; then
   for page in dashboard/index.html dashboard/setup.html; do
-    work=$(mktemp -d)
+    work="$RUN_TMP/page"; mkdir -p "$work"
     "$PY" -c 'import re, sys; print("\n".join(re.findall(r"<script>(.*?)</script>", open(sys.argv[1]).read(), re.S)))' \
       "$page" > "$work/page.js"
     if node --check "$work/page.js" 2> "$work/errors"; then echo "ok   $page script"
@@ -57,17 +64,24 @@ else
 fi
 
 echo "== tests"
-report=$(mktemp -t pr-watch-tests)
+tests_tmp="$RUN_TMP/tests"; mkdir "$tests_tmp"
 if [ $# -gt 0 ]; then
   targets=(); for name in "$@"; do targets+=("tests.$name"); done
-  "$PY" -W ignore::ResourceWarning -m unittest -v "${targets[@]}" 2>&1 | tee "$report"
+  TMPDIR="$tests_tmp" "$PY" -W ignore::ResourceWarning -m unittest -v "${targets[@]}" 2>&1 | tee "$report"
 else
-  "$PY" -W ignore::ResourceWarning -m unittest discover -s tests -t . -p 'test_*.py' -v 2>&1 | tee "$report"
+  TMPDIR="$tests_tmp" "$PY" -W ignore::ResourceWarning -m unittest discover -s tests -t . -p 'test_*.py' -v 2>&1 | tee "$report"
 fi
 status=${PIPESTATUS[0]}
 summary=$(grep -E "^(Ran|OK|FAILED)" "$report" | tr '\n' ' ')
-rm -f "$report"
 [ "$status" = 0 ] || FAIL=1
+
+echo "== temp folders"
+left=$(ls -A "$tests_tmp")
+if [ -n "$left" ]; then
+  echo "FAIL the tests left temp folders behind: $(echo $left)"; FAIL=1
+else
+  echo "ok   the tests left no temp folders"
+fi
 echo
 if [ $FAIL = 0 ]; then echo "ALL CHECKS PASSED ($summary)"; else echo "SOME CHECKS FAILED ($summary)"; fi
 exit $FAIL

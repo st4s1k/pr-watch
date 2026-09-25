@@ -1,7 +1,9 @@
 """install.sh and uninstall.sh in a sandbox HOME, with the fake gh and the fake launchctl."""
 import json
 import os
+import pty
 import shutil
+import subprocess
 import sys
 import unittest
 
@@ -13,6 +15,23 @@ from sandbox import Sandbox  # noqa: E402
 
 def plist(box):
     return os.path.join(box.home, "Library", "LaunchAgents", f"test.pr-watch.{box.id}.plist")
+
+
+def in_a_terminal(box, command, typed):
+    """Runs `command` with a terminal as its stdin (so `[ -t 0 ]` is true) and types `typed` into it."""
+    master, slave = pty.openpty()
+    try:
+        proc = subprocess.Popen(command, cwd=REPO, env=box.env, stdin=slave, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True)
+        os.write(master, typed.encode())
+        out, err = proc.communicate(timeout=120)
+    finally:
+        os.close(slave)
+        os.close(master)
+    return proc.returncode, out, err
+
+
+DISMISS_80 = "repos/acme/web/pulls/80/reviews/8002/dismissals"
 
 
 class Installer(unittest.TestCase):
@@ -147,6 +166,49 @@ class Installer(unittest.TestCase):
             real = box.run(["./uninstall.sh"]).stdout
             self.assertIn("Removed the LaunchAgent", real)
             self.assertFalse(os.path.exists(plist(box)))
+
+    def test_uninstall_names_the_holds_and_keeps_them_without_a_terminal(self):
+        """Item: uninstall.sh in a terminal left the guard's holds without a word."""
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            result = box.run(["./uninstall.sh"])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("The Stale-main guard still holds 1 PR under your name:", result.stdout)
+            self.assertIn("web #80  Fix the header on small screens", result.stdout)
+            self.assertIn("Kept. To release them later: ./uninstall.sh --release-holds", result.stdout)
+            self.assertEqual([m for m in box.mutations() if m["method"] != "AUTH"], [])
+            self.assertFalse(os.path.exists(plist(box)))
+            later = box.run(["./uninstall.sh", "--release-holds"])       # config.json is still there
+            self.assertIn("released web #80", later.stdout)
+            self.assertEqual([m["path"] for m in box.mutations()], [DISMISS_80])
+
+    def test_uninstall_release_holds(self):
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            dry = box.run(["./uninstall.sh", "--dry-run", "--release-holds"]).stdout
+            self.assertIn("would release web #80", dry)
+            self.assertEqual(box.mutations(), [])
+            result = box.run(["./uninstall.sh", "--release-holds"])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("released web #80", result.stdout)
+            self.assertEqual([m["path"] for m in box.mutations()], [DISMISS_80], "only the guard's hold")
+            self.assertIn("web PR 80: released from the terminal (watcher removed)", box.state_file("actions.log"))
+            calls = [args[0] for args in box.launchctl()]
+            self.assertIn("bootout", calls, "the watcher goes first, so it cannot hold the PR again")
+
+    def test_uninstall_asks_in_a_terminal(self):
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            code, out, err = in_a_terminal(box, ["./uninstall.sh"], "\n")          # Enter: the default is No
+            self.assertEqual(code, 0, out + err)
+            self.assertIn("Release them now? [y/N]", out)
+            self.assertIn("Kept.", out)
+            self.assertEqual(box.mutations(), [])
+            code, out, err = in_a_terminal(box, ["./uninstall.sh"], "y\n")
+            self.assertIn("released web #80", out)
+            self.assertEqual([m["path"] for m in box.mutations()], [DISMISS_80])
+            code, out, err = in_a_terminal(box, ["./uninstall.sh", "--keep-holds"], "")
+            self.assertNotIn("Release them now?", out, "--keep-holds does not ask")
 
     def test_first_run_in_a_terminal_asks_three_questions(self):
         with Sandbox(config=False) as box:

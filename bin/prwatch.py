@@ -19,6 +19,10 @@ As a command (used by the shell scripts):
     prwatch.py pause-write <seconds>     write the pause file (0 = until resumed); prints when it ends
     prwatch.py pause-clear               remove the pause file
     prwatch.py pause-state               "since <iso> until <iso|resume>" while paused, else nothing
+    prwatch.py guard-holds               the PRs the Stale-main guard holds now, read from GitHub, one per line
+                                         ("web#80<tab><title>"); a repo that could not be read goes to stderr
+    prwatch.py release-holds <why> [<name>#<pr> ...]   dismiss the guard's holds (only on the PRs listed, when
+                                         given), never a real finding; DRY_RUN=1 says what it would dismiss
 
 The Stale-main guard ("blocker" in config.json; "stale_main_guard" is read as the same key) holds a PR
 until its checks have run on the latest default branch.
@@ -74,6 +78,11 @@ PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
 # finding that only starts the same way ("Checks ran against the old schema only.") is not one of them.
 GUARD_ASK = re.compile(r"^(Checks ran against \S+@[0-9a-f]{7}; \S+ is now [0-9a-f]{7}\. "
                        r"|The branch conflicts with \S+ \(now [0-9a-f]{7}\), so no checks have run on [0-9a-f]{7}\. )")
+# A review lock of the pr-review skill, by its exact format: the claim "reviewing: starting." or the heading
+# review-status.py writes ("### 🟡 reviewing: step 4 of 6, Find"). A finding that only uses the word
+# ("While reviewing the footer I found ...") is not one.
+LOCK_HEAD = re.compile(r"(?:reviewing:|###[ \t]+[^\w\s]+[ \t]+reviewing:)")
+DECISIVE = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")   # the review states GitHub counts; COMMENTED is not one
 NO_BLOCK_FILE = ".pr-watchd.no-block"
 FIRST_LOOK = "notify only (first look)"                # the first cycle over a repo: nothing is auto-reviewed
 
@@ -224,16 +233,22 @@ def write_json(path, data):
 
 
 def failure_kind(text):
-    """"auth" (gh not logged in), "down" (GitHub or the network) or "error" (anything else), from an error text."""
+    """"auth" (gh not logged in), "repo" (the repo is not there, or this login cannot see it), "down" (the
+    network, or GitHub answers 502/503/504) or "error" (anything else), from an error text."""
     low = str(text).lower()
     if any(word in low for word in ("not logged in", "gh auth login", "authentication", "http 401", "bad credentials",
                                     "requires authentication")):
         return "auth"
-    if any(word in low for word in ("could not resolve", "connection", "connecting", "timeout", "timed out", "network",
-                                    "no such host", "unreachable", "dial tcp", "http 502", "http 503", "http 504",
-                                    "tls handshake", "eof")):
+    if any(word in low for word in ("could not resolve to a", "http 404", "repository not found")):
+        return "repo"                                   # GraphQL "Could not resolve to a Repository", REST 404
+    if any(word in low for word in ("could not resolve host", "connection", "connecting", "timeout", "timed out",
+                                    "network", "no such host", "unreachable", "dial tcp", "http 502", "http 503",
+                                    "http 504", "tls handshake", "eof")):
         return "down"
     return "error"
+
+
+REPO_MISSING = "repo not found or no access"          # what a "repo" failure says on the chip and the banner
 
 
 # ---------- gh ----------
@@ -303,14 +318,34 @@ def is_guard_ask(review):
     return bool(GUARD_ASK.match(body or ""))
 
 
+def is_lock(review):
+    """True for a review (or a review body) that is a pr-review lock, by its exact format (LOCK_HEAD)."""
+    body = review.get("body") if isinstance(review, dict) else review
+    return bool(LOCK_HEAD.match((body or "").lstrip()))
+
+
+def by_time(reviews):
+    return sorted(reviews, key=lambda r: (r.get("submitted_at") or "", r["id"]))
+
+
 def standing_hold(reviews, me):
     """The guard's request that blocks the PR now, or None. GitHub counts only a reviewer's latest decisive
     review (APPROVED, CHANGES_REQUESTED, DISMISSED): it blocks when it is one of the guard's requests."""
-    mine = sorted((r for r in reviews if r["user"]["login"] == me), key=lambda r: (r.get("submitted_at") or "", r["id"]))
-    decisive = [r for r in mine if r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")]
+    decisive = [r for r in by_time(reviews) if r["user"]["login"] == me and r["state"] in DECISIVE]
     if decisive and decisive[-1]["state"] == "CHANGES_REQUESTED" and is_guard_ask(decisive[-1]):
         return decisive[-1]
     return None
+
+
+def open_finding(reviews, login):
+    """`login`'s own change request that the author still has to fix, or None: `login`'s latest decisive
+    review, with the Stale-main guard's holds left out (standing or dismissed: they say nothing about the
+    code), is a CHANGES_REQUESTED that is not a review lock. A hold posted on top of it, or dismissed on top
+    of it, does not hide it."""
+    decisive = [r for r in by_time(reviews) if r["user"]["login"] == login and r["state"] in DECISIVE
+                and not is_guard_ask(r)]
+    last = decisive[-1] if decisive else None
+    return last if last and last["state"] == "CHANGES_REQUESTED" and not is_lock(last) else None
 
 
 def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=None):
@@ -319,7 +354,9 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
 
     pr: gh pr list fields number, author, isDraft, baseRefName, headRefOid, mergeable. reviews: every review
     on the PR. runs: its pull_request workflow runs, newest first. Returns {"action", "why", "body", "asks"}:
-      skip     not the guard's business (own PR, draft, other base, unblocked at this head, a live review lock)
+      skip     not the guard's business (own PR, draft, other base, unblocked at this head, a live review lock,
+               or your own change request: a hold on top of it would add nothing, and dismissing a hold on top
+               of it would lift it, since GitHub counts only your latest review)
       already  one of our requests already says it and still blocks
       replace  our request no longer blocks (a later approval or dismissal of ours): dismiss it, post again
       hold     post a request
@@ -331,14 +368,17 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
         return dict(plan, why="not watched: own PR, draft, or not into " + branch)
     if unblocked_head and unblocked_head == head:
         return dict(plan, why="unblocked from the dashboard at this head")
-    mine = sorted((r for r in reviews if r["user"]["login"] == me), key=lambda r: (r.get("submitted_at") or "", r["id"]))
+    mine = [r for r in by_time(reviews) if r["user"]["login"] == me]
     requests = [r for r in mine if r["state"] == "CHANGES_REQUESTED"]
     # GitHub counts only a reviewer's latest review: an APPROVED or DISMISSED one after a request cancels its
     # block (a COMMENTED one does not). So "blocked" means our latest such review is a request.
-    decisive = [r for r in mine if r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")]
+    decisive = [r for r in mine if r["state"] in DECISIVE]
     blocked = bool(decisive) and decisive[-1]["state"] == "CHANGES_REQUESTED"
-    if any("reviewing" in (r.get("body") or "")[:80] for r in requests):
+    if any(is_lock(r) for r in requests):
         return dict(plan, why="a review pass holds it (live lock)")
+    finding = open_finding(reviews, me)
+    if finding:
+        return dict(plan, why=f"your own change request {finding['id']} blocks it: the guard adds and removes nothing")
     asks = [r for r in requests if is_guard_ask(r)]
     bases = [run["pull_requests"][0]["base"]["sha"] for run in runs if run.get("pull_requests")]
     base = bases[0] if bases else None                     # newest run first
@@ -369,7 +409,8 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
 def guard_holds(repos):
     """The PRs where one of the guard's requests blocks now, in these repos (entries as in load()["repos"]),
     read with gh, posting nothing: what "Also release the PRs it blocked?" lists before the guard goes off
-    or the watcher is removed. Returns ([{"repo", "number", "title", "url"}], [errors])."""
+    or the watcher is removed. A hold on top of your own change request is left out (releasing it would
+    lift your finding). Returns ([{"repo", "number", "title", "url"}], [errors])."""
     from concurrent.futures import ThreadPoolExecutor
 
     def one(repo):
@@ -380,7 +421,8 @@ def guard_holds(repos):
             if pr["author"]["login"] == repo["me"]:
                 continue
             reviews = gh(host, "api", f"repos/{repo['repo']}/pulls/{pr['number']}/reviews?per_page=100") or []
-            if standing_hold(reviews, repo["me"]):
+            # a hold on top of your own change request is not listed: dismissing it would lift your finding
+            if standing_hold(reviews, repo["me"]) and not open_finding(reviews, repo["me"]):
                 found.append({"repo": repo["name"], "number": pr["number"], "title": pr["title"],
                               "url": pr.get("url") or pr_url(repo, pr["number"])})
         return found
@@ -394,6 +436,79 @@ def guard_holds(repos):
             except Exception as failure:
                 errors.append(f"{repo['name']}: {one_line(failure, 160)}")
     return holds, errors
+
+
+def guard_asks_on(repo, number):
+    """What Unblock and release need to know about one PR, read now: (the guard's requests of ours on it,
+    whether a review lock of ours is on it, our own open change request or None)."""
+    reviews = gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100", timeout=60) or []
+    mine = [r for r in reviews if r["user"]["login"] == repo["me"] and r["state"] == "CHANGES_REQUESTED"]
+    return [r for r in mine if is_guard_ask(r)], any(is_lock(r) for r in mine), open_finding(reviews, repo["me"])
+
+
+def dismiss_reviews(repo, number, reviews, message):
+    """Dismisses these reviews of one PR. Returns the failures, ["<id>: <why>"]."""
+    failures = []
+    for review in reviews:
+        try:
+            gh(repo["host"], "api", "-X", "PUT",
+               f"repos/{repo['repo']}/pulls/{number}/reviews/{review['id']}/dismissals",
+               "-f", "event=DISMISS", "-f", f"message={message}", timeout=60)
+        except RuntimeError as failure:
+            failures.append(f"{review['id']}: {failure}")
+    return failures
+
+
+def log_action(state_dir, line):
+    """One line in <state_dir>/actions.log. Never raises: the folder may be gone (uninstall --purge)."""
+    try:
+        with open(os.path.join(state_dir, "actions.log"), "a") as log:
+            log.write(f"{now()} {one_line(line, 1000)}\n")
+    except OSError:
+        pass
+
+
+def release_holds(repos, only=None, why="guard turned off", state_dir=None, dry=False, by="the dashboard"):
+    """Dismisses the Stale-main guard's holds in these repos (entries as in load()["repos"]): only on the PRs
+    in `only` ({"web#80", ...}: what a dialog or a prompt listed) when given, else on every PR it holds there
+    now. Never a real finding, never a hold on top of your own change request (that would lift it), never
+    during a review, never while gh posts as someone else. Returns [short results]."""
+    by_name = {repo["name"]: repo for repo in repos}
+    if only is None:
+        targets = [(hold["repo"], hold["number"]) for hold in guard_holds(repos)[0]]
+    else:
+        targets = []
+        for item in sorted({str(item) for item in only}):
+            name, _, number = item.partition("#")
+            if name in by_name and number.isdigit():
+                targets.append((name, int(number)))
+    done, logins = [], {}
+    for name, number in targets:
+        repo = by_name[name]
+        who = (repo["host"], repo["me"])
+        if who not in logins:                             # another account would dismiss under its own name
+            logins[who] = login_problem(repo["host"], repo["me"], "dismissed")
+            if logins[who]:
+                done.append("not released: " + logins[who])
+        if logins[who]:
+            continue
+        try:
+            holds, locked, finding = guard_asks_on(repo, number)
+            if locked or not holds:
+                continue
+            if finding:
+                done.append(f"kept {name} #{number}: your own change request is under the hold")
+                continue
+            if dry:
+                done.append(f"would release {name} #{number}")
+                continue
+            failures = dismiss_reviews(repo, number, holds, f"released: {why}")
+            if state_dir:
+                log_action(state_dir, f"{name} PR {number}: released from {by} ({why})")
+            done.append(f"released {name} #{number}" + (" (partly failed)" if failures else ""))
+        except Exception as failure:
+            done.append(f"{name} #{number}: release failed ({str(failure)[:80]})")
+    return done
 
 
 def would_block(plan):
@@ -443,7 +558,7 @@ def guard_preview(repos, unblocked=None):
 def describe(text, source="event"):
     """A log line (without its time) in plain short words, for notifications, toasts and the timeline.
     Returns {"short", "kind", "name", "number"}; kind: new, push, reply, main, held, released, replaced,
-    failed, update, other."""
+    failed, recovered, update, other."""
     found = PR_LINE.match(text)
     name, number = (found.group("name"), int(found.group("number"))) if found else (None, None)
     tag = f"{name} #{number}" if found else ""
@@ -461,6 +576,14 @@ def describe(text, source="event"):
                 "name": None, "number": None}
     if source == "action":
         body = text.split(": ", 1)[1] if ": " in text else text
+        if " still failing since " in text and not found:   # the watcher's reminder, at most every 30 min
+            step = text.split(" still failing since ")[0]
+            return {"short": step.replace(" ", ": ", 1) + " still failing", "kind": "failed",
+                    "name": step.split()[0], "number": None}
+        if " recovered (failing since " in text and not found:
+            step = text.split(" recovered (failing since ")[0]
+            return {"short": step.replace(" ", ": ", 1) + " works again", "kind": "recovered",
+                    "name": step.split()[0], "number": None}
         if " failed: " in text and not found:
             step = text.split(" failed: ")[0]
             return {"short": step.replace(" ", ": ", 1) + " failed", "kind": "failed", "name": step.split()[0],
@@ -472,8 +595,9 @@ def describe(text, source="event"):
             return {"short": f"{tag}: old hold replaced", "kind": "replaced", "name": name, "number": number}
         if "unblocked from the dashboard" in body:
             return {"short": f"{tag} released: unblocked by you", "kind": "released", "name": name, "number": number}
-        if "released from the dashboard (" in body:        # "(guard turned off)", "(watcher removed)"
-            why = body.split("released from the dashboard (", 1)[1].rstrip(")")
+        released = re.search(r"released from .+? \((.+)\)$", body)   # "(guard turned off)", "(watcher removed)"
+        if released:
+            why = released.group(1)
             return {"short": f"{tag} released: {why}", "kind": "released", "name": name, "number": number}
         if body.startswith("dismiss"):
             return {"short": f"{tag} released: checks now on latest main", "kind": "released", "name": name,
@@ -785,6 +909,17 @@ def main():
         held = pause_state(config)
         if held:
             print(f"since {held['since']} until {held['until'] or 'resume'}")
+    elif action == "guard-holds":
+        holds, errors = guard_holds(config["repos"])
+        for hold in holds:
+            print(f"{hold['repo']}#{hold['number']}\t{hold['title']}")
+        for error in errors:
+            print(f"could not read {error}", file=sys.stderr)
+    elif action == "release-holds":
+        why = sys.argv[2] if len(sys.argv) > 2 else "guard turned off"
+        for line in release_holds(config["repos"], sys.argv[3:] or None, why, config["state_dir"],
+                                  dry=os.environ.get("DRY_RUN") == "1", by="the terminal"):
+            print(line)
     elif action == "examples":
         for key in example_values(read_raw()):
             print(key)

@@ -1,0 +1,160 @@
+"""Headless Chrome for the page tests, driven over --remote-debugging-pipe: no extra packages and no port.
+
+Chrome runs with its own profile folder inside the sandbox, a mock keychain and basic password storage (so macOS
+never asks for the keychain), no background networking and reduced motion. Without Google Chrome the page tests
+are skipped (CHROME=/path/to/chrome for another one).
+
+    with Browser(box) as page:
+        page.open(url); page.wait("document.querySelector('.card')"); page.js("document.title")
+"""
+import json
+import os
+import select
+import signal
+import subprocess
+import tempfile
+import time
+
+CHROME = os.environ.get("CHROME") or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+
+def available():
+    return os.access(CHROME, os.X_OK)
+
+
+class BrowserError(RuntimeError):
+    pass
+
+
+class Browser:
+    def __init__(self, box, width=1240, height=900):
+        self.box, self.next_id, self.buffer, self.session = box, 0, b"", None
+        to_chrome, self.writer = os.pipe()                # Chrome reads commands on its fd 3 ...
+        self.reader, from_chrome = os.pipe()              # ... and answers on its fd 4
+        args = [CHROME, "--headless=new", "--remote-debugging-pipe", "--use-mock-keychain", "--password-store=basic",
+                f"--user-data-dir={tempfile.mkdtemp(prefix='chrome-', dir=box.home)}", "--no-first-run",
+                "--no-default-browser-check", "--disable-default-apps", "--disable-extensions", "--disable-sync",
+                "--disable-background-networking", "--disable-component-update", "--metrics-recording-only",
+                "--force-prefers-reduced-motion", "--force-device-scale-factor=1", "--hide-scrollbars",
+                f"--window-size={width},{height}",
+                "about:blank"]
+        # the shell puts the two pipe ends on fd 3 and 4, then becomes Chrome
+        self.proc = subprocess.Popen(["/bin/sh", "-c", f'exec "$@" 3<&{to_chrome} 4>&{from_chrome}', "chrome", *args],
+                                     pass_fds=(to_chrome, from_chrome), env=box.env, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        os.close(to_chrome)
+        os.close(from_chrome)
+        try:
+            target = self.call("Target.createTarget", {"url": "about:blank"})["targetId"]
+            self.session = self.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+            self.call("Page.enable")
+            self.call("Runtime.enable")
+            # every page records its uncaught errors, so a test can say none happened
+            self.call("Page.addScriptToEvaluateOnNewDocument", {"source": "window.__errors = [];"
+                      "addEventListener('error', e => window.__errors.push(String(e.message)));"
+                      "addEventListener('unhandledrejection', e => window.__errors.push(String(e.reason)));"})
+        except BaseException:
+            self.close()
+            raise
+
+    # ---------- the pipe ----------
+    def call(self, method, params=None, timeout=30, browser=False):
+        self.next_id += 1
+        message = {"id": self.next_id, "method": method, "params": params or {}}
+        if self.session and not browser:
+            message["sessionId"] = self.session
+        os.write(self.writer, json.dumps(message).encode() + b"\0")
+        end = time.time() + timeout
+        while True:
+            answer = self.receive(end)
+            if answer.get("id") == self.next_id:
+                if "error" in answer:
+                    raise BrowserError(f"{method}: {answer['error']}")
+                return answer.get("result", {})
+
+    def receive(self, end):
+        while b"\0" not in self.buffer:
+            left = end - time.time()
+            if left <= 0 or not select.select([self.reader], [], [], left)[0]:
+                raise BrowserError("Chrome did not answer in time")
+            chunk = os.read(self.reader, 1 << 16)
+            if not chunk:
+                raise BrowserError("Chrome closed the pipe")
+            self.buffer += chunk
+        raw, self.buffer = self.buffer.split(b"\0", 1)
+        return json.loads(raw)
+
+    # ---------- what the tests use ----------
+    def js(self, expression, timeout=30):
+        """The value of a JavaScript expression in the page (promises are awaited)."""
+        result = self.call("Runtime.evaluate", {"expression": expression, "returnByValue": True, "awaitPromise": True},
+                           timeout=timeout)
+        if "exceptionDetails" in result:
+            details = result["exceptionDetails"]
+            raise BrowserError((details.get("exception") or {}).get("description") or details.get("text"))
+        return result["result"].get("value")
+
+    def wait(self, expression, timeout=30):
+        """Waits until the expression is truthy; returns its value."""
+        end = time.time() + timeout
+        while True:
+            value = self.js(expression)
+            if value:
+                return value
+            if time.time() > end:
+                raise AssertionError(f"never true: {expression}")
+            time.sleep(0.1)
+
+    def open(self, url, before=None):
+        """Opens the page; `before` is a script that runs before the page's own (e.g. storage that throws)."""
+        if before:
+            self.call("Page.addScriptToEvaluateOnNewDocument", {"source": before})
+        self.call("Page.navigate", {"url": url})
+        self.wait("document.readyState === 'complete'")
+
+    def dark(self, on):
+        """macOS in dark (True) or light (False) mode, as the page's prefers-color-scheme sees it."""
+        self.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme",
+                                                               "value": "dark" if on else "light"}]})
+
+    def key(self, name, code, shift=False):
+        """A real key press (Tab: key "Tab", code 9), so the page sees keyboard focus (:focus-visible)."""
+        for kind in ("keyDown", "keyUp"):
+            event = {"type": kind, "key": name, "code": name, "windowsVirtualKeyCode": code, "modifiers": 8 if shift else 0}
+            if kind == "keyDown" and name == "Enter":
+                event["text"] = "\r"                     # what makes Enter press a button
+            self.call("Input.dispatchKeyEvent", event)
+
+    def click(self, selector):
+        self.wait(f"!!document.querySelector({json.dumps(selector)})")
+        self.js(f"document.querySelector({json.dumps(selector)}).click()")
+
+    def errors(self):
+        return self.js("window.__errors") or []
+
+    def close(self):
+        if self.proc.poll() is None:
+            try:
+                self.call("Browser.close", timeout=5, browser=True)
+            except (BrowserError, OSError):
+                pass
+            try:
+                self.proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait(timeout=10)
+        try:                                              # a helper that outlived the browser would write into
+            os.killpg(self.proc.pid, signal.SIGKILL)      # the sandbox after it is deleted
+        except (ProcessLookupError, PermissionError):
+            pass
+        for fd in (self.writer, self.reader):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()

@@ -6,6 +6,8 @@
 #   install     install.sh --help / --check / --dry-run / a real install / uninstall.sh, the three questions
 #   watcher     one cycle: holds, a wrong login, notifications, pause, GitHub down
 #   update      automatic updates against a local bare remote
+#   pages       the pages themselves: the dashboard and the setup page in headless Chrome (tests/browser.py; that
+#               part is skipped without Google Chrome)
 # Nothing reaches GitHub or launchd: tests/fake-gh holds a fake gh (answers from tests/fixtures, records every
 # change in the sandbox's ~/.fake-gh/mutations.log instead of sending it) and fake launchctl, osascript,
 # osacompile, terminal-notifier, open and brew.
@@ -43,8 +45,9 @@ done
 if command -v node > /dev/null; then
   for page in dashboard/index.html dashboard/setup.html; do
     work="$RUN_TMP/page"; mkdir -p "$work"
-    "$PY" -c 'import re, sys; print("\n".join(re.findall(r"<script>(.*?)</script>", open(sys.argv[1]).read(), re.S)))' \
-      "$page" > "$work/page.js"
+    { cat dashboard/common.js                           # inlined before the page's own script: no name may clash
+      "$PY" -c 'import re, sys; print("\n".join(re.findall(r"<script>(.*?)</script>", open(sys.argv[1]).read(), re.S)))' \
+        "$page"; } > "$work/page.js"
     if node --check "$work/page.js" 2> "$work/errors"; then echo "ok   $page script"
     else echo "FAIL $page script"; cat "$work/errors"; FAIL=1; fi
     rm -rf "$work"

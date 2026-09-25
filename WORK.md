@@ -1,0 +1,86 @@
+# Work tracking
+
+The one place to pick up work on pr-watch in any session. Update it when an item starts, ships or changes.
+
+## Resume here
+
+1. `git fetch && git log --oneline -5 origin/main` — what shipped last (also `CHANGELOG.md`).
+2. `git worktree list` and `git branch -a` — a round in progress lives in a worktree `../pr-watch-dev`
+   on a branch named after the round.
+3. Read **Now** below, then continue with the first item of **Queue** that is not done.
+4. The running app is this checkout: change it only by pushing to `main` and pressing Update in the
+   dashboard (or `bin/update.py`). Never edit files here by hand while it runs.
+
+## Now
+
+- **UX round 1 — finishing.** Built on branch `ux-round-1`; testers left 7 items open (uninstall releases
+  guard holds, test temp folders, a guard hold hiding a real finding, "reviewing" matched as a substring,
+  card age from an older log line, "repo not found" shown as "GitHub down", a repeating failure logged every
+  cycle). A targeted fix + retest + ship round is running; it rebases on `main` and updates the live copy.
+
+## Queue (fastest first, one small round each)
+
+Each round: build in a worktree → independent testers → fix → ship (rebase, push, update the live copy via the
+updater) → short report. ~5 items max, well under an hour.
+
+1. **One session per review pass.** Two sessions once reviewed the same PR 20 s apart. Fix all four causes:
+   - claim file: `watch-prs.py claim|release <repo> <pr> <head> <session>` — atomic, TTL 2 h, taken before the
+     lock is posted; others skip the event; stale claims are taken over;
+   - one watch owner: `session-start.sh` tells only the first live session to arm the Monitor (owner file with
+     heartbeat; handover after 3 min silence); the dashboard shows the owner;
+   - keep the skill's "live lock or finished record?" check as a second guard;
+   - tests with two simulated sessions: exactly one claims and locks; handover; expired claim taken over.
+2. **Check presets + coffee + Recent.**
+   - header buttons 1m · 5m · 15m · 30m · 1h (current highlighted); rewrite + reload the LaunchAgent; toast;
+   - "☕ Buy me a coffee" in the header, the wizard's last step and the README footer; dialog with the
+     maintainer's payment details and a Copy button, read only from the tracked `support.json` (hidden if the
+     file is missing); `support.json` is the one exception to the personal-string check;
+   - Recent: up to 500 entries (`recent_limit`), fixed-height scroll box, newest on top, keeps the scroll
+     position on refresh, "Load older".
+3. **Resolved threads.** A reviewer thread that someone else resolved since the last mark is a change that
+   needs a pass (GraphQL `reviewThreads`: `isResolved`, `resolvedBy`); card reason "<author> resolved your
+   comment on <path>". Fake-gh GraphQL fixtures.
+4. **Automatic-review working hours.** `auto_review.hours = {from: "08:00", to: "19:00"}` (local time,
+   default 08:00–19:00; windows across midnight work). Outside: "notify only (outside 08:00–19:00)"; the
+   stale-main guard keeps running 24/7. Top of the dashboard next to the switch: two time pickers and
+   "active now" / "paused until 08:00". Settings + wizard; `session-start.sh` prints it. Fake-clock tests.
+5. **Team presets, part 1.** A preset = title + repos (guard / automatic-review flags) + optional hours and
+   interval. Built-ins ship in the tracked data file `presets/default-presets.json` (exempt from the
+   company-string check), one per team of the maintainer's org, each repo with its ownership evidence
+   (CODEOWNERS, the ticket tracker's team field). Wizard step "Choose your team"; Apply shows a diff first.
+6. **Team presets, part 2.** Manager in Settings: edit, duplicate, delete (built-ins too, hidden locally),
+   create (blank or from the current config), restore built-ins.
+7. **Observability, part 1.** One error model (`report(source, severity, message, detail, fix_hint, link)`),
+   `errors.log` (JSON lines, rotated, deduplicated with count + first/last seen); dashboard Errors panel
+   (severity, count, times, fix hint, link, filters, acknowledge, copy details).
+8. **Observability, part 2.** Error notifications, OS + UI: first occurrence, "still failing" after N min,
+   "recovered"; critical always notifies. Health self-check (watcher alive, last good cycle per repo, gh auth
+   per host, disk writable, config valid, update state). Activity panel: everything done under the user's
+   name (posted, dismissed, updated, config changed, unblocked), linked.
+9. **Observability, part 3.** Every external call wrapped (gh, git, launchctl, notifications, files, JSON,
+   tracker, network): per-repo isolation, retries with backoff for transient errors only, timeouts, atomic
+   writes, corrupt state backed up and rebuilt. Logs folder button + support bundle. Fault-injection tests
+   (timeouts, 401/403/404/422/500, rate limit, malformed JSON, broken state, read-only dirs, launchctl and
+   notification failures).
+
+## Rules for build rounds
+
+- Work in a worktree on a branch; tests only with the fake gh (`tests/fake-gh`) in temporary HOMEs; nothing
+  may reach real GitHub or the real LaunchAgent.
+- Time-based features are tested with an injectable clock — no long sleeps.
+- Headless Chrome runs with `--use-mock-keychain --password-store=basic` and its own `--user-data-dir`
+  (otherwise macOS asks for a keychain on the user's screen).
+- One fixer per area when areas touch different files; one fixer when they share files.
+- No personal or company strings in tracked files, except `support.json` and `presets/default-presets.json`.
+- Commit messages plain; no tool attribution.
+- An orchestrated build agent must not be messaged directly (that starts a second copy that edits the same
+  files); add scope by appending to the round's spec instead.
+
+## Decisions (short log)
+
+- The review advises; only the stale-main guard and the short "reviewing" lock may block a merge.
+- Authors can overrule any finding by resolving its thread; a resolved thread is never raised again.
+- Approval does not wait for the deploy/test job (a red one blocks the merge anyway), but does wait for the
+  other checks; never approve over a standing stale-main hold.
+- Squashing is never an ask.
+- Ship in small rounds (a 20-item round took over 3 hours).

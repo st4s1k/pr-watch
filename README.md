@@ -2,7 +2,7 @@
 
 **Your team's pull requests, watched from your Mac — so reviews start on time and nothing merges on stale checks.**
 
-![The dashboard in its three themes: Light, Dark and Cosmic Purple](docs/themes.png)
+![The dashboard in each theme: Light, Ocean Breeze, Dark and Cosmic Purple](docs/themes.png)
 
 - **Watches** every repo you list, every minute, even when no app is open.
 - **Tells you** with a macOS notification when a PR is opened, pushed, or answered. A click opens the PR.

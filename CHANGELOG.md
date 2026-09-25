@@ -4,6 +4,10 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · Theme preview with every theme
+- **Changed** The README's first picture shows every theme: Light, Ocean Breeze, Dark and Cosmic Purple. `docs/make-theme-preview.sh` takes them from one list, so a new theme is one more line.
+- **Fixed** Changing the theme no longer moves the page: every theme leaves the same room around the header (Ocean Breeze paints its blue band into it).
+
 ## 2026-09-26 · Ocean Breeze theme
 - **Added** Theme **Ocean Breeze**: light sea blue. A blue band runs across the top with white text on it (dashboard and setup page); white cards sit on a page that fades from sky blue to sea foam. It stays light when macOS is dark, and its colours pass the same contrast checks as the others, the band included. Order in the picker: Auto, Light, Dark, Ocean Breeze, Cosmic Purple.
 - **Changed** ⚙ Settings → **Theme** shows three themes a row (two on a narrow window).

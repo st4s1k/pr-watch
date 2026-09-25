@@ -162,7 +162,7 @@ a.item:hover { background: var(--grey-bg); }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="page">
   <header>
     <h1 id="title">{{TITLE}}</h1>
     <div class="chip grey" id="chip" title="">
@@ -210,7 +210,7 @@ a.item:hover { background: var(--grey-bg); }
 </div>
 <div class="modal" id="settings">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
-    <h2 id="cfgTitle">Settings</h2>
+    <h2 id="cfgTitle" tabindex="-1">Settings</h2>
     <div class="path" id="cfgPath"></div>
     <div id="cfgForm"></div>
     <div class="actions">
@@ -294,7 +294,11 @@ function span(s) {                                      // 48 min, 3 h, 2 d
   return Math.round(s / 86400) + " d";
 }
 function ago(iso) { const s = secondsSince(iso); return s === null ? "" : s < 10 ? "just now" : span(s) + " ago"; }
-function hhmm(iso) { return iso ? new Date(iso).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : ""; }
+function hhmm(iso) {                                   // 14:01, or 24 Sept 14:01 when it is not today (old saved cards)
+  if (!iso) return "";
+  const d = new Date(iso), time = d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+  return d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString([], {day: "numeric", month: "short"}) + " " + time;
+}
 function pill(kind, label, icon, url, title) {
   const inner = `${ICON[icon] || ""}${esc(label)}${url ? ICON.ext : ""}`;
   return url ? `<a class="pill ${kind}" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(title || "Open on GitHub")}">${inner}</a>`
@@ -549,22 +553,63 @@ function toast(text, bad) {
 }
 $("toastClose").onclick = () => { $("toast").className = "toast"; };
 
+// ---------- keyboard: an open dialog or Settings keeps the focus inside, and gives it back on close ----------
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+function topLayer() {
+  return $("dialog").classList.contains("open") ? $("dialog") : $("settings").classList.contains("open") ? $("settings") : null;
+}
+function syncLayers() {                                 // what is behind the top layer takes no focus and no clicks
+  const top = topLayer();
+  $("page").inert = !!top; $("toast").inert = !!top;
+  $("settings").inert = top === $("dialog");
+}
+function focusables(layer) { return [...layer.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length && !el.closest("[inert]")); }
+document.addEventListener("keydown", e => {
+  if (e.key !== "Tab") return;
+  const layer = topLayer();
+  if (!layer) return;
+  const items = focusables(layer), at = document.activeElement;
+  if (!items.length) { e.preventDefault(); return; }
+  const first = items[0], last = items[items.length - 1];
+  if (!layer.contains(at)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+});
+function remember() {                                   // the focused element, and how to find its twin after a re-render
+  const el = document.activeElement;
+  if (!el || el === document.body) return null;
+  const attr = ["data-repo", "data-auto-repo", "data-unblock", "data-action", "data-tab"].find(a => el.hasAttribute(a));
+  return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
+}
+function giveBack(saved) {
+  const el = saved && (document.contains(saved.el) ? saved.el : saved.key ? document.querySelector(saved.key) : null);
+  if (el && !el.disabled && !el.closest("[inert]")) { el.focus(); return; }
+  const layer = topLayer();                             // e.g. a dialog over Settings: stay in Settings
+  if (layer) (focusables(layer)[0] || layer).focus();
+}
+
 // ---------- dialogs: in the page, Cancel focused ----------
-let dialogDone = null;
+let dialogDone = null, dialogReturn = null;
 function ask({title, sub = "", body = "", buttons, focus}) {
   return new Promise(resolve => {
+    if (!dialogDone) dialogReturn = remember();         // a dialog that replaces another keeps the first return
     dialogDone = resolve;
     $("dlgTitle").textContent = title; $("dlgSub").innerHTML = sub; $("dlgBody").innerHTML = body;
     $("dlgFoot").innerHTML = buttons.map((b, i) => b.html ? b.html
       : `<button id="dlgB${i}" class="${b.primary ? "primary" : ""} ${b.danger ? "danger" : ""}">${esc(b.label)}</button>`).join("");
     buttons.forEach((b, i) => { if (!b.html) $("dlgB" + i).onclick = () => { if (b.onclick) b.onclick(); else finish(b.value); }; });
-    $("dialog").classList.add("open");
+    $("dialog").classList.add("open"); syncLayers();
     const index = buttons.findIndex(b => !b.html && b.value === (focus ?? "cancel"));
     const target = index >= 0 ? $("dlgB" + index) : $("dlgFoot").querySelector("button");
     if (target) target.focus();
   });
 }
-function finish(value) { $("dialog").classList.remove("open"); const done = dialogDone; dialogDone = null; if (done) done(value); }
+function finish(value) {
+  $("dialog").classList.remove("open"); syncLayers();
+  const done = dialogDone; dialogDone = null;
+  giveBack(dialogReturn); dialogReturn = null;
+  if (done) done(value);
+}
 function closeDialog() { if (!dialogBusy) finish("cancel"); }
 $("dialog").addEventListener("click", e => { if (e.target.id === "dialog") closeDialog(); });
 document.addEventListener("keydown", e => {
@@ -627,6 +672,17 @@ async function pauseOrResume() {
 }
 
 // The Stale-main guard: say what switching it will do on GitHub, before it happens.
+function holdsHtml(list) {                              // "Will block now": the PRs the watcher would hold (same decision)
+  return list.length
+    ? `<p>Will block now, under your name:</p><ul class="plain">${list.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.wouldHold || p.why)}</span></li>`).join("")}</ul>`
+    : "<p>No PR needs a hold right now.</p>";
+}
+function confirmGuard(guard, offLabel) {                // a save that turns the guard on: the server listed what it would hold
+  const errors = (guard.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(guard.errors.join("; "))}</div>` : "";
+  const buttons = [{label: "Cancel", value: "cancel"}].concat(offLabel ? [{label: offLabel, value: "off"}] : [], [{label: "Turn on", value: "on", primary: true}]);
+  return ask({title: `Turn on the Stale-main guard for ${guard.repos.join(", ")}?`, sub: esc((state && state.guardHint) || ""),
+    body: holdsHtml(guard.holds || []) + errors, buttons, focus: "cancel"});
+}
 function guardScope(repo) { return allPrs().filter(p => repo ? p.repo === repo : (state.repos.find(r => r.name === p.repo) || {}).blocker); }
 async function guardSwitch(box, repo) {
   const on = box.checked, sw = box.closest(".switch");
@@ -636,10 +692,7 @@ async function guardSwitch(box, repo) {
   if (repo && !topOn) { act(actionName, sw, extra); return; }       // top switch off: nothing happens on GitHub
   if (on) {
     const list = guardScope(repo).filter(p => p.wouldHold);
-    const body = list.length
-      ? `<p>Will block now, under your name:</p><ul class="plain">${list.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.wouldHold)}</span></li>`).join("")}</ul>`
-      : "<p>No PR needs a hold right now.</p>";
-    const choice = await ask({title: `Turn on the Stale-main guard${repo ? " for " + repo : ""}?`, sub: esc(state.guardHint), body,
+    const choice = await ask({title: `Turn on the Stale-main guard${repo ? " for " + repo : ""}?`, sub: esc(state.guardHint), body: holdsHtml(list),
       buttons: [{label: "Cancel", value: "cancel"}, {label: "Turn on", value: "on", primary: true}], focus: "cancel"});
     if (choice !== "on") { box.checked = false; return; }
     act(actionName, sw, extra);
@@ -652,7 +705,8 @@ async function guardSwitch(box, repo) {
     body: `<ul class="plain">${held.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.title)}</span></li>`).join("")}</ul>`,
     buttons: [{label: "Cancel", value: "cancel"}, {label: "Keep", value: "keep"}, {label: "Release", value: "release", primary: true}], focus: "cancel"});
   if (choice === "cancel") { box.checked = true; return; }
-  act(actionName, sw, Object.assign({release: choice === "release"}, extra));
+  // only the PRs this dialog listed are released, nothing else
+  act(actionName, sw, Object.assign({release: choice === "release" ? held.map(p => `${p.repo}#${p.number}`) : false}, extra));
 }
 
 async function unblockPr(repo, pr) {                    // only the guard's own holds; lists each one first
@@ -724,9 +778,18 @@ const FIELDS = [
   ["update_branch", "Update from branch", "text", "Where new versions come from, e.g. main or origin/main. Empty: the branch this copy tracks."],
 ];
 const OFF_BY_DEFAULT = new Set(["auto_update"]);
-let cfgLoaded = null, cfgDrawn = "", saving = false;
-function openSettings() { $("settings").classList.add("open"); loadConfig(); }
-function closeSettings() { $("settings").classList.remove("open"); if (location.hash === "#settings") history.replaceState(null, "", location.pathname + location.search); }
+let cfgLoaded = null, cfgDrawn = "", saving = false, settingsReturn = null;
+function openSettings() {
+  if (!$("settings").classList.contains("open")) settingsReturn = remember();
+  $("settings").classList.add("open"); syncLayers();
+  $("cfgTitle").focus();                                // the form follows once loaded
+  loadConfig();
+}
+function closeSettings() {
+  $("settings").classList.remove("open"); syncLayers();
+  if (location.hash === "#settings") history.replaceState(null, "", location.pathname + location.search);
+  giveBack(settingsReturn); settingsReturn = null;
+}
 async function tryCloseSettings() {                    // unsaved edits: ask first
   if (cfgLoaded && JSON.stringify(readForm()) !== cfgDrawn) {
     const choice = await ask({title: "Discard changes?", sub: "Your edits in Settings are not saved.",
@@ -744,6 +807,7 @@ async function loadConfig() {
   $("cfgUndo").disabled = !data.hasBackup;
   drawConfig(cfgLoaded, {});
   cfgDrawn = JSON.stringify(readForm());
+  if (document.activeElement === $("cfgTitle") && $("f_title")) $("f_title").focus();
 }
 function drawConfig(cfg, errors) {
   let html = FIELDS.map(([key, label, kind, help]) => {
@@ -810,10 +874,13 @@ function readForm() {
   }).filter(r => r.repo || r.name);
   return cfg;
 }
+function guardOff(cfg, names) {                        // those repos' guard switches off
+  return Object.assign({}, cfg, {repos: cfg.repos.map(r => names.includes(r.name || (r.repo || "").split("/").pop()) ? Object.assign({}, r, {blocker: false}) : r)});
+}
 function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo"].forEach(id => $(id).disabled = on || (id === "cfgUndo" && !cfgLoaded)); }
 async function sendConfig(check) {
   if (saving) return;                                   // no double save while one runs
-  const cfg = readForm();
+  let cfg = readForm();
   const restarts = cfgLoaded && (Number(cfg.check_interval) !== Number(cfgLoaded.check_interval) || cfg.label !== cfgLoaded.label);
   if (!check && restarts) {
     const choice = await ask({title: "Reload the watcher?", sub: "The check interval or the LaunchAgent name changed, so the watcher restarts (a few seconds).",
@@ -823,8 +890,15 @@ async function sendConfig(check) {
   setSaving(true);
   $("cfgNote").textContent = check ? "Checking… (each repo and your login are read from GitHub)" : "Saving… (checking with GitHub first)";
   try {
-    const answer = await fetch("/api/config" + Q, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({config: cfg, check})});
-    const data = await answer.json();
+    let data, confirmed = null;
+    for (;;) {                                          // a save that turns the guard on lists what it would hold first
+      data = await post("/api/config", {config: cfg, check, guardConfirmed: confirmed});
+      if (!data.needsGuard) break;
+      const choice = await confirmGuard(data.guard, "Save, guard off");
+      if (choice === "on") { confirmed = data.guard.repos; continue; }
+      if (choice === "off") { cfg = guardOff(cfg, data.guard.repos); drawConfig(cfg, {}); continue; }
+      $("cfgNote").textContent = "Not saved."; return;
+    }
     if (!data.ok) {
       $("cfgNote").textContent = data.errors && data.errors._ ? data.errors._ : "Some fields need a fix.";
       drawConfig(cfg, data.errors || {});
@@ -842,7 +916,11 @@ async function undoConfig() {
   const choice = await ask({title: "Put back the previous config?", sub: "The version before the last save.",
     buttons: [{label: "Cancel", value: "cancel"}, {label: "Put it back", value: "go", primary: true}], focus: "cancel"});
   if (choice !== "go") return;
-  const data = await post("/api/config/rollback");
+  let data = await post("/api/config/rollback");
+  if (data.needsGuard) {                                // the old version has the guard on where it is off now
+    if (await confirmGuard(data.guard, null) !== "on") { toast("Not restored"); return; }
+    data = await post("/api/config/rollback", {guardConfirmed: data.guard.repos});
+  }
   toast(data.message || (data.ok ? "Restored" : "Could not restore"), !data.ok);
   if (data.ok) { closeSettings(); load(); }
 }

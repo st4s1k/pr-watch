@@ -115,13 +115,53 @@ class Turns(unittest.TestCase):
         self.assertEqual(said(ci={"state": "red"}), "Author must fix: CI red")
         self.assertEqual(said(draft=True), "Draft")
 
-    def test_would_hold(self):
-        self.assertEqual(server.would_hold(self.pr(ci={"onLatestMain": False})), "CI on old main")
-        self.assertEqual(server.would_hold(self.pr(mergeable="CONFLICTING")), "merge conflicts")
-        self.assertIsNone(server.would_hold(self.pr(ci={"onLatestMain": False}, rebaseBlock=True)))
-        self.assertIsNone(server.would_hold(self.pr(ci={"onLatestMain": False}, draft=True)))
-        self.assertIsNone(server.would_hold(self.pr(ci={"onLatestMain": False}, liveLock=True)))
-        self.assertIsNone(server.would_hold(self.pr(ci={"onLatestMain": False}, base="release")))
+
+
+MAIN, OLD = "b" * 40, "c" * 40
+
+
+class GuardPlan(unittest.TestCase):
+    """prwatch.guard_plan: the one decision the watcher acts on and the "Will block now" preview lists."""
+
+    def plan(self, reviews=(), base=OLD, unblocked=None, **pr):
+        fields = dict({"number": 77, "author": {"login": "lena"}, "isDraft": False, "baseRefName": "main",
+                       "headRefOid": "7" * 40, "mergeable": "MERGEABLE"}, **pr)
+        runs = [{"name": "test", "pull_requests": [{"base": {"sha": base}}]}] if base else []
+        return prwatch.guard_plan(fields, list(reviews), runs, "main", MAIN, "octo", unblocked)
+
+    def test_what_would_block(self):
+        self.assertEqual(prwatch.would_block(self.plan()), "CI on old main")
+        self.assertEqual(prwatch.would_block(self.plan(mergeable="CONFLICTING", base=MAIN)), "merge conflicts")
+        self.assertTrue(self.plan()["body"].startswith("Checks ran against main@ccccccc; main is now bbbbbbb."))
+        self.assertIsNone(prwatch.would_block(self.plan(base=MAIN)))
+        self.assertIsNone(prwatch.would_block(self.plan(base=None)), "no run yet: nothing to say")
+
+    def test_never_blocks_what_the_watcher_skips(self):
+        self.assertEqual(self.plan(isDraft=True)["action"], "skip")
+        self.assertEqual(self.plan(baseRefName="release")["action"], "skip")
+        self.assertEqual(self.plan(author={"login": "octo"})["action"], "skip")
+        self.assertEqual(self.plan(unblocked="7" * 40)["action"], "skip")
+        self.assertEqual(self.plan(unblocked="8" * 40)["action"], "hold", "a new push ends the unblock")
+        lock = review(5, "CHANGES_REQUESTED", "### reviewing: step 2 of 6, Ticket")
+        self.assertEqual(self.plan([lock])["action"], "skip")
+
+    def test_a_standing_hold_is_not_listed_again(self):
+        self.assertEqual(self.plan([review(1, "CHANGES_REQUESTED", HOLD)])["action"], "already")
+        # the guard's hold, then a real change request of mine: still blocked by me, nothing new is posted
+        later = [review(1, "CHANGES_REQUESTED", HOLD, minutes_ago=60), review(2, "CHANGES_REQUESTED", "Add a test.")]
+        self.assertEqual(self.plan(later)["action"], "already")
+        self.assertIsNone(prwatch.would_block(self.plan(later)))
+
+    def test_an_approval_after_the_hold_means_a_new_hold(self):
+        approved = [review(1, "CHANGES_REQUESTED", HOLD, minutes_ago=60), review(2, "APPROVED", "ok")]
+        plan = self.plan(approved)
+        self.assertEqual((plan["action"], [a["id"] for a in plan["asks"]]), ("replace", [1]))
+        self.assertEqual(prwatch.would_block(plan), "CI on old main")
+
+    def test_release_once_checks_ran_on_the_latest_main(self):
+        plan = self.plan([review(1, "CHANGES_REQUESTED", HOLD)], base=MAIN)
+        self.assertEqual(plan["action"], "release")
+        self.assertIsNone(prwatch.would_block(plan))
 
 
 class Health(unittest.TestCase):
@@ -146,6 +186,20 @@ class Health(unittest.TestCase):
                              "web": {"ok": True}}}
         self.assertEqual(server.health_of(self.W, failing)["text"], "api: block failed 3 times")
 
+    def test_one_failed_check_is_never_ok(self):
+        http500 = {"ok": False, "kind": "error", "step": "watch", "failures": 1, "error": "gh api: HTTP 500"}
+        both = server.health_of(self.W, {"lastGoodAt": stamp(5), "repos": {"api": dict(http500), "web": dict(http500)}})
+        self.assertEqual((both["level"], both["text"]), ("amber", "GitHub error in api, web"))
+        mixed = {"repos": {"api": {"ok": False, "kind": "down", "step": "watch", "failures": 1, "error": "error connecting"},
+                           "web": dict(http500)}}
+        self.assertEqual(server.health_of(self.W, mixed)["text"], "GitHub error in api, web")
+        one = server.health_of(self.W, {"repos": {"api": dict(http500), "web": {"ok": True}}})
+        self.assertEqual((one["level"], one["text"]), ("amber", "api: watch failed"))
+        fetch = {"repos": ["web"], "kind": "error", "detail": "web: HTTP 500"}
+        seen = server.health_of(self.W, {"repos": {"api": {"ok": True}, "web": {"ok": True}}}, fetch=fetch)
+        self.assertEqual((seen["level"], seen["text"]), ("amber", "GitHub error in web"),
+                         "the banner shows an error: the chip does not say OK")
+
     def test_auth_and_wrong_login_are_red(self):
         auth = {"repos": {"api": {"ok": False, "kind": "auth", "error": "gh auth login"}}}
         self.assertEqual(server.health_of(self.W, auth)["text"], "gh not logged in")
@@ -165,6 +219,24 @@ class Words(unittest.TestCase):
         self.assertEqual((held["short"], held["kind"]), ("web #77 held: checks ran on old main", "held"))
         released = prwatch.describe("web PR 77: dismiss 5 (runs on main b0b0b0b)", "action")
         self.assertEqual(released["short"], "web #77 released: checks now on latest main")
+
+    def test_errors_are_one_line(self):
+        self.assertEqual(prwatch.one_line("error connecting to api.github.com\ncheck your internet connection"),
+                         "error connecting to api.github.com check your internet connection")
+
+    def test_recent_skips_the_extra_lines_of_an_old_multi_line_error(self):
+        folder = tempfile.mkdtemp()
+        saved = server.WATCH_DIR
+        with open(os.path.join(folder, "actions.log"), "w") as out:
+            out.write(f"{stamp(3)} api block failed: gh api repos/acme/api: error connecting to api.github.com\n"
+                      "check your internet connection or https://githubstatus.com\n"
+                      f"{stamp(1)} web PR 77: request changes: {HOLD}\n")
+        try:
+            server.WATCH_DIR = folder
+            items = server.tail("actions.log", "action", {})
+        finally:
+            server.WATCH_DIR = saved
+        self.assertEqual([item["short"] for item in items], ["api: block failed", "web #77 held: checks ran on old main"])
 
     def test_failure_kinds(self):
         self.assertEqual(prwatch.failure_kind("error connecting to api.github.com"), "down")

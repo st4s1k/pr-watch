@@ -68,10 +68,15 @@ input[type=text], input[type=number], input[type=password], input[type=search], 
 .bigdone .icon { width: 44px; height: 44px; border-radius: 14px; margin: 0 auto 8px; }
 .bigdone .icon svg { width: 22px; height: 22px; }
 .bigdone .what { font-weight: 700; font-size: 16px; }
+.tag { flex: none; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--grey-bg); color: var(--muted); }
+details.raw { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
+details.raw summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+details.raw pre { font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--grey-bg); border-radius: 10px; padding: 10px 12px; margin: 4px 0 0; max-height: 260px; overflow-y: auto; }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="page">
   <header>
     <h1>Set up {{TITLE}}</h1>
     <span class="spacer"></span>
@@ -118,18 +123,37 @@ async function post(path, body) {
   const a = await fetch(path + Q, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
   try { return await a.json(); } catch (e) { return {ok: false, message: "HTTP " + a.status}; }
 }
-let dialogDone = null;
+// a dialog keeps the focus inside (Tab and Shift+Tab go round) and gives it back when it closes
+let dialogDone = null, dialogReturn = null;
+function inDialog() {
+  return [...$("dialog").querySelectorAll("button:not([disabled]), a[href], input:not([disabled])")].filter(el => el.getClientRects().length);
+}
+document.addEventListener("keydown", e => {
+  if (e.key !== "Tab" || !$("dialog").classList.contains("open")) return;
+  const items = inDialog(), at = document.activeElement;
+  if (!items.length) { e.preventDefault(); return; }
+  const first = items[0], last = items[items.length - 1];
+  if (!$("dialog").contains(at)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+});
 function ask({title, sub = "", body = "", buttons, focus}) {
   return new Promise(resolve => {
-    dialogDone = resolve;
+    dialogDone = resolve; dialogReturn = document.activeElement;
     $("dlgTitle").textContent = title; $("dlgSub").innerHTML = sub; $("dlgBody").innerHTML = body;
     $("dlgFoot").innerHTML = buttons.map((b, i) => `<button id="dlgB${i}" class="${b.primary ? "primary" : ""} ${b.danger ? "danger" : ""}">${esc(b.label)}</button>`).join("");
     buttons.forEach((b, i) => $("dlgB" + i).onclick = () => finish(b.value));
-    $("dialog").classList.add("open");
+    $("dialog").classList.add("open"); $("page").inert = true; $("toast").inert = true;
     const i = buttons.findIndex(b => b.value === (focus ?? "cancel")); ($("dlgB" + (i < 0 ? 0 : i))).focus();
   });
 }
-function finish(v) { $("dialog").classList.remove("open"); const d = dialogDone; dialogDone = null; if (d) d(v); }
+function finish(v) {
+  $("dialog").classList.remove("open"); $("page").inert = false; $("toast").inert = false;
+  const d = dialogDone; dialogDone = null;
+  if (dialogReturn && document.contains(dialogReturn) && !dialogReturn.disabled) dialogReturn.focus();
+  dialogReturn = null;
+  if (d) d(v);
+}
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("dialog").classList.contains("open")) finish("cancel"); });
 $("dialog").addEventListener("click", e => { if (e.target.id === "dialog") finish("cancel"); });
 
@@ -148,13 +172,22 @@ function initialAnswers() {
     host, me: c.me && c.me !== "your-github-login" ? c.me : (known && known.login) || "",
     repos: (c.repos || []).filter(r => !/^(team-rocket|rocket-labs)\//.test(r.repo)).map(r => Object.assign({}, r)),
     title: c.title && c.title !== "Team Rocket PR watch" ? c.title : "PR watch",
-    guard: (c.repos || []).length ? (c.repos || []).some(r => r.blocker !== false && r.stale_main_guard !== false) : true,
+    // the guard: a re-run keeps each repo's own switch unless this one is changed (then it sets them all)
+    guard: (c.repos || []).length ? (c.repos || []).some(guardOf) : true, guardTouched: false, guardOff: [],
+    guardSaved: Object.fromEntries((c.repos || []).map(r => [r.repo, guardOf(r)])),
     notifications: c.notifications !== false, autoReview: (c.auto_review || {}).enabled !== false,
     maxLines: (c.auto_review || {}).max_lines || "", maxPerDay: (c.auto_review || {}).max_per_day || "",
     interval: c.check_interval || d.check_interval || 60, autoUpdate: c.auto_update === true,
     jira: {site: c.jira_site || "", email: (S.jira || {}).email || "", token: ""},
     skills: Object.values(S.skills || {}).some(Boolean), hooks: {},
   };
+}
+function guardOf(r) { return r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false; }
+function guardFor(r) {                                  // this repo's Stale-main guard switch in the config to save
+  const a = answers;
+  if (a.guardOff.includes(r.name)) return false;        // "Install, guard off" in the preview
+  if (!a.guardTouched && r.repo in a.guardSaved) return a.guardSaved[r.repo];
+  return a.guard;
 }
 function buildConfig() {
   const c = Object.assign({}, S.config || {}), a = answers, d = S.defaults || {};
@@ -163,7 +196,7 @@ function buildConfig() {
     title: a.title || "PR watch", github_host: a.host, me: a.me, check_interval: Number(a.interval) || 60,
     notifications: a.notifications, auto_update: a.autoUpdate, jira_site: (a.jira.site || "").replace(/\/$/, ""),
     auto_review: {enabled: a.autoReview, max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null},
-    repos: a.repos.map(r => { const e = Object.assign({}, r, {blocker: a.guard}); delete e.stale_main_guard; return e; }),
+    repos: a.repos.map(r => { const e = Object.assign({}, r, {blocker: guardFor(r)}); delete e.stale_main_guard; return e; }),
   });
   for (const k of ["state_dir", "label", "tickets_dir", "update_check_interval", "update_branch"]) if (c[k] === undefined) c[k] = d[k];
   if (c.jira_team === undefined) c.jira_team = "";
@@ -332,10 +365,14 @@ function stepOptions() {
     ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}
     <div class="form"><label for="interval">Check every (s)</label><input id="interval" type="number" min="30" value="${esc(a.interval)}">
       <div class="help">At least 30.</div></div>`;
+  const saved = a.repos.filter(r => r.repo in a.guardSaved);
+  const on = saved.filter(r => a.guardSaved[r.repo]).map(r => r.name), off = saved.filter(r => !a.guardSaved[r.repo]).map(r => r.name);
+  if (!a.guardTouched && on.length && off.length)
+    $("oGuardMore").innerHTML = `<span class="meta">Now on in ${esc(on.join(", "))}, off in ${esc(off.join(", "))}. Kept unless you switch it.</span>`;
   $("oAutoMore").innerHTML = `<label>up to <input id="maxLines" type="number" min="1" placeholder="any" value="${esc(a.maxLines)}"> lines</label>
     <label><input id="maxPerDay" type="number" min="1" placeholder="any" value="${esc(a.maxPerDay)}"> a day</label>`;
   $("title").oninput = e => a.title = e.target.value;
-  $("oGuard").onchange = e => a.guard = e.target.checked;
+  $("oGuard").onchange = e => { a.guard = e.target.checked; a.guardTouched = true; a.guardOff = []; $("oGuardMore").innerHTML = ""; };
   $("oNotify").onchange = e => a.notifications = e.target.checked;
   $("oAuto").onchange = e => a.autoReview = e.target.checked;
   $("oUpdate").onchange = e => a.autoUpdate = e.target.checked;
@@ -392,13 +429,17 @@ function stepExtras() {
   }
 }
 
+function guardSummary() {
+  const on = answers.repos.filter(guardFor).map(r => r.name);
+  return !on.length ? "guard off" : on.length === answers.repos.length ? "Stale-main guard on" : "Stale-main guard on in " + on.join(", ");
+}
 function stepInstall(job) {
   const a = answers;
   const hookDirs = Object.values(a.hooks).filter(h => h.on && h.dir).map(h => h.dir);
   const summary = `<ul class="summary">
     <li><b>GitHub</b><span>${esc(a.me || "?")} on ${esc(a.host)}</span></li>
     <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : '<span class="err">none chosen (step 2)</span>'}</span></li>
-    <li><b>Options</b><span>${esc([a.guard ? "Stale-main guard on" : "guard off", a.notifications ? "notifications" : "no notifications", a.autoReview ? "automatic review" : "no automatic review", a.autoUpdate ? "auto-update" : "", `every ${a.interval} s`].filter(Boolean).join(" · "))}</span></li>
+    <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? "automatic review" : "no automatic review", a.autoUpdate ? "auto-update" : "", `every ${a.interval} s`].filter(Boolean).join(" · "))}</span></li>
     <li><b>Extras</b><span>${esc([a.jira.site ? "Jira" : "", a.skills ? "skills" : "", hookDirs.length ? `hook in ${hookDirs.length} repo${hookDirs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
   $("step").innerHTML = `<h2>5 · Install</h2><p class="lead">Writes config.json, starts the background watcher, builds the Desktop app, runs a first check.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
     ${summary}<div id="errors"></div><div id="progress"></div>
@@ -408,11 +449,25 @@ function stepInstall(job) {
 async function install() {
   const a = answers;
   if (!a.repos.length) { toast("Choose at least one repo (step 2)", true); return; }
-  installing = true; $("installBtn").disabled = true; $("back").style.visibility = "hidden";
+  installing = true; $("installBtn").disabled = true; $("back").style.visibility = "hidden"; $("errors").innerHTML = "";
   render_progress([["blue", "spinner", "Checking your answers with GitHub…"]]);
   const hookDirs = Object.values(a.hooks).filter(h => h.on && h.dir).map(h => h.dir);
-  const r = await post("/api/setup/install", {config: buildConfig(), skills: a.skills, hooks: hookDirs,
-    jira: a.jira.email && a.jira.token ? {email: a.jira.email, token: a.jira.token} : null});
+  let r, confirmed = null;
+  for (;;) {                                            // the guard lists what it would hold before it holds anything
+    r = await post("/api/setup/install", {config: buildConfig(), skills: a.skills, hooks: hookDirs, guardConfirmed: confirmed,
+      jira: a.jira.email && a.jira.token ? {email: a.jira.email, token: a.jira.token} : null});
+    if (!r.needsGuard) break;
+    const choice = await guardDialog(r.guard);
+    if (choice === "on") { confirmed = r.guard.repos; continue; }
+    if (choice === "off") {                             // install anyway, with the guard off in those repos
+      a.guardOff = a.guardOff.concat(r.guard.repos); stepInstall();
+      $("installBtn").disabled = true; $("back").style.visibility = "hidden";
+      render_progress([["blue", "spinner", "Checking your answers with GitHub…"]]);
+      continue;
+    }
+    installing = false; $("installBtn").disabled = false; $("progress").innerHTML = ""; $("back").style.visibility = "visible";
+    return;
+  }
   if (!r.ok) {
     installing = false; $("installBtn").disabled = false; $("progress").innerHTML = ""; $("back").style.visibility = "visible";
     const errs = r.errors || {};
@@ -425,25 +480,69 @@ async function install() {
   for (;;) {
     await new Promise(res => setTimeout(res, 800));
     const job = await get("/api/setup/progress");
-    render_progress(job.lines.map(l => {
-      const bad = /^✗|FAILED|failed|not installed|refused/.test(l) && !/^first check OK/.test(l);
-      return [bad ? "red" : /first check OK|Done|test notification/.test(l) ? "green" : "", bad ? "cross" : "check", esc(l.replace(/^[•✗]\s*/, ""))];
-    }).concat(job.done ? [] : [["blue", "spinner", "Working…"]]));
+    const rows = shortSteps(job.lines);
+    if (!job.done) rows.push(["blue", "spinner", job.lines.some(l => /waiting for the first check/.test(l)) ? "Waiting for the first check…" : "Working…"]);
+    render_progress(rows, job.lines);
     if (job.done) {
       installing = false;
       S = await get("/api/setup/state");
-      const firstOk = job.lines.some(l => l.startsWith("first check OK"));
-      $("progress").insertAdjacentHTML("beforeend", `<div class="bigdone"><div class="icon ${job.ok ? "green" : "red"}">${job.ok ? ICON.check : ICON.cross}</div>
-        <div class="what">${job.ok ? (firstOk ? "Installed and working" : "Installed") : "Not installed"}</div>
-        ${job.ok ? '<p class="meta">Opening the dashboard…</p><button class="primary" id="openDash">Open the dashboard</button>' : '<p class="meta">Fix the red line above, then press Install again.</p>'}</div>`);
+      const firstOk = job.lines.some(l => bare(l).startsWith("first check OK"));
+      const title = job.ok ? (firstOk ? "Installed and working" : "Installed") : "Not installed";
+      const note = !job.ok ? "Fix the red line above, then press Install again."
+        : firstOk ? "Opening the dashboard…" : rows.some(x => x[0] === "red") ? "The first check found a problem (red line above)."
+        : "The first check did not finish yet. The dashboard shows it.";
+      $("progress").insertAdjacentHTML("beforeend", `<div class="bigdone"><div class="icon ${job.ok ? (firstOk ? "green" : "amber") : "red"}">${job.ok ? ICON.check : ICON.cross}</div>
+        <div class="what">${title}</div><p class="meta">${note}</p>
+        ${job.ok ? '<button class="primary" id="openDash">Open the dashboard</button>' : ""}</div>`);
       $("installBtn").disabled = false; $("back").style.visibility = "visible";
-      if (job.ok) { $("openDash").onclick = () => location.href = "/" + Q; if (!S.dryRun) setTimeout(() => location.href = "/" + Q, 4000); }
+      if (job.ok) { $("openDash").onclick = () => location.href = "/" + Q; if (!S.dryRun && firstOk) setTimeout(() => location.href = "/" + Q, 4000); }
       break;
     }
   }
 }
-function render_progress(rows) {
-  $("progress").innerHTML = `<ul class="steps">${rows.map(([c, i, t]) => `<li><span class="icon ${c}">${ICON[i]}</span><span>${t}</span></li>`).join("")}</ul>`;
+function guardDialog(guard) {                           // "Will block now": what the first check would hold, before it runs
+  const list = guard.holds || [];
+  const body = (list.length
+    ? `<p>Will block now, under your name:</p><ul class="plain">${list.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.why)}</span></li>`).join("")}</ul>`
+    : "<p>No PR needs a hold right now.</p>")
+    + ((guard.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(guard.errors.join("; "))}</div>` : "");
+  return ask({title: `Turn on the Stale-main guard for ${guard.repos.join(", ")}?`, sub: esc(S.guardHint || ""), body,
+    buttons: [{label: "Cancel", value: "cancel"}, {label: "Install, guard off", value: "off"}, {label: "Turn on", value: "on", primary: true}], focus: "cancel"});
+}
+function bare(line) { return line.replace(/^[•✗]\s*/, "").trim(); }
+// install.sh prints every detail (paths, rules); the page shows one short line per step, the rest under "All output"
+const STEP_WORDS = [
+  [/^config: /, () => "Settings saved"],
+  [/^gh (is logged in to|posts as) /, l => "GitHub login OK" + ((l.match(/^gh posts as (\S+)/) || [])[1] ? ` (${l.match(/^gh posts as (\S+)/)[1]})` : "")],
+  [/^every repo is readable/, () => "Repos readable"],
+  [/^LaunchAgent: /, () => "Background watcher started"],
+  [/^watcher paused: not started/, () => "Watcher paused: press Resume on the dashboard", "amber"],
+  [/^Desktop app: /, () => "Desktop app ready"],
+  [/^skill \S+: /, () => "Review skills linked"],
+  [/^hook: (added|already)/, () => "Session hook added"],
+  [/^first check OK/, l => l.replace(/^first check OK/, "First check OK"), "green"],
+  [/^(first check: |no check finished)/, l => l.replace(/^first check: /, "First check: "), "red"],
+  [/^test notification sent/, () => "Test notification sent", "green"],
+  [/^Dry run: nothing was changed/, l => l],
+];
+function shortSteps(lines) {
+  const rows = [], seen = new Set();
+  for (const line of lines) {
+    const text = bare(line), failed = /^✗/.test(line) || /^(hook: failed|NOT readable)/.test(text);
+    let row = null;
+    if (failed) row = ["red", "cross", text];
+    else for (const [re, say, colour] of STEP_WORDS) if (re.test(text)) { row = [colour || "", colour === "red" ? "cross" : "check", say(text)]; break; }
+    if (row && /^GitHub login OK/.test(row[2])) {           // two lines say the same step: keep the one with the login
+      const at = rows.findIndex(x => /^GitHub login OK/.test(x[2]));
+      if (at >= 0) { if (row[2].length > rows[at][2].length) { seen.delete(rows[at][2]); rows[at] = row; seen.add(row[2]); } continue; }
+    }
+    if (row && !seen.has(row[2])) { seen.add(row[2]); rows.push(row); }
+  }
+  return rows.map(([c, i, t]) => [c, i, esc(t)]);
+}
+function render_progress(rows, raw) {
+  $("progress").innerHTML = `<ul class="steps">${rows.map(([c, i, t]) => `<li><span class="icon ${c}">${ICON[i]}</span><span>${t}</span></li>`).join("")}</ul>`
+    + (raw && raw.length ? `<details class="raw"><summary>All output (${raw.length} lines)</summary><pre>${esc(raw.join("\n"))}</pre></details>` : "");
 }
 
 $("back").onclick = () => { if (step > 0) { step--; render(); } };

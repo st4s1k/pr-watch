@@ -71,6 +71,9 @@ PAUSE_FILE = ".pr-watchd.paused"
 HEALTH_FILE = "health.json"
 PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
 REBASE_ASK = ("Checks ran against ", "The branch conflicts with ")   # how the guard's own requests start
+GUARD_ASK = re.compile(r"^(Checks ran against \S+@|The branch conflicts with \S+ )")
+NO_BLOCK_FILE = ".pr-watchd.no-block"
+FIRST_LOOK = "notify only (first look)"                # the first cycle over a repo: nothing is auto-reviewed
 
 
 def now():
@@ -99,6 +102,11 @@ def load(allow_missing=False):
             sys.exit(f"pr-watch: no config at {path}. Run the setup: double-click \"Install PR Watch.command\", "
                      "or ./install.sh in a terminal.")
         raw = {}
+    return expand(raw)
+
+
+def expand(raw):
+    """A raw config (as saved) with the defaults filled in, paths expanded and every repo entry complete."""
     raw = {key: value for key, value in raw.items() if not key.startswith("_")}   # "_help" and friends
     config = dict(DEFAULTS, **raw)
     for key in PATH_KEYS:
@@ -234,12 +242,17 @@ def gh_env(host):
     return env
 
 
+def one_line(text, limit=300):
+    """An error text on one line (gh prints hints on extra lines; a log keeps one line per entry)."""
+    return " ".join(str(text).split())[:limit]
+
+
 def gh(host, *args, payload=None, timeout=120):
     """Runs gh against one GitHub host and returns parsed JSON (or None for an empty answer)."""
     result = subprocess.run(["gh", *args], input=payload, capture_output=True, text=True,
                             env=gh_env(host), timeout=timeout)
     if result.returncode != 0:
-        raise RuntimeError(f"gh {' '.join(args[:2])}: {result.stderr.strip()[:300]}")
+        raise RuntimeError(f"gh {' '.join(args[:2])}: {one_line(result.stderr)}")
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
@@ -247,7 +260,7 @@ def gh_text(host, *args, timeout=30):
     """Runs gh against one host and returns its plain output (for --jq answers that are not JSON)."""
     result = subprocess.run(["gh", *args], capture_output=True, text=True, env=gh_env(host), timeout=timeout)
     if result.returncode != 0:
-        raise RuntimeError(f"gh {' '.join(args[:2])}: {result.stderr.strip()[:300]}")
+        raise RuntimeError(f"gh {' '.join(args[:2])}: {one_line(result.stderr)}")
     return result.stdout.strip()
 
 
@@ -259,9 +272,122 @@ def gh_login(host):
     return login
 
 
+def login_problem(host, me, what="posted"):
+    """None when gh posts as `me` on `host`; otherwise one line saying why nothing may be posted there."""
+    try:
+        login = gh_login(host)
+    except Exception as failure:
+        return f"cannot tell who gh is logged in as on {host}: {one_line(failure, 160)}"
+    if login != me:
+        return f"gh is logged in as {login}, not {me}: nothing {what} on {host}"
+    return None
+
+
 def pr_url(repo, number):
     """A PR's page; `repo` is a repo entry ({"host", "repo"})."""
     return f"https://{repo['host']}/{repo['repo']}/pull/{number}"
+
+
+# ---------- the Stale-main guard: one decision, shared by the watcher and the dashboard's preview ----------
+
+def guard_active(config):
+    """The top switch: off while <state_dir>/.pr-watchd.no-block exists."""
+    return not os.path.exists(os.path.join(config["state_dir"], NO_BLOCK_FILE))
+
+
+def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=None):
+    """What the guard does with one open PR now. The watcher acts on it; the "Will block now" preview lists
+    the PRs whose action is "hold" or "replace", so the preview and the watcher cannot disagree.
+
+    pr: gh pr list fields number, author, isDraft, baseRefName, headRefOid, mergeable. reviews: every review
+    on the PR. runs: its pull_request workflow runs, newest first. Returns {"action", "why", "body", "asks"}:
+      skip     not the guard's business (own PR, draft, other base, unblocked at this head, a live review lock)
+      already  one of our requests already says it and still blocks
+      replace  our request no longer blocks (a later approval or dismissal of ours): dismiss it, post again
+      hold     post a request
+      release  checks ran on the latest branch and it merges clean: dismiss our requests
+      fine     nothing to do"""
+    number, head = pr["number"], pr["headRefOid"]
+    plan = {"action": "skip", "why": None, "body": None, "asks": []}
+    if pr["author"]["login"] == me or pr.get("isDraft") or pr.get("baseRefName") != branch:
+        return dict(plan, why="not watched: own PR, draft, or not into " + branch)
+    if unblocked_head and unblocked_head == head:
+        return dict(plan, why="unblocked from the dashboard at this head")
+    mine = sorted((r for r in reviews if r["user"]["login"] == me), key=lambda r: (r.get("submitted_at") or "", r["id"]))
+    requests = [r for r in mine if r["state"] == "CHANGES_REQUESTED"]
+    # GitHub counts only a reviewer's latest review: an APPROVED or DISMISSED one after a request cancels its
+    # block (a COMMENTED one does not). So "blocked" means our latest such review is a request.
+    decisive = [r for r in mine if r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")]
+    blocked = bool(decisive) and decisive[-1]["state"] == "CHANGES_REQUESTED"
+    if any("reviewing" in (r.get("body") or "")[:80] for r in requests):
+        return dict(plan, why="a review pass holds it (live lock)")
+    asks = [r for r in requests if GUARD_ASK.match(r.get("body") or "")]
+    bases = [run["pull_requests"][0]["base"]["sha"] for run in runs if run.get("pull_requests")]
+    base = bases[0] if bases else None                     # newest run first
+    latest = head_of_branch[:7]
+    if pr.get("mergeable") == "CONFLICTING":
+        body = (f"The branch conflicts with {branch} (now {latest}), so no checks have run on {head[:7]}. "
+                f"Rebase on {branch} and push so they run.")
+        why = "merge conflicts"
+    elif base and base != head_of_branch:
+        body = (f"Checks ran against {branch}@{base[:7]}; {branch} is now {latest}. "
+                f"Rebase on {branch} and push so they run again.")
+        why = f"CI on old {branch}"
+    else:
+        body, why = None, None
+    plan.update(body=body, asks=asks)
+    if body and asks and blocked:
+        return dict(plan, action="already", why=f"already blocked: {asks[-1]['body'][:90]}")
+    if body and asks:
+        return dict(plan, action="replace", why=why)
+    if body:
+        return dict(plan, action="hold", why=why)
+    if asks and base == head_of_branch and pr.get("mergeable") == "MERGEABLE":
+        return dict(plan, action="release", why=f"checks now run on {branch} {latest}")
+    return dict(plan, action="fine", why=f"fine: CI on {branch}@{(base or 'none')[:7]}, latest {latest}, "
+                                         f"{pr.get('mergeable')}")
+
+
+def would_block(plan):
+    """The short reason a plan posts a new hold ("CI on old main", "merge conflicts"), or None."""
+    return plan["why"] if plan["action"] in ("hold", "replace") else None
+
+
+def guard_preview(repos, unblocked=None):
+    """The PRs the guard would hold now in these repos (entries as in load()["repos"]), read with gh, posting
+    nothing. Returns ([{"repo", "number", "title", "url", "why"}], [errors])."""
+    from concurrent.futures import ThreadPoolExecutor
+    unblocked = unblocked or {}
+
+    def one(repo):
+        host = repo["host"]
+        branch = gh(host, "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
+        head_of_branch = gh(host, "api", f"repos/{repo['repo']}/branches/{branch}", "--jq", "{sha: .commit.sha}")["sha"]
+        prs = gh(host, "pr", "list", "-R", repo["repo"], "--state", "open", "--json",
+                 "number,title,url,author,isDraft,baseRefName,headRefOid,mergeable") or []
+        found = []
+        for pr in sorted(prs, key=lambda p: p["number"]):
+            if pr["author"]["login"] == repo["me"] or pr["isDraft"] or pr["baseRefName"] != branch:
+                continue
+            reviews = gh(host, "api", f"repos/{repo['repo']}/pulls/{pr['number']}/reviews?per_page=100") or []
+            runs = (gh(host, "api", f"repos/{repo['repo']}/actions/runs?head_sha={pr['headRefOid']}"
+                                    "&event=pull_request&per_page=20") or {}).get("workflow_runs", [])
+            plan = guard_plan(pr, reviews, runs, branch, head_of_branch, repo["me"],
+                              unblocked.get(f"{repo['name']}#{pr['number']}"))
+            if would_block(plan):
+                found.append({"repo": repo["name"], "number": pr["number"], "title": pr["title"],
+                              "url": pr.get("url") or pr_url(repo, pr["number"]), "why": would_block(plan)})
+        return found
+
+    holds, errors = [], []
+    with ThreadPoolExecutor(max_workers=max(1, min(8, len(repos)))) as pool:
+        futures = [(repo, pool.submit(one, repo)) for repo in repos]
+        for repo, future in futures:
+            try:
+                holds += future.result()
+            except Exception as failure:
+                errors.append(f"{repo['name']}: {one_line(failure, 160)}")
+    return holds, errors
 
 
 # ---------- plain words for log lines ----------
@@ -512,14 +638,24 @@ def read_raw():
         return json.load(source)
 
 
+def gh_path():
+    """The gh the watcher should run, found like install.sh finds it: the caller's PATH first, then Homebrew's
+    usual places (a bare launchd environment lacks them)."""
+    found = shutil.which("gh")
+    if found:
+        return found
+    for candidate in ("/opt/homebrew/bin/gh", "/usr/local/bin/gh"):
+        if os.access(candidate, os.X_OK):
+            return candidate
+    return "/opt/homebrew/bin/gh"
+
+
 def render_plist(config, repo_dir=REPO_DIR):
-    """The LaunchAgent plist for this config (same template install.sh uses)."""
-    gh_path = subprocess.run(["/bin/sh", "-c", "command -v gh"], capture_output=True, text=True,
-                             env=dict(os.environ, PATH="/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", ""))
-                             ).stdout.strip() or "/opt/homebrew/bin/gh"
+    """The LaunchAgent plist for this config (same template install.sh uses; same gh as install.sh)."""
+    gh_found = gh_path()
     values = {
         "__LABEL__": config["label"], "__REPO_DIR__": repo_dir, "__INTERVAL__": str(int(config["check_interval"])),
-        "__PATH__": f"{os.path.dirname(gh_path)}:/usr/bin:/bin:/usr/sbin:/sbin", "__HOME__": os.path.expanduser("~"),
+        "__PATH__": f"{os.path.dirname(gh_found)}:/usr/bin:/bin:/usr/sbin:/sbin", "__HOME__": os.path.expanduser("~"),
         "__USER__": os.environ.get("USER") or os.getlogin(), "__CONFIG__": config_path(),
         "__STATE_DIR__": config["state_dir"],
     }

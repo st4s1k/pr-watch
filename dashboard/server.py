@@ -17,18 +17,22 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
     GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age),
                            timeline (GitHub data cached for 20 s; a repo that fails keeps its last good PRs)
     POST /api/action       {"action": "pause" [, "seconds": 3600] | "resume" | "run" | "blocker-on" |
-                                      "blocker-off" [, "release": true] | notify-on|notify-off|auto-review-on|
+                                      "blocker-off" [, "release": [...]] | notify-on|notify-off|auto-review-on|
                                       auto-review-off|open-events|open-log}, or
                            {"action": "repo-blocker-on|repo-blocker-off|repo-auto-review-on|repo-auto-review-off",
-                            "repo": "<short name>" [, "release": true]}  -> pr-watch-ctl.sh
+                            "repo": "<short name>" [, "release": ["web#80", ...]]}  -> pr-watch-ctl.sh
                            "run" waits for the check to finish and says what it did ("held web #77", "nothing
                            new"); it is refused while paused. "release" also dismisses the Stale-main guard's
-                           holds in the repos switched off.
+                           holds on the PRs listed (the ones the dialog showed), in the repos switched off.
+                           Unblock and release first check that gh posts as "me".
     GET  /api/config       config.json as saved (paths not expanded)
     POST /api/config       {"config": {...}, "check": true|false}: validates every field (each repo readable
                            with gh on its host, and gh logged in as "me" there); check=true stops there.
                            Otherwise the old file goes to config.json.bak, the new one is written atomically,
                            and a changed check_interval or label rewrites the LaunchAgent plist and reloads it.
+                           A save that turns the Stale-main guard on somewhere answers {"needsGuard": true,
+                           "guard": {"repos", "holds", "errors"}} (the PRs it would hold now) and saves nothing
+                           until sent again with "guardConfirmed": [those repos]. Same for rollback and setup/install.
     POST /api/config/rollback   puts config.json.bak back (and reloads the LaunchAgent if needed)
     POST /api/unblock      {"repo": "<short name>", "pr": <number>, "preview": true}: the guard's holds on that
                            PR that Unblock would dismiss (id + first line). {"repo", "pr", "ids": [...]}:
@@ -92,6 +96,8 @@ LOCK_UPDATED = re.compile(r"Updated (\d{1,2}):(\d{2}) UTC")
 LOCK_WAITING = re.compile(r"\*\*Waiting for:\*\*\s*(.+)")
 BAR = re.compile("^[\U0001F7E9\U0001F7E8⬜️\\s]+")
 LOG_PR = re.compile(r"^(\S+) (\S+) PR (\d+)\b")
+LOG_LINE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z ")   # a log entry; older logs may hold the
+                                                                    # extra lines of a multi-line error: skipped
 
 # The caller's PATH first (their gh wins); Homebrew's usual places only as a fallback for a bare launchd env.
 os.environ["PATH"] = os.environ.get("PATH", "/usr/bin:/bin:/usr/sbin:/sbin") + ":/opt/homebrew/bin:/usr/local/bin"
@@ -135,6 +141,7 @@ cache_lock = threading.Lock()
 refreshing = threading.Lock()
 START_HEAD = None                                    # the commit this server's code came from
 LAST_GOOD = {}                                       # repo name -> its last good data (kept when GitHub fails)
+CARDS_FILE = "dashboard-cards.json"                  # LAST_GOOD on disk: a restarted server still has it
 LOCK_SEEN = {}                                       # (repo, pr, review id) -> (body, when the body last changed)
 check_running = threading.Lock()
 
@@ -196,9 +203,18 @@ def watcher(config=None):
             "notify": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-notify"))}
 
 
-def health_of(w, health, now=None):
+def failing_text(names, kinds):
+    """"GitHub down for api, web" or "GitHub error in api, web" (the banner's words)."""
+    if kinds == {"auth"}:
+        return "gh not logged in for " + ", ".join(names)
+    return ("GitHub down for " if kinds == {"down"} else "GitHub error in ") + ", ".join(names)
+
+
+def health_of(w, health, now=None, fetch=None):
     """One chip for the header: {"level": green|amber|red|grey, "kind": ok|down|paused|plain, "text",
-    "since", "detail"}. The page adds the times ("OK · 30 s ago", "GitHub down since 14:02")."""
+    "since", "detail"}. The page adds the times ("OK · 30 s ago", "GitHub down since 14:02").
+    `fetch` is the dashboard's own GitHub error ({"repos", "kind", "detail"}, the banner): the chip is
+    never green while a repo failed, in the watcher's last check or in the dashboard's own read."""
     now = now or datetime.now(timezone.utc)
     if w.get("paused"):
         return {"level": "grey", "kind": "paused", "text": "Paused", "since": w["paused"]["since"],
@@ -226,12 +242,19 @@ def health_of(w, health, now=None):
     if repos and len(failing) == len(repos) and all(e.get("kind") == "down" for e in failing.values()):
         return {"level": "amber", "kind": "down", "text": "GitHub down", "since": health.get("badSince"),
                 "detail": next(iter(failing.values())).get("error")}
-    if failing:
-        name, entry = max(failing.items(), key=lambda item: item[1].get("failures") or 0)
-        if (entry.get("failures") or 0) >= 2:
-            count = entry["failures"]
-            return {"level": "amber", "kind": "plain", "text": f"{name}: {entry.get('step')} failed {count} times",
-                    "detail": entry.get("error")}
+    if failing:                                           # one failed check is enough: never "OK" then
+        names = sorted(failing)
+        if len(names) == 1:
+            entry = failing[names[0]]
+            count = entry.get("failures") or 1
+            text = f"{names[0]}: {entry.get('step') or 'check'} failed" + (f" {count} times" if count >= 2 else "")
+        else:
+            text = failing_text(names, {entry.get("kind") for entry in failing.values()})
+        return {"level": "amber", "kind": "plain", "text": text,
+                "detail": "; ".join(f"{name}: {failing[name].get('error')}" for name in names)[:400]}
+    if fetch and fetch.get("repos"):                      # the watcher was fine, the dashboard's own read failed
+        return {"level": "amber", "kind": "plain", "text": failing_text(fetch["repos"], {fetch.get("kind")}),
+                "detail": fetch.get("detail")}
     if late is not None and late > 120:
         return {"level": "amber", "kind": "plain", "text": "Slow", "detail": f"The last check was {w['secondsAgo']} s ago."}
     return {"level": "green", "kind": "ok", "text": "OK", "since": health.get("lastGoodAt") or w.get("lastCheck"),
@@ -240,9 +263,13 @@ def health_of(w, health, now=None):
 
 # ---------- GitHub data ----------
 
-def ci_of(config, head, main):
-    runs = (gh(config["host"], "api", f"repos/{config['repo']}/actions/runs?head_sha={head}&event=pull_request&per_page=30")
+def runs_of(config, head):
+    """The PR head's pull_request workflow runs, newest first."""
+    return (gh(config["host"], "api", f"repos/{config['repo']}/actions/runs?head_sha={head}&event=pull_request&per_page=30")
             or {}).get("workflow_runs", [])
+
+
+def ci_of(runs, main):
     newest = {}
     for run in runs:                                      # newest first; keep one per workflow
         if any(word in run["name"].lower() for word in NOT_CI):
@@ -319,9 +346,13 @@ def lock_state(age):
     return "stuck" if age >= LOCK_STUCK else "slow" if age >= LOCK_SLOW else "ok"
 
 
-def reviews_of(config, number, url=""):
-    reviews = gh(config["host"], "api", f"repos/{config['repo']}/pulls/{number}/reviews?per_page=100") or []
-    return review_facts(config, number, reviews, url)
+def pr_facts(config, pr, branch, main, held):
+    """Reviews and CI of one PR, and what the Stale-main guard would do with it (prwatch.guard_plan: the very
+    decision the watcher acts on, so "Will block now" lists what the watcher would post)."""
+    reviews = gh(config["host"], "api", f"repos/{config['repo']}/pulls/{pr['number']}/reviews?per_page=100") or []
+    runs = runs_of(config, pr["headRefOid"])
+    plan = prwatch.guard_plan(pr, reviews, runs, branch, main, config["me"], held.get(f"{config['name']}#{pr['number']}"))
+    return review_facts(config, pr["number"], reviews, pr["url"]), ci_of(runs, main), plan
 
 
 def review_facts(config, number, reviews, url=""):
@@ -379,27 +410,54 @@ def repo_data(config, pool):
                 "number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,baseRefName") or []
     others = [pr for pr in sorted(listed, key=lambda p: p["number"]) if pr["author"]["login"] != config["me"]]
     pending = pool.submit(waiting, config["name"])
-    reviews = {pr["number"]: pool.submit(reviews_of, config, pr["number"], pr["url"]) for pr in others}
-    cis = {pr["number"]: pool.submit(ci_of, config, pr["headRefOid"], main) for pr in others}
-    reasons = pending.result()
     held = unblocked()
+    found = {pr["number"]: pool.submit(pr_facts, config, pr, branch, main, held) for pr in others}
+    reasons = pending.result()
     prs = []
     for pr in others:
-        facts = reviews[pr["number"]].result()
+        facts, ci, plan = found[pr["number"]].result()
         prs.append(dict(facts, **{
             "number": pr["number"], "title": pr["title"], "author": pr["author"]["login"], "url": pr["url"],
             "lines": pr["additions"] + pr["deletions"], "head": pr["headRefOid"][:7], "base": pr["baseRefName"],
             "draft": pr["isDraft"], "mergeable": pr["mergeable"], "reviewDecision": pr["reviewDecision"] or None,
             "unblockedByMe": held.get(f"{config['name']}#{pr['number']}") == pr["headRefOid"],
-            "ci": cis[pr["number"]].result(), "waitingForReview": reasons.get(str(pr["number"])),
-            "defaultBranch": branch,
+            "ci": ci, "waitingForReview": reasons.get(str(pr["number"])), "defaultBranch": branch,
+            "guardAction": plan["action"], "wouldHold": prwatch.would_block(plan),
         }))
     return {"name": config["name"], "repo": repo, "host": host, "url": f"https://{host}/{repo}/pulls",
             "branch": branch, "main": main[:7], "prs": prs, "error": None, "stale": False, "fetchedAt": stamp()}
 
 
+def cards_path():
+    return os.path.join(WATCH_DIR, CARDS_FILE)
+
+
+def load_last_good():
+    """The last good cards of each repo, as saved by the previous server (so a restart while GitHub is down
+    still shows them, greyed, "as of 14:01")."""
+    try:
+        with open(cards_path()) as saved:
+            data = json.load(saved)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_last_good(names):
+    old = os.umask(0o077)                                 # PR titles of private repos: this user only
+    try:
+        prwatch.write_json(cards_path(), {name: data for name, data in LAST_GOOD.items() if name in names})
+    except OSError:
+        pass
+    finally:
+        os.umask(old)
+
+
 def github():
     configs = repos_config()
+    if not LAST_GOOD:
+        LAST_GOOD.update(load_last_good())
+    fresh = False
     with ThreadPoolExecutor(max_workers=12) as pool, ThreadPoolExecutor(max_workers=len(configs) or 1) as outer:
         futures = [(config, outer.submit(repo_data, config, pool)) for config in configs]
         repos = []
@@ -407,6 +465,7 @@ def github():
             try:
                 data = future.result()
                 LAST_GOOD[config["name"]] = data
+                fresh = True
                 repos.append(data)
             except Exception as failure:                 # one repo failing must not hide the others
                 text = str(failure)[:200]
@@ -419,6 +478,8 @@ def github():
                                   "branch": None, "main": None, "url": f"https://{config['host']}/{config['repo']}/pulls",
                                   "prs": [], "error": text, "errorKind": prwatch.failure_kind(text), "stale": True,
                                   "asOf": None})
+    if fresh:
+        save_last_good({config["name"] for config in configs})
     return {"repos": repos, "fetchedAt": stamp()}
 
 
@@ -483,19 +544,6 @@ def reason_of(pr, turn):
     return "Draft" if pr.get("draft") else "Approved"
 
 
-def would_hold(pr):
-    """Why the Stale-main guard would hold this PR now if it were on for its repo, or None."""
-    if pr.get("rebaseBlock") or pr.get("draft") or pr.get("liveLock") or pr.get("unblockedByMe"):
-        return None
-    if pr.get("base") and pr.get("defaultBranch") and pr["base"] != pr["defaultBranch"]:
-        return None
-    if pr.get("mergeable") == "CONFLICTING":
-        return "merge conflicts"
-    if (pr.get("ci") or {}).get("onLatestMain") is False:
-        return f"CI on old {pr.get('defaultBranch') or 'main'}"
-    return None
-
-
 def log_times(count=4000):
     """{(repo name, PR number): the time of its latest line in events.log or actions.log}."""
     times = {}
@@ -516,7 +564,7 @@ def log_times(count=4000):
 def tail(name, source, urls, count=80):
     try:
         with open(os.path.join(WATCH_DIR, name)) as log:
-            lines = [line.rstrip("\n") for line in deque(log, maxlen=count) if line.strip()]
+            lines = [line.rstrip("\n") for line in deque(log, maxlen=count) if LOG_LINE.match(line)]
     except OSError:
         return []
     items = []
@@ -570,7 +618,7 @@ def status(fresh=False):
             turn = turn_of(pr)
             prs.append(dict(pr, review=decision(config, entry, pr, done_today), turn=turn,
                             reason=reason_of(pr, turn), since=times.get((repo["name"], pr["number"])),
-                            wouldHold=would_hold(pr), repo=repo["name"]))
+                            repo=repo["name"]))
         repos.append(dict(repo, prs=prs, blocker=bool(entry.get("blocker", False)),
                           autoReview=bool(entry.get("auto_review", True))))
     data["repos"] = repos
@@ -582,14 +630,14 @@ def status(fresh=False):
     timeline.sort(key=lambda item: item["at"], reverse=True)
     w = watcher(config)
     broken = [repo for repo in repos if repo.get("error")]
-    data.update({"title": config["title"], "watcher": w, "health": health_of(w, prwatch.read_health(config)),
+    kinds = {repo.get("errorKind") for repo in broken}
+    fetch = {"repos": [repo["name"] for repo in broken], "kind": kinds.pop() if len(kinds) == 1 else "error",
+             "detail": "; ".join(f"{repo['name']}: {repo['error']}" for repo in broken)[:400]}
+    data.update({"title": config["title"], "watcher": w, "health": health_of(w, prwatch.read_health(config), fetch=fetch),
                  "timeline": timeline[:80], "now": stamp(), "update": new_code_check(update_info()),
                  "configured": config_exists(),
                  "held": sum(1 for repo in repos for pr in repo["prs"] if pr.get("rebaseBlock")),
-                 "github": {"repos": [repo["name"] for repo in broken],
-                            "kind": broken[0].get("errorKind") if broken else None,
-                            "asOf": min((repo.get("asOf") or "" for repo in broken), default=None) or None,
-                            "detail": "; ".join(f"{repo['name']}: {repo['error']}" for repo in broken)[:400]}
+                 "github": dict(fetch, asOf=min((repo.get("asOf") or "" for repo in broken), default=None) or None)
                  if broken else None,
                  "limits": {"stale": STALE_SECONDS, "lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
                  "guardName": prwatch.GUARD, "guardHint": prwatch.GUARD_HINT})
@@ -648,7 +696,7 @@ def dismiss(config, number, holds, message):
 
 def log_action(line):
     with open(os.path.join(WATCH_DIR, "actions.log"), "a") as log:
-        log.write(f"{stamp()} {line}\n")
+        log.write(f"{stamp()} {prwatch.one_line(line, 1000)}\n")
 
 
 def unblock(name, number, ids=None, preview=False):
@@ -657,6 +705,9 @@ def unblock(name, number, ids=None, preview=False):
     config = next((c for c in repos_config() if c["name"] == name), None)
     if config is None or not isinstance(number, int):
         return False, "unknown repo or PR", []
+    problem = prwatch.login_problem(config["host"], config["me"], "dismissed")
+    if problem:                                           # another account would dismiss under its own name
+        return False, f"{name} #{number}: {problem}", []
     holds, locked = holds_on(config, number)
     if locked:
         return False, f"{name} #{number}: a review is running on it; not unblocked", []
@@ -683,19 +734,26 @@ def unblock(name, number, ids=None, preview=False):
     return True, f"{name} #{number} unblocked", listed
 
 
-def release(names):
-    """After the guard was switched off: dismisses its holds in those repos. Returns [short results]."""
+def release(names, only=None):
+    """After the guard was switched off: dismisses its holds in those repos, and of those only the PRs in
+    `only` ({"web#80", ...}: what the dialog listed) when given. Returns [short results]."""
     with cache_lock:
         data = cache["data"] or {"repos": []}
-    done = []
+    done, logins = [], {}
     configs = {c["name"]: c for c in repos_config()}
     for repo in data["repos"]:
         if repo["name"] not in names or repo["name"] not in configs:
             continue
         for pr in repo.get("prs", []):
-            if not pr.get("rebaseBlock"):
+            if not pr.get("rebaseBlock") or (only is not None and f"{repo['name']}#{pr['number']}" not in only):
                 continue
             config = configs[repo["name"]]
+            if config["host"] not in logins:              # another account would dismiss under its own name
+                logins[config["host"]] = prwatch.login_problem(config["host"], config["me"], "dismissed")
+                if logins[config["host"]]:
+                    done.append("not released: " + logins[config["host"]])
+            if logins[config["host"]]:
+                continue
             try:
                 holds, locked = holds_on(config, pr["number"])
                 if locked or not holds:
@@ -731,7 +789,7 @@ def new_lines(sizes):
             with open(os.path.join(WATCH_DIR, name)) as log:
                 log.seek(sizes.get(name, 0))
                 for line in log.read().splitlines():
-                    if line.strip():
+                    if LOG_LINE.match(line):
                         lines.append((line.partition(" ")[2], source))
         except OSError:
             pass
@@ -949,6 +1007,46 @@ def github_checks(clean):
     return errors
 
 
+# ---------- turning the guard on: the "Will block now" list first, whatever the way ----------
+
+def guard_turning_on(clean):
+    """The repos (entries as prwatch.load gives them) where the Stale-main guard starts holding PRs if the
+    config `clean` replaces the saved one: a switch goes on, or a repo is added with it on (top switch on)."""
+    new = prwatch.expand(clean)
+    if not prwatch.guard_active(new):
+        return []
+    before = set()
+    if config_exists():
+        try:
+            old = prwatch.load()
+            if prwatch.guard_active(old):
+                before = {(repo["host"], repo["repo"]) for repo in old["repos"] if repo["blocker"]}
+        except (Exception, SystemExit):                   # an unreadable saved config: everything is new
+            pass
+    return [repo for repo in new["repos"] if repo["blocker"] and (repo["host"], repo["repo"]) not in before]
+
+
+def guard_gate(clean, request):
+    """None when saving `clean` turns the guard on nowhere, or when the request confirms those repos
+    ("guardConfirmed": [names], sent once the page has shown the list). Otherwise the answer that asks first:
+    {"ok": False, "needsGuard": True, "guard": {"repos", "holds": [{repo, number, title, url, why}], "errors"}}.
+    Settings, Undo last save and the setup wizard all save through here, so none of them starts holding PRs
+    before the person saw which ones."""
+    turning = guard_turning_on(clean)
+    names = [repo["name"] for repo in turning]
+    confirmed = request.get("guardConfirmed")
+    if not turning or (isinstance(confirmed, list) and set(names) <= {str(name) for name in confirmed}):
+        return None
+    try:
+        with open(os.path.join(prwatch.expand(clean)["state_dir"], "unblocked.json")) as held:
+            skip = json.load(held)
+    except (OSError, ValueError):
+        skip = {}
+    holds, errors = prwatch.guard_preview(turning, skip)
+    return {"ok": False, "needsGuard": True, "errors": {}, "message": f"Turn on the {prwatch.GUARD}? Confirm first.",
+            "guard": {"repos": names, "holds": holds, "errors": errors}}
+
+
 def reload_agent(old_label, config):
     """Rewrites the plist for `config` and reloads the LaunchAgent. Returns what it did."""
     domain = f"gui/{os.getuid()}"
@@ -975,10 +1073,13 @@ def reload_agent(old_label, config):
     return [f"watcher reloaded ({config['label']}, every {config['check_interval']} s)"]
 
 
-def apply_config(raw, check_only):
+def apply_config(raw, check_only, request=None):
     errors, clean = validate(raw)
     if errors or check_only:
         return {"ok": not errors, "errors": errors, "config": clean}
+    gate = guard_gate(clean, request or {})
+    if gate:
+        return dict(gate, config=clean)
     old = SETTINGS
     if DRY_RUN:
         return {"ok": True, "errors": {}, "config": clean, "applied": ["dry run: nothing written"]}
@@ -995,14 +1096,15 @@ def apply_config(raw, check_only):
     return {"ok": True, "errors": {}, "config": prwatch.read_raw(), "applied": applied}
 
 
-def rollback_config():
+def rollback_config(request=None):
     backup = prwatch.config_path() + ".bak"
     if not os.path.exists(backup):
         return {"ok": False, "message": "no previous version to restore"}
     with open(backup) as source:
         previous = json.load(source)
-    result = apply_config(previous, check_only=False)
-    result["message"] = "previous config restored" if result["ok"] else "the previous config no longer validates"
+    result = apply_config(previous, check_only=False, request=request)
+    if not result.get("needsGuard"):
+        result["message"] = "previous config restored" if result["ok"] else "the previous config no longer validates"
     return result
 
 
@@ -1106,6 +1208,9 @@ def setup_install(request):
     errors, clean = validate(raw)
     if errors:
         return {"ok": False, "errors": errors, "message": "Some answers need a fix."}
+    gate = guard_gate(clean, request)                     # the guard's "Will block now" list before any hold
+    if gate:
+        return gate
     jira = request.get("jira") or {}
     if DRY_RUN:                                           # a dry run installs from a copy, and changes nothing
         target = os.path.join(WATCH_DIR, "config.dry-run.json")
@@ -1215,9 +1320,9 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/api/config", "/api/config/rollback"):
             try:
                 if path == "/api/config":
-                    result = apply_config(request.get("config") or {}, bool(request.get("check")))
+                    result = apply_config(request.get("config") or {}, bool(request.get("check")), request)
                 else:
-                    result = rollback_config()
+                    result = rollback_config(request)
             except Exception as failure:
                 result = {"ok": False, "errors": {"_": str(failure)[:200]}}
             self.send(200 if result.get("ok") else 400, result)
@@ -1279,9 +1384,12 @@ class Handler(BaseHTTPRequestHandler):
         result = subprocess.run(command, capture_output=True, text=True, timeout=60)
         message = (result.stdout.strip() or result.stderr.strip() or action).splitlines()[-1]
         ok = result.returncode == 0
-        if ok and request.get("release") and action in ("blocker-off", "repo-blocker-off"):
-            names = [repo] if action == "repo-blocker-off" else [c["name"] for c in repos_config()]
-            released = release(names)
+        listed = request.get("release")
+        if ok and listed and action in ("blocker-off", "repo-blocker-off"):
+            # the dialog's scope: that repo, or (top switch) the repos whose own switch is on
+            names = [repo] if action == "repo-blocker-off" else [c["name"] for c in repos_config() if c["blocker"]]
+            only = {str(item) for item in listed} if isinstance(listed, list) else None
+            released = release(names, only)
             if released:
                 message += " · " + ", ".join(released[:4]) + (f" +{len(released) - 4} more" if len(released) > 4 else "")
         self.send(200 if ok else 500, {"ok": ok, "message": message, "status": status(fresh=bool(request.get("release")))})

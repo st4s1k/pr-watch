@@ -22,9 +22,9 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
 2. **You & repos** — your GitHub host and login, and a list of your repos to tick.
 3. **Options** — Stale-main guard, notifications, automatic review, how often to check.
 4. **Extras** — Jira token, the review skills and the session hook for a coding agent (optional).
-5. **Install** — one button. It ends with `first check OK: 3 repos, 7 open PRs`, a test notification, and the dashboard.
+5. **Install** — one button. If the Stale-main guard would hold PRs at once, it lists them first: **Turn on**, or install with the guard off. It ends with **Installed and working** (the first check and a test notification), then the dashboard.
 
-In a terminal instead: `./install.sh` (the first run asks three questions: host, login, repos). `./install.sh --check` lists what is missing and the command that fixes it.
+In a terminal instead: `./install.sh` (the first run asks three questions: host, login, repos; a fourth, with the list, only when the guard would hold PRs at once). `./install.sh --check` lists what is missing and the command that fixes it.
 
 > **What macOS will ask**
 > - **Notifications** for *Script Editor* (or *terminal-notifier*): allow them, or you get no pop-ups.
@@ -109,13 +109,13 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | Stop everything for a while | **Pause** → *1 hour* or *until I resume*. It stays paused after a restart. `pr-watch-ctl.sh pause [seconds]` / `resume` |
 | Silence notifications | the **Notifications** switch, or `pr-watch-ctl.sh notify-off` |
 | Stop (or limit) automatic reviews | the **Automatic review** switch, per repo **Auto review**, limits in ⚙ Settings, or `pr-watch-ctl.sh auto-review-off [repo]` — see [Automatic review](#automatic-review-on-off-or-limited) |
-| Turn the Stale-main guard on or off | the switch — for all repos in the top bar, per repo in **Repos**. It shows which PRs it will hold before it starts, and offers to release its holds when you turn it off |
-| Let one held PR go | **Unblock** on its card. It dismisses only the guard's hold (never your review findings), and the PR stays free until the author pushes again |
+| Turn the Stale-main guard on or off | the switch — for all repos in the top bar, per repo in **Repos**. It lists the PRs it will hold before it starts (also when ⚙ Settings, **Undo last save** or the setup turn it on), and offers to release the PRs it lists when you turn it off |
+| Let one held PR go | **Unblock** on its card. It dismisses only the guard's hold (never your review findings), and the PR stays free until the author pushes again. Unblock and release do nothing while `gh` is logged in as someone else than `me` |
 | Read the logs | **Events log** / **Actions log**, or `pr-watch-ctl.sh events` / `log` |
 | Status in a terminal | `bin/pr-watch-ctl.sh status` (also shows the version and any update) |
 | Get the newest version | **Update available · N** in the top bar — see [Updating](#updating) |
 
-The chip next to the title is the watcher's health: green **OK · 30 s ago**, amber **GitHub down since 14:02** or **api: block failed 3 times**, red **Stopped** or **gh not logged in**, grey **Paused since 14:02**. When the page's data is old, the cards turn grey and the chip says **data from 12:04**. A notification link like `#api/209` opens that card on the dashboard.
+The chip next to the title is the watcher's health: green **OK · 30 s ago**, amber **GitHub down since 14:02**, **GitHub error in api, web** or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since 14:02**. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip says **data from 12:04**. A notification link like `#api/209` opens that card on the dashboard.
 
 ![One repo's tab](docs/dashboard-tab.png)
 
@@ -183,7 +183,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 | Auto review up to *N* lines (`auto_review.max_lines`) | Bigger PRs only notify you |
 | Auto reviews per day (`auto_review.max_per_day`) | After *N* in a day, events only notify you until tomorrow. The top bar shows "3 / 5 today" |
 
-Every event says what happens next — in the log, the notification and the PR card: **review: auto**, or **notify only** with the reason (off · repo off · over 400 lines · daily limit 5 reached). A session starts a review only for `review: auto`. When automatic review is off, the session hook tells it not to follow events at all.
+Every event says what happens next — in the log, the notification and the PR card: **review: auto**, or **notify only** with the reason (off · repo off · over 400 lines · daily limit 5 reached). A session starts a review only for `review: auto`. When automatic review is off, the session hook tells it not to follow events at all. The first check of a repo lists its open PRs as **notify only (first look)**: none is reviewed by itself, and none counts toward the daily limit.
 
 **Permission rules.** If you do want a session to run the installer, add the rules `./install.sh --rules` prints to `permissions.allow` in `~/.claude/settings.json`: `launchctl`, `plutil`, this install's plist, `install.sh`, `pr-watch-ctl.sh`, and each hooked repo's `.claude/settings.local.json`.
 

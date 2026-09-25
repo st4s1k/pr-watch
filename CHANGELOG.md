@@ -4,6 +4,12 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-25 · The guard asks first, an honest health chip
+- **Fixed** The Stale-main guard lists the PRs it would hold before it holds any, however it is turned on: the switch, ⚙ Settings, Undo last save, the setup page, the first run in a terminal. Release dismisses only the PRs its dialog listed. Unblock and release refuse under another `gh` login.
+- **Fixed** The first check after install reviews nothing by itself and uses up none of the daily limit ("notify only (first look)"). The setup page says **Installed and working** in a few short lines; the full output stays under "All output".
+- **Fixed** The chip turns amber from the first failed check and never says OK while the banner shows an error. The last good cards survive a dashboard restart. Recent shows no raw `gh` text.
+- **Fixed** Settings and dialogs keep the keyboard focus inside and give it back when they close. A refused automatic update is tried and notified once, not after every check. `pr-watch-ctl.sh` help names the Stale-main guard.
+
 ## 2026-09-25 · Setup page and automatic updates
 - **Added** Double-click `Install PR Watch.command`: a setup page checks your Mac (with a Fix button), lists your repos to tick, sets the options, Jira and the coding-agent extras, installs, and ends with the first check and a test notification. In a terminal, `./install.sh` asks three questions on its first run.
 - **Added** Install updates automatically (Settings, off by default): only when it is safe, once per new version, with one notification of what changed.

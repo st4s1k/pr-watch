@@ -104,5 +104,12 @@ case "$1" in
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
   events)      open_log events.log ;;
   log)         open_log actions.log ;;
-  *)           echo "usage: $0 status|pause [seconds]|resume|run|blocker-on [repo]|blocker-off [repo]|notify-on|notify-off|notify-test|auto-review-on [repo]|auto-review-off [repo]|events|log"; exit 2 ;;
+  *)           me=$(basename "$0")
+               echo "usage: $me status | run | events | log | notify-test"
+               echo "       $me pause [seconds] | resume"
+               echo "       $me blocker-on [repo] | blocker-off [repo]    Stale-main guard: holds a PR until its checks"
+               echo "                                                     have run on the latest main (no repo: top switch)"
+               echo "       $me notify-on | notify-off"
+               echo "       $me auto-review-on [repo] | auto-review-off [repo]"
+               exit 2 ;;
 esac

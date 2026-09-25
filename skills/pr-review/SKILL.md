@@ -271,6 +271,7 @@ per comment, under ~100 words, this shape:
 2. Why, only if it is not obvious.
 3. `Expected:` one line.
 4. A **small snippet** with the fix — the few lines that change, never a whole method.
+5. **`Refs:`** one line of links that back the claim — never prose.
 
 > The order is read **before** `converge`. If this read fails, `converge` never runs and the order
 > stays PENDING.
@@ -281,6 +282,27 @@ per comment, under ~100 words, this shape:
 > Optional<ConvergedOrder> converged = orderConvergencePort.converge(transactionRef, outcome, failureReason);
 > converged.ifPresent(order -> ordersMetricsPort.recordcleanupsweepConverged(ageMs, outcome.getValue()));
 > ```
+>
+> Refs: [cleanupsweepService.java L88-L94](https://<host>/<org>/<repo>/blob/<head-sha>/src/…/cleanupsweepService.java#L88-L94) · [story AC 3](https://<jira>/browse/ABC-123)
+
+**Back every claim with a reference the author can open.** Why: a claim without its source makes the
+author either trust the reviewer or redo the search; one link lets them check it in seconds, and a
+wrong claim gets caught before it costs a round trip. The comment stays short — the mechanism still
+goes in `WORK.md` — but every fact the comment states gets a link in its `Refs:` line:
+
+| The claim rests on | Link to |
+|---|---|
+| code in this repo | a permalink at the reviewed head sha: `https://<host>/<org>/<repo>/blob/<sha>/<path>#L<a>-L<b>` (never a branch name — it moves) |
+| code in another repo (platform library, sibling service) | a permalink at that repo's commit you read |
+| the ticket or story | the Jira issue URL, naming the AC ("AC 4") |
+| an architecture decision or doc | the ADR / doc file permalink in the architecture repo, with the line |
+| a CI failure or log | the job run URL (and the step) |
+| an earlier decision or review thread | the PR comment URL (`#discussion_r<id>` / `#issuecomment-<id>`) |
+| something you ran (test, mutation, promtool, SQL) | the exact command and its result line, in one code span, and the tool version |
+| a fact you could not verify | say so in the comment ("not verified: …") and ask the author to confirm — never present it as fact |
+
+The triage note and the approval body follow the same rule: each item links its source. Refs that
+point at a moving target (branch, `main`, "latest") are wrong refs — pin them to a sha.
 
 Use a ` ```suggestion ` block only when the fix replaces exactly the commented lines; an empty one
 deletes them. The review body carries only what cannot be anchored to a changed line, or is empty.
@@ -709,6 +731,7 @@ zero and does not re-chase a ghost.
 - [ ] Findings posted as they are found, not held for verification; no Workflow
 - [ ] Every finding survived a disprove pass and a prior-decision search
 - [ ] One problem per comment, under ~100 words, plain factual words with no rhetorical framing, a fix snippet, an anchor inside the diff
+- [ ] Every claim has a `Refs:` link pinned to a sha (code, ticket AC, ADR, CI run, earlier thread, command + result); unverified facts are labelled and asked, not asserted
 - [ ] Blunt: the first sentence of every comment is the conclusion as a flat fact; the mechanism that
       proved it is in `WORK.md`, not on the PR
 - [ ] Every comment asks for a change; nothing repeats another reviewer or something already fixed

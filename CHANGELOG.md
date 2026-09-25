@@ -4,12 +4,12 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
-## 2026-09-25 · Automatic review on, off, or limited
+## 2026-09-25 · eba7107 · Automatic review on, off, or limited
 - **Added** An "Automatic review" switch in the dashboard, and one per repo. Off: new events only notify you, and a coding-agent session is never woken.
 - **Added** Limits in Settings: review automatically only PRs up to a size, and only so many a day ("3 / 5 today" in the top bar).
 - **Changed** Every event, notification and PR card says what happens next: "review: auto" or "notify only" with the reason.
 
-## 2026-09-25 · Update from the dashboard
+## 2026-09-25 · eba7107 · Update from the dashboard
 - **Added** The watcher looks for a new version every 30 minutes (`update_check_interval`, 0 turns it off) and notifies you once per new version.
 - **Added** "Update available" in the dashboard: read what changed, then update in one click. Only a fast-forward is done; local changes or diverged commits are refused, with the reason.
 - **Added** After an update the Desktop app, the watcher and the skill links are refreshed where needed, and the dashboard restarts on its own.

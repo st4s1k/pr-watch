@@ -944,16 +944,21 @@ def gh_path():
 
 
 def render_plist(config, repo_dir=REPO_DIR):
-    """The LaunchAgent plist for this config (same template install.sh uses; same gh as install.sh)."""
+    """The LaunchAgent plist for this config (same template install.sh uses; same gh as install.sh). Manual
+    (check_interval 0): no StartInterval line and no check at load, so only Check now starts one."""
     gh_found = gh_path()
+    every = int(config["check_interval"])
     values = {
-        "__LABEL__": config["label"], "__REPO_DIR__": repo_dir, "__INTERVAL__": str(int(config["check_interval"])),
+        "__LABEL__": config["label"], "__REPO_DIR__": repo_dir, "__INTERVAL__": str(every),
+        "__RUN_AT_LOAD__": "true" if every else "false",
         "__PATH__": f"{os.path.dirname(gh_found)}:/usr/bin:/bin:/usr/sbin:/sbin", "__HOME__": os.path.expanduser("~"),
         "__USER__": os.environ.get("USER") or os.getlogin(), "__CONFIG__": config_path(),
         "__STATE_DIR__": config["state_dir"],
     }
     with open(os.path.join(repo_dir, "launchd", "pr-watch.plist.template")) as template:
         text = template.read()
+    if not every:
+        text = "".join(line for line in text.splitlines(True) if "__INTERVAL__" not in line)
     for key, value in values.items():
         text = text.replace(key, value)
     return text

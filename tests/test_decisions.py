@@ -432,6 +432,12 @@ class Health(unittest.TestCase):
         late = server.health_of(dict(self.W, secondsAgo=900), {})
         self.assertEqual((late["level"], late["text"]), ("red", "Stopped"))
 
+    def test_manual_is_never_late(self):
+        """Manual (interval 0): only Check now checks, so the last check may be hours old and still be fine."""
+        for ago in (200, 900, 86400):
+            chip = server.health_of(dict(self.W, interval=0, secondsAgo=ago), {"repos": {"api": {"ok": True}}})
+            self.assertEqual((chip["level"], chip["kind"]), ("green", "ok"), ago)
+
     def test_github_down_and_repeated_failures(self):
         down = {"badSince": stamp(10), "repos": {"api": {"ok": False, "kind": "down", "error": "error connecting"},
                                                   "web": {"ok": False, "kind": "down", "error": "error connecting"}}}
@@ -691,7 +697,8 @@ class Support(unittest.TestCase):
 
 class IntervalWords(unittest.TestCase):
     def test_presets_in_words(self):
-        self.assertEqual([server.every_text(s) for s in server.INTERVAL_PRESETS], ["1 min", "5 min", "15 min", "30 min", "1 h"])
+        self.assertEqual([server.every_text(s) for s in server.INTERVAL_PRESETS],
+                         ["manual", "1 min", "5 min", "15 min", "30 min", "1 h"])
         self.assertEqual(server.every_text(90), "90 s")
 
 

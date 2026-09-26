@@ -244,8 +244,8 @@ class Pages(unittest.TestCase):
 
     def test_check_presets_light_the_interval_and_reload_the_watcher(self):
         page = self.page()
-        pressed = page.js("[...document.querySelectorAll('#presets [data-interval]')].map(b => b.textContent + '=' + b.getAttribute('aria-pressed'))")
-        self.assertEqual(pressed, ["1m=true", "5m=false", "15m=false", "30m=false", "1h=false"])
+        pressed = "[...document.querySelectorAll('#presets [data-interval]')].map(b => (b.getAttribute('aria-label') || b.textContent) + '=' + b.getAttribute('aria-pressed'))"
+        self.assertEqual(page.js(pressed), ["Manual=false", "1m=true", "5m=false", "15m=false", "30m=false", "1h=false"])
         before = len(self.box.launchctl())
         page.click('#presets [data-interval="900"]')
         self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
@@ -259,6 +259,89 @@ class Pages(unittest.TestCase):
         with open(self.box.config) as saved:
             self.assertEqual(json.load(saved)["check_interval"], 900)
         self.assertEqual(page.errors(), [])
+
+    def test_manual_is_a_hand_in_the_presets_and_in_the_chip(self):
+        """Manual: the first button of the presets, a hand as tall as the others, lit when on. Where the guard holds
+        PRs it asks first: they stay blocked until Check now (a Settings save to 0 and the setup page say so too).
+        The watcher gets no schedule; the chip shows a still hand and the age of the last check, no countdown; Pause
+        says Check now stays off; the guard's list says it blocks at the next Check now. The setup page opened in
+        Manual keeps it, and ends its install without waiting for a first check. 1m brings the schedule back."""
+        page = self.page()
+        hand = '#presets [data-interval="0"]'
+        self.assertEqual(page.js(f"(b => [b.title, b.parentElement.firstElementChild === b, !!b.querySelector('svg')])"
+                                 f"(document.querySelector('{hand}'))"),
+                         ["Manual: checks only when you press Check now", True, True])
+        sizes = page.js("[...document.querySelectorAll('#presets button')].map(b => b.getBoundingClientRect().height)")
+        self.assertEqual(len(set(sizes)), 1, f"as tall as the others: {sizes}")
+        every = self.plist()["StartInterval"]
+        stays = "2 PRs stay blocked by you until you press Check now."
+        page.click("#gearBtn")                            # Settings: a save to 0 says the same before it reloads
+        field = "document.querySelector('#cfgForm [data-key=\"check_interval\"]')"
+        page.wait(f"!!cfgLoaded && !!{field}")
+        page.js(f"state.held = 2; {field}.value = '0'")
+        page.click("#cfgSave")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(page.js("[$('dlgTitle').textContent, document.querySelector('#dlgBody .warnbox').textContent]"),
+                         ["Reload the watcher?", stays])
+        page.click("#dlgB0")
+        page.js("closeSettings()")
+        self.assertEqual(self.plist()["StartInterval"], every, "Cancel: nothing saved")
+        for answer in ("Escape", "Manual"):              # two PRs held: it asks first; Cancel changes nothing
+            page.js("state.held = 2")
+            page.click(hand)
+            page.wait("document.getElementById('dialog').classList.contains('open')")
+            self.assertEqual(page.js("document.querySelector('#dlgBody .warnbox').textContent"), stays)
+            if answer == "Escape":
+                page.key("Escape", 27)
+                page.wait("!document.getElementById('dialog').classList.contains('open')")
+                self.assertEqual(self.plist()["StartInterval"], every)
+            else:
+                page.click("#dlgB1")
+        self.assertEqual(page.wait("document.getElementById('toastText').textContent === 'manual checking'"
+                                   " && document.getElementById('toastText').textContent"), "manual checking")
+        page.wait(f"document.querySelector('{hand}').getAttribute('aria-pressed') === 'true'")
+        self.assertEqual(page.js("document.querySelectorAll('#presets .on').length"), 1)
+        self.assertNotIn("StartInterval", self.plist())
+        self.assertFalse(self.plist()["RunAtLoad"])
+        chip = page.js("[$('chip').classList.contains('manual'), getComputedStyle(document.querySelector('#chip .hand')).display,"
+                       " getComputedStyle($('ring')).display, $('chipText').textContent, $('chipNext').textContent,"
+                       " (s => s ? s.getBoundingClientRect().width : 0)(document.querySelector('#chip .hand svg'))]")
+        self.assertEqual(chip[:3], [True, "flex", "none"], "a still hand instead of the ring")
+        self.assertGreater(chip[5], 0, "the hand is drawn")
+        self.assertRegex(chip[3], r"^manual · (no check yet|last check .+)$")
+        self.assertEqual(chip[4], "", "no countdown")
+        page.click("#pauseBtn")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        self.assertIn("Check now stays off while paused", page.js("document.getElementById('dlgSub').textContent"))
+        page.key("Escape", 27)
+        self.assertIn("Will block at your next Check now", page.js("holdsHtml([{repo: 'web', number: 77, why: 'x'}])"))
+        setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        said = setup.js("step = 2; render(); [document.getElementById('interval').value, buildConfig().check_interval]")
+        self.assertEqual(said, ["0", 0], "opened in Manual: Save and reinstall keeps it")
+        said = setup.js("step = 4; render(); document.getElementById('step').textContent")
+        self.assertIn("manual checks", said)
+        self.assertIn("(manual: no first check)", said)
+        warned = "S.config.check_interval = 60; S.held = 2; step = 4; render(); document.querySelector('#step .warnbox').textContent"
+        self.assertEqual(setup.js(warned), stays, "going Manual on Save and reinstall")
+        setup.js("S.config.check_interval = 0; render()")
+        setup.js("guardDialog({repos: ['web'], holds: [{repo: 'web', number: 77, why: 'checks ran on an old main'}]}); 0")
+        self.assertIn("Will block at your first Check now", setup.wait("document.getElementById('dlgBody').textContent"))
+        setup.key("Escape", 27)
+        done = setup.js("post = async () => ({ok: true}); get = async path => path === '/api/setup/progress'"
+                        " ? {done: true, ok: true, lines: ['LaunchAgent: test.pr-watch', 'manual checking: no check until you"
+                        " press Check now on the dashboard', 'test notification sent (terminal-notifier)']}"
+                        " : Object.assign({}, S, {dryRun: true}); install().then(() =>"
+                        " [document.querySelector('.bigdone .icon').className, document.querySelector('.bigdone .what').textContent,"
+                        " document.querySelector('.bigdone .meta').textContent, document.querySelector('#progress .steps').textContent])")
+        self.assertEqual(done[:3], ["icon green", "Installed", "Opening the dashboard…"], "no first check to wait for")
+        self.assertIn("Manual checking: press Check now on the dashboard", done[3])
+        self.assertIn("Test notification sent", done[3])
+        self.assertEqual(setup.js("answers.interval = ''; buildConfig().check_interval"), 60, "empty: the default")
+        page.click('#presets [data-interval="60"]')      # a preset brings the schedule back
+        page.wait("document.getElementById('toastText').textContent === 'checking every 1 min'")
+        self.assertEqual((self.plist()["StartInterval"], self.plist()["RunAtLoad"]), (60, True))
+        page.wait("!document.getElementById('chip').classList.contains('manual')")
+        self.assertEqual(page.errors() + setup.errors(), [])
 
     def test_the_chip_says_checking_now_alone_while_a_check_runs(self):
         page = self.page()
@@ -283,6 +366,13 @@ class Pages(unittest.TestCase):
         stopped = "{level: 'red', kind: 'plain', text: 'Stopped'}"
         self.assertEqual(chip(stopped, "{checking: false, lastCheck: at(420), lastFinished: at(415)}"),
                          ["Stopped", "", "ring"], "no check for 7 min and none running: not \"checking now\"")
+        manual = "$('chip').classList.contains('manual')"
+        self.assertEqual(chip(ok, "{interval: 0, checking: false, lastCheck: at(720), lastFinished: at(715)}") + [page.js(manual)],
+                         ["manual · last check 12 min ago", "", "ring", True], "Manual: the age, a still hand, no countdown")
+        self.assertEqual(chip(ok, "{interval: 0, checking: false, lastCheck: null, lastFinished: null}") + [page.js(manual)],
+                         ["manual · no check yet", "", "ring", True], "never due: nothing starts by itself")
+        self.assertEqual(chip(ok, "{interval: 0, checking: true, lastCheck: at(3), lastFinished: at(715)}") + [page.js(manual)],
+                         ["checking now", "", "ring checking", False], "Check now runs")
 
         def due(watcher):                                 # does the page refresh in 5 s, not 10?
             return page.js("(at => refreshDue(Object.assign({running: true, interval: 60}, " + watcher + ")))"
@@ -291,6 +381,8 @@ class Pages(unittest.TestCase):
         self.assertFalse(due("{checking: false, lastCheck: at(5)}"), "a check just finished")
         self.assertTrue(due("{checking: false, lastCheck: at(64)}"), "the next one is due: it lands any moment")
         self.assertFalse(due("{running: false, checking: true, lastCheck: at(5)}"), "the watcher is not loaded")
+        self.assertFalse(due("{interval: 0, checking: false, lastCheck: at(3600)}"), "Manual: nothing lands by itself")
+        self.assertTrue(due("{interval: 0, checking: true, lastCheck: at(5)}"), "Check now runs")
         self.assertEqual(page.errors(), [])
 
     def test_the_header_names_the_watch_owner_only_while_its_heartbeat_is_fresh(self):
@@ -804,9 +896,9 @@ class Pages(unittest.TestCase):
     RIGHT = ["updBtn", "versionBtn", "coffeeBtn", "themepick", "gearBtn"]
 
     def two_rows(self, page):
-        """At 1000 px with the Update button shown the header is two rows: the title box, the chip and the presets,
+        """At 960 px with the Update button shown the header is two rows: the title box, the chip and the presets,
         then the right-hand group alone, full width, its buttons to the right and evenly spaced. Returns the rows."""
-        height, rows = self.header_at(page, 1000)
+        height, rows = self.header_at(page, 960)
         self.assertEqual([list(row) for row in rows], [["titlebox", "chip", "presets"], ["hright"] + self.RIGHT])
         header = page.js("(b => [b.left, b.width].map(Math.round))(document.querySelector('header').getBoundingClientRect())")
         self.assertEqual(rows[1]["hright"][0::2], header, "the second row is the group's, full width")
@@ -832,7 +924,7 @@ class Pages(unittest.TestCase):
             watched(owner)
             show_update(0)
             before = {}
-            for width in (1000, 1100, 1239, 1240, 1440):
+            for width in (960, 1100, 1239, 1240, 1440):
                 before[width] = self.header_at(page, width)
                 with self.subTest(owner=owner, width=width):
                     self.assertEqual(len(before[width][1]), 1, "no update: one line")
@@ -846,13 +938,15 @@ class Pages(unittest.TestCase):
                                      "one line")
                     self.assertEqual(height, before[width][0], "as tall as without the Update button")
                     self.assertFalse(page.js(label), "the cup alone while the Update button shows")
-            with self.subTest(owner=owner, width=1000):  # too narrow for one line
+            with self.subTest(owner=owner, width=960):  # too narrow for one line
                 rows = self.two_rows(page)
-                self.assertEqual(rows[0], {name: before[1000][1][0][name] for name in rows[0]}, "the first row as it was")
+                self.assertEqual(rows[0], {name: before[960][1][0][name] for name in rows[0]}, "the first row as it was")
         theme, gear = page.js("['themeBtn', 'gearBtn'].map(id => (b => [b.width, b.height])(document.getElementById(id)"
                               ".getBoundingClientRect()))")
         self.assertLessEqual(abs(theme[0] - theme[1]), 0.5, f"the theme button is round: {theme}")
         self.assertLessEqual(abs(theme[1] - gear[1]), 1, f"as tall as Settings: {theme}, {gear}")
+        self.assertLessEqual(abs(gear[0] - gear[1]), 0.5, f"the gear alone is round: {gear}")
+        self.assertEqual(self.accessible(page, "#gearBtn"), ("Settings", "Settings: everything in config.json"))
         # short on screen, the whole sentence in the tooltip: a screen reader says the text, then the tooltip, once
         self.assertEqual(page.js("document.getElementById('updBtn').title"), "A new version is available: 7 changes")
         self.assertEqual(self.accessible(page, "#updBtn"), ("Update · 7", "A new version is available: 7 changes"))
@@ -868,8 +962,27 @@ class Pages(unittest.TestCase):
         self.assertNotIn("auto-update", page.js("document.getElementById('versionBtn').title"))
         self.assertEqual(page.errors(), [])
 
+    # the chip's longest everyday texts: 30m and 1h count down in minutes; Manual has its hand and the age alone
+    LONG_CHIPS = {"30m": ("OK · 12 min ago", "next in 18 min", ""),
+                  "manual": ("manual · last check 12 min ago", "", " manual")}
+
+    def test_the_header_keeps_to_one_line_with_the_longest_chips(self):
+        """Next to the widest owner line, with and without an update waiting: one line from 1100 px up."""
+        page, show_update, watched = self.header_page()
+        page.js("applyTheme('cosmic')")
+        watched("watched")
+        for chip, (text, left, manual) in self.LONG_CHIPS.items():
+            page.js(f"$('chipText').textContent = '{text}'; $('chipNext').textContent = '{left}';"
+                    f" $('chip').className = 'chip green{manual}'")
+            for behind in (0, 7):
+                show_update(behind)
+                for width in (1100, 1240, 1440):
+                    with self.subTest(chip=chip, update=behind, width=width):
+                        self.assertEqual(len(self.header_at(page, width)[1]), 1, "one line")
+        self.assertEqual(page.errors(), [])
+
     def test_the_wrapped_header_works_in_every_theme(self):
-        """At 1000 px with an update waiting, in each theme and with each owner line: the same two rows (two_rows);
+        """At 960 px with an update waiting, in each theme and with each owner line: the same two rows (two_rows);
         Ocean Breeze's band grows under the second row, the title and the owner line white on it; Steampunk's trim
         stays on the header's bottom edge."""
         page, show_update, watched = self.header_page()

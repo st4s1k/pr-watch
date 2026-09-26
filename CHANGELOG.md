@@ -4,6 +4,12 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · Manual checking
+- **Added** **Manual** in the header: a small hand, the first button before 1m 5m 15m 30m 1h, lit when on. The watcher then never checks by itself, not at login, at install or on Resume: only **Check now** starts a check, and the Stale-main guard and the update check run in it. The chip shows a still hand and "manual · last check 12 min ago" instead of the countdown. 1m to 1h bring the schedule back. ⚙ Settings and the setup page take `0` in "Check every (s)" for the same.
+- **Changed** Where the Stale-main guard holds PRs, going Manual says so first (the hand, a ⚙ Settings save to `0`, the setup page): "2 PRs stay blocked by you until you press Check now". Its lists of what it will block say "at your next Check now" (on the setup page, "at your first Check now"). An install in Manual ends with **Installed** and a test notification, with no first check to wait for.
+- **Changed** Pause in Manual says that Check now stays off while paused, and `pr-watch-ctl.sh status` says "on, manual".
+- **Changed** ⚙ Settings shows only its gear (the name is in its tooltip), so the header keeps to one line with the new button, also on a wide window with the longest chip and a session watching.
+
 ## 2026-09-26 · Reference repos at their latest main
 - **Fixed** A review no longer reads the reference repos (an architecture repo, a shared library) from whatever the local folder holds: one was 3 days behind GitHub. At the start of a pass it fetches each one, then reads only its `origin/<default branch>` at the commit fetched, through the new `bin/refs.py` (`sync`, `status`, `ls`, `show`, `grep`, `permalink`). Links in comments point at that commit.
 - **Changed** Your own work in those folders is never touched: no pull, checkout or reset, and a fetch moves only origin's default branch (`origin/main`), never your branches, other branches, tags or `FETCH_HEAD`. Each fetch also asks origin for its default branch, so a repo that moved from `master` to `main` is read at `main`. When a fetch fails, the review record says so, and every finding that rests on that repo says "as of" its last good fetch.

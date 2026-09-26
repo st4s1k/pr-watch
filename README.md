@@ -124,7 +124,7 @@ The chip next to the title is the watcher's health: green **OK · 30 s ago**, am
 
 ![One repo's tab](docs/dashboard-tab.png)
 
-**What the Stale-main guard does.** It holds a PR until its checks have run on the latest main. When a PR's latest checks ran against an older commit of the default branch (or it conflicts with it), the watcher posts one change request: *"Checks ran against main@abc1234; main is now def5678. Rebase on main and push so they run again."* When CI runs on the latest commit, it dismisses that request by itself. It never touches your own PRs, drafts, a PR you are in the middle of reviewing, or a PR your own change request already blocks (no hold on top of your finding, and none released from under it), and it posts nothing when `gh` is logged in as someone else than `me`. A card always shows your open change request, also under a hold.
+**What the Stale-main guard does.** It holds a PR until its checks have run on the latest main. When a PR's latest checks ran against an older commit of the default branch (or it conflicts with it), the watcher posts one change request: *"Checks ran against main@abc1234; main is now def5678. Rebase on main and push so they run again."* When CI runs on the latest commit, it dismisses that request by itself. It never touches your own PRs, drafts or a PR you are in the middle of reviewing. On a PR your own change request already blocks it posts no hold on top of your finding and releases none from under it: it leaves one plain comment with the same words instead, once per push. It posts nothing when `gh` is logged in as someone else than `me`. A card always shows your open change request, also under a hold.
 
 ## Updating
 

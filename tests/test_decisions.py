@@ -185,11 +185,11 @@ MAIN, OLD = "b" * 40, "c" * 40
 class GuardPlan(unittest.TestCase):
     """prwatch.guard_plan: the one decision the watcher acts on and the "Will block now" preview lists."""
 
-    def plan(self, reviews=(), base=OLD, unblocked=None, **pr):
+    def plan(self, reviews=(), base=OLD, unblocked=None, comments=None, main=MAIN, **pr):
         fields = dict({"number": 77, "author": {"login": "lena"}, "isDraft": False, "baseRefName": "main",
                        "headRefOid": "7" * 40, "mergeable": "MERGEABLE"}, **pr)
         runs = [{"name": "test", "pull_requests": [{"base": {"sha": base}}]}] if base else []
-        return prwatch.guard_plan(fields, list(reviews), runs, "main", MAIN, "octo", unblocked)
+        return prwatch.guard_plan(fields, list(reviews), runs, "main", main, "octo", unblocked, comments)
 
     def test_what_would_block(self):
         self.assertEqual(prwatch.would_block(self.plan()), "CI on old main")
@@ -204,14 +204,15 @@ class GuardPlan(unittest.TestCase):
         self.assertEqual(self.plan(author={"login": "octo"})["action"], "skip")
         self.assertEqual(self.plan(unblocked="7" * 40)["action"], "skip")
         self.assertEqual(self.plan(unblocked="8" * 40)["action"], "hold", "a new push ends the unblock")
-        lock = review(5, "CHANGES_REQUESTED", "### reviewing: step 2 of 6, Ticket")
+        lock = review(5, "CHANGES_REQUESTED", "### \U0001F7E1 reviewing: step 2 of 6, Ticket")   # the lock's real format
         self.assertEqual(self.plan([lock])["action"], "skip")
+        self.assertIn("live lock", self.plan([lock])["why"])
 
     def test_a_standing_hold_is_not_listed_again(self):
         self.assertEqual(self.plan([review(1, "CHANGES_REQUESTED", HOLD)])["action"], "already")
-        # the guard's hold, then a real change request of mine: my finding blocks it, the guard does nothing
+        # the guard's hold, then a real change request of mine: my finding blocks it, the guard only comments
         later = [review(1, "CHANGES_REQUESTED", HOLD, minutes_ago=60), review(2, "CHANGES_REQUESTED", "Add a test.")]
-        self.assertEqual(self.plan(later)["action"], "skip")
+        self.assertEqual(self.plan(later)["action"], "note")
         self.assertIsNone(prwatch.would_block(self.plan(later)))
 
     def test_an_approval_after_the_hold_means_a_new_hold(self):
@@ -227,7 +228,7 @@ class GuardPlan(unittest.TestCase):
             self.assertEqual(self.plan([review(1, "CHANGES_REQUESTED", body)], **fields)["action"], "already")
         # a finding of mine that starts like a hold is not one: it is my own finding, which already blocks
         plan = self.plan([review(1, "CHANGES_REQUESTED", LOOKALIKE)])
-        self.assertEqual((plan["action"], plan["asks"]), ("skip", []))
+        self.assertEqual((plan["action"], plan["asks"]), ("note", []))
         self.assertIn("your own change request 1", plan["why"])
         self.assertIsNone(prwatch.standing_hold([review(1, "CHANGES_REQUESTED", LOOKALIKE)], "octo"))
 
@@ -235,17 +236,56 @@ class GuardPlan(unittest.TestCase):
         """Item: the guard posted a hold on top of my own finding; dismissing that hold would lift the finding."""
         finding = review(1, "CHANGES_REQUESTED", "Please add a test.", minutes_ago=300)
         hold = review(2, "CHANGES_REQUESTED", HOLD, minutes_ago=60)
-        for reviews, base in (([finding], OLD), ([finding, hold], OLD), ([finding, hold], MAIN),
-                              ([finding, dict(hold, state="DISMISSED")], OLD)):
+        for reviews, base, action in (([finding], OLD, "note"), ([finding, hold], OLD, "skip"), ([finding, hold], MAIN, "skip"),
+                                      ([finding, dict(hold, state="DISMISSED")], OLD, "note")):
             plan = self.plan(reviews, base=base)
-            self.assertEqual(plan["action"], "skip", (reviews, base))
+            self.assertEqual((plan["action"], plan["asks"]), (action, []), (reviews, base))
             self.assertIsNone(prwatch.would_block(plan))
+        # an old hold of ours on top of my finding already tells the author: no comment repeats it
+        self.assertIn("old hold on top of it already says so", self.plan([finding, hold], comments=[])["why"])
         # my finding dismissed (by me), or answered by my approval: the guard works as before
         self.assertEqual(self.plan([dict(finding, state="DISMISSED")])["action"], "hold")
         self.assertEqual(self.plan([finding, hold, review(3, "APPROVED", "ok")], base=MAIN)["action"], "release")
         # a finding that uses the word "reviewing" is a finding, not a live lock
         plan = self.plan([review(4, "CHANGES_REQUESTED", "While reviewing the footer I found a bug.")])
         self.assertIn("your own change request", plan["why"])
+
+    def test_a_note_instead_of_a_hold_once_per_push(self):
+        """The maintainer: when my own change request blocks a stale PR, a plain comment says main is stale."""
+        finding = review(1, "CHANGES_REQUESTED", "Please add a test.", minutes_ago=300)
+        plan = self.plan([finding], comments=[])
+        self.assertEqual(plan["action"], "note")
+        self.assertEqual(plan["body"], HOLD.replace("c0c0c0c", "ccccccc").replace("b0b0b0b", "bbbbbbb"), "a hold's words")
+        self.assertIsNone(prwatch.would_block(plan), "not listed under Will block now")
+        words = plan["body"]
+        posted = prwatch.note_text(words, "7" * 40)
+        self.assertTrue(posted.startswith(words))
+        self.assertTrue(posted.endswith("<!-- pr-watch:stale-main " + "7" * 40 + " -->"))
+        mine = {"id": 50, "user": {"login": "octo"}, "body": posted}
+        # a note of mine at this head: nothing more, also after main moves again
+        for main in (MAIN, "d" * 40):
+            plan = self.plan([finding], comments=[mine], main=main)
+            self.assertEqual((plan["action"], plan["noted"]), ("skip", mine), main)
+            self.assertIn("already noted in a comment", plan["why"])
+        # a new push: one new note; the same words from someone else, or quoted without the marker, are not mine
+        self.assertEqual(self.plan([finding], comments=[mine], headRefOid="8" * 40)["action"], "note")
+        self.assertEqual(self.plan([finding], comments=[dict(mine, user={"login": "anna"})])["action"], "note")
+        self.assertEqual(self.plan([finding], comments=[dict(mine, body=words)])["action"], "note")
+        self.assertEqual(self.plan([finding], comments=[], unblocked="7" * 40)["action"], "skip", "unblocked at this head")
+        # conflicts: the same, with the conflict words
+        plan = self.plan([finding], comments=[], mergeable="CONFLICTING", base=MAIN)
+        self.assertEqual(plan["action"], "note")
+        self.assertTrue(plan["body"].startswith("The branch conflicts with main (now bbbbbbb)"))
+
+    def test_comments_are_read_only_when_a_note_is_due(self):
+        read = []
+        comments = lambda: read.append(1) or []
+        finding = review(1, "CHANGES_REQUESTED", "Please add a test.", minutes_ago=300)
+        self.assertEqual(self.plan([finding], base=MAIN, comments=comments)["action"], "skip", "not stale: nothing to say")
+        self.assertEqual(self.plan(comments=comments)["action"], "hold")
+        self.assertEqual(read, [])
+        self.assertEqual(self.plan([finding], comments=comments)["action"], "note")
+        self.assertEqual(read, [1])
 
     def test_release_once_checks_ran_on_the_latest_main(self):
         plan = self.plan([review(1, "CHANGES_REQUESTED", HOLD)], base=MAIN)
@@ -371,6 +411,8 @@ class Words(unittest.TestCase):
     def test_timeline_wording_uses_the_guard_words(self):
         held = prwatch.describe("web PR 77: request changes: " + HOLD, "action")
         self.assertEqual((held["short"], held["kind"]), ("web #77 held: checks ran on old main", "held"))
+        noted = prwatch.describe("web PR 77: comment: " + HOLD, "action")
+        self.assertEqual((noted["short"], noted["kind"]), ("web #77 noted in a comment: checks ran on old main", "other"))
         released = prwatch.describe("web PR 77: dismiss 5 (runs on main b0b0b0b)", "action")
         self.assertEqual(released["short"], "web #77 released: checks now on latest main")
         for why in ("guard turned off", "watcher removed"):

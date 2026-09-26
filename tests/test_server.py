@@ -3,6 +3,7 @@ make on GitHub is only recorded) and the fake launchctl."""
 import json
 import os
 import plistlib
+import re
 import sys
 import time
 import unittest
@@ -280,6 +281,33 @@ class Changes(unittest.TestCase):
         code, answer = self.api.call("/api/config/rollback", {})
         self.assertTrue(answer.get("needsGuard"), answer)
         self.assertEqual(self.box.mutations(), [], "a preview posts nothing")
+
+    def test_a_note_on_your_own_finding_is_no_block(self):
+        """The maintainer: a stale PR my own change request blocks gets one plain comment, never a hold."""
+        self.box.repo("acme/web", lambda r: r["reviews"].update({"77": [
+            {"id": 7701, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED",
+             "submitted_at": "2026-01-01T09:00:00Z", "body": "Please split this PR."}]}))
+        card = pr(self.restart(), "web", 77)
+        self.assertEqual((card["guardAction"], card["wouldHold"], card["guardNoted"]), ("note", None, None))
+        self.assertEqual(card["reason"], "Author must fix: changes requested by octo-reviewer")
+        reads = (re.match(r"^repos/acme/(\w+)/issues/(\d+)/comments\?(?!since=)", arg)
+                 for call in self.box.calls() for arg in call.get("args", []))
+        self.assertEqual({f"{read.group(1)}#{read.group(2)}" for read in reads if read}, {"web#77"},
+                         "comments are read only where a note is due")
+        _, saved = self.api.call("/api/config")
+        config = saved["config"]
+        config["repos"][1] = {"repo": "acme/web", "name": "web", "blocker": True}
+        code, answer = self.api.call("/api/config", {"config": config})
+        self.assertEqual([(h["repo"], h["number"]) for h in answer["guard"]["holds"]], [("web", 81)],
+                         "Will block now leaves #77 out")
+        self.box.repo("acme/web", lambda r: r["issue_comments"].update({"77": [   # the watcher's note is there
+            {"id": 5001, "user": {"login": "octo-reviewer"}, "created_at": "2026-01-01T10:00:00Z",
+             "body": "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again."
+                     "\n\n<!-- pr-watch:stale-main 0770000000000000000000000000000000000077 -->"}]}))
+        card = pr(self.restart(), "web", 77)
+        self.assertEqual((card["guardAction"], card["guardNoted"]), ("skip", "stale main: noted in a comment"))
+        self.assertTrue(card["changesRequested"])
+        self.assertEqual(self.box.mutations(), [], "the dashboard posts nothing")
 
     def web_guard_on(self):
         """web's guard on in the saved config (web #80 carries its hold 8002, over a real finding 8001)."""

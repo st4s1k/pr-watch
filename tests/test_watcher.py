@@ -18,6 +18,14 @@ def health(box):
     return json.loads(box.state_file("health.json") or "{}")
 
 
+def comment_reads(box):
+    """The PRs whose comments the guard read to find its note ("web#77"); the "since" reads of the
+    watch step are not these."""
+    reads = (re.match(r"^repos/acme/(\w+)/issues/(\d+)/comments\?(?!since=)", arg)
+             for call in box.calls() for arg in call.get("args", []))
+    return {f"{read.group(1)}#{read.group(2)}" for read in reads if read}
+
+
 class Watcher(unittest.TestCase):
     def test_guard_holds_stale_prs_and_links_the_notification(self):
         with Sandbox() as box:
@@ -139,10 +147,58 @@ class Watcher(unittest.TestCase):
             box.repo("acme/web", fine_81)
             result = box.run(CYCLE)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual([m for m in box.mutations() if m["method"] != "AUTH"], [], "no hold, no release")
+            # #77 is stale: one plain comment says so; #81 is fine now: its hold stays on top of the finding
+            self.assertEqual([(m["method"], m["path"]) for m in box.mutations() if m["method"] != "AUTH"],
+                             [("POST", "repos/acme/web/issues/77/comments")], "no hold, no release")
             dry = box.run(CYCLE, env={"DRY_RUN": "1"}).stdout
-            self.assertIn("CHECKED web PR 77: skipped: your own change request 7701 blocks it", dry)
+            self.assertIn("CHECKED web PR 77: skipped: your own change request 7701 blocks it: CI on old main "
+                          "already noted in a comment at this head", dry)
             self.assertIn("CHECKED web PR 81: skipped: your own change request 8101 blocks it", dry)
+
+    def test_a_note_instead_of_a_hold_once_per_push(self):
+        """The maintainer: on a PR my own change request blocks, a plain comment says main is stale."""
+        head, pushed = "0770000000000000000000000000000000000077", "0771000000000000000000000000000000000077"
+        with Sandbox() as box:
+            box.repo("acme/web", lambda r: r["reviews"].update({"77": [
+                {"id": 7701, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED",
+                 "submitted_at": "2026-01-01T09:00:00Z", "body": "Please split this PR."}]}))
+            posted = lambda: [m for m in box.mutations() if m["method"] != "AUTH" and "/77/" in m["path"]]
+            box.run(CYCLE)
+            self.assertEqual(posted(), [], "the guard is off in web: no note")
+            box.edit_config(lambda c: c["repos"][1].update(blocker=True))
+            dry = box.run(CYCLE, env={"DRY_RUN": "1"}).stdout
+            self.assertIn("WOULD web PR 77: comment: Checks ran against main@c0c0c0c; main is now b0b0b0b.", dry)
+            self.assertEqual(posted(), [], "a dry run posts nothing")
+            box.run(CYCLE)
+            self.assertEqual([(m["method"], m["path"]) for m in posted()],
+                             [("POST", "repos/acme/web/issues/77/comments")], "one comment, no review, no dismissal")
+            body = posted()[0]["input"]["body"]
+            self.assertTrue(body.startswith("Checks ran against main@c0c0c0c; main is now b0b0b0b. "
+                                            "Rebase on main and push so they run again."), body)
+            self.assertTrue(body.endswith(f"<!-- pr-watch:stale-main {head} -->"), body)
+            self.assertFalse([n for n in box.notifications() if any("web #77" in part for part in n)], "not a block")
+            self.assertIn("web PR 77: comment: Checks ran against main@c0c0c0c", box.state_file("actions.log"))
+            self.assertEqual(comment_reads(box), {"web#77"}, "comments are read only where a note is due")
+            box.run(CYCLE)
+            box.repo("acme/web", lambda r: r.update(main_sha="d0" * 20))   # main moves again, no push
+            box.run(CYCLE)
+            self.assertEqual(len(posted()), 1, "once per push")
+            box.repo("acme/web", lambda r: r["issue_comments"].update({    # 100 other comments before the note
+                "77": [{"id": 6000 + i, "user": {"login": "lena"}, "created_at": "2026-01-01T08:00:00Z",
+                        "body": f"Comment {i}."} for i in range(100)] + r["issue_comments"]["77"]}))
+            box.run(CYCLE)
+            self.assertEqual(len(posted()), 1, "the note is found on the second page of comments")
+            def push(r):
+                r["prs"][0]["headRefOid"] = pushed
+                r["runs"][pushed] = [dict(r["runs"][head][0], html_url="https://github.com/acme/web/actions/runs/78")]
+            box.repo("acme/web", push)
+            box.run(CYCLE)
+            box.run(CYCLE)
+            self.assertEqual([m["path"] for m in posted()], ["repos/acme/web/issues/77/comments"] * 2,
+                             "one more after a push")
+            self.assertTrue(posted()[1]["input"]["body"].endswith(f"<!-- pr-watch:stale-main {pushed} -->"))
+            self.assertIn("main is now d0d0d0d", posted()[1]["input"]["body"])
+            self.assertEqual(box.unhandled(), [])
 
     def test_first_look_reviews_nothing_by_itself(self):
         with Sandbox() as box:

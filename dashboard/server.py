@@ -367,10 +367,13 @@ def lock_state(age):
 
 def pr_facts(config, pr, branch, main, held):
     """Reviews and CI of one PR, and what the Stale-main guard would do with it (prwatch.guard_plan: the very
-    decision the watcher acts on, so "Will block now" lists what the watcher would post)."""
+    decision the watcher acts on, so "Will block now" lists what the watcher would post). The PR's comments
+    are read only when your own change request blocks a stale PR (is the guard's note there?)."""
     reviews = gh(config["host"], "api", f"repos/{config['repo']}/pulls/{pr['number']}/reviews?per_page=100") or []
     runs = runs_of(config, pr["headRefOid"])
-    plan = prwatch.guard_plan(pr, reviews, runs, branch, main, config["me"], held.get(f"{config['name']}#{pr['number']}"))
+    plan = prwatch.guard_plan(pr, reviews, runs, branch, main, config["me"],
+                              held.get(f"{config['name']}#{pr['number']}"),
+                              comments=lambda: prwatch.pr_comments(config, pr["number"], timeout=60))
     return review_facts(config, pr["number"], reviews, pr["url"]), ci_of(runs, main), plan
 
 
@@ -441,6 +444,9 @@ def repo_data(config, pool):
             "unblockedByMe": held.get(f"{config['name']}#{pr['number']}") == pr["headRefOid"],
             "ci": ci, "waitingForReview": reasons.get(str(pr["number"])), "defaultBranch": branch,
             "guardAction": plan["action"], "wouldHold": prwatch.would_block(plan),
+            # your own finding blocks it, and the guard's comment at this head says it is stale: no hold
+            "guardNoted": (("conflicts" if pr["mergeable"] == "CONFLICTING" else f"stale {branch}")
+                           + ": noted in a comment") if plan["noted"] else None,
         }))
     return {"name": config["name"], "repo": repo, "host": host, "url": f"https://{host}/{repo}/pulls",
             "branch": branch, "main": main[:7], "prs": prs, "error": None, "stale": False, "fetchedAt": stamp()}

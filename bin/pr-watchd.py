@@ -25,9 +25,12 @@ Each cycle, for every repo, for every open PR into the default branch that is no
    DISMISSED review of ours after that request cancels its block, so the old request is dismissed
    ("replaced by the request below (same reason)") and a fresh one posted. Once a run is based on the
    latest commit and the PR merges clean, those requests are dismissed. A PR with a live "reviewing" lock
-   of ours is left to that review. Before posting anything on a host, the cycle asks gh who it is logged
-   in as (`gh api user`): when that is not the configured "me", nothing is posted on that host (a wrong
-   login would never see its own earlier requests and post a new one every cycle).
+   of ours is left to that review. A PR our own change request already blocks gets no hold (it would lift
+   that finding when dismissed) and loses none: one plain issue comment says the same words instead, once
+   per push (a hidden "<!-- pr-watch:stale-main <head> -->" at its end finds it again; no notification).
+   Before posting anything on a host, the cycle asks gh who it is logged in as (`gh api user`): when that
+   is not the configured "me", nothing is posted on that host (a wrong login would never see its own
+   earlier requests and post a new one every cycle).
 
 A PR unblocked from the dashboard is listed in <state_dir>/unblocked.json with its head at that moment;
 it is not blocked again until a new push, which clears the entry.
@@ -173,11 +176,19 @@ def block(repo, branch):
         reviews = prwatch.gh(host, "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
         runs = (prwatch.gh(host, "api", f"repos/{repo['repo']}/actions/runs?head_sha={head}&event=pull_request&per_page=20")
                 or {}).get("workflow_runs", [])
-        # the same decision the dashboard's "Will block now" preview shows (prwatch.guard_plan)
-        plan = prwatch.guard_plan(pr, reviews, runs, branch, head_of_branch, me, UNBLOCKED.get(key))
+        # the same decision the dashboard's "Will block now" preview shows (prwatch.guard_plan); the PR's
+        # comments are read only when a note is due (your own change request blocks a stale PR)
+        plan = prwatch.guard_plan(pr, reviews, runs, branch, head_of_branch, me, UNBLOCKED.get(key),
+                                  comments=lambda: prwatch.pr_comments(repo, number))
         action, latest = plan["action"], head_of_branch[:7]
         if action in ("skip", "already", "fine"):
             explain(repo, number, ("skipped: " if action == "skip" else "") + plan["why"])
+            continue
+        if action == "note":                           # one plain comment per push, no hold: no notification
+            explain(repo, number, plan["why"])
+            act(repo, f"PR {number}: comment: {plan['body']}",
+                "api", f"repos/{repo['repo']}/issues/{number}/comments", "--input", "-",
+                payload=json.dumps({"body": prwatch.note_text(plan["body"], head)}))
             continue
         if action == "replace":                        # the old request no longer blocks: replace it
             for ask in plan["asks"]:

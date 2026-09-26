@@ -84,6 +84,9 @@ GUARD_ASK = re.compile(r"^(Checks ran against \S+@[0-9a-f]{7}; \S+ is now [0-9a-
 # ("While reviewing the footer I found ...") is not one.
 LOCK_HEAD = re.compile(r"(?:reviewing:|###[ \t]+[^\w\s]+[ \t]+reviewing:)")
 DECISIVE = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")   # the review states GitHub counts; COMMENTED is not one
+# The guard's plain comment on a PR your own change request blocks ("note"), hidden at its end: one per push.
+NOTE_MARK = "<!-- pr-watch:stale-main {head} -->"
+NOTE_SEEN = re.compile(r"<!-- pr-watch:stale-main ([0-9a-f]{40}) -->")
 NO_BLOCK_FILE = ".pr-watchd.no-block"
 FIRST_LOOK = "notify only (first look)"                # the first cycle over a repo: nothing is auto-reviewed
 
@@ -349,22 +352,55 @@ def open_finding(reviews, login):
     return last if last and last["state"] == "CHANGES_REQUESTED" and not is_lock(last) else None
 
 
-def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=None):
+def note_text(body, head):
+    """The guard's note as posted: the words a hold would have, then the hidden marker of this head."""
+    return f"{body}\n\n{NOTE_MARK.format(head=head)}"
+
+
+def note_at(comments, me, head):
+    """`me`'s note on this head among a PR's issue comments (the marker in its body), or None."""
+    for comment in comments or []:
+        found = NOTE_SEEN.search(comment.get("body") or "")
+        if found and found.group(1) == head and (comment.get("user") or {}).get("login") == me:
+            return comment
+    return None
+
+
+def pr_comments(repo, number, timeout=120):
+    """Every issue comment on one PR (its conversation), page by page; `repo` is a repo entry."""
+    found = []
+    for page in range(1, 31):
+        batch = gh(repo["host"], "api", f"repos/{repo['repo']}/issues/{number}/comments?per_page=100&page={page}",
+                   timeout=timeout) or []
+        found += batch
+        if len(batch) < 100:
+            break
+    return found
+
+
+def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=None, comments=None):
     """What the guard does with one open PR now. The watcher acts on it; the "Will block now" preview lists
     the PRs whose action is "hold" or "replace", so the preview and the watcher cannot disagree.
 
     pr: gh pr list fields number, author, isDraft, baseRefName, headRefOid, mergeable. reviews: every review
-    on the PR. runs: its pull_request workflow runs, newest first. Returns {"action", "why", "body", "asks"}:
+    on the PR. runs: its pull_request workflow runs, newest first. comments: the PR's issue comments, or a
+    function that reads them (called only when a note is due), or None (not read: a due note is "note").
+    Returns {"action", "why", "body", "asks", "noted"}:
       skip     not the guard's business (own PR, draft, other base, unblocked at this head, a live review lock,
-               or your own change request: a hold on top of it would add nothing, and dismissing a hold on top
-               of it would lift it, since GitHub counts only your latest review)
+               your own change request with nothing to add, an old hold of ours on top of it, or its note
+               already left at this head)
+      note     your own change request blocks it, and its checks ran on an old branch (or it conflicts): one
+               plain comment says so (body + note_text's marker), once per push. Never a hold on top of your
+               own change request and never a release from under it: GitHub counts only your latest review,
+               so a hold on top would lift your finding when it is dismissed
       already  one of our requests already says it and still blocks
       replace  our request no longer blocks (a later approval or dismissal of ours): dismiss it, post again
       hold     post a request
       release  checks ran on the latest branch and it merges clean: dismiss our requests
-      fine     nothing to do"""
+      fine     nothing to do
+    noted: our earlier note at this head (an issue comment), when the plan found one."""
     number, head = pr["number"], pr["headRefOid"]
-    plan = {"action": "skip", "why": None, "body": None, "asks": []}
+    plan = {"action": "skip", "why": None, "body": None, "asks": [], "noted": None}
     if pr["author"]["login"] == me or pr.get("isDraft") or pr.get("baseRefName") != branch:
         return dict(plan, why="not watched: own PR, draft, or not into " + branch)
     if unblocked_head and unblocked_head == head:
@@ -377,9 +413,6 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
     blocked = bool(decisive) and decisive[-1]["state"] == "CHANGES_REQUESTED"
     if any(is_lock(r) for r in requests):
         return dict(plan, why="a review pass holds it (live lock)")
-    finding = open_finding(reviews, me)
-    if finding:
-        return dict(plan, why=f"your own change request {finding['id']} blocks it: the guard adds and removes nothing")
     asks = [r for r in requests if is_guard_ask(r)]
     bases = [run["pull_requests"][0]["base"]["sha"] for run in runs if run.get("pull_requests")]
     base = bases[0] if bases else None                     # newest run first
@@ -394,6 +427,17 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
         why = f"CI on old {branch}"
     else:
         body, why = None, None
+    finding = open_finding(reviews, me)
+    if finding:                                            # a comment at most: no hold on top, no release
+        blocks = f"your own change request {finding['id']} blocks it"
+        if not body:
+            return dict(plan, why=f"{blocks}: the guard adds and removes nothing")
+        if standing_hold(reviews, me):                     # an old hold of ours on top of it already says it
+            return dict(plan, body=body, why=f"{blocks}: {why}, and our old hold on top of it already says so")
+        noted = note_at(comments() if callable(comments) else comments, me, head)
+        if noted:
+            return dict(plan, body=body, noted=noted, why=f"{blocks}: {why} already noted in a comment at this head")
+        return dict(plan, action="note", body=body, why=f"{blocks}: {why}, so a comment says it (no hold on top)")
     plan.update(body=body, asks=asks)
     if body and asks and blocked:
         return dict(plan, action="already", why=f"already blocked: {asks[-1]['body'][:90]}")
@@ -592,6 +636,9 @@ def describe(text, source="event"):
         if body.startswith("request changes"):
             why = "conflicts with main" if "conflicts with" in body else "checks ran on old main"
             return {"short": f"{tag} held: {why}", "kind": "held", "name": name, "number": number}
+        if body.startswith("comment: "):                  # the guard's note on a PR your own finding blocks
+            why = "conflicts with main" if "conflicts with" in body else "checks ran on old main"
+            return {"short": f"{tag} noted in a comment: {why}", "kind": "other", "name": name, "number": number}
         if "cancelled its block" in body:
             return {"short": f"{tag}: old hold replaced", "kind": "replaced", "name": name, "number": number}
         if "unblocked from the dashboard" in body:

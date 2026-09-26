@@ -7,10 +7,11 @@ State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a
                                      issue_comments, review_comments, "error" (makes every call on it fail)
     calls.log                        every call, one JSON line
     mutations.log                    every call that would change GitHub (POST/PUT/PATCH/DELETE, auth login):
-                                     recorded here and applied to the fixtures, never sent
+                                     recorded here and applied to the fixtures (reviews, dismissals, new
+                                     issue comments), never sent
 
 Supported: --version; auth status [--hostname]; auth login --web; auth refresh; api (GET, and -X/-f/--input
-writes) with --jq for the simple forms the code uses; pr list; pr view. Anything else fails loudly and is
+writes; comments paged by per_page and page) with --jq for the simple forms the code uses; pr list; pr view. Anything else fails loudly and is
 logged as "unhandled".
 """
 import fcntl
@@ -233,7 +234,11 @@ def api():
     if comments:
         key = "issue_comments" if comments.group(1) == "issues" else "review_comments"
         since = params.get("since", "")
-        return emit([c for c in data.get(key, {}).get(comments.group(2), []) if c.get("created_at", "") > since], expr)
+        found = [c for c in data.get(key, {}).get(comments.group(2), []) if c.get("created_at", "") > since]
+        if "per_page" in params:                       # one page, as GitHub pages them (page 1 unless asked)
+            size, page = int(params["per_page"]), int(params.get("page", "1"))
+            found = found[(page - 1) * size:page * size]
+        return emit(found, expr)
     pull = re.match(r"^/pulls/(\d+)$", rest)
     if pull:
         return emit(pr_object(data, full, int(pull.group(1))), expr)
@@ -249,6 +254,20 @@ def write(method, path, fields, stdin, expr):
         except ValueError:
             entry["input"] = stdin
     log("mutations.log", entry)
+    comment = re.match(r"^repos/([^/]+/[^/]+)/issues/(\d+)/comments$", path)
+    if comment and method == "POST":                   # a new issue comment: the next GET lists it
+        body = entry.get("input") if isinstance(entry.get("input"), dict) else fields
+        with Locked():
+            data = repo(comment.group(1))
+            comments = data.setdefault("issue_comments", {})
+            ids = [c.get("id", 0) for part in comments.values() for c in part]
+            new_id = max(ids + [5000]) + 1
+            answer = {"id": new_id, "user": {"login": host_state(HOST).get("login")}, "body": body.get("body", ""),
+                      "created_at": now(),
+                      "html_url": f"https://{HOST}/{comment.group(1)}/pull/{comment.group(2)}#issuecomment-{new_id}"}
+            comments.setdefault(comment.group(2), []).append(answer)
+            save(repo_path(comment.group(1)), data)
+        return emit(answer, expr)
     found = re.match(r"^repos/([^/]+/[^/]+)/pulls/(\d+)/reviews(?:/(\d+))?(/dismissals)?$", path)
     if not found:
         return emit({}, expr)

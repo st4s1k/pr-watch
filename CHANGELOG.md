@@ -4,6 +4,9 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · Stale-main note on your own finding
+- **Changed** When your own change request already blocks a PR whose checks ran on an old main (or that conflicts), the Stale-main guard leaves one plain comment with the words a hold would have, once per push, instead of doing nothing. Your finding is never lifted: no hold goes on top of it and none comes off from under it; the card says "stale main: noted in a comment".
+
 ## 2026-09-26 · Theme picker in two groups
 - **Changed** The theme picker has two groups, as in Discord: **Default** (Auto, Light, Dark) and **Colour themes** (Ocean Breeze, Cosmic Purple, Steampunk). The theme button's menu has a heading over each group; ⚙ Settings → **Theme** has a labelled row for each. The arrow keys still move across all six. The menu stays open when you pick a theme, so you can try them one after another; Escape or a click outside closes it.
 

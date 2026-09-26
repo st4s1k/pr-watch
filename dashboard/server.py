@@ -29,9 +29,10 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
                            new"); it is refused while paused. "release" also dismisses the Stale-main guard's
                            holds on the PRs listed (the ones the dialog showed), in the repos switched off.
                            Unblock and release first check that gh posts as "me".
-    GET  /api/config       config.json as saved (paths not expanded)
+    GET  /api/config       config.json as saved (paths not expanded), and the defaults of the keys it leaves out
     POST /api/config       {"config": {...}, "check": true|false}: validates every field (each repo readable
-                           with gh on its host, and gh logged in as "me" there); check=true stops there.
+                           with gh on its host, and gh logged in as "me" there; a field left out, null or empty
+                           takes its default and is saved with it); check=true stops there.
                            Otherwise the old file goes to config.json.bak, the new one is written atomically,
                            and a changed check_interval or label rewrites the LaunchAgent plist and reloads it.
                            A save that turns the Stale-main guard on somewhere answers {"needsGuard": true,
@@ -973,41 +974,48 @@ def readable(host, repo):
 
 
 def validate(raw):
-    """Returns (errors {field: message}, cleaned config). Field names match the Settings form."""
+    """Returns (errors {field: message}, cleaned config). Field names match the Settings form. A field left out,
+    null or empty takes its default (prwatch.DEFAULTS), which the cleaned config then holds: only a wrong value is
+    an error."""
     errors, clean = {}, {key: value for key, value in dict(raw).items() if not key.startswith("_")}
 
-    def text(key, required=True):
-        value = str(raw.get(key, "") or "").strip()
+    def given(key, source=raw, defaults=prwatch.DEFAULTS):
+        value = source.get(key)
+        return defaults[key] if value is None or value == "" else value
+
+    def text(key, required=False):
+        value = str(raw.get(key) or "").strip() or prwatch.DEFAULTS[key]
         if required and not value:
             errors[key] = "required"
         clean[key] = value
         return value
+
+    def seconds(key, fits, rule):
+        try:
+            clean[key] = every = int(given(key))
+        except (TypeError, ValueError):
+            errors[key] = "a number of seconds"
+            return
+        if not fits(every):
+            errors[key] = rule
     text("title")
     host = text("github_host")
-    if host and not HOST_OK.match(host):
+    if not HOST_OK.match(host):
         errors["github_host"] = "a host name, e.g. github.com"
-    text("me")
-    label = text("label")
-    if label and not LABEL_OK.match(label):
+    text("me", required=True)
+    if not LABEL_OK.match(text("label")):
         errors["label"] = "letters, digits, dots, dashes only"
-    try:
-        every = int(raw.get("check_interval", 60))
-        if every < 30:
-            errors["check_interval"] = "at least 30 seconds"
-        clean["check_interval"] = every
-    except (TypeError, ValueError):
-        errors["check_interval"] = "a number of seconds"
-    clean["notifications"] = bool(raw.get("notifications", True))
-    clean["auto_update"] = bool(raw.get("auto_update", False))
+    seconds("check_interval", lambda every: every >= 30, "at least 30 seconds")
+    clean["notifications"] = bool(given("notifications"))
+    clean["auto_update"] = bool(given("auto_update"))
     for key in ("state_dir", "tickets_dir"):
-        value = text(key, required=key == "state_dir")
-        if value and not creatable(value):
+        if not creatable(text(key)):
             errors[key] = "cannot be created here"
-    site = text("jira_site", required=False).rstrip("/")
+    site = text("jira_site").rstrip("/")
     clean["jira_site"] = site
     if site and not site.startswith("https://"):
         errors["jira_site"] = "starts with https://"
-    text("jira_team", required=False)
+    text("jira_team")
     refs = raw.get("reference_repos") or []
     if isinstance(refs, str):
         refs = [line.strip() for line in refs.splitlines() if line.strip()]
@@ -1016,7 +1024,7 @@ def validate(raw):
         errors["reference_repos"] = "not found: " + ", ".join(missing)
     clean["reference_repos"] = refs
     review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
-    cleaned_review = {"enabled": bool(review.get("enabled", True))}
+    cleaned_review = {"enabled": bool(given("enabled", review, prwatch.AUTO_DEFAULTS))}
     for key in ("max_lines", "max_per_day"):
         value = review.get(key)
         if value in (None, "", 0):
@@ -1030,14 +1038,8 @@ def validate(raw):
         except (TypeError, ValueError):
             errors[f"auto_review.{key}"] = "a whole number of 1 or more, or empty for no limit"
     clean["auto_review"] = cleaned_review
-    try:
-        every = int(raw.get("update_check_interval", 1800))
-        if every < 0 or 0 < every < 300:
-            errors["update_check_interval"] = "0 (off) or at least 300 seconds"
-        clean["update_check_interval"] = every
-    except (TypeError, ValueError):
-        errors["update_check_interval"] = "a number of seconds"
-    branch = text("update_branch", required=False)
+    seconds("update_check_interval", lambda every: every == 0 or every >= 300, "0 (off) or at least 300 seconds")
+    branch = text("update_branch")
     if branch:
         if not BRANCH_OK.match(branch):
             errors["update_branch"] = "a branch name, e.g. main or origin/main"
@@ -1466,7 +1468,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, status())
         elif path == "/api/config":
             self.send(200, {"config": prwatch.read_raw() if config_exists() else None, "path": prwatch.config_path(),
-                            "hasBackup": os.path.exists(prwatch.config_path() + ".bak")})
+                            "hasBackup": os.path.exists(prwatch.config_path() + ".bak"),
+                            "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS)})
         elif path == "/api/setup/state":
             self.send(200, setup_state())
         elif path == "/api/setup/login":

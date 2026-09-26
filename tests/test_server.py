@@ -148,6 +148,31 @@ class Dashboard(unittest.TestCase):
         code, answer = self.api.call("/api/config", {"config": bad_repo, "check": True})
         self.assertIn("not readable", answer["errors"]["repos.2"])
 
+    def test_a_field_left_out_null_or_empty_takes_its_default(self):
+        _, saved = self.api.call("/api/config")
+        defaults = saved["defaults"]
+        self.assertEqual((defaults["update_check_interval"], defaults["check_interval"], defaults["tickets_dir"]),
+                         (1800, 60, "~/tickets"))
+        keys = [key for key in defaults if key not in ("me", "repos")]
+        for how, change in (("left out", lambda config, key: config.pop(key)),   # a config.json of an older version
+                            ("null", lambda config, key: config.update({key: None})),   # an empty number field
+                            ("empty", lambda config, key: config.update({key: ""}))):
+            with self.subTest(how):
+                config = dict(saved["config"])
+                for key in keys:
+                    change(config, key)
+                code, answer = self.api.call("/api/config", {"config": config, "check": True})
+                self.assertEqual((code, answer["errors"]), (200, {}))
+                self.assertEqual({key: answer["config"][key] for key in keys}, {key: defaults[key] for key in keys})
+        nulls = dict(saved["config"], auto_review={"enabled": None, "max_lines": None, "max_per_day": None})
+        code, answer = self.api.call("/api/config", {"config": nulls, "check": True})
+        self.assertEqual(answer["config"]["auto_review"], {"enabled": True, "max_lines": None, "max_per_day": None})
+        wrong = dict(saved["config"], check_interval="soon", update_check_interval=100, label="a label", me="")
+        code, answer = self.api.call("/api/config", {"config": wrong, "check": True})
+        self.assertEqual(answer["errors"], {"check_interval": "a number of seconds",
+                                            "update_check_interval": "0 (off) or at least 300 seconds",
+                                            "label": "letters, digits, dots, dashes only", "me": "required"})
+
     def test_pages(self):
         code, html = self.api.call("/")
         self.assertEqual(code, 200)

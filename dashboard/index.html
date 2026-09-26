@@ -986,8 +986,7 @@ const FIELDS = [
   ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new version of this tool. 0 turns it off. Default 1800 (30 min)."],
   ["update_branch", "Update from branch", "text", "Where new versions come from, e.g. main or origin/main. Empty: the branch this copy tracks."],
 ];
-const OFF_BY_DEFAULT = new Set(["auto_update"]);
-let cfgLoaded = null, cfgDrawn = "", saving = false, settingsReturn = null;
+let cfgLoaded = null, cfgDefaults = {}, cfgDrawn = "", saving = false, settingsReturn = null;
 function openSettings() {
   if (!$("settings").classList.contains("open")) settingsReturn = remember();
   $("settings").classList.add("open"); syncLayers();
@@ -1011,7 +1010,7 @@ async function loadConfig() {
   $("cfgNote").textContent = "";
   const answer = await fetch("/api/config" + Q, {cache: "no-store"});
   const data = await answer.json();
-  cfgLoaded = data.config || {};
+  cfgLoaded = data.config || {}; cfgDefaults = data.defaults || {};
   $("cfgPath").textContent = data.path;
   $("cfgUndo").disabled = !data.hasBackup;
   drawConfig(cfgLoaded, {});
@@ -1020,15 +1019,13 @@ async function loadConfig() {
 }
 function drawConfig(cfg, errors) {
   let html = FIELDS.map(([key, label, kind, help]) => {
-    const raw = getKey(cfg, key);
-    const value = raw === undefined || raw === null ? "" : raw;
+    const value = inForce(cfg, key) ?? "", fallback = getKey(cfgDefaults, key);
     const id = "f_" + key.replace(/\./g, "_");
     let input;
     if (kind === "checkbox") {
-      const on = OFF_BY_DEFAULT.has(key) ? raw === true : raw !== false;
-      input = `<label class="switch small"><input type="checkbox" id="${id}" data-key="${key}" ${on ? "checked" : ""}><span class="track"></span></label>`;
+      input = `<label class="switch small"><input type="checkbox" id="${id}" data-key="${key}" ${value ? "checked" : ""}><span class="track"></span></label>`;
     } else if (kind === "textarea") input = `<textarea id="${id}" data-key="${key}">${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
-    else input = `<input id="${id}" type="${kind}" data-key="${key}" value="${esc(String(value))}">`;
+    else input = `<input id="${id}" type="${kind}" data-key="${key}" value="${esc(String(value))}"${fallback ? ` placeholder="${esc(String(fallback))}"` : ""}>`;
     const err = errors[key] ? `<div class="err">${esc(errors[key])}</div>` : "";
     return `<div class="field ${errors[key] ? "bad" : ""}"><label class="name" for="${id}">${label}</label><div>${input}</div><div class="help">${help}</div>${err}</div>`;
   }).join("");
@@ -1043,6 +1040,10 @@ function drawConfig(cfg, errors) {
   wireRemove();
 }
 function getKey(cfg, key) { return key.split(".").reduce((o, k) => (o == null ? undefined : o[k]), cfg); }
+function inForce(cfg, key) {                          // left out, null or empty: the default, which Save stores
+  const value = getKey(cfg, key);
+  return value === undefined || value === null || value === "" ? getKey(cfgDefaults, key) : value;
+}
 function setKey(cfg, key, value) {
   const parts = key.split("."), last = parts.pop();
   let o = cfg; parts.forEach(k => { o[k] = Object.assign({}, o[k] || {}); o = o[k]; });
@@ -1066,7 +1067,8 @@ function readForm() {
     const key = el.dataset.key;
     let value;
     if (el.type === "checkbox") value = el.checked;
-    else if (el.type === "number") value = el.value.trim() === "" ? null : Number(el.value);
+    else if (el.type === "number")                      // "90e" reads as empty: sent as "?", so Save says it is no number
+      value = el.validity.badInput ? "?" : el.value.trim() === "" ? null : Number(el.value);
     else if (key === "reference_repos") value = el.value.split("\n").map(x => x.trim()).filter(Boolean);
     else value = el.value.trim();
     setKey(cfg, key, value);
@@ -1090,7 +1092,7 @@ function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo"].forEach
 async function sendConfig(check) {
   if (saving) return;                                   // no double save while one runs
   let cfg = readForm();
-  const restarts = cfgLoaded && (Number(cfg.check_interval) !== Number(cfgLoaded.check_interval) || cfg.label !== cfgLoaded.label);
+  const restarts = cfgLoaded && ["check_interval", "label"].some(key => String(inForce(cfg, key)) !== String(inForce(cfgLoaded, key)));
   if (!check && restarts) {
     const choice = await ask({title: "Reload the watcher?", sub: "The check interval or the LaunchAgent name changed, so the watcher restarts (a few seconds).",
       buttons: [{label: "Cancel", value: "cancel"}, {label: "Save and reload", value: "go", primary: true}], focus: "cancel"});

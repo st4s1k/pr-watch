@@ -8,6 +8,9 @@ shipped is in `CHANGELOG.md`.
 - **Everything from the dashboard.** A feature that sends the user to a terminal, another app or a hand-opened Claude
   session is not finished: add the UI path in the same feature. Terminal commands stay as a second way.
   Why: friction pushes people away from the app.
+- **An empty setting means its default.** A key missing from `config.json` shows its default in ⚙ Settings; a field
+  with a default never blocks Save when empty, it is saved as the default. Your login and the repos stay required.
+  Why: a config from an older version lacked a newer key, and Save stayed blocked until the user typed a number.
 - **Reviews run in the background.** When automatic review is on, the watcher starts the Claude session itself
   (inside tmux), and the dashboard has a terminal for it.
   Why: chosen over opening a Terminal window, which must stay open and uses usage while it waits.

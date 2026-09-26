@@ -121,13 +121,16 @@ def load(allow_missing=False):
 
 
 def expand(raw):
-    """A raw config (as saved) with the defaults filled in, paths expanded and every repo entry complete."""
-    raw = {key: value for key, value in raw.items() if not key.startswith("_")}   # "_help" and friends
+    """A raw config (as saved) with the defaults filled in, paths expanded and every repo entry complete. A key left
+    out, null or empty takes its default, as in the dashboard's Settings."""
+    raw = {key: value for key, value in raw.items() if not key.startswith("_")   # "_help" and friends
+           and value not in (None, "")}
     config = dict(DEFAULTS, **raw)
     for key in PATH_KEYS:
         config[key] = os.path.expanduser(config[key])
     config["reference_repos"] = [os.path.expanduser(path) for path in config["reference_repos"]]
-    config["auto_review"] = dict(AUTO_DEFAULTS, **(config.get("auto_review") or {}))
+    review = {key: value for key, value in (config["auto_review"] or {}).items() if value is not None}
+    config["auto_review"] = dict(AUTO_DEFAULTS, **review)
     config["repos"] = [repo_entry(config, entry) for entry in config["repos"]]
     return config
 

@@ -15,8 +15,8 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Building side by side, each in its own folder: Manual checking (`../pr-watch-dev`), Settings fields that
-block Save (`../pr-watch-settings-defaults`), Reference repos (`../pr-watch-refs`).
+Building side by side, each in its own folder: Manual checking (`../pr-watch-dev`), Reference repos
+(`../pr-watch-refs`).
 
 **Live install state:** automatic review is off since Friday 2026-09-25 evening (weekend). The maintainer turns it back
 on from the dashboard. The watcher and the stale-main guard keep running.

@@ -44,7 +44,11 @@ come at the very end: every UI item above changes them.
    goes straight back to the dashboard. Escape and closing the app's window ask the same. A first setup has no Cancel.
    The old "Back to the dashboard" link becomes this button.
 4. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
-   says what it is, how to use it and why it is there (2-3 short lines). Next / Back / Skip tour, arrow keys and Escape,
+   explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
+   "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
+   moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
+   (chip, interval and Manual, Check now, the guard, Automatic review, the bands, a card, Settings); the rest an optional
+   "More" part at the end. Next / Back / Skip tour, arrow keys and Escape,
    "4 of 12". Stops: the health chip, Manual and the interval presets, Check now and Pause, the Stale-main guard,
    Notifications, Automatic review and its hours, the repo tabs, the bands (Your turn, Reviewing now, Author's turn),
    a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element

@@ -4,6 +4,11 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · Two header fixes
+- **Fixed** "Watched by session …" no longer stays after that session ended. A session that was killed, or whose terminal was closed, left its event monitor running, and that monitor kept sending heartbeats. The monitor now stops by itself within a minute once its session is gone, and only then: it keeps going when Claude's own background service restarts for an update.
+- **Changed** The header says **Watched by session 5e55a0b1** only while that session's heartbeat is at most 3 minutes old. Otherwise it says **Nobody is watching**, with "(last seen 14:02)" on the next line when a session watched before. Hover it for the session, the pid and the last heartbeat.
+- **Changed** While a check runs, the chip says **checking now** and nothing else, no longer "OK · 2 min ago · checking…". The same happens when the countdown reaches zero. Between checks it says **OK · 15 s ago**, counted from the end of the last check, next to the countdown. A **Stopped** or **Slow** chip no longer says a check is running when none is.
+
 ## 2026-09-26 · Stale-main note on your own finding
 - **Changed** When your own change request already blocks a PR whose checks ran on an old main (or that conflicts), the Stale-main guard leaves one plain comment with the words a hold would have, once per push, instead of doing nothing. Your finding is never lifted: no hold goes on top of it and none comes off from under it; the card says "stale main: noted in a comment".
 

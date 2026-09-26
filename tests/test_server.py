@@ -482,6 +482,9 @@ class Changes(unittest.TestCase):
         self.assertIn("web #77 held: checks ran on old main", answer["message"])
         code, answer = self.api.call("/api/action", {"action": "run"})
         self.assertEqual(answer["message"], "nothing new")
+        finished = json.loads(self.box.state_file("health.json"))["finishedAt"]
+        w = self.api.status()["watcher"]
+        self.assertEqual((w["lastFinished"], w["checking"]), (finished, False), "the chip's age: the last finished check")
 
     def test_port_and_token_are_reused(self):
         port = self.api.base.rsplit(":", 1)[1]

@@ -168,7 +168,9 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
    the new events. Treat that list like the one at session start. A re-arm while the session still owns the
    watch prints no list; it resumes the logs where its last Monitor stopped, so nothing is lost.
    When the Monitor prints `another session is watching` or `another session took over the watch`, it has
-   stopped: start the background wait it names.
+   stopped: start the background wait it names. `the session that armed this Monitor has ended` is meant
+   for a session that is gone (killed or closed); if you read it, your session still runs: arm the Monitor
+   again with the command it names.
 2. **Claim before the lock, skip when refused.** For every event you act on, before posting the lock:
    ```bash
    SESSION=<this session's id, printed by session-start.sh>

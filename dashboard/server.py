@@ -212,6 +212,7 @@ def watcher(config=None):
     except OSError:
         pass
     return {"running": running, "installed": os.path.exists(PLIST), "lastCheck": last, "secondsAgo": ago,
+            "lastFinished": prwatch.read_health(config).get("finishedAt"),   # the chip's "OK · 30 s ago"
             "interval": interval(), "checking": checking, "paused": prwatch.pause_state(config),
             "blocker": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-block")),
             "notify": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-notify"))}
@@ -228,7 +229,8 @@ def failing_text(names, kinds):
 
 def health_of(w, health, now=None, fetch=None):
     """One chip for the header: {"level": green|amber|red|grey, "kind": ok|down|paused|plain, "text",
-    "since", "detail"}. The page adds the times ("OK · 30 s ago", "GitHub down since 14:02").
+    "since", "detail"}. The page adds the times: "GitHub down since 14:02", and "OK · 30 s ago" from the
+    watcher's last finished check (lastFinished), or "checking now" alone while a check runs.
     `fetch` is the dashboard's own GitHub error ({"repos", "kind", "detail"}, the banner): the chip is
     never green while a repo failed, in the watcher's last check or in the dashboard's own read."""
     now = now or datetime.now(timezone.utc)
@@ -275,8 +277,7 @@ def health_of(w, health, now=None, fetch=None):
                 "detail": fetch.get("detail")}
     if late is not None and late > 120:
         return {"level": "amber", "kind": "plain", "text": "Slow", "detail": f"The last check was {w['secondsAgo']} s ago."}
-    return {"level": "green", "kind": "ok", "text": "OK", "since": health.get("lastGoodAt") or w.get("lastCheck"),
-            "detail": "Every repo was read on the last check."}
+    return {"level": "green", "kind": "ok", "text": "OK", "detail": "Every repo was read on the last check."}
 
 
 # ---------- GitHub data ----------

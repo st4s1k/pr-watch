@@ -267,6 +267,36 @@ class WatchOwner(unittest.TestCase):
                          "api PR 216 (3 lines): new PR · review: auto\n")
         self.assertEqual(len(self.box.calls()), calls, "no gh call: the list was not read")
 
+    def test_a_monitor_stops_once_its_session_has_ended_not_before(self):
+        # a coding agent runs its Monitor in a shell of its own, under a host process (its daemon). The host may end
+        # (a restart for an update) while the agent runs on: the Monitor goes on. An agent that is killed (or whose
+        # terminal closes) stops neither its shell nor the loop, and both go on under launchd: the loop stops itself.
+        agent = "import subprocess, sys; subprocess.Popen(['sh', '-c', '\"$0\" \"$1\"; :', *sys.argv[1:]]).wait()"
+        host = "import subprocess, sys; subprocess.Popen(sys.argv[1:]).wait()"
+        out = os.path.join(self.box.tmp, "ended.out")
+        with open(out, "w") as sink:
+            daemon = subprocess.Popen(["/usr/bin/python3", "-c", host, "/usr/bin/python3", "-c", agent, EVENTS, "session-a"],
+                                      cwd=REPO, stdout=sink, stderr=subprocess.STDOUT, start_new_session=True,
+                                      env=dict(self.box.env, PR_WATCH_NOW=self.clock, PR_WATCH_BEAT="0.05"))
+        self.box.processes.append(daemon)
+        self.assertTrue(self.box.wait_for(lambda: self.owner().get("session") == "session-a", step=0.05))
+        loop = self.owner()["pid"]
+        parent = lambda pid: int(subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True).stdout)  # noqa: E731
+        session = parent(parent(loop))                                      # the loop's shell, then the agent
+        daemon.kill()                                                       # the host ends, the agent runs on
+        daemon.wait(timeout=10)
+        self.set_clock(seconds=30)
+        self.assertTrue(self.box.wait_for(lambda: self.owner()["heartbeat"] == "2026-09-25T10:00:30Z", step=0.05),
+                        "the heartbeat goes on while the agent runs, its host gone")
+        self.assertNotIn("has ended", self.box.read("tmp", "ended.out"))
+        os.kill(session, signal.SIGKILL)                                    # the agent ends, its Monitor does not
+        self.assertTrue(self.box.wait_for(lambda: not alive(loop), timeout=15, step=0.05), "the loop stops by itself")
+        self.assertIn("the session that armed this Monitor has ended: this Monitor stopped", self.box.read("tmp", "ended.out"))
+        self.set_clock(minutes=1)
+        time.sleep(0.3)
+        self.assertEqual(self.owner()["heartbeat"], "2026-09-25T10:00:30Z", "no heartbeat for a session that is gone")
+        self.assertIn("arm a Monitor", self.start("session-b", at(minutes=3, seconds=31)), "the watch is free 3 min later")
+
     def test_took_the_watch_only_when_it_was_not_already_held(self):
         said = lambda session, clock: self.heartbeat(session, clock).stdout.strip()   # noqa: E731
         self.assertEqual(said("session-a", at()), "took the watch: session-a")

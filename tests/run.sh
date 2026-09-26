@@ -68,7 +68,7 @@ echo "== no personal or company strings in tracked files"
 # each word is written with one letter in brackets: the pattern matches the word, but this file does not
 # contain it, so the check covers this file too. Exempt on purpose, and only these: support.json (the
 # maintainer's donation details, shown in the dashboard) and presets/default-presets.json (built-in team presets).
-if git grep -n -i -E "j[d]oe|b[i]gteam|a[l]ex|b[i]gshop|a[c]me-api|a[c]me88|s[h]opview|5[0]1" -- . ':!*.png' ':!support.json' ':!presets/default-presets.json'; then
+if git grep -n -i -E "j[d]oe|b[i]gteam|a[l]ex|b[i]gshop|a[c]me-api|a[c]me88|s[h]opview|5[0]1|w[e]bshop|s[h]elving|c[a]rtslip|c[a]rtpaid|c[o]mmon-shops|p[a]yment|c[u]rrent_shop|s[t]ocktake|a[d]r-0001" -- . ':!*.png' ':!support.json' ':!presets/default-presets.json'; then
   echo "FAIL personal or company strings above"; FAIL=1
 else
   echo "ok   none"

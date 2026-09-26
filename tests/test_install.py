@@ -252,6 +252,17 @@ class Installer(unittest.TestCase):
             self.assertEqual(result.returncode, 78, result.stderr)
             self.assertIn("not the fake gh", result.stderr)
 
+    def test_the_skills_read_the_checks_the_approval_does_not_wait_for(self):
+        with Sandbox() as box:
+            helper = os.path.join(REPO, "skills", "pr-review", "config.sh")
+
+            def said():
+                result = box.run([helper, "approval_skip_checks"])
+                return result.returncode, result.stdout
+            self.assertEqual(said(), (0, ""), "empty: wait for every check")
+            box.edit_config(lambda c: c.update(approval_skip_checks=["Deploy", "Lint"]))
+            self.assertEqual(said(), (0, "Deploy\nLint\n"), "one per line")
+
     def test_jira_site_comes_from_the_config(self):
         with Sandbox() as box:
             box.edit_config(lambda c: c.update(jira_site="https://acme.atlassian.net"))

@@ -14,6 +14,7 @@
   "jira_team": "",
   "tickets_dir": "{{sandbox}}/tickets",
   "reference_repos": [],
+  "approval_skip_checks": [],
   "repos": [
     {"repo": "acme/api", "name": "api", "blocker": true},
     {"repo": "acme/web", "name": "web", "stale_main_guard": false}

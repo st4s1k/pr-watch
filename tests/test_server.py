@@ -173,6 +173,15 @@ class Dashboard(unittest.TestCase):
                                             "update_check_interval": "0 (off) or at least 300 seconds",
                                             "label": "letters, digits, dots, dashes only", "me": "required"})
 
+    def test_approval_skip_checks_are_names_one_per_line(self):
+        _, saved = self.api.call("/api/config")
+        for given, wanted in ((" Deploy \n\nLint", ["Deploy", "Lint"]), (["Deploy"], ["Deploy"]), ([], [])):
+            code, answer = self.api.call("/api/config", {"config": dict(saved["config"], approval_skip_checks=given), "check": True})
+            self.assertEqual((code, answer["config"]["approval_skip_checks"]), (200, wanted), answer)
+        for wrong in (["Deploy", " "], [3], {"Deploy": True}):
+            code, answer = self.api.call("/api/config", {"config": dict(saved["config"], approval_skip_checks=wrong), "check": True})
+            self.assertEqual((code, answer["errors"]), (400, {"approval_skip_checks": "check names, one per line"}))
+
     def test_pages(self):
         code, html = self.api.call("/")
         self.assertEqual(code, 200)
@@ -229,6 +238,15 @@ class Changes(unittest.TestCase):
         self.proc, base, token = self.box.start_server()
         self.api = Client(base, token)
         return self.api.status()
+
+    def test_a_card_marks_the_check_the_approval_does_not_wait_for(self):
+        self.box.edit_config(lambda c: c.update(approval_skip_checks=["deploy"]))
+        self.box.repo("acme/web", lambda r: r["runs"]["0770000000000000000000000000000000000077"].insert(0, {
+            "name": "Deploy", "status": "in_progress", "conclusion": None, "html_url": "https://github.com/acme/web/actions/runs/78",
+            "pull_requests": [{"base": {"sha": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"}}]}))
+        ci = pr(self.restart(), "web", 77)["ci"]
+        self.assertEqual([(r["name"], r["state"], r["waited"]) for r in ci["runs"]],
+                         [("Deploy", "running", False), ("test", "green", True)])
 
     def test_unblock_dismisses_only_the_hold(self):
         code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 80, "ids": [8002, 8001]})

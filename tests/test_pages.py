@@ -413,11 +413,14 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait(f"cfgLoaded && !!{field}")
         self.assertEqual(page.js(f"[{field}.value, {field}.placeholder]"), ["1800", "1800"], "the value in force")
+        self.assertEqual(page.js("document.getElementById('f_approval_skip_checks').value"), "", "empty: no check names")
         page.click("#f_auto_update")
+        page.js("document.getElementById('f_approval_skip_checks').value = 'Deploy\\n\\n Lint '")
+        self.assertEqual(page.js("readForm().approval_skip_checks"), ["Deploy", "Lint"], "sent as a list, one per line")
         page.click("#cfgSave")
         page.wait(closed)                                 # the interval and label in force: no "Reload the watcher?"
-        self.assertEqual(saved("auto_update", "update_check_interval", "check_interval", "label"),
-                         (True, 1800, 60, "local.pr-watch"))
+        self.assertEqual(saved("auto_update", "update_check_interval", "check_interval", "label", "approval_skip_checks"),
+                         (True, 1800, 60, "local.pr-watch", ["Deploy", "Lint"]))
         page.click("#gearBtn")                            # a typo in a number is an error
         page.wait(f"cfgLoaded.auto_update === true && !!{field}")
         page.js(f"{field}.focus(); {field}.select()")
@@ -437,6 +440,24 @@ class Pages(unittest.TestCase):
         setup.js("(f => { f.value = ''; f.dispatchEvent(new Event('input')); step = 4; render(); })(document.getElementById('interval'))")
         self.assertIn("every 60 s", setup.js("document.querySelector('.summary').textContent"))
         self.assertEqual(page.errors() + setup.errors(), [])
+
+    def test_a_card_names_a_running_check_the_approval_does_not_wait_for(self):
+        page = self.page()
+
+        def pills(runs, state="running"):
+            return page.js("((runs, state) => { const box = document.createElement('div');"
+                           " box.innerHTML = cardOf({repo: 'web', number: 1, title: 't', url: 'https://x/pull/1', turn: 'author',"
+                           " reason: 'r', ci: {state, url: 'https://x/runs/1', runs}});"
+                           " return [...box.querySelectorAll('.pill')].map(p => [p.textContent.trim(), p.title]); })("
+                           + json.dumps(runs) + ", " + json.dumps(state) + ")")
+        deploy = {"name": "Deploy", "state": "running", "waited": False, "url": "https://x/runs/2"}
+        self.assertEqual(pills([deploy, {"name": "Lint", "state": "green", "waited": True}]),
+                         [["Deploy running", "The review's approval does not wait for it (⚙ Settings: Approval does not wait for)"]])
+        self.assertEqual(pills([deploy, {"name": "Lint", "state": "running", "waited": True}]), [["CI running", "The run"]])
+        self.assertEqual(pills([deploy, {"name": "Lint", "state": "red", "waited": True}], "red"),
+                         [["CI red", "The failing run"]], "a red check is never hidden behind the skipped one")
+        self.assertEqual(pills([{"name": "test", "state": "running"}]), [["CI running", "The run"]], "a server without the key")
+        self.assertEqual(page.errors(), [])
 
     def test_themes_auto_follows_macos_and_the_choice_is_kept(self):
         page = self.page()

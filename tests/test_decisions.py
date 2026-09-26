@@ -182,6 +182,33 @@ class Turns(unittest.TestCase):
         self.assertEqual(said(draft=True), "Draft")
 
 
+class ApprovalSkips(unittest.TestCase):
+    """approval_skip_checks: the checks the review's approval does not wait for (e.g. a deploy job)."""
+
+    def run_of(self, name, status="completed", conclusion="success"):
+        return {"name": name, "status": status, "conclusion": conclusion, "html_url": f"https://x/runs/{name}",
+                "pull_requests": [{"base": {"sha": MAIN}}]}
+
+    def test_a_listed_workflow_is_not_waited_for_case_aside(self):
+        runs = [self.run_of("Deploy", status="in_progress"), self.run_of("Lint")]
+        ci = server.ci_of(runs, MAIN, ["deploy", "Docs"])
+        self.assertEqual(ci["state"], "running", "it still runs, and a red one still blocks the merge")
+        self.assertEqual([(r["name"], r["waited"]) for r in ci["runs"]], [("Deploy", False), ("Lint", True)])
+        self.assertTrue(all(r["waited"] for r in server.ci_of(runs, MAIN)["runs"]), "empty: every check is waited for")
+
+    def test_a_skipped_check_still_running_never_hides_a_red_one(self):
+        runs = [self.run_of("Deploy", status="in_progress"), self.run_of("Lint", conclusion="failure")]
+        ci = server.ci_of(runs, MAIN, ["Deploy"])
+        self.assertEqual((ci["state"], ci["url"]), ("red", "https://x/runs/Lint"))
+        pr = {"ci": ci}
+        self.assertEqual(server.reason_of(pr, server.turn_of(pr)), "Author must fix: CI red")
+        self.assertEqual(server.ci_of(runs, MAIN)["state"], "running", "a waited check still running comes first")
+
+    def test_the_key_defaults_to_an_empty_list(self):
+        self.assertEqual(prwatch.expand({})["approval_skip_checks"], [])
+        self.assertEqual(prwatch.expand({"approval_skip_checks": None})["approval_skip_checks"], [])
+
+
 
 MAIN, OLD = "b" * 40, "c" * 40
 
@@ -589,7 +616,7 @@ class Config(unittest.TestCase):
         fresh = setup.new_config("github.com", "octo", ["acme/api", "acme/web"])
         self.assertEqual(prwatch.example_values(fresh), [])
         self.assertEqual([r["name"] for r in fresh["repos"]], ["api", "web"])
-        for key in ("jira_site", "jira_team", "tickets_dir", "reference_repos", "auto_update"):
+        for key in ("jira_site", "jira_team", "tickets_dir", "reference_repos", "approval_skip_checks", "auto_update"):
             self.assertIn(key, example, key)
             self.assertIn(key, example["_help"], key)
 

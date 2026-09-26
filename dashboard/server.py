@@ -67,9 +67,17 @@ while someone looks at it.
     GET  /api/errors       <state_dir>/errors.log for the Errors panel, newest first, each record with its text for
                            Copy details (prwatch.error_text), and the summary the Errors button's badge shows
     POST /api/errors/acknowledge   {"ids": [...]} or {"all": true}: acknowledges those records; answers as GET does
-    GET  /api/presets      the team presets (presets/default-presets.json; PR_WATCH_PRESETS: another file):
-                           {"host", "org", "presets", "error"}. No file: no presets, and the setup page has no
-                           "Your team" step
+    GET  /api/presets      the team presets: yours (<state_dir>/presets.json) first, then the built-in ones
+                           (presets/default-presets.json; PR_WATCH_PRESETS: another file) you did not hide, each
+                           with "builtIn"; the titles you hid, and what is wrong with either file (presets_answer).
+                           None at all: the setup page has no "Your team" step
+    POST /api/presets/save     {"title": the one of yours it replaces, or "", "base": that one as the page loaded
+                           it, "preset"}: checked like a Settings save (by its shape), then written to your file.
+                           Changed or deleted meanwhile (another tab): nothing is written, and "conflict" says which.
+                           A built-in preset is never changed
+    POST /api/presets/delete   {"title"}: deletes one of yours; a built-in one is only hidden in your file
+    POST /api/presets/restore  shows every built-in preset you hid again. Each change answers {ok, message, errors}
+                           and the presets as GET does; your file is written whole under a lock
     POST /api/presets/preview   {"title", "config"}: that preset merged into the page's config (the setup page's
                            answers, or the Settings form) and what it changes (apply_preset). Nothing is written:
                            the page shows the changes first, then saves the merged config its normal way (Install,
@@ -1439,19 +1447,75 @@ def rollback_config(request=None):
 # ---------- team presets: a team's repos with their switches, in one go ----------
 
 PRESET_REPO_KEYS = ("repo", "name", "blocker", "auto_review", "evidence")
+LOCAL_PRESETS = "presets.json"                      # your own presets and the built-in ones you hid (state folder)
+LOCAL_HELP = ("Your own team presets, and the built-in ones you hid: written by the dashboard (Settings, Team "
+              "presets). The format of presets/default-presets.json, with each preset's host in it and the evidence "
+              "optional; 'hidden' lists the titles of the built-in presets not offered here.")
 
 
-def preset_problems(raw):
-    """What is wrong with a presets file (presets/default-presets.json), one plain sentence each; none: it can be
-    used. The format: {"host", "org", "presets": [{"title", "jira_team" (optional), "repos": [{"repo" (owner/name),
-    "name" (short name), "blocker" (the Stale-main guard), "auto_review", "evidence" (why it is the team's)}],
-    "hours": {"from", "to"} and "check_interval" (both optional)}], "excluded": {team: why} (optional)}. Keys that
-    start with "_" are notes."""
+def preset_checks(preset, local=False):
+    """What is wrong with one preset, as (field, text) pairs; none: it can be used. The fields are the manager's:
+    "title", "host", "jira_team", "repos", "repos.<i>" (its i-th repo), "hours", "check_interval". A preset of yours
+    (local) needs no evidence; a built-in one does. Its host is checked when it has its own."""
+    checks = []
+    if not str(preset.get("title") or "").strip():
+        checks.append(("title", "no title"))
+    if "host" in preset and not HOST_OK.match(str(preset["host"] or "")):
+        checks.append(("host", "a host name, e.g. github.com"))
+    if not isinstance(preset.get("jira_team") or "", str):
+        checks.append(("jira_team", "jira_team is not text"))
+    repos = preset.get("repos")
+    if not isinstance(repos, list) or not repos:
+        checks.append(("repos", "no repos"))
+        repos = []
+    needed = PRESET_REPO_KEYS[:-1] if local else PRESET_REPO_KEYS
+    seen, names = set(), set()
+    for index, entry in enumerate(repos):
+        field = f"repos.{index}"
+        if not isinstance(entry, dict) or set(needed) - set(entry):
+            checks.append(("repos", "each repo needs " + ", ".join(needed)))
+            continue
+        repo, name, host = str(entry["repo"]), str(entry["name"]), str(entry.get("host") or "")
+        where = ((host or str(preset.get("host") or "")).lower(), repo.lower())
+        if not REPO_OK.match(repo):
+            checks.append((field, "not owner/name"))
+        elif where in seen:
+            checks.append((field, "listed twice"))
+        if not NAME_OK.match(name) or name in names:
+            checks.append((field, "short name must be unique, letters/digits/dashes"))
+        if host and not HOST_OK.match(host):
+            checks.append((field, "host must be a host name"))
+        if not all(isinstance(entry[key], bool) for key in ("blocker", "auto_review")):
+            checks.append((field, "blocker and auto_review are true or false"))
+        if not local and not str(entry["evidence"]).strip():
+            checks.append((field, "no evidence"))
+        seen.add(where)
+        names.add(name)
+    hours = preset.get("hours")
+    if hours is not None and not (isinstance(hours, dict) and all(prwatch.hhmm(hours.get(end)) for end in ("from", "to"))):
+        checks.append(("hours", f"from and to, {prwatch.HOURS_RULE}"))
+    every = preset.get("check_interval")
+    if every is not None and (isinstance(every, bool) or not isinstance(every, int) or not (every == 0 or every >= 30)):
+        checks.append(("check_interval", "0 (manual) or at least 30 seconds"))
+    return checks
+
+
+def preset_problems(raw, local=False):
+    """What is wrong with a presets file, one plain sentence each; none: it can be used. The format (the built-in
+    presets/default-presets.json): {"host", "org", "presets": [{"title", "host" (optional: its own), "jira_team"
+    (optional), "repos": [{"repo" (owner/name), "name" (short name), "host" (optional: its own), "blocker" (the
+    Stale-main guard), "auto_review", "evidence" (why it is the team's)}], "hours": {"from", "to"} and
+    "check_interval" (both optional)}], "excluded": {team: why} (optional)}. Keys that start with "_" are notes.
+    Your own file (local: <state_dir>/presets.json) has each preset's host instead of the file's, needs no
+    evidence, and lists the built-in presets you hid: "hidden": [titles]."""
     if not isinstance(raw, dict):
         return ["not a JSON object"]
     problems = []
-    if not HOST_OK.match(str(raw.get("host") or "")):
+    if not local and not HOST_OK.match(str(raw.get("host") or "")):
         problems.append("host: a host name, e.g. github.com")
+    hidden = raw.get("hidden", [])
+    if local and not (isinstance(hidden, list) and all(isinstance(title, str) for title in hidden)):
+        problems.append("hidden: a list of titles")
     presets = raw.get("presets")
     if not isinstance(presets, list):
         return problems + ["presets: a list"]
@@ -1462,42 +1526,33 @@ def preset_problems(raw):
             continue
         title = str(preset.get("title") or "").strip()
         where = title or f"preset {index + 1}"
-        if not title:
-            problems.append(f"{where}: no title")
-        elif title.lower() in titles:
+        if title and title.lower() in titles:
             problems.append(f"{where}: listed twice")
         titles.add(title.lower())
-        if not isinstance(preset.get("jira_team") or "", str):
-            problems.append(f"{where}: jira_team is not text")
-        repos = preset.get("repos")
-        if not isinstance(repos, list) or not repos:
-            problems.append(f"{where}: no repos")
-            continue
-        seen, names = set(), set()
-        for entry in repos:
-            if not isinstance(entry, dict) or set(PRESET_REPO_KEYS) - set(entry):
-                problems.append(f"{where}: each repo needs " + ", ".join(PRESET_REPO_KEYS))
-                continue
-            repo, name = str(entry["repo"]), str(entry["name"])
-            if not REPO_OK.match(repo):
-                problems.append(f"{where}: {repo}: not owner/name")
-            elif repo.lower() in seen:
-                problems.append(f"{where}: {repo}: listed twice")
-            if not NAME_OK.match(name) or name in names:
-                problems.append(f"{where}: {repo}: short name must be unique, letters/digits/dashes")
-            if not all(isinstance(entry[key], bool) for key in ("blocker", "auto_review")):
-                problems.append(f"{where}: {repo}: blocker and auto_review are true or false")
-            if not str(entry["evidence"]).strip():
-                problems.append(f"{where}: {repo}: no evidence")
-            seen.add(repo.lower())
-            names.add(name)
-        hours = preset.get("hours")
-        if hours is not None and not (isinstance(hours, dict) and all(prwatch.hhmm(hours.get(end)) for end in ("from", "to"))):
-            problems.append(f"{where}: hours: from and to, {prwatch.HOURS_RULE}")
-        every = preset.get("check_interval")
-        if every is not None and (isinstance(every, bool) or not isinstance(every, int) or not (every == 0 or every >= 30)):
-            problems.append(f"{where}: check_interval: 0 (manual) or at least 30 seconds")
+        for field, text in preset_checks(dict(preset, host=preset.get("host") or "") if local else preset, local):
+            if field.startswith("repos."):
+                problems.append(f"{where}: {preset['repos'][int(field[6:])]['repo']}: {text}")
+            elif field in ("host", "hours", "check_interval"):
+                problems.append(f"{where}: {field}: {text}")
+            else:
+                problems.append(f"{where}: {text}")
     return problems
+
+
+def kept_preset(preset, host):
+    """A preset of a file that passed preset_problems, as the pages get it: with its host (its own, or the file's)
+    and only the keys of the format (evidence "" where a preset of yours has none)."""
+    kept = {"title": str(preset["title"]).strip(), "host": preset.get("host") or host,
+            "jira_team": preset.get("jira_team") or "", "repos": []}
+    for entry in preset["repos"]:
+        item = {key: entry.get(key, "") for key in PRESET_REPO_KEYS}
+        if entry.get("host"):
+            item["host"] = entry["host"]
+        kept["repos"].append(item)
+    for key in ("hours", "check_interval"):
+        if preset.get(key) is not None:
+            kept[key] = preset[key]
+    return kept
 
 
 def broken_presets(empty, error, detail):
@@ -1509,9 +1564,9 @@ def broken_presets(empty, error, detail):
 
 
 def team_presets():
-    """{"host", "org", "presets", "error"} for the pages, each preset with its host. No file: no presets and no
-    error (the setup page then has no "Your team" step); a file that is wrong: no presets, and what is wrong (also
-    reported: broken_presets)."""
+    """The built-in presets: {"host", "org", "presets", "error"}, each preset with its host. No file: no presets and
+    no error; a file that is wrong: no presets, and what is wrong (also reported: broken_presets). Nothing ever
+    writes that file: the manager keeps its changes in your own (read_local)."""
     empty = {"host": None, "org": None, "presets": [], "error": None}
     try:
         with open(PRESETS_FILE, encoding="utf-8") as source:
@@ -1525,15 +1580,56 @@ def team_presets():
     if problems:
         return broken_presets(empty, f"{os.path.basename(PRESETS_FILE)}: " + "; ".join(problems[:3]),
                               "\n".join(problems))
-    presets = []
-    for preset in raw["presets"]:
-        kept = {"title": str(preset["title"]).strip(), "host": raw["host"], "jira_team": preset.get("jira_team") or "",
-                "repos": [{key: entry[key] for key in PRESET_REPO_KEYS} for entry in preset["repos"]]}
-        for key in ("hours", "check_interval"):
-            if preset.get(key) is not None:
-                kept[key] = preset[key]
-        presets.append(kept)
-    return {"host": raw["host"], "org": raw.get("org") or "", "presets": presets, "error": None}
+    return {"host": raw["host"], "org": raw.get("org") or "",
+            "presets": [kept_preset(preset, raw["host"]) for preset in raw["presets"]], "error": None}
+
+
+def local_path():
+    """Your own presets, in the state folder (the app's: ~/Library/Application Support/PR Watch/state): an update
+    never touches it (it is outside this checkout, so git never counts it as a local change either; the app's update
+    swaps only the app), and an uninstall keeps it unless --purge. The app's Import keeps the checkout's state
+    folder, so the checkout's presets are the app's (setup_import); both copies' servers write it under one lock."""
+    return os.path.join(WATCH_DIR, LOCAL_PRESETS)
+
+
+def read_local():
+    """Your presets file: {"presets", "hidden", "error"}. No file: none, and no error; a file that is wrong: none,
+    what is wrong, and the whole list of it ("detail"), which presets_answer reports."""
+    empty = {"presets": [], "hidden": [], "error": None}
+    try:
+        with open(local_path(), encoding="utf-8") as source:
+            raw = json.load(source)
+    except FileNotFoundError:
+        return empty
+    except (OSError, ValueError) as failure:
+        return dict(empty, error=f"{LOCAL_PRESETS}: not readable ({str(failure)[:120]})", detail=str(failure))
+    problems = preset_problems(raw, local=True)
+    if problems:
+        return dict(empty, error=f"{LOCAL_PRESETS}: " + "; ".join(problems[:3]), detail="\n".join(problems))
+    return {"presets": [kept_preset(preset, None) for preset in raw["presets"]],
+            "hidden": list(raw.get("hidden") or []), "error": None}
+
+
+def presets_answer():
+    """GET /api/presets, and what each change answers with: {"host" and "org" (the built-in file's), "presets"
+    (yours first, then the built-in ones you did not hide, each with "builtIn"), "hidden" (the titles of the
+    built-in ones you hid), "error" (what is wrong with the built-in file), "local": {"path", "error"} (your
+    file)}. A built-in preset with the title of one of yours is left out: yours wins. A file that is wrong is
+    reported, and the other one still works."""
+    built, local = team_presets(), read_local()
+    if local["error"]:
+        report("team presets", "warning", f"Your team presets not shown: {local['error']}",
+               f"{local_path()}\n{local['detail']}",
+               f"Fix {local_path()}, or change a preset in ⚙ Settings → Team presets…: the file is then kept as "
+               f"{LOCAL_PRESETS}.broken and a new one started.")
+    hidden = {title.lower() for title in local["hidden"]}
+    mine = [dict(preset, builtIn=False) for preset in local["presets"]]
+    left_out = hidden | {preset["title"].lower() for preset in mine}
+    return {"host": built["host"], "org": built["org"],
+            "presets": mine + [dict(preset, builtIn=True) for preset in built["presets"]
+                               if preset["title"].lower() not in left_out],
+            "hidden": [preset["title"] for preset in built["presets"] if preset["title"].lower() in hidden],
+            "error": built["error"], "local": {"path": local_path(), "error": local["error"]}}
 
 
 def window_text(hours):
@@ -1561,7 +1657,8 @@ def apply_preset(config, preset):
     taken = {str(entry.get("name") or str(entry.get("repo") or "").split("/")[-1]) for entry in repos}
     listed, added, changed, same = set(), [], [], []
     for item in preset["repos"]:
-        key = (preset["host"].lower(), item["repo"].lower())
+        home = item.get("host") or preset["host"]           # a repo on another host than the preset's names its own
+        key = (home.lower(), item["repo"].lower())
         listed.add(key)
         entry = watched.get(key)
         if entry is None:
@@ -1572,8 +1669,8 @@ def apply_preset(config, preset):
             entry = {"repo": item["repo"], "name": name, "blocker": item["blocker"]}
             if not item["auto_review"]:
                 entry["auto_review"] = False
-            if preset["host"].lower() != host.lower():
-                entry["host"] = preset["host"]
+            if home.lower() != host.lower():
+                entry["host"] = home
             repos.append(entry)
             added.append(dict(item, name=name, host=entry.get("host")))
             continue
@@ -1617,24 +1714,163 @@ def apply_preset(config, preset):
     return merged, {"added": added, "changed": changed, "same": same, "kept": kept, "settings": settings}
 
 
+def missing_preset(title, what):
+    """A preset the page names that is not there (any more): the page may be older than the files. Reported."""
+    message = f"no team preset called {title or '(none)'}"
+    report("team presets", "warning", f"{what}: {message}", None,
+           "Reload the page: the presets may have changed since it opened.")
+    return {"ok": False, "message": message}
+
+
 def preview_preset(request):
     """POST /api/presets/preview: {"title", "config"} -> {ok, title, config (merged), changes}. The page shows the
     changes and saves the merged config its normal way (Install, or Settings' Save): nothing is written here."""
     title = str(request.get("title") or "").strip()
-    found = team_presets()
+    found = presets_answer()
     preset = next((p for p in found["presets"] if p["title"].lower() == title.lower()), None)
-    if preset is None and found["error"]:                 # a wrong file: team_presets has reported it
+    if preset is None and found["error"]:                 # a wrong built-in file: team_presets has reported it
         return {"ok": False, "message": found["error"]}
     if preset is None:
-        message = f"no team preset called {title or '(none)'}"
-        report("team presets", "warning", f"Preset preview failed: {message}", None,
-               "Reload the page: the presets file may have changed since it opened.")
-        return {"ok": False, "message": message}
+        return missing_preset(title, "Preset preview failed")
     config = request.get("config")
     if not isinstance(config, dict):
         config = prwatch.read_raw() if config_exists() else {}
     merged, changes = apply_preset(config, preset)
     return {"ok": True, "title": preset["title"], "config": merged, "changes": changes}
+
+
+# ---------- team presets of your own: the manager in Settings (Team presets…) ----------
+
+def change_local(change):
+    """change(local) on your presets file ({"presets", "hidden"}), under its lock: changes from two tabs at once are
+    both kept (a save over a preset another tab changed is refused: save_preset). What change returns is the answer;
+    only an answer with "ok" writes the file back, whole (a temp file put in place). A file that could not be read
+    is then kept as presets.json.broken and a new one started, and the answer says so."""
+    os.makedirs(WATCH_DIR, exist_ok=True)
+    path = local_path()
+    with open(path + ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        found = read_local()
+        mine = {"presets": [] if found["error"] else found["presets"],
+                "hidden": [] if found["error"] else found["hidden"]}
+        answer = change(mine)
+        if not answer["ok"]:
+            return answer
+        if DRY_RUN:
+            return dict(answer, message=answer["message"] + " (dry run: nothing written)")
+        if found["error"]:
+            os.replace(path, path + ".broken")
+            answer["message"] += f". {LOCAL_PRESETS} could not be read: kept as {LOCAL_PRESETS}.broken"
+        with open(path + ".tmp", "w", encoding="utf-8") as out:
+            json.dump({"_help": LOCAL_HELP, **mine}, out, indent=2, ensure_ascii=False)
+            out.write("\n")
+        os.replace(path + ".tmp", path)
+        return answer
+
+
+def preset_from_form(raw, host):
+    """The manager's form as a preset, tidied the way Settings tidies a config: text trimmed, an empty short name is
+    the repo's own, an empty host is `host` (your default host), a repo's own host kept only where it differs;
+    hours or a check interval left empty are left out (applying it then keeps yours)."""
+    raw = raw if isinstance(raw, dict) else {}
+
+    def text(value):
+        return str(value if value is not None else "").strip()
+    preset = {"title": text(raw.get("title")), "host": text(raw.get("host")) or host,
+              "jira_team": text(raw.get("jira_team")), "repos": []}
+    for entry in raw.get("repos") if isinstance(raw.get("repos"), list) else []:
+        entry = entry if isinstance(entry, dict) else {}
+        repo, own = text(entry.get("repo")), text(entry.get("host"))
+        item = {"repo": repo, "name": text(entry.get("name")) or repo.split("/")[-1],
+                "blocker": entry.get("blocker") is not False, "auto_review": entry.get("auto_review") is not False,
+                "evidence": text(entry.get("evidence"))}
+        if own and own.lower() != preset["host"].lower():
+            item["host"] = own
+        preset["repos"].append(item)
+    hours = raw.get("hours") if isinstance(raw.get("hours"), dict) else {}
+    ends = {end: text(hours.get(end)) for end in ("from", "to")}
+    if any(ends.values()):
+        preset["hours"] = {end: prwatch.hhmm(value) or value for end, value in ends.items()}
+    every = text(raw.get("check_interval"))
+    if every:
+        preset["check_interval"] = int(every) if every.isdigit() else every
+    return preset
+
+
+def save_preset(request):
+    """POST /api/presets/save {"title": the preset of yours it replaces ("" for a new one), "base": that preset as
+    the page loaded it, "preset": the manager's form}: checked like Settings checks a config, by its shape (applying
+    it goes through Settings' Save, which asks GitHub). Its title is its own: no other preset of yours has it, and
+    no built-in one unless it is the one it replaces (yours wins over a built-in one a release brought later). A
+    built-in preset never changes: Duplicate makes one of yours from it. The one it replaces changed since the page
+    loaded it ("conflict": "changed"; without "base" it is saved over), or is gone ("conflict": "gone"): another tab
+    did that, and nothing is written. Answers {ok, errors {field: text}, message} and the presets."""
+    preset = preset_from_form(request.get("preset"), prwatch.load(allow_missing=True)["github_host"])
+    was, base = str(request.get("title") or "").strip(), request.get("base")
+    base = {key: value for key, value in base.items() if key != "builtIn"} if isinstance(base, dict) else None
+    errors = {}
+    for field, text in preset_checks(preset, local=True):
+        errors.setdefault(field, text)
+    built = {found["title"].lower() for found in team_presets()["presets"]}
+
+    def change(local):
+        titles = [mine["title"].lower() for mine in local["presets"]]
+        if was and was.lower() not in titles:
+            return dict(missing_preset(was, "Preset not saved"), conflict="gone")
+        if was and base is not None and local["presets"][titles.index(was.lower())] != base:
+            return {"ok": False, "conflict": "changed", "message": f"{was} changed in another tab since you opened it"}
+        title = preset["title"].lower()
+        if title in built and title != was.lower():
+            errors.setdefault("title", "a built-in preset has this title")
+        elif title != was.lower() and title in titles:
+            errors.setdefault("title", "another preset of yours has this title")
+        if errors:
+            return {"ok": False, "errors": errors, "message": "Some fields need a fix."}
+        if was:
+            local["presets"][titles.index(was.lower())] = preset
+        else:
+            local["presets"].append(preset)
+        return {"ok": True, "errors": {}, "message": f"Saved {preset['title']}"}
+    answer = change_local(change)
+    return dict(presets_answer(), **answer)
+
+
+def delete_preset(request):
+    """POST /api/presets/delete {"title"}: a preset of yours is deleted; a built-in one is only hidden here
+    (presets/default-presets.json is never written): Restore built-ins brings it back."""
+    title = str(request.get("title") or "").strip()
+    built = [found["title"] for found in team_presets()["presets"]]
+
+    def change(local):
+        titles = [mine["title"].lower() for mine in local["presets"]]
+        if title.lower() in titles:
+            gone = local["presets"].pop(titles.index(title.lower()))
+            return {"ok": True, "message": f"Deleted {gone['title']}"}
+        name = next((found for found in built if found.lower() == title.lower()), None)
+        if name is None:
+            return missing_preset(title, "Preset not deleted")
+        if name.lower() not in {hidden.lower() for hidden in local["hidden"]}:
+            local["hidden"].append(name)
+        return {"ok": True, "message": f"Hid {name}: Restore built-ins brings it back"}
+    answer = change_local(change)
+    return dict(presets_answer(), **answer)
+
+
+def restore_presets(request):
+    """POST /api/presets/restore: the built-in presets you hid are offered again."""
+    built = [found["title"] for found in team_presets()["presets"]]
+
+    def change(local):
+        hidden = {title.lower() for title in local["hidden"]}
+        back = [title for title in built if title.lower() in hidden]
+        local["hidden"] = []
+        return {"ok": True, "message": "Back: " + ", ".join(back) if back else "No built-in preset was hidden"}
+    answer = change_local(change)
+    return dict(presets_answer(), **answer)
+
+
+PRESET_CHANGES = {"/api/presets/save": save_preset, "/api/presets/delete": delete_preset,
+                  "/api/presets/restore": restore_presets}
 
 
 # ---------- setup wizard ----------
@@ -1669,8 +1905,9 @@ def setup_state():
 
 def setup_import():
     """The desktop app's first setup, next to a copy that runs now (a git checkout): its config.json becomes the
-    app's, with the same state folder, so the review marks, the logs and the guard's records go on. The Install
-    step then moves the watcher to the app. A failure also goes to the Errors panel; nothing is imported then."""
+    app's, with the same state folder, so the review marks, the logs, the guard's records and your own team presets
+    (presets.json) go on. The Install step then moves the watcher to the app. A failure also goes to the Errors
+    panel; nothing is imported then."""
     job = prwatch.other_install() if prwatch.APP and not config_exists() else None
     if not job:
         if prwatch.APP and not config_exists():          # the copy the page offered stopped, or moved, meanwhile
@@ -1929,7 +2166,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/errors":
             self.send(200, errors_answer())
         elif path == "/api/presets":
-            self.send(200, team_presets())
+            self.send(200, presets_answer())
         elif path == "/api/setup/state":
             self.send(200, setup_state())
         elif path == "/api/setup/login":
@@ -1997,6 +2234,15 @@ class Handler(BaseHTTPRequestHandler):
                 report("team presets", "error", f"Preset preview failed: {failure}", traceback.format_exc(),
                        "Nothing was saved. Correct the value it names, then choose the team again.")
             self.send(200 if result["ok"] else 400, result)
+            return
+        if path in PRESET_CHANGES:
+            try:
+                result = PRESET_CHANGES[path](request)
+            except Exception as failure:
+                result = {"ok": False, "message": f"not changed: {str(failure)[:200]}"}
+                report("team presets", "error", f"Team presets not changed: {failure}", traceback.format_exc(),
+                       f"Nothing was changed. Check that {local_path()} can be written, then try again.")
+            self.send(200 if result["ok"] else 409 if result.get("conflict") else 400, result)
             return
         if path == "/api/update":
             try:

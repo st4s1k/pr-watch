@@ -9,6 +9,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -974,7 +975,9 @@ class TeamPresets(unittest.TestCase):
         with Sandbox() as box:
             proc, base, token = box.start_server()
             api = Client(base, token)
-            self.assertEqual(api.call("/api/presets"), (200, {"host": None, "org": None, "presets": [], "error": None}))
+            self.assertEqual(api.call("/api/presets"), (200, {
+                "host": None, "org": None, "presets": [], "hidden": [], "error": None,
+                "local": {"path": os.path.join(box.state, "presets.json"), "error": None}}))
             self.assertEqual(api.call("/api/presets", token=False)[0], 403)
             self.assertEqual(errors(box), {}, "no file is not an error")
             code, answer = api.call("/api/presets/preview", {"title": "Rockets"})
@@ -1049,6 +1052,178 @@ class TeamPresets(unittest.TestCase):
             code, found = api.call("/api/presets")
             self.assertTrue(found["error"].startswith("presets.json: not readable ("), found["error"])
             self.assertIn("Team presets not shown: " + found["error"], errors(box))
+
+
+class PresetManager(unittest.TestCase):
+    """Settings' Team presets…: your own presets in <state_dir>/presets.json (new, edit, delete), the built-in ones
+    only hidden and restored there; the built-in file (tests/fixtures/presets.json, copied) never changes."""
+    SUNS = {"title": "Suns", "host": "", "jira_team": "ACME-Suns", "hours": {"from": "", "to": ""}, "check_interval": "",
+            "repos": [{"repo": "acme/api", "name": "", "host": "", "blocker": True, "auto_review": False, "evidence": ""},
+                      {"repo": "corp/one", "name": "one", "host": "ghe.example.com", "blocker": False, "auto_review": True,
+                       "evidence": "The team's own list"}]}
+
+    def start(self, box):
+        box.presets()
+        with open(box.env["PR_WATCH_PRESETS"], "rb") as source:
+            self.built_in = source.read()
+        proc, base, token = box.start_server()
+        return Client(base, token)
+
+    def untouched(self, box):
+        with open(box.env["PR_WATCH_PRESETS"], "rb") as source:
+            self.assertEqual(source.read(), self.built_in, "the built-in file is never written")
+
+    def titles(self, answer):
+        return [(preset["title"], preset["builtIn"]) for preset in answer["presets"]]
+
+    def test_yours_are_made_changed_and_deleted_through_the_api(self):
+        with Sandbox() as box:
+            api = self.start(box)
+            for path in ("/api/presets/save", "/api/presets/delete", "/api/presets/restore"):
+                self.assertEqual(api.call(path, {"title": "Moons"}, token=False)[0], 403, path)
+            code, found = api.call("/api/presets")
+            self.assertEqual((code, self.titles(found)), (200, [("Rockets", True), ("Moons", True)]))
+            code, answer = api.call("/api/presets/save", {"title": "", "preset": self.SUNS})
+            self.assertEqual((code, answer["message"]), (200, "Saved Suns"), answer)
+            self.assertEqual(self.titles(answer), [("Suns", False), ("Rockets", True), ("Moons", True)], "yours first")
+            self.assertEqual(answer["presets"][0], {"title": "Suns", "host": "github.com", "jira_team": "ACME-Suns",
+                                                    "builtIn": False, "repos": [
+                {"repo": "acme/api", "name": "api", "blocker": True, "auto_review": False, "evidence": ""},
+                {"repo": "corp/one", "name": "one", "host": "ghe.example.com", "blocker": False, "auto_review": True,
+                 "evidence": "The team's own list"}]})
+            with open(os.path.join(box.state, "presets.json")) as saved:
+                self.assertEqual([preset["title"] for preset in json.load(saved)["presets"]], ["Suns"])
+            before = box.state_file("presets.json")          # wrong: said per field, and nothing is written
+            wrong = dict(self.SUNS, title="moons", hours={"from": "25:00", "to": "17:00"}, check_interval="10",
+                         repos=[dict(self.SUNS["repos"][0], repo="api")])
+            code, answer = api.call("/api/presets/save", {"title": "", "preset": wrong})
+            self.assertEqual((code, answer["ok"], answer["errors"]), (400, False, {
+                "title": "a built-in preset has this title", "repos.0": "not owner/name",
+                "hours": "from and to, a time of day, 24 h (HH:MM, e.g. 08:00)",
+                "check_interval": "0 (manual) or at least 30 seconds"}))
+            self.assertEqual(box.state_file("presets.json"), before)
+            rockets = found["presets"][0]                     # Duplicate: a built-in one saved as one of yours
+            code, answer = api.call("/api/presets/save", {"title": "", "preset": dict(rockets, title="Rockets copy")})
+            self.assertEqual(code, 200, answer)
+            self.assertEqual([entry["evidence"] for entry in answer["presets"][1]["repos"]],
+                             [entry["evidence"] for entry in rockets["repos"]])
+            self.assertEqual(answer["presets"][1]["hours"], {"from": "09:00", "to": "17:00"})
+            suns = answer["presets"][0]                       # as a page loaded it
+            code, answer = api.call("/api/presets/save", {"title": "suns", "base": suns,
+                                                          "preset": dict(self.SUNS, title="Stars", check_interval=300)})
+            self.assertEqual((code, self.titles(answer)[:2]), (200, [("Stars", False), ("Rockets copy", False)]),
+                             "renamed in its place")
+            stars = answer["presets"][0]                      # two tabs open it; one saves, then the other
+            code, answer = api.call("/api/presets/save", {"title": "Stars", "base": stars,
+                                                          "preset": dict(stars, check_interval=600)})
+            self.assertEqual(code, 200, answer)
+            before = box.state_file("presets.json")
+            mine = dict(stars, jira_team="ACME-Stars")
+            code, answer = api.call("/api/presets/save", {"title": "Stars", "base": stars, "preset": mine})
+            self.assertEqual((code, answer["conflict"], answer["message"]),
+                             (409, "changed", "Stars changed in another tab since you opened it"))
+            self.assertEqual(box.state_file("presets.json"), before, "the other tab's change is not lost unasked")
+            code, answer = api.call("/api/presets/save", {"title": "Stars", "preset": mine})   # Save mine over it
+            self.assertEqual((code, answer["presets"][0]["jira_team"], answer["presets"][0]["check_interval"]),
+                             (200, "ACME-Stars", 300))
+            code, answer = api.call("/api/presets/save", {"title": "Stars", "preset": dict(self.SUNS, title="rockets COPY")})
+            self.assertEqual((code, answer["errors"]), (400, {"title": "another preset of yours has this title"}))
+            code, answer = api.call("/api/presets/preview", {"title": "stars"})   # applying one of yours
+            self.assertEqual(code, 200, answer)
+            changes = answer["changes"]
+            self.assertEqual([(entry["name"], entry["host"]) for entry in changes["added"]], [("one", "ghe.example.com")])
+            self.assertEqual([(entry["name"], entry["what"]) for entry in changes["changed"]],
+                             [("api", ["automatic review on → off"])])
+            self.assertEqual((changes["kept"], changes["settings"]), (["web"], [
+                {"what": "Check every", "from": "1 min", "to": "5 min"}, {"what": "Jira team", "from": "none", "to": "ACME-Stars"}]))
+            code, answer = api.call("/api/presets/delete", {"title": "Rockets copy"})
+            self.assertEqual((code, answer["message"], self.titles(answer)),
+                             (200, "Deleted Rockets copy", [("Stars", False), ("Rockets", True), ("Moons", True)]))
+            self.assertEqual(errors(box), {}, "nothing failed so far")
+            code, answer = api.call("/api/presets/delete", {"title": "Rockets copy"})   # gone meanwhile (another tab)
+            self.assertEqual((code, answer["message"]), (400, "no team preset called Rockets copy"))
+            self.assertEqual(list(errors(box)), ["Preset not deleted: no team preset called Rockets copy"])
+            before = box.state_file("presets.json")          # saved from a tab that still has it: Save as new then
+            code, answer = api.call("/api/presets/save", {"title": "Rockets copy", "preset": self.SUNS})
+            self.assertEqual((code, answer["conflict"], answer["message"]),
+                             (409, "gone", "no team preset called Rockets copy"))
+            self.assertEqual(box.state_file("presets.json"), before)
+            self.assertEqual(errors(box)["Preset not saved: no team preset called Rockets copy"]["severity"], "warning")
+            self.assertEqual(len(errors(box)), 2)
+            self.assertNotIn("presets.json.tmp", os.listdir(box.state), "written whole, then put in place")
+            self.untouched(box)
+            self.assertEqual(box.mutations(), [], "nothing posted on GitHub")
+
+    def test_a_built_in_one_is_hidden_and_restored(self):
+        with Sandbox() as box:
+            api = self.start(box)
+            code, answer = api.call("/api/presets/delete", {"title": "moons"})
+            self.assertEqual((code, answer["message"], self.titles(answer), answer["hidden"]),
+                             (200, "Hid Moons: Restore built-ins brings it back", [("Rockets", True)], ["Moons"]))
+            with open(os.path.join(box.state, "presets.json")) as saved:
+                self.assertEqual(json.load(saved)["hidden"], ["Moons"])
+            code, answer = api.call("/api/presets/preview", {"title": "Moons"})
+            self.assertEqual((code, answer["message"]), (400, "no team preset called Moons"), "not offered while hidden")
+            code, answer = api.call("/api/presets/restore", {})
+            self.assertEqual((code, answer["message"], self.titles(answer), answer["hidden"]),
+                             (200, "Back: Moons", [("Rockets", True), ("Moons", True)], []))
+            self.assertEqual(api.call("/api/presets/restore", {})[1]["message"], "No built-in preset was hidden")
+            with open(os.path.join(box.state, "presets.json"), "w") as out:   # a release brings a built-in one
+                json.dump({"presets": [{"title": "Moons", "host": "github.com", "repos": [   # with the title of yours
+                    {"repo": "acme/web", "name": "web", "blocker": True, "auto_review": True}]}], "hidden": []}, out)
+            code, found = api.call("/api/presets")
+            self.assertEqual(self.titles(found), [("Moons", False), ("Rockets", True)], "yours wins")
+            code, answer = api.call("/api/presets/save", {"title": "Moons", "base": found["presets"][0],
+                                                          "preset": dict(found["presets"][0], check_interval=300)})
+            self.assertEqual((code, answer["message"]), (200, "Saved Moons"), "still yours to change")
+            code, answer = api.call("/api/presets/save", {"title": "", "preset": dict(found["presets"][0], title="Rockets")})
+            self.assertEqual((code, answer["errors"]), (400, {"title": "a built-in preset has this title"}))
+            self.untouched(box)
+
+    def test_a_broken_file_of_yours_is_kept_aside_by_the_next_change(self):
+        with Sandbox() as box:
+            api = self.start(box)
+            path = os.path.join(box.state, "presets.json")
+            with open(path, "w") as out:
+                json.dump({"presets": [{"title": "X", "repos": []}]}, out)
+            code, found = api.call("/api/presets")
+            self.assertEqual((self.titles(found), found["local"]["error"]), ([("Rockets", True), ("Moons", True)],
+                             "presets.json: X: host: a host name, e.g. github.com; X: no repos"), "the built-in ones still work")
+            with open(path, "w") as out:
+                out.write("{not json")
+            code, found = api.call("/api/presets")
+            self.assertTrue(found["local"]["error"].startswith("presets.json: not readable ("), found["local"])
+            record = errors(box)["Your team presets not shown: " + found["local"]["error"]]
+            self.assertEqual((record["source"], record["severity"]), ("team presets", "warning"))
+            self.assertIn("presets.json.broken", record["fixHint"])
+            code, answer = api.call("/api/presets/save", {"title": "", "preset": self.SUNS})
+            self.assertEqual((code, answer["message"]),
+                             (200, "Saved Suns. presets.json could not be read: kept as presets.json.broken"))
+            self.assertEqual((box.state_file("presets.json.broken"), answer["local"]["error"]), ("{not json", None))
+            self.assertEqual(self.titles(answer)[0], ("Suns", False))
+            self.untouched(box)
+
+    def test_two_changes_at_once_both_stay_and_a_failed_write_is_reported(self):
+        with Sandbox() as box:
+            api = self.start(box)
+            titles = [f"Team {n}" for n in range(8)]
+            with ThreadPoolExecutor(max_workers=8) as pool:   # each reads the file and writes it back, under the lock
+                answers = list(pool.map(lambda title: api.call("/api/presets/save", {
+                    "title": "", "preset": dict(self.SUNS, title=title)}), titles))
+            self.assertEqual([code for code, _ in answers], [200] * 8)
+            code, found = api.call("/api/presets")
+            self.assertEqual(sorted(title for title, mine in self.titles(found) if not mine), titles)
+            before = box.state_file("presets.json")
+            os.makedirs(os.path.join(box.state, "presets.json.tmp"))   # the new file cannot be written
+            code, answer = api.call("/api/presets/delete", {"title": "Team 0"})
+            self.assertEqual((code, answer["ok"]), (400, False))
+            self.assertTrue(answer["message"].startswith("not changed: "), answer["message"])
+            [record] = errors(box).values()
+            self.assertEqual((record["source"], record["severity"]), ("team presets", "error"))
+            self.assertTrue(record["message"].startswith("Team presets not changed: "), record["message"])
+            self.assertIn("Nothing was changed", record["fixHint"])
+            self.assertEqual(box.state_file("presets.json"), before)
+            self.untouched(box)
 
 
 class Wizard(unittest.TestCase):

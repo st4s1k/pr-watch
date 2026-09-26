@@ -1,9 +1,9 @@
 """The pages themselves. Every theme's colours are checked from common.css (no browser). The rest runs the dashboard
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
 fake launchctl), the header's chip and watch owner, the automatic-review hours, Buy me a coffee, Recent's pages,
-Settings with an older config, the team presets (the setup page's Your team step, Settings' Apply a team preset…),
-the Errors panel, the themes, the update dialog and What's new, and the page with browser storage off. Without Google
-Chrome those are skipped."""
+Settings with an older config, the team presets (the setup page's Your team step, Settings' Apply a team preset…
+and Team presets…), the Errors panel, the themes, the update dialog and What's new, and the page with browser
+storage off. Without Google Chrome those are skipped."""
 import base64
 import json
 import os
@@ -771,21 +771,23 @@ class Pages(unittest.TestCase):
         self.assertEqual(plain.errors() + page.errors(), [])
 
     def test_settings_apply_a_team_preset_after_its_changes_through_the_normal_save(self):
-        plain = self.page()                               # no presets file: no button
+        plain = self.page()                               # no presets at all: only Team presets…, to make one
         plain.click("#gearBtn")
         plain.wait("cfgLoaded && !!document.getElementById('teamBox')")
-        self.assertEqual(plain.js("loadTeams().then(() => document.getElementById('teamBox').innerHTML)"), "")
+        self.assertEqual(plain.js("loadTeams().then(() => [...document.querySelectorAll('#teamBox button')].map(b => b.textContent))"),
+                         ["Team presets…"])
         box = Sandbox()                                   # its own server, with the test presets
         self.addCleanup(box.close)
         box.presets()
         box.edit_config(lambda config: config["repos"].append({"repo": "acme/tools", "name": "tools", "blocker": False}))
-        with open(box.env["PR_WATCH_PRESETS"], "w") as out:   # a wrong presets file first: no button, and why
+        with open(box.env["PR_WATCH_PRESETS"], "w") as out:   # a wrong presets file first: no Apply, and why
             out.write('{"host": "github.com", "presets": "none"}')
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box)
         page.click("#gearBtn")
-        self.assertEqual(page.wait("document.querySelector('#teamBox .err') && document.getElementById('teamBox').textContent"),
+        self.assertEqual(page.wait("document.querySelector('#teamBox .err') && document.querySelector('#teamBox .err').textContent"),
                          "presets.json: presets: a list")
+        self.assertIsNone(page.js("document.getElementById('teamBtn')"))
         box.presets()
         page.js("closeSettings()")
         page.click("#gearBtn")
@@ -828,6 +830,127 @@ class Pages(unittest.TestCase):
         self.assertEqual((config["check_interval"], config["auto_review"]["hours"], config["jira_team"], config["title"]),
                          (300, {"from": "09:00", "to": "17:00"}, "ACME-Rockets", "Team watch"))
         self.assertEqual(plain.errors() + page.errors(), [])
+
+    def test_the_team_presets_manager_makes_yours_and_only_hides_built_in_ones(self):
+        """⚙ Settings → Team presets…: New from your config, Edit, Duplicate a built-in one, Delete one of yours,
+        Delete (hide) a built-in one, Restore built-ins; an edit another tab saved first is not lost unasked. Yours
+        come first in both choosers; the built-in file never changes."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.presets()
+        box.hosts(lambda hosts: hosts.update({"ghe.example.com": dict(hosts["github.com"], login="octo-ghe", extra_repos=[])}))
+        box.readable_repo("corp/one", "ghe.example.com")   # a repo you watch on another host keeps it in a preset
+        box.edit_config(lambda config: config["repos"].append({"repo": "corp/one", "name": "one", "host": "ghe.example.com",
+                                                               "blocker": False}))
+        with open(box.env["PR_WATCH_PRESETS"], "rb") as source:
+            built_in = source.read()
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        rows = ("[...document.querySelectorAll('#preBody .prelist .team')].map(t => t.querySelector('.pretitle').textContent"
+                " + ' | ' + [...t.querySelectorAll('button')].map(b => b.textContent).join(' '))")
+        listed = "!document.getElementById('p_title') && !!document.querySelector('#preBody .prelist')"
+        toast = "document.getElementById('toastText').textContent === {}"
+
+        def saved():
+            with open(os.path.join(box.state, "presets.json")) as source:
+                return json.load(source)
+        page.click("#gearBtn")
+        page.wait("!!document.getElementById('presetsBtn') && !!document.getElementById('teamBtn')")
+        page.js("document.getElementById('presetsBtn').focus()")   # as from the keyboard: Close gives the focus back
+        page.click("#presetsBtn")
+        page.wait(f"document.getElementById('presetsPanel').classList.contains('open') && {listed}")
+        self.assertEqual(page.js(rows), ["Rocketsbuilt-in | Duplicate Delete", "Moonsbuilt-in | Duplicate Delete"])
+        self.assertEqual(page.js("[document.getElementById('preRestore').disabled, document.activeElement.id]"), [True, "preTitle"])
+        page.click("#preFromConfig")                      # the repos you watch with their switches, your hours and interval
+        page.wait("!!document.getElementById('p_title')")
+        self.assertEqual(page.js("readPreset()"), {"title": "", "host": "github.com", "jira_team": "",
+                                                   "hours": {"from": "00:00", "to": "00:00"}, "check_interval": "60", "repos": [
+            {"repo": "acme/api", "name": "api", "host": "", "blocker": True, "auto_review": True, "evidence": ""},
+            {"repo": "acme/web", "name": "web", "host": "", "blocker": False, "auto_review": True, "evidence": ""},
+            {"repo": "corp/one", "name": "one", "host": "ghe.example.com", "blocker": False, "auto_review": True, "evidence": ""}]})
+        page.click("#preSave")                            # no title: said under it, as Settings does, and nothing saved
+        self.assertEqual(page.wait("document.querySelector('#preBody .field.bad .err') && [document.querySelector("
+                                   "'#preBody .field.bad .err').textContent, document.activeElement.id]"), ["no title", "p_title"])
+        self.assertFalse(os.path.exists(os.path.join(box.state, "presets.json")))
+        page.js("document.getElementById('p_title').value = 'Suns'")
+        page.click("#preSave")
+        page.wait(toast.format("'Saved Suns'") + f" && {listed}")
+        self.assertEqual(page.js(rows), ["Suns | Edit Duplicate Delete", "Rocketsbuilt-in | Duplicate Delete",
+                                         "Moonsbuilt-in | Duplicate Delete"])
+        page.click('[data-pre-edit="0"]')                 # Edit: an evidence line and the interval
+        page.wait("document.getElementById('p_title') && document.getElementById('p_title').value === 'Suns'")
+        page.js("document.querySelector('#preRows [data-r=\"evidence\"]').value = 'CODEOWNERS: * @acme/suns';"
+                " document.getElementById('p_check_interval').value = '300'")
+        for escape in (False, True):                      # Cancel, then Escape: not saved yet, it asks first; Settings stays
+            if escape:
+                page.key("Escape", 27)
+            else:
+                page.click("#preCancel")
+            self.dialog(page, "Discard changes?")
+            self.assertEqual(page.js("document.getElementById('dlgSub').textContent"), "This preset is not saved.")
+            page.click("#dlgB0")
+            page.wait("!document.getElementById('dialog').classList.contains('open')")
+            self.assertEqual(page.js("['presetsPanel', 'settings'].map(id => document.getElementById(id).classList.contains('open'))"),
+                             [True, True])
+        page.click("#preSave")
+        page.wait(listed)
+        self.assertEqual([(p["title"], p["check_interval"], p["repos"][0]["evidence"], p["repos"][2]["host"])
+                          for p in saved()["presets"]], [("Suns", 300, "CODEOWNERS: * @acme/suns", "ghe.example.com")])
+        page.click('[data-pre-edit="0"]')                 # another tab saves Suns while it is open here
+        page.wait("document.getElementById('p_title') && document.getElementById('p_title').value === 'Suns'")
+        self.assertTrue(page.js("post('/api/presets/save', {title: 'Suns', preset: Object.assign({}, teams.presets[0],"
+                                " {check_interval: 600})}).then(d => d.ok)"))
+        page.js("document.getElementById('p_jira_team').value = 'ACME-Suns'")
+        page.click("#preSave")
+        self.assertEqual(self.dialog(page, "Suns changed in another tab")[2:],
+                         [["Keep editing", "Discard mine", "Save mine over it"], "Keep editing"])
+        self.assertEqual(saved()["presets"][0]["check_interval"], 600, "not saved over unasked")
+        page.click("#dlgB2")
+        page.wait(toast.format("'Saved Suns'") + f" && {listed}")
+        self.assertEqual([(p["jira_team"], p["check_interval"]) for p in saved()["presets"]], [("ACME-Suns", 300)])
+        page.click('[data-pre-dup="1"]')                  # Duplicate a built-in one: yours, with its repos and evidence
+        page.wait("document.getElementById('p_title') && document.getElementById('p_title').value === 'Rockets copy'")
+        self.assertEqual(page.js("(p => [p.hours, p.check_interval, p.repos.map(r => r.evidence)])(readPreset())"),
+                         [{"from": "09:00", "to": "17:00"}, "300", ["CODEOWNERS: * @acme/rockets",
+                          "Jira: 12 of 12 tickets in its PRs are Team = ACME-Rockets", "CODEOWNERS: * @acme/rockets"]])
+        page.click("#preSave")
+        page.wait(toast.format("'Saved Rockets copy'") + f" && {listed}")
+        self.assertEqual(page.js(rows)[:2], ["Suns | Edit Duplicate Delete", "Rockets copy | Edit Duplicate Delete"])
+        page.click('[data-pre-del="1"]')                  # Delete one of yours
+        self.assertEqual(self.dialog(page, "Delete Rockets copy?")[2:], [["Cancel", "Delete"], "Cancel"])
+        page.click("#dlgB1")
+        page.wait(toast.format("'Deleted Rockets copy'"))
+        page.click('[data-pre-del="2"]')                  # Delete a built-in one: only hidden here
+        self.assertEqual(self.dialog(page, "Hide Moons?")[2:], [["Cancel", "Hide"], "Cancel"])
+        page.click("#dlgB1")
+        page.wait(toast.format("'Hid Moons: Restore built-ins brings it back'"))
+        self.assertEqual(page.js(rows), ["Suns | Edit Duplicate Delete", "Rocketsbuilt-in | Duplicate Delete"])
+        self.assertEqual(page.js("[document.getElementById('preRestore').textContent, document.getElementById('preRestore').disabled,"
+                                 " document.querySelector('#preBody > p.meta').textContent.endsWith('Hidden: Moons.')]"),
+                         ["Restore built-ins (1)", False, True])
+        self.assertEqual(saved()["hidden"], ["Moons"])
+        page.click("#preClose")                           # back in Settings: the chooser has yours first, not the hidden one
+        page.wait("!document.getElementById('presetsPanel').classList.contains('open') && document.activeElement.id === 'presetsBtn'")
+        page.click("#teamBtn")
+        self.dialog(page, "Apply a team preset")
+        self.assertEqual(page.js("[...document.querySelectorAll('#dlgBody .team')].map(t => t.textContent)"),
+                         ["Suns3 repos: api, web, one · you watch them allChoose…",
+                          "Rockets3 repos: api, web, jobs · you watch 2Choose…"])
+        page.click("#dlgB0")
+        page.wait("!document.getElementById('dialog').classList.contains('open')")
+        page.click("#presetsBtn")
+        page.wait(listed)
+        page.click("#preRestore")
+        page.wait(toast.format("'Back: Moons'"))
+        self.assertEqual(page.js(rows), ["Suns | Edit Duplicate Delete", "Rocketsbuilt-in | Duplicate Delete",
+                                         "Moonsbuilt-in | Duplicate Delete"])
+        setup = self.page(f"{base}/setup?t={token}", box=box,
+                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        setup.js("step = at(stepTeam); render()")
+        self.assertEqual(setup.js("[...document.querySelectorAll('.team b')].map(b => b.textContent)"), ["Suns", "Rockets", "Moons"])
+        with open(box.env["PR_WATCH_PRESETS"], "rb") as source:
+            self.assertEqual(source.read(), built_in, "the built-in file never changes")
+        self.assertEqual(page.errors() + setup.errors(), [])
 
     def test_themes_auto_follows_macos_and_the_choice_is_kept(self):
         page = self.page()

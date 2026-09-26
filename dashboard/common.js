@@ -95,7 +95,7 @@ function teamList(presets, escape, host, repos) {       // one row per team: its
   const key = (h, repo) => `${String(h || "").toLowerCase()}/${String(repo || "").toLowerCase()}`;
   const watched = new Set((repos || []).map(r => key(r.host || host, r.repo)));
   return `<div class="teams">${presets.map((p, i) => {
-    const mine = p.repos.filter(r => watched.has(key(p.host, r.repo))).length;
+    const mine = p.repos.filter(r => watched.has(key(r.host || p.host, r.repo))).length;   // a repo may name its own host
     const where = key(p.host, "") === key(host, "") ? "" : " on " + p.host;
     const note = !mine ? "" : mine === p.repos.length ? " · you watch them all" : ` · you watch ${mine}`;
     return `<div class="team"><div class="tx"><b>${escape(p.title)}</b><span class="hint">${p.repos.length} repo${p.repos.length === 1 ? "" : "s"}`

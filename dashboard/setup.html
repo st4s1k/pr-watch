@@ -261,7 +261,7 @@ function stepCheck() {
   const found = S.importFrom && !S.configured ? S.importFrom : null;   // the app next to a checkout that runs now
   $("step").innerHTML = `<h2>1 · Check</h2><p class="lead">What this Mac needs. Green is ready. Red has a fix next to it.</p>
     ${found ? `<div class="warnbox good">PR watch already runs on this Mac, from ${esc(found.where)}. <button class="primary" id="importBtn">Import its settings</button>
-      <div class="meta">Its repos, switches and state folder, so its review marks and logs go on. Step ${at(stepInstall) + 1} then moves the watcher here.</div></div>` : ""}
+      <div class="meta">Its repos, switches and state folder, so its review marks, logs and your own team presets go on. Step ${at(stepInstall) + 1} then moves the watcher here.</div></div>` : ""}
     ${missing.length ? `<div class="warnbox">${missing.length} thing${missing.length === 1 ? "" : "s"} to fix before installing.</div>` : '<div class="warnbox good">Everything required is ready.</div>'}
     <div class="group-title"><h2 style="font-size:13px;text-transform:uppercase;color:var(--muted)">Required</h2></div><div class="rows">${req.map(row).join("")}</div>
     <div class="group-title"><h2 style="font-size:13px;text-transform:uppercase;color:var(--muted)">Optional</h2></div><div class="rows">${opt.map(row).join("")}</div>
@@ -276,7 +276,10 @@ async function importSettings() {
   const r = await post("/api/setup/import", {});
   toast(r.message || (r.ok ? "Imported" : "Not imported"), !r.ok);
   S = await get("/api/setup/state");
-  if (r.ok) { answers = initialAnswers(); loadRepos(); }
+  if (r.ok) {                                             // that copy's state folder holds its own team presets
+    TEAMS = await get("/api/presets").catch(() => TEAMS);
+    answers = initialAnswers(); loadRepos();
+  }
   render();
 }
 async function refreshChecks() {

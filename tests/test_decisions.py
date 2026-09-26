@@ -1,6 +1,6 @@
 """Unit-ish checks of the decisions: what each card says, when the chip turns red, what Unblock may touch,
-how config values and log lines are read, what a team preset adds and changes (and the built-in presets file's
-format). No server, no subprocess except review-status.py in dry run.
+how config values and log lines are read, what a team preset adds and changes (and the format of the built-in
+presets file and of your own). No server, no subprocess except review-status.py in dry run.
 Every folder these tests make lives in UNIT_HOME, which is deleted when the test process ends."""
 import atexit
 import importlib.util
@@ -935,6 +935,51 @@ class TeamPresets(unittest.TestCase):
                          [("acme/web", "web-2", "github.example.com"), ("acme/jobs", "jobs", "github.example.com")],
                          "acme/web on github.com is another repo")
         self.assertEqual(len(merged["repos"]), 4)
+
+    def test_a_preset_repo_that_names_its_own_host_is_watched_there(self):
+        preset = dict(self.preset("Moons"), repos=[dict(self.preset("Moons")["repos"][0], host="github.example.com"),
+                                                   dict(self.preset("Moons")["repos"][0], repo="acme/api", name="api")])
+        merged, changes = server.apply_preset(self.CONFIG, preset)
+        self.assertEqual(merged["repos"][-1], {"repo": "acme/tools", "name": "tools-2", "blocker": False,
+                                               "host": "github.example.com"}, "acme/tools on github.com is another repo")
+        self.assertEqual([(entry["name"], entry["host"]) for entry in changes["added"]], [("tools-2", "github.example.com")])
+        self.assertEqual([entry["name"] for entry in changes["changed"]], ["api"], "the others on the preset's host")
+
+    def test_your_own_file_names_each_host_needs_no_evidence_and_lists_the_hidden(self):
+        mine = {"title": "Suns", "host": "github.com", "repos": [
+            {"repo": "acme/api", "name": "api", "blocker": True, "auto_review": True},
+            {"repo": "corp/one", "name": "one", "host": "github.example.com", "blocker": False, "auto_review": True}]}
+        self.assertEqual(server.preset_problems({"presets": [mine], "hidden": ["Moons"]}, local=True), [])
+        self.assertEqual(server.preset_problems({"presets": [dict(mine, host="")], "hidden": "Moons"}, local=True),
+                         ["hidden: a list of titles", "Suns: host: a host name, e.g. github.com"])
+        self.assertEqual(server.preset_problems({"host": "github.com", "presets": [mine]}), [
+            "Suns: each repo needs repo, name, blocker, auto_review, evidence"] * 2, "a built-in one needs its evidence")
+        twice = dict(mine, repos=mine["repos"] + [dict(mine["repos"][1], name="one-2"), dict(mine["repos"][0], name="api-2",
+                                                                                           host="github.example.com")])
+        self.assertEqual(server.preset_problems({"presets": [twice]}, local=True), ["Suns: corp/one: listed twice"],
+                         "the same repo on another host is another repo")
+
+    def test_the_managers_form_is_tidied_and_checked_like_settings(self):
+        form = {"title": " Suns ", "host": "", "jira_team": " ", "hours": {"from": "8:00", "to": ""},
+                "check_interval": "10", "repos": [
+                    {"repo": " acme/api ", "name": "", "host": "github.com", "blocker": True, "auto_review": False,
+                     "evidence": " mine "},
+                    {"repo": "api", "name": "api", "host": "github.example.com", "blocker": False, "auto_review": True,
+                     "evidence": ""}]}
+        preset = server.preset_from_form(form, "github.com")
+        self.assertEqual(preset, {"title": "Suns", "host": "github.com", "jira_team": "", "repos": [
+            {"repo": "acme/api", "name": "api", "blocker": True, "auto_review": False, "evidence": "mine"},
+            {"repo": "api", "name": "api", "blocker": False, "auto_review": True, "evidence": "", "host": "github.example.com"}],
+            "hours": {"from": "08:00", "to": ""}, "check_interval": 10})
+        self.assertEqual(server.preset_checks(preset, local=True), [
+            ("repos.1", "not owner/name"), ("repos.1", "short name must be unique, letters/digits/dashes"),
+            ("hours", "from and to, a time of day, 24 h (HH:MM, e.g. 08:00)"),
+            ("check_interval", "0 (manual) or at least 30 seconds")])
+        empty = server.preset_from_form(dict(form, hours={"from": " ", "to": ""}, check_interval=""), "github.com")
+        self.assertNotIn("hours", empty, "left empty: applying keeps yours")
+        self.assertNotIn("check_interval", empty)
+        self.assertEqual(server.preset_from_form(dict(form, check_interval="?"), "github.com")["check_interval"], "?",
+                         "not a number: kept, so the check says so")
 
 
 if __name__ == "__main__":

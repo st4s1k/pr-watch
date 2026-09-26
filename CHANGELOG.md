@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Team presets of your own
+- **Added** ⚙ Settings → **Team presets…**, next to **Apply a team preset…**: your own team presets and the built-in ones in one list, the built-in ones tagged "built-in". **New preset** starts an empty one; **New from your config** fills it with the repos you watch and their switches, your automatic-review hours, check interval and Jira team. **Edit** changes one of yours (title, host, Jira team, hours, interval, and the repos with their switches and evidence), checked like Settings, each problem under its field. Each change is saved at once.
+- **Added** A built-in preset never changes: **Duplicate** makes one of yours from it, **Delete** only hides it on this Mac, and **Restore built-ins** brings back every one you hid. **Delete** on one of yours deletes it. `presets/default-presets.json` is never written.
+- **Added** Yours are kept in `<state_dir>/presets.json`, in the same format (each preset names its host; the evidence is optional): an update never touches it, and `./uninstall.sh` keeps it unless `--purge`. When a release brings a built-in preset with the title of one of yours, yours stays and you can still change it. The setup page's **Your team** step and **Apply a team preset…** list yours first, then the built-in ones you did not hide.
+- **Added** When your file cannot be read, the built-in presets still show, **Team presets…** and **Errors** say what is wrong, and your next change keeps it as `presets.json.broken` and starts a new one. Changes from two tabs to different presets are both kept; saving a preset another tab changed or deleted since you opened it asks first: **Save mine over it** (or **Save as new**), or **Discard mine**.
+
 ## v1.2.0 · 2026-09-26
 
 ### Desktop app (DMG)

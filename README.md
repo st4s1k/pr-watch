@@ -57,7 +57,7 @@ Settings and state live in `~/Library/Application Support/PR Watch` (`config.jso
 
 A git checkout gets the same window and menu bar, built on your Mac: `./install.sh` puts it on the Desktop, running the checkout's own files and `config.json` (it needs `swiftc`, from the Command Line Tools). Its notifications still come from Script Editor or terminal-notifier, and it opens at login only once you tick **Open at Login**.
 
-**Moving from a checkout to the DMG app:** the app's first setup offers **Import its settings**: the checkout's repos, switches and state folder, so its review marks and logs go on. The last step, **Install**, then moves the watcher to the app. A dashboard whose watcher runs another copy says so on top, with **Run it from here**. Only these two move the watcher: an update, an interval or a Settings save in a copy that does not run it leaves it where it is.
+**Moving from a checkout to the DMG app:** the app's first setup offers **Import its settings**: the checkout's repos, switches and state folder, so its review marks, logs and your own team presets go on. The last step, **Install**, then moves the watcher to the app. A dashboard whose watcher runs another copy says so on top, with **Run it from here**. Only these two move the watcher: an update, an interval or a Settings save in a copy that does not run it leaves it where it is.
 
 `bin/build-app.sh` builds the app and the DMG into `dist/` and prints the SHA-256. Each release gets its DMG twice over: `bin/release.sh` builds it on the maintainer's Mac and attaches it, and `.github/workflows/release-dmg.yml` builds it on a macOS runner (`macos-latest`, or the label in the repo variable `MACOS_RUNNER`), signed and notarized when the Developer ID secrets are set, and replaces it.
 
@@ -116,7 +116,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | `repos` | `[{repo, name, blocker}]`; `blocker` is the Stale-main guard for that repo (`stale_main_guard` works too); add `host` / `me` for a repo on another host | — |
 | `check_interval` | Seconds between checks (30 or more). `0` is Manual: the watcher checks only when you press **Check now** (the Stale-main guard and the watcher's update check run in that check too; the dashboard still looks for a new release when it starts). The header's presets set Manual or 1 min to 1 h | `60` |
 | `notifications` | macOS notifications | `true` |
-| `state_dir` | Logs, review state, switches | `~/.pr-watch` (the app: `~/Library/Application Support/PR Watch/state`) |
+| `state_dir` | Logs, review state, switches, your own team presets | `~/.pr-watch` (the app: `~/Library/Application Support/PR Watch/state`) |
 | `label` | Name of the background job | `local.pr-watch` |
 | `auto_review` | `{enabled, hours, max_lines, max_per_day}` — whether a coding agent reviews new events by itself, when (`hours: {from, to}`, local time, 24 h), and its limits; per repo `"auto_review": false` | on, 08:00–19:00, no limits |
 | `auto_update` | Install a new release by itself when it is safe | `false` |
@@ -132,12 +132,13 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 
 ### Team presets
 
-A team preset is a team's repos with their switches (Stale-main guard, automatic review), and optionally the automatic-review hours and the check interval. The built-in ones are in `presets/default-presets.json`: one per team, each repo with the evidence that it is the team's (CODEOWNERS, the Jira Team field of the tickets in its PRs). The file's `_help` describes the format.
+A team preset is a team's repos with their switches (Stale-main guard, automatic review), and optionally the automatic-review hours, the check interval and the Jira team. The built-in ones are in `presets/default-presets.json`: one per team, each repo with the evidence that it is the team's (CODEOWNERS, the Jira Team field of the tickets in its PRs). The file's `_help` describes the format. Your own are in `<state_dir>/presets.json` (`~/.pr-watch/presets.json`; the app: `~/Library/Application Support/PR Watch/state/presets.json`), in the same format (each preset names its host; the evidence is optional): an update never touches it (the app's swaps only the app), and `./uninstall.sh` keeps it unless `--purge`, as the app's **Uninstall** does. The app's **Import its settings** keeps the checkout's state folder, so its presets come along.
 
-- **In the setup**: the **Your team** step lists them. **Choose…** shows every change first — repos added (with their evidence), switches changed, hours or interval changed — and **Apply** puts them in your answers; nothing is saved until **Install**.
+- **In the setup**: the **Your team** step lists them, yours first. **Choose…** shows every change first — repos added (with their evidence), switches changed, hours or interval changed — and **Apply** puts them in your answers; nothing is saved until **Install**.
 - **Later**: ⚙ Settings → **Apply a team preset…** (under Repos), the same list and changes. **Apply** saves the form through the normal Save, with any other edit you have not saved yet (the changes say so): it is checked with GitHub, and the Stale-main guard lists the PRs it would hold first.
+- **Your own**: ⚙ Settings → **Team presets…**, next to it, lists yours and the built-in ones (tagged "built-in"). **New preset** starts an empty one; **New from your config** fills it with the repos you watch and their switches, your hours, interval and Jira team. **Edit** changes one of yours: its title, host, Jira team, hours, interval, and its repos with their switches and evidence, checked like Settings (no other preset may have its title). A built-in preset never changes: **Duplicate** makes one of yours from it, and **Delete** only hides it on this Mac; **Restore built-ins** brings back every one you hid. Each change is saved at once; a preset another tab changed or deleted since you opened it is not saved over without asking.
 - Applying adds, it never removes: a repo you watch that the preset does not list stays, and the changes name it ("Not in this preset, kept"). A preset's Jira team fills yours only when it is empty.
-- Without the file there is no **Your team** step and no button. A file that is wrong has none either: step 2 of the setup and Settings say what is wrong with it.
+- Without any preset there is no **Your team** step and no **Apply a team preset…**; **Team presets…** is always there. A built-in file that is wrong: step 2 of the setup and Settings say what is wrong with it. Your own file that is wrong: **Team presets…** says so, and your next change there keeps it as `presets.json.broken` and starts a new one. Both also go to **Errors**.
 
 ## Daily use
 

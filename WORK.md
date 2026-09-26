@@ -16,8 +16,8 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Building side by side, each in its own folder: Background review sessions (`../pr-watch-background`), Errors part
-2 (`../pr-watch-dev`), Team presets part 2 (`../pr-watch-presets2`).
+Building side by side, each in its own folder: Background review sessions (`../pr-watch-background`, being
+fitted onto main), Errors part 2 (`../pr-watch-dev`).
 
 **Live install state:** automatic review is off since Friday 2026-09-25 evening (weekend). The maintainer turns it back
 on from the dashboard. The watcher and the stale-main guard keep running.
@@ -51,15 +51,13 @@ come at the very end: every UI item above changes them.
    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
    broken state, read-only folders, launchctl and notification failures).
-5. **Team presets, part 2.** Manager in Settings: edit, duplicate, delete (built-ins too, hidden locally), create
-   (blank or from the current config), restore built-ins.
-6. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
+5. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
    edge. Wrap them; no sideways scroll.
-7. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
+6. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
    `dashboard-settings`, `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add
    `docs/make-screenshots.sh` (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they
    can be redone after any UI change. `themes.png` keeps all the themes.
-8. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
+7. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
    light page and on a dark one). Inspiration only, not a copy: take the palette from spring.io when built and tune
    it with the contrast checks. They go under "Colour themes" in the picker and into `docs/themes.png`. Names to
    settle when built: the brand name, or a neutral one as with Ocean Breeze.

@@ -15,6 +15,11 @@ shipped is in `CHANGELOG.md`.
   interval, when it has them); a repo you watch that it does not list stays, and is only named. Every change is
   shown before anything is saved.
   Why: a preset is a starting point; repos you chose yourself must not vanish behind one click.
+- **Your own team presets live in `<state_dir>/presets.json`; the built-in file is never written.** Delete on a
+  built-in preset only hides it on this Mac (Restore built-ins brings it back); to change one, Duplicate it.
+  Why: a release replaces `presets/default-presets.json`, so an edit there would be lost or block the update; the
+  state folder is outside the checkout, survives updates and an uninstall without `--purge`, and already holds
+  the rest of what is yours (logs, errors, review state).
 - **Reviews run in the background.** When automatic review is on, the watcher starts the Claude session itself
   (inside tmux), and the dashboard has a terminal for it.
   Why: chosen over opening a Terminal window, which must stay open and uses usage while it waits.

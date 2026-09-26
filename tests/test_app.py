@@ -594,8 +594,8 @@ class Unbuilt(unittest.TestCase, App):
 
     def test_a_running_checkout_is_imported_and_its_watcher_moves_to_the_app(self):
         """The app's first setup next to a checkout that runs: Import takes its config.json and keeps its state
-        folder (review marks, logs); the app's dashboard stays its own in that shared folder; the setup's Install
-        moves the watcher to the app, and the checkout's dashboard then says where it runs."""
+        folder (review marks, logs, your own team presets); the app's dashboard stays its own in that shared folder;
+        the setup's Install moves the watcher to the app, and the checkout's dashboard then says where it runs."""
         os.remove(self.config)
         self.box.edit_config(lambda c: c.pop("state_dir", None))   # the checkout's default: ~/.pr-watch
         shared = os.path.join(self.box.home, ".pr-watch")
@@ -607,8 +607,18 @@ class Unbuilt(unittest.TestCase, App):
         state = app.call("/api/setup/state")[1]
         self.assertEqual((state["configured"], state["importFrom"]["where"], state["importFrom"]["config"]),
                          (False, REPO, self.box.config))
+        os.makedirs(shared, exist_ok=True)                 # the checkout's own team presets, in its state folder
+        with open(os.path.join(shared, "presets.json"), "w") as out:
+            json.dump({"presets": [{"title": "My team", "host": "github.com", "repos": [
+                {"repo": "acme/web", "name": "web", "blocker": True, "auto_review": True}]}]}, out)
+
+        def mine():
+            answer = app.call("/api/presets")[1]
+            return [preset["title"] for preset in answer["presets"] if not preset["builtIn"]], answer["local"]["path"]
+        self.assertEqual(mine()[0], [])
         code, answer = app.call("/api/setup/import", {})
         self.assertEqual((code, answer["message"]), (200, f"imported the settings of {REPO}"), answer)
+        self.assertEqual(mine(), (["My team"], os.path.join(shared, "presets.json")))
         with open(self.config) as source:
             imported = source.read()
         self.assertEqual(json.loads(imported)["state_dir"], shared)

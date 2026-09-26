@@ -5,7 +5,7 @@
 #   errors      errors.log: one record per error with a count, secrets blanked out, rotation, two writers at once
 #   server      the dashboard API against a temp config: turns, links, Unblock, login check, pause, release,
 #               Check now, port and token reuse, a repo that goes down, the setup wizard's install and gh login,
-#               the team presets and their preview
+#               the team presets, their preview and the manager (yours, the built-in ones hidden and restored)
 #   install     install.sh --help / --check / --dry-run / a real install / uninstall.sh, the three questions
 #   watcher     one cycle: holds, a wrong login, notifications, pause, GitHub down
 #   sessions    claims and the watch owner: one session per review pass, the hook, the event monitor

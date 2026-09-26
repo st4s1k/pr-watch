@@ -159,6 +159,20 @@ a.item:hover { background: var(--grey-bg); }
 .remove { border: 0; background: none; color: var(--red); font-size: 16px; }
 .repo-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .repo-actions .err { color: var(--red); font-size: 12.5px; font-weight: 600; }
+#teamBox { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* Team presets…: the manager over Settings. Its list (a small "built-in" tag on the ones pr-watch brings), then
+   the editor: Settings' fields and repo rows, each row with its evidence on a line of its own */
+.prebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+.prelist .team { flex-wrap: wrap; }
+.prelist .tx { min-width: 220px; }
+.pretitle { display: flex; align-items: center; gap: 8px; }
+.preacts { display: flex; gap: 6px; flex-wrap: wrap; }
+.preacts button { padding: 4px 11px; font-size: 12.5px; }
+.presub { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
+.field .hourpair { display: flex; align-items: center; gap: 6px; }
+.field .hourpair input[type=text] { width: 80px; }
+#preRows .repo-row + .repo-row { border-top: 1px solid var(--line); padding-top: 6px; }
+.repo-row .evidence { grid-column: 1 / -1; }
 .version { border: 0; background: none; box-shadow: none; padding: 2px 4px; display: inline-flex; align-items: center; gap: 6px;
   color: var(--muted); font-size: 12.5px; font-weight: 550; }
 .version:hover { background: none; color: var(--text); }
@@ -248,7 +262,7 @@ a.item:hover { background: var(--grey-bg); }
 .linkbtn .badge { margin-left: 5px; vertical-align: 1px; }
 .badge.warn { background: var(--amber-bg); color: var(--amber); } .badge.quiet { background: var(--grey-bg); color: var(--grey); }
 .pill.crit { background: var(--red); color: var(--on-red); }
-.errhead { display: flex; align-items: flex-start; gap: 12px; } .errhead > div { flex: 1; min-width: 0; }
+.errhead, .prehead { display: flex; align-items: flex-start; gap: 12px; } .errhead > div, .prehead > div { flex: 1; min-width: 0; }
 .errbar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
 .errbar label:not(.switch) { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .errbar select { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line);
@@ -267,7 +281,7 @@ a.item:hover { background: var(--grey-bg); }
 .eitem summary { cursor: pointer; font-weight: 600; width: fit-content; }
 .eitem pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--grey-bg); color: var(--text);
   font: 12px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
-.errempty { color: var(--muted); padding: 22px 0 8px; text-align: center; }
+.errempty, .preempty { color: var(--muted); padding: 22px 0 8px; text-align: center; }
 </style>
 <script>/*{{COMMON_JS}}*/</script>
 </head>
@@ -354,6 +368,13 @@ a.item:hover { background: var(--grey-bg); }
       <button class="linkbtn" id="cfgSetup" title="The guided setup: checks, repos, options, extras, install">Re-run setup</button>
       <button id="cfgClose">Close</button>
     </div>
+  </div>
+</div>
+<div class="modal" id="presetsPanel">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="preTitle">
+    <div class="prehead"><div><h2 id="preTitle" tabindex="-1">Team presets</h2><div class="path" id="prePath"></div></div>
+      <button id="preClose">Close</button></div>
+    <div id="preBody"></div>
   </div>
 </div>
 <div class="modal" id="errorsPanel">
@@ -805,14 +826,15 @@ $("toastClose").onclick = () => { $("toast").className = "toast"; };
 
 // ---------- keyboard: an open dialog or Settings keeps the focus inside, and gives it back on close ----------
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
-function topLayer() {
-  return $("dialog").classList.contains("open") ? $("dialog") : $("settings").classList.contains("open") ? $("settings")
-    : errorsOpen() ? $("errorsPanel") : null;
+function topLayer() {                                  // Team presets… opens over Settings
+  return $("dialog").classList.contains("open") ? $("dialog") : presetsOpen() ? $("presetsPanel")
+    : $("settings").classList.contains("open") ? $("settings") : errorsOpen() ? $("errorsPanel") : null;
 }
 function syncLayers() {                                 // what is behind the top layer takes no focus and no clicks
   const top = topLayer();
   $("page").inert = !!top; $("toast").inert = !!top;
-  $("settings").inert = top === $("dialog"); $("errorsPanel").inert = top === $("dialog");
+  $("settings").inert = top === $("dialog") || top === $("presetsPanel"); $("errorsPanel").inert = top === $("dialog");
+  $("presetsPanel").inert = top === $("dialog");
 }
 function focusables(layer) { return [...layer.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length && !el.closest("[inert]")); }
 document.addEventListener("keydown", e => {
@@ -873,6 +895,7 @@ document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if (!$("themeMenu").hidden) closeThemeMenu(true);
   else if ($("dialog").classList.contains("open")) closeDialog();
+  else if (presetsOpen()) tryClosePresets();
   else if ($("settings").classList.contains("open")) tryCloseSettings();
   else if (errorsOpen()) closeErrors();
 });
@@ -1279,8 +1302,8 @@ function drawConfig(cfg, errors) {
     <div id="repoRows">` + (cfg.repos || []).map((r, i) => repoRow(r, errors["repos." + i])).join("") + `</div>
     <div class="repo-actions"><button id="addRepo">+ Add repo</button><span id="teamBox"></span></div>`;
   $("cfgForm").innerHTML = html;
-  $("addRepo").onclick = () => { $("repoRows").insertAdjacentHTML("beforeend", repoRow({blocker: true})); wireRemove(); };
-  wireRemove();
+  $("addRepo").onclick = () => { $("repoRows").insertAdjacentHTML("beforeend", repoRow({blocker: true})); wireRemove($("repoRows")); };
+  wireRemove($("repoRows"));
   drawRefs();
   drawTeams();
 }
@@ -1290,13 +1313,16 @@ async function loadTeams() {
   try { teams = await (await fetch("/api/presets" + Q, {cache: "no-store"})).json(); }
   catch (failure) { teams = {presets: [], error: null}; }
   drawTeams();
+  if (presetsOpen() && !presetEdit) drawPresets();
 }
-function drawTeams() {                                  // no presets file: no button; a wrong one: what is wrong with it
+function drawTeams() {                                  // Apply… once there are presets; Team presets… always; a wrong built-in file: what is wrong
   const box = $("teamBox");
   if (!box) return;
-  box.innerHTML = teams.presets.length ? '<button id="teamBtn" title="Adds the repos of a team with their switches; every change is shown first">Apply a team preset…</button>'
-    : teams.error ? `<span class="err">${esc(teams.error)}</span>` : "";
+  box.innerHTML = (teams.presets.length ? '<button id="teamBtn" title="Adds the repos of a team with their switches; every change is shown first">Apply a team preset…</button>' : "")
+    + '<button id="presetsBtn" title="Your own team presets and the built-in ones: new, edit, duplicate, delete">Team presets…</button>'
+    + (teams.error ? `<span class="err">${esc(teams.error)}</span>` : "");
   if (teams.presets.length) $("teamBtn").onclick = chooseTeam;
+  $("presetsBtn").onclick = openPresets;
 }
 async function chooseTeam() {
   if (saving) return;
@@ -1319,6 +1345,165 @@ async function chooseTeam() {
   drawConfig(data.config, {});
   sendConfig(false);
 }
+// "Team presets…": yours (kept in <state_dir>/presets.json) and the built-in ones. New (blank or from your config),
+// Edit, Duplicate, Delete (a built-in one is only hidden here), Restore built-ins; each change is saved at once
+let presetEdit = null, presetDrawn = "", presetBusy = false, presetsReturn = null;   // presetEdit: {was, heading, base} while editing
+function presetsOpen() { return $("presetsPanel").classList.contains("open"); }
+function openPresets() {
+  if (!presetsOpen()) presetsReturn = remember();
+  presetEdit = null;
+  $("presetsPanel").classList.add("open"); syncLayers();
+  $("preTitle").focus();
+  drawPresets();                                        // what Settings has; loadTeams redraws it from the files
+  loadTeams();
+}
+function closePresets() {
+  presetEdit = null;
+  $("presetsPanel").classList.remove("open"); syncLayers();
+  giveBack(presetsReturn); presetsReturn = null;
+}
+async function presetKept() {                           // an edit not saved: ask first. True: go on
+  if (!presetEdit || JSON.stringify(readPreset()) === presetDrawn) return true;
+  return await ask({title: "Discard changes?", sub: "This preset is not saved.",
+    buttons: [{label: "Keep editing", value: "cancel", primary: true}, {label: "Discard", value: "discard", danger: true}], focus: "cancel"}) === "discard";
+}
+async function tryClosePresets() { if (await presetKept()) closePresets(); }
+function presetFacts(p) {                               // 3 repos: api, web, jobs · automatic review 09:00–17:00 · checks every 5 min · Jira team X
+  const host = String(inForce(cfgLoaded || {}, "github_host")).toLowerCase();
+  return [`${p.repos.length} repo${p.repos.length === 1 ? "" : "s"}: ${p.repos.map(r => r.name).join(", ")}`,
+    p.host && p.host.toLowerCase() !== host ? "on " + p.host : "", p.hours ? `automatic review ${p.hours.from}–${p.hours.to}` : "",
+    p.check_interval == null ? "" : p.check_interval ? "checks every " + span(p.check_interval) : "manual checks",
+    p.jira_team ? "Jira team " + p.jira_team : ""].filter(Boolean).join(" · ");
+}
+function drawPresets() {
+  const list = teams.presets || [], hidden = teams.hidden || [], local = teams.local || {};
+  $("prePath").textContent = local.path ? "Yours: " + local.path : "";
+  $("preBody").innerHTML = `<div class="prebar"><button id="preNew">New preset</button>
+      <button id="preFromConfig" title="The repos you watch with their switches, your automatic-review hours, check interval and Jira team, as saved">New from your config</button>
+      <span class="spacer"></span><button id="preRestore" ${hidden.length ? "" : "disabled"}>Restore built-ins${hidden.length ? ` (${hidden.length})` : ""}</button></div>`
+    + (local.error ? `<div class="warnbox bad">Your presets are not shown: ${esc(local.error)}. The next change keeps that file as presets.json.broken and starts a new one.</div>` : "")
+    + (teams.error ? `<div class="warnbox">Built-in presets not shown: ${esc(teams.error)}</div>` : "")
+    + (list.length ? `<div class="teams prelist">${list.map((p, i) => `<div class="team"><div class="tx"><div class="pretitle"><b>${esc(p.title)}</b>`
+        + `${p.builtIn ? '<span class="tag">built-in</span>' : ""}</div><span class="hint">${esc(presetFacts(p))}</span></div><span class="preacts">`
+        + (p.builtIn ? "" : `<button data-pre-edit="${i}" aria-label="Edit ${esc(p.title)}">Edit</button>`)
+        + `<button data-pre-dup="${i}" aria-label="Duplicate ${esc(p.title)}">Duplicate</button>`
+        + `<button class="danger" data-pre-del="${i}" aria-label="Delete ${esc(p.title)}">Delete</button></span></div>`).join("")}</div>`
+      : '<div class="preempty">No team presets yet. New preset starts an empty one; New from your config fills it with the repos you watch.</div>')
+    + `<p class="meta">Yours are kept on this Mac. The built-in ones come with pr-watch and change with its releases: Duplicate one to change it; Delete only hides it here.${hidden.length ? ` Hidden: ${esc(hidden.join(", "))}.` : ""}</p>`;
+  const host = inForce(cfgLoaded || {}, "github_host");
+  $("preNew").onclick = () => editPreset({title: "", host, repos: [{blocker: true}]}, "", "New preset");
+  $("preFromConfig").onclick = () => editPreset(presetFromConfig(cfgLoaded || {}), "", "New preset from your config");
+  $("preRestore").onclick = () => changePresets("/api/presets/restore", {});
+  $("preBody").querySelectorAll("[data-pre-edit]").forEach(b => b.onclick = () => { const p = list[b.dataset.preEdit]; editPreset(p, p.title, "Edit " + p.title); });
+  $("preBody").querySelectorAll("[data-pre-dup]").forEach(b => b.onclick = () => {
+    const p = list[b.dataset.preDup];
+    editPreset(Object.assign({}, p, {title: p.title + " copy"}), "", `New preset: a copy of ${p.title}`);
+  });
+  $("preBody").querySelectorAll("[data-pre-del]").forEach(b => b.onclick = () => deletePreset(list[b.dataset.preDel]));
+  if (presetsOpen() && !$("presetsPanel").contains(document.activeElement)) $("preTitle").focus();   // its button went with the row
+}
+function presetFromConfig(cfg) {                        // your saved config: the repos you watch with their switches, your hours, interval, Jira team
+  const host = inForce(cfg, "github_host");
+  return {title: "", host, jira_team: cfg.jira_team || "", check_interval: inForce(cfg, "check_interval"),
+    hours: {from: inForce(cfg, "auto_review.hours.from"), to: inForce(cfg, "auto_review.hours.to")},
+    repos: (cfg.repos || []).map(r => ({repo: r.repo, name: r.name || "", host: r.host && r.host !== host ? r.host : "",
+      blocker: r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false, auto_review: r.auto_review !== false}))};
+}
+function editPreset(draft, was, heading) {              // was: the title of the one of yours it replaces ("": a new one)
+  presetEdit = {was, heading, base: was ? draft : null}; // base: that one as loaded, so a change from another tab is not lost
+  drawPresetEditor(draft, {});
+  presetDrawn = JSON.stringify(readPreset());
+  $("p_title").focus();
+}
+function presetField(key, label, input, help, errors) {
+  return `<div class="field ${errors[key] ? "bad" : ""}"><label class="name" for="p_${key}">${label}</label><div>${input}</div>`
+    + `<div class="help">${help}</div>${errors[key] ? `<div class="err">${esc(errors[key])}</div>` : ""}</div>`;
+}
+function drawPresetEditor(p, errors) {                  // Settings' fields and repo rows; errors: {field: text} from the server
+  const text = (id, value, placeholder, label) => `<input type="text" id="p_${id}" value="${esc(value ?? "")}" placeholder="${esc(placeholder || "")}"`
+    + `${label ? ` aria-label="${esc(label)}"` : ""} autocomplete="off">`;
+  const hours = p.hours || {};
+  $("preBody").innerHTML = `<h3 class="presub">${esc(presetEdit.heading)}</h3>`
+    + presetField("title", "Title", text("title", p.title, "e.g. your team's name"), "What the chooser shows. No other preset may have it.", errors)
+    + presetField("host", "GitHub host", text("host", p.host, inForce(cfgLoaded || {}, "github_host")), "Where its repos are. A repo on another host names its own below.", errors)
+    + presetField("jira_team", "Jira team", text("jira_team", p.jira_team), 'The team\'s value in the Jira "Team" field. Applying fills yours only when yours is empty. Optional.', errors)
+    + presetField("hours", "Automatic review hours", `<div class="hourpair">${text("hours", hours.from, "from", "Automatic review from (24 h)")}<span aria-hidden="true">–</span>`
+      + `${text("hours_to", hours.to, "to", "Automatic review to (24 h)")}</div>`, "Local time, 24 h (HH:MM). Applying sets yours to these; empty: yours stay.", errors)
+    + presetField("check_interval", "Check every (s)", `<input type="number" id="p_check_interval" min="0" value="${esc(p.check_interval ?? "")}">`,
+      "0 is Manual, else at least 30. Applying sets yours to it; empty: yours stays.", errors)
+    + `<div class="field ${errors.repos ? "bad" : ""}"><label class="name">Repos</label><div class="help">One row per repo with its switches, and under it why the repo is the team's (optional). Host empty = the preset's host.</div>
+      ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}</div>
+    <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>guard</span><span>auto review</span><span></span></div>
+    <div id="preRows">${(p.repos || []).map((r, i) => repoRow(r, errors["repos." + i], true)).join("")}</div>
+    <div class="repo-actions"><button id="preAddRepo">+ Add repo</button></div>
+    <div class="actions"><button class="primary" id="preSave">Save</button><button id="preCancel">Cancel</button>
+      <span class="note" id="preNote">${Object.keys(errors).length ? "Some fields need a fix." : ""}</span></div>`;
+  $("preAddRepo").onclick = () => { $("preRows").insertAdjacentHTML("beforeend", repoRow({blocker: true}, null, true)); wireRemove($("preRows")); };
+  wireRemove($("preRows"));
+  $("preSave").onclick = () => savePreset();
+  $("preCancel").onclick = async () => { if (await presetKept()) { presetEdit = null; drawPresets(); } };
+}
+function readPreset() {                                 // the editor as the server takes it (preset_from_form tidies it)
+  const value = id => $(id).value.trim(), every = $("p_check_interval");
+  return {title: value("p_title"), host: value("p_host"), jira_team: value("p_jira_team"),
+    hours: {from: value("p_hours"), to: value("p_hours_to")}, check_interval: every.validity.badInput ? "?" : every.value.trim(),
+    repos: [...$("preRows").querySelectorAll(".repo-row")].map(row => {
+      const get = k => row.querySelector(`[data-r="${k}"]`);
+      return {repo: get("repo").value.trim(), name: get("name").value.trim(), host: get("host").value.trim(),
+        blocker: get("blocker").checked, auto_review: get("auto_review").checked, evidence: get("evidence").value.trim()};
+    }).filter(r => r.repo || r.name)};
+}
+async function savePreset(how) {                        // how "over": over another tab's change; "new": as a new preset
+  if (presetBusy) return;
+  if (how) Object.assign(presetEdit, {base: null}, how === "new" ? {was: "", heading: "New preset"} : {});
+  presetBusy = true; $("preSave").disabled = true; $("preNote").textContent = "Saving…";
+  const draft = readPreset();
+  let conflict = "";
+  try {
+    const data = await post("/api/presets/save", {title: presetEdit.was, base: presetEdit.base, preset: draft});
+    if (data.presets) { teams = data; drawTeams(); }
+    if (data.ok) { toast(data.message); presetEdit = null; drawPresets(); return; }
+    if (data.errors) {                                  // under each field, as Settings does
+      drawPresetEditor(draft, data.errors);
+      const bad = $("preBody").querySelector(".bad input");
+      if (bad) bad.focus();
+    } else $("preNote").textContent = data.message || "Not saved.";
+    conflict = data.conflict || "";
+  } catch (failure) {
+    $("preNote").textContent = "The dashboard did not answer.";
+  } finally { presetBusy = false; if ($("preSave")) $("preSave").disabled = false; }
+  if (conflict && presetEdit) presetConflict(conflict);
+}
+async function presetConflict(conflict) {               // another tab changed or deleted this preset since it was opened here
+  const gone = conflict === "gone";
+  const choice = await ask({title: gone ? `${presetEdit.was} is gone` : `${presetEdit.was} changed in another tab`,
+    sub: gone ? "It was deleted or renamed since you opened it here. Save yours as a new preset, or discard yours."
+      : "Since you opened it here. Save yours over that change, or discard yours and see it.",
+    buttons: [{label: "Keep editing", value: "cancel"}, {label: "Discard mine", value: "discard", danger: true},
+      {label: gone ? "Save as new" : "Save mine over it", value: "save", primary: true}], focus: "cancel"});
+  if (choice === "discard") { presetEdit = null; drawPresets(); }
+  else if (choice === "save") savePreset(gone ? "new" : "over");
+}
+async function deletePreset(p) {                        // a built-in one is only hidden here
+  const go = await ask({title: `${p.builtIn ? "Hide" : "Delete"} ${p.title}?`, focus: "cancel",
+    sub: p.builtIn ? "A built-in preset is only hidden on this Mac: Restore built-ins brings it back." : "Your preset is deleted. The repos you watch stay as they are.",
+    buttons: [{label: "Cancel", value: "cancel"}, {label: p.builtIn ? "Hide" : "Delete", value: "go", danger: true}]});
+  if (go === "go") changePresets("/api/presets/delete", {title: p.title});
+}
+async function changePresets(path, body) {             // delete and restore: the toast says what happened, the list redraws
+  if (presetBusy) return;
+  presetBusy = true;
+  try {
+    const data = await post(path, body);
+    if (data.presets) { teams = data; drawTeams(); }
+    toast(data.message || "Not changed", !data.ok);
+    if (!presetEdit) drawPresets();
+  } catch (failure) {
+    toast("The dashboard did not answer.", true);
+  } finally { presetBusy = false; }
+}
+$("preClose").onclick = tryClosePresets;
+$("presetsPanel").addEventListener("click", e => { if (e.target.id === "presetsPanel") tryClosePresets(); });
 // the saved reference repos under their field: "fetched 5 min ago · main at abc1234" each, and Fetch now
 let refRepos = [], refBusy = false;
 async function loadRefs() {
@@ -1359,7 +1544,7 @@ function setKey(cfg, key, value) {
   let o = cfg; parts.forEach(k => { o[k] = Object.assign({}, o[k] || {}); o = o[k]; });
   o[last] = value;
 }
-function repoRow(r, err) {
+function repoRow(r, err, evidence) {                    // evidence: a row of the preset editor, with why the repo is the team's
   const guard = r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false;
   return `<div class="repo-row ${err ? "bad" : ""}">
     <input type="text" data-r="repo" placeholder="owner/name" aria-label="owner/name" value="${esc(r.repo || "")}">
@@ -1368,9 +1553,10 @@ function repoRow(r, err) {
     <label class="switch small" title="Stale-main guard"><input type="checkbox" data-r="blocker" aria-label="Stale-main guard" ${guard ? "checked" : ""}><span class="track"></span></label>
     <label class="switch small" title="Automatic review"><input type="checkbox" data-r="auto_review" aria-label="Automatic review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span></label>
     <button class="remove" title="Remove this repo" aria-label="Remove this repo">✕</button>
+    ${evidence ? `<input type="text" class="evidence" data-r="evidence" placeholder="Why it is the team's (optional), e.g. CODEOWNERS: * @acme/rockets" aria-label="Why it is the team's" value="${esc(r.evidence || "")}">` : ""}
     ${err ? `<div class="err">${esc(err)}</div>` : ""}</div>`;
 }
-function wireRemove() { document.querySelectorAll("#repoRows .remove").forEach(b => b.onclick = () => b.closest(".repo-row").remove()); }
+function wireRemove(rows) { rows.querySelectorAll(".remove").forEach(b => b.onclick = () => b.closest(".repo-row").remove()); }
 function readForm() {
   const cfg = Object.assign({}, cfgLoaded);
   document.querySelectorAll("#cfgForm [data-key]").forEach(el => {

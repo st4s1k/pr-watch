@@ -179,13 +179,21 @@ def resolved_since(repo, number, seen, reviews, baselines):
     try:
         threads = my_threads(repo, number)
     except Exception as failure:
-        print(f"{repo['name']} PR {number}: review threads not read: {prwatch.one_line(failure)}", file=sys.stderr)
+        threads_not_read(repo, number, failure)
         return []
     if known is None:
         baselines[str(number)] = (seen["at"], thread_marks(threads))
         return []
     return [thread for thread in threads if thread["resolved"] and thread["by"] != repo["me"]
             and thread["id"] not in known["resolved"]]
+
+
+def threads_not_read(repo, number, failure):
+    """On stderr and in errors.log: the threads of one PR could not be read (GraphQL has its own rate limit)."""
+    print(f"{repo['name']} PR {number}: review threads not read: {prwatch.one_line(failure)}", file=sys.stderr)
+    prwatch.report("watcher", "warning", f"{repo['name']} PR {number}: review threads not read: {failure}",
+                   fix_hint="Nothing to do: they are read again at the next check.", link=prwatch.pr_url(repo, number),
+                   repo=repo["name"])
 
 
 def resolved_reason(threads):
@@ -273,8 +281,7 @@ def mark(config, repo, number, head):
         threads = thread_marks(my_threads(repo, number))   # between is reported, never lost
     except Exception as failure:                      # the pass still counts; the next check takes the
         threads = None                                # threads as they are then for its baseline
-        print(f"{repo['name']} PR {number}: review threads not read ({prwatch.one_line(failure, 160)}); "
-              "the next check takes them as they are then", file=sys.stderr)
+        threads_not_read(repo, number, failure)
     with locked(path):
         state = load(path)
         state[str(number)] = {"head": head, "main": branch_sha(repo),

@@ -16,8 +16,8 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Building side by side, each in its own folder: Errors part 1 (`../pr-watch-dev`), the desktop app (DMG)
-(`../pr-watch-desktop`). Background review sessions come after working hours.
+Building side by side, each in its own folder: Background review sessions (`../pr-watch-background`), the desktop
+app (DMG) (`../pr-watch-desktop`), Team presets part 1 (`../pr-watch-presets`).
 
 **Live install state:** automatic review is off since Friday 2026-09-25 evening (weekend). The maintainer turns it back
 on from the dashboard. The watcher and the stale-main guard keep running.
@@ -43,26 +43,23 @@ come at the very end: every UI item above changes them.
 2. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
    page: xterm.js (vendored, MIT) talks to a PTY on the local server running `tmux attach`. Type into it and answer
    permission prompts there. Safety: localhost only, token required, Origin checked on every terminal request.
-3. **Errors, part 1.** One error model (`report(source, severity, message, detail, fix_hint, link)`), `errors.log`
-   (JSON lines, rotated, deduplicated with count + first/last seen); dashboard Errors panel (severity, count, times,
-   fix hint, link, filters, acknowledge, copy details).
-4. **Errors, part 2.** Error notifications, OS + UI: first time, "still failing" after N min, "recovered"; critical
+3. **Errors, part 2.** Error notifications, OS + UI: first time, "still failing" after N min, "recovered"; critical
    always notifies. Health self-check (watcher alive, last good cycle per repo, gh login per host, disk writable,
    config valid, update state). Activity panel: everything done under the user's name (posted, dismissed, updated,
    config changed, unblocked), linked.
-5. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+4. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
    broken state, read-only folders, launchctl and notification failures).
-6. **Team presets, part 1.** A preset = title + repos (guard / automatic-review flags) + optional hours and interval.
+5. **Team presets, part 1.** A preset = title + repos (guard / automatic-review flags) + optional hours and interval.
    Built-ins in `presets/default-presets.json` (exempt from the company-string check), one per team of the
    maintainer's org, each repo with its ownership evidence (CODEOWNERS, the ticket tracker's team field). Setup step
    "Choose your team"; Apply shows a diff first.
-7. **Team presets, part 2.** Manager in Settings: edit, duplicate, delete (built-ins too, hidden locally), create
+6. **Team presets, part 2.** Manager in Settings: edit, duplicate, delete (built-ins too, hidden locally), create
    (blank or from the current config), restore built-ins.
-8. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
+7. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
    edge. Wrap them; no sideways scroll.
-9. **Desktop app (DMG).** A small native macOS app in Swift (`swiftc`, no Xcode project): a window with the
+8. **Desktop app (DMG).** A small native macOS app in Swift (`swiftc`, no Xcode project): a window with the
    dashboard (WKWebView) and a menu-bar icon with the "your turn" count; native notifications; open at login. It
    replaces the AppleScript Desktop app; the Python server and the LaunchAgent stay (the app starts the server; the
    LaunchAgent runs the scripts inside the app). Settings and state move to `~/Library/Application Support/PR Watch`
@@ -75,11 +72,11 @@ come at the very end: every UI item above changes them.
      follow tags (needs the Releases item first).
    - The setup page checks what a DMG cannot hold, each with a Fix button: gh and its login, Python 3 (Apple's
      Command Line Tools), Claude Code (optional, for automatic reviews).
-10. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
-    `dashboard-settings`, `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add
-    `docs/make-screenshots.sh` (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they
-    can be redone after any UI change. `themes.png` keeps all the themes.
-11. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
+9. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
+   `dashboard-settings`, `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add
+   `docs/make-screenshots.sh` (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they
+   can be redone after any UI change. `themes.png` keeps all the themes.
+10. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
     light page and on a dark one). Inspiration only, not a copy: take the palette from spring.io when built and tune
     it with the contrast checks. They go under "Colour themes" in the picker and into `docs/themes.png`. Names to
     settle when built: the brand name, or a neutral one as with Ocean Breeze.

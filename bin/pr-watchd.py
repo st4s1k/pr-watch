@@ -45,9 +45,10 @@ it is not blocked again until a new push, which clears the entry.
    starts. A release newer than this copy's, found by either, is announced once, at the next cycle: with
    auto_update, `update.py auto` installs it and sends the one notification; otherwise, or while that waits
    for a review to end (it tries again each cycle), one notification ("Update available: v1.2.0") and one
-   line in events.log. A failing fetch is recorded in update.json, is tried again after 30 min at most, and
-   never stops the PR checks. In Manual (check_interval 0) a cycle runs only on Check now, so the watcher's
-   look and the announcement wait for one; the dashboard's look at its start does not.
+   line in events.log. A failing fetch is recorded in update.json and errors.log (the Errors panel, as is a
+   refused automatic update), is tried again after 30 min at most, and never stops the PR checks. In Manual
+   (check_interval 0) a cycle runs only on Check now, so the watcher's look and the announcement wait for
+   one; the dashboard's look at its start does not.
 
 Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for
 the same PR replaces the older), else osascript. Text: "api #209: reply from james".
@@ -61,7 +62,9 @@ last cycle in which every GitHub call worked), badSince, per repo ok / open PRs 
 row, and "failing": each step that fails now ("api block") with its message and since when.
 actions.log gets each failure once per (repo, step, message): "api block failed: <message>". While the
 same failure goes on, one "api block still failing since 14:02 UTC: <message>" at most every 30 min; when
-that step works again, one "api block recovered (failing since 14:02 UTC)".
+that step works again, one "api block recovered (failing since 14:02 UTC)". Each failure also goes to
+errors.log (prwatch.report, the dashboard's Errors panel): one record per failure, counted every cycle, with
+its severity and fix hint, marked recovered when the step works again; so does a failing update check.
 Plain gh calls only.
 """
 import fcntl
@@ -70,6 +73,7 @@ import os
 import re
 import subprocess
 import sys
+import traceback
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -244,8 +248,10 @@ def act(repo, what, *args, payload=None):
 
 
 def failed(repo, step, failure):
-    """A failing step: shown in health.json (the first failing step of the repo this cycle), and logged by
-    failure_line: once per (repo, step, message), then "still failing" at most every 30 min."""
+    """A failing step: shown in health.json (the first failing step of the repo this cycle), logged by
+    failure_line: once per (repo, step, message), then "still failing" at most every 30 min; and counted in
+    errors.log every cycle, with its severity, fix hint and link (prwatch.failure_advice). Acknowledged there, it
+    stays so until the step works again (log_recoveries), however far apart the checks are."""
     text = prwatch.one_line(failure)
     before = HEALTH["previous"].get(repo["name"]) or {}
     entry = HEALTH["repos"][repo["name"]]
@@ -256,8 +262,13 @@ def failed(repo, step, failure):
     line = failure_line(HEALTH["failing"], HEALTH["was_failing"], f"{repo['name']} {step}", text, now())
     if dry_run:
         print(f"FAILED {repo['name']} {step}: {text}" + ("" if line else " (already logged)"))
-    elif line:
+        return
+    if line:
         append("actions.log", line)
+    severity, hint, link = prwatch.failure_advice(text, repo["host"], f"https://{repo['host']}/{repo['repo']}")
+    prwatch.report("watcher", severity, f"{repo['name']} {step} failed: {text}", fix_hint=hint, link=link,
+                   detail=f"{repo['repo']} on {repo['host']}, step {step}:\n{failure}", state_dir=STATE, at=now(),
+                   repo=repo["name"], recovers=True)
 
 
 def failure_line(failing, previous, key, text, at):
@@ -277,18 +288,20 @@ def failure_line(failing, previous, key, text, at):
 
 def log_recoveries():
     """After the last step of a cycle: one "recovered" line for each step that failed in the last cycle and
-    worked in this one."""
-    for line in recovery_lines(HEALTH["was_failing"], HEALTH["failing"], RAN_OK):
+    worked in this one, and its record in errors.log marked recovered."""
+    for key, line in recovery_lines(HEALTH["was_failing"], HEALTH["failing"], RAN_OK):
         if dry_run:
             print(f"RECOVERED {line}")
-        else:
-            append("actions.log", line)
+            continue
+        append("actions.log", line)
+        prwatch.recovered("watcher", f"{key} failed: {HEALTH['was_failing'][key].get('error')}", state_dir=STATE,
+                          at=now(), repo=key.split(" ", 1)[0])      # key: "<repo> <step>"
 
 
 def recovery_lines(previous, failing, ran_ok):
-    """One line for each step that failed in the last cycle and ran fine in this one. A step that did not
+    """(step, line) for each step that failed in the last cycle and ran fine in this one. A step that did not
     run (the guard went off, the repo was dropped) is forgotten without a line."""
-    return [f"{key} recovered (failing since {old.get('since', '')[11:16]} UTC)"
+    return [(key, f"{key} recovered (failing since {old.get('since', '')[11:16]} UTC)")
             for key, old in sorted(previous.items()) if key not in failing and key in ran_ok]
 
 
@@ -432,6 +445,9 @@ def check_for_update():
     except Exception as failure:                       # an update problem must never break the PR checks
         if dry_run:
             print(f"UPDATE failed: {failure}")
+        else:
+            prwatch.report("updates", "error", f"Update check failed: {failure}", detail=traceback.format_exc(),
+                           fix_hint="It is tried again at the next update check.", state_dir=STATE)
 
 
 def waiting(info):
@@ -448,12 +464,15 @@ def run_auto_update():
     if dry_run:
         print("UPDATE auto: would run update.py auto (same safe path as the Update button)")
         return None
+    err = ""
     try:
         child = subprocess.Popen([sys.executable, os.path.join(HERE, "update.py"), "auto"], stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, text=True, start_new_session=True)
-        out, _ = child.communicate(timeout=300)
+        out, err = child.communicate(timeout=300)
         return json.loads(out.strip().splitlines()[-1])
-    except Exception:                                  # never break the PR checks
+    except Exception as failure:                       # never break the PR checks
+        prwatch.report("updates", "error", f"Automatic update failed: {failure}", detail=err or traceback.format_exc(),
+                       fix_hint="Use Update on the dashboard: it says what stands in the way.", state_dir=STATE)
         return None
 
 

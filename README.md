@@ -44,7 +44,7 @@ You can change every setting later on the dashboard (⚙ Settings), or run the s
         ▼
  watcher  (LaunchAgent: runs without any app open, survives restarts)
    ├── notifications ─────────── macOS (a click opens the PR)
-   ├── events.log · actions.log ─ state folder, health.json (what the last check found)
+   ├── events.log · actions.log ─ state folder, health.json (what the last check found), errors.log
    ├── Stale-main guard ───────── posts / takes back one change request per stale PR
    └── update check ──────────── git fetch of this repo's releases, every 6 h
         ▲
@@ -119,12 +119,17 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | Turn the Stale-main guard on or off | the switch — for all repos in the top bar, per repo in **Repos**. It lists the PRs it will hold before it starts, and asks **Also release the PRs it blocked?** when it goes off — the same with ⚙ Settings, **Undo last save**, the setup and **Uninstall** |
 | Let one held PR go | **Unblock** on its card. It dismisses only the guard's hold (never your review findings), and the PR stays free until the author pushes again. Unblock and release do nothing while `gh` is logged in as someone else than `me`, and never touch a hold that sits on your own change request (GitHub counts only your latest review, so dismissing that hold would lift your finding) |
 | Read the logs | **Events log** / **Actions log**, or `pr-watch-ctl.sh events` / `log` |
+| See what went wrong | **Errors**, at the end of the tabs row — see [Errors](#errors) |
 | Status in a terminal | `bin/pr-watch-ctl.sh status` (also shows the version and any update) |
 | Get the newest version | **Update** in the top bar — see [Updating](#updating) |
 
-The chip next to the title is the watcher's health: green **OK · 30 s ago** (counted from the end of the last check; **checking now** alone while a check runs; in Manual **manual · last check 12 min ago**, with a still hand instead of the countdown), amber **GitHub down since 14:02** (no network, or GitHub answers 502–504), **GitHub error in api, web**, **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since 14:02**. The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one "recovered" line when it works again. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip says **data from 12:04**. A notification link like `#api/209` opens that card on the dashboard.
+The chip next to the title is the watcher's health: green **OK · 30 s ago** (counted from the end of the last check; **checking now** alone while a check runs; in Manual **manual · last check 12 min ago**, with a still hand instead of the countdown), amber **GitHub down since 14:02** (no network, or GitHub answers 502–504), **GitHub error in api, web**, **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since 14:02**. The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one "recovered" line when it works again; **Errors** counts it every time. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip says **data from 12:04**. A notification link like `#api/209` opens that card on the dashboard.
 
 ![One repo's tab](docs/dashboard-tab.png)
+
+### Errors
+
+Every error pr-watch runs into goes to `<state_dir>/errors.log`, once per distinct error: a check that failed, GitHub down, `gh` logged in as someone else, an update check, an update or a reference-repo fetch that failed, an automatic update that was refused, a Settings save or a watcher that would not load; and, as Info, an upstream branch with no release to update to yet. The same error again only counts up. **Errors** (a count while some are open, red when one is an error or critical) lists them newest first: how bad (Critical, Error, Warning, Info), where from, how often and when, what to do, and a link. Filter by severity and source. **Copy details** puts the whole record on the clipboard; **Acknowledge** (one, all, or with a filter set the ones it shows) takes it off the count. An acknowledged error comes back when it happens again after it stopped: a check step, a reference repo or an update check that worked in between, any other error after an hour without it. Tokens and passwords are blanked out before anything is written; above 256 KB the oldest records move to `errors.log.1`. In a terminal: `bin/prwatch.py errors` (`all` shows the acknowledged ones too).
 
 **What the Stale-main guard does.** It holds a PR until its checks have run on the latest main. When a PR's latest checks ran against an older commit of the default branch (or it conflicts with it), the watcher posts one change request: *"Checks ran against main@abc1234; main is now def5678. Rebase on main and push so they run again."* When CI runs on the latest commit, it dismisses that request by itself. It never touches your own PRs, drafts or a PR you are in the middle of reviewing. On a PR your own change request already blocks it posts no hold on top of your finding and releases none from under it: it leaves one plain comment with the same words instead, once per push. It posts nothing when `gh` is logged in as someone else than `me`. A card always shows your open change request, also under a hold.
 
@@ -248,7 +253,7 @@ Without a terminal (a script) and without a flag it lists the holds and keeps th
 Nothing in the tests reaches GitHub or launchd, and nothing is left behind: `tests/run.sh` gives the tests their own temp folder and fails if anything is left in it. It runs them side by side: each test class in parts of a few tests, one job per part, as many jobs at once as the Mac has CPU cores minus one (`TEST_JOBS` sets another number); each job's output comes whole, in a fixed order, a failed one's at the end. `tests/fake-gh/` holds a fake `gh` (answers from the JSON in `tests/fixtures/`, and writes every change it would make — reviews, dismissals, logins, releases — to a log instead of sending it) and fake `launchctl`, `osascript`, `osacompile`, `terminal-notifier`, `open` and `brew`. Each test runs in a new temporary HOME (`tests/sandbox.py`), with dashboard ports of its own.
 
 ```bash
-tests/run.sh                      # everything: decisions, server API, pages, installer, watcher, updates, reference repos (about 2 min)
+tests/run.sh                      # everything: decisions, errors, server API, pages, installer, watcher, updates, reference repos (about 2 min)
 tests/run.sh test_server          # one module; also e.g. test_install.Installer.test_dry_run_changes_nothing
 TEST_JOBS=1 tests/run.sh          # one job at a time (about 7 min)
 ```

@@ -553,27 +553,29 @@ def watcher_module(name="pr-watchd.py"):
 
 class FailureLog(unittest.TestCase):
     """Item: a repeating failure was logged every cycle for the second failing step. Each (repo, step,
-    message) goes to actions.log once, "still failing" at most every 30 min, "recovered" once. A fake clock:
-    one cycle a minute, no waiting."""
+    message) goes to actions.log once, "still failing" at most every 30 min, "recovered" once; and to errors.log
+    as one record, counted every cycle. A fake clock: one cycle a minute, no waiting."""
     STEPS = ("api watch", "api block", "web watch", "web block")
 
-    def run_cycles(self, minutes, failing):
-        """failing(minute) -> {"api block": "message", ...}; the other steps work. Returns actions.log lines."""
+    def run_cycles(self, minutes, failing, every=1):
+        """failing(minute) -> {"api block": "message", ...}; the other steps work. One cycle every `every` minutes.
+        Returns actions.log lines."""
         wd = watcher_module()
         wd.STATE, wd.dry_run = temp_folder(self), False
+        self.state = wd.STATE
         start = datetime(2026, 9, 25, 14, 0, tzinfo=timezone.utc)
         previous = {}
-        for minute in range(minutes):
+        for minute in range(0, minutes, every):
             at = (start + timedelta(minutes=minute)).strftime("%Y-%m-%dT%H:%M:%SZ")
             wd.now = lambda at=at: at
-            wd.HEALTH.update(repos={"api": {"ok": True}, "web": {"ok": True}}, previous={}, failing={},
+            wd.HEALTH.update(repos={key.split()[0]: {"ok": True} for key in self.STEPS}, previous={}, failing={},
                              was_failing=previous)
             wd.RAN_OK.clear()
             now_failing = failing(minute)
             for key in self.STEPS:
                 name, step = key.split()
                 if key in now_failing:
-                    wd.failed({"name": name}, step, now_failing[key])
+                    wd.failed({"name": name, "repo": f"acme/{name}", "host": "github.com"}, step, now_failing[key])
                 else:
                     wd.RAN_OK.add(key)
             wd.log_recoveries()
@@ -596,10 +598,64 @@ class FailureLog(unittest.TestCase):
             f"2026-09-25T15:00:00Z api block still failing since 14:00 UTC: {down}",
             "2026-09-25T15:30:00Z api block recovered (failing since 14:00 UTC)",
             "2026-09-25T15:30:00Z api watch recovered (failing since 14:00 UTC)"])
+        records = {record["message"]: record for record in prwatch.read_errors(self.state)}
+        self.assertEqual(sorted(records), [f"api block failed: {down}", f"api watch failed: {down}"])
+        record = records[f"api block failed: {down}"]
+        self.assertEqual((record["source"], record["severity"], record["count"], record["firstSeen"], record["lastSeen"],
+                          record["recoveredAt"], record["link"]),
+                         ("watcher", "warning", 90, "2026-09-25T14:00:00Z", "2026-09-25T15:29:00Z", "2026-09-25T15:30:00Z",
+                          "https://www.githubstatus.com"))
+        self.assertEqual(record["detail"], f"acme/api on github.com, step block:\n{down}")
 
     def test_a_new_message_is_a_new_line(self):
         lines = self.run_cycles(10, lambda m: {"web block": "HTTP 500" if m < 5 else "HTTP 502"})
         self.assertEqual([line.split(" ", 1)[1] for line in lines], ["web block failed: HTTP 500", "web block failed: HTTP 502"])
+        self.assertEqual([(r["message"], r["count"]) for r in prwatch.read_errors(self.state)],
+                         [("web block failed: HTTP 500", 5), ("web block failed: HTTP 502", 5)])
+
+    def test_an_hourly_check_keeps_an_acknowledged_failure_acknowledged(self):
+        """Finding: with the 1 h check interval an acknowledged failure that never stopped came back at every
+        check. Only the step working again brings it back."""
+        acknowledged = []
+
+        def failing(minute):                                # before each check: what the Errors panel shows
+            if minute == 61:
+                prwatch.acknowledge(self.state)
+            acknowledged.extend(record["acknowledged"] for record in prwatch.read_errors(self.state))
+            return {} if minute == 244 else {"web watch": "HTTP 500"}
+        self.run_cycles(306, failing, every=61)
+        self.assertEqual(acknowledged, [True] * 5, "at 61, 122, 183, 244 and 305 min, each 61 min after the last")
+        [record] = prwatch.read_errors(self.state)
+        self.assertEqual((record["acknowledged"], record["count"]), (False, 5), "back after it worked once")
+
+    def test_repos_named_alike_keep_their_own_records(self):
+        """Finding: svc-1 and svc-2 failing alike shared one record, and svc-1 working again marked it recovered."""
+        self.STEPS = ("svc-1 block", "svc-2 block")
+        self.run_cycles(3, lambda m: {key: "HTTP 404: Not Found" for key in self.STEPS if m < 2 or key == "svc-2 block"})
+        self.assertEqual({record["message"]: (record["count"], bool(record["recoveredAt"]))
+                          for record in prwatch.read_errors(self.state)},
+                         {"svc-1 block failed: HTTP 404: Not Found": (2, True),
+                          "svc-2 block failed: HTTP 404: Not Found": (3, False)})
+
+    def test_each_kind_of_failure_says_how_bad_it_is_and_what_to_do(self):
+        unsure = "cannot tell who gh is logged in as on github.com: "      # the login check itself failed
+        advice = {text: prwatch.failure_advice(text, "github.com", "https://github.com/acme/api") for text in (
+            "gh is logged in as other-user, not octo: nothing posted on github.com",
+            "To get started with GitHub CLI, please run:  gh auth login",
+            "HTTP 404: Not Found", "error connecting to api.github.com", "gh: Server Error (HTTP 500)",
+            unsure + "gh api user: error connecting to api.github.com", unsure + "gh: Bad Gateway (HTTP 502)",
+            unsure + "To get started with GitHub CLI, please run:  gh auth login")}
+        self.assertEqual([(severity, link) for severity, _, link in advice.values()],
+                         [("critical", None), ("critical", None), ("error", "https://github.com/acme/api"),
+                          ("warning", "https://www.githubstatus.com"), ("error", "https://github.com/acme/api"),
+                          ("warning", "https://www.githubstatus.com"), ("warning", "https://www.githubstatus.com"),
+                          ("critical", None)])
+        self.assertTrue(all(hint for _, hint, _ in advice.values()))
+        self.assertEqual([hint.split(" to ")[0] for severity, hint, _ in advice.values() if severity == "critical"],
+                         ["Set Your login in ⚙ Settings", "Log gh in", "Log gh in"],
+                         "a wrong login is fixed in Settings; no login at all by logging gh in")
+        self.assertIsNone(prwatch.failure_advice("error connecting to git.example.com", "git.example.com")[2],
+                          "githubstatus.com only for github.com")
 
 
 class Config(unittest.TestCase):

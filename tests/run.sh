@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs every automated check, headless, in throwaway HOME folders (tests/sandbox.py):
 #   decisions   what each card says, the health chip, Unblock's filter, config and log wording (no processes)
+#   errors      errors.log: one record per error with a count, secrets blanked out, rotation, two writers at once
 #   server      the dashboard API against a temp config: turns, links, Unblock, login check, pause, release,
 #               Check now, port and token reuse, a repo that goes down, the setup wizard's install and gh login
 #   install     install.sh --help / --check / --dry-run / a real install / uninstall.sh, the three questions

@@ -2,8 +2,9 @@
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
 fake launchctl), the header's chip and watch owner, the automatic-review hours, Buy me a coffee, Recent's pages,
 Settings with an older config, the team presets (the setup page's Your team step, Settings' Apply a team preset…
-and Team presets…), the Errors panel with its Health section and toasts, the Activity panel, the themes, the update
-dialog and What's new, and the page with browser storage off. Without Google Chrome those are skipped. An error this
+and Team presets…), the Errors panel with its Health section and toasts, the Activity panel, the themes, the header
+and the controls row on one line (the links in the tabs row), the update dialog and What's new, and the page with
+browser storage off. Without Google Chrome those are skipped. An error this
 process reports itself is announced to a file in its own temp folder, never on the screen."""
 import atexit
 import base64
@@ -1219,18 +1220,10 @@ class Pages(unittest.TestCase):
         button = "[$('errorsBtn').textContent, $('errorsBtn').querySelector('.badge') && $('errorsBtn').querySelector('.badge')" \
                  ".className, $('errorsBtn').getAttribute('aria-label')]"
         self.assertEqual(page.js(button), ["Errors3", "badge err", "Errors: 3 not acknowledged"], "red: the worst is critical")
-        middles = page.js("[...document.querySelectorAll('.controls > *, .tabrow > *')].filter(e => e.getBoundingClientRect()"
-                          ".width).map(e => [e.closest('.controls') ? 'controls' : e.id || e.className,"
-                          " (b => Math.round(b.top + b.height / 2))(e.getBoundingClientRect())])")
-        controls = sorted(mid for where, mid in middles if where == "controls")
-        lines = [mid for before, mid in zip([None] + controls, controls) if before is None or mid - before > 8]
-        self.assertLessEqual(len(lines), 2, "the controls row keeps to its two lines (the Automatic review group and "
-                                            "the links wrap as a whole): the Errors button adds none")
-        at = dict(middles)
-        self.assertLessEqual(abs(at["errorsBtn"] - at["tabs"]), 2, "the Errors button is on the tabs' row")
-        self.assertEqual(page.js("(r => Math.round(r.right))($('errorsBtn').getBoundingClientRect())"),
-                         page.js("(r => Math.round(r.right))(document.querySelector('.tabrow').getBoundingClientRect())"),
-                         "at its right end")
+        rows, right = self.rows_at(page, 1240)
+        self.assertEqual(len(rows["controls"]), 1, "the controls row keeps to one line")
+        self.assertEqual(list(rows["tabs"][0])[-1], "errorsBtn", "the Errors button, with its count, ends the tabs' line")
+        self.assertEqual(rows["tabs"][0]["errorsBtn"][1], right, "at its right end")
         page.js("$('errorsBtn').focus()")
         page.key("Enter", 13)
         page.wait("errorsOpen() && document.querySelectorAll('#errList .eitem').length")
@@ -1495,7 +1488,7 @@ class Pages(unittest.TestCase):
 
     def test_activity_lists_what_was_done_under_your_name_filters_and_pages(self):
         page, box = self.activity_page()
-        at = page.js("[...document.querySelectorAll('.tabrow > *')].filter(e => e.getBoundingClientRect().width)"
+        at = page.js("[...document.querySelectorAll('.tabrow > nav, .tabrow .links > *')].filter(e => e.getBoundingClientRect().width)"
                      ".map(e => [e.id || e.className, (b => [Math.round(b.top + b.height / 2), Math.round(b.left)])"
                      "(e.getBoundingClientRect())])")
         at = dict((name, where) for name, where in at)
@@ -1793,6 +1786,100 @@ class Pages(unittest.TestCase):
             dot, under = pixel(page, x, y), pixel(page, x, top - 5)
             with self.subTest(theme=theme, dot=dot, on=under):
                 self.assertGreaterEqual(contrast(dot, under), 3)
+        self.assertEqual(page.errors(), [])
+
+    # ---------- the controls row, and its links in the tabs row ----------
+
+    LINKS = ["open-events", "open-log", "checkUpd", "activityBtn", "errorsBtn"]
+    # what the Automatic review group can say: switched off (its hours stay, their state goes), then each state of
+    # its hours; as [on, the hours' state]
+    AUTO_STATES = {"off": "[false, '']", "all day": "[true, 'all day']", "active now": "[true, 'active now']",
+                   "paused until 08:00": "[true, 'paused until 08:00']",
+                   "paused until 08:00 tomorrow": "[true, 'paused until 08:00 tomorrow']"}
+
+    def rows_at(self, page, width):
+        """The controls row and the tabs row in a window that wide, each as its lines top to bottom: a line is the
+        visible items whose middles are level within 2 px (the controls, and the Automatic review group's parts; the
+        tabs, and each link), by id, data-action or class, each with its [left, right]. Returns them and the tabs
+        row's right end. Checks nothing scrolls sideways."""
+        page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1,
+                                                         "mobile": False})
+        rows, right, scroll = page.js(
+            "(() => { const lines = selector => { const found = [];"
+            " for (const e of document.querySelectorAll(selector)) { const b = e.getBoundingClientRect(), mid = b.top + b.height / 2;"
+            " if (!b.width) continue;"
+            " const line = found.find(l => Math.abs(l.mid - mid) <= 2), name = e.id || e.dataset.action || e.className;"
+            " if (line) line.items[name] = [b.left, b.right].map(Math.round); else found.push({mid, items: {[name]: [b.left, b.right].map(Math.round)}}); }"
+            " return found.sort((a, b) => a.mid - b.mid).map(l => l.items); };"
+            " return [{controls: lines('.controls > *, .controls .auto > *'), tabs: lines('.tabrow > nav, .tabrow .links > *')},"
+            " Math.round(document.querySelector('.tabrow').getBoundingClientRect().right),"
+            " document.documentElement.scrollWidth - document.documentElement.clientWidth]; })()")
+        self.assertEqual(scroll, 0, f"sideways scroll at {width} px")
+        return rows, right
+
+    def test_the_controls_row_keeps_to_one_line_with_its_links_in_the_tabs_row(self):
+        """Events log, Actions log and Check for updates sit in the tabs row, before Activity and Errors, so the
+        controls row keeps to one line from 1000 px up, as tall in every state of Automatic review, with a daily
+        limit (today's count under the switch's name) and with Resume (paused, a wider button); below 1100 px a
+        "paused until" state takes two short lines. A click on the count does not flip the switch. With more tabs
+        than leave the links room, the links move together to a line of their own, at its right end. They still do
+        what they did."""
+        page = self.page()
+        page.js("window.look = null; (plain => { renderHeader = function () { if (look) { const [[on, text], paused, perDay] = look;"
+                " state.autoReview.enabled = on; state.autoReview.hours = Object.assign({}, state.autoReview.hours, {text});"
+                " Object.assign(state.autoReview, {maxPerDay: perDay, today: perDay});"
+                " state.watcher.paused = paused ? {since: new Date().toISOString(), until: null} : null; } plain(); }; })(renderHeader)")
+        self.assertEqual(page.js("document.querySelectorAll('.controls [data-action], .controls .linkbtn').length"), 0)
+        count = ("(c => { const b = c.getBoundingClientRect(), name = c.parentElement.getBoundingClientRect();"
+                 " return [c.textContent, Math.round(b.left - name.left), Math.round(b.top - name.top)]; })($('autoCount'))")
+        for width in (1000, 1050, 1099, 1100, 1240, 1440):
+            heights = set()
+            for name, auto in self.AUTO_STATES.items():
+                for paused in (False, True):
+                    for per_day in (None, 10):            # no limit, and the widest count: "10 / 10 today"
+                        page.js(f"look = [{auto}, {str(paused).lower()}, {json.dumps(per_day)}]; renderHeader()")
+                        rows, right = self.rows_at(page, width)
+                        with self.subTest(width=width, auto=name, paused=paused, per_day=per_day):
+                            self.assertEqual(page.js("$('pauseBtn').textContent"), "Resume" if paused else "Pause")
+                            self.assertEqual(len(rows["controls"]), 1, f"one line: {rows['controls']}")
+                            self.assertEqual([list(line) for line in rows["tabs"]], [["tabs"] + self.LINKS])
+                            self.assertEqual(rows["tabs"][0]["errorsBtn"][1], right, "Errors at the right end")
+                            lines = page.js("(s => Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s)"
+                                            ".lineHeight)))($('hoursState'))")
+                            self.assertEqual(lines, 0 if name == "off" else 2 if name.startswith("paused") and width < 1100 else 1)
+                            text, left, top = page.js(count)
+                            if per_day and name != "off":
+                                self.assertEqual([text, left], ["10 / 10 today", 0], "under the switch's name")
+                                self.assertGreater(top, 10, "on a line of its own")
+                            else:
+                                self.assertEqual(text, "")
+                        heights.add(page.js("Math.round(document.querySelector('.controls').getBoundingClientRect().height)"))
+            self.assertEqual(len(heights), 1, f"as tall in every state at {width} px: {heights}")
+        page.js("look = [[true, 'active now'], false, 10]; renderHeader(); window.flips = 0;"
+                " $('autoReview').addEventListener('change', () => flips++)")
+        x, y = page.js("(b => [b.left + b.width / 2, b.top + b.height / 2])($('autoCount').getBoundingClientRect())")
+        self.assertTrue(page.js(f"document.elementFromPoint({x}, {y}) === $('autoCount')"))
+        for kind in ("mousePressed", "mouseReleased"):
+            page.call("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1})
+        self.assertEqual(page.js("[flips, $('autoReview').checked]"), [0, True], "a click on the count does not flip the switch")
+        page.js("(plain => { renderTabs = function () { state.repos = state.repos.filter(r => !r.name.startsWith('service-'))"
+                ".concat(Array.from({length: 7}, (_, i) => ({name: 'service-' + (i + 1), prs: []}))); plain(); }; })(renderTabs);"
+                " renderTabs()")
+        for width in (1000, 1440):                        # nine tabs: no room left for the links next to them
+            rows, right = self.rows_at(page, width)
+            with self.subTest(tabs=9, width=width):
+                self.assertEqual([list(line) for line in rows["tabs"]], [["tabs"], self.LINKS], "together, on a line of their own")
+                self.assertEqual(rows["tabs"][1]["errorsBtn"][1], right, "at its right end")
+        opened = len(self.box.lines("open.log"))
+        for action, log in (("open-events", "events.log"), ("open-log", "actions.log")):
+            page.click(f".tabrow [data-action='{action}']")
+            self.assertTrue(self.box.wait_for(lambda: len(self.box.lines("open.log")) > opened), f"{action} opened nothing")
+            self.assertTrue(self.box.lines("open.log")[-1][-1].endswith("/" + log), self.box.lines("open.log")[-1])
+            opened += 1
+            page.wait("!busy")
+        page.js("window.asked = []; post = async path => { asked.push(path); return {ok: true, update: state.update}; }")
+        page.click(".tabrow #checkUpd")
+        self.assertEqual(page.wait("asked.length && asked"), ["/api/update/check"], "Check for updates looks now")
         self.assertEqual(page.errors(), [])
 
     # ---------- the update dialog and What's new ----------

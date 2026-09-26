@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The controls row on one line
+- **Changed** **Events log**, **Actions log** and **Check for updates** moved from the controls row to the tabs row, before **Activity** and **Errors**. The controls row now stays on one line from 1000 px wide: the Automatic review hours no longer push those links onto a second line with a big gap. With more repo tabs than leave them room, the five links move together to a line of their own, at its right end.
+- **Changed** With a daily limit, today's count ("3 / 5 today") now sits under the **Automatic review** switch's name, so it keeps the row on one line too, also every evening ("paused until 08:00 tomorrow").
+- **Changed** On a window narrower than 1100 px, a "paused until" state next to the hours takes two short lines ("paused until", "08:00 tomorrow"), so the controls row stays on one line there too, also while paused (**Resume**).
+
 ## v1.3.0 · 2026-09-26
 
 ### Error notifications, health check, Activity

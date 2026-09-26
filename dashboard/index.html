@@ -22,9 +22,9 @@
 .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 14px;
   padding: 10px 12px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); }
 .sep { width: 1px; height: 24px; background: var(--line); }
-.controls .links { display: inline-flex; gap: 10px; margin-left: auto; }   /* at the right end of whichever line they land on */
-.controls .auto { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }   /* the switch, its hours and count move to a new line together */
-.autocount { color: var(--muted); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.controls .auto { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }   /* the switch and its hours move to a new line together */
+/* today's count sits under the switch's name, so it takes no room in the row */
+.autocount { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .autocount.full { color: var(--amber); }
 .hours { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .hours input { width: 46px; padding: 3px 0; border-radius: 7px; border: 1px solid var(--line); background: var(--bg);
@@ -32,6 +32,9 @@
 .hours.busy { opacity: .5; pointer-events: none; }
 .hours .state { margin-left: 4px; font-variant-numeric: tabular-nums; }
 .hours .state.on { color: var(--green); }
+/* narrower than the page's full width a "paused until" state takes two short lines ("paused until", "08:00 tomorrow"),
+   so the row keeps to one */
+@media (max-width: 1099px) { .hours .state { max-width: 8.5em; line-height: 1.2; } }
 #runBtn svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; }
 .strip { display: none; margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; background: var(--amber-bg); color: var(--amber);
   font-weight: 600; align-items: center; gap: 10px; }
@@ -42,11 +45,14 @@
 .banner .detail { font-weight: 450; font-size: 12.5px; opacity: .85; margin-left: 6px; }
 .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; }
 @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
-/* the repo tabs, and Activity and Errors at the other end of their row: the controls row above has no room left */
-.tabrow { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }
+/* the repo tabs, and the links at the other end of their row (Events log, Actions log, Check for updates, Activity,
+   Errors), so the controls row above keeps to one line. With more tabs than leave them room the links move together
+   to a line of their own, at its right end */
+.tabrow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 0 0 16px; }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; padding: 4px; background: var(--panel);
   border-radius: 12px; box-shadow: var(--shadow); width: fit-content; max-width: 100%; }
-.tabrow #errorsBtn, .tabrow #activityBtn { flex: none; }
+.tabrow .links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; margin-left: auto; max-width: 100%; }
+.tabrow .linkbtn { white-space: nowrap; }
 .tab { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 9px; cursor: pointer;
   font-weight: 600; color: var(--muted); border: 0; background: none; }
 .tab:hover { background: var(--grey-bg); color: var(--text); }
@@ -345,7 +351,7 @@ a.item:hover { background: var(--grey-bg); }
     </label>
     <span class="auto">
       <label class="switch" id="autoSw">
-        <input type="checkbox" id="autoReview"><span class="track"></span><span>Automatic review</span>
+        <input type="checkbox" id="autoReview"><span class="track"></span><span>Automatic review<span class="autocount" id="autoCount"></span></span>
       </label>
       <span class="hours" id="autoHours" role="group" aria-label="Automatic review hours">
         <input id="hoursFrom" aria-label="Automatic review from (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
@@ -353,20 +359,19 @@ a.item:hover { background: var(--grey-bg); }
         <input id="hoursTo" aria-label="Automatic review to (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
         <span class="state" id="hoursState"></span>
       </span>
-      <span class="autocount" id="autoCount"></span>
-    </span>
-    <span class="links">
-      <button class="linkbtn" data-action="open-events">Events log</button>
-      <button class="linkbtn" data-action="open-log">Actions log</button>
-      <button class="linkbtn" id="checkUpd" title="Look for a new version of this tool now">Check for updates</button>
     </span>
   </div>
 
   <div class="strip" id="pausedStrip"><span id="pausedText"></span><span class="spacer"></span><button id="stripResume">Resume</button></div>
   <div class="banner" id="banner"></div>
-  <div class="tabrow"><nav class="tabs" id="tabs" aria-label="Repos"></nav><span class="spacer"></span>
-    <button class="linkbtn" id="activityBtn" title="Everything pr-watch did under your name: holds, notes, releases, unblocks, review passes, updates, settings">Activity</button>
-    <button class="linkbtn" id="errorsBtn" title="Every error pr-watch ran into, once each, with how often and when, and its health">Errors</button></div>
+  <div class="tabrow"><nav class="tabs" id="tabs" aria-label="Repos"></nav>
+    <span class="links">
+      <button class="linkbtn" data-action="open-events">Events log</button>
+      <button class="linkbtn" data-action="open-log">Actions log</button>
+      <button class="linkbtn" id="checkUpd" title="Look for a new version of this tool now">Check for updates</button>
+      <button class="linkbtn" id="activityBtn" title="Everything pr-watch did under your name: holds, notes, releases, unblocks, review passes, updates, settings">Activity</button>
+      <button class="linkbtn" id="errorsBtn" title="Every error pr-watch ran into, once each, with how often and when, and its health">Errors</button>
+    </span></div>
 
   <div class="grid">
     <section id="prs" aria-label="Open PRs"></section>
@@ -1150,6 +1155,7 @@ $("runBtn").onclick = checkNow;
 $("blocker").onchange = e => guardSwitch(e.target, null);
 $("notify").onchange = e => act(e.target.checked ? "notify-on" : "notify-off", $("notifySw"));
 $("autoReview").onchange = e => act(e.target.checked ? "auto-review-on" : "auto-review-off", $("autoSw"));
+$("autoCount").onclick = e => e.preventDefault();       // the count under the switch's name does not flip it
 $("hoursFrom").onchange = saveHours;
 $("hoursTo").onchange = saveHours;
 document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => act(a.dataset.action));

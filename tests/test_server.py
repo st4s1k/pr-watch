@@ -274,6 +274,10 @@ class Dashboard(unittest.TestCase):
         self.assertFalse(state["app"], "a git checkout, not the desktop app")
         claude = next(c for c in state["checks"] if c["key"] == "claude")   # the fake; without it: BackgroundSessions
         self.assertEqual((claude["state"], claude["text"]), ("ok", "Claude Code 2.9.0 (Claude Code, fake), logged in"))
+        said = {c["key"]: c["text"] for c in state["checks"]}             # an optional line says what it adds
+        self.assertEqual((said["jira"], said["skill:jira-ticket"]),
+                         ("Jira token (Claude reads the ticket behind a PR)",
+                          "skill jira-ticket not linked (Claude reads the ticket behind a PR)"))
         code, fixed = self.api.call("/api/setup/fix", {"action": "brew-claude"})
         self.assertEqual(code, 200, fixed)
         self.assertIn('["install", "--cask", "claude-code"]', self.box.read(".fake-gh", "brew.log"))

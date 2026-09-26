@@ -8,6 +8,9 @@ shipped is in `CHANGELOG.md`.
 - **Everything from the dashboard.** A feature that sends the user to a terminal, another app or a hand-opened Claude
   session is not finished: add the UI path in the same feature. Terminal commands stay as a second way.
   Why: friction pushes people away from the app.
+- **Every option says what it gives and when you need it, first, in plain words.** The technical detail (paths,
+  files it touches, backups) comes after it, smaller.
+  Why: the maintainer went through the setup's Extras step without being told why each part was there.
 - **An empty setting means its default.** A key missing from `config.json` shows its default in ⚙ Settings; a field
   with a default never blocks Save when empty, it is saved as the default. Your login and the repos stay required.
   Why: a config from an older version lacked a newer key, and Save stayed blocked until the user typed a number.

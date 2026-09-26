@@ -52,6 +52,10 @@ JIRA_FILE = os.path.join(HOME, ".config", "jira", "credentials")
 BREW_PATHS = ("/opt/homebrew/bin", "/usr/local/bin")
 GH_DOWNLOAD = "https://cli.github.com"
 CLAUDE_DOWNLOAD = "https://docs.claude.com/en/docs/claude-code/setup"
+SKILL_WHY = {"pr-review": "how Claude reviews a PR",  # what each skill gives: its line in the Check step says it
+             "jira-ticket": "Claude reads the ticket behind a PR",
+             "simple-message": "Claude writes plain messages for people out of context",
+             "check-reference": "Claude reads your reference repos"}
 
 
 def which(name):
@@ -325,19 +329,19 @@ def optional_checks(raw, brew):
     email, token, mode = jira_saved()
     old_site = jira_saved(key="JIRA_SITE")[0]
     if email and token and mode == "600" and site:
-        items.append(item("optional", "ok", f"Jira: {site} with a token (~/.config/jira/credentials, mode 600)",
-                          key="jira"))
+        items.append(item("optional", "ok", f"Jira: {site} with a token (~/.config/jira/credentials, readable only "
+                          "by you)", key="jira"))
     elif email and token and mode == "600" and old_site:   # an older file that still carries the site
         items.append(item("optional", "ok", f"Jira: {old_site} with a token (move the site to jira_site in "
                           "Settings; the file then needs only the email and the token)", key="jira"))
     elif email or token:
-        missing = [what for what, have in (("jira_site in config", site), ("JIRA_EMAIL", email),
-                                           ("JIRA_TOKEN", token), ("mode 600", mode == "600")) if not have]
+        missing = [what for what, have in (("jira_site in config", site), ("JIRA_EMAIL", email), ("JIRA_TOKEN", token),
+                                           ("the file readable only by you", mode == "600")) if not have]
         items.append(item("optional", "missing", "Jira incomplete: " + ", ".join(missing),
                           extras if prwatch.APP else f"./install.sh --jira (or {extras})",
                           "setup" if prwatch.APP else None, key="jira"))
     else:
-        items.append(item("optional", "optional", "Jira token for the jira-ticket skill",
+        items.append(item("optional", "optional", "Jira token (Claude reads the ticket behind a PR)",
                           extras if prwatch.APP else f"./install.sh --jira (or {extras})",
                           "setup" if prwatch.APP else None, key="jira"))
     claude = background.tool("claude")                   # also ~/.local/bin, where Claude Code's installer puts it
@@ -364,15 +368,16 @@ def optional_checks(raw, brew):
         if linked:
             items.append(item("optional", "ok", f"skill {name} linked", key=f"skill:{name}"))
         else:
-            need = (" (reviews in the background need it)" if name == "pr-review"
-                    and not os.path.isfile(background.skill_file()) else "")
-            items.append(item("optional", "optional", f"skill {name} not linked{need}",
+            why = ("reviews in the background need it" if name == "pr-review"
+                   and not os.path.isfile(background.skill_file()) else SKILL_WHY.get(name))
+            items.append(item("optional", "optional", f"skill {name} not linked" + (f" ({why})" if why else ""),
                               extras if prwatch.APP else f"./install.sh --skills (or {extras})",
                               "setup" if prwatch.APP else None, key=f"skill:{name}"))
     if which("docker"):
         items.append(item("optional", "ok", "Docker (some reviews run extra checks in it)", key="docker"))
     else:
-        items.append(item("optional", "optional", "Docker", "brew install --cask docker", key="docker"))
+        items.append(item("optional", "optional", "Docker (some reviews run extra checks in it)",
+                          "brew install --cask docker", key="docker"))
     return items
 
 

@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The setup says why
+- **Changed** The setup's **Extras** step now says, first and in plain words, what each option gives and when you need it; the paths and files it touches come after, smaller. **Install the review skills**: what Claude follows to review a PR the pr-watch way (lock the PR, comment, approve), needed for automatic reviews and whenever you ask Claude to review a PR. **Local folder of each repo**: where the repo is on your Mac; background reviews run there, without one in a copy pr-watch keeps. **Permission rules**: only for Claude in auto mode installing pr-watch or changing its switches for you. **Jira**: lets Claude read the ticket behind a PR.
+- **Changed** The box under each folder now has its words next to it: "Also tell Claude sessions you open here which PRs wait for you". Only useful if you start Claude yourself in that repo; background reviews do not need it. It also says that with automatic review on but no background reviews, such a session reviews new PRs by itself. The Claude Code part comes first, Jira and the permission rules after it; on a phone the folder field takes the whole width.
+- **Changed** **Automatic review** in the Options step says what it needs: Claude Code and tmux (step 1) and the review skills (Extras). The Check step says what each optional line adds ("skill jira-ticket not linked (Claude reads the ticket behind a PR)", the Jira token, Docker) and "readable only by you" instead of "mode 600". The Install summary says "review skills", "local folder of N repos" and "PR list for Claude sessions in N repos".
+- **Changed** ⚙ Settings says a repo's **Local folder** in the same words as the setup, "Auto review = Claude reviews its PRs by itself", and **Review in the background** names the review skills next to tmux and Claude Code.
+
 ### The controls row on one line
 - **Changed** **Events log**, **Actions log** and **Check for updates** moved from the controls row to the tabs row, before **Activity** and **Errors**. The controls row now stays on one line from 1000 px wide: the Automatic review hours no longer push those links onto a second line with a big gap. With more repo tabs than leave them room, the five links move together to a line of their own, at its right end.
 - **Changed** With a daily limit, today's count ("3 / 5 today") now sits under the **Automatic review** switch's name, so it keeps the row on one line too, also every evening ("paused until 08:00 tomorrow").

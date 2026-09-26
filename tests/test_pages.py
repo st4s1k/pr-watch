@@ -1430,6 +1430,56 @@ class Pages(unittest.TestCase):
                          "saved as the repo's folder; a folder alone adds no session hook")
         self.assertEqual(setup.errors(), [])
 
+    def test_the_setup_says_what_each_extra_gives_and_when_you_need_it(self):
+        folder = "Where the repo is on your Mac. Background reviews run there; without one, they run in a copy pr-watch keeps."
+        setup = self.page(f"{self.base}/setup?t={self.token}",
+                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        setup.js("step = at(stepExtras); render()")
+        said = "[...document.querySelectorAll('#step .why, #step .detail')].map(e => [e.className, e.textContent.replace(/\\s+/g, ' ')])"
+        self.assertEqual(setup.js(said), [
+            ["why", "What Claude follows to review a PR the pr-watch way: lock the PR, comment, approve. Needed for "
+                    "automatic reviews and whenever you ask Claude to review a PR."],
+            ["detail", "Links pr-review, jira-ticket, simple-message and check-reference into ~/.claude/skills. "
+                       "Never overwrites your own folders."],
+            ["why", folder],
+            ["why", "Tick the box under a folder only if you start Claude yourself in that repo. Background reviews "
+                    "do not need it."],
+            ["detail", "With automatic review on but no background reviews, a Claude session you open in that repo also "
+                       "reviews new PRs by itself. The tick adds a session hook to the folder's .claude/settings.local.json, "
+                       "with a backup."],
+            ["why", "Lets Claude read the ticket behind a PR, to check the PR does what the ticket asks. Only if your team "
+                    "uses Jira."],
+            ["why", "Only if you want Claude in auto mode (it acts without asking you) to install pr-watch or change its "
+                    "switches for you. The setup, the dashboard and the reviews do not need them."],
+            ["detail", "Add them to permissions.allow in ~/.claude/settings.json."]],
+                         "each option: what it gives and when first, the paths after")
+        self.assertEqual(setup.js("document.getElementById('oSkills').closest('.opt').querySelectorAll('.why, .detail').length"), 2)
+        detail, why = setup.js("['.detail', '.why'].map(s => parseFloat(getComputedStyle(document.querySelector('#folders ' + s)).fontSize))")
+        self.assertLess(detail, why, "the detail smaller")
+        tick = "document.querySelector('[data-hook=\"api\"]')"
+        self.assertEqual(setup.js(f"(b => [b.closest('label').textContent.trim(), b.closest('label').getBoundingClientRect().width > 200,"
+                                  f" b.closest('.hookrow').getAttribute('aria-label')])({tick})"),
+                         ["Also tell Claude sessions you open here which PRs wait for you", True, "acme/api"],
+                         "the box has its words next to it, not only the repo's name")
+        setup.js("(i => { i.value = '~/code/api'; i.dispatchEvent(new Event('change')); })"
+                 "(document.querySelector('[data-hookdir=\"api\"]'))")
+        setup.js(f"{tick}.closest('label').click()")    # the words tick it too
+        self.assertEqual(setup.js("hooksOn()"), [["api", "~/code/api"]])
+        setup.js("step = at(stepInstall); render()")      # the summary says it in the same words
+        self.assertTrue(setup.js("document.querySelector('.summary li:last-child').textContent")
+                        .endswith("local folder of 1 repo · PR list for Claude sessions in 1 repo"))
+        setup.js("step = at(stepOptions); render()")     # automatic review names what it needs, and where to get it
+        self.assertEqual(setup.js("document.getElementById('oAuto').closest('.opt').querySelector('.detail').textContent"),
+                         "Needs Claude Code and tmux (step 1) and the review skills (step 4).")
+        self.assertEqual(setup.errors(), [])
+        page = self.page()                                # Settings says the folder the same way
+        page.click("#gearBtn")
+        page.wait("cfgLoaded && !!document.getElementById('repoRows')")
+        repos = page.js("[...document.querySelectorAll('#cfgForm .help')].map(e => e.textContent).find(t => t.startsWith('One row per repo'))")
+        self.assertIn(f"Auto review = Claude reviews its PRs by itself. Local folder (the line under each repo, optional): {folder}",
+                      " ".join(repos.split()))
+        self.assertEqual(page.errors(), [])
+
     def test_health_sits_on_top_of_the_errors_panel_and_an_announced_error_is_a_toast(self):
         def moved(box, minutes=0):                          # the server's clock (PR_WATCH_NOW), a file the test moves
             clock = os.path.join(box.tmp, "now")

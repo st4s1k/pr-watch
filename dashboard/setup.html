@@ -236,8 +236,8 @@ function row(entry) {
     const act = entry.action && !["setup", "install"].includes(entry.action)
       ? `<button class="${entry.state === "missing" ? "primary" : ""}" data-fix="${esc(entry.action)}">${entry.action.startsWith("login:") ? "Log in" : entry.action.startsWith("scopes:") ? "Add scopes" : "Fix"}</button>` : "";
     const note = entry.action === "setup" ? '<span class="meta">This setup does it in the next steps.</span>' : entry.action === "install" ? `<span class="meta">Step ${at(stepInstall) + 1} does it.</span>` : "";
-    fix = later ? `<div class="fix">${note}</div>` : /^https?:/.test(entry.fix)
-      ? `<div class="fix"><a href="${esc(entry.fix)}" target="_blank" rel="noopener">${esc(entry.fix)}</a></div>`
+    fix = later ? `<div class="fix">${note}</div>` : /^https?:/.test(entry.fix)     // a download page: Fix opens it
+      ? `<div class="fix"><button class="${entry.state === "missing" ? "primary" : ""}" data-open="${esc(entry.fix)}">Fix</button><a href="${esc(entry.fix)}" target="_blank" rel="noopener">${esc(entry.fix)}</a></div>`
       : `<div class="fix">${act}<code>${esc(entry.fix)}</code><button class="linkbtn" data-copy="${esc(entry.fix)}">Copy</button>${note}</div>`;
   }
   const host = (entry.action || "").includes(":") ? entry.action.split(":")[1] : null;
@@ -249,6 +249,7 @@ function loginBox(l) {
     <a href="${esc(l.link)}" target="_blank" rel="noopener">Open ${esc(l.link.replace(/^https?:\/\//, ""))}</a><span class="meta">Waiting for GitHub…</span></div>`;
 }
 function wireCommon() {
+  document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => window.open(b.dataset.open, "_blank", "noopener"));
   document.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => {
     navigator.clipboard.writeText(b.dataset.copy).then(() => toast("Copied"), () => toast("Select it and press ⌘C", true));
   });
@@ -257,14 +258,26 @@ function stepCheck() {
   const items = S.checks || [];
   const req = items.filter(i => i.group === "required"), opt = items.filter(i => i.group === "optional");
   const missing = req.filter(i => i.state === "missing" && !["setup", "install"].includes(i.action));
+  const found = S.importFrom && !S.configured ? S.importFrom : null;   // the app next to a checkout that runs now
   $("step").innerHTML = `<h2>1 · Check</h2><p class="lead">What this Mac needs. Green is ready. Red has a fix next to it.</p>
+    ${found ? `<div class="warnbox good">PR watch already runs on this Mac, from ${esc(found.where)}. <button class="primary" id="importBtn">Import its settings</button>
+      <div class="meta">Its repos, switches and state folder, so its review marks and logs go on. Step ${at(stepInstall) + 1} then moves the watcher here.</div></div>` : ""}
     ${missing.length ? `<div class="warnbox">${missing.length} thing${missing.length === 1 ? "" : "s"} to fix before installing.</div>` : '<div class="warnbox good">Everything required is ready.</div>'}
     <div class="group-title"><h2 style="font-size:13px;text-transform:uppercase;color:var(--muted)">Required</h2></div><div class="rows">${req.map(row).join("")}</div>
     <div class="group-title"><h2 style="font-size:13px;text-transform:uppercase;color:var(--muted)">Optional</h2></div><div class="rows">${opt.map(row).join("")}</div>
     <div class="nav" style="margin-top:10px"><button id="recheck">Check again</button></div>`;
   $("recheck").onclick = refreshChecks;
+  if (found) $("importBtn").onclick = importSettings;
   document.querySelectorAll("[data-fix]").forEach(b => b.onclick = () => runFix(b.dataset.fix, b));
   wireCommon();
+}
+async function importSettings() {
+  $("importBtn").disabled = true;
+  const r = await post("/api/setup/import", {});
+  toast(r.message || (r.ok ? "Imported" : "Not imported"), !r.ok);
+  S = await get("/api/setup/state");
+  if (r.ok) { answers = initialAnswers(); loadRepos(); }
+  render();
 }
 async function refreshChecks() {
   $("step").insertAdjacentHTML("afterbegin", `<p class="meta">${ICON.spinner.replace("<svg", '<svg width="14" height="14"')} Checking…</p>`);
@@ -527,8 +540,9 @@ function stepInstall(job) {
     <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? `automatic review ${hoursText()}` : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : `every ${Number(a.interval) || S.defaults.check_interval} s`].filter(Boolean).join(" · "))}</span></li>
     <li><b>Extras</b><span>${esc([a.jira.site ? "Jira" : "", a.skills ? "skills" : "", hookDirs.length ? `hook in ${hookDirs.length} repo${hookDirs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
   const held = manualChecks() && (S.config || {}).check_interval !== 0 ? S.held || 0 : 0;   // only Check now releases them
-  $("step").innerHTML = `<h2>${at(stepInstall) + 1} · Install</h2><p class="lead">Writes config.json, starts the background watcher, builds the Desktop app${manualChecks() ? " (manual: no first check)" : ", runs a first check"}.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
+  $("step").innerHTML = `<h2>${at(stepInstall) + 1} · Install</h2><p class="lead">Writes config.json, starts the background watcher${S.app ? "" : ", builds the Desktop app"}${manualChecks() ? " (manual: no first check)" : ", runs a first check"}.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
     ${summary}${held ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you press Check now.</div>` : ""}
+    ${S.watcherElsewhere ? `<div class="warnbox">The watcher runs ${esc(S.watcherElsewhere.where)} now. Install moves it here: that copy stops checking.</div>` : ""}
     <div id="errors"></div><div id="progress"></div>
     <div class="nav"><button class="primary" id="installBtn">${S.installed ? "Save and reinstall" : "Install"}</button></div>
     ${S.support ? `<p class="hint coffee-line">${COFFEE_ICON}<span>Like it?</span><button class="linkbtn" id="coffeeLink">${esc(S.support.label)}</button></p>` : ""}`;
@@ -635,6 +649,7 @@ const STEP_WORDS = [
   [/^config: /, () => "Settings saved"],
   [/^gh (is logged in to|posts as) /, l => "GitHub login OK" + ((l.match(/^gh posts as (\S+)/) || [])[1] ? ` (${l.match(/^gh posts as (\S+)/)[1]})` : "")],
   [/^every repo is readable/, () => "Repos readable"],
+  [/^the watcher runs .+ now: this install moves it here/, l => "Watcher moved here from " + l.replace(/^the watcher runs (.+) now: .*$/, "$1")],
   [/^LaunchAgent: /, () => "Background watcher started"],
   [/^watcher paused: not started/, () => "Watcher paused: press Resume on the dashboard", "amber"],
   [/^manual checking/, () => "Manual checking: press Check now on the dashboard"],
@@ -684,7 +699,8 @@ $("uninstall").onclick = async () => {
   button.disabled = false; button.textContent = "Uninstall";
   const held = pre.holds || [];
   const errors = (pre.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(pre.errors.join("; "))}</div>` : "";
-  const choice = await ask({title: "Uninstall PR watch?", sub: "Removes the background job, the Desktop app and the skill links. Keeps config.json and your logs.",
+  const removes = S.app ? "the background job and the skill links (drag the app to the Trash after)" : "the background job, the Desktop app and the skill links";
+  const choice = await ask({title: "Uninstall PR watch?", sub: `Removes ${removes}. Keeps config.json and your logs.`,
     body: (held.length ? `<p><b>Also release the ${held.length} PR${held.length === 1 ? "" : "s"} it blocked?</b> Nothing releases them after this.</p>${heldList(held)}` : "") + errors,
     buttons: held.length
       ? [{label: "Cancel", value: "cancel"}, {label: "Uninstall, keep holds", value: "go", danger: true}, {label: "Uninstall and release", value: "release", danger: true}]

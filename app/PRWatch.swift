@@ -1,0 +1,622 @@
+// PR Watch, the desktop app: a window with the dashboard and a menu-bar item with the "your turn" count.
+//
+// The dashboard is the local Python server (dashboard/server.py): the app starts it, or finds the one already
+// running (the server prints its address either way), and shows it in a WKWebView. The watcher stays a
+// LaunchAgent; the app only reads /api/summary every 30 s and presses the same buttons as the page.
+// The pr-watch files are Contents/Resources/pr-watch (a release app), or the git checkout named by PRWatchHome
+// in Info.plist (the app install.sh puts on the Desktop; PRWatchConfig is its config.json).
+//
+//   PR Watch                         the app
+//   PR Watch --notify --title T --message M [--subtitle S] [--url U] [--group G]
+//                                    one notification in the app's name, then exit (prwatch.notify runs it;
+//                                    exit 2: macOS has not asked yet, it falls back to the old way; exit 3: the
+//                                    person turned them off for the app, so nothing else sends it)
+//   PR Watch --icon <file.png>       draws the app icon, 1024 px (bin/build-app.sh makes the .icns from it)
+//   PR Watch --relaunched shown|hidden   the app after an update swapped it (it relaunches itself): in the
+//                                    background, its window back only if it was open
+//
+// bin/build-app.sh compiles this file with swiftc; there is no Xcode project.
+import AppKit
+import ServiceManagement
+import UserNotifications
+import WebKit
+
+let bundleName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "PR Watch"
+let checkoutHome = Bundle.main.object(forInfoDictionaryKey: "PRWatchHome") as? String
+let home = checkoutHome ?? (Bundle.main.resourcePath ?? "") + "/pr-watch"
+let configOverride = Bundle.main.object(forInfoDictionaryKey: "PRWatchConfig") as? String
+let python = "/usr/bin/python3"
+let relaunched = option("--relaunched", in: CommandLine.arguments)
+
+// ---------- the icon: a pull-request glyph on a blue-to-teal square ----------
+
+func drawGlyph(in rect: NSRect, color: NSColor, weight: CGFloat) {
+    // drawn on a 100 x 100 grid, y down (the image is flipped)
+    let unit = rect.width / 100
+    func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: rect.minX + x * unit, y: rect.minY + y * unit) }
+    color.setStroke()
+    let path = NSBezierPath()
+    path.lineWidth = weight * unit
+    path.lineCapStyle = .round
+    path.lineJoinStyle = .round
+    for (x, y) in [(28.0, 20.0), (28.0, 80.0), (72.0, 80.0)] {
+        path.appendOval(in: NSRect(x: p(x - 9, y - 9).x, y: p(x - 9, y - 9).y, width: 18 * unit, height: 18 * unit))
+    }
+    path.move(to: p(28, 29)); path.line(to: p(28, 71))
+    path.move(to: p(72, 71)); path.line(to: p(72, 38))
+    path.curve(to: p(56, 20), controlPoint1: p(72, 26), controlPoint2: p(66, 20))
+    path.line(to: p(48, 20))
+    path.move(to: p(56, 11)); path.line(to: p(47, 20)); path.line(to: p(56, 29))
+    path.stroke()
+}
+
+func appIcon(size: CGFloat) -> NSImage {
+    NSImage(size: NSSize(width: size, height: size), flipped: true) { bounds in
+        let inset = bounds.width * 0.1
+        let square = bounds.insetBy(dx: inset, dy: inset)
+        let shape = NSBezierPath(roundedRect: square, xRadius: square.width * 0.225, yRadius: square.width * 0.225)
+        NSGradient(starting: NSColor(red: 0.11, green: 0.39, blue: 0.93, alpha: 1),
+                   ending: NSColor(red: 0.05, green: 0.65, blue: 0.64, alpha: 1))?.draw(in: shape, angle: 90)
+        drawGlyph(in: square.insetBy(dx: square.width * 0.2, dy: square.width * 0.2), color: .white, weight: 8)
+        return true
+    }
+}
+
+func menuBarIcon() -> NSImage {
+    let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { bounds in
+        drawGlyph(in: bounds.insetBy(dx: 1.5, dy: 1.5), color: .black, weight: 10)
+        return true
+    }
+    image.isTemplate = true
+    return image
+}
+
+func writeIcon(to path: String) -> Int32 {
+    let side = 1024
+    guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
+                                        samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                        bytesPerRow: 0, bitsPerPixel: 0) else { return 1 }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+    appIcon(size: CGFloat(side)).draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+    NSGraphicsContext.restoreGraphicsState()
+    guard let png = bitmap.representation(using: .png, properties: [:]),
+          (try? png.write(to: URL(fileURLWithPath: path))) != nil else { return 1 }
+    return 0
+}
+
+// ---------- --notify: one notification, posted in the app's name ----------
+
+func option(_ name: String, in args: [String]) -> String? {
+    guard let at = args.firstIndex(of: name), at + 1 < args.count else { return nil }
+    return args[at + 1]
+}
+
+func notifyOnce(_ args: [String]) -> Int32 {
+    let center = UNUserNotificationCenter.current()
+    let done = DispatchSemaphore(value: 0)
+    var asked = UNAuthorizationStatus.notDetermined
+    center.getNotificationSettings { settings in
+        asked = settings.authorizationStatus
+        done.signal()
+    }
+    guard done.wait(timeout: .now() + 10) == .success, asked != .notDetermined else { return 2 }
+    if asked == .denied { return 3 }
+    let content = UNMutableNotificationContent()
+    content.title = option("--title", in: args) ?? bundleName
+    content.body = option("--message", in: args) ?? ""
+    content.subtitle = option("--subtitle", in: args) ?? ""
+    content.sound = .default
+    if let url = option("--url", in: args) { content.userInfo = ["url": url] }
+    let group = option("--group", in: args)
+    if let group = group { content.threadIdentifier = group }
+    // the same group replaces the older notification, as terminal-notifier's -group does
+    let request = UNNotificationRequest(identifier: group ?? UUID().uuidString, content: content, trigger: nil)
+    var failed = false
+    center.add(request) { error in
+        failed = error != nil
+        done.signal()
+    }
+    guard done.wait(timeout: .now() + 10) == .success, !failed else { return 1 }
+    return 0
+}
+
+// ---------- the app ----------
+
+struct Summary: Decodable {
+    let configured: Bool
+    let yourTurn: Int
+    let paused: Bool
+    let checking: Bool
+    let update: String?
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate,
+                         UNUserNotificationCenterDelegate {
+    var window: NSWindow!
+    var web: WKWebView!
+    var titleWatch: NSKeyValueObservation?
+    let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    let menu = NSMenu()
+    var dashboard: URL?                                   // http://127.0.0.1:<port>/?t=<token>
+    var starting = false
+    var misses = 0                                        // /api/summary calls in a row that got no answer
+    var summary: Summary?
+    var loginLaunch = false
+    var retried = false                                   // the page did not load once: the server was started again
+    var failure: String?                                  // the server printed this instead of its address
+    let binary = Bundle.main.executablePath ?? ""
+    lazy var binaryStamp = stamp(of: binary)
+    let logFile = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Logs/\(bundleName)/dashboard.log")
+    lazy var log: FileHandle? = openLog()
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = self   // before launch ends: a click may have launched it
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        loginLaunch = event?.eventID == AEEventID(kAEOpenApplication)
+            && event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue
+            == OSType(keyAELaunchedAsLogInItem)
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let path = Bundle.main.bundlePath
+        if path.contains("/AppTranslocation/") || path.hasPrefix("/Volumes/") {
+            stop("Move \(bundleName) to Applications first",
+                 "Drag \(bundleName) from the disk image to the Applications folder, then open it from there.")
+            return
+        }
+        if !toolsInstalled() {
+            let alert = NSAlert()
+            alert.messageText = "\(bundleName) needs Python 3 from Apple's Command Line Tools"
+            alert.informativeText = "They are free, from Apple. Install them, then open \(bundleName) again."
+            alert.addButton(withTitle: "Install")
+            alert.addButton(withTitle: "Quit")
+            if alert.runModal() == .alertFirstButtonReturn { run("/usr/bin/xcode-select", ["--install"]) }
+            NSApp.terminate(nil)
+            return
+        }
+        _ = binaryStamp
+        buildMainMenu()
+        buildWindow()
+        status.button?.image = menuBarIcon()
+        status.button?.imagePosition = .imageLeft
+        status.menu = menu
+        rebuildMenu()
+        if checkoutHome == nil {   // a checkout's app sends no notifications and opens at login only when asked
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+            if !UserDefaults.standard.bool(forKey: "loginItemAsked") {   // open at login, once by default
+                UserDefaults.standard.set(true, forKey: "loginItemAsked")
+                try? SMAppService.mainApp.register()
+            }
+        }
+        startServer { [weak self] in
+            guard let self = self else { return }
+            switch relaunched {
+            case "shown": self.show(hash: nil, activate: false)   // back as it was, behind what you work in
+            case "hidden": break
+            default: if !self.loginLaunch { self.showDashboard(nil) }
+            }
+            self.poll()
+        }
+        Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.poll() }
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showDashboard(nil)
+        return true
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    // ---------- the dashboard server ----------
+
+    func toolsInstalled() -> Bool {
+        // /usr/bin/python3 is only a stub until the Command Line Tools (or Xcode) are installed
+        run("/usr/bin/xcode-select", ["-p"]) == 0 && FileManager.default.isExecutableFile(atPath: python)
+    }
+
+    @discardableResult
+    func run(_ tool: String, _ args: [String]) -> Int32 {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: tool)
+        task.arguments = args
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        guard (try? task.run()) != nil else { return -1 }
+        task.waitUntilExit()
+        return task.terminationStatus
+    }
+
+    func environment() -> [String: String] {
+        var env = ProcessInfo.processInfo.environment
+        let user = FileManager.default.homeDirectoryForCurrentUser.path
+        // a Finder launch has a bare PATH: gh and claude live in Homebrew's folders or ~/.local/bin
+        env["PATH"] = "\(user)/.local/bin:/opt/homebrew/bin:/usr/local/bin:" + (env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
+        env["PYTHONDONTWRITEBYTECODE"] = "1"             // nothing is written into the app
+        if let config = configOverride { env["PR_WATCH_CONFIG"] = config }
+        return env
+    }
+
+    func openLog() -> FileHandle? {
+        try? FileManager.default.createDirectory(at: logFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if !FileManager.default.fileExists(atPath: logFile.path) {
+            FileManager.default.createFile(atPath: logFile.path, contents: nil)
+        }
+        let handle = try? FileHandle(forWritingTo: logFile)
+        _ = try? handle?.seekToEnd()
+        return handle
+    }
+
+    /// Starts dashboard/server.py, or finds the one already running: either way it prints the address first.
+    /// Anything else there (a Python error, a licence to accept) is logged and shown, once until a start works.
+    func startServer(then done: @escaping @MainActor () -> Void) {
+        if starting { return }
+        starting = true
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: python)
+        task.arguments = [home + "/dashboard/server.py"]
+        task.environment = environment()
+        task.currentDirectoryURL = URL(fileURLWithPath: home)
+        let pipe = Pipe()
+        task.standardOutput = pipe
+        task.standardError = pipe
+        let log = self.log
+        do { try task.run() } catch { starting = false; return }
+        DispatchQueue.global().async {
+            let output = pipe.fileHandleForReading
+            var head = Data()
+            while !head.contains(10) {
+                let chunk = output.availableData
+                if chunk.isEmpty { break }
+                head.append(chunk)
+            }
+            let end = head.firstIndex(of: 10) ?? head.endIndex
+            let line = String(decoding: head[..<end], as: UTF8.self).trimmingCharacters(in: .whitespaces)
+            let found = line.hasPrefix("http://127.0.0.1:")
+                ? URL(string: line.replacingOccurrences(of: "/setup?t=", with: "/?t=")) : nil
+            log?.write(found == nil ? head : head[end...])   // never the address: it carries the token
+            Task { @MainActor in
+                self.starting = false
+                self.dashboard = found
+                self.misses = 0
+                if found != nil {
+                    self.failure = nil
+                    done()
+                    return
+                }
+                let first = self.failure == nil
+                self.failure = line.isEmpty ? "It stopped without a message." : line
+                self.rebuildMenu()
+                if first { self.serverFailed() }
+            }
+            while true {                                  // the rest of the server's output goes to the log
+                let chunk = output.availableData
+                if chunk.isEmpty { break }
+                log?.write(chunk)
+            }
+        }
+    }
+
+    func api(_ path: String, post body: [String: Any]? = nil, then done: @escaping @MainActor (Data?) -> Void) {
+        guard let base = dashboard, var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
+            done(nil); return
+        }
+        parts.path = path
+        guard let url = parts.url else { done(nil); return }
+        var request = URLRequest(url: url, timeoutInterval: body == nil ? 20 : 180)
+        if let body = body {
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        }
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            let ok = (response as? HTTPURLResponse).map { $0.statusCode < 500 } ?? false
+            Task { @MainActor in done(ok ? data : nil) }
+        }.resume()
+    }
+
+    func poll() {
+        if let now = stamp(of: binary), now != binaryStamp { relaunch(); return }   // an update swapped the app
+        api("/api/summary") { data in
+            guard let data = data, let found = try? JSONDecoder().decode(Summary.self, from: data) else {
+                self.misses += 1
+                self.summary = nil
+                self.rebuildMenu()
+                if self.misses >= 2 { self.startServer { self.poll() } }   // it stopped: start it again
+                return
+            }
+            self.misses = 0
+            self.summary = found
+            self.rebuildMenu()
+        }
+    }
+
+    func stamp(of path: String) -> String? {
+        guard let info = try? FileManager.default.attributesOfItem(atPath: path) else { return nil }   // mid-swap
+        return "\(info[.systemFileNumber] ?? 0) \(info[.modificationDate] ?? 0)"
+    }
+
+    /// In the background, with its window only if it was open: an update never jumps in front of your work.
+    func relaunch() {
+        let wait = "while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.2; done; "
+            + "open -g \"$0\" --args --relaunched \"$1\""
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/sh")
+        task.arguments = ["-c", wait, Bundle.main.bundlePath, window.isVisible ? "shown" : "hidden"]
+        try? task.run()
+        NSApp.terminate(nil)
+    }
+
+    func serverFailed() {
+        let alert = NSAlert()
+        alert.messageText = "The dashboard did not start"
+        alert.informativeText = (failure ?? "") + "\n\nThe rest is in ~/Library/Logs/\(bundleName)/dashboard.log."
+        alert.addButton(withTitle: "Open the Log")
+        alert.addButton(withTitle: "OK")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(logFile) }
+    }
+
+    func stop(_ title: String, _ text: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        alert.addButton(withTitle: "Quit")
+        alert.runModal()
+        NSApp.terminate(nil)
+    }
+
+    // ---------- the window ----------
+
+    func buildWindow() {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()             // the theme the page keeps
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true   // the login page, opened after a wait
+        web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 860),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.title = bundleName
+        window.contentView = web
+        window.minSize = NSSize(width: 480, height: 400)
+        window.isReleasedWhenClosed = false
+        window.center()
+        window.setFrameAutosaveName("Dashboard")
+        titleWatch = web.observe(\.title) { [weak self] view, _ in
+            Task { @MainActor in
+                if let title = view.title, !title.isEmpty { self?.window.title = title }
+            }
+        }
+    }
+
+    @objc func showDashboard(_ sender: Any?) { show(hash: nil, activate: true) }
+
+    @objc func showSettings(_ sender: Any?) { show(hash: "settings", activate: true) }
+
+    func show(hash: String?, activate: Bool) {
+        guard let base = dashboard else {
+            startServer { self.show(hash: hash, activate: activate) }
+            return
+        }
+        var target = base
+        if let hash = hash, var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) {
+            parts.fragment = hash
+            target = parts.url ?? base
+        }
+        let here = web.url
+        if here == nil || here?.host != base.host || here?.port != base.port || hash != nil {
+            web.load(URLRequest(url: target))
+        }
+        if activate {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        } else {
+            window.orderBack(nil)
+        }
+    }
+
+    @objc func reload(_ sender: Any?) { web.reload() }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+        // the dashboard stays in the window; a PR, a login page or a doc opens in the browser
+        guard let url = action.request.url, url.host != "127.0.0.1", url.scheme != "about" else {
+            decisionHandler(.allow); return
+        }
+        NSWorkspace.shared.open(url)
+        decisionHandler(.cancel)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url { NSWorkspace.shared.open(url) }   // target=_blank, window.open
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard !retried else { return }                    // once: after that the 30 s poll starts it again
+        retried = true
+        dashboard = nil                                   // the server stopped: start it and come back
+        startServer { self.show(hash: nil, activate: self.window.isKeyWindow) }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { retried = false }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor () -> Void) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.beginSheetModal(for: window) { _ in completionHandler() }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (Bool) -> Void) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { answer in completionHandler(answer == .alertFirstButtonReturn) }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (String?) -> Void) {
+        let alert = NSAlert()
+        alert.messageText = prompt
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+        field.stringValue = defaultText ?? ""
+        alert.accessoryView = field
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        alert.beginSheetModal(for: window) { answer in
+            completionHandler(answer == .alertFirstButtonReturn ? field.stringValue : nil)
+        }
+    }
+
+    // ---------- the menus ----------
+
+    func buildMainMenu() {
+        let main = NSMenu()
+        func submenu(_ title: String, _ items: [NSMenuItem]) {
+            let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            let menu = NSMenu(title: title)
+            items.forEach(menu.addItem)
+            holder.submenu = menu
+            main.addItem(holder)
+        }
+        func item(_ title: String, _ action: Selector?, _ key: String, target: AnyObject? = nil) -> NSMenuItem {
+            let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            entry.target = target
+            return entry
+        }
+        submenu(bundleName, [
+            item("About \(bundleName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
+            .separator(),
+            item("Settings…", #selector(showSettings(_:)), ",", target: self),
+            .separator(),
+            item("Hide \(bundleName)", #selector(NSApplication.hide(_:)), "h"),
+            item("Quit \(bundleName)", #selector(NSApplication.terminate(_:)), "q"),
+        ])
+        submenu("Edit", [
+            item("Undo", Selector(("undo:")), "z"),
+            item("Redo", Selector(("redo:")), "Z"),
+            .separator(),
+            item("Cut", #selector(NSText.cut(_:)), "x"),
+            item("Copy", #selector(NSText.copy(_:)), "c"),
+            item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Select All", #selector(NSText.selectAll(_:)), "a"),
+        ])
+        submenu("View", [item("Reload", #selector(reload(_:)), "r", target: self)])
+        submenu("Window", [
+            item("Dashboard", #selector(showDashboard(_:)), "0", target: self),
+            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item("Close", #selector(NSWindow.performClose(_:)), "w"),
+        ])
+        NSApp.mainMenu = main
+    }
+
+    func rebuildMenu() {
+        let count = summary?.yourTurn ?? 0
+        status.button?.title = count > 0 ? " \(count)" : ""
+        status.button?.appearsDisabled = summary == nil || summary?.paused == true
+        NSApp.dockTile.badgeLabel = count > 0 ? "\(count)" : nil
+        let line: String
+        if let found = summary {
+            line = !found.configured ? "Not set up yet"
+                : found.paused ? "Paused"
+                : count == 0 ? "Nothing waits for you"
+                : count == 1 ? "1 PR: your turn" : "\(count) PRs: your turn"
+        } else {
+            line = failure != nil ? "Dashboard did not start" : dashboard == nil ? "Starting…" : "Dashboard not answering"
+        }
+        status.button?.toolTip = "\(bundleName): \(line)"
+        menu.removeAllItems()
+        let head = NSMenuItem(title: line, action: nil, keyEquivalent: "")
+        head.isEnabled = false
+        menu.addItem(head)
+        if let release = summary?.update {
+            let update = NSMenuItem(title: "Update to \(release)…", action: #selector(showUpdate(_:)), keyEquivalent: "")
+            update.target = self
+            menu.addItem(update)
+        }
+        menu.addItem(.separator())
+        let items: [(String, Selector, String)] = [
+            ("Open Dashboard", #selector(showDashboard(_:)), "0"),
+            (summary?.checking == true ? "Checking…" : "Check Now", #selector(checkNow(_:)), ""),
+            (summary?.paused == true ? "Resume" : "Pause", #selector(pauseOrResume(_:)), ""),
+            ("Settings…", #selector(showSettings(_:)), ","),
+        ]
+        for (title, action, key) in items {
+            let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            entry.target = self
+            entry.isEnabled = action == #selector(showDashboard(_:)) || action == #selector(showSettings(_:))
+                || summary?.configured == true
+            menu.addItem(entry)
+        }
+        menu.addItem(.separator())
+        let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin(_:)), keyEquivalent: "")
+        login.target = self
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(login)
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit \(bundleName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    @objc func showUpdate(_ sender: Any?) { show(hash: "update", activate: true) }
+
+    @objc func checkNow(_ sender: Any?) {
+        api("/api/action", post: ["action": "run"]) { data in
+            let answer = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            self.poll()
+            if let message = answer?["message"] as? String { self.status.button?.toolTip = "\(bundleName): \(message)" }
+        }
+        poll()
+    }
+
+    @objc func pauseOrResume(_ sender: Any?) {
+        api("/api/action", post: ["action": summary?.paused == true ? "resume" : "pause"]) { _ in self.poll() }
+    }
+
+    @objc func toggleLogin(_ sender: Any?) {
+        if SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() }
+        else { try? SMAppService.mainApp.register() }
+        rebuildMenu()
+    }
+
+    // ---------- notifications ----------
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .list, .sound])
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler done: @escaping () -> Void) {
+        let link = response.notification.request.content.userInfo["url"] as? String
+        Task { @MainActor in
+            if let link = link, let url = URL(string: link) { NSWorkspace.shared.open(url) }   // the PR
+            else { self.showDashboard(nil) }
+            done()
+        }
+    }
+}
+
+let arguments = CommandLine.arguments
+if arguments.count > 2 && arguments[1] == "--icon" {
+    exit(writeIcon(to: arguments[2]))
+}
+if arguments.count > 1 && arguments[1] == "--notify" {
+    exit(notifyOnce(arguments))
+}
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    let delegate = AppDelegate()
+    app.delegate = delegate
+    app.setActivationPolicy(.regular)
+    app.run()
+}

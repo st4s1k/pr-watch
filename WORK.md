@@ -16,8 +16,8 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Building side by side, each in its own folder: Background review sessions (`../pr-watch-background`), the desktop
-app (DMG) (`../pr-watch-desktop`), Errors part 2 (`../pr-watch-dev`).
+Building side by side, each in its own folder: Background review sessions (`../pr-watch-background`), Errors part
+2 (`../pr-watch-dev`), Team presets part 2 (`../pr-watch-presets2`).
 
 **Live install state:** automatic review is off since Friday 2026-09-25 evening (weekend). The maintainer turns it back
 on from the dashboard. The watcher and the stale-main guard keep running.
@@ -55,24 +55,11 @@ come at the very end: every UI item above changes them.
    (blank or from the current config), restore built-ins.
 6. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
    edge. Wrap them; no sideways scroll.
-7. **Desktop app (DMG).** A small native macOS app in Swift (`swiftc`, no Xcode project): a window with the
-   dashboard (WKWebView) and a menu-bar icon with the "your turn" count; native notifications; open at login. It
-   replaces the AppleScript Desktop app; the Python server and the LaunchAgent stay (the app starts the server; the
-   LaunchAgent runs the scripts inside the app). Settings and state move to `~/Library/Application Support/PR Watch`
-   for app installs; git checkouts work as today. First launch opens the setup page, later ones the dashboard.
-   - Shipped as a DMG (drag to Applications), built by a GitHub Actions workflow on each release tag: tests, build,
-     DMG, SHA-256, attached to the release. Signed and notarized when Developer ID secrets are set; unsigned otherwise
-     (macOS then asks once: Open Anyway).
-   - Update for app installs: Update downloads the release's app, checks the SHA-256 (and the signature when
-     signed), swaps it in Applications, restarts the app and the watcher. Git checkouts keep the fast-forward. Both
-     follow tags (needs the Releases item first).
-   - The setup page checks what a DMG cannot hold, each with a Fix button: gh and its login, Python 3 (Apple's
-     Command Line Tools), Claude Code (optional, for automatic reviews).
-8. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
+7. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
    `dashboard-settings`, `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add
    `docs/make-screenshots.sh` (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they
    can be redone after any UI change. `themes.png` keeps all the themes.
-9. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
+8. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
    light page and on a dark one). Inspiration only, not a copy: take the palette from spring.io when built and tune
    it with the contrast checks. They go under "Colour themes" in the picker and into `docs/themes.png`. Names to
    settle when built: the brand name, or a neutral one as with Ocean Breeze.

@@ -1,10 +1,12 @@
 """Updates and releases in a sandbox: a copy of this repo is "installed" from a local bare remote that has releases
 (tags vX.Y.Z); the remote gets a newer release and a commit after it, and the installed copy's watcher cycle and
-dashboard decide. bin/release.sh cuts a release into such a remote, and the fake gh records `gh release create`.
+dashboard decide. bin/release.sh cuts a release into such a remote, and the fake gh records `gh release create` and
+`gh release upload` (the DMG, built with the fake swiftc).
 No network: only local folders are fetched."""
 import fcntl
 import json
 import os
+import plistlib
 import shutil
 import signal
 import subprocess
@@ -46,7 +48,8 @@ class Copies(unittest.TestCase):
         self.box = Sandbox()
         home = self.box.home
         self.src, self.remote, self.installed = (os.path.join(home, name) for name in ("src", "remote.git", "installed"))
-        shutil.copytree(REPO, self.src, ignore=shutil.ignore_patterns(".git", "__pycache__", "config.json", "*.png"))
+        shutil.copytree(REPO, self.src, ignore=shutil.ignore_patterns(".git", "__pycache__", "config.json", "*.png",
+                                                                        "dist"))
         self.git(self.src, "init", "-q")
         self.v1 = self.commit("v1", V100, tag="v1.0.0")
         self.git(home, "clone", "-q", "--bare", self.src, self.remote)
@@ -202,7 +205,8 @@ class AutoUpdate(Copies):
 
     def test_a_failed_reapply_is_in_the_errors_panel(self):
         self.box.edit_config(lambda c: c.update(auto_update=True))
-        self.break_code(self.src, 'print(json.dumps({"steps": reapply(config, sys.argv[2], sys.argv[3])}))',
+        self.break_code(self.src, 'print(json.dumps({"steps": reapply(config, skill_names(old), skill_names(new), '
+                                  'commits=(old, new))}))',
                         'sys.exit("re-apply broke")')      # the new release's re-apply fails
         v12 = self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
         self.cycle()
@@ -291,6 +295,26 @@ class AutoUpdate(Copies):
         self.cycle()
         self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), local)
         self.assertTrue(any("diverged" in t and "not in v1.1.0" in t for t in self.texts()), self.texts())
+
+    def test_the_desktop_app_is_rebuilt_as_the_native_app(self):
+        """An update replaces the AppleScript Desktop app of before with the native one (bin/build-app.sh --link);
+        after that it is rebuilt only when its code changed."""
+        app = os.path.join(self.box.home, "Desktop", "Test PR watch.app")
+        os.makedirs(os.path.join(app, "Contents", "MacOS"))
+        open(os.path.join(app, "Contents", "MacOS", "applet"), "w").close()
+        self.git(self.installed, "fetch", "-q", "--tags", "origin")
+
+        def reapply():
+            done = self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "reapply",
+                                 self.v1, self.v11], cwd=self.installed)
+            return json.loads(done.stdout)["steps"]
+        self.assertIn("Desktop app rebuilt", reapply())
+        with open(os.path.join(app, "Contents", "Info.plist"), "rb") as source:
+            info = plistlib.load(source)
+        self.assertEqual((info["PRWatchHome"], info["PRWatchConfig"]), (self.installed, self.box.config))
+        self.assertFalse(os.path.exists(os.path.join(app, "Contents", "MacOS", "applet")))
+        self.assertEqual(os.listdir(os.path.dirname(app)), ["Test PR watch.app"], "no half-built app left")
+        self.assertIn("Desktop app unchanged", reapply())
 
     def test_commits_after_the_newest_release_are_no_update(self):
         self.git(self.installed, "fetch", "-q", "--tags", "origin")
@@ -450,12 +474,15 @@ class Release(Copies):
         self.head = self.commit("two changes", self.CHANGES, V100, push=True)
         self.ran = os.path.join(self.box.home, "tests-ran")
 
-    def release(self, *args, tests=None):
+    def release(self, *args, tests=None, **env):
         return self.box.run([os.path.join(self.src, "bin", "release.sh"), *args], cwd=self.src,
-                            env={"RELEASE_TESTS": tests or f"touch {self.ran}"})
+                            env=dict(env, RELEASE_TESTS=tests or f"touch {self.ran}"), timeout=300)
 
     def created(self):
-        return [entry for entry in self.box.mutations() if entry["method"] == "RELEASE"]
+        return [entry for entry in self.box.mutations() if entry["path"].startswith("release create")]
+
+    def uploaded(self):
+        return [entry for entry in self.box.mutations() if entry["path"].startswith("release upload")]
 
     def tags(self, where):
         return self.git(where, "tag", "--list").split()
@@ -475,8 +502,17 @@ class Release(Copies):
         self.assertEqual(self.git(self.src, "status", "--porcelain"), "")
         [created] = self.created()
         self.assertEqual(created["args"][:5], ["release", "create", "v1.1.0", "--title", "v1.1.0"])
+        self.assertIn("--draft", created["args"], "no app sees it before its DMG is attached")
         self.assertEqual(created["notes"], "### Two things\n- **Added** The first of them.\n\n"
                                            "### And more\n- **Added** The second of them.\n")
+        [uploaded] = self.uploaded()                      # the desktop app, built from the release commit
+        self.assertEqual(uploaded["args"][:3], ["release", "upload", "v1.1.0"])
+        self.assertEqual(sorted(uploaded["files"]), ["PR-Watch-v1.1.0.dmg", "PR-Watch-v1.1.0.dmg.sha256"])
+        self.assertIn("attached PR-Watch-v1.1.0.dmg and its .sha256", result.stdout)
+        self.assertEqual([(entry["path"], entry["args"][3:]) for entry in self.box.mutations()
+                          if entry["path"].startswith("release ")],
+                         [("release create v1.1.0", created["args"][3:]), ("release upload v1.1.0", uploaded["args"][3:]),
+                          ("release edit v1.1.0", ["--draft=false"])], "published once the DMG is attached")
         info = self.update_py("check")                    # an install at v1.0.0 is offered it, with those changes
         self.assertEqual((info["version"], info["newVersion"]), ("v1.0.0", "v1.1.0"))
         self.assertEqual([part["title"] for part in info["changes"][0]["parts"]], ["Two things", "And more"])
@@ -485,11 +521,41 @@ class Release(Copies):
         result = self.release("v1.1.0", "--dry-run")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(os.path.exists(self.ran), "the tests ran")
-        self.assertIn("run gh release create v1.1.0 with these notes:\n    ### Two things\n", result.stdout)
+        self.assertIn("run gh release create v1.1.0 as a draft with these notes:\n    ### Two things\n", result.stdout)
+        self.assertIn("the desktop app builds: PR-Watch-v1.1.0.dmg", result.stdout)
         self.assertEqual((self.git(self.src, "rev-parse", "HEAD"), self.git(self.src, "status", "--porcelain")),
                          (self.head, ""))
         self.assertEqual((self.tags(self.src), self.tags(self.remote)), (["v1.0.0"], ["v1.0.0"]))
-        self.assertEqual(self.created(), [])
+        self.assertEqual((self.created(), self.uploaded()), ([], []))
+
+    def test_the_app_takes_its_updates_from_the_github_remote(self):
+        """The app's UPSTREAM file (bin/build-app.sh reads the origin; bin/release.sh passes its own remote the same
+        way): host/owner/repo of an scp, https or ssh:// remote, none for a local folder."""
+        for url, place in (("git@github.example.com:acme/pr-watch.git", "github.example.com/acme/pr-watch"),
+                           ("https://github.com/acme/pr-watch.git", "github.com/acme/pr-watch"),
+                           ("ssh://git@github.example.com:2222/acme/pr-watch.git", "github.example.com/acme/pr-watch"),
+                           (self.remote, None)):
+            found = self.box.run(["/usr/bin/python3", os.path.join(self.src, "bin", "update.py"), "place", url])
+            self.assertEqual((found.returncode, found.stdout.strip() or None), (0 if place else 1, place), url)
+        self.git(self.src, "remote", "set-url", "origin", "git@github.example.com:acme/pr-watch.git")
+        out = os.path.join(self.box.home, "dist")
+        built = self.box.run([os.path.join(self.src, "bin", "build-app.sh"), "--version", "v1.1.0", "--out", out,
+                              "--no-dmg"], cwd=self.src)
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        with open(os.path.join(out, "PR Watch.app", "Contents", "Resources", "pr-watch", "UPSTREAM")) as source:
+            self.assertEqual(source.read(), "github.example.com/acme/pr-watch\n")
+
+    def test_a_desktop_app_that_does_not_build_takes_the_release_back(self):
+        self.nothing_released(self.release("v1.1.0", FAKE_SWIFTC_FAIL="1"), "the desktop app did not build")
+        [record] = map(json.loads, self.box.state_file("errors.log").splitlines())   # and the Errors panel has it
+        self.assertEqual((record["source"], record["severity"], record["message"]),
+                         ("release", "error", "Release v1.1.0: the desktop app did not build"))
+        self.assertIn("or release with --no-dmg", record["fixHint"])
+        self.assertIn("fake compile error", record["detail"])
+        released = self.release("v1.1.0", "--no-dmg", FAKE_SWIFTC_FAIL="1")
+        self.assertEqual(released.returncode, 0, released.stdout + released.stderr)
+        self.assertEqual((len(self.created()), self.uploaded()), (1, []))
+        self.assertNotIn("--draft", self.created()[0]["args"], "published at once: the workflow attaches the DMG")
 
     def test_it_refuses_and_says_why(self):
         def refused(why, version="v1.1.0", *args):

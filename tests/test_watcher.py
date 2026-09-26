@@ -119,13 +119,17 @@ class Watcher(unittest.TestCase):
             self.assertNotEqual(box.state_file(".pr-watchd.last"), "")
 
     def test_github_down_keeps_the_last_good_time(self):
+        """... and each repo's last good list of the PRs waiting for a pass (the desktop app's count)."""
         with Sandbox() as box:
             box.run(CYCLE)
             good = health(box)["lastGoodAt"]
+            waiting = {name: entry["waiting"] for name, entry in health(box)["repos"].items()}
+            self.assertIn(215, waiting["api"])
             box.hosts(lambda h: h["github.com"].update(state="down"))
             box.run(CYCLE)
             state = health(box)
             self.assertEqual(state["lastGoodAt"], good)
+            self.assertEqual({name: entry["waiting"] for name, entry in state["repos"].items()}, waiting)
             self.assertIsNotNone(state["badSince"])
             self.assertEqual({e["kind"] for e in state["repos"].values()}, {"down"})
             for line in box.state_file("actions.log").splitlines():   # gh's hint lines stay on the same line

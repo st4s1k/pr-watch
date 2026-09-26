@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Shared config and helpers for every pr-watch script.
 
-The config file is $PR_WATCH_CONFIG, or config.json next to this repo's bin/ folder.
+The config file is $PR_WATCH_CONFIG, or config.json next to this repo's bin/ folder. In the desktop app (this
+folder is PR Watch.app/Contents/Resources/pr-watch) it is ~/Library/Application Support/PR Watch/config.json, and
+the state folder is by default the state/ folder next to it: the app itself is swapped whole by an update.
 
 As a command (used by the shell scripts):
+    prwatch.py config-path               the config file this copy reads (also before it exists)
     prwatch.py get <key>                 print a top-level value (paths expanded; a list of plain values
                                          prints one per line; repo_dir = this repo)
     prwatch.py services                  the repo part of every watched repo (owner/<this>), one per line
@@ -13,8 +16,11 @@ As a command (used by the shell scripts):
     prwatch.py set-auto-review-hours <from> <to>   its working hours, local time, 24 h ("08:00 19:00")
     prwatch.py auto-review               one line on automatic review: on/off, hours, limits, today's count
     prwatch.py hosts                     every GitHub host the config uses, one per line
-    prwatch.py notify <text> [<url>] [<group>] [<subtitle>]   one macOS notification (terminal-notifier
-                                         when installed, so a click opens <url>; else osascript)
+    prwatch.py watcher-elsewhere         the other copy of pr-watch (a checkout, or the app) this config's
+                                         LaunchAgent runs; nothing when it runs this copy, or is not installed
+    prwatch.py notify <text> [<url>] [<group>] [<subtitle>]   one macOS notification (the desktop app's
+                                         own in an app install; else terminal-notifier when installed, so a
+                                         click opens <url>; else osascript)
     prwatch.py notify-test               one test notification
     prwatch.py examples                  the config keys that still hold the made-up example values
     prwatch.py pause-write <seconds>     write the pause file (0 = until resumed); prints when it ends
@@ -26,6 +32,9 @@ As a command (used by the shell scripts):
                                          given), never a real finding; DRY_RUN=1 says what it would dismiss
     prwatch.py errors [all]              the errors not acknowledged yet (all: every one), newest first, as the
                                          dashboard's Errors panel lists them (<state_dir>/errors.log)
+    prwatch.py report <source> <severity> <message> [<fix hint> [<detail file>]]   one error into errors.log,
+                                         as report() does it, for a shell script (bin/release.sh); also before
+                                         the config exists (then into the default state folder, if it is there)
 
 The Stale-main guard ("blocker" in config.json; "stale_main_guard" is read as the same key) holds a PR
 until its checks have run on the latest default branch.
@@ -38,13 +47,15 @@ day in <state_dir>/review-count.json. The Stale-main guard does not look at the 
 
 Environment: PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one); PR_WATCH_NOTIFIER_LOG writes
 notifications to that file instead of showing them; PR_WATCH_NO_SYSTEM_NOTIFIER=1 ignores a
-terminal-notifier outside PATH; PR_WATCH_NOW (a stamp, or a file holding one) fixes the clock of claims,
-the watch owner and the working hours (tests; the hours read it in the local time zone, TZ).
+terminal-notifier outside PATH, and the desktop app's own notifications; PR_WATCH_NOW (a stamp, or a file
+holding one) fixes the clock of claims, the watch owner and the working hours (tests; the hours read it in
+the local time zone, TZ).
 """
 import fcntl
 import hashlib
 import json
 import os
+import plistlib
 import re
 import shutil
 import subprocess
@@ -53,11 +64,22 @@ import time
 from datetime import date, datetime, timedelta, timezone
 
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP_PART = os.path.join("Contents", "Resources", "pr-watch")
+
+
+def app_of(folder):
+    """The .app this copy of pr-watch sits in (<app>/Contents/Resources/pr-watch), or None: a git checkout."""
+    app, _, rest = folder.rpartition(os.sep + APP_PART)
+    return app if app.endswith(".app") and not rest else None
+
+
+APP = app_of(REPO_DIR)
+APP_SUPPORT = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "PR Watch")
 DEFAULTS = {
     "title": "PR watch",
     "github_host": "github.com",
     "me": "",
-    "state_dir": "~/.pr-watch",
+    "state_dir": "~/Library/Application Support/PR Watch/state" if APP else "~/.pr-watch",
     "check_interval": 60,
     "notifications": True,
     "label": "local.pr-watch",
@@ -112,7 +134,12 @@ now_iso, parse_iso = now, parse_stamp
 
 
 def config_path():
-    return os.path.expanduser(os.environ.get("PR_WATCH_CONFIG") or os.path.join(REPO_DIR, "config.json"))
+    default = os.path.join(APP_SUPPORT if APP else REPO_DIR, "config.json")
+    return os.path.expanduser(os.environ.get("PR_WATCH_CONFIG") or default)
+
+
+SETUP_HINT = ("open PR Watch: its setup page writes it" if APP else
+              "double-click \"Install PR Watch.command\", or ./install.sh in a terminal")
 
 
 def load(allow_missing=False):
@@ -123,8 +150,7 @@ def load(allow_missing=False):
             raw = json.load(source)
     except OSError:
         if not allow_missing:
-            sys.exit(f"pr-watch: no config at {path}. Run the setup: double-click \"Install PR Watch.command\", "
-                     "or ./install.sh in a terminal.")
+            sys.exit(f"pr-watch: no config at {path}. Run the setup: {SETUP_HINT}.")
         raw = {}
     return expand(raw)
 
@@ -188,6 +214,55 @@ def launchctl(*args):
 
 def agent_loaded(label):
     return launchctl("print", f"gui/{os.getuid()}/{label}").returncode == 0
+
+
+def agents_dir():
+    return os.path.join(os.path.expanduser("~"), "Library", "LaunchAgents")
+
+
+def job_of(plist):
+    """What a pr-watch LaunchAgent plist runs: {label, repoDir, where (the app, or the folder), config, stateDir},
+    or None (no such file, or not a pr-watch watcher)."""
+    try:
+        with open(plist, "rb") as source:
+            job = plistlib.load(source)
+        script = str(job["ProgramArguments"][-1])
+    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, plistlib.InvalidFileException):
+        return None
+    if not script.endswith("/bin/pr-watchd.py"):
+        return None
+    folder = os.path.dirname(os.path.dirname(script))
+    out = job.get("StandardOutPath")
+    return {"label": job.get("Label"), "repoDir": folder, "where": app_of(folder) or folder,
+            "config": (job.get("EnvironmentVariables") or {}).get("PR_WATCH_CONFIG"),
+            "stateDir": os.path.dirname(out) if out else None}
+
+
+def watcher_elsewhere(config):
+    """The job of this config's LaunchAgent when it runs another copy of pr-watch (another checkout, or the app
+    next to a checkout), else None: then the watcher reads that copy's config and runs its code, not this one's."""
+    job = job_of(os.path.join(agents_dir(), config["label"] + ".plist"))
+    return job if job and os.path.realpath(job["repoDir"]) != os.path.realpath(REPO_DIR) else None
+
+
+def left_there(away):
+    """What an update or a settings change says instead of rewriting a LaunchAgent that runs another copy
+    (watcher_elsewhere): only Install and Run it from here move the watcher."""
+    return f"watcher runs {away['where']}: left there; Run it from here moves it"
+
+
+def other_install():
+    """The job of another copy's watcher whose config.json is there, to import from; None when there is none."""
+    try:
+        names = sorted(os.listdir(agents_dir()))
+    except OSError:
+        return None
+    for name in names:
+        job = job_of(os.path.join(agents_dir(), name)) if name.endswith(".plist") else None
+        if job and os.path.realpath(job["repoDir"]) != os.path.realpath(REPO_DIR) and job["config"] \
+                and os.path.isfile(job["config"]):
+            return job
+    return None
 
 
 # ---------- pause ----------
@@ -986,14 +1061,32 @@ def notifier():
     return None
 
 
+def app_notifier():
+    """The desktop app itself (<app>/Contents/MacOS/PR Watch --notify) in an app install, else None."""
+    if not APP or os.environ.get("PR_WATCH_NO_SYSTEM_NOTIFIER") == "1":
+        return None
+    path = os.path.join(APP, "Contents", "MacOS", "PR Watch")
+    return path if os.access(path, os.X_OK) else None
+
+
+def given(*options):
+    """The command-line options that have a value: given(("-open", url), ...) -> ["-open", url, ...]."""
+    return [part for flag, value in options if value for part in (flag, value)]
+
+
 def applescript_text(text):
     """A string literal AppleScript reads (it knows only \\ and \" escapes, so no \\uXXXX)."""
     return '"' + str(text).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
 
+APP_OFF = "notifications for PR Watch are off: turn them on in System Settings → Notifications → PR Watch"
+
+
 def notify(config, text, url=None, group=None, subtitle=None):
-    """One macOS notification. With terminal-notifier a click opens `url`, and a newer one with the same
-    `group` replaces the older; otherwise osascript (a click opens Script Editor). Returns the sender used."""
+    """One macOS notification. In an app install the app posts it in its own name, once macOS asked; else
+    terminal-notifier. With either, a click opens `url`, and a newer one with the same `group` replaces the older;
+    otherwise osascript (a click opens Script Editor). Returns the sender used, or "off": the person turned the
+    app's notifications off, so no other sender shows it either."""
     title = config.get("title") or DEFAULTS["title"]
     log = os.environ.get("PR_WATCH_NOTIFIER_LOG")
     if log:
@@ -1001,20 +1094,24 @@ def notify(config, text, url=None, group=None, subtitle=None):
             out.write(json.dumps({"title": title, "text": text, "url": url, "group": group,
                                   "subtitle": subtitle}) + "\n")
         return "log"
+    senders = []
+    app = app_notifier()
+    if app:
+        senders.append(("app", [app, "--notify", "--title", title, "--message", text,
+                                *given(("--subtitle", subtitle), ("--url", url), ("--group", group))]))
     tool = notifier()
     if tool:
-        command = [tool, "-title", title, "-message", text]
-        if subtitle:
-            command += ["-subtitle", subtitle]
-        if url:
-            command += ["-open", url]
-        if group:
-            command += ["-group", group]
+        senders.append(("terminal-notifier", [tool, "-title", title, "-message", text,
+                                              *given(("-subtitle", subtitle), ("-open", url), ("-group", group))]))
+    for name, command in senders:
         try:
-            if subprocess.run(command, capture_output=True, timeout=20).returncode == 0:
-                return "terminal-notifier"
+            code = subprocess.run(command, capture_output=True, timeout=20).returncode
         except (OSError, subprocess.TimeoutExpired):
-            pass
+            continue
+        if code == 0:
+            return name
+        if name == "app" and code == 3:
+            return "off"
     script = f"display notification {applescript_text(text)} with title {applescript_text(title)}"
     if subtitle:
         script += f" subtitle {applescript_text(subtitle)}"
@@ -1216,6 +1313,7 @@ def watch_owner(config, now=None):
 def save_config(raw, backup=False):
     """Writes config.json atomically; with backup, the previous version goes to config.json.bak first."""
     path = config_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     if backup and os.path.exists(path):
         with open(path) as current, open(path + ".bak.tmp", "w") as bak:
             bak.write(current.read())
@@ -1268,6 +1366,19 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     action = sys.argv[1]
+    if action == "config-path":                        # also before the config exists (install.sh, build-app.sh)
+        print(config_path())
+        return
+    if action == "report":                             # never fails the script that reports
+        hint, detail = (sys.argv[5:6] or [None])[0], None
+        if len(sys.argv) > 6:
+            try:
+                with open(sys.argv[6], errors="replace") as source:
+                    detail = source.read()
+            except OSError:
+                pass
+        report(sys.argv[2], sys.argv[3], sys.argv[4], detail, hint or None)
+        return
     config = load()
     if action == "get":
         key = sys.argv[2]
@@ -1312,6 +1423,10 @@ def main():
     elif action == "hosts":
         for host in sorted({repo["host"] for repo in config["repos"]} | {config["github_host"]}):
             print(host)
+    elif action == "watcher-elsewhere":
+        away = watcher_elsewhere(config)
+        if away:
+            print(away["where"])
     elif action == "set-blocker":
         name, value = sys.argv[2], sys.argv[3] == "true"
         with open(config_path()) as source:
@@ -1329,8 +1444,8 @@ def main():
     elif action == "notify-test":
         sender = notify(config, "Notifications work: one for each new PR event.", subtitle="Test",
                         group="pr-watch-test")
-        print("test notification sent" + (" (allow Script Editor in System Settings → Notifications)"
-                                          if sender == "osascript" else f" ({sender})"))
+        print(f"no test notification: {APP_OFF}" if sender == "off" else "test notification sent" + (
+            " (allow Script Editor in System Settings → Notifications)" if sender == "osascript" else f" ({sender})"))
     elif action == "pause-write":
         until = set_paused(config, int(sys.argv[2]) if len(sys.argv) > 2 else 0)
         print(until or "resume")

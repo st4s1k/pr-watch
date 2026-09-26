@@ -1,0 +1,702 @@
+"""The desktop app in a sandbox. Built: bin/build-app.sh with the real swiftc (these tests are skipped without
+it), the bundle and its DMG, the dashboard server run from inside the bundle (settings and state in
+~/Library/Application Support/PR Watch), and the app's update: a release's DMG downloaded through the fake gh (or
+from file:// addresses with no gh login), checked (SHA-256, signature) and swapped in for the app in a temporary
+Applications folder. Not built: a copy of pr-watch in a hand-made bundle with a script as the app, for the
+install, the notifications and an update that needs a gh login first. And the release workflow's file."""
+import hashlib
+import json
+import os
+import plistlib
+import shutil
+import signal
+import subprocess
+import sys
+import unittest
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, TESTS)
+from sandbox import Sandbox, alive  # noqa: E402
+from test_server import Client  # noqa: E402
+
+SWIFTC = shutil.which("swiftc", path="/usr/bin")
+NAME = "PR Watch.app"
+PART = os.path.join("Contents", "Resources", "pr-watch")
+UPSTREAM = "github.com/acme/pr-watch"
+NOTES = "### A test change\n- **Added** A thing for the test.\n"
+RUNTIME = ("bin", "dashboard", "launchd", "skills", "presets", "support.json", "config.example.json", "CHANGELOG.md",
+           "install.sh", "uninstall.sh")
+
+
+def run(*command, **options):
+    return subprocess.run(command, capture_output=True, text=True, **options)
+
+
+def sha256(path):
+    with open(path, "rb") as source:
+        return hashlib.sha256(source.read()).hexdigest()
+
+
+def files_in(folder):
+    """{path: modification time} of everything in a folder: what an app must not change in itself."""
+    return {os.path.join(where, name): os.stat(os.path.join(where, name)).st_mtime
+            for where, _, names in os.walk(folder) for name in names}
+
+
+class App:
+    """What the tests of the app share: a sandbox with the app's settings folder, an Applications folder, and
+    the app's own copy of pr-watch run as the app runs it (PR_WATCH_CONFIG empty: the app's default)."""
+
+    def start(self):
+        self.box = Sandbox()
+        self.support = os.path.join(self.box.home, "Library", "Application Support", "PR Watch")
+        self.config = os.path.join(self.support, "config.json")
+        self.apps = os.path.join(self.box.home, "Applications")
+        self.app = os.path.join(self.apps, NAME)
+        self.env = {"PR_WATCH_CONFIG": ""}
+
+    def configure(self, **changes):
+        """The sandbox's config as the app's, with the app's default state folder."""
+        with open(self.box.config) as source:
+            config = json.load(source)
+        config.pop("state_dir", None)
+        config.update(changes)
+        os.makedirs(self.support, exist_ok=True)
+        with open(self.config, "w") as out:
+            json.dump(config, out, indent=2)
+
+    def py(self, script, *args, env=None):
+        return self.box.run(["/usr/bin/python3", os.path.join(self.app, PART, "bin", script), *args],
+                            env=dict(self.env, **(env or {})), cwd=self.box.home)
+
+    def errors(self):
+        """The app's errors.log (the dashboard's Errors panel): {message: record}."""
+        try:
+            with open(os.path.join(self.support, "state", "errors.log")) as source:
+                return {record["message"]: record for record in map(json.loads, source.read().splitlines())}
+        except FileNotFoundError:
+            return {}
+
+    def releases(self, *entries):
+        """The fake gh's release list of acme/pr-watch."""
+        folder = os.path.join(self.box.fake, "fixtures", "releases")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "acme__pr-watch.json"), "w") as out:
+            json.dump(list(entries), out)
+        return os.path.join(folder, "acme__pr-watch.json")
+
+
+@unittest.skipUnless(SWIFTC, "no swiftc (Apple's Command Line Tools)")
+class Built(unittest.TestCase, App):
+    """One real build of v1.0.0 (this Mac's CPU), installed in the sandbox's Applications; and the v1.1.0 release
+    made from it: its VERSION changed and signed again, in a DMG (also with a new skill and a changed watcher)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.start(cls)
+        try:
+            cls.dist = os.path.join(cls.box.home, "dist")
+            built = cls.box.run([os.path.join(REPO, "bin", "build-app.sh"), "--version", "v1.0.0", "--out", cls.dist,
+                                 "--arch", os.uname().machine], env={"SWIFTC": SWIFTC, "PR_WATCH_UPSTREAM": UPSTREAM},
+                                timeout=600)
+            assert built.returncode == 0, built.stdout + built.stderr
+            cls.built = built.stdout
+            cls.pristine = os.path.join(cls.dist, NAME)
+            cls.v11 = cls.release(cls, "v1.1.0")
+            cls.broken = cls.release(cls, "v1.1.0", broken=True)
+            cls.v105 = cls.release(cls, "v1.0.5")
+            cls.grown = cls.release(cls, "v1.1.0", grown=True)
+        except BaseException:                             # no tearDownClass after a failed setUpClass
+            cls.box.close()
+            raise
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.box.close()
+
+    def setUp(self):
+        shutil.rmtree(self.apps, ignore_errors=True)
+        shutil.rmtree(self.support, ignore_errors=True)       # no state from the test before, nor its notifications
+        if os.path.exists(os.path.join(self.box.fake, "terminal-notifier.log")):
+            os.remove(os.path.join(self.box.fake, "terminal-notifier.log"))
+        os.makedirs(self.apps)
+        run("ditto", self.pristine, self.app, check=True)
+        self.configure()
+
+    def release(self, version, broken=False, grown=False):
+        """A DMG of the built app as `version` (signed again ad hoc; broken: one of its files changed after
+        signing; grown: with the skill new-skill and a changed LaunchAgent template), and its .sha256. Returns
+        the DMG's path."""
+        work = os.path.join(self.box.home, "releases", version + ("-broken" if broken else "") + ("-grown" if grown else ""))
+        app = os.path.join(work, "disk", NAME)
+        run("ditto", self.pristine, app, check=True)
+        with open(os.path.join(app, PART, "VERSION"), "w") as out:
+            out.write(version + "\n")
+        with open(os.path.join(app, PART, "CHANGELOG.md"), "w") as out:
+            out.write(f"# Changelog\n\n## {version} · 2030-01-02\n\n{NOTES}")
+        if grown:
+            os.makedirs(os.path.join(app, PART, "skills", "new-skill"))
+            with open(os.path.join(app, PART, "skills", "new-skill", "SKILL.md"), "w") as out:
+                out.write("---\nname: new-skill\ndescription: A skill for the test.\n---\n")
+            with open(os.path.join(app, PART, "launchd", "pr-watch.plist.template"), "a") as out:
+                out.write(f"<!-- {version} -->\n")
+        run("codesign", "--force", "--sign", "-", app, check=True)
+        if broken:
+            with open(os.path.join(app, PART, "support.json"), "a") as out:
+                out.write(" ")
+        os.symlink("/Applications", os.path.join(work, "disk", "Applications"))
+        dmg = os.path.join(work, f"PR-Watch-{version}.dmg")
+        run("hdiutil", "create", "-quiet", "-volname", "PR Watch", "-srcfolder", os.path.join(work, "disk"),
+            "-fs", "HFS+", "-format", "UDZO", dmg, check=True)
+        with open(dmg + ".sha256", "w") as out:
+            out.write(f"{sha256(dmg)}  {os.path.basename(dmg)}\n")
+        return dmg
+
+    def listing(self, dmg=None, sha=None):
+        """The releases v1.1.0 (its DMG and .sha256) and v1.0.0, as GitHub lists them."""
+        dmg = dmg or self.v11
+        return self.releases(
+            {"tag_name": "v1.1.0", "body": NOTES, "published_at": "2030-01-02T10:00:00Z", "draft": False,
+             "prerelease": False, "html_url": "https://github.com/acme/pr-watch/releases/tag/v1.1.0",
+             "assets": [{"name": "PR-Watch-v1.1.0.dmg", "path": dmg},
+                        {"name": "PR-Watch-v1.1.0.dmg.sha256", "path": sha or dmg + ".sha256"}]},
+            {"tag_name": "v1.2.0", "body": "", "published_at": "2030-01-03T10:00:00Z", "draft": False,
+             "prerelease": True, "assets": []},
+            {"tag_name": "v1.0.0", "body": "", "published_at": "2030-01-01T10:00:00Z", "draft": False,
+             "prerelease": False, "assets": []})
+
+    def version(self):
+        with open(os.path.join(self.app, PART, "VERSION")) as source:
+            return source.read().strip()
+
+    def server(self):
+        """The dashboard server of the installed app, as the app starts it: (process, client)."""
+        proc, base, token = self.box.start_server(env=self.env, repo=os.path.join(self.app, PART))
+        return proc, Client(base, token)
+
+    def came_back(self, old, client):
+        """The server that took over from process `old` on the same address: (its pid, its update info)."""
+        old.wait(timeout=30)                               # the old one stops once it started the new one
+
+        def restarted():
+            try:
+                with open(os.path.join(self.support, "state", ".dashboard.json")) as run:
+                    pid = json.load(run)["pid"]
+            except (OSError, ValueError, KeyError):
+                return None
+            return pid if pid != old.pid else None
+        pid = self.box.wait_for(restarted)
+        self.assertTrue(pid, "the new dashboard started")
+
+        def stop():                                        # started by the old server: the sandbox does not know it
+            try:
+                os.killpg(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                return
+            self.box.wait_for(lambda: not alive(pid))
+        self.addCleanup(stop)
+
+        def answered():
+            try:
+                code, data = client.call("/api/status")
+            except OSError:                                # still starting
+                return None
+            return data.get("update") if code == 200 else None
+        return pid, self.box.wait_for(answered)
+
+    def test_the_bundle_and_its_dmg(self):
+        contents = os.path.join(self.pristine, "Contents")
+        with open(os.path.join(contents, "Info.plist"), "rb") as source:
+            info = plistlib.load(source)
+        self.assertEqual({key: info[key] for key in ("CFBundleIdentifier", "CFBundleName", "CFBundleExecutable",
+                                                     "CFBundleShortVersionString", "LSUIElement", "CFBundleIconFile")},
+                         {"CFBundleIdentifier": "dev.prwatch.app", "CFBundleName": "PR Watch",
+                          "CFBundleExecutable": "PR Watch", "CFBundleShortVersionString": "1.0.0",
+                          "LSUIElement": False, "CFBundleIconFile": "AppIcon"})
+        self.assertNotIn("PRWatchHome", info, "a release runs its own copy")
+        self.assertIn("Mach-O", run("file", os.path.join(contents, "MacOS", "PR Watch")).stdout)
+        self.assertGreater(os.path.getsize(os.path.join(contents, "Resources", "AppIcon.icns")), 10000)
+        inside = os.path.join(self.pristine, PART)
+        for path in ("bin/pr-watchd.py", "bin/update.py", "dashboard/server.py", "dashboard/index.html",
+                     "launchd/pr-watch.plist.template", "skills/pr-review/SKILL.md", "install.sh", "CHANGELOG.md"):
+            self.assertTrue(os.path.isfile(os.path.join(inside, path)), path)
+        self.assertTrue(os.access(os.path.join(inside, "install.sh"), os.X_OK))
+        for path in ("config.json", "tests", "app", "docs", ".git", "state"):
+            self.assertFalse(os.path.exists(os.path.join(inside, path)), f"{path} is not shipped")
+        with open(os.path.join(inside, "VERSION")) as version, open(os.path.join(inside, "UPSTREAM")) as upstream:
+            self.assertEqual((version.read(), upstream.read()), ("v1.0.0\n", UPSTREAM + "\n"))
+        verified = run("codesign", "--verify", "--deep", "--strict", self.pristine)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+
+        icon = os.path.join(self.box.tmp, "icon.png")
+        drawn = run(os.path.join(contents, "MacOS", "PR Watch"), "--icon", icon)
+        self.assertEqual(drawn.returncode, 0, drawn.stderr)
+        self.assertIn("pixelWidth: 1024", run("sips", "-g", "pixelWidth", icon).stdout)
+
+        dmg = os.path.join(self.dist, "PR-Watch-v1.0.0.dmg")
+        self.assertEqual(run("hdiutil", "verify", dmg).returncode, 0)
+        with open(dmg + ".sha256") as saved:
+            self.assertEqual(saved.read(), f"{sha256(dmg)}  PR-Watch-v1.0.0.dmg\n")
+        self.assertEqual(self.built.strip().splitlines()[-1], sha256(dmg), "the last line is the SHA-256")
+        disk = os.path.join(self.box.tmp, "disk")
+        os.makedirs(disk)
+        run("hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", disk, dmg, check=True)
+        try:
+            self.assertEqual(sorted(os.listdir(disk)), ["Applications", NAME])
+            self.assertEqual(os.readlink(os.path.join(disk, "Applications")), "/Applications")
+        finally:
+            run("hdiutil", "detach", "-force", disk)
+        os.rmdir(disk)
+
+    def test_the_dashboard_runs_from_inside_the_app(self):
+        """The server of the bundle, as the app starts it: the setup page first (no config yet), settings and
+        state in Application Support, the menu bar's count from the watcher's last check, nothing written into
+        the app."""
+        before = files_in(self.app)
+        os.remove(self.config)
+        self.env = dict(self.env, PYTHONDONTWRITEBYTECODE="")   # the code itself keeps Python from writing there
+        server = os.path.join(self.app, PART, "dashboard")
+        proc, base, token = self.box.start_server(env=self.env, repo=os.path.dirname(server))
+        client = Client(base, token)
+        code, state = client.call("/api/setup/state")
+        self.assertEqual((code, state["configPath"], state["stateDir"], state["app"], state["configured"]),
+                         (200, self.config, os.path.join(self.support, "state"), True, False))
+        self.assertEqual(client.call("/api/summary")[1]["configured"], False)
+        self.box.stop(proc)
+        self.configure()
+        cycle = self.py("pr-watchd.py")
+        self.assertEqual(cycle.returncode, 0, cycle.stderr)
+        with open(os.path.join(self.support, "state", "health.json")) as saved:
+            waiting = sum(len(entry["waiting"]) for entry in json.load(saved)["repos"].values())
+        self.assertGreater(waiting, 0)
+        _, base, token = self.box.start_server(env=self.env, repo=os.path.dirname(server))
+        client = Client(base, token)
+        code, summary = client.call("/api/summary")
+        self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "checking": False,
+                                                 "yourTurn": waiting, "update": None}))
+        self.assertEqual(client.call("/api/status")[1]["update"]["version"], "v1.0.0")
+        self.assertEqual(files_in(self.app), before, "nothing is written into the app (no __pycache__)")
+
+    def test_an_update_swaps_the_app(self):
+        self.listing()
+        before = self.py("update.py", "check")
+        info = json.loads(before.stdout)
+        self.assertEqual((info["app"], info["version"], info["newVersion"], info["behind"], info["ref"]),
+                         (True, "v1.0.0", "v1.1.0", 1, UPSTREAM), before.stderr)
+        self.assertEqual([part["title"] for part in info["changes"][0]["parts"]], ["A test change"])
+        applied = self.py("update.py", "apply")
+        result = json.loads(applied.stdout)
+        self.assertEqual((applied.returncode, result["from"], result["to"], result["updated"]),
+                         (0, "v1.0.0", "v1.1.0", True), applied.stdout + applied.stderr)
+        self.assertEqual(result["steps"][:2], ["downloaded, SHA-256 and signature checked", "PR Watch.app swapped"])
+        self.assertEqual(self.version(), "v1.1.0")
+        self.assertEqual(run("codesign", "--verify", "--deep", "--strict", self.app).returncode, 0)
+        self.assertEqual(os.listdir(self.apps), [NAME], "no half-swapped app left")
+        self.assertEqual([name for name in os.listdir(os.path.join(self.support, "state")) if name.startswith(".update-")],
+                         [], "no download left")
+        self.assertNotIn(self.box.home, run("hdiutil", "info").stdout, "the DMG is detached")
+        self.assertIn("pr-watch updated v1.0.0 -> v1.1.0 (app)",
+                      self.box.read("Library", "Application Support", "PR Watch", "state", "actions.log"))
+        after = json.loads(self.py("update.py", "status").stdout)
+        self.assertEqual((after["version"], after["behind"], after["current"]["title"]), ("v1.1.0", 0, "v1.1.0"))
+
+    def test_the_watcher_and_the_skill_links_follow_the_swap(self):
+        """The new app's code redoes what install.sh did from the old one: the watcher reloaded (its template
+        changed) and the new skill linked, into the app that is now in Applications."""
+        quiet = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
+        installed = self.box.run([os.path.join(self.app, PART, "install.sh"), "--skills", "--no-wait"],
+                                 env=dict(self.env, **quiet))
+        self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+        self.listing(dmg=self.grown)
+        applied = self.py("update.py", "apply", env=quiet)
+        steps = json.loads(applied.stdout)["steps"]
+        self.assertEqual(steps[2:], ["watcher reloaded", "skill new-skill linked"], applied.stdout + applied.stderr)
+        link = os.path.join(self.box.home, ".claude", "skills", "new-skill")
+        self.assertEqual(os.readlink(link), os.path.join(self.app, PART, "skills", "new-skill"))
+        self.assertTrue(os.path.isfile(os.path.join(link, "SKILL.md")))
+        with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist")) as plist:
+            self.assertIn("<!-- v1.1.0 -->", plist.read())
+
+    def test_a_release_is_an_update_once_its_dmg_is_attached(self):
+        """bin/release.sh and the workflow attach the DMG after the release exists: until both files are there it
+        is no update. A DMG that does not match (yet) is tried again 30 min later, with no notification."""
+        self.configure(auto_update=True)
+        listing = self.listing()
+        with open(listing) as source:
+            entries = json.load(source)
+        assets = entries[0]["assets"]
+
+        def attach(*files):
+            entries[0]["assets"] = list(files)
+            with open(listing, "w") as out:
+                json.dump(entries, out)
+        state = os.path.join(self.support, "state", "update.json")
+        for files in ([], assets[:1]):
+            attach(*files)
+            info = json.loads(self.py("update.py", "check").stdout)
+            self.assertEqual((info["behind"], info["newVersion"]), (0, None), files)
+            self.assertEqual(json.loads(self.py("update.py", "auto").stdout)["message"], "up to date")
+        wrong = os.path.join(self.box.tmp, "wrong.sha256")
+        with open(wrong, "w") as out:
+            out.write("0" * 64 + "  PR-Watch-v1.1.0.dmg\n")
+        attach(assets[0], dict(assets[1], path=wrong))     # the workflow's DMG, the old .sha256 still there
+        self.assertEqual(json.loads(self.py("update.py", "check").stdout)["behind"], 1)
+        tried = json.loads(self.py("update.py", "auto").stdout)
+        self.assertEqual(tried, {"action": "deferred", "message": "Update not installed yet: the DMG of v1.1.0 does not "
+                                                                  "match its SHA-256; nothing was changed; trying again "
+                                                                  "in 30 min"})
+        self.assertEqual(json.loads(self.py("update.py", "auto").stdout),
+                         {"action": "deferred", "message": "v1.1.0 is tried again 30 min after the last try"})
+        attach(*assets)
+        with open(state) as source:
+            saved = json.load(source)
+        self.assertNotIn("autoTried", saved)
+        saved["autoRetry"]["at"] = "2020-01-01T00:00:00Z"   # 30 min later
+        with open(state, "w") as out:
+            json.dump(saved, out)
+        self.assertEqual(self.box.notifications(), [])
+        self.assertEqual(json.loads(self.py("update.py", "auto").stdout)["action"], "updated")
+        self.assertEqual((self.version(), len(self.box.notifications())), ("v1.1.0", 1))
+
+    def test_a_dmg_that_does_not_match_its_sha256_changes_nothing(self):
+        wrong = os.path.join(self.box.tmp, "wrong.sha256")
+        with open(wrong, "w") as out:
+            out.write("0" * 64 + "  PR-Watch-v1.1.0.dmg\n")
+        self.listing(sha=wrong)
+        applied = self.py("update.py", "apply")
+        self.assertEqual(applied.returncode, 1)
+        self.assertIn("the DMG of v1.1.0 does not match its SHA-256; nothing was changed",
+                      json.loads(applied.stdout)["message"])
+        self.assertEqual((self.version(), os.listdir(self.apps)), ("v1.0.0", [NAME]))
+        record = self.errors()["Update to v1.1.0 not installed: the DMG of v1.1.0 does not match its SHA-256; nothing "
+                               "was changed"]
+        self.assertEqual((record["source"], record["severity"], record["link"]),
+                         ("updates", "error", "https://github.com/acme/pr-watch/releases/tag/v1.1.0"))
+        self.assertIn("do not install that DMG by hand", record["fixHint"])
+
+    def test_an_app_whose_signature_is_broken_changes_nothing(self):
+        self.listing(dmg=self.broken)
+        applied = self.py("update.py", "apply")
+        self.assertIn("its signature does not verify", json.loads(applied.stdout)["message"])
+        self.assertEqual((self.version(), os.listdir(self.apps)), ("v1.0.0", [NAME]))
+        self.assertNotIn(self.box.home, run("hdiutil", "info").stdout, "the DMG is detached")
+        [record] = self.errors().values()
+        self.assertEqual((record["source"], record["severity"]), ("updates", "error"))
+        self.assertTrue(record["message"].startswith("Update to v1.1.0 not installed: the app in the DMG of v1.1.0: "
+                                                     "its signature does not verify"), record["message"])
+
+    def test_a_dmg_whose_app_is_another_release_changes_nothing(self):
+        self.listing(dmg=self.v105)                        # listed as v1.1.0, the app in it says v1.0.5
+        applied = self.py("update.py", "apply")
+        self.assertIn("the app in the DMG of v1.1.0: it is v1.0.5, not v1.1.0; nothing was changed",
+                      json.loads(applied.stdout)["message"])
+        self.assertEqual((self.version(), os.listdir(self.apps)), ("v1.0.0", [NAME]))
+        self.assertIn("Update to v1.1.0 not installed: the app in the DMG of v1.1.0: it is v1.0.5, not v1.1.0; nothing "
+                      "was changed", self.errors())
+
+    def test_an_app_signed_by_another_team_changes_nothing(self):
+        """This app has a Developer ID (the fake codesign names its team); the downloaded one has none."""
+        teams = os.path.join(self.box.fake, "codesign-teams.json")
+        with open(teams, "w") as out:
+            json.dump({self.app: "AAAA111111"}, out)
+        self.addCleanup(os.remove, teams)
+        self.listing()
+        applied = self.py("update.py", "apply")
+        self.assertIn("it is not signed by this app's team (AAAA111111); nothing was changed",
+                      json.loads(applied.stdout)["message"])
+        self.assertEqual((self.version(), os.listdir(self.apps)), ("v1.0.0", [NAME]))
+
+    def test_a_download_that_fails_changes_nothing(self):
+        """The DMG is not there (gh, then its address): a warning in the Errors panel (it may work later), and the
+        app stays."""
+        self.listing(dmg=os.path.join(self.box.tmp, "gone.dmg"))
+        applied = self.py("update.py", "apply")
+        message = json.loads(applied.stdout)["message"]
+        self.assertRegex(message, r"^not updated: .*No such file or directory: '.*/gone\.dmg'")
+        [record] = self.errors().values()
+        self.assertEqual((record["source"], record["severity"]), ("updates", "warning"))
+        self.assertEqual(record["message"], "Update to v1.1.0 not installed: " + message[len("not updated: "):])
+        self.assertIn("Check the network", record["fixHint"])
+        self.assertEqual((self.version(), os.listdir(self.apps)), ("v1.0.0", [NAME]))
+
+    def test_an_app_that_cannot_be_swapped_stays_as_it_was(self):
+        """This app cannot be moved (here: locked): the new one passes its checks but is not swapped in, and the
+        Errors panel says what to check."""
+        run("chflags", "uchg", self.app, check=True)
+        self.addCleanup(run, "chflags", "nouchg", self.app)
+        self.listing()
+        applied = self.py("update.py", "apply")
+        self.assertEqual(applied.returncode, 1, applied.stdout + applied.stderr)
+        self.assertIn("Operation not permitted", json.loads(applied.stdout)["message"])
+        [record] = self.errors().values()
+        self.assertEqual((record["source"], record["severity"]), ("updates", "error"))
+        self.assertIn(f"Check that you can change {self.app}", record["fixHint"])
+        self.assertEqual((self.version(), os.listdir(self.apps)), ("v1.0.0", [NAME]))
+        self.assertNotIn(self.box.home, run("hdiutil", "info").stdout, "the DMG is detached")
+
+    def test_update_in_the_dashboard_swaps_the_app_and_restarts_on_it(self):
+        """The menu bar offers the release a look found; Update (POST /api/update) swaps the app, and the server
+        of the new app takes over the same address."""
+        self.configure(update_check_interval=0)            # no look when the server starts: the one below
+        self.listing()
+        self.py("update.py", "check")
+        proc, client = self.server()
+        self.assertEqual(client.call("/api/summary")[1]["update"], "v1.1.0")
+        code, answer = client.call("/api/update", {})
+        self.assertEqual((code, answer["from"], answer["to"], answer["restarting"]), (200, "v1.0.0", "v1.1.0", True),
+                         answer)
+        self.assertEqual(self.version(), "v1.1.0")
+        _, update = self.came_back(proc, client)
+        self.assertEqual((update["version"], update["behind"]), ("v1.1.0", 0))
+
+    def test_an_update_from_outside_restarts_the_running_dashboard(self):
+        """The watcher's automatic update swaps the app while its dashboard runs: the menu bar's next /api/summary
+        (every 30 s) makes the old server hand over to the new app's."""
+        self.configure(update_check_interval=0)
+        self.listing()
+        proc, client = self.server()
+        applied = self.py("update.py", "apply")
+        self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
+        self.assertEqual(client.call("/api/summary")[0], 200)
+        _, update = self.came_back(proc, client)
+        self.assertEqual(update["version"], "v1.1.0")
+
+    def test_the_automatic_update_says_what_changed(self):
+        """Its one notification names the first change of the new release, from the new app's CHANGELOG.md."""
+        self.configure(auto_update=True)
+        self.listing()
+        self.py("update.py", "check")
+        done = self.py("update.py", "auto")
+        text = "PR watch updated to v1.1.0: A thing for the test."
+        self.assertEqual(json.loads(done.stdout), {"action": "updated", "message": text}, done.stderr)
+        self.assertEqual([note[note.index("-message") + 1] for note in self.box.notifications()], [text])
+
+    def test_without_a_gh_login_github_com_still_answers(self):
+        """No gh login: the releases and the files come from their addresses (here file://)."""
+        listing = self.listing()
+        with open(listing) as source:
+            entries = json.load(source)
+        for entry in entries:
+            for asset in entry["assets"]:
+                asset["browser_download_url"] = "file://" + asset.pop("path")
+        with open(listing, "w") as out:
+            json.dump(entries, out)
+        self.box.hosts(lambda hosts: hosts["github.com"].update(state="logged-out"))
+        applied = self.py("update.py", "apply", env={"PR_WATCH_RELEASES_API": "file://" + listing})
+        self.assertEqual(json.loads(applied.stdout)["to"], "v1.1.0", applied.stdout + applied.stderr)
+        self.assertEqual(self.version(), "v1.1.0")
+
+
+class Unbuilt(unittest.TestCase, App):
+    """pr-watch in a bundle with a script as the app: it records how it is called, and exits with the code in
+    <home>/app-exit (0 when the file is missing)."""
+
+    def setUp(self):
+        self.start()
+        self.addCleanup(self.box.close)
+        inside = os.path.join(self.app, PART)
+        for name in RUNTIME:
+            source = os.path.join(REPO, name)
+            if os.path.isdir(source):
+                shutil.copytree(source, os.path.join(inside, name), ignore=shutil.ignore_patterns("__pycache__"))
+            else:
+                os.makedirs(inside, exist_ok=True)
+                shutil.copy2(source, os.path.join(inside, name))
+        with open(os.path.join(inside, "VERSION"), "w") as out:
+            out.write("v1.0.0\n")
+        with open(os.path.join(inside, "UPSTREAM"), "w") as out:
+            out.write("github.example.com/acme/pr-watch\n")      # an Enterprise host: no answer without a login
+        binary = os.path.join(self.app, "Contents", "MacOS", "PR Watch")
+        os.makedirs(os.path.dirname(binary))
+        with open(binary, "w") as out:
+            out.write(f'#!/bin/sh\n/usr/bin/python3 -c \'import json, sys; print(json.dumps(sys.argv[1:]))\' "$@" '
+                      f'>> {self.box.home}/app.log\nexit $(cat {self.box.home}/app-exit 2>/dev/null || echo 0)\n')
+        os.chmod(binary, 0o755)
+        self.configure()
+
+    def test_the_app_installs_the_watcher_from_inside_itself(self):
+        installed = self.box.run([os.path.join(self.app, PART, "install.sh"), "--no-wait"],
+                                 env=dict(self.env, FAKE_LAUNCHCTL_NO_RUN="1"))
+        self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+        self.assertIn("Done. The dashboard is in the app.", installed.stdout)
+        self.assertNotIn("Desktop app", installed.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.box.home, "Desktop")), "no Desktop app for the app")
+        plist = os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist")
+        with open(plist, "rb") as source:
+            job = plistlib.load(source)
+        self.assertEqual(job["ProgramArguments"], ["/usr/bin/python3", os.path.join(self.app, PART, "bin", "pr-watchd.py")])
+        self.assertEqual(job["EnvironmentVariables"]["PR_WATCH_CONFIG"], self.config)
+        self.assertEqual(job["StandardOutPath"], os.path.join(self.support, "state", "pr-watchd.out"))
+        # the session hook of an app install: its paths have spaces, and the command still runs
+        folder = os.path.join(self.box.home, "code", "api")
+        os.makedirs(folder)
+        hooked = self.py("setup.py", "hook", folder)
+        self.assertEqual(hooked.returncode, 0, hooked.stdout + hooked.stderr)
+        with open(os.path.join(folder, ".claude", "settings.local.json")) as source:
+            command = json.load(source)["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        self.assertIn("'" + os.path.join(self.app, PART, "bin", "session-start.sh") + "'", command)
+        started = self.box.run(["/bin/bash", "-c", command], env={"PR_WATCH_CONFIG": "", "PR_WATCH_SESSION": "s1"},
+                               stdin="")
+        self.assertIn(f"runs as LaunchAgent test.pr-watch.{self.box.id} over the repos in {self.config}.", started.stdout)
+        self.assertIn(os.path.join(self.app, PART, "bin").replace(" ", "\\ ") + "/watch-prs.py claim", started.stdout)
+
+    def test_notifications_come_from_the_app(self):
+        env = {"PR_WATCH_NO_SYSTEM_NOTIFIER": ""}
+        sent = self.py("prwatch.py", "notify", "api #209: reply from james", "https://github.com/acme/api/pull/209",
+                       "api#209", "review: auto", env=env)
+        self.assertEqual(sent.returncode, 0, sent.stderr)
+        with open(os.path.join(self.box.home, "app.log")) as log:
+            self.assertEqual(json.loads(log.read()), ["--notify", "--title", "Test PR watch", "--message",
+                                                      "api #209: reply from james", "--subtitle", "review: auto",
+                                                      "--url", "https://github.com/acme/api/pull/209",
+                                                      "--group", "api#209"])
+        self.assertEqual(self.box.notifications(), [])
+        with open(os.path.join(self.box.home, "app-exit"), "w") as out:
+            out.write("2")                                 # macOS has not asked yet: the old way
+        tested = self.py("prwatch.py", "notify-test", env=env)
+        self.assertEqual(tested.stdout.strip(), "test notification sent (terminal-notifier)")
+        self.assertEqual(len(self.box.notifications()), 1)
+        with open(os.path.join(self.box.home, "app-exit"), "w") as out:
+            out.write("3")                                 # turned off for PR Watch: no other sender shows it
+        tested = self.py("prwatch.py", "notify-test", env=env)
+        self.assertEqual(tested.stdout.strip(), "no test notification: notifications for PR Watch are off: turn them "
+                                                "on in System Settings → Notifications → PR Watch")
+        self.assertEqual(len(self.box.notifications()), 1)
+
+    def test_an_enterprise_update_without_a_gh_login_says_where_to_log_in(self):
+        why = "gh is not logged in to github.example.com, where the app's updates are: press Log in next to it on " \
+              "the setup page"
+        self.assertEqual(json.loads(self.py("update.py", "check").stdout)["error"], why)
+        status = json.loads(self.py("update.py", "status").stdout)
+        self.assertEqual((status["error"], status["version"], status["app"]), (why, "v1.0.0", True))
+        checks = json.loads(self.py("setup.py", "check", "--json").stdout)
+        login = [entry for entry in checks if entry["key"] == "login:github.example.com"]
+        self.assertEqual([(entry["state"], entry["action"]) for entry in login], [("missing", "login:github.example.com")])
+        # nothing sends you to the app's copy of install.sh; the app's notifications open the PR by themselves
+        self.assertNotIn("notifier", {entry["key"] for entry in checks})
+        extras = {(entry["fix"], entry["action"]) for entry in checks
+                  if entry["key"] == "jira" or entry["key"].startswith("skill:")}
+        self.assertEqual(extras, {("the Extras step of the setup", "setup")})
+        _, base, token = self.box.start_server(env=self.env, repo=os.path.join(self.app, PART))
+        code, answer = Client(base, token).call("/api/update", {})
+        self.assertEqual((code, answer["message"]), (409, f"could not fetch the update: {why}"))
+
+
+    def test_uninstall_in_the_app_leaves_the_desktop_app_of_a_checkout(self):
+        desktop = os.path.join(self.box.home, "Desktop", "Test PR watch.app")
+        os.makedirs(desktop)
+        removed = self.box.run([os.path.join(self.app, PART, "uninstall.sh"), "--keep-holds"], env=self.env)
+        self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
+        self.assertIn("Removed the LaunchAgent and the skill links.", removed.stdout)
+        self.assertIn("To remove the app itself, drag it from Applications to the Trash.", removed.stdout)
+        self.assertTrue(os.path.isdir(desktop))
+
+    def test_a_running_checkout_is_imported_and_its_watcher_moves_to_the_app(self):
+        """The app's first setup next to a checkout that runs: Import takes its config.json and keeps its state
+        folder (review marks, logs); the app's dashboard stays its own in that shared folder; the setup's Install
+        moves the watcher to the app, and the checkout's dashboard then says where it runs."""
+        os.remove(self.config)
+        self.box.edit_config(lambda c: c.pop("state_dir", None))   # the checkout's default: ~/.pr-watch
+        shared = os.path.join(self.box.home, ".pr-watch")
+        quiet = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
+        installed = self.box.run(["./install.sh", "--no-app", "--no-wait"], env=quiet)
+        self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+        _, base, token = self.box.start_server(env=dict(self.env, **quiet), repo=os.path.join(self.app, PART))
+        app = Client(base, token)
+        state = app.call("/api/setup/state")[1]
+        self.assertEqual((state["configured"], state["importFrom"]["where"], state["importFrom"]["config"]),
+                         (False, REPO, self.box.config))
+        code, answer = app.call("/api/setup/import", {})
+        self.assertEqual((code, answer["message"]), (200, f"imported the settings of {REPO}"), answer)
+        with open(self.config) as source:
+            imported = source.read()
+        self.assertEqual(json.loads(imported)["state_dir"], shared)
+        code, answer = app.call("/api/setup/import", {})    # set up now: a second import replaces nothing
+        self.assertEqual((code, answer["message"]),
+                         (400, "nothing to import: this copy has its settings, or no other copy runs"))
+        with open(self.config) as source:
+            self.assertEqual(source.read(), imported)
+        state = app.call("/api/setup/state")[1]
+        self.assertEqual((state["configured"], state["importFrom"], state["stateDir"], state["watcherElsewhere"]["where"]),
+                         (True, None, shared, REPO))
+        [watcher] = [entry for entry in state["checks"] if entry["key"] == "watcher"]
+        self.assertEqual((watcher["text"], watcher["action"]),
+                         (f"watcher runs {REPO}, not this copy (test.pr-watch.{self.box.id})", "install"))
+        _, base, other = self.box.start_server(env=quiet)  # the checkout's dashboard: its own, not the app's
+        self.assertNotEqual(other, token)
+        left = f"watcher runs {REPO}: left there; Run it from here moves it"   # only Install moves it
+        code, answer = app.call("/api/action", {"action": "interval", "seconds": 300})
+        self.assertEqual((code, answer["message"]), (200, f"checking every 5 min saved here; {left}"))
+        self.assertEqual(json.loads(self.py("update.py", "reapply-app", self.app).stdout)["steps"],
+                         [left, "skills unchanged"])
+        with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"), "rb") as source:
+            self.assertEqual(plistlib.load(source)["ProgramArguments"][-1], os.path.join(REPO, "bin", "pr-watchd.py"))
+        moved = self.box.run([os.path.join(self.app, PART, "install.sh"), "--no-wait"], env=dict(self.env, **quiet))
+        self.assertEqual(moved.returncode, 0, moved.stdout + moved.stderr)
+        self.assertIn(f"the watcher runs {REPO} now: this install moves it here", moved.stdout)
+        with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"), "rb") as source:
+            job = plistlib.load(source)
+        self.assertEqual((job["ProgramArguments"][-1], job["EnvironmentVariables"]["PR_WATCH_CONFIG"]),
+                         (os.path.join(self.app, PART, "bin", "pr-watchd.py"), self.config))
+        self.assertIsNone(app.call("/api/setup/state")[1]["watcherElsewhere"])
+        self.assertEqual(Client(base, other).call("/api/status")[1]["watcher"]["elsewhere"]["where"], self.app)
+
+
+    def test_an_import_that_fails_changes_nothing_and_says_what_to_do(self):
+        """The checkout's config.json does not parse: nothing is imported, and the Errors panel says what to do. A
+        copy that stopped since the page offered it is a warning there."""
+        os.remove(self.config)
+        quiet = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
+        installed = self.box.run(["./install.sh", "--no-app", "--no-wait"], env=quiet)
+        self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+        with open(self.box.config, "w") as out:
+            out.write("{ not json")
+        _, base, token = self.box.start_server(env=dict(self.env, **quiet), repo=os.path.join(self.app, PART))
+        app = Client(base, token)
+        code, answer = app.call("/api/setup/import", {})
+        self.assertEqual(code, 400, answer)
+        self.assertTrue(answer["message"].startswith(f"not imported: {self.box.config} could not be read ("), answer)
+        self.assertFalse(os.path.exists(self.config))
+        [record] = [record for record in self.errors().values() if record["source"] == "setup"]
+        self.assertEqual(record["severity"], "error")
+        self.assertTrue(record["message"].startswith(f"Import failed: {self.box.config} could not be read: "))
+        self.assertIn(f"Save ⚙ Settings once in the dashboard of {REPO}", record["fixHint"])
+        os.remove(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"))
+        code, answer = app.call("/api/setup/import", {})
+        self.assertEqual((code, answer["message"]),
+                         (400, "nothing to import: this copy has its settings, or no other copy runs"))
+        stopped = self.errors()["Import found no other copy of PR watch that runs"]
+        self.assertEqual((stopped["source"], stopped["severity"]), ("setup", "warning"))
+        self.assertIn("Press Check again", stopped["fixHint"])
+
+
+class Workflow(unittest.TestCase):
+    def test_each_release_tag_builds_and_attaches_the_dmg(self):
+        """.github/workflows/release-dmg.yml, read as YAML (Ruby's parser, which macOS has; else its text)."""
+        path = os.path.join(REPO, ".github", "workflows", "release-dmg.yml")
+        with open(path) as source:
+            text = source.read()
+        ruby = shutil.which("ruby", path="/usr/bin")
+        if ruby:
+            read = run(ruby, "-ryaml", "-rjson", "-e", "puts JSON.generate(YAML.load_file(ARGV[0]))", path)
+            self.assertEqual(read.returncode, 0, read.stderr)
+            flow = json.loads(read.stdout)
+            self.assertEqual(flow["true"], {"push": {"tags": ["v*"]}}, "YAML 1.1 reads the key on as true")
+            job = flow["jobs"]["dmg"]
+            self.assertEqual(job["runs-on"], "${{ vars.MACOS_RUNNER || 'macos-latest' }}")
+            runs = "\n".join(step.get("run", "") for step in job["steps"])
+            signing = next(step for step in job["steps"] if step.get("name") == "Signing key")
+            self.assertEqual(signing["if"], "env.SIGNED == 'true'", "signed only when the secrets are there")
+        else:
+            runs = text
+        for command in ("tests/run.sh", 'bin/build-app.sh --version "$TAG" --out dist',
+                        'gh release delete-asset "$TAG" "$name" --yes',
+                        'gh release upload "$TAG" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256"'):
+            self.assertIn(command, runs)
+        for secret in ("MACOS_CERTIFICATE", "MACOS_SIGN_IDENTITY", "NOTARY_APPLE_ID", "NOTARY_PASSWORD", "NOTARY_TEAM_ID"):
+            self.assertIn(f"secrets.{secret}", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

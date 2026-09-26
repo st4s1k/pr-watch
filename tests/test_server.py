@@ -12,6 +12,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 import prwatch  # noqa: E402
@@ -225,6 +226,13 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(state["hosts"], [{"host": "github.com", "login": "octo-reviewer"}])
         texts = [c["text"] for c in state["checks"]]
         self.assertIn("gh posts as octo-reviewer on github.com (matches \"me\")", texts)
+        self.assertFalse(state["app"], "a git checkout, not the desktop app")
+        claude = next(c for c in state["checks"] if c["key"] == "claude")   # Homebrew (the fake) is there
+        self.assertEqual((claude["state"], claude["fix"], claude["action"]),
+                         ("optional", "brew install --cask claude-code", "brew-claude"))
+        code, fixed = self.api.call("/api/setup/fix", {"action": "brew-claude"})
+        self.assertEqual(code, 200, fixed)
+        self.assertIn('["install", "--cask", "claude-code"]', self.box.read(".fake-gh", "brew.log"))
         code, found = self.api.call("/api/setup/repos?host=github.com")
         self.assertEqual(sorted(found["owners"]), ["acme", "octo-reviewer"])
         code, found = self.api.call("/api/setup/readable", {"host": "github.com", "repos": ["acme/api", "acme/nope"]})
@@ -544,6 +552,37 @@ class Changes(unittest.TestCase):
         w = self.api.status()["watcher"]
         self.assertEqual((w["lastFinished"], w["checking"]), (finished, False), "the chip's age: the last finished check")
 
+    def test_the_menu_bar_count_reads_no_github(self):
+        """/api/summary, which the desktop app asks every 30 s: the PRs waiting for your pass at the last check,
+        less the one under review (api #214, "Reviewing now": claimed here, and its lock on the cards): the
+        dashboard's Your turn."""
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        marks = os.path.join(self.box.state, "review", "api.json")
+        with open(marks) as source:
+            state = json.load(source)
+        del state["214"]                                  # never marked: waiting for its first pass, which runs now
+        with open(marks, "w") as out:
+            json.dump(state, out)
+        self.assertEqual(self.api.call("/api/action", {"action": "run"})[0], 200)
+        with open(os.path.join(self.box.state, "health.json")) as saved:
+            waiting = {(name, number) for name, entry in json.load(saved)["repos"].items() for number in entry["waiting"]}
+        status = self.api.status()
+        turns = {(repo["name"], pr["number"]): pr["turn"] for repo in status["repos"] for pr in repo["prs"]}
+        me = {key for key, turn in turns.items() if turn == "me"}
+        self.assertEqual((turns[("api", 214)], waiting - me), ("reviewing", {("api", 214)}), waiting)
+        offered = status["update"]["newVersion"] if status["update"].get("behind") else None   # this copy's tags
+        calls = len(self.box.calls())
+        code, summary = self.api.call("/api/summary")
+        self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "checking": False,
+                                                 "yourTurn": len(me), "update": offered}))
+        self.assertEqual(len(self.box.calls()), calls, "no gh call")
+        claims = os.path.join(self.box.state, "claims")
+        for name in os.listdir(claims):                   # a pass that runs elsewhere: only its lock on GitHub
+            os.remove(os.path.join(claims, name))
+        self.assertEqual(self.api.call("/api/summary")[1]["yourTurn"], len(me))
+        self.api.call("/api/action", {"action": "pause"})
+        self.assertTrue(self.api.call("/api/summary")[1]["paused"])
+
     def test_port_and_token_are_reused(self):
         port = self.api.base.rsplit(":", 1)[1]
         self.box.stop(self.proc)
@@ -763,6 +802,76 @@ class IntervalPresets(unittest.TestCase):
         self.assertEqual(sorted((r["source"], r["message"].split(": fake launchctl: ")[0]) for r in errors(self.box).values()),
                          [("background job", "Check now failed: Could not start a check"),
                           ("background job", "Resume: Could not start the watcher")])
+
+    def elsewhere(self):
+        """The LaunchAgent as the desktop app next to this checkout wrote it. Returns that copy's folder."""
+        other = os.path.join(self.box.home, "Applications", "PR Watch.app", "Contents", "Resources", "pr-watch")
+        job = self.job()
+        job["ProgramArguments"][-1] = os.path.join(other, "bin", "pr-watchd.py")
+        with open(self.plist, "wb") as out:
+            plistlib.dump(job, out)
+        return other
+
+    def test_a_watcher_installed_from_another_copy_is_named_and_brought_here(self):
+        """The LaunchAgent runs another copy (here the desktop app's): the dashboard, the setup and install.sh say
+        so; Run it from here (take-watcher) and install.sh rewrite it for this copy and reload it."""
+        other = self.elsewhere()
+        away = self.api.status()["watcher"]["elsewhere"]
+        self.assertEqual((away["where"], away["repoDir"], away["config"]),
+                         (os.path.join(self.box.home, "Applications", "PR Watch.app"), other, self.box.config))
+        _, state = self.api.call("/api/setup/state")
+        [watcher] = [entry for entry in state["checks"] if entry["key"] == "watcher"]
+        self.assertEqual((state["watcherElsewhere"]["where"], watcher["state"], watcher["action"]),
+                         (away["where"], "missing", "install"))
+        self.assertEqual(watcher["text"], f"watcher runs {away['where']}, not this copy (test.pr-watch.{self.box.id})")
+        before = len(self.box.launchctl())
+        code, answer = self.api.call("/api/action", {"action": "take-watcher"})
+        self.assertEqual((code, answer["message"]), (200, f"the watcher runs this copy now: watcher reloaded "
+                                                          f"(test.pr-watch.{self.box.id}, every 60 s)"), answer)
+        self.assertEqual(self.reloads(before), ["bootout", "bootstrap"])
+        self.assertEqual(self.job()["ProgramArguments"][-1], os.path.join(REPO, "bin", "pr-watchd.py"))
+        self.assertIsNone(answer["status"]["watcher"]["elsewhere"])
+        self.elsewhere()
+        installed = self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertIn(f"the watcher runs {away['where']} now: this install moves it here, and that copy stops checking",
+                      installed.stdout)
+        self.assertEqual(self.job()["ProgramArguments"][-1], os.path.join(REPO, "bin", "pr-watchd.py"))
+
+    def test_run_it_from_here_that_fails_is_in_the_errors_panel(self):
+        """A LaunchAgents folder it cannot write: Run it from here says why, and the Errors panel has it with what to
+        do (a watcher that does not load is the critical error of reload_agent instead, not a second record)."""
+        self.elsewhere()
+        agents = os.path.dirname(self.plist)
+        os.chmod(agents, 0o555)
+        self.addCleanup(os.chmod, agents, 0o755)
+        code, answer = self.api.call("/api/action", {"action": "take-watcher"})
+        self.assertEqual(code, 500, answer)
+        self.assertTrue(answer["message"].startswith("watcher not moved: [Errno 13] Permission denied"), answer)
+        [record] = errors(self.box).values()
+        self.assertEqual((record["source"], record["severity"]), ("background job", "error"))
+        self.assertTrue(record["message"].startswith("Run it from here failed: [Errno 13] Permission denied"), record)
+        self.assertIn("Press Run it from here again", record["fixHint"])
+        os.chmod(agents, 0o755)
+        self.elsewhere()
+        open(os.path.join(self.box.fake, "launchd", f"test.pr-watch.{self.box.id}.disabled"), "w").close()
+        code, answer = self.api.call("/api/action", {"action": "take-watcher"})
+        self.assertEqual(code, 500, answer)
+        self.assertEqual(sorted((r["source"], r["severity"]) for r in errors(self.box).values()),
+                         [("background job", "critical"), ("background job", "error")])
+
+    def test_a_watcher_of_another_copy_stays_there(self):
+        """A preset or a Settings save here changes this copy's config.json, never the LaunchAgent that runs
+        another copy: only Run it from here and install.sh move the watcher."""
+        self.elsewhere()
+        job, before = self.job(), len(self.box.launchctl())
+        left = (f"watcher runs {os.path.join(self.box.home, 'Applications', 'PR Watch.app')}: left there; "
+                "Run it from here moves it")
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 300})
+        self.assertEqual((code, answer["message"]), (200, f"checking every 5 min saved here; {left}"), answer)
+        _, saved = self.api.call("/api/config")
+        code, answer = self.api.call("/api/config", {"config": dict(saved["config"], check_interval=900)})
+        self.assertEqual((code, answer["applied"][-1]), (200, left), answer)
+        self.assertEqual((self.job(), self.reloads(before), self.saved()), (job, [], 900))
 
     def test_not_installed_only_saves_the_config(self):
         os.remove(self.plist)

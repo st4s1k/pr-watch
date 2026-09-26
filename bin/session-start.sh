@@ -6,6 +6,7 @@
 # <state_dir>/watch-owner.json); an open session waits in the background and takes over when the owner stops.
 # This hook only reads the owner file: bin/watch-events.sh writes it.
 HERE=$(cd "$(dirname "$0")" && pwd)
+SHOWN=$(printf '%q' "$HERE")                           # as a command to copy: a space in the path escaped
 PY=/usr/bin/python3
 export PATH="$(dirname "$(command -v gh 2>/dev/null || echo /opt/homebrew/bin/gh)"):/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 SESSION=
@@ -15,19 +16,19 @@ SESSION=$(printf '%s' "$SESSION" | LC_ALL=C tr -c 'A-Za-z0-9._-' '_' | cut -c 1-
 STATE=$("$PY" "$HERE/prwatch.py" get state_dir) || exit 0
 TITLE=$("$PY" "$HERE/prwatch.py" get title)
 LABEL=$("$PY" "$HERE/prwatch.py" get label)
-echo "$TITLE runs as LaunchAgent $LABEL over the repos in $("$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); import prwatch; print(prwatch.config_path())' "$HERE")."
+echo "$TITLE runs as LaunchAgent $LABEL over the repos in $("$PY" "$HERE/prwatch.py" config-path)."
 echo "This session: $SESSION (claim and release a review pass with it)."
 "$PY" "$HERE/prwatch.py" auto-review
-if [ "$("$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); import prwatch; print(prwatch.load()["auto_review"].get("enabled", True))' "$HERE")" = True ]; then
+if [ "$("$PY" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import prwatch; print(prwatch.load()["auto_review"].get("enabled", True))' "$HERE")" = True ]; then
   owner=$("$PY" "$HERE/watch-prs.py" owner "$SESSION" 2>&1); rc=$?
   if [ $rc = 0 ]; then
     echo "No other session is watching: arm a Monitor (30 min, re-arm it when it expires) on"
-    echo "  $HERE/watch-events.sh $SESSION"
+    echo "  $SHOWN/watch-events.sh $SESSION"
     echo "It first prints the PRs waiting for a pass (the same list as below), then each new event."
   elif [ $rc = 3 ]; then
     echo "$owner. Instead, run this in the background (Bash, not a Monitor: it stays silent and"
     echo "prints one line once that session has been quiet for 3 minutes; then arm the Monitor it names):"
-    echo "  $HERE/watch-events.sh --wait $SESSION"
+    echo "  $SHOWN/watch-events.sh --wait $SESSION"
   else
     echo "Could not check who watches the events: $owner"
     echo "Do not arm the monitor; tell the person."
@@ -39,7 +40,7 @@ else
   echo "Review only when the person asks; the list below is for reference."
 fi
 "$PY" "$HERE/watch-prs.py" waiting 2>/dev/null
-echo "Before a pass: $HERE/watch-prs.py claim <repo> <pr> <head> $SESSION (exit 3: another session has it, skip;"
+echo "Before a pass: $SHOWN/watch-prs.py claim <repo> <pr> <head> $SESSION (exit 3: another session has it, skip;"
 echo "any other failure: stop and tell the person)."
-echo "After a pass: $HERE/watch-prs.py mark <repo> <pr> <head the pass read>, then release <repo> <pr> $SESSION."
+echo "After a pass: $SHOWN/watch-prs.py mark <repo> <pr> <head the pass read>, then release <repo> <pr> $SESSION."
 echo "A pass that stops early after its claim (merged, closed, another pass found) releases too."

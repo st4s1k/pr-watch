@@ -13,13 +13,17 @@
 
 ## Quick start
 
+**The app:** download `PR-Watch-vX.Y.Z.dmg` from the newest release, drag **PR Watch** onto **Applications**, open it: the setup below opens in its window. See [Desktop app](#desktop-app).
+
+**From a git checkout** (to change the code):
+
 ```bash
 git clone <this repo> ~/pr-watch
 ```
 
 Then double-click **`Install PR Watch.command`** in that folder. A setup page opens in your browser:
 
-1. **Check** — what your Mac needs, each with a **Fix** button (e.g. `brew install gh`, or a GitHub login with a one-time code).
+1. **Check** — what your Mac needs, each with a **Fix** button (e.g. `brew install gh` or its download page, or a GitHub login with a one-time code).
 2. **You & repos** — your GitHub host and login, and a list of your repos to tick.
 3. **Your team** — only with [team presets](#team-presets): pick your team, see what it adds and changes, **Apply** (or **Next** to skip).
 4. **Options** — Stale-main guard, notifications, automatic review and its hours, how often to check (`0`: only when you press **Check now**).
@@ -29,13 +33,33 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
 In a terminal instead: `./install.sh` (the first run asks three questions: host, login, repos; a fourth, with the list, only when the guard would hold PRs at once). `./install.sh --check` lists what is missing and the command that fixes it.
 
 > **What macOS will ask**
-> - **Notifications** for *Script Editor* (or *terminal-notifier*): allow them, or you get no pop-ups.
-> - **"Background Items Added"**: that is the watcher. It must stay allowed in System Settings → General → Login Items.
-> - **Desktop access**, once, when the Desktop app is built. No Gatekeeper prompt: the app is built on your Mac.
+> - **Notifications** for *PR Watch* (the DMG app), or *Script Editor* / *terminal-notifier* (a git checkout): allow them, or you get no pop-ups.
+> - **"Background Items Added"**: that is the watcher, and the app when it opens at login. They must stay allowed in System Settings → General → Login Items.
+> - **Open Anyway**, once, for a DMG that is not signed (see [Desktop app](#desktop-app)).
+> - **Desktop access**, once, when a checkout's Desktop app is built. No Gatekeeper prompt: that app is built on your Mac.
 
 You can change every setting later on the dashboard (⚙ Settings), or run the setup again from there.
 
 ![The setup: check, repos, options, extras, install](docs/setup-wizard.png)
+
+## Desktop app
+
+A small native Mac app: the dashboard in its own window, and the number of PRs waiting for you in the menu bar.
+
+1. Download **`PR-Watch-vX.Y.Z.dmg`** from the newest release (its SHA-256 is next to it: `shasum -a 256 PR-Watch-*.dmg`).
+2. Open it, drag **PR Watch** onto **Applications**, and open it from Applications (not from the disk image).
+3. A release that is not signed: macOS says it cannot check the app. Open System Settings → Privacy & Security → **Open Anyway**, once. A signed release opens straight away.
+4. The first launch opens the setup; later ones the dashboard. The setup checks what a DMG cannot hold, each with a **Fix** button: `gh` and its login, Python 3 (Apple's Command Line Tools; when they are missing the app offers to install them before anything else), and Claude Code (optional, for automatic reviews).
+
+The menu-bar icon shows the count (the PRs waiting for your review pass at the watcher's last check, less the ones being reviewed now) and has **Open Dashboard**, **Check Now**, **Pause** / **Resume**, **Settings…** and **Open at Login** (on from the first launch). Notifications come in the app's name; a click opens the PR. Turned off for PR Watch in System Settings, they are off: nothing else sends them. Closing the window keeps the app in the menu bar; quitting it leaves the watcher running, as it is a background job.
+
+Settings and state live in `~/Library/Application Support/PR Watch` (`config.json`, and `state/`); the app's own log is in `~/Library/Logs/PR Watch` (a dashboard that does not start: the app shows its error and **Open the Log**). **Update** downloads the release's DMG, checks its SHA-256 and signature, swaps the app in Applications and restarts it in the background (its window comes back only if it was open); the watcher's next check runs the new version. A release is offered to the app only once its DMG and `.sha256` are attached. On an Enterprise host `gh` must be logged in there to see the releases: the setup page has its **Log in**.
+
+A git checkout gets the same window and menu bar, built on your Mac: `./install.sh` puts it on the Desktop, running the checkout's own files and `config.json` (it needs `swiftc`, from the Command Line Tools). Its notifications still come from Script Editor or terminal-notifier, and it opens at login only once you tick **Open at Login**.
+
+**Moving from a checkout to the DMG app:** the app's first setup offers **Import its settings**: the checkout's repos, switches and state folder, so its review marks and logs go on. The last step, **Install**, then moves the watcher to the app. A dashboard whose watcher runs another copy says so on top, with **Run it from here**. Only these two move the watcher: an update, an interval or a Settings save in a copy that does not run it leaves it where it is.
+
+`bin/build-app.sh` builds the app and the DMG into `dist/` and prints the SHA-256. Each release gets its DMG twice over: `bin/release.sh` builds it on the maintainer's Mac and attaches it, and `.github/workflows/release-dmg.yml` builds it on a macOS runner (`macos-latest`, or the label in the repo variable `MACOS_RUNNER`), signed and notarized when the Developer ID secrets are set, and replaces it.
 
 ## How it fits together
 
@@ -47,9 +71,10 @@ You can change every setting later on the dashboard (⚙ Settings), or run the s
    ├── notifications ─────────── macOS (a click opens the PR)
    ├── events.log · actions.log ─ state folder, health.json (what the last check found), errors.log
    ├── Stale-main guard ───────── posts / takes back one change request per stale PR
-   └── update check ──────────── git fetch of this repo's releases, every 6 h
+   └── update check ──────────── this repo's releases (git fetch; the app: GitHub's release list), every 6 h
         ▲
- dashboard  (Desktop app → a local page on 127.0.0.1, token-protected; the setup page too)
+ dashboard  (the app's window, or a browser → a local page on 127.0.0.1, token-protected; the setup page too;
+             the menu bar shows the "your turn" count)
 ```
 
 ## Before you install
@@ -59,13 +84,15 @@ The setup page checks all of this for you. For reference:
 | Dependency | Needed for | How to set it up |
 |---|---|---|
 | **macOS** | the background job (launchd) and notifications | — |
-| **Python 3** (the system one, 3.9+) | every script | `xcode-select --install` |
-| **GitHub CLI** `gh` | all GitHub calls | `brew install gh` |
+| **Python 3** (the system one, 3.9+) | every script | `xcode-select --install` (Apple's Command Line Tools) |
+| **GitHub CLI** `gh` | all GitHub calls | `brew install gh`, or <https://cli.github.com> |
 | **gh logged in** to every host you watch, scopes `repo` + `read:org`, as the login in `me` | reading PRs, posting reviews | `gh auth login --hostname <host>` |
 | **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin |
 | terminal-notifier *(optional)* | a click on a notification opens the PR | `brew install terminal-notifier` |
 | Jira API token *(optional)* | the `jira-ticket` skill | `./install.sh --jira` |
 | Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` |
+| Claude Code *(optional)* | automatic reviews | `brew install --cask claude-code` |
+| `swiftc` *(a checkout's Desktop app, and releases)* | building the app | `xcode-select --install` |
 
 `./install.sh --check` tests all of this in one go — including that `gh` works **without a login shell**, the way the background job runs it, and that `gh` posts as the login in `me` — and prints `OK` or `MISSING` with the fix. Config values still copied from the example are reported as such; no fix points at a made-up host.
 
@@ -79,7 +106,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 
 ## Configuration
 
-`config.json` (git-ignored). The setup writes it; `config.example.json` shows every key with a `_help` line. Your team's real values live only in your copy — the example is made up.
+`config.json` (git-ignored; the app keeps it in `~/Library/Application Support/PR Watch`). The setup writes it; `config.example.json` shows every key with a `_help` line. Your team's real values live only in your copy — the example is made up.
 
 | Key | What it does | Default |
 |---|---|---|
@@ -89,7 +116,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | `repos` | `[{repo, name, blocker}]`; `blocker` is the Stale-main guard for that repo (`stale_main_guard` works too); add `host` / `me` for a repo on another host | — |
 | `check_interval` | Seconds between checks (30 or more). `0` is Manual: the watcher checks only when you press **Check now** (the Stale-main guard and the watcher's update check run in that check too; the dashboard still looks for a new release when it starts). The header's presets set Manual or 1 min to 1 h | `60` |
 | `notifications` | macOS notifications | `true` |
-| `state_dir` | Logs, review state, switches | `~/.pr-watch` |
+| `state_dir` | Logs, review state, switches | `~/.pr-watch` (the app: `~/Library/Application Support/PR Watch/state`) |
 | `label` | Name of the background job | `local.pr-watch` |
 | `auto_review` | `{enabled, hours, max_lines, max_per_day}` — whether a coding agent reviews new events by itself, when (`hours: {from, to}`, local time, 24 h), and its limits; per repo `"auto_review": false` | on, 08:00–19:00, no limits |
 | `auto_update` | Install a new release by itself when it is safe | `false` |
@@ -118,7 +145,7 @@ A team preset is a team's repos with their switches (Stale-main guard, automatic
 
 | You want to… | Do this |
 |---|---|
-| See what needs you | Open the Desktop app. **Your turn** is on top, smallest first; each card says why, and how long ago that happened (amber after 3 h) |
+| See what needs you | Glance at the menu bar, or open the app. **Your turn** is on top, smallest first; each card says why, and how long ago that happened (amber after 3 h) |
 | Jump to a PR | Click the card title, a pill (CI red, the hold, a change request) or a row in **Recent** (5 a page, newest first; **Previous** / **Next**) |
 | Check more or less often | The hand (**Manual**) and **1m 5m 15m 30m 1h** next to the countdown; the current one is lit. It saves `check_interval` and reloads the watcher, like ⚙ Settings. Manual: no check by itself, not even at login; only **Check now** checks, and **Pause** turns that off too. Where the Stale-main guard holds PRs, Manual asks first: they stay blocked until you press **Check now** |
 | Change the look | The theme button next to ⚙ Settings, or ⚙ Settings → **Theme**, in two groups: **Default** (Auto, Light, Dark) and **Colour themes** (Ocean Breeze, Cosmic Purple, Steampunk). Auto follows macOS and is the default. This browser keeps it |
@@ -139,7 +166,7 @@ The chip next to the title is the watcher's health: green **OK · 30 s ago** (co
 
 ### Errors
 
-Every error pr-watch runs into goes to `<state_dir>/errors.log`, once per distinct error: a check that failed, GitHub down, `gh` logged in as someone else, an update check, an update or a reference-repo fetch that failed, an automatic update that was refused, a Settings save or a watcher that would not load; and, as Info, an upstream branch with no release to update to yet. The same error again only counts up. **Errors** (a count while some are open, red when one is an error or critical) lists them newest first: how bad (Critical, Error, Warning, Info), where from, how often and when, what to do, and a link. Filter by severity and source. **Copy details** puts the whole record on the clipboard; **Acknowledge** (one, all, or with a filter set the ones it shows) takes it off the count. An acknowledged error comes back when it happens again after it stopped: a check step, a reference repo or an update check that worked in between, any other error after an hour without it. Tokens and passwords are blanked out before anything is written; above 256 KB the oldest records move to `errors.log.1`. In a terminal: `bin/prwatch.py errors` (`all` shows the acknowledged ones too).
+Every error pr-watch runs into goes to `<state_dir>/errors.log`, once per distinct error: a check that failed, GitHub down, `gh` logged in as someone else, an update check, an update or a reference-repo fetch that failed (in the desktop app also its download, or a DMG that fails its checks or cannot be swapped in), an automatic update that was refused, a Settings save or a watcher that would not load, **Run it from here** or **Import its settings** that failed, a release whose DMG did not build or attach; and, as Info, an upstream branch with no release to update to yet. The same error again only counts up. **Errors** (a count while some are open, red when one is an error or critical) lists them newest first: how bad (Critical, Error, Warning, Info), where from, how often and when, what to do, and a link. Filter by severity and source. **Copy details** puts the whole record on the clipboard; **Acknowledge** (one, all, or with a filter set the ones it shows) takes it off the count. An acknowledged error comes back when it happens again after it stopped: a check step, a reference repo or an update check that worked in between, any other error after an hour without it. Tokens and passwords are blanked out before anything is written; above 256 KB the oldest records move to `errors.log.1`. In a terminal: `bin/prwatch.py errors` (`all` shows the acknowledged ones too).
 
 **What the Stale-main guard does.** It holds a PR until its checks have run on the latest main. When a PR's latest checks ran against an older commit of the default branch (or it conflicts with it), the watcher posts one change request: *"Checks ran against main@abc1234; main is now def5678. Rebase on main and push so they run again."* When CI runs on the latest commit, it dismisses that request by itself. It never touches your own PRs, drafts or a PR you are in the middle of reviewing. On a PR your own change request already blocks it posts no hold on top of your finding and releases none from under it: it leaves one plain comment with the same words instead, once per push. It posts nothing when `gh` is logged in as someone else than `me`. A card always shows your open change request, also under a hold.
 
@@ -149,15 +176,15 @@ New versions come as **releases**: a tag like `v1.2.0` on the upstream branch. A
 
 1. You get **one** notification, and a green **Update** button appears in the dashboard (its tooltip names the release).
 2. Click it to read what changed — the section of every release after yours, from [CHANGELOG.md](CHANGELOG.md), so two releases behind shows both — then **Update now** (or **Cancel**).
-3. The dashboard fast-forwards this copy to that release, refreshes what the new version needs (Desktop app, background job, skill links — only what changed), and restarts itself. The page reloads on its own.
+3. The dashboard fast-forwards this copy to that release, refreshes what the new version needs (Desktop app, background job, skill links — only what changed), and restarts itself. The page reloads on its own. The app instead downloads the release's DMG, checks its SHA-256 and signature, swaps itself in Applications and restarts.
 
-**Or let it install itself**: ⚙ Settings → **Install updates automatically** (`auto_update`, off by default). Once a look finds a new release, the watcher runs the same safe update by itself — never while a review runs on this Mac, once per release — and sends one notification: *"PR watch updated to v1.2.0: …"*. When it is not safe (see below) it leaves the **Update** button and tells you why, once. The version in the top bar then has a dot after it; its tooltip says **auto-update on**.
+**Or let it install itself**: ⚙ Settings → **Install updates automatically** (`auto_update`, off by default). Once a look finds a new release, the watcher runs the same safe update by itself — never while a review runs on this Mac, once per release — and sends one notification: *"PR watch updated to v1.2.0: …"*. When it is not safe (see below) it leaves the **Update** button and tells you why, once. A fetch or a download that fails, or an app's DMG that fails its checks, is tried again 30 minutes later, without a notification. The version in the top bar then has a dot after it; its tooltip says **auto-update on**.
 
 The top bar shows the version you run: `v1.2.0` on a release, `v1.2.0+3` three commits past it (a checkout of `main`), the short commit before the first release. Click it to see **What's new** in it, or **Check for updates** to look right away.
 
 ![The update dialog: what changed, then Update now](docs/dashboard-update.png)
 
-**It only ever fast-forwards.** It refuses — and tells you why — when:
+**A checkout only ever fast-forwards.** It refuses — and tells you why — when:
 
 | Refused because | What to do |
 |---|---|
@@ -168,7 +195,7 @@ The top bar shows the version you run: `v1.2.0` on a release, `v1.2.0+3` three c
 
 **For contributors:** every change adds a `### <title>` under `## Unreleased` at the top of `CHANGELOG.md`, then one to four bullets starting with **Added**, **Changed** or **Fixed**. That is what people read before they update. The sections from before releases (`## <date> · <title>`) stay as they are.
 
-**Releases:** `bin/release.sh v1.2.0` checks that the working tree is clean, that this copy is level with the upstream branch, that `v1.2.0` is newer than the last release, that `## Unreleased` says something and that `gh` is logged in to the remote's host, then runs `tests/run.sh` and checks that the upstream branch did not move meanwhile. Then it turns that heading into `## v1.2.0 · <date>`, commits it as "Release v1.2.0", tags that commit `v1.2.0`, pushes both, and publishes the GitHub release (`gh release create`) with that section as its notes. If the push fails, it takes the commit and the tag back: nothing is released, run it again. `--dry-run` does every check and changes nothing.
+**Releases:** `bin/release.sh v1.2.0` checks that the working tree is clean, that this copy is level with the upstream branch, that `v1.2.0` is newer than the last release, that `## Unreleased` says something and that `gh` is logged in to the remote's host, then runs `tests/run.sh` and checks that the upstream branch did not move meanwhile. Then it turns that heading into `## v1.2.0 · <date>`, commits it as "Release v1.2.0", tags that commit `v1.2.0`, builds the desktop app from it, pushes both, creates the GitHub release (`gh release create`) with that section as its notes, as a draft until the DMG and its `.sha256` are attached (`gh release upload`), then publishes it. If the build or the push fails, it takes the commit and the tag back: nothing is released, run it again. `--dry-run` does every check, the DMG build too, and changes nothing; `--no-dmg` releases without the app (published at once; the workflow attaches the DMG).
 
 ## Automatic reviews with Claude Code *(optional)*
 
@@ -236,10 +263,10 @@ The watcher reads it on every check. A new `check_interval` or `label` needs **S
 `gh` cannot read that repo: check the name, your access, and `gh auth status --hostname <host>`. The cards stay, greyed, "as of" the last good check.
 
 **No notifications appear.**
-Check the **Notifications** switch, and allow notifications for *Script Editor* (or *terminal-notifier*) in System Settings → Notifications. `bin/pr-watch-ctl.sh notify-test` sends one.
+Check the **Notifications** switch, and allow notifications for *PR Watch* (or, from a checkout, *Script Editor* or *terminal-notifier*) in System Settings → Notifications. `bin/pr-watch-ctl.sh notify-test` sends one.
 
 **"Update" never shows up, or "What's new" says the last look failed.**
-It shows only for a release newer than yours: new commits on `main` without a release tag are no update. `bin/update.py check` runs the same fetch and prints the error, and `newVersion`, the newest release it found. The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt (`ssh -o BatchMode=yes -T git@<host>`); an https remote uses `gh` as its credential helper.
+It shows only for a release newer than yours: new commits on `main` without a release tag are no update. `bin/update.py check` runs the same fetch and prints the error, and `newVersion`, the newest release it found. The app reads the releases with `gh`: on an Enterprise host it must be logged in there (the setup page's **Log in**). The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt (`ssh -o BatchMode=yes -T git@<host>`); an https remote uses `gh` as its credential helper.
 
 **The update was refused.**
 The dialog says why: local changes (`git status`) or local commits the new release does not have. Fix that, then **Update now** again.
@@ -258,12 +285,14 @@ The setup page has an **Uninstall** button (⚙ Settings → Re-run setup). It l
 
 Without a terminal (a script) and without a flag it lists the holds and keeps them; `./uninstall.sh --release-holds` releases them later, as long as `config.json` is there. Only the guard's own holds are dismissed, after the watcher is removed.
 
+The app: its **Uninstall** removes the background job and the skill links; then drag PR Watch from Applications to the Trash.
+
 ## Development
 
-Nothing in the tests reaches GitHub or launchd, and nothing is left behind: `tests/run.sh` gives the tests their own temp folder and fails if anything is left in it. It runs them side by side: each test class in parts of a few tests, one job per part, as many jobs at once as the Mac has CPU cores minus one (`TEST_JOBS` sets another number); each job's output comes whole, in a fixed order, a failed one's at the end. `tests/fake-gh/` holds a fake `gh` (answers from the JSON in `tests/fixtures/`, and writes every change it would make — reviews, dismissals, logins, releases — to a log instead of sending it) and fake `launchctl`, `osascript`, `osacompile`, `terminal-notifier`, `open` and `brew`. Each test runs in a new temporary HOME (`tests/sandbox.py`), with dashboard ports of its own.
+Nothing in the tests reaches GitHub or launchd, and nothing is left behind: `tests/run.sh` gives the tests their own temp folder and fails if anything is left in it. It runs them side by side: each test class in parts of a few tests, one job per part, as many jobs at once as the Mac has CPU cores minus one (`TEST_JOBS` sets another number); each job's output comes whole, in a fixed order, a failed one's at the end. `tests/fake-gh/` holds a fake `gh` (answers from the JSON in `tests/fixtures/`, and writes every change it would make — reviews, dismissals, logins, releases — to a log instead of sending it) and fake `launchctl`, `osascript`, `swiftc`, `lipo`, `terminal-notifier`, `open` and `brew` (and a `codesign` that is the real one, but can name a signing team); `tests/test_app.py` builds the real app with `/usr/bin/swiftc` (skipped without it). Each test runs in a new temporary HOME (`tests/sandbox.py`), with dashboard ports of its own.
 
 ```bash
-tests/run.sh                      # everything: decisions, errors, server API, pages, installer, watcher, updates, reference repos (about 2 min)
+tests/run.sh                      # everything: decisions, errors, server API, pages, installer, watcher, updates, reference repos, the app (about 2 min)
 tests/run.sh test_server          # one module; also e.g. test_install.Installer.test_dry_run_changes_nothing
 TEST_JOBS=1 tests/run.sh          # one job at a time (about 7 min)
 ```

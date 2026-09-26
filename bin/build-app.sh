@@ -1,0 +1,152 @@
+#!/bin/bash
+# Builds the desktop app (app/PRWatch.swift, compiled with swiftc; no Xcode project) and, for a release, its DMG.
+#   bin/build-app.sh [--version vX.Y.Z] [--out DIR] [--arch "arm64 x86_64"] [--no-dmg]
+#       the app of a release: <out>/PR Watch.app (out: dist/ by default) with this copy's runtime files (bin,
+#       dashboard, launchd, skills, ...) in Contents/Resources/pr-watch, its version in the VERSION file there and the
+#       repo it takes updates from (host/owner/repo) in UPSTREAM. Then <out>/PR-Watch-vX.Y.Z.dmg (the app and an
+#       Applications link: drag one onto the other) and PR-Watch-vX.Y.Z.dmg.sha256; the last line printed is the
+#       SHA-256. The version is this copy's by default (v1.2.0, v1.2.0+3 or a commit); Intel and Apple silicon.
+#   bin/build-app.sh --link <path>.app
+#       the app of this git checkout (install.sh puts it on the Desktop, bin/update.py rebuilds it): it runs the
+#       checkout's own files with its config ($PR_WATCH_CONFIG, or config.json here). This Mac's CPU only, no DMG;
+#       the old app is swapped out only once the new one is built.
+# Signing: PR_WATCH_SIGN_IDENTITY (a "Developer ID Application: ..." identity in the keychain) signs the app with the
+# hardened runtime, and the DMG; without it the app is signed ad hoc (macOS then asks once: Open Anyway).
+# Notarizing, only when signed: PR_WATCH_NOTARY_PROFILE (a `notarytool store-credentials` profile), or
+# PR_WATCH_NOTARY_APPLE_ID + PR_WATCH_NOTARY_PASSWORD (an app-specific password) + PR_WATCH_NOTARY_TEAM_ID.
+# PR_WATCH_UPSTREAM (host/owner/repo) replaces the repo read from the origin remote. SWIFTC replaces swiftc.
+set -euo pipefail
+REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
+PY=/usr/bin/python3
+NAME="PR Watch"
+VERSION=""; OUT="$REPO_DIR/dist"; ARCHS="arm64 x86_64"; DMG=1; LINK=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --version) VERSION=${2:?--version needs vX.Y.Z}; shift ;;
+    --out) OUT=${2:?--out needs a folder}; shift ;;
+    --arch) ARCHS=${2:?--arch needs arm64, x86_64 or both}; shift ;;
+    --no-dmg) DMG=0 ;;
+    --link) LINK=${2:?--link needs the path of the app}; shift ;;
+    -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
+    *) echo "unknown option $1 (see bin/build-app.sh --help)"; exit 2 ;;
+  esac
+  shift
+done
+SWIFTC=${SWIFTC:-swiftc}
+IDENTITY=${PR_WATCH_SIGN_IDENTITY:-}
+say()  { echo "• $*"; }
+fail() { echo "✗ $*" >&2; exit 1; }
+command -v "$SWIFTC" > /dev/null || fail "no swiftc: install Apple's Command Line Tools (xcode-select --install)"
+[ -n "$VERSION" ] || VERSION=$("$PY" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import update; print(update.version()[0])' \
+  "$REPO_DIR/bin" 2>/dev/null) || VERSION=v0.0.0
+SHORT=$(sed -E 's/^v//; s/\+.*$//' <<<"$VERSION")
+[[ "$SHORT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || SHORT=0.0.0          # a commit: no release number yet
+
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/pr-watch-app.XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+if [ -n "$LINK" ]; then
+  ARCHS=$(uname -m); DMG=0
+  TITLE=$(basename "$LINK" .app); BUNDLE_ID=dev.prwatch.checkout
+else
+  TITLE=$NAME; BUNDLE_ID=dev.prwatch.app
+fi
+APP="$WORK/$TITLE.app"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+
+# 1. The binary: one swiftc per CPU, side by side, then one file for both
+pids=(); binaries=()
+for arch in $ARCHS; do
+  "$SWIFTC" -O -swift-version 5 -target "$arch-apple-macos13.0" -o "$WORK/PRWatch-$arch" "$REPO_DIR/app/PRWatch.swift" &
+  pids+=($!); binaries+=("$WORK/PRWatch-$arch")
+done
+for pid in "${pids[@]}"; do wait "$pid" || fail "swiftc failed (the lines above)"; done
+if [ ${#binaries[@]} = 1 ]; then cp "${binaries[0]}" "$APP/Contents/MacOS/PR Watch"
+else lipo -create -output "$APP/Contents/MacOS/PR Watch" "${binaries[@]}"; fi
+
+# 2. Info.plist; the app of a checkout names the checkout and its config
+sed -e "s|__NAME__|$TITLE|g" -e "s|__ID__|$BUNDLE_ID|g" -e "s|__SHORT_VERSION__|$SHORT|g" -e "s|__VERSION__|$SHORT|g" \
+  "$REPO_DIR/app/Info.plist.template" > "$APP/Contents/Info.plist"
+if [ -n "$LINK" ]; then
+  CONFIG=${PR_WATCH_CONFIG:-$("$PY" -B "$REPO_DIR/bin/prwatch.py" config-path)}
+  plutil -insert PRWatchHome -string "$REPO_DIR" "$APP/Contents/Info.plist"
+  plutil -insert PRWatchConfig -string "$CONFIG" "$APP/Contents/Info.plist"
+fi
+plutil -lint -s "$APP/Contents/Info.plist"
+
+# 3. The icon: the app draws it, sips and iconutil make the .icns
+"$APP/Contents/MacOS/PR Watch" --icon "$WORK/icon.png" || fail "the app could not draw its icon"
+mkdir "$WORK/AppIcon.iconset"
+for size in 16 32 128 256 512; do
+  sips -z $size $size "$WORK/icon.png" --out "$WORK/AppIcon.iconset/icon_${size}x${size}.png" > /dev/null
+  sips -z $((size * 2)) $((size * 2)) "$WORK/icon.png" --out "$WORK/AppIcon.iconset/icon_${size}x${size}@2x.png" > /dev/null
+done
+iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" "$WORK/AppIcon.iconset"
+
+# 4. A release carries a copy of the runtime files (tracked or new, as they are here; never config.json or state)
+if [ -z "$LINK" ]; then
+  RES="$APP/Contents/Resources/pr-watch"
+  mkdir -p "$RES"
+  (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- bin dashboard launchd skills presets \
+      support.json config.example.json CHANGELOG.md install.sh uninstall.sh) |
+    while IFS= read -r -d '' file; do [ -e "$REPO_DIR/$file" ] && printf '%s\0' "$file"; done |
+    tar -C "$REPO_DIR" --null -T - -cf - | tar -C "$RES" -xf -
+  echo "$VERSION" > "$RES/VERSION"
+  UPSTREAM=${PR_WATCH_UPSTREAM:-}
+  if [ -z "$UPSTREAM" ]; then
+    origin=$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null) || origin=""
+    UPSTREAM=$("$PY" -B "$REPO_DIR/bin/update.py" place "$origin") || UPSTREAM=""
+  fi
+  if [ -n "$UPSTREAM" ]; then echo "$UPSTREAM" > "$RES/UPSTREAM"
+  else say "no GitHub origin remote: this app cannot look for updates (set PR_WATCH_UPSTREAM=host/owner/repo)"; fi
+fi
+
+# 5. Signed: Developer ID with the hardened runtime, or ad hoc
+if [ -n "$IDENTITY" ]; then
+  codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP"
+else
+  codesign --force --sign - "$APP"
+fi
+codesign --verify --strict "$APP"
+
+if [ -n "$LINK" ]; then                                 # swap it in: the old app stays until the new one is ready
+  stage="$(dirname "$LINK")/.$TITLE.new.app"; old="$(dirname "$LINK")/.$TITLE.old.app"
+  mkdir -p "$(dirname "$LINK")"
+  rm -rf "$stage" "$old"
+  ditto "$APP" "$stage"
+  if [ -e "$LINK" ]; then mv "$LINK" "$old"; fi
+  mv "$stage" "$LINK"
+  rm -rf "$old"
+  say "app: $LINK"
+  exit 0
+fi
+mkdir -p "$OUT"
+rm -rf "${OUT:?}/$NAME.app"
+ditto "$APP" "$OUT/$NAME.app"
+say "app: $OUT/$NAME.app ($VERSION, $ARCHS)"
+[ $DMG = 1 ] || exit 0
+
+# 6. The DMG: the app and a link to Applications; signed, notarized and stapled when the keys are there
+DMG_FILE="$OUT/PR-Watch-$VERSION.dmg"
+mkdir "$WORK/dmg"
+ditto "$APP" "$WORK/dmg/$NAME.app"
+ln -s /Applications "$WORK/dmg/Applications"
+rm -f "$DMG_FILE" "$DMG_FILE.sha256"
+hdiutil create -quiet -volname "$NAME" -srcfolder "$WORK/dmg" -fs HFS+ -format UDZO -ov "$DMG_FILE"
+if [ -n "$IDENTITY" ]; then
+  codesign --force --timestamp --sign "$IDENTITY" "$DMG_FILE"
+  notary=()
+  if [ -n "${PR_WATCH_NOTARY_PROFILE:-}" ]; then notary=(--keychain-profile "$PR_WATCH_NOTARY_PROFILE")
+  elif [ -n "${PR_WATCH_NOTARY_APPLE_ID:-}" ]; then
+    notary=(--apple-id "$PR_WATCH_NOTARY_APPLE_ID" --password "${PR_WATCH_NOTARY_PASSWORD:?}" --team-id "${PR_WATCH_NOTARY_TEAM_ID:?}")
+  fi
+  if [ ${#notary[@]} -gt 0 ]; then
+    say "notarizing (a few minutes)"
+    xcrun notarytool submit "$DMG_FILE" "${notary[@]}" --wait
+    xcrun stapler staple "$DMG_FILE"
+  else
+    say "signed, not notarized (no PR_WATCH_NOTARY_* credentials)"
+  fi
+fi
+(cd "$OUT" && shasum -a 256 "$(basename "$DMG_FILE")") > "$DMG_FILE.sha256"
+say "dmg: $DMG_FILE"
+cut -d ' ' -f 1 "$DMG_FILE.sha256"

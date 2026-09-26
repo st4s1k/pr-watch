@@ -84,6 +84,7 @@ class Installer(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("Dry run: nothing was changed.", result.stdout)
             self.assertIn(f"hook: would write {hook_dir}/.claude/settings.local.json", result.stdout)
+            self.assertIn(f'would run: bin/build-app.sh --link "{box.home}/Desktop/Test PR watch.app"', result.stdout)
             self.assertFalse(os.path.exists(plist(box)))
             self.assertFalse(os.path.exists(os.path.join(hook_dir, ".claude")))
             self.assertEqual([args for args in box.launchctl() if args[0] != "print"], [])
@@ -110,9 +111,24 @@ class Installer(unittest.TestCase):
             linked = box.run([os.path.join(box.home, ".claude", "skills", "check-reference", "refs.sh"), "status"])
             self.assertEqual((linked.returncode, linked.stdout), (0, "no reference repos (Settings → Reference repos, "
                                                                      "or reference_repos in config.json)\n"), linked.stderr)
-            self.assertTrue(os.path.isdir(os.path.join(box.home, "Desktop", "Test PR watch.app")))
+            app = os.path.join(box.home, "Desktop", "Test PR watch.app")   # the native app, on this checkout
+            with open(os.path.join(app, "Contents", "Info.plist"), "rb") as source:
+                info = plistlib.load(source)
+            self.assertEqual((info["CFBundleName"], info["PRWatchHome"], info["PRWatchConfig"]),
+                             ("Test PR watch", REPO, box.config))
+            self.assertTrue(os.access(os.path.join(app, "Contents", "MacOS", "PR Watch"), os.X_OK))
             self.assertEqual(os.listdir(box.tmp), [], "install.sh leaves no temp files")
             self.assertEqual(box.unhandled(), [])
+
+    def test_a_desktop_app_that_does_not_build_does_not_stop_the_install(self):
+        with Sandbox() as box:
+            result = box.run(["./install.sh", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1", "FAKE_SWIFTC_FAIL": "1"})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("WARNING: Desktop app not built; the dashboard opens with: /usr/bin/python3 dashboard/server.py "
+                          "--open", result.stdout)
+            self.assertIn("error: fake compile error", result.stdout)
+            self.assertFalse(os.path.exists(os.path.join(box.home, "Desktop", "Test PR watch.app")))
+            self.assertTrue(os.path.exists(plist(box)), "the watcher is installed")
 
     def test_wrong_login_stops_before_loading(self):
         with Sandbox() as box:

@@ -429,9 +429,10 @@ function chooseTab(name) {
   history.replaceState(null, "", name === "all" ? location.pathname + location.search : "#" + encodeURIComponent(name));
   render();
 }
-window.addEventListener("hashchange", () => {
+window.addEventListener("hashchange", () => {         // the desktop app's menu loads #settings, #update this way
   if (location.hash === "#settings") { openSettings(); return; }
   if (location.hash === "#errors") { openErrors(); return; }
+  if (location.hash === "#update" || location.hash === "#whatsnew") { openFromHash(); return; }
   const want = parseHash();
   tab = want ? want.name : "all"; recentPage = 1; flashWanted = want && want.pr ? want : null; render();
 });
@@ -581,8 +582,12 @@ function showCoffee() {
 function renderBanner() {                              // one short line, never one raw error per repo
   const b = $("banner");
   let html = "", amber = false;
+  const away = state && state.watcher && state.watcher.elsewhere;   // the LaunchAgent runs another copy
   if (serverDown) html = "Dashboard server stopped. Open the app again: this page reconnects by itself.";
-  else if (state.github) {
+  else if (away) {
+    html = `The watcher runs ${esc(away.where)}, with its settings, not this copy. <button class="linkbtn" id="takeWatcher">Run it from here</button>`;
+    amber = true;
+  } else if (state.github) {
     const g = state.github, list = g.repos.join(", ");
     const what = g.kind === "auth" ? "gh not logged in for " + list : g.kind === "down" ? "GitHub unreachable for " + list
       : g.kind === "repo" ? list + ": repo not found or no access" : "GitHub error in " + list;
@@ -591,6 +596,7 @@ function renderBanner() {                              // one short line, never 
   } else if (state.error) html = "GitHub unreachable · cards as of " + esc(hhmm(state.fetchedAt));
   b.className = "banner" + (html ? " show" : "") + (amber ? " amber" : "");
   b.innerHTML = html;
+  if ($("takeWatcher")) $("takeWatcher").onclick = () => act("take-watcher", $("takeWatcher"));
 }
 
 function renderVersion() {                             // short, so the header keeps to one line: the rest is in the tooltips
@@ -1483,13 +1489,17 @@ function entryHtml(entry) {                             // a release (v1.2.0: it
     <div class="emeta">${esc(entry.date || (entry.version ? "" : "not in a release yet"))} ${sha}</div>${bulletsHtml(entry.lines)}${parts}</div>`;
 }
 
+function setupLink(text) {                              // the desktop app: a missing gh login is fixed on the setup page
+  return /setup page/.test(text || "") ? ` <a href="/setup${Q}">Open the setup page</a>` : "";
+}
+
 function showWhatsNew() {
   const u = (state && state.update) || {};
   const when = u.localDate ? new Date(u.localDate).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"}) : "";
   const body = u.current ? entryHtml(u.current) : '<p class="meta">No changelog entry for this version.</p>';
   const checked = (u.checkedAt ? `Last looked for updates ${ago(u.checkedAt)}` : "Not checked for updates yet") + (u.autoUpdate ? " · auto-update on" : "");
   const auto = u.autoResult && !u.autoResult.ok ? `<div class="warnbox">${esc(u.autoResult.message)}</div>` : "";
-  const failed = u.error ? `<div class="warnbox">The last look for updates failed: ${esc(u.error)}</div>` : "";
+  const failed = u.error ? `<div class="warnbox">The last look for updates failed: ${esc(u.error)}${setupLink(u.error)}</div>` : "";
   ask({title: "What's new", sub: `Version <span class="sha">${esc(u.version || "?")}</span> · ${esc(when)}`, body: failed + auto + body,
     buttons: [{html: `<span class="left">${esc(checked)}</span>`}, {label: "Close", value: "close", primary: true}], focus: "close"});
 }
@@ -1499,8 +1509,8 @@ function showUpdate() {
   if (!(u.behind > 0)) { showWhatsNew(); return; }
   const entries = (u.changes || []).map(entryHtml).join("");
   const fallback = (u.commits || []).map(c => `<li><span><span class="sha">${esc(c.sha)}</span> ${esc(c.title)}</span></li>`).join("");
-  let body = entries
-    ? entries + `<details class="commits"><summary>All ${u.behind} commit${u.behind === 1 ? "" : "s"}</summary><ul>${fallback}</ul></details>`
+  let body = entries                                    // the desktop app has release notes only, no commits
+    ? entries + (fallback ? `<details class="commits"><summary>All ${u.behind} commit${u.behind === 1 ? "" : "s"}</summary><ul>${fallback}</ul></details>` : "")
     : `<div class="entry"><div class="etitle">Changes</div><ul>${fallback}</ul></div>`;
   if (u.dirty && u.dirty.length) body = `<div class="warnbox bad">This copy has local changes (${esc(u.dirty.slice(0, 3).join(", "))}${u.dirty.length > 3 ? " …" : ""}). The update will be refused until they are committed or reverted.</div>` + body;
   else if (u.ahead > 0) body = `<div class="warnbox bad">This copy has ${u.ahead} local commit(s) that are not in ${esc(u.newVersion)}. Only a fast-forward is safe, so the update will be refused.</div>` + body;
@@ -1517,14 +1527,16 @@ function progress(rows) {
 async function runUpdate() {
   dialogBusy = true;
   $("dlgFoot").innerHTML = '<span class="left">Please keep this page open.</span>';
-  $("dlgBody").innerHTML = progress([["blue", "spinner", "Fetching the new version and fast-forwarding…"]]);
+  const u = (state && state.update) || {};
+  $("dlgBody").innerHTML = progress([["blue", "spinner", u.app ? "Downloading the new version and checking it…" : "Fetching the new version and fast-forwarding…"]]);
   let result;
   try {
     const answer = await fetch("/api/update" + Q, {method: "POST"});
     result = await answer.json();
   } catch (failure) {
-    const release = (state && state.update && state.update.newVersion) || "<release>";
-    result = {ok: false, message: `The dashboard did not answer. Try again, or by hand: git fetch --tags && git merge --ff-only ${release} && ./install.sh`};
+    const release = u.newVersion || "<release>";
+    result = {ok: false, message: u.app ? `The dashboard did not answer. Try again, or download ${release} from ${u.releaseUrl || "its release page"}`
+                                        : `The dashboard did not answer. Try again, or by hand: git fetch --tags && git merge --ff-only ${release} && ./install.sh`};
   }
   const closeButton = () => { $("dlgFoot").innerHTML = '<button id="dlgClose" class="primary">Close</button>'; $("dlgClose").onclick = () => finish("close"); $("dlgClose").focus(); };
   if (!result.ok || !result.updated) {
@@ -1532,11 +1544,11 @@ async function runUpdate() {
     const colour = result.ok ? "green" : "red", icon = result.ok ? "check" : "cross";
     $("dlgBody").innerHTML = `<div class="done-big"><div class="icon ${colour}">${ICON[icon]}</div>
       <div class="what">${esc(result.ok ? "Nothing to update" : "Not updated")}</div></div>
-      <div class="warnbox ${result.ok ? "" : "bad"}">${esc(result.message || "")}</div>`;
+      <div class="warnbox ${result.ok ? "" : "bad"}">${esc(result.message || "")}${setupLink(result.message)}</div>`;
     closeButton(); load();
     return;
   }
-  const rows = [["green", "check", `Fast-forwarded <span class="sha">${esc(result.from)}</span> → <span class="sha">${esc(result.to)}</span>`]]
+  const rows = [["green", "check", `${u.app ? "Installed" : "Fast-forwarded"} <span class="sha">${esc(result.from)}</span> → <span class="sha">${esc(result.to)}</span>`]]
     .concat((result.steps || []).map(step => [/FAILED/.test(step) ? "red" : "green", /FAILED/.test(step) ? "cross" : "check", esc(step)]));
   $("dlgBody").innerHTML = progress(rows.concat([["blue", "spinner", "Restarting the dashboard…"]]));
   const started = Date.now();
@@ -1573,11 +1585,13 @@ async function checkForUpdates() {
   }
 }
 $("updBtn").onclick = showUpdate;
-// #update / #whatsnew open those dialogs directly once the status is in (links from notifications, screenshots)
-if (location.hash === "#update" || location.hash === "#whatsnew") {
+// #update / #whatsnew open those dialogs directly once the status is in (links from notifications, screenshots, the
+// desktop app's "Update to v1.2.0…"), at load or later
+function openFromHash() {
   const want = location.hash; history.replaceState(null, "", location.pathname + location.search);
   const wait = setInterval(() => { if (state && state.update) { clearInterval(wait); want === "#update" ? showUpdate() : showWhatsNew(); } }, 200);
 }
+if (location.hash === "#update" || location.hash === "#whatsnew") openFromHash();
 $("versionBtn").onclick = showWhatsNew;
 $("checkUpd").onclick = checkForUpdates;
 </script>

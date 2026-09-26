@@ -8,12 +8,18 @@ Usage:
 
 Every request needs the random token that is in the URL (?t=...), so no other site can read the status or
 press a button. The port and the token are kept in <state_dir>/.dashboard.json (mode 600) and reused by the
-next start, so an open tab reconnects by itself once the app is opened again. The server stops after 15
-minutes without a request (a sleeping Mac does not count: a gap of more than 60 s between two turns of the
-idle loop resets the timer); an open page refreshes every 10 s, so it stays up while someone looks at it.
+next start, so an open tab reconnects by itself once the app is opened again. That file names the copy of pr-watch
+the server runs: a copy that shares the state folder (the desktop app next to the checkout it imported) starts its
+own server. The server stops after 15 minutes without a request (a sleeping Mac does not count: a gap of more
+than 60 s between two turns of the idle loop resets the timer); an open page refreshes every 10 s, so it stays up
+while someone looks at it.
 
     GET  /                 index.html (the setup wizard while there is no config.json)
     GET  /setup            setup.html, the wizard
+    GET  /api/summary      what the desktop app's menu bar shows, with no GitHub call: {configured, yourTurn (the
+                           PRs waiting for your review pass at the watcher's last good check of each repo, less
+                           those under review, "Reviewing now": claimed here, or with a live lock on the
+                           dashboard's last cards), paused, checking, update (a newer release, or null)}
     GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age,
                            and the session that claimed its review pass), the session that watches the events,
                            timeline (GitHub data cached for 20 s; a repo that fails keeps its last good PRs)
@@ -24,8 +30,12 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
                             "repo": "<short name>" [, "release": ["web#80", ...]]}  -> pr-watch-ctl.sh, or
                            {"action": "interval", "seconds": 0|60|300|900|1800|3600}: a header preset; sets
                            check_interval in config.json, then rewrites and reloads the LaunchAgent like a
-                           Settings save ("checking every 5 min"). 0 is Manual: the LaunchAgent gets no
-                           StartInterval and no check at load, so only Check now starts a check
+                           Settings save ("checking every 5 min"; one that runs another copy is left there).
+                           0 is Manual: the LaunchAgent gets no StartInterval and no check at load, so only
+                           Check now starts a check, or
+                           {"action": "take-watcher"}: the LaunchAgent ran another copy of pr-watch (watcher
+                           "elsewhere" in the status); its plist is rewritten for this copy and reloaded
+                           (only this and Install move the watcher between copies).
                            "run" waits for the check to finish and says what it did ("held web #77", "nothing
                            new"); it is refused while paused. "release" also dismisses the Stale-main guard's
                            holds on the PRs listed (the ones the dialog showed), in the repos switched off.
@@ -69,10 +79,14 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
                            it). The server also looks once when it starts, unless update_check_interval is 0 (in
                            Manual too); the watcher announces what that finds, at its next check (in Manual: the
                            next Check now).
-    POST /api/update       fast-forwards this repo to the newest release (bin/update.py apply), then restarts on
-                           the same port and token
-    GET  /api/setup/state  what the wizard needs: checks, gh hosts, current config, paths, the guard's holds
-    POST /api/setup/...    fix, login, repos, readable, jira, hook-preview, install, uninstall (see setup.html).
+    POST /api/update       fast-forwards this repo to the newest release (bin/update.py apply; the desktop app:
+                           swaps in the release's app), then restarts on the same port and token
+    GET  /api/setup/state  what the wizard needs: checks, gh hosts, current config, paths, the guard's holds,
+                           "app": true in the desktop app (it has no Desktop app to build), "watcherElsewhere": the
+                           job of this config's LaunchAgent when it runs another copy (Install moves it here), and in
+                           the app before its first setup "importFrom": the job of another copy to import from
+    POST /api/setup/...    fix, login, repos, readable, jira, hook-preview, install, uninstall, import (see
+                           setup.html). import copies that copy's config.json here, keeping its state folder.
                            install refuses a session-hook folder that cannot take the hook ("hooks.<i>" errors)
                            before it saves anything. uninstall {"preview": true} lists the guard's standing holds;
                            {"release": ["web#77", ...]} dismisses those after the watcher is removed.
@@ -110,6 +124,7 @@ HOME = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_DIR = os.path.dirname(HERE)
 BIN = os.path.join(REPO_DIR, "bin")
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, BIN)
 import prwatch  # noqa: E402
 import refs  # noqa: E402
@@ -163,12 +178,14 @@ use_settings(prwatch.load(allow_missing=True))
 
 
 def saved_address():
-    """(port, token) of the last server, so a reopened app answers the tab that is still open."""
+    """(port, token) of the last server of this copy, so a reopened app answers the tab that is still open."""
     try:
         with open(RUNFILE) as run:
             info = json.load(run)
+        if info.get("repo", REPO_DIR) != REPO_DIR:        # another copy's server, in a shared state folder
+            return 0, None
         return int(info.get("port") or 0), info.get("token") or None
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, AttributeError):
         return 0, None
 
 
@@ -184,7 +201,7 @@ last_request = time.time()
 cache = {"at": 0.0, "data": None}
 cache_lock = threading.Lock()
 refreshing = threading.Lock()
-START_HEAD = None                                    # the commit this server's code came from
+START_HEAD = None                                    # the commit (the app: the version) this server's code came from
 LAST_GOOD = {}                                       # repo name -> its last good data (kept when GitHub fails)
 CARDS_FILE = "dashboard-cards.json"                  # LAST_GOOD on disk: a restarted server still has it
 LOCK_SEEN = {}                                       # (repo, pr, review id) -> (body, when the body last changed)
@@ -252,7 +269,8 @@ def watcher(config=None):
         checking = True
     except OSError:
         pass
-    return {"running": running, "installed": os.path.exists(PLIST), "lastCheck": last, "secondsAgo": ago,
+    return {"running": running, "installed": os.path.exists(PLIST), "elsewhere": prwatch.watcher_elsewhere(config),
+            "lastCheck": last, "secondsAgo": ago,
             "lastFinished": prwatch.read_health(config).get("finishedAt"),   # the chip's "OK · 30 s ago"
             "interval": interval(), "checking": checking, "paused": prwatch.pause_state(config),
             "blocker": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-block")),
@@ -789,6 +807,33 @@ def decision(config, entry, pr, done_today):
     return {"auto": auto, "text": text}
 
 
+def last_cards():
+    """The cards the dashboard last had, with no GitHub call: this server's, else the ones the last one saved."""
+    with cache_lock:
+        return (cache["data"] or {"repos": list(load_last_good().values())})["repos"]
+
+
+def menu_summary():
+    """/api/summary: the desktop app asks every 30 s, also with no page open, so it reads only local files. Your
+    turn as the dashboard counts it: the PRs waiting at the watcher's last check, less those a review pass claimed
+    here and those with a live "reviewing" lock on the last cards (cards older than LOCK_STUCK: their locks are
+    not trusted)."""
+    config = prwatch.load(allow_missing=True)
+    health = prwatch.read_health(config).get("repos") or {}
+    reviewing = set(prwatch.live_claims(config))
+    now = datetime.now(timezone.utc)
+    for repo in last_cards():
+        if repo.get("fetchedAt") and (now - utc(repo["fetchedAt"])).total_seconds() < LOCK_STUCK:
+            reviewing |= {(repo["name"], pr["number"]) for pr in repo["prs"] if pr.get("liveLock")}
+    w = watcher(config)
+    info = new_code_check(update_info())
+    waiting = [(repo["name"], number) for repo in config["repos"]
+               for number in (health.get(repo["name"]) or {}).get("waiting") or []]
+    return {"configured": config_exists(), "paused": bool(w["paused"]), "checking": w["checking"],
+            "yourTurn": sum(1 for key in waiting if key not in reviewing),
+            "update": info.get("newVersion") if info.get("behind") else None}
+
+
 def new_code_check(info):
     """After an automatic update (or a git pull) the code on disk is newer than this server: restart on the same
     port and token, so the page reconnects and then reloads with the new version."""
@@ -1031,7 +1076,7 @@ def every_text(seconds):
 def set_interval(seconds):
     """A header preset: check_interval in config.json, then the LaunchAgent rewritten and reloaded the way a
     Settings save does it (reload_agent; paused until you resume: it loads on Resume; not installed: only the
-    config). 0 is Manual. Returns (ok, message)."""
+    config; running another copy: left there). 0 is Manual. Returns (ok, message)."""
     if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in INTERVAL_PRESETS:
         return False, "not a preset: " + ", ".join(every_text(s) for s in INTERVAL_PRESETS)
     if not config_exists():
@@ -1050,6 +1095,8 @@ def set_interval(seconds):
     if not installed:
         return True, every + " once the watcher is installed"
     done = reload_agent(old["label"], SETTINGS)
+    if any("left there" in line for line in done):
+        return True, f"{every} saved here; {done[0]}"
     return True, every + (" once you resume" if any("paused" in line for line in done) else "")
 
 
@@ -1313,8 +1360,12 @@ def release_answer(turning, request):
     return release(turning, listed)
 
 
-def reload_agent(old_label, config):
-    """Rewrites the plist for `config` and reloads the LaunchAgent. Returns what it did."""
+def reload_agent(old_label, config, move=False):
+    """Rewrites the plist for `config` and reloads the LaunchAgent. Returns what it did. A LaunchAgent that runs
+    another copy stays there, unless `move` (Run it from here): a setting changed here must not take it."""
+    away = None if move else prwatch.watcher_elsewhere(dict(config, label=old_label))
+    if away:
+        return [prwatch.left_there(away)]
     domain = f"gui/{os.getuid()}"
     agents = os.path.join(HOME, "Library", "LaunchAgents")
     plist = os.path.join(agents, config["label"] + ".plist")
@@ -1589,6 +1640,7 @@ def preview_preset(request):
 # ---------- setup wizard ----------
 
 SETUP = {"logins": {}, "job": None}
+BREW = {"brew-gh": ["gh"], "brew-notifier": ["terminal-notifier"], "brew-claude": ["--cask", "claude-code"]}
 
 
 def setup_state():
@@ -1600,8 +1652,7 @@ def setup_state():
             raw = None
     config = prwatch.load(allow_missing=True)
     email, token, mode = setup.jira_saved()
-    with cache_lock:                                      # the cards the dashboard last had, no GitHub call
-        cards = (cache["data"] or {"repos": list(load_last_good().values())})["repos"]
+    cards = last_cards()
     return {"configured": raw is not None, "config": raw, "checks": setup.checks(raw),
             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS),
             "hosts": setup.gh_hosts(), "repoDir": REPO_DIR, "configPath": prwatch.config_path(),
@@ -1610,22 +1661,62 @@ def setup_state():
                      "mode": mode},
             "skills": setup.skills_state(), "hookCommand": setup.hook_command(),
             "rules": setup.rules(config), "guardName": prwatch.GUARD, "guardHint": prwatch.GUARD_HINT,
-            "brew": bool(setup.which("brew")), "dryRun": DRY_RUN, "support": support_info(),
-            "held": held_in(cards)}                       # the guard's holds: Manual keeps them until Check now
+            "brew": bool(setup.which("brew")), "dryRun": DRY_RUN, "support": support_info(), "app": bool(prwatch.APP),
+            "held": held_in(cards),                       # the guard's holds: Manual keeps them until Check now
+            "watcherElsewhere": prwatch.watcher_elsewhere(config),
+            "importFrom": prwatch.other_install() if prwatch.APP and raw is None else None}
+
+
+def setup_import():
+    """The desktop app's first setup, next to a copy that runs now (a git checkout): its config.json becomes the
+    app's, with the same state folder, so the review marks, the logs and the guard's records go on. The Install
+    step then moves the watcher to the app. A failure also goes to the Errors panel; nothing is imported then."""
+    job = prwatch.other_install() if prwatch.APP and not config_exists() else None
+    if not job:
+        if prwatch.APP and not config_exists():          # the copy the page offered stopped, or moved, meanwhile
+            report("setup", "warning", "Import found no other copy of PR watch that runs", None,
+                   "Press Check again on the setup page: Import shows again when that copy runs. Or answer the "
+                   "next steps yourself.")
+        return {"ok": False, "message": "nothing to import: this copy has its settings, or no other copy runs"}
+    try:
+        with open(job["config"]) as source:
+            raw = json.load(source)
+        if not isinstance(raw, dict):
+            raise ValueError("not a JSON object")
+    except (OSError, ValueError) as failure:
+        report("setup", "error", f"Import failed: {job['config']} could not be read: {failure}",
+               traceback.format_exc(), f"Nothing was imported. Save ⚙ Settings once in the dashboard of "
+                                       f"{job['where']}, then press Import again; or answer the next steps yourself.")
+        return {"ok": False, "message": f"not imported: {job['config']} could not be read ({str(failure)[:160]})"}
+    if not raw.get("state_dir") and job["stateDir"]:
+        raw["state_dir"] = job["stateDir"]
+    if DRY_RUN:
+        return {"ok": True, "message": f"would import {job['config']}"}
+    try:
+        prwatch.save_config(raw)
+    except OSError as failure:
+        report("setup", "error", f"Import failed: {prwatch.config_path()} could not be written: {failure}",
+               traceback.format_exc(), f"Nothing was imported. Check that you can write "
+                                       f"{os.path.dirname(prwatch.config_path())}, then press Import again.")
+        return {"ok": False, "message": f"not imported: {str(failure)[:200]}"}
+    use_settings(prwatch.load())
+    os.makedirs(WATCH_DIR, exist_ok=True)
+    save_address()
+    return {"ok": True, "message": f"imported the settings of {job['where']}"}
 
 
 def setup_fix(action):
     """Runs one safe fix the check list offers. Returns {ok, message, [login state]}."""
     brew = setup.which("brew")
-    if action in ("brew-gh", "brew-notifier"):
+    if action in BREW:
         if not brew:
             return {"ok": False, "message": "Homebrew is not installed: https://brew.sh"}
-        package = "gh" if action == "brew-gh" else "terminal-notifier"
+        command = [brew, "install", *BREW[action]]
         if DRY_RUN:
-            return {"ok": True, "message": f"would run: brew install {package}"}
-        done = subprocess.run([brew, "install", package], capture_output=True, text=True, timeout=900)
+            return {"ok": True, "message": f"would run: brew install {' '.join(BREW[action])}"}
+        done = subprocess.run(command, capture_output=True, text=True, timeout=900)
         return {"ok": done.returncode == 0, "message": (done.stdout + done.stderr).strip().splitlines()[-1:][0]
-                if (done.stdout + done.stderr).strip() else f"brew install {package}"}
+                if (done.stdout + done.stderr).strip() else " ".join(command[1:])}
     if action == "xcode":
         subprocess.run(["xcode-select", "--install"], capture_output=True)
         return {"ok": True, "message": "Follow the macOS dialog, then press Check again."}
@@ -1827,6 +1918,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, page("setup.html").encode(), "text/html; charset=utf-8")
         elif path == "/api/status":
             self.send(200, status())
+        elif path == "/api/summary":
+            self.send(200, menu_summary())
         elif path == "/api/config":
             self.send(200, {"config": prwatch.read_raw() if config_exists() else None, "path": prwatch.config_path(),
                             "hasBackup": os.path.exists(prwatch.config_path() + ".bak"),
@@ -1947,6 +2040,17 @@ class Handler(BaseHTTPRequestHandler):
             ok, message = set_hours(request.get("from"), request.get("to"))
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
+        if action == "take-watcher":                     # the watcher runs another copy: this one from now on
+            try:
+                ok, message = True, "the watcher runs this copy now: " + "; ".join(reload_agent(LABEL, SETTINGS,
+                                                                                                move=True))
+            except Exception as failure:
+                ok, message = False, f"watcher not moved: {str(failure)[:200]}"
+                if not isinstance(failure, AgentNotLoaded):   # that one is in the Errors panel already
+                    report("background job", "error", f"Run it from here failed: {failure}", traceback.format_exc(),
+                           "Press Run it from here again. If it fails again: ⚙ Settings → Re-run setup → Install.")
+            self.send(200 if ok else 500, {"ok": ok, "message": message, "status": status()})
+            return
         if action == "interval":
             try:
                 ok, message = set_interval(request.get("seconds"))
@@ -2011,12 +2115,14 @@ class Handler(BaseHTTPRequestHandler):
                           "backup": backup}
             elif name == "install":
                 result = setup_install(request)
+            elif name == "import":
+                result = setup_import()
             elif name == "uninstall":
                 result = setup_uninstall(bool(request.get("purge")), request.get("release"), bool(request.get("preview")))
             elif name == "notify-test":
                 sender = prwatch.notify(prwatch.load(allow_missing=True), "Notifications work: one for each new "
                                         "PR event.", subtitle="Test", group="pr-watch-test")
-                result = {"ok": True, "message": f"sent ({sender})"}
+                result = {"ok": sender != "off", "message": prwatch.APP_OFF if sender == "off" else f"sent ({sender})"}
             else:
                 self.send(404, {"error": "not found"})
                 return
@@ -2030,6 +2136,8 @@ def running_dashboard():
     try:
         with open(RUNFILE) as run:
             info = json.load(run)
+        if info.get("repo", REPO_DIR) != REPO_DIR:        # another copy's server: that one shows its own files
+            return None
         os.kill(info["pid"], 0)
         status_url = info["url"].replace("/?t=", "/api/status?t=")
         with urllib.request.urlopen(status_url, timeout=30) as answer:
@@ -2060,7 +2168,8 @@ def bind(port, retry=True):
 
 
 def save_address():
-    """pid, URL, port and token in <state_dir>/.dashboard.json (mode 600: the URL carries the token)."""
+    """pid, URL, port, token and this copy's folder in <state_dir>/.dashboard.json (mode 600: the URL carries the
+    token)."""
     if SERVER is None:
         return
     port = SERVER.server_address[1]
@@ -2068,7 +2177,7 @@ def save_address():
     old = os.umask(0o077)
     try:
         prwatch.write_json(RUNFILE, {"pid": os.getpid(), "url": f"http://127.0.0.1:{port}/?t={TOKEN}",
-                                     "port": port, "token": TOKEN})
+                                     "port": port, "token": TOKEN, "repo": REPO_DIR})
         os.chmod(RUNFILE, 0o600)
     finally:
         os.umask(old)
@@ -2110,8 +2219,8 @@ def main():
     SERVER = server
     save_address()
     try:
-        START_HEAD = update.git("rev-parse", "HEAD")
-    except Exception:                                     # not a git checkout: no restart on new code
+        START_HEAD = update.running()
+    except Exception:                                     # neither a git checkout nor the app: no restart on new code
         START_HEAD = None
     url = f"http://127.0.0.1:{server.server_address[1]}/{'setup' if wizard else ''}?t={TOKEN}"
     threading.Thread(target=idle_stop, args=(server,), daemon=True).start()

@@ -1472,6 +1472,89 @@ class Pages(unittest.TestCase):
                          ["The last look for updates failed: fetch failed: could not resolve host"])
         self.assertEqual(page.errors(), [])
 
+    def test_the_apps_menu_opens_update_and_whats_new_in_an_open_page(self):
+        """The desktop app's menu loads #update or #settings into the page it already shows: #update and #whatsnew
+        open their dialogs then too, and the address loses the hash again. A watcher that runs another copy is named
+        on top, with Run it from here. The setup page offers to import the settings of a copy that runs, and its
+        Install step says it moves the watcher here."""
+        page = self.page()
+        page.js("(plain => { renderVersion = function () { state.update = Object.assign({}, state.update, {"
+                " version: 'v1.0.0', release: 'v1.0.0', newVersion: 'v1.1.0', behind: 1, ahead: 0, dirty: [],"
+                " commits: [], ref: 'origin/main', changes: [{title: 'v1.1.0', version: 'v1.1.0', date: '2030-01-02',"
+                " sha: null, lines: [], parts: [{title: 'A test change', lines: ['- **Added** A thing.']}]}]}); plain(); };"
+                " })(renderVersion); renderVersion(); 0")
+        shown = "document.getElementById('dialog').classList.contains('open') && document.getElementById('dlgTitle').textContent"
+        for hash, title in (("#update", "Update available"), ("#whatsnew", "What's new"), ("#update", "Update available")):
+            page.js(f"location.hash = '{hash}'; 0")
+            self.assertEqual(page.wait(shown), title, hash)
+            self.assertEqual(page.js("location.hash"), "", "the next one is a change again")
+            page.key("Escape", 27)
+            page.wait("!document.getElementById('dialog').classList.contains('open')")
+        page.js("act = action => { window.acted = action; }; state.watcher.elsewhere = {where: '/Applications/PR Watch.app'};"
+                " renderBanner(); 0")
+        self.assertEqual(page.js("document.getElementById('banner').textContent"),
+                         "The watcher runs /Applications/PR Watch.app, with its settings, not this copy. Run it from here")
+        page.click("#takeWatcher")
+        self.assertEqual(page.js("window.acted"), "take-watcher")
+        setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        setup.js("S.importFrom = {where: '/Users/me/pr-watch'}; S.configured = false; step = 0; render();"
+                 " post = async path => { window.posted = path; return {ok: true, message: 'imported'}; }; 0")
+        self.assertEqual(setup.js("document.querySelector('.warnbox.good').textContent.trim().split('\\n')[0]"),
+                         "PR watch already runs on this Mac, from /Users/me/pr-watch. Import its settings")
+        setup.click("#importBtn")
+        self.assertEqual(setup.wait("window.posted"), "/api/setup/import")
+        found = setup.js("S.watcherElsewhere = {where: '/Users/me/pr-watch'}; step = 4; render();"
+                         " [...document.querySelectorAll('#step .warnbox')].map(e => e.textContent)")
+        self.assertIn("The watcher runs /Users/me/pr-watch now. Install moves it here: that copy stops checking.", found)
+        self.assertEqual(page.errors() + setup.errors(), [])
+
+    def test_the_desktop_app_updates_from_its_releases_and_the_setup_links_downloads(self):
+        """The app's update: its release notes and no commits, "Installed" instead of a fast-forward, and a missing
+        gh login sends you to the setup page. The setup page: a fix that is a download page has a Fix button that
+        opens it; the app has no Desktop app to build."""
+        login = "gh is not logged in to github.example.com, where the app's updates are: press Log in next to it on " \
+                "the setup page"
+        page = self.page()
+        page.js("(plain => { renderVersion = function () { state.update = Object.assign({}, state.update, {"
+                " app: true, version: 'v1.0.0', release: 'v1.0.0', local: 'v1.0.0', localShort: 'v1.0.0',"
+                " newVersion: 'v1.1.0', remote: 'v1.1.0', behind: 1, ahead: 0, dirty: [], commits: [],"
+                " ref: 'github.com/acme/pr-watch', error: window.lookError || null, releaseUrl: 'https://example.com/r',"
+                " changes: [{title: 'v1.1.0', version: 'v1.1.0', date: '2030-01-02', sha: null, lines: [], parts: ["
+                " {title: 'A test change', lines: ['- **Added** A thing for the test.']}]}]}); plain(); }; })(renderVersion);"
+                " renderVersion();")
+        texts = "(selector => [...document.querySelectorAll(selector)].map(e => e.textContent.trim()))"
+        opened = "document.getElementById('dialog').classList.contains('open')"
+        page.click("#updBtn")
+        page.wait(opened)
+        self.assertEqual(page.js(f"{texts}('#dlgBody .etitle, #dlgBody .ptitle')"), ["v1.1.0", "A test change"])
+        self.assertEqual(page.js("document.querySelectorAll('#dlgBody details').length"), 0, "no commits to list")
+        page.js("fetch = async () => ({json: async () => ({ok: true, updated: true, from: 'v1.0.0', to: 'v1.1.0',"
+                " new: 'v1.1.0', steps: ['downloaded, SHA-256 and signature checked', 'PR Watch.app swapped']})});"
+                " runUpdate(); 0")
+        self.assertEqual(page.wait(f"{texts}('#dlgBody .steps li').length > 2 && {texts}('#dlgBody .steps li')")[:2],
+                         ["Installed v1.0.0 → v1.1.0", "downloaded, SHA-256 and signature checked"])
+        page.js(f"fetch = async () => ({{json: async () => ({{ok: false, message: {json.dumps('could not fetch the update: ' + login)}}})}});"
+                " dialogBusy = false; showUpdate(); runUpdate(); 0")
+        page.wait("!!document.querySelector('#dlgBody .warnbox a')")
+        self.assertEqual(page.js("document.querySelector('#dlgBody .warnbox a').getAttribute('href')"),
+                         f"/setup?t={self.token}")
+        page = self.page()
+        page.js(f"window.lookError = {json.dumps(login)}; renderVersion = (plain => function () {{ state.update ="
+                " Object.assign({}, state.update, {app: true, error: window.lookError}); plain(); })(renderVersion);"
+                " renderVersion(); showWhatsNew(); 0")
+        page.wait(opened)
+        self.assertEqual(page.js("document.querySelector('#dlgBody .warnbox a').textContent"), "Open the setup page")
+        setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        found = setup.js("S.app = true; S.checks = [{group: 'required', state: 'missing', text: 'GitHub CLI (gh)',"
+                         " fix: 'https://cli.github.com', action: null, key: 'gh'}]; step = 0; render();"
+                         " window.open = url => { window.opened = url; }; document.querySelector('[data-open]').click();"
+                         " [document.querySelector('[data-open]').textContent, document.querySelector('[data-open]').className,"
+                         " document.querySelector('.fix a').getAttribute('href'), window.opened]")
+        self.assertEqual(found, ["Fix", "primary", "https://cli.github.com", "https://cli.github.com"])
+        lead = setup.js("step = 4; render(); document.querySelector('#step .lead').textContent")
+        self.assertNotIn("Desktop app", lead)
+        self.assertEqual(page.errors() + setup.errors(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,8 +22,16 @@
 .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 14px;
   padding: 10px 12px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); }
 .sep { width: 1px; height: 24px; background: var(--line); }
+.controls .links { display: inline-flex; gap: 10px; margin-left: auto; }   /* at the right end of whichever line they land on */
+.controls .auto { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }   /* the switch, its hours and count move to a new line together */
 .autocount { color: var(--muted); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .autocount.full { color: var(--amber); }
+.hours { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.hours input { width: 46px; padding: 3px 0; border-radius: 7px; border: 1px solid var(--line); background: var(--bg);
+  color: var(--text); font: inherit; font-variant-numeric: tabular-nums; text-align: center; }
+.hours.busy { opacity: .5; pointer-events: none; }
+.hours .state { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.hours .state.on { color: var(--green); }
 #runBtn svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; }
 .strip { display: none; margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; background: var(--amber-bg); color: var(--amber);
   font-weight: 600; align-items: center; gap: 10px; }
@@ -268,14 +276,23 @@ a.item:hover { background: var(--grey-bg); }
     <label class="switch" id="notifySw" title="A macOS notification for each new PR event">
       <input type="checkbox" id="notify"><span class="track"></span><span>Notifications</span>
     </label>
-    <label class="switch" id="autoSw">
-      <input type="checkbox" id="autoReview"><span class="track"></span><span>Automatic review</span>
-    </label>
-    <span class="autocount" id="autoCount"></span>
-    <span class="spacer"></span>
-    <button class="linkbtn" data-action="open-events">Events log</button>
-    <button class="linkbtn" data-action="open-log">Actions log</button>
-    <button class="linkbtn" id="checkUpd" title="Look for a new version of this tool now">Check for updates</button>
+    <span class="auto">
+      <label class="switch" id="autoSw">
+        <input type="checkbox" id="autoReview"><span class="track"></span><span>Automatic review</span>
+      </label>
+      <span class="hours" id="autoHours" role="group" aria-label="Automatic review hours">
+        <input id="hoursFrom" aria-label="Automatic review from (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
+        <span aria-hidden="true">–</span>
+        <input id="hoursTo" aria-label="Automatic review to (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
+        <span class="state" id="hoursState"></span>
+      </span>
+      <span class="autocount" id="autoCount"></span>
+    </span>
+    <span class="links">
+      <button class="linkbtn" data-action="open-events">Events log</button>
+      <button class="linkbtn" data-action="open-log">Actions log</button>
+      <button class="linkbtn" id="checkUpd" title="Look for a new version of this tool now">Check for updates</button>
+    </span>
   </div>
 
   <div class="strip" id="pausedStrip"><span id="pausedText"></span><span class="spacer"></span><button id="stripResume">Resume</button></div>
@@ -459,6 +476,7 @@ function renderHeader() {
   $("autoReview").checked = ar.enabled;
   const limitsText = [ar.maxLines ? `PRs up to ${ar.maxLines} lines` : "", ar.maxPerDay ? `${ar.maxPerDay} a day` : ""].filter(Boolean).join(", ");
   $("autoSw").title = "A coding-agent session reviews new events by itself" + (limitsText ? ` (${limitsText})` : "") + ". Off: you only get notified (no usage).";
+  showHours(false);
   const count = $("autoCount");
   count.textContent = ar.enabled && ar.maxPerDay ? `${ar.today} / ${ar.maxPerDay} today` : "";
   count.className = "autocount" + (ar.enabled && ar.maxPerDay && ar.today >= ar.maxPerDay ? " full" : "");
@@ -473,6 +491,20 @@ function renderHeader() {
   renderCoffee();
   renderBanner();
   renderVersion();
+}
+
+function showHours(force) {                           // the from / to fields keep what is typed in them until it is saved
+  const h = (state.autoReview || {}).hours;
+  if (!h) return;
+  [["hoursFrom", h.from], ["hoursTo", h.to]].forEach(([id, value]) => { if (force || document.activeElement !== $(id)) $(id).value = value; });
+  $("hoursState").textContent = state.autoReview.enabled ? h.text : "";
+  $("hoursState").className = "state" + (h.active ? " on" : "");
+  $("autoHours").title = `Automatic review runs ${h.window === "all day" ? "all day" : "from " + h.from + " to " + h.to} (local time, 24 h; `
+    + "the same time twice: all day). Outside, events only notify you. The Stale-main guard runs around the clock.";
+}
+async function saveHours() {                           // on change (Enter or leaving the field); a wrong time is refused
+  const body = await act("hours", $("autoHours"), {from: $("hoursFrom").value.trim(), to: $("hoursTo").value.trim()});
+  if (body && !body.ok && state) showHours(true);      // back to the hours in force
 }
 
 function renderPresets() {                             // Manual 1m 5m 15m 30m 1h: the one the watcher runs at is lit
@@ -803,6 +835,7 @@ async function act(action, control, extra = {}) {
     const body = await post("/api/action", Object.assign({action}, extra));
     if (body.status) { state = body.status; render(); }
     toast(body.message || action, !body.ok);
+    return body;
   } catch (failure) {
     toast("Action failed: the dashboard did not answer", true);
   } finally {
@@ -931,6 +964,8 @@ $("runBtn").onclick = checkNow;
 $("blocker").onchange = e => guardSwitch(e.target, null);
 $("notify").onchange = e => act(e.target.checked ? "notify-on" : "notify-off", $("notifySw"));
 $("autoReview").onchange = e => act(e.target.checked ? "auto-review-on" : "auto-review-off", $("autoSw"));
+$("hoursFrom").onchange = saveHours;
+$("hoursTo").onchange = saveHours;
 document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => act(a.dataset.action));
 document.querySelectorAll('#presets [data-interval="0"], #chip .hand').forEach(el => el.innerHTML = ICON.hand);
 document.querySelectorAll("#presets [data-interval]").forEach(b => b.onclick = () => setEvery(Number(b.dataset.interval)));
@@ -1025,6 +1060,8 @@ const FIELDS = [
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage)."],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit."],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit."],
+  ["auto_review.hours.from", "Auto review from", "text", "Local time, 24 h (HH:MM). Outside the hours, events only notify you; the Stale-main guard runs around the clock. The fields next to the Automatic review switch set them too."],
+  ["auto_review.hours.to", "Auto review to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day."],
   ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe; you get a notification with what changed."],
   ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new release of this tool (in Manual: only in a Check now); the dashboard also looks once when it starts. 0 turns both off (Check for updates still works). Default 21600 (6 h); a value saved in config.json stays until you change it."],
   ["update_branch", "Update from branch", "text", "The branch whose releases (tags like v1.2.0) this copy installs, e.g. main or origin/main. Empty: the branch this copy tracks."],

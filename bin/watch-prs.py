@@ -7,8 +7,9 @@ Usage:
                                               Without: every configured repo, lines prefixed with its name.
     watch-prs.py waiting                      the list a session reads: "PRs waiting for a review pass ...:" and
                                               then `check` over every repo; nothing when none waits. A repo that
-                                              fails is left out. session-start.sh prints it, and so does
-                                              watch-events.sh when a session takes the watch.
+                                              fails is left out. Outside automatic review's working hours the
+                                              first line says the list is for reference only. session-start.sh
+                                              prints it, and so does watch-events.sh when a session takes the watch.
     watch-prs.py mark <repo> <pr> <head>      record that a pass on <pr> at that head finished, and which of
                                               the reviewer's review threads are resolved at that moment.
                                               Give the head the pass read, not the current one: a push
@@ -251,6 +252,8 @@ def check_with_count(config, repo):
 
 
 WAITING = "PRs waiting for a review pass (one at a time, smallest first, in that repo's folder):"
+PAUSED = ("PRs waiting for a review pass, for reference only: automatic review is {text} (outside {window}), so "
+          "review one only when the person asks:")
 
 
 def waiting(config):
@@ -424,8 +427,10 @@ def main():
                     print(f"{repo['name']} {line}")
     elif sys.argv[1] == "waiting":
         lines = waiting(config)
+        hours = prwatch.working_hours(config)
+        paused = config["auto_review"].get("enabled", True) and not hours["active"]   # off: the hook says so
         if lines:
-            print("\n".join([WAITING] + lines))
+            print("\n".join([PAUSED.format(**hours) if paused else WAITING] + lines))
     else:
         if len(sys.argv) != 5:
             sys.exit("usage: watch-prs.py mark <repo> <pr> <head>")

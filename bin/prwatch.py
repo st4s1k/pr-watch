@@ -10,7 +10,8 @@ As a command (used by the shell scripts):
     prwatch.py repos                     one line per repo: <name> <host> <owner/repo> <stale-main guard on|off>
     prwatch.py set-blocker <name> <true|false>   the Stale-main guard of one repo (config key "blocker")
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
-    prwatch.py auto-review               one line on automatic review: on/off, limits, today's count
+    prwatch.py set-auto-review-hours <from> <to>   its working hours, local time, 24 h ("08:00 19:00")
+    prwatch.py auto-review               one line on automatic review: on/off, hours, limits, today's count
     prwatch.py hosts                     every GitHub host the config uses, one per line
     prwatch.py notify <text> [<url>] [<group>] [<subtitle>]   one macOS notification (terminal-notifier
                                          when installed, so a click opens <url>; else osascript)
@@ -29,13 +30,14 @@ until its checks have run on the latest default branch.
 
 Automatic review ("auto_review" in config.json, per-repo "auto_review": false to exclude a repo) decides
 for each new event whether a coding-agent session should start a review pass ("auto") or only tell
-you ("notify only (<reason>)"): off, repo off, over max_lines, or max_per_day reached. The "auto"
-decisions are counted per local day in <state_dir>/review-count.json.
+you ("notify only (<reason>)"): off, repo off, outside its working hours (auto_review.hours, local time,
+08:00-19:00 by default), over max_lines, or max_per_day reached. The "auto" decisions are counted per local
+day in <state_dir>/review-count.json. The Stale-main guard does not look at the hours: it runs around the clock.
 
 Environment: PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one); PR_WATCH_NOTIFIER_LOG writes
 notifications to that file instead of showing them; PR_WATCH_NO_SYSTEM_NOTIFIER=1 ignores a
-terminal-notifier outside PATH; PR_WATCH_NOW (a stamp, or a file holding one) fixes the clock of claims
-and the watch owner (tests).
+terminal-notifier outside PATH; PR_WATCH_NOW (a stamp, or a file holding one) fixes the clock of claims,
+the watch owner and the working hours (tests; the hours read it in the local time zone, TZ).
 """
 import fcntl
 import json
@@ -66,7 +68,9 @@ DEFAULTS = {
     "auto_review": {},
     "repos": [],
 }
-AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None}
+AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "hours": {"from": "08:00", "to": "19:00"}}
+HHMM = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])$")
+HOURS_RULE = "a time of day, 24 h (HH:MM, e.g. 08:00)"
 LINES = re.compile(r"\((\d+) lines?\)")
 PATH_KEYS = ("state_dir", "tickets_dir")
 GUARD = "Stale-main guard"
@@ -132,8 +136,17 @@ def expand(raw):
     config["reference_repos"] = [os.path.expanduser(path) for path in config["reference_repos"]]
     review = {key: value for key, value in (config["auto_review"] or {}).items() if value is not None}
     config["auto_review"] = dict(AUTO_DEFAULTS, **review)
+    hours = config["auto_review"]["hours"] if isinstance(config["auto_review"]["hours"], dict) else {}
+    config["auto_review"]["hours"] = {end: hhmm(hours.get(end)) or AUTO_DEFAULTS["hours"][end]
+                                      for end in ("from", "to")}
     config["repos"] = [repo_entry(config, entry) for entry in config["repos"]]
     return config
+
+
+def hhmm(text):
+    """A 24-hour time of day ("8:05" or "08:05") as "08:05"; None when it is not one."""
+    found = HHMM.match(text.strip()) if isinstance(text, str) else None
+    return f"{int(found.group(1)):02d}:{found.group(2)}" if found else None
 
 
 def repo_entry(config, entry):
@@ -810,13 +823,36 @@ def count_auto(config):
     return counts[today]
 
 
-def review_decision(config, repo, lines, done_today=None):
+def working_hours(config, now=None):
+    """Automatic review's working hours at `now` (local time; default: the clock in the local time zone):
+    {"from", "to", "window" ("08:00–19:00", or "all day" when both ends are the same), "active", "text" ("active
+    now", "paused until 08:00", "paused until 08:00 tomorrow", "all day")}. A window may run across midnight
+    (22:00–06:00)."""
+    hours = config["auto_review"]["hours"]
+    start, end = hours["from"], hours["to"]
+    at = (now or clock().astimezone()).strftime("%H:%M")
+    if start == end:
+        active = True
+    elif start < end:
+        active = start <= at < end
+    else:
+        active = at >= start or at < end
+    text = ("all day" if start == end else "active now" if active
+            else f"paused until {start}" + (" tomorrow" if at >= start else ""))    # the next start is tomorrow
+    return {"from": start, "to": end, "window": "all day" if start == end else f"{start}–{end}", "active": active,
+            "text": text}
+
+
+def review_decision(config, repo, lines, done_today=None, now=None):
     """(auto, text) for one event: ("auto") or ("notify only (<reason>)"). Nothing is counted here."""
     settings = config["auto_review"]
     if not settings.get("enabled", True):
         return False, "notify only (off)"
     if not repo.get("auto_review", True):
         return False, "notify only (repo off)"
+    hours = working_hours(config, now)
+    if not hours["active"]:
+        return False, f"notify only (outside {hours['window']})"
     max_lines = settings.get("max_lines")
     if max_lines and lines is not None and lines > int(max_lines):
         return False, f"notify only (over {int(max_lines)} lines)"
@@ -832,7 +868,9 @@ def auto_review_line(config):
     settings = config["auto_review"]
     if not settings.get("enabled", True):
         return "Automatic review: off (events only notify you)"
-    parts = ["Automatic review: on"]
+    hours = working_hours(config)
+    window = hours["text"] if hours["from"] == hours["to"] else f"{hours['window']} ({hours['text']})"
+    parts = ["Automatic review: on", window]
     if settings.get("max_lines"):
         parts.append(f"PRs up to {int(settings['max_lines'])} lines")
     if settings.get("max_per_day"):
@@ -841,6 +879,24 @@ def auto_review_line(config):
     if off:
         parts.append("off in " + ", ".join(off))
     return " · ".join(parts)
+
+
+def set_auto_review_hours(start, end):
+    """Writes auto_review.hours to config.json (the watcher reads it on its next cycle); an empty end takes its
+    default. Returns (ok, message); a wrong time writes nothing."""
+    given = {"from": start, "to": end}
+    hours = {key: hhmm(value) if str(value or "").strip() else AUTO_DEFAULTS["hours"][key]
+             for key, value in given.items()}
+    wrong = [str(given[key]).strip() for key in ("from", "to") if not hours[key]]
+    if wrong:
+        return False, f"Not saved: {wrong[0]} is not {HOURS_RULE}"
+    raw = read_raw()
+    raw["auto_review"] = dict(raw.get("auto_review") or {}, hours=hours)
+    save_config(raw)
+    config = expand(raw)
+    hours = working_hours(config)
+    state = hours["text"] if config["auto_review"].get("enabled", True) else "automatic review is off"
+    return True, f"Automatic review hours: {hours['window']} ({state})"
 
 
 def review_state_file(config, repo):
@@ -1003,6 +1059,12 @@ def main():
             raw["auto_review"] = dict(raw.get("auto_review") or {}, enabled=value)
             save_config(raw)
             print(f"Automatic review {'on' if value else 'off'}")
+    elif action == "set-auto-review-hours":
+        if len(sys.argv) != 4:
+            sys.exit("usage: prwatch.py set-auto-review-hours <from> <to>   (local time, 24 h, e.g. 08:00 19:00)")
+        ok, message = set_auto_review_hours(sys.argv[2], sys.argv[3])
+        print(message, file=sys.stdout if ok else sys.stderr)
+        sys.exit(0 if ok else 1)
     elif action == "hosts":
         for host in sorted({repo["host"] for repo in config["repos"]} | {config["github_host"]}):
             print(host)

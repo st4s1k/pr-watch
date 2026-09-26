@@ -164,14 +164,19 @@ class Dashboard(unittest.TestCase):
                 code, answer = self.api.call("/api/config", {"config": config, "check": True})
                 self.assertEqual((code, answer["errors"]), (200, {}))
                 self.assertEqual({key: answer["config"][key] for key in keys}, {key: defaults[key] for key in keys})
-        nulls = dict(saved["config"], auto_review={"enabled": None, "max_lines": None, "max_per_day": None})
+        nulls = dict(saved["config"], auto_review={"enabled": None, "max_lines": None, "max_per_day": None,
+                                                   "hours": {"from": None, "to": ""}})
         code, answer = self.api.call("/api/config", {"config": nulls, "check": True})
-        self.assertEqual(answer["config"]["auto_review"], {"enabled": True, "max_lines": None, "max_per_day": None})
-        wrong = dict(saved["config"], check_interval="soon", update_check_interval=100, label="a label", me="")
+        self.assertEqual(answer["config"]["auto_review"], {"enabled": True, "max_lines": None, "max_per_day": None,
+                                                           "hours": {"from": "08:00", "to": "19:00"}})
+        wrong = dict(saved["config"], check_interval="soon", update_check_interval=100, label="a label", me="",
+                     auto_review={"hours": {"from": "25:00", "to": "7:30"}})
         code, answer = self.api.call("/api/config", {"config": wrong, "check": True})
         self.assertEqual(answer["errors"], {"check_interval": "a number of seconds",
                                             "update_check_interval": "0 (off) or at least 300 seconds",
-                                            "label": "letters, digits, dots, dashes only", "me": "required"})
+                                            "label": "letters, digits, dots, dashes only", "me": "required",
+                                            "auto_review.hours.from": "a time of day, 24 h (HH:MM, e.g. 08:00)"})
+        self.assertEqual(answer["config"]["auto_review"]["hours"]["to"], "07:30", "a right one is written as HH:MM")
 
     def test_approval_skip_checks_are_names_one_per_line(self):
         _, saved = self.api.call("/api/config")
@@ -711,6 +716,62 @@ class Manual(unittest.TestCase):
             self.assertEqual((code, answer["message"]), (200, "Watcher on, manual: checks only when you press Check now"))
             self.assertEqual(len(box.jobs()), 1, "Resume started no check")
             self.assertEqual(answer["status"]["health"]["level"], "green", answer["status"]["health"])
+
+
+class WorkingHours(unittest.TestCase):
+    """auto_review.hours in the status and the fields next to the Automatic review switch (action "hours"), on a
+    clock the test moves (PR_WATCH_NOW, a file the server reads) in one time zone (TZ)."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "19:00"}))
+        self.clock = os.path.join(self.box.tmp, "now")
+        self.now("2026-09-25T12:30:00Z")                  # 21:30 in Tokyo
+        proc, base, token = self.box.start_server(env={"PR_WATCH_NOW": self.clock, "TZ": "Asia/Tokyo"})
+        self.api = Client(base, token)
+
+    def now(self, moment):
+        with open(self.clock, "w") as out:
+            out.write(moment)
+
+    def saved(self):
+        with open(self.box.config) as source:
+            return json.load(source)["auto_review"]
+
+    def test_the_status_says_active_or_paused_and_each_card_why(self):
+        data = self.api.status()
+        self.assertEqual(data["autoReview"]["hours"], {"from": "08:00", "to": "19:00", "window": "08:00–19:00",
+                                                       "active": False, "text": "paused until 08:00 tomorrow"})
+        self.assertEqual(pr(data, "api", 215)["review"], {"auto": False, "text": "notify only (outside 08:00–19:00)"})
+        self.now("2026-09-25T22:59:00Z")                  # 07:59 the next day
+        data = self.api.call("/api/status")[1]
+        self.assertEqual(data["autoReview"]["hours"]["text"], "paused until 08:00")
+        self.now("2026-09-25T23:00:00Z")
+        data = self.api.call("/api/status")[1]
+        self.assertEqual(data["autoReview"]["hours"]["text"], "active now")
+        self.assertEqual(pr(data, "api", 215)["review"], {"auto": True, "text": "auto"})
+
+    def test_the_fields_next_to_the_switch_save_and_refuse_a_wrong_time(self):
+        code, answer = self.api.call("/api/action", {"action": "hours", "from": "20:00", "to": "7:00"})
+        self.assertEqual((code, answer["message"]), (200, "Automatic review hours: 20:00–07:00 (active now)"), answer)
+        self.assertEqual(self.saved(), {"enabled": True, "max_lines": 400, "max_per_day": None,
+                                        "hours": {"from": "20:00", "to": "07:00"}}, "the rest of auto_review is kept")
+        self.assertEqual(answer["status"]["autoReview"]["hours"]["text"], "active now", "the page shows it at once")
+        self.assertFalse(os.path.exists(self.box.config + ".bak"), "like a switch: Undo keeps the last Settings save")
+        for start, end in (("25:00", "19:00"), ("08:00", "7pm"), ("8", "19:00"), (None, 800)):
+            code, answer = self.api.call("/api/action", {"action": "hours", "from": start, "to": end})
+            self.assertEqual(code, 400, answer)
+            self.assertRegex(answer["message"], r"^Not saved: \S+ is not a time of day, 24 h \(HH:MM, e\.g\. 08:00\)$")
+        self.assertEqual(self.saved()["hours"], {"from": "20:00", "to": "07:00"}, "nothing written")
+        code, answer = self.api.call("/api/action", {"action": "hours", "from": "", "to": " "})
+        self.assertEqual((code, answer["message"]), (200, "Automatic review hours: 08:00–19:00 (paused until 08:00 tomorrow)"),
+                         "an empty field takes its default, as in Settings")
+        self.assertEqual(self.saved()["hours"], {"from": "08:00", "to": "19:00"})
+        self.assertEqual(self.api.call("/api/action", {"action": "auto-review-off"})[0], 200)
+        code, answer = self.api.call("/api/action", {"action": "hours", "from": "08:00", "to": "22:00"})
+        self.assertEqual((code, answer["message"]), (200, "Automatic review hours: 08:00–22:00 (automatic review is off)"),
+                         "not 'active now' while nothing runs")
 
 
 class Wizard(unittest.TestCase):

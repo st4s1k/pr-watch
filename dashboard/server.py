@@ -713,7 +713,8 @@ def status(fresh=False):
     data["repos"] = repos
     settings = config["auto_review"]
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
-                          "maxPerDay": settings.get("max_per_day"), "today": done_today}
+                          "maxPerDay": settings.get("max_per_day"), "today": done_today,
+                          "hours": prwatch.working_hours(config)}
     urls = {repo["name"]: f"https://{repo['host']}/{repo['repo']}" for repo in config["repos"]}
     timeline = tail("events.log", "event", urls) + tail("actions.log", "action", urls)
     timeline.sort(key=lambda item: item["at"], reverse=True)
@@ -1003,6 +1004,16 @@ def set_interval(seconds):
     return True, every + (" once you resume" if any("paused" in line for line in done) else "")
 
 
+def set_hours(start, end):
+    """The from / to fields next to the Automatic review switch: auto_review.hours in config.json, checked by the
+    same rule as Settings. The watcher reads it on its next cycle: nothing to reload. Returns (ok, message)."""
+    if not config_exists():
+        return False, "no config.json yet: run the setup first"
+    if DRY_RUN:
+        return True, "nothing saved (dry run)"
+    return prwatch.set_auto_review_hours(start, end)
+
+
 # ---------- Settings ----------
 
 LABEL_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -1099,6 +1110,13 @@ def validate(raw):
             cleaned_review[key] = value
         except (TypeError, ValueError):
             errors[f"auto_review.{key}"] = "a whole number of 1 or more, or empty for no limit"
+    hours = review.get("hours") if isinstance(review.get("hours"), dict) else {}
+    cleaned_review["hours"] = {}
+    for key in ("from", "to"):
+        value = given(key, hours, prwatch.AUTO_DEFAULTS["hours"])
+        cleaned_review["hours"][key] = prwatch.hhmm(value) or value
+        if not prwatch.hhmm(value):
+            errors[f"auto_review.hours.{key}"] = prwatch.HOURS_RULE
     clean["auto_review"] = cleaned_review
     seconds("update_check_interval", lambda every: every == 0 or every >= 300, "0 (off) or at least 300 seconds")
     branch = text("update_branch")
@@ -1331,7 +1349,8 @@ def setup_state():
     email, token, mode = setup.jira_saved()
     with cache_lock:                                      # the cards the dashboard last had, no GitHub call
         cards = (cache["data"] or {"repos": list(load_last_good().values())})["repos"]
-    return {"configured": raw is not None, "config": raw, "defaults": prwatch.DEFAULTS, "checks": setup.checks(raw),
+    return {"configured": raw is not None, "config": raw, "checks": setup.checks(raw),
+            "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS),
             "hosts": setup.gh_hosts(), "repoDir": REPO_DIR, "configPath": prwatch.config_path(),
             "installed": os.path.exists(PLIST), "label": config["label"], "stateDir": config["state_dir"],
             "jira": {"site": (raw or {}).get("jira_site") or "", "email": email, "hasToken": bool(token),
@@ -1623,6 +1642,10 @@ class Handler(BaseHTTPRequestHandler):
         if action == "run":
             ok, message = run_check()
             self.send(200 if ok else 409, {"ok": ok, "message": message, "status": status(fresh=ok)})
+            return
+        if action == "hours":
+            ok, message = set_hours(request.get("from"), request.get("to"))
+            self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action == "interval":
             try:

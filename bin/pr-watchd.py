@@ -19,8 +19,9 @@ Each cycle, for every repo, for every open PR into the default branch that is no
    second reply from the same person is not. The first time a repo is watched, its PRs are logged one by
    one but notified once, as a count, all as "review: notify only (first look)": the first look reviews
    nothing by itself and uses up none of max_per_day. A coding-agent session starts a review pass only
-   for "review: auto" lines (config "auto_review": on/off, max_lines, max_per_day; per repo "auto_review":
-   false).
+   for "review: auto" lines (config "auto_review": on/off, working hours, max_lines, max_per_day; per repo
+   "auto_review": false). Outside the hours a line says "review: notify only (outside 08:00–19:00)"; step 2
+   does not look at the hours.
 2. Hold (the Stale-main guard: repo "blocker": true, and no global .pr-watchd.no-block flag; the decision is
    prwatch.guard_plan, the same one the dashboard's "Will block now" preview lists). It holds a
    PR until its checks have run on the latest default branch. If the PR conflicts with it, or its latest

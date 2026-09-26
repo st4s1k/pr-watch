@@ -182,6 +182,8 @@ function initialAnswers() {
     guardSaved: Object.fromEntries((c.repos || []).map(r => [r.repo, guardOf(r)])),
     notifications: c.notifications !== false, autoReview: (c.auto_review || {}).enabled !== false,
     maxLines: (c.auto_review || {}).max_lines || "", maxPerDay: (c.auto_review || {}).max_per_day || "",
+    hoursFrom: ((c.auto_review || {}).hours || {}).from || d.auto_review.hours.from,
+    hoursTo: ((c.auto_review || {}).hours || {}).to || d.auto_review.hours.to,
     interval: c.check_interval ?? d.check_interval, autoUpdate: c.auto_update === true,   // 0: manual
     jira: {site: c.jira_site || "", email: (S.jira || {}).email || "", token: ""},
     skills: Object.values(S.skills || {}).some(Boolean), hooks: {},
@@ -200,7 +202,8 @@ function buildConfig() {
   Object.assign(c, {
     title: a.title || d.title, github_host: a.host, me: a.me, check_interval: a.interval === "" ? d.check_interval : Number(a.interval),
     notifications: a.notifications, auto_update: a.autoUpdate, jira_site: (a.jira.site || "").replace(/\/$/, ""),
-    auto_review: {enabled: a.autoReview, max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null},
+    auto_review: {enabled: a.autoReview, max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null,
+                  hours: {from: a.hoursFrom.trim(), to: a.hoursTo.trim()}},
     repos: a.repos.map(r => { const e = Object.assign({}, r, {blocker: guardFor(r)}); delete e.stale_main_guard; return e; }),
   });
   for (const k of ["state_dir", "label", "tickets_dir", "update_check_interval", "update_branch"]) if (c[k] === undefined) c[k] = d[k];
@@ -375,8 +378,12 @@ function stepOptions() {
   const on = saved.filter(r => a.guardSaved[r.repo]).map(r => r.name), off = saved.filter(r => !a.guardSaved[r.repo]).map(r => r.name);
   if (!a.guardTouched && on.length && off.length)
     $("oGuardMore").innerHTML = `<span class="meta">Now on in ${esc(on.join(", "))}, off in ${esc(off.join(", "))}. Kept unless you switch it.</span>`;
+  const hours = S.defaults.auto_review.hours;
   $("oAutoMore").innerHTML = `<label>up to <input id="maxLines" type="number" min="1" placeholder="any" value="${esc(a.maxLines)}"> lines</label>
-    <label><input id="maxPerDay" type="number" min="1" placeholder="any" value="${esc(a.maxPerDay)}"> a day</label>`;
+    <label><input id="maxPerDay" type="number" min="1" placeholder="any" value="${esc(a.maxPerDay)}"> a day</label>
+    <label>from <input id="hoursFrom" type="text" inputmode="numeric" maxlength="5" placeholder="${esc(hours.from)}" value="${esc(a.hoursFrom)}"></label>
+    <label>to <input id="hoursTo" type="text" inputmode="numeric" maxlength="5" placeholder="${esc(hours.to)}" value="${esc(a.hoursTo)}"></label>
+    <span class="hint">Local time, 24 h. Outside, events only notify you; the ${esc(S.guardName || "Stale-main guard")} runs around the clock.</span>`;
   $("title").oninput = e => a.title = e.target.value;
   $("oGuard").onchange = e => { a.guard = e.target.checked; a.guardTouched = true; a.guardOff = []; $("oGuardMore").innerHTML = ""; };
   $("oNotify").onchange = e => a.notifications = e.target.checked;
@@ -385,6 +392,8 @@ function stepOptions() {
   $("interval").oninput = e => a.interval = e.target.value;
   $("maxLines").oninput = e => a.maxLines = e.target.value;
   $("maxPerDay").oninput = e => a.maxPerDay = e.target.value;
+  $("hoursFrom").oninput = e => a.hoursFrom = e.target.value;
+  $("hoursTo").oninput = e => a.hoursTo = e.target.value;
 }
 
 function stepExtras() {
@@ -458,6 +467,10 @@ async function checkHooks() {                           // each folder is checke
 }
 
 function manualChecks() { return answers.interval !== "" && Number(answers.interval) === 0; }   // check_interval 0
+function hoursText() {                                 // as the dashboard says it: "08:00–19:00", or "all day"
+  const hours = S.defaults.auto_review.hours, from = answers.hoursFrom.trim() || hours.from, to = answers.hoursTo.trim() || hours.to;
+  return from === to ? "all day" : `${from}–${to}`;
+}
 function guardSummary() {
   const on = answers.repos.filter(guardFor).map(r => r.name);
   return !on.length ? "guard off" : on.length === answers.repos.length ? "Stale-main guard on" : "Stale-main guard on in " + on.join(", ");
@@ -468,7 +481,7 @@ function stepInstall(job) {
   const summary = `<ul class="summary">
     <li><b>GitHub</b><span>${esc(a.me || "?")} on ${esc(a.host)}</span></li>
     <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : '<span class="err">none chosen (step 2)</span>'}</span></li>
-    <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? "automatic review" : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : `every ${Number(a.interval) || S.defaults.check_interval} s`].filter(Boolean).join(" · "))}</span></li>
+    <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? `automatic review ${hoursText()}` : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : `every ${Number(a.interval) || S.defaults.check_interval} s`].filter(Boolean).join(" · "))}</span></li>
     <li><b>Extras</b><span>${esc([a.jira.site ? "Jira" : "", a.skills ? "skills" : "", hookDirs.length ? `hook in ${hookDirs.length} repo${hookDirs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
   const held = manualChecks() && (S.config || {}).check_interval !== 0 ? S.held || 0 : 0;   // only Check now releases them
   $("step").innerHTML = `<h2>5 · Install</h2><p class="lead">Writes config.json, starts the background watcher, builds the Desktop app${manualChecks() ? " (manual: no first check)" : ", runs a first check"}.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>

@@ -1,8 +1,8 @@
 """The pages themselves. Every theme's colours are checked from common.css (no browser). The rest runs the dashboard
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
-fake launchctl), the header's chip and watch owner, Buy me a coffee, Recent's pages, Settings with an older config,
-the themes, the update dialog and What's new, and the page with browser storage off. Without Google Chrome those are
-skipped."""
+fake launchctl), the header's chip and watch owner, the automatic-review hours, Buy me a coffee, Recent's pages,
+Settings with an older config, the themes, the update dialog and What's new, and the page with browser storage off.
+Without Google Chrome those are skipped."""
 import base64
 import json
 import os
@@ -412,6 +412,88 @@ class Pages(unittest.TestCase):
         page.js("load()")
         self.assertEqual(page.js(line), ["Nobody is watching", "No coding-agent session follows the events"])
         self.assertEqual(page.errors(), [])
+
+    def test_the_hours_next_to_automatic_review_say_when_it_runs_and_save(self):
+        box = Sandbox()                                   # its own server, on a clock the test sets, in one time zone
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "19:00"}))
+        clock = os.path.join(box.tmp, "now")
+        with open(clock, "w") as out:
+            out.write("2026-09-25T12:30:00Z")             # 21:30 in Tokyo
+        proc, base, token = box.start_server(env={"PR_WATCH_NOW": clock, "TZ": "Asia/Tokyo"})
+        page = self.page(f"{base}/?t={token}", box=box)
+        shown = "['hoursFrom', 'hoursTo', 'hoursState'].map(id => { const e = document.getElementById(id); return e.value ?? e.textContent; })"
+
+        def saved():
+            with open(box.config) as source:
+                return json.load(source)["auto_review"]["hours"]
+
+        def toast():
+            text = page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent")
+            bad = page.js("document.getElementById('toast').classList.contains('bad')")
+            page.js("document.getElementById('toast').className = 'toast'")
+            return text, bad
+
+        def type_in(field, text, commit):                  # what a person does: select, type, then Enter or Tab away
+            page.js(f"document.getElementById('{field}').focus(); document.getElementById('{field}').select()")
+            page.call("Input.insertText", {"text": text})
+            if commit == "Enter":
+                page.key("Enter", 13)
+            else:
+                page.js(f"document.getElementById('{field}').blur()")
+        self.assertEqual(page.js(shown), ["08:00", "19:00", "paused until 08:00 tomorrow"])
+        card = page.js("[...document.querySelectorAll('.card')].find(c => c.textContent.includes('#215')).textContent")
+        self.assertIn("notify only (outside 08:00–19:00)", card)
+        type_in("hoursTo", "22:00", "Enter")
+        self.assertEqual(toast(), ("Automatic review hours: 08:00–22:00 (active now)", False))
+        self.assertEqual(saved(), {"from": "08:00", "to": "22:00"})
+        self.assertEqual(page.js(shown), ["08:00", "22:00", "active now"])
+        self.assertTrue(page.js("document.getElementById('hoursState').classList.contains('on')"))
+        type_in("hoursFrom", "25:00", "Tab")
+        self.assertEqual(toast(), ("Not saved: 25:00 is not a time of day, 24 h (HH:MM, e.g. 08:00)", True))
+        self.assertEqual(saved(), {"from": "08:00", "to": "22:00"}, "a wrong time writes nothing")
+        self.assertEqual(page.js(shown), ["08:00", "22:00", "active now"], "the field shows the hours in force again")
+        type_in("hoursTo", "24:00", "Enter")                # Enter: the field keeps the focus
+        self.assertEqual(toast(), ("Not saved: 24:00 is not a time of day, 24 h (HH:MM, e.g. 08:00)", True))
+        self.assertEqual(page.js("[document.activeElement.id, document.activeElement.value]"), ["hoursTo", "22:00"],
+                         "back to the hours in force while it still has the focus")
+        page.js("document.activeElement.blur()")
+        page.js("load()")                                 # the 10 s refresh leaves a field being typed in alone
+        page.js("document.getElementById('hoursFrom').focus(); document.getElementById('hoursFrom').value = '09:'")
+        page.js("load()")
+        self.assertEqual(page.js("document.getElementById('hoursFrom').value"), "09:")
+        page.js("document.getElementById('hoursFrom').value = '08:00'; document.activeElement.blur()")
+        page.click("#gearBtn")                            # Settings shows the same hours and saves them the same way
+        page.wait("cfgLoaded && !!document.getElementById('f_auto_review_hours_from')")
+        self.assertEqual(page.js("['f_auto_review_hours_from', 'f_auto_review_hours_to'].map(id => document.getElementById(id).value)"),
+                         ["08:00", "22:00"])
+        page.js("document.getElementById('f_auto_review_hours_to').value = '7pm'")
+        page.click("#cfgSave")
+        self.assertEqual(page.wait("document.querySelector('#cfgForm .bad .err') && document.querySelector('#cfgForm .bad .err').textContent"),
+                         "a time of day, 24 h (HH:MM, e.g. 08:00)")
+        page.js("document.getElementById('f_auto_review_hours_to').value = ''")   # empty: the default
+        page.click("#cfgSave")
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.assertEqual(saved(), {"from": "08:00", "to": "19:00"})
+        page.wait("document.getElementById('hoursTo').value === '19:00'")
+        self.assertEqual(page.js(shown), ["08:00", "19:00", "paused until 08:00 tomorrow"])
+        setup = self.page(f"{base}/setup?t={token}", box=box,     # the setup page's Options step shows them too
+                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        setup.js("step = 2; render()")
+        self.assertEqual(setup.js("['hoursFrom', 'hoursTo'].map(id => [document.getElementById(id).value, document.getElementById(id).placeholder])"),
+                         [["08:00", "08:00"], ["19:00", "19:00"]])
+        setup.js("(f => { f.value = '06:00'; f.dispatchEvent(new Event('input')); })(document.getElementById('hoursTo'))")
+        setup.js("(f => { f.value = '22:00'; f.dispatchEvent(new Event('input')); step = 4; render(); })(document.getElementById('hoursFrom'))")
+        self.assertIn("automatic review 22:00–06:00", setup.js("document.querySelector('.summary').textContent"))
+        self.assertEqual(setup.js("buildConfig().auto_review.hours"), {"from": "22:00", "to": "06:00"})
+        setup.js("step = 2; render()")
+        setup.js("(f => { f.value = '22:00'; f.dispatchEvent(new Event('input')); step = 4; render(); })(document.getElementById('hoursTo'))")
+        self.assertIn("automatic review all day", setup.js("document.querySelector('.summary').textContent"),
+                      "the same time twice")
+        page.click("#autoReview")                         # off: the hours stay, the state text goes
+        page.wait("state.autoReview.enabled === false")
+        self.assertEqual(page.js(shown), ["08:00", "19:00", ""])
+        self.assertEqual(page.errors() + setup.errors(), [])
 
     def test_recent_shows_five_a_page_newest_first_and_keeps_the_page(self):
         page = self.page()

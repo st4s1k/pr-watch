@@ -35,6 +35,9 @@ shipped is in `CHANGELOG.md`.
   login, at install or on Resume. Pause turns Check now off too.
   Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Resume would post
   holds and send notifications nobody asked for.
+- **Automatic review keeps working hours; the Stale-main guard does not.** Default 08:00–19:00 local time; outside,
+  events only notify. The same time twice means all day.
+  Why: a pass nobody reads until morning only uses usage; the stale-main check is cheap and must hold a PR at any hour.
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
   The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
   says so, and findings that rest on that repo say "as of" the last good fetch.

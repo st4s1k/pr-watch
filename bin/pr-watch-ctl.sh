@@ -22,6 +22,7 @@ PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 loaded() { "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; }
 on_off() { [ -e "$STATE/$1" ] && echo off || echo on; }
 paused() { "$PY" "$HERE/prwatch.py" pause-state; }
+manual() { [ "$(cfg check_interval)" = 0 ]; }                   # check_interval 0: only Check now checks
 hhmm() { date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$1" +%s 2>/dev/null | xargs -I{} date -r {} "+%H:%M"; }
 
 status() {
@@ -30,6 +31,7 @@ status() {
     set -- $held
     if [ "$4" = resume ]; then echo "Watcher: paused since $(hhmm "$2"), until you resume"
     else echo "Watcher: paused since $(hhmm "$2"), until $(hhmm "$4")"; fi
+  elif loaded && manual; then echo "Watcher: on, manual (checks only when you press Check now, or: $0 run)"
   elif loaded; then echo "Watcher: running (checks every $(cfg check_interval) s)"
   else echo "Watcher: stopped (./install.sh or: $0 resume)"; fi
   if [ -s "$STATE/.pr-watchd.last" ]; then
@@ -80,9 +82,13 @@ pause() {
 resume() {
   "$PY" "$HERE/prwatch.py" pause-clear
   "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
-  if loaded; then "$LAUNCHCTL" kickstart "$DOMAIN/$LABEL" > /dev/null 2>&1; echo "Watcher running"; return; fi
+  if manual; then running="Watcher on, manual: checks only when you press Check now"; else running="Watcher running"; fi
+  if loaded; then
+    manual || "$LAUNCHCTL" kickstart "$DOMAIN/$LABEL" > /dev/null 2>&1      # manual: no check by itself
+    echo "$running"; return
+  fi
   [ -f "$PLIST" ] || { echo "Watcher not installed: run ./install.sh"; exit 1; }
-  out=$("$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST" 2>&1) && echo "Watcher running" || { echo "Could not start the watcher: $out"; exit 1; }
+  out=$("$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST" 2>&1) && echo "$running" || { echo "Could not start the watcher: $out"; exit 1; }
 }
 
 run_now() {

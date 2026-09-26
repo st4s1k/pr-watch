@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The watcher: one cycle per call, started every check_interval seconds by a LaunchAgent.
+"""The watcher: one cycle per call, started every check_interval seconds by a LaunchAgent (0 = manual: only
+Check now starts one, `pr-watch-ctl.sh run`).
 
 Usage:
     pr-watchd.py                              one cycle over every repo in config.json

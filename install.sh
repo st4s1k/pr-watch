@@ -79,7 +79,8 @@ cfg() { "$PY" "$REPO_DIR/bin/prwatch.py" get "$1"; }
 TITLE=$(cfg title); LABEL=$(cfg label); STATE=$(cfg state_dir); INTERVAL=$(cfg check_interval); ME=$(cfg me)
 [ -n "$ME" ] || fail "set \"me\" in $PR_WATCH_CONFIG to your GitHub login"
 setup_py examples || fail "fix the example values first"
-say "config: $PR_WATCH_CONFIG ($TITLE, label $LABEL, every ${INTERVAL}s)"
+if [ "$INTERVAL" = 0 ]; then EVERY="manual: checks only when you press Check now"; else EVERY="every ${INTERVAL}s"; fi
+say "config: $PR_WATCH_CONFIG ($TITLE, label $LABEL, $EVERY)"
 
 # --jira and --rules work on their own: they do not install anything
 if [ $JIRA = 1 ]; then setup_py jira; exit $?; fi
@@ -116,11 +117,14 @@ done
 say "state folder: $STATE"
 run mkdir -p "$STATE"
 
-# 5. LaunchAgent: runs bin/pr-watchd.py every check_interval seconds, also after a restart or reboot
+# 5. LaunchAgent: runs bin/pr-watchd.py every check_interval seconds, also after a restart or reboot. Manual
+#    (check_interval 0): no StartInterval line and no check at load, so only Check now starts one.
 PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 PATH_FOR_AGENT="$(dirname "$GH"):/usr/bin:/bin:/usr/sbin:/sbin"
+if [ "$INTERVAL" = 0 ]; then SCHEDULE='/__INTERVAL__/d'; RUN_AT_LOAD=false
+else SCHEDULE="s|__INTERVAL__|$INTERVAL|g"; RUN_AT_LOAD=true; fi
 render_plist() {
-  sed -e "s|__LABEL__|$LABEL|g" -e "s|__REPO_DIR__|$REPO_DIR|g" -e "s|__INTERVAL__|$INTERVAL|g" \
+  sed -e "s|__LABEL__|$LABEL|g" -e "s|__REPO_DIR__|$REPO_DIR|g" -e "$SCHEDULE" -e "s|__RUN_AT_LOAD__|$RUN_AT_LOAD|g" \
       -e "s|__PATH__|$PATH_FOR_AGENT|g" -e "s|__HOME__|$HOME|g" -e "s|__USER__|$USER|g" \
       -e "s|__CONFIG__|$PR_WATCH_CONFIG|g" -e "s|__STATE_DIR__|$STATE|g" \
       "$REPO_DIR/launchd/pr-watch.plist.template"
@@ -143,6 +147,7 @@ else
   if "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; then run "$LAUNCHCTL" bootout "$DOMAIN/$LABEL"; fi
   run "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
   run "$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST"
+  if [ "$INTERVAL" = 0 ]; then say "manual checking: no check until you press Check now on the dashboard"; fi
 fi
 
 # 6. Desktop app that opens the dashboard
@@ -190,15 +195,17 @@ if [ $SKILLS = 1 ] || [ ${#HOOK_DIRS[@]} -gt 0 ] || [ $RULES = 1 ]; then
   setup_py rules ${HOOK_DIRS[@]+"${HOOK_DIRS[@]}"}
 fi
 
-# 9. Show it working: wait for the first check, then one test notification
+# 9. Show it working: wait for the first check (Manual: none to wait for), then one test notification
 echo
 if [ $DRY = 1 ]; then
   echo "Dry run: nothing was changed."
   exit 0
 fi
 if [ $WAIT = 1 ]; then
-  say "waiting for the first check…"
-  say "$(setup_py first-check "$START" "${PR_WATCH_FIRST_CHECK_TIMEOUT:-90}" || true)"
+  if [ "$INTERVAL" != 0 ]; then
+    say "waiting for the first check…"
+    say "$(setup_py first-check "$START" "${PR_WATCH_FIRST_CHECK_TIMEOUT:-90}" || true)"
+  fi
   say "$("$PY" "$REPO_DIR/bin/prwatch.py" notify-test)"
 fi
 [ $HOOK_FAILED = 0 ] || fail "installed and running, but the session hook was not added (the hook line above)"

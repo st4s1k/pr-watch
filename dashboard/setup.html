@@ -182,7 +182,7 @@ function initialAnswers() {
     guardSaved: Object.fromEntries((c.repos || []).map(r => [r.repo, guardOf(r)])),
     notifications: c.notifications !== false, autoReview: (c.auto_review || {}).enabled !== false,
     maxLines: (c.auto_review || {}).max_lines || "", maxPerDay: (c.auto_review || {}).max_per_day || "",
-    interval: c.check_interval || d.check_interval, autoUpdate: c.auto_update === true,
+    interval: c.check_interval ?? d.check_interval, autoUpdate: c.auto_update === true,   // 0: manual
     jira: {site: c.jira_site || "", email: (S.jira || {}).email || "", token: ""},
     skills: Object.values(S.skills || {}).some(Boolean), hooks: {},
   };
@@ -198,7 +198,7 @@ function buildConfig() {
   const c = Object.assign({}, S.config || {}), a = answers, d = S.defaults || {};
   for (const k of Object.keys(c)) if (k.startsWith("_")) delete c[k];
   Object.assign(c, {
-    title: a.title || d.title, github_host: a.host, me: a.me, check_interval: Number(a.interval) || d.check_interval,
+    title: a.title || d.title, github_host: a.host, me: a.me, check_interval: a.interval === "" ? d.check_interval : Number(a.interval),
     notifications: a.notifications, auto_update: a.autoUpdate, jira_site: (a.jira.site || "").replace(/\/$/, ""),
     auto_review: {enabled: a.autoReview, max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null},
     repos: a.repos.map(r => { const e = Object.assign({}, r, {blocker: guardFor(r)}); delete e.stale_main_guard; return e; }),
@@ -369,8 +369,8 @@ function stepOptions() {
     ${sw("oNotify", a.notifications, "Notifications", "A macOS notification for each new PR event.")}
     ${sw("oAuto", a.autoReview, "Automatic review", "A coding-agent session reviews new events by itself. Off: you only get notified.")}
     ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}
-    <div class="form"><label for="interval">Check every (s)</label><input id="interval" type="number" min="30" placeholder="${esc(S.defaults.check_interval)}" value="${esc(a.interval)}">
-      <div class="help">At least 30.</div></div>`;
+    <div class="form"><label for="interval">Check every (s)</label><input id="interval" type="number" min="0" placeholder="${esc(S.defaults.check_interval)}" value="${esc(a.interval)}">
+      <div class="help">At least 30. 0 is Manual: checks only when you press Check now on the dashboard.</div></div>`;
   const saved = a.repos.filter(r => r.repo in a.guardSaved);
   const on = saved.filter(r => a.guardSaved[r.repo]).map(r => r.name), off = saved.filter(r => !a.guardSaved[r.repo]).map(r => r.name);
   if (!a.guardTouched && on.length && off.length)
@@ -457,6 +457,7 @@ async function checkHooks() {                           // each folder is checke
   if (step === 3) render();
 }
 
+function manualChecks() { return answers.interval !== "" && Number(answers.interval) === 0; }   // check_interval 0
 function guardSummary() {
   const on = answers.repos.filter(guardFor).map(r => r.name);
   return !on.length ? "guard off" : on.length === answers.repos.length ? "Stale-main guard on" : "Stale-main guard on in " + on.join(", ");
@@ -467,10 +468,12 @@ function stepInstall(job) {
   const summary = `<ul class="summary">
     <li><b>GitHub</b><span>${esc(a.me || "?")} on ${esc(a.host)}</span></li>
     <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : '<span class="err">none chosen (step 2)</span>'}</span></li>
-    <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? "automatic review" : "no automatic review", a.autoUpdate ? "auto-update" : "", `every ${Number(a.interval) || S.defaults.check_interval} s`].filter(Boolean).join(" · "))}</span></li>
+    <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? "automatic review" : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : `every ${Number(a.interval) || S.defaults.check_interval} s`].filter(Boolean).join(" · "))}</span></li>
     <li><b>Extras</b><span>${esc([a.jira.site ? "Jira" : "", a.skills ? "skills" : "", hookDirs.length ? `hook in ${hookDirs.length} repo${hookDirs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
-  $("step").innerHTML = `<h2>5 · Install</h2><p class="lead">Writes config.json, starts the background watcher, builds the Desktop app, runs a first check.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
-    ${summary}<div id="errors"></div><div id="progress"></div>
+  const held = manualChecks() && (S.config || {}).check_interval !== 0 ? S.held || 0 : 0;   // only Check now releases them
+  $("step").innerHTML = `<h2>5 · Install</h2><p class="lead">Writes config.json, starts the background watcher, builds the Desktop app${manualChecks() ? " (manual: no first check)" : ", runs a first check"}.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
+    ${summary}${held ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you press Check now.</div>` : ""}
+    <div id="errors"></div><div id="progress"></div>
     <div class="nav"><button class="primary" id="installBtn">${S.installed ? "Save and reinstall" : "Install"}</button></div>
     ${S.support ? `<p class="hint coffee-line">${COFFEE_ICON}<span>Like it?</span><button class="linkbtn" id="coffeeLink">${esc(S.support.label)}</button></p>` : ""}`;
   $("installBtn").onclick = install;
@@ -526,19 +529,20 @@ async function install() {
       installing = false;
       S = await get("/api/setup/state");
       const firstOk = job.lines.some(l => bare(l).startsWith("first check OK"));
+      const manual = job.lines.some(l => bare(l).startsWith("manual checking"));   // no first check to wait for
       const started = job.lines.some(l => /^LaunchAgent: /.test(bare(l)));   // the watcher was (re)loaded
       const runs = job.ok || (started && S.installed);
       const title = job.ok ? (firstOk ? "Installed and working" : "Installed")
         : started && S.installed ? "Installed, one step failed" : S.installed ? "Not reinstalled" : "Not installed";
       const again = S.installed ? "Save and reinstall" : "Install";
       const note = !job.ok ? `Fix the red line above, then press ${again}.`
-        : firstOk ? "Opening the dashboard…" : rows.some(x => x[0] === "red") ? "The first check found a problem (red line above)."
+        : firstOk || manual ? "Opening the dashboard…" : rows.some(x => x[0] === "red") ? "The first check found a problem (red line above)."
         : "The first check did not finish yet. The dashboard shows it.";
-      $("progress").insertAdjacentHTML("beforeend", `<div class="bigdone"><div class="icon ${job.ok && firstOk ? "green" : runs ? "amber" : "red"}">${runs ? ICON.check : ICON.cross}</div>
+      $("progress").insertAdjacentHTML("beforeend", `<div class="bigdone"><div class="icon ${job.ok && (firstOk || manual) ? "green" : runs ? "amber" : "red"}">${runs ? ICON.check : ICON.cross}</div>
         <div class="what">${title}</div><p class="meta">${note}</p>
         ${runs ? '<button class="primary" id="openDash">Open the dashboard</button>' : ""}</div>`);
       $("installBtn").disabled = false; $("installBtn").textContent = again; $("back").style.visibility = "visible";
-      if (runs) { $("openDash").onclick = () => location.href = "/" + Q; if (job.ok && !S.dryRun && firstOk) setTimeout(() => location.href = "/" + Q, 4000); }
+      if (runs) { $("openDash").onclick = () => location.href = "/" + Q; if (job.ok && !S.dryRun && (firstOk || manual)) setTimeout(() => location.href = "/" + Q, 4000); }
       break;
     }
   }
@@ -552,7 +556,7 @@ function showCoffee() {                                // the maintainer's detai
 function guardDialog(guard) {                           // "Will block now": what the first check would hold, before it runs
   const list = guard.holds || [];
   const body = (list.length
-    ? `<p>Will block now, under your name:</p><ul class="plain">${list.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.why)}</span></li>`).join("")}</ul>`
+    ? `<p>Will block ${manualChecks() ? "at your first Check now" : "now"}, under your name:</p><ul class="plain">${list.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.why)}</span></li>`).join("")}</ul>`
     : "<p>No PR needs a hold right now.</p>")
     + ((guard.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(guard.errors.join("; "))}</div>` : "");
   return ask({title: `Turn on the Stale-main guard for ${guard.repos.join(", ")}?`, sub: esc(S.guardHint || ""), body,
@@ -577,6 +581,7 @@ const STEP_WORDS = [
   [/^every repo is readable/, () => "Repos readable"],
   [/^LaunchAgent: /, () => "Background watcher started"],
   [/^watcher paused: not started/, () => "Watcher paused: press Resume on the dashboard", "amber"],
+  [/^manual checking/, () => "Manual checking: press Check now on the dashboard"],
   [/^Desktop app: /, () => "Desktop app ready"],
   [/^skill \S+: /, () => "Review skills linked"],
   [/^hook: (added|already)/, () => "Session hook added"],

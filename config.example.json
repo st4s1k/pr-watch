@@ -4,7 +4,7 @@
     "github_host": "Default GitHub host: github.com or your Enterprise host.",
     "me": "The GitHub login gh is logged in as: your own PRs are skipped, your reviews recognised. Checked on save.",
     "state_dir": "Logs, review state and switches.",
-    "check_interval": "Seconds between PR checks (30 or more).",
+    "check_interval": "Seconds between PR checks (30 or more; 0 = manual: only Check now checks).",
     "notifications": "macOS notifications on each change (install terminal-notifier and a click opens the PR).",
     "label": "Name of the background job (LaunchAgent).",
     "auto_review": "Whether a coding-agent session reviews new events by itself. enabled: on/off; max_lines: bigger PRs only notify; max_per_day: after that many, only notify until tomorrow. null = no limit.",

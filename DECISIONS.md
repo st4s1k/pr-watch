@@ -31,6 +31,10 @@ shipped is in `CHANGELOG.md`.
   Never approve over a standing stale-main hold.
   Why: a red required job blocks the merge anyway; waiting for it only delays the approval. Job names differ per
   team, so they live in the config, not in the skill.
+- **Manual means no check by itself.** With Manual (`check_interval: 0`) only Check now starts a check: none at
+  login, at install or on Resume. Pause turns Check now off too.
+  Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Resume would post
+  holds and send notifications nobody asked for.
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
   The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
   says so, and findings that rest on that repo say "as of" the last good fetch.

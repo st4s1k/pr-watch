@@ -9,7 +9,7 @@
     <string>__REPO_DIR__/bin/pr-watchd.py</string>
   </array>
   <key>StartInterval</key><integer>__INTERVAL__</integer>
-  <key>RunAtLoad</key><true/>
+  <key>RunAtLoad</key><__RUN_AT_LOAD__/>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>__PATH__</string>

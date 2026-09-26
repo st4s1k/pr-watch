@@ -22,9 +22,10 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
                                       auto-review-off|open-events|open-log}, or
                            {"action": "repo-blocker-on|repo-blocker-off|repo-auto-review-on|repo-auto-review-off",
                             "repo": "<short name>" [, "release": ["web#80", ...]]}  -> pr-watch-ctl.sh, or
-                           {"action": "interval", "seconds": 60|300|900|1800|3600}: a header preset; sets
+                           {"action": "interval", "seconds": 0|60|300|900|1800|3600}: a header preset; sets
                            check_interval in config.json, then rewrites and reloads the LaunchAgent like a
-                           Settings save ("checking every 5 min")
+                           Settings save ("checking every 5 min"). 0 is Manual: the LaunchAgent gets no
+                           StartInterval and no check at load, so only Check now starts a check
                            "run" waits for the check to finish and says what it did ("held web #77", "nothing
                            new"); it is refused while paused. "release" also dismisses the Stale-main guard's
                            holds on the PRs listed (the ones the dialog showed), in the repos switched off.
@@ -56,7 +57,7 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
     POST /api/update/check fetches the upstream branch now (bin/update.py check) and returns the update info
     POST /api/update       fast-forwards this repo to its upstream branch (bin/update.py apply), then restarts
                            on the same port and token
-    GET  /api/setup/state  what the wizard needs: checks, gh hosts, current config, paths
+    GET  /api/setup/state  what the wizard needs: checks, gh hosts, current config, paths, the guard's holds
     POST /api/setup/...    fix, login, repos, readable, jira, hook-preview, install, uninstall (see setup.html).
                            install refuses a session-hook folder that cannot take the hook ("hooks.<i>" errors)
                            before it saves anything. uninstall {"preview": true} lists the guard's standing holds;
@@ -109,7 +110,7 @@ ACTIONS = {"pause": "pause", "resume": "resume", "run": "run", "blocker-on": "bl
            "open-events": "events", "open-log": "log"}
 REPO_ACTIONS = {"repo-blocker-on": "blocker-on", "repo-blocker-off": "blocker-off",
                 "repo-auto-review-on": "auto-review-on", "repo-auto-review-off": "auto-review-off"}
-INTERVAL_PRESETS = (60, 300, 900, 1800, 3600)       # the header's 1m 5m 15m 30m 1h
+INTERVAL_PRESETS = (0, 60, 300, 900, 1800, 3600)    # the header's Manual (0) 1m 5m 15m 30m 1h
 SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
 NOT_CI = ("slack",)                                  # notification workflows are not checks
 LOCK_STEP = re.compile(r"reviewing: step (\d+) of (\d+), (\w+)")
@@ -191,10 +192,11 @@ def repos_config():
 
 
 def interval():
-    """The watcher's StartInterval from its plist, so the page can count down to the next check."""
+    """The watcher's StartInterval from its plist, so the page can count down to the next check. 0: manual (a plist
+    without one: only Check now starts a check)."""
     try:  # the plist is what launchd really uses; config.json is the fallback
         with open(PLIST, "rb") as plist:
-            return int(plistlib.load(plist).get("StartInterval", 60))
+            return int(plistlib.load(plist).get("StartInterval", 0))
     except (OSError, ValueError, plistlib.InvalidFileException):
         return int(SETTINGS.get("check_interval", 60))
 
@@ -260,9 +262,9 @@ def health_of(w, health, now=None, fetch=None):
     if auth:
         return {"level": "red", "kind": "plain", "text": "gh not logged in",
                 "detail": f"{', '.join(auth)}: {failing[auth[0]].get('error')}"}
-    late = None
-    if w.get("secondsAgo") is not None:
-        late = w["secondsAgo"] - (w.get("interval") or 60)
+    late, every = None, w.get("interval", 60)
+    if w.get("secondsAgo") is not None and every:          # manual (0): no check is ever late
+        late = w["secondsAgo"] - every
     if late is not None and late > 300:
         return {"level": "red", "kind": "plain", "text": "Stopped",
                 "detail": f"No check for {w['secondsAgo'] // 60} min. See <state_dir>/pr-watchd.out."}
@@ -719,13 +721,18 @@ def status(fresh=False):
     data.update({"title": config["title"], "watcher": w, "health": health_of(w, prwatch.read_health(config), fetch=fetch),
                  "timeline": timeline[:80], "now": stamp(), "update": new_code_check(update_info()),
                  "configured": config_exists(),
-                 "held": sum(1 for repo in repos for pr in repo["prs"] if pr.get("rebaseBlock")),
+                 "held": held_in(repos),
                  "github": dict(fetch, asOf=min((repo.get("asOf") or "" for repo in broken), default=None) or None)
                  if broken else None,
                  "limits": {"stale": STALE_SECONDS, "lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
                  "guardName": prwatch.GUARD, "guardHint": prwatch.GUARD_HINT,
                  "watchOwner": prwatch.watch_owner(config), "support": support_info()})
     return data
+
+
+def held_in(repos):
+    """How many PRs the Stale-main guard holds in these cards."""
+    return sum(1 for repo in repos for pr in repo.get("prs", []) if pr.get("rebaseBlock"))
 
 
 def decision(config, entry, pr, done_today):
@@ -946,8 +953,10 @@ def support_info():
 # ---------- the check interval presets in the header ----------
 
 def every_text(seconds):
-    """60 -> "1 min", 3600 -> "1 h"."""
+    """60 -> "1 min", 3600 -> "1 h", 0 -> "manual"."""
     seconds = int(seconds)
+    if not seconds:
+        return "manual"
     if seconds % 3600 == 0:
         return f"{seconds // 3600} h"
     return f"{seconds // 60} min" if seconds % 60 == 0 else f"{seconds} s"
@@ -956,13 +965,13 @@ def every_text(seconds):
 def set_interval(seconds):
     """A header preset: check_interval in config.json, then the LaunchAgent rewritten and reloaded the way a
     Settings save does it (reload_agent; paused until you resume: it loads on Resume; not installed: only the
-    config). Returns (ok, message)."""
+    config). 0 is Manual. Returns (ok, message)."""
     if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in INTERVAL_PRESETS:
         return False, "not a preset: " + ", ".join(every_text(s) for s in INTERVAL_PRESETS)
     if not config_exists():
         return False, "no config.json yet: run the setup first"
     old = prwatch.load()
-    every = f"checking every {every_text(seconds)}"
+    every = f"checking every {every_text(seconds)}" if seconds else "manual checking"
     installed = os.path.exists(os.path.join(HOME, "Library", "LaunchAgents", old["label"] + ".plist"))
     if int(old["check_interval"]) == seconds and (not installed or interval() == seconds):
         return True, every
@@ -1031,7 +1040,7 @@ def validate(raw):
     text("me", required=True)
     if not LABEL_OK.match(text("label")):
         errors["label"] = "letters, digits, dots, dashes only"
-    seconds("check_interval", lambda every: every >= 30, "at least 30 seconds")
+    seconds("check_interval", lambda every: every == 0 or every >= 30, "0 (manual) or at least 30 seconds")
     clean["notifications"] = bool(given("notifications"))
     clean["auto_update"] = bool(given("auto_update"))
     for key in ("state_dir", "tickets_dir"):
@@ -1244,7 +1253,8 @@ def reload_agent(old_label, config):
     loaded = prwatch.launchctl("bootstrap", domain, plist)
     if loaded.returncode != 0:
         raise RuntimeError("launchctl bootstrap failed: " + loaded.stderr.strip()[:160])
-    return [f"watcher reloaded ({config['label']}, every {config['check_interval']} s)"]
+    every = int(config["check_interval"])
+    return [f"watcher reloaded ({config['label']}, {f'every {every} s' if every else 'manual'})"]
 
 
 def apply_config(raw, check_only, request=None):
@@ -1303,6 +1313,8 @@ def setup_state():
             raw = None
     config = prwatch.load(allow_missing=True)
     email, token, mode = setup.jira_saved()
+    with cache_lock:                                      # the cards the dashboard last had, no GitHub call
+        cards = (cache["data"] or {"repos": list(load_last_good().values())})["repos"]
     return {"configured": raw is not None, "config": raw, "defaults": prwatch.DEFAULTS, "checks": setup.checks(raw),
             "hosts": setup.gh_hosts(), "repoDir": REPO_DIR, "configPath": prwatch.config_path(),
             "installed": os.path.exists(PLIST), "label": config["label"], "stateDir": config["state_dir"],
@@ -1310,7 +1322,8 @@ def setup_state():
                      "mode": mode},
             "skills": setup.skills_state(), "hookCommand": setup.hook_command(),
             "rules": setup.rules(config), "guardName": prwatch.GUARD, "guardHint": prwatch.GUARD_HINT,
-            "brew": bool(setup.which("brew")), "dryRun": DRY_RUN, "support": support_info()}
+            "brew": bool(setup.which("brew")), "dryRun": DRY_RUN, "support": support_info(),
+            "held": held_in(cards)}                       # the guard's holds: Manual keeps them until Check now
 
 
 def setup_fix(action):

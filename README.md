@@ -4,7 +4,7 @@
 
 ![The dashboard in each theme: Light, Ocean Breeze, Steampunk, Dark and Cosmic Purple](docs/themes.png)
 
-- **Watches** every repo you list, every minute, even when no app is open.
+- **Watches** every repo you list, every minute (or only when you press **Check now**), even when no app is open.
 - **Tells you** with a macOS notification when a PR is opened, pushed, answered, or someone else resolves one of your comments on it. A click opens the PR.
 - **Puts your turn first**: one list, "Your turn" on top, one colour per card, the reason and how long it waited.
 - **Stale-main guard** (optional, per repo): holds a PR until its checks have run on the latest main, and lets it go once they have.
@@ -21,9 +21,9 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
 
 1. **Check** — what your Mac needs, each with a **Fix** button (e.g. `brew install gh`, or a GitHub login with a one-time code).
 2. **You & repos** — your GitHub host and login, and a list of your repos to tick.
-3. **Options** — Stale-main guard, notifications, automatic review, how often to check.
+3. **Options** — Stale-main guard, notifications, automatic review, how often to check (`0`: only when you press **Check now**).
 4. **Extras** — Jira token, the review skills and the session hook for a coding agent (optional).
-5. **Install** — one button. If the Stale-main guard would hold PRs at once, it lists them first: **Turn on**, or install with the guard off. It ends with **Installed and working** (the first check and a test notification), then the dashboard.
+5. **Install** — one button. If the Stale-main guard would hold PRs at once, it lists them first: **Turn on**, or install with the guard off. It ends with **Installed and working** (the first check and a test notification), then the dashboard. In Manual it ends with **Installed** and a test notification; the first check waits for **Check now**.
 
 In a terminal instead: `./install.sh` (the first run asks three questions: host, login, repos; a fourth, with the list, only when the guard would hold PRs at once). `./install.sh --check` lists what is missing and the command that fixes it.
 
@@ -40,7 +40,7 @@ You can change every setting later on the dashboard (⚙ Settings), or run the s
 
 ```
  GitHub (one or more hosts)
-        │  gh, every check_interval seconds — as you, nothing else is contacted
+        │  gh, every check_interval seconds (Manual: on Check now) — as you, nothing else is contacted
         ▼
  watcher  (LaunchAgent: runs without any app open, survives restarts)
    ├── notifications ─────────── macOS (a click opens the PR)
@@ -86,7 +86,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | `github_host` | Default GitHub host — `github.com` or your Enterprise host | `github.com` |
 | `me` | The login `gh` posts as: your own PRs are skipped, your reviews recognised. Checked on save | — |
 | `repos` | `[{repo, name, blocker}]`; `blocker` is the Stale-main guard for that repo (`stale_main_guard` works too); add `host` / `me` for a repo on another host | — |
-| `check_interval` | Seconds between checks (30 or more); the header's presets set 1 min to 1 h | `60` |
+| `check_interval` | Seconds between checks (30 or more). `0` is Manual: the watcher checks only when you press **Check now** (the Stale-main guard and the update check run in that check too). The header's presets set Manual or 1 min to 1 h | `60` |
 | `notifications` | macOS notifications | `true` |
 | `state_dir` | Logs, review state, switches | `~/.pr-watch` |
 | `label` | Name of the background job | `local.pr-watch` |
@@ -110,7 +110,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 |---|---|
 | See what needs you | Open the Desktop app. **Your turn** is on top, smallest first; each card says why, and how long ago that happened (amber after 3 h) |
 | Jump to a PR | Click the card title, a pill (CI red, the hold, a change request) or a row in **Recent** (5 a page, newest first; **Previous** / **Next**) |
-| Check more or less often | **1m 5m 15m 30m 1h** next to the countdown; the current one is lit. It saves `check_interval` and reloads the watcher, like ⚙ Settings |
+| Check more or less often | The hand (**Manual**) and **1m 5m 15m 30m 1h** next to the countdown; the current one is lit. It saves `check_interval` and reloads the watcher, like ⚙ Settings. Manual: no check by itself, not even at login; only **Check now** checks, and **Pause** turns that off too. Where the Stale-main guard holds PRs, Manual asks first: they stay blocked until you press **Check now** |
 | Change the look | The theme button next to ⚙ Settings, or ⚙ Settings → **Theme**, in two groups: **Default** (Auto, Light, Dark) and **Colour themes** (Ocean Breeze, Cosmic Purple, Steampunk). Auto follows macOS and is the default. This browser keeps it |
 | Check right now | **Check now** — it says what it found ("held web #77", "nothing new"). Or `bin/pr-watch-ctl.sh run` |
 | Stop everything for a while | **Pause** → *1 hour* or *until I resume*. It stays paused after a restart. `pr-watch-ctl.sh pause [seconds]` / `resume` |
@@ -122,7 +122,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | Status in a terminal | `bin/pr-watch-ctl.sh status` (also shows the version and any update) |
 | Get the newest version | **Update · N** in the top bar — see [Updating](#updating) |
 
-The chip next to the title is the watcher's health: green **OK · 30 s ago** (counted from the end of the last check; **checking now** alone while a check runs), amber **GitHub down since 14:02** (no network, or GitHub answers 502–504), **GitHub error in api, web**, **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since 14:02**. The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one "recovered" line when it works again. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip says **data from 12:04**. A notification link like `#api/209` opens that card on the dashboard.
+The chip next to the title is the watcher's health: green **OK · 30 s ago** (counted from the end of the last check; **checking now** alone while a check runs; in Manual **manual · last check 12 min ago**, with a still hand instead of the countdown), amber **GitHub down since 14:02** (no network, or GitHub answers 502–504), **GitHub error in api, web**, **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since 14:02**. The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one "recovered" line when it works again. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip says **data from 12:04**. A notification link like `#api/209` opens that card on the dashboard.
 
 ![One repo's tab](docs/dashboard-tab.png)
 
@@ -130,7 +130,7 @@ The chip next to the title is the watcher's health: green **OK · 30 s ago** (co
 
 ## Updating
 
-The watcher looks for a new version of this repo every 30 minutes (`update_check_interval`; `0` turns it off). When there is one:
+The watcher looks for a new version of this repo every 30 minutes (`update_check_interval`; `0` turns it off; in Manual only in a check you start with **Check now**). When there is one:
 
 1. You get **one** notification, and a green **Update · N** button appears in the dashboard.
 2. Click it to read what changed — the entries from [CHANGELOG.md](CHANGELOG.md) — then **Update now** (or **Cancel**).

@@ -1,6 +1,7 @@
 """install.sh and uninstall.sh in a sandbox HOME, with the fake gh and the fake launchctl."""
 import json
 import os
+import plistlib
 import pty
 import shutil
 import subprocess
@@ -160,6 +161,46 @@ class Installer(unittest.TestCase):
             result = box.run(["./install.sh", "--no-app"])
             self.assertIn("watcher paused: not started", result.stdout)
             self.assertNotIn("bootstrap", [args[0] for args in box.launchctl()])
+
+    def test_manual_install_loads_the_watcher_with_no_schedule_and_no_first_check(self):
+        """check_interval 0: the LaunchAgent has no StartInterval and no RunAtLoad, so nothing checks until Check
+        now (pr-watch-ctl.sh run), which still starts one; Resume starts none either. The test notification still
+        comes: it reads nothing from GitHub."""
+        with Sandbox() as box:
+            box.edit_config(lambda c: c.update(check_interval=0))
+            result = box.run(["./install.sh", "--no-app"])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("manual checking: no check until you press Check now", result.stdout)
+            self.assertNotIn("waiting for the first check", result.stdout)
+            self.assertIn("test notification sent (terminal-notifier)", result.stdout)
+            self.assertEqual(len(box.notifications()), 1)
+            with open(plist(box), "rb") as source:
+                job = plistlib.load(source)
+            self.assertNotIn("StartInterval", job)
+            self.assertFalse(job["RunAtLoad"])
+            self.assertIn(["bootstrap", f"gui/{os.getuid()}", plist(box)], box.launchctl())
+            self.assertEqual(box.jobs(), [], "loaded, and no check started")
+            status = box.run(["bin/pr-watch-ctl.sh", "status"]).stdout
+            self.assertIn("Watcher: on, manual (checks only when you press Check now", status)
+            box.run(["bin/pr-watch-ctl.sh", "pause", "3600"])   # a timed pause keeps it loaded
+            self.assertEqual(box.run(["bin/pr-watch-ctl.sh", "run"]).stdout.strip(), "Resume first")
+            before = len(box.launchctl())
+            resumed = box.run(["bin/pr-watch-ctl.sh", "resume"]).stdout.strip()
+            self.assertEqual(resumed, "Watcher on, manual: checks only when you press Check now")
+            self.assertNotIn("kickstart", [call[0] for call in box.launchctl()[before:]])
+            self.assertEqual(box.run(["bin/pr-watch-ctl.sh", "run"]).stdout.strip(), "Check started")
+            self.assertEqual(len(box.jobs()), 1, "Check now runs one check")
+
+    def test_install_and_the_dashboard_write_the_same_plist(self):
+        """install.sh and prwatch.render_plist (Settings, the presets, an update) give the same file, with a schedule
+        and without one: an update does not reload the watcher for nothing."""
+        render = "import sys; sys.path.insert(0, 'bin'); import prwatch; print(prwatch.render_plist(prwatch.load()), end='')"
+        for every in (60, 0):
+            with self.subTest(check_interval=every), Sandbox() as box:
+                box.edit_config(lambda c: c.update(check_interval=every))
+                box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+                with open(plist(box)) as source:
+                    self.assertEqual(source.read(), box.run(["/usr/bin/python3", "-c", render]).stdout)
 
     def test_uninstall(self):
         with Sandbox() as box:

@@ -17,6 +17,8 @@
 .ring .bg { stroke: var(--grey-bg); }
 .ring .fg { stroke: currentColor; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
 .ring.checking .fg { animation: spin 1s linear infinite; transform-origin: 50% 50%; stroke: var(--blue); }
+.chip .hand { display: none; } .chip.manual .ring { display: none; }   /* Manual: a still hand, nothing counts down */
+.chip.manual .hand { display: flex; } .chip .hand svg { width: 18px; height: 18px; }
 .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 14px;
   padding: 10px 12px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); }
 .sep { width: 1px; height: 24px; background: var(--line); }
@@ -175,6 +177,7 @@ a.item:hover { background: var(--grey-bg); }
   color: var(--muted); font-variant-numeric: tabular-nums; }
 .presets button:hover { background: var(--grey-bg); color: var(--text); }
 .presets button.on, .presets button.on:hover { background: var(--hl-bg); color: var(--hl); }
+.presets svg { width: 13px; height: 13px; vertical-align: -2px; }   /* Manual's hand, as tall as the text next to it */
 .presets.busy { opacity: .5; pointer-events: none; }
 .coffee { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--amber-bg); color: var(--amber);
   box-shadow: var(--shadow); border-radius: 999px; padding: 7px 13px; font-weight: 600; }
@@ -185,6 +188,8 @@ a.item:hover { background: var(--grey-bg); }
    Update button shows: the page is 1100 px wide at most, so a wider window gives the header no more room */
 .updbtn.show ~ .coffee { padding: 9px; } .updbtn.show ~ .coffee span { display: none; }
 @media (max-width: 1239px) { .coffee { padding: 9px; } .coffee span { display: none; } }
+/* Settings: its gear alone, round (the name is in its tooltip), so the header keeps to one line with Manual's hand */
+#gearBtn { width: 34px; height: 34px; padding: 0; justify-content: center; font-size: 16px; }
 .themepick { position: relative; }
 .themebtn { padding: 9px; }                             /* 34 px round: as tall as its neighbours */
 .themebtn svg { width: 16px; height: 16px; }
@@ -235,10 +240,10 @@ a.item:hover { background: var(--grey-bg); }
     <div class="chip grey" id="chip" title="">
       <svg class="ring" id="ring" viewBox="0 0 22 22" aria-hidden="true"><circle class="bg" cx="11" cy="11" r="8"/>
         <circle class="fg" id="ringFg" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"/></svg>
-      <span class="text" id="chipText">…</span><span class="next" id="chipNext"></span>
+      <span class="hand" aria-hidden="true"></span><span class="text" id="chipText">…</span><span class="next" id="chipNext"></span>
     </div>
     <div class="presets" id="presets" role="group" aria-label="Check every">
-      <button data-interval="60" title="Check every minute">1m</button><button data-interval="300" title="Check every 5 minutes">5m</button><button data-interval="900" title="Check every 15 minutes">15m</button><button data-interval="1800" title="Check every 30 minutes">30m</button><button data-interval="3600" title="Check every hour">1h</button>
+      <button data-interval="0" title="Manual: checks only when you press Check now" aria-label="Manual"></button><button data-interval="60" title="Check every minute">1m</button><button data-interval="300" title="Check every 5 minutes">5m</button><button data-interval="900" title="Check every 15 minutes">15m</button><button data-interval="1800" title="Check every 30 minutes">30m</button><button data-interval="3600" title="Check every hour">1h</button>
     </div>
     <div class="hright">
     <button class="updbtn" id="updBtn"></button>
@@ -248,7 +253,7 @@ a.item:hover { background: var(--grey-bg); }
       <button class="gear themebtn" id="themeBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu"></button>
       <div class="menu" id="themeMenu" role="menu" aria-label="Theme" hidden></div>
     </div>
-    <button class="gear" id="gearBtn" title="Settings: everything in config.json">⚙&nbsp;Settings</button>
+    <button class="gear" id="gearBtn" title="Settings: everything in config.json" aria-label="Settings">⚙</button>
     </div>
   </header>
 
@@ -331,6 +336,9 @@ const ICON = {
   dot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor"/></svg>',
   update: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 12.5v1h11v-1"/></svg>',
   ext: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h4v4M13 3L7 9M11 10v3H3V5h3"/></svg>',
+  hand: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M6.5 7.5V3.8a1 1 0 0 0-2 0v6.7M8.5 7.5V2.8a1 1 0 0 0-2 0M10.5 7.5V3.8a1 1 0 0 0-2 0"/>'
+    + '<path d="M10.5 8V5.8a1 1 0 0 1 2 0V10a4.5 4.5 0 0 1-4.5 4.5H7.6c-1.3 0-2.2-.5-3-1.3L2.4 11a1 1 0 0 1 1.4-1.4l.7.7"/></svg>',
 };
 const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], resolved: ["me", "check"], main: ["me", "main"],
   held: ["amber", "lock"], released: ["green", "unlock"], replaced: ["", "lock"], failed: ["red", "error"],
@@ -398,13 +406,18 @@ function renderChip() {
   if (!state) return;
   const h = state.health || {level: "grey", kind: "plain", text: "…"}, w = state.watcher;
   const chip = $("chip"), ring = $("ring"), fg = $("ringFg"), full = 50.27;
+  const manual = Number(w.interval) === 0;               // Manual: only Check now starts a check
   let level = h.level, text = h.text, next = "";
-  if (h.kind === "ok") text = w.lastFinished ? "OK · " + ago(w.lastFinished) : "OK";   // from the last finished check
+  if (h.kind === "ok" && manual) text = "manual · " + (w.lastFinished ? "last check " + ago(w.lastFinished) : "no check yet");
+  else if (h.kind === "ok") text = w.lastFinished ? "OK · " + ago(w.lastFinished) : "OK";   // from the last finished check
   if (h.kind === "down") text = "GitHub down since " + hhmm(h.since);
   if (h.kind === "paused") text = "Paused since " + hhmm(h.since) + (h.until ? " · until " + hhmm(h.until) : "");
   let ringClass = "ring", offset = full, checking = false;
   if (dataStale()) {                                     // stop the countdown: nothing here is current
     level = "stale"; text = "data from " + hhmm(state.fetchedAt || state.now);
+  } else if (w.running && !w.paused && manual) {
+    checking = w.checking;                               // nothing counts down: the ring gives way to a still hand
+    if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
   } else if (w.running && !w.paused) {
     const period = w.interval || 60;
     const left = w.lastCheck ? Math.round((Date.parse(w.lastCheck) + period * 1000 - Date.now()) / 1000) : 0;   // 0: due
@@ -415,9 +428,10 @@ function renderChip() {
   }
   if (checking && h.kind === "ok") text = "checking now";   // alone: an "OK · 2 min ago" next to it reads as stuck
   else if (checking) next = "checking now";
-  chip.className = "chip " + level;
+  chip.className = "chip " + level + (manual && !checking ? " manual" : "");
   $("chipText").textContent = text; $("chipNext").textContent = next;
-  chip.title = (h.detail || "") + (checking ? "\nChecking now" : next ? `\nNext check: ${next}` : "");
+  chip.title = (h.detail || "") + (checking ? "\nChecking now" : next ? `\nNext check: ${next}` : "")
+    + (manual ? "\nManual: checks only when you press Check now" : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
 }
 
@@ -460,7 +474,7 @@ function renderHeader() {
   renderVersion();
 }
 
-function renderPresets() {                             // 1m 5m 15m 30m 1h: the one the watcher runs at is lit
+function renderPresets() {                             // Manual 1m 5m 15m 30m 1h: the one the watcher runs at is lit
   const every = Number(state.watcher.interval);
   document.querySelectorAll("#presets [data-interval]").forEach(b => {
     const on = Number(b.dataset.interval) === every;
@@ -817,7 +831,8 @@ async function pauseOrResume() {
   if (!w) return;
   if (w.paused || !w.running) { act("resume", $("pauseBtn")); return; }
   const held = state.held || 0;
-  const choice = await ask({title: "Pause the watcher?", sub: "No checks, no holds, no notifications while paused.",
+  const choice = await ask({title: "Pause the watcher?", sub: Number(w.interval) === 0
+    ? "Manual: Check now stays off while paused. No holds, no notifications." : "No checks, no holds, no notifications while paused.",
     body: held ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you resume.</div>` : "",
     buttons: [{label: "Cancel", value: "cancel"}, {label: "1 hour", value: "hour"}, {label: "Until I resume", value: "until", primary: true}],
     focus: "cancel"});
@@ -825,10 +840,25 @@ async function pauseOrResume() {
   else if (choice === "until") act("pause", $("pauseBtn"));
 }
 
+function staysHeld(seconds) {                           // going Manual: only Check now releases what the guard holds
+  const held = state.held || 0;
+  return seconds === 0 && Number(state.watcher.interval) !== 0 && held
+    ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you press Check now.</div>` : "";
+}
+async function setEvery(seconds) {                     // a preset: rewrites and reloads the LaunchAgent
+  const body = staysHeld(seconds);
+  if (body) {
+    const choice = await ask({title: "Check only when you press Check now?", sub: "Manual: the watcher never checks by itself.",
+      body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Manual", value: "manual", primary: true}], focus: "cancel"});
+    if (choice !== "manual") return;
+  }
+  act("interval", $("presets"), {seconds});
+}
+
 // The Stale-main guard: say what switching it will do on GitHub, before it happens.
 function holdsHtml(list) {                              // "Will block now": the PRs the watcher would hold (same decision)
   return list.length
-    ? `<p>Will block now, under your name:</p><ul class="plain">${list.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.wouldHold || p.why)}</span></li>`).join("")}</ul>`
+    ? `<p>Will block ${Number(state.watcher.interval) === 0 ? "at your next Check now" : "now"}, under your name:</p><ul class="plain">${list.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.wouldHold || p.why)}</span></li>`).join("")}</ul>`
     : "<p>No PR needs a hold right now.</p>";
 }
 function confirmGuard(guard, offLabel) {                // a save that turns the guard on: the server listed what it would hold
@@ -900,8 +930,8 @@ $("blocker").onchange = e => guardSwitch(e.target, null);
 $("notify").onchange = e => act(e.target.checked ? "notify-on" : "notify-off", $("notifySw"));
 $("autoReview").onchange = e => act(e.target.checked ? "auto-review-on" : "auto-review-off", $("autoSw"));
 document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => act(a.dataset.action));
-document.querySelectorAll("#presets [data-interval]").forEach(b => b.onclick = () =>
-  act("interval", $("presets"), {seconds: Number(b.dataset.interval)}));   // rewrites and reloads the LaunchAgent
+document.querySelectorAll('#presets [data-interval="0"], #chip .hand').forEach(el => el.innerHTML = ICON.hand);
+document.querySelectorAll("#presets [data-interval]").forEach(b => b.onclick = () => setEvery(Number(b.dataset.interval)));
 $("coffeeBtn").onclick = showCoffee;
 
 // ---------- theme: the header menu and the rows in Settings (common.js keeps the choice) ----------
@@ -969,7 +999,8 @@ setInterval(() => {                                   // keep the ages and the c
 }, 1000);
 setInterval(() => { if (!busy && !dialogBusy && !runBusy) load(); }, 10000);
 function refreshDue(w) {                              // a check runs or just landed: refresh at once, not in 10 s
-  const landed = !!w.lastCheck && Date.now() - Date.parse(w.lastCheck) > (w.interval || 60) * 1000 + 3000;
+  const landed = Number(w.interval) !== 0 && !!w.lastCheck   // Manual: no check lands by itself
+    && Date.now() - Date.parse(w.lastCheck) > (w.interval || 60) * 1000 + 3000;
   return !!w.running && (!!w.checking || landed);
 }
 setInterval(() => { if (!busy && !dialogBusy && !runBusy && state && refreshDue(state.watcher)) load(); }, 5000);
@@ -980,7 +1011,7 @@ const FIELDS = [
   ["title", "Title", "text", "Name on this page, the notifications and the Desktop app."],
   ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host."],
   ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post a new hold every minute."],
-  ["check_interval", "Check every (s)", "number", "Seconds between checks, at least 30. Changing it reloads the watcher. The 1m to 1h buttons next to the countdown set it too."],
+  ["check_interval", "Check every (s)", "number", "Seconds between checks, at least 30. 0 is Manual: checks only when you press Check now. Changing it reloads the watcher. The hand (Manual) and 1m to 1h buttons next to the countdown set it too."],
   ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event."],
   ["state_dir", "State folder", "text", "Logs and review state. A new folder starts empty."],
   ["label", "LaunchAgent name", "text", "The background job's name. Changing it reloads the watcher."],
@@ -1138,6 +1169,7 @@ async function sendConfig(check) {
   const restarts = cfgLoaded && ["check_interval", "label"].some(key => String(inForce(cfg, key)) !== String(inForce(cfgLoaded, key)));
   if (!check && restarts) {
     const choice = await ask({title: "Reload the watcher?", sub: "The check interval or the LaunchAgent name changed, so the watcher restarts (a few seconds).",
+      body: staysHeld(cfg.check_interval),               // going Manual where the guard holds PRs: they stay held
       buttons: [{label: "Cancel", value: "cancel"}, {label: "Save and reload", value: "go", primary: true}], focus: "cancel"});
     if (choice !== "go") return;
   }

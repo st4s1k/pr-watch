@@ -634,11 +634,37 @@ class IntervalPresets(unittest.TestCase):
 
     def test_only_the_presets_are_taken(self):
         before = len(self.box.launchctl())
-        for seconds in (120, 30, "300", True, None):
+        for seconds in (120, 30, "300", True, None, "0", False, -60):
             code, answer = self.api.call("/api/action", {"action": "interval", "seconds": seconds})
             self.assertEqual(code, 400, (seconds, answer))
             self.assertIn("not a preset", answer["message"])
         self.assertEqual((self.saved(), self.job()["StartInterval"], self.reloads(before)), (60, 60, []))
+
+    def test_manual_takes_the_schedule_away_and_a_preset_brings_it_back(self):
+        before = len(self.box.launchctl())
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 0})
+        self.assertEqual((code, answer["message"]), (200, "manual checking"), answer)
+        self.assertEqual(self.reloads(before), ["bootout", "bootstrap"])
+        job = self.job()
+        self.assertEqual((job.get("StartInterval"), job["RunAtLoad"], self.saved()), (None, False, 0),
+                         "no schedule and no check at load: only Check now starts one")
+        w = answer["status"]["watcher"]
+        self.assertEqual((w["interval"], w["running"]), (0, True), "loaded, the hand lit, no countdown")
+        before = len(self.box.launchctl())                # Manual again: nothing to reload
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 0})
+        self.assertEqual((code, answer["message"], self.reloads(before)), (200, "manual checking", []))
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 300})
+        self.assertEqual((code, answer["message"]), (200, "checking every 5 min"), answer)
+        self.assertEqual((self.job()["StartInterval"], self.job()["RunAtLoad"]), (300, True))
+        _, saved = self.api.call("/api/config")          # Settings: 0 is Manual, 10 is still too short
+        for every, error in ((0, None), (10, "0 (manual) or at least 30 seconds")):
+            code, answer = self.api.call("/api/config", {"config": dict(saved["config"], check_interval=every), "check": True})
+            self.assertEqual(answer["errors"].get("check_interval"), error, answer["errors"])
+        before = len(self.box.launchctl())
+        code, answer = self.api.call("/api/config", {"config": dict(saved["config"], check_interval=0)})
+        self.assertEqual(code, 200, answer)
+        self.assertIn(f"watcher reloaded (test.pr-watch.{self.box.id}, manual)", answer["applied"])
+        self.assertEqual((self.reloads(before), self.job().get("StartInterval"), self.saved()), (["bootout", "bootstrap"], None, 0))
 
     def test_paused_until_resume_loads_the_new_interval_on_resume(self):
         code, answer = self.api.call("/api/action", {"action": "pause"})
@@ -656,6 +682,35 @@ class IntervalPresets(unittest.TestCase):
         code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 1800})
         self.assertEqual((code, answer["message"]), (200, "checking every 30 min once the watcher is installed"), answer)
         self.assertEqual((self.saved(), self.reloads(before)), (1800, []))
+
+
+class Manual(unittest.TestCase):
+    def test_only_check_now_checks_and_pause_still_stops_it(self):
+        """Manual (check_interval 0): the install loads the watcher and starts no check; Check now does one, with
+        the Stale-main guard in it; Pause refuses Check now as it does on a schedule; Resume starts no check."""
+        with Sandbox() as box:
+            box.edit_config(lambda c: c.update(check_interval=0, repos=[{"repo": "acme/api", "name": "api", "blocker": True},
+                                                                          {"repo": "acme/web", "name": "web", "blocker": True}]))
+            installed = box.run(["./install.sh", "--no-app"])
+            self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            w = api.status()["watcher"]
+            self.assertEqual((w["interval"], w["running"], w["lastCheck"], box.jobs()), (0, True, None, []))
+            code, answer = api.call("/api/action", {"action": "run"})
+            self.assertEqual(code, 200, answer)
+            self.assertIn("web #77 held: checks ran on old main", answer["message"])
+            self.assertEqual(len(box.jobs()), 1)
+            held = answer["status"]["held"]
+            self.assertGreater(held, 0)
+            self.assertEqual(api.call("/api/setup/state")[1]["held"], held, "the setup page warns about the same holds")
+            self.assertEqual(api.call("/api/action", {"action": "pause"})[0], 200)
+            code, answer = api.call("/api/action", {"action": "run"})
+            self.assertEqual((code, answer["message"]), (409, "Resume first"))
+            code, answer = api.call("/api/action", {"action": "resume"})
+            self.assertEqual((code, answer["message"]), (200, "Watcher on, manual: checks only when you press Check now"))
+            self.assertEqual(len(box.jobs()), 1, "Resume started no check")
+            self.assertEqual(answer["status"]["health"]["level"], "green", answer["status"]["health"])
 
 
 class Wizard(unittest.TestCase):

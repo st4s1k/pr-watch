@@ -9,7 +9,8 @@ Usage:
                                               then `check` over every repo; nothing when none waits. A repo that
                                               fails is left out. session-start.sh prints it, and so does
                                               watch-events.sh when a session takes the watch.
-    watch-prs.py mark <repo> <pr> <head>      record that a pass on <pr> at that head finished.
+    watch-prs.py mark <repo> <pr> <head>      record that a pass on <pr> at that head finished, and which of
+                                              the reviewer's review threads are resolved at that moment.
                                               Give the head the pass read, not the current one: a push
                                               that landed mid-pass must still show up.
     watch-prs.py claim <repo> <pr> <head> <session>
@@ -35,12 +36,15 @@ A PR needs a pass when, compared with the last mark:
   - it is open, not a draft, not the reviewer's own ("me" in config.json), and has never been marked;
   - its head moved (a push);
   - someone other than the reviewer commented, replied or reviewed since the mark;
+  - someone other than the reviewer resolved one of the reviewer's review threads since the mark
+    ("lena resolved your comment on src/app.py"): the author overrules that finding;
   - the default branch moved while the reviewer's latest review on it is an approval (the checks
     behind the approval no longer ran on the latest default branch).
 Prints nothing when nothing changed. Closed and merged PRs are dropped from the state file.
 With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>" last: the open PRs that are not the
 reviewer's own (the watcher reads it for its health file).
-State: <state_dir>/review/<name>.json.
+State: <state_dir>/review/<name>.json: per PR the head, the default branch and the time of the mark, and
+"threads" {open: n, resolved: [thread ids]}, the reviewer's threads at the mark.
 PR_WATCH_NOW=<ISO stamp, or a file holding one> fixes the clock of claim, heartbeat and owner (the tests).
 """
 import fcntl
@@ -98,7 +102,11 @@ def branch_sha(repo, branch=None):
                       "--jq", "{sha: .commit.sha}")["sha"]
 
 
-def others_since(repo, number, since):
+def pr_reviews(repo, number):
+    return prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
+
+
+def others_since(repo, number, since, reviews):
     """Names of people other than the reviewer who commented, replied or reviewed after `since`."""
     who = set()
     for path in (f"repos/{repo['repo']}/issues/{number}/comments?since={since}&per_page=100",
@@ -106,16 +114,85 @@ def others_since(repo, number, since):
         for comment in prwatch.gh(repo["host"], "api", path) or []:
             if comment["user"]["login"] != repo["me"] and comment["created_at"] > since:
                 who.add(comment["user"]["login"])
-    for review in prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []:
+    for review in reviews:
         if review["user"]["login"] != repo["me"] and (review.get("submitted_at") or "") > since:
             who.add(review["user"]["login"])
     return sorted(who)
 
 
-def my_latest_review(repo, number):
-    mine = [r for r in prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
-            if r["user"]["login"] == repo["me"] and r["state"] != "DISMISSED"]
+def my_latest_review(repo, reviews):
+    mine = [r for r in reviews if r["user"]["login"] == repo["me"] and r["state"] != "DISMISSED"]
     return mine[-1]["state"] if mine else None
+
+
+THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
+      nodes { id isResolved resolvedBy { login } path comments(first: 1) { nodes { author { login } } } } } } } }"""
+
+
+def my_threads(repo, number):
+    """The review threads the reviewer started on a PR, page by page: [{"id", "path", "resolved", "by"}];
+    "by" is who resolved it (None while open)."""
+    owner, name = repo["repo"].split("/")
+    found, after = [], None
+    for _ in range(30):
+        page = prwatch.gh(repo["host"], "api", "graphql", "-f", f"query={THREADS}", "-f", f"owner={owner}",
+                          "-f", f"name={name}", "-F", f"number={number}",
+                          *(["-f", f"after={after}"] if after else []))
+        threads = page["data"]["repository"]["pullRequest"]["reviewThreads"]
+        for thread in threads["nodes"]:
+            first = (thread["comments"]["nodes"] or [{}])[0]
+            if (first.get("author") or {}).get("login") == repo["me"]:
+                by = (thread.get("resolvedBy") or {}).get("login") or "someone"   # "someone": a deleted account
+                found.append({"id": thread["id"], "path": thread["path"], "resolved": thread["isResolved"],
+                              "by": by if thread["isResolved"] else None})
+        if not threads["pageInfo"]["hasNextPage"]:
+            break
+        after = threads["pageInfo"]["endCursor"]
+    return found
+
+
+def thread_marks(threads):
+    """What a mark keeps of the reviewer's threads: how many are open, and which are resolved."""
+    return {"open": sum(1 for thread in threads if not thread["resolved"]),
+            "resolved": sorted(thread["id"] for thread in threads if thread["resolved"])}
+
+
+def resolved_since(repo, number, seen, reviews, baselines):
+    """The reviewer's threads that someone else resolved since the mark. GitHub does not say when a thread
+    was resolved, so this compares with the resolved threads the mark saved. It asks GitHub only where that
+    can matter: the reviewer had open threads at the mark, or wrote a review after it (a new thread). A mark
+    from before marks kept threads gets the threads of now as its baseline (in `baselines`, saved by
+    check_with_count), and nothing is reported for it. When the thread query fails (GraphQL has its own rate
+    limit), this PR's threads wait for the next check and the saved ones stay; the rest still reports."""
+    written = [r for r in reviews if r["user"]["login"] == repo["me"]   # a hold or a lock starts no thread
+               and not prwatch.is_guard_ask(r) and not prwatch.is_lock(r)]
+    known = seen.get("threads")
+    if known is None and not written:
+        baselines[str(number)] = (seen["at"], thread_marks([]))
+        return []
+    wrote_since = any((r.get("submitted_at") or "") > seen["at"] for r in written)
+    if known is not None and not known["open"] and not wrote_since:
+        return []
+    try:
+        threads = my_threads(repo, number)
+    except Exception as failure:
+        print(f"{repo['name']} PR {number}: review threads not read: {prwatch.one_line(failure)}", file=sys.stderr)
+        return []
+    if known is None:
+        baselines[str(number)] = (seen["at"], thread_marks(threads))
+        return []
+    return [thread for thread in threads if thread["resolved"] and thread["by"] != repo["me"]
+            and thread["id"] not in known["resolved"]]
+
+
+def resolved_reason(threads):
+    """"lena resolved your comment on src/app.py", or "lena, mia resolved 3 of your comments"."""
+    who = ", ".join(sorted({thread["by"] for thread in threads}))
+    if len(threads) == 1:
+        return f"{who} resolved your comment on {threads[0]['path']}"
+    return f"{who} resolved {len(threads)} of your comments"
 
 
 def check(config, repo):
@@ -139,7 +216,7 @@ def check_with_count(config, repo):
             save(path, fresh)
     branch = default_branch(repo)
     latest = branch_sha(repo, branch)
-    lines = []
+    lines, baselines = [], {}
     for pr in prs:
         number, size = str(pr["number"]), pr["additions"] + pr["deletions"]
         if pr["author"]["login"] == repo["me"] or pr["isDraft"]:
@@ -151,13 +228,24 @@ def check_with_count(config, repo):
         elif pr["headRefOid"] != seen["head"]:
             reason = f"pushed {seen['head'][:7]} -> {pr['headRefOid'][:7]}"
         else:
-            who = others_since(repo, number, seen["at"])
+            reviews = pr_reviews(repo, number)
+            who = others_since(repo, number, seen["at"], reviews)
+            resolved = [] if who else resolved_since(repo, number, seen, reviews, baselines)
             if who:
                 reason = f"new replies or reviews from {', '.join(who)}"
-            elif latest != seen.get("main") and my_latest_review(repo, number) == "APPROVED":
+            elif resolved:
+                reason = resolved_reason(resolved)
+            elif latest != seen.get("main") and my_latest_review(repo, reviews) == "APPROVED":
                 reason = f"{branch} moved to {latest[:7]} after the approval"
         if reason:
             lines.append((size, f"PR {number} ({size} lines): {reason}"))
+    if baselines:
+        with locked(path):
+            fresh = load(path)
+            for number, (at, threads) in baselines.items():
+                if (fresh.get(number) or {}).get("at") == at:   # not marked again meanwhile
+                    fresh[number].setdefault("threads", threads)
+            save(path, fresh)
     others = sum(1 for pr in prs if pr["author"]["login"] != repo["me"])
     return [line for _, line in sorted(lines)], others
 
@@ -178,10 +266,18 @@ def waiting(config):
 
 def mark(config, repo, number, head):
     path = prwatch.review_state_file(config, repo)
+    try:                                              # read before the time is taken: a thread resolved in
+        threads = thread_marks(my_threads(repo, number))   # between is reported, never lost
+    except Exception as failure:                      # the pass still counts; the next check takes the
+        threads = None                                # threads as they are then for its baseline
+        print(f"{repo['name']} PR {number}: review threads not read ({prwatch.one_line(failure, 160)}); "
+              "the next check takes them as they are then", file=sys.stderr)
     with locked(path):
         state = load(path)
         state[str(number)] = {"head": head, "main": branch_sha(repo),
                               "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        if threads is not None:
+            state[str(number)]["threads"] = threads
         save(path, state)
     print(f"marked {repo['name']} PR {number} at {head[:7]}")
 

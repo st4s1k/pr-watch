@@ -19,6 +19,10 @@ shipped is in `CHANGELOG.md`.
   Why: GitHub counts only your latest review, so a hold on top would lift your finding when it is released; the
   author still learns to rebase.
 - **Authors can overrule any finding by resolving its thread.** A resolved thread is never raised again.
+- **A comment of yours that someone else resolves is a change: the PR needs a pass.** The card says who
+  resolved which file's comment.
+  Why: resolving is how the author overrules a finding; without a pass nobody checks what is left, and the
+  PR waits for an approval that never comes.
 - **Approval does not wait for the deploy/test job**, but does wait for the other checks. Never approve over a
   standing stale-main hold.
   Why: a red deploy/test job blocks the merge anyway; waiting for it only delays the approval.

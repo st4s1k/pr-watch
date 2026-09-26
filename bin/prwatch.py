@@ -602,8 +602,8 @@ def guard_preview(repos, unblocked=None):
 
 def describe(text, source="event"):
     """A log line (without its time) in plain short words, for notifications, toasts and the timeline.
-    Returns {"short", "kind", "name", "number"}; kind: new, push, reply, main, held, released, replaced,
-    failed, recovered, update, other."""
+    Returns {"short", "kind", "name", "number"}; kind: new, push, reply, resolved, main, held, released,
+    replaced, failed, recovered, update, other."""
     found = PR_LINE.match(text)
     name, number = (found.group("name"), int(found.group("number"))) if found else (None, None)
     tag = f"{name} #{number}" if found else ""
@@ -663,6 +663,8 @@ def describe(text, source="event"):
     if rest.startswith("new replies or reviews from "):
         who = rest[len("new replies or reviews from "):]
         return {"short": f"{tag}: reply from {who}", "kind": "reply", "name": name, "number": number}
+    if re.search(r" resolved (your comment on |\d+ of your comments$)", rest):
+        return {"short": f"{tag}: {rest}", "kind": "resolved", "name": name, "number": number}
     if " moved to " in rest and "after the approval" in rest:
         branch = rest.split(" moved to ")[0]
         return {"short": f"{tag}: {branch} moved after your approval", "kind": "main", "name": name,

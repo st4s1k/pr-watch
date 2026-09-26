@@ -5,7 +5,7 @@
 ![The dashboard in each theme: Light, Ocean Breeze, Steampunk, Dark and Cosmic Purple](docs/themes.png)
 
 - **Watches** every repo you list, every minute, even when no app is open.
-- **Tells you** with a macOS notification when a PR is opened, pushed, or answered. A click opens the PR.
+- **Tells you** with a macOS notification when a PR is opened, pushed, answered, or someone else resolves one of your comments on it. A click opens the PR.
 - **Puts your turn first**: one list, "Your turn" on top, one colour per card, the reason and how long it waited.
 - **Stale-main guard** (optional, per repo): holds a PR until its checks have run on the latest main, and lets it go once they have.
 - **Keeps itself current**: a new version shows up with its changelog; install it in one click, or let it install itself.

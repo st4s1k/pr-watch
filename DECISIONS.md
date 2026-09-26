@@ -60,6 +60,9 @@ shipped is in `CHANGELOG.md`.
   both follow tags.
   Why: pr-watch is macOS-only; Electron would bundle Chrome and Node (about 150 MB), Tauri needs Rust; a DMG is how
   Mac apps install, so a developer only downloads it.
+- **Two ways to install, both kept: the DMG app, and a git checkout with `install.sh`** (or `Install PR Watch.command`).
+  The DMG stays unsigned until there is an Apple Developer ID: macOS asks once (Open Anyway).
+  Why: the maintainer wants both; signing costs a paid Apple account, left for later.
 - **Squashing is never an ask.**
 - **The maintainer's payment details show in every install**, read only from `support.json`.
 - **The theme preview has no lines between the slices**, only a slight shadow to the right of each cut, as if each

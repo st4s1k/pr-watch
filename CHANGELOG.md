@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Team presets
+- **Added** Team presets: a team's repos with their switches (Stale-main guard, automatic review), and optionally the automatic-review hours and the check interval. The built-in ones are in `presets/default-presets.json`, one per team of the org, each repo with the evidence that it is the team's (CODEOWNERS, the Jira Team field of the tickets in its PRs). Applying one adds and switches, never removes: a repo you watch that it does not list stays, named "Not in this preset, kept". Its Jira team fills yours only when yours is empty.
+- **Added** The setup page has a **Your team** step after **You & repos**: **Choose…** lists every change first (the repos it adds, each with its evidence; the switches it changes; the hours or interval), and **Apply** puts them in your answers. Nothing is saved until **Install**; **Next** skips it. Without a presets file the step is not there; with a wrong one, step 2 says what is wrong with it.
+- **Added** ⚙ Settings → **Apply a team preset…** under Repos: the same list and changes, so it works after the setup too. **Apply** saves through the normal Save: checked with GitHub, and the Stale-main guard lists the PRs it would hold first. Other edits in Settings you have not saved yet are saved with it, and the changes say so.
+- **Fixed** On the setup page a long owner/name in the chosen repos wraps instead of running off a phone screen, and a repo on another host than yours is checked on its own host and shows it ("acme/api · github.example.com").
+
 ## v1.1.0 · 2026-09-26
 
 ### Errors in one place

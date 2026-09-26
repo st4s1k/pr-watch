@@ -1,14 +1,45 @@
 {
-  "_note": "Seed data for queue item 5 (team presets). Built-in presets of the maintainer's org. Exempt from the company-string check. The team presets round completes the mapping with evidence and turns this into the final format.",
+  "_help": {
+    "what": "Built-in team presets: the setup page's 'Your team' step and Settings' 'Apply a team preset…' add a team's repos with their switches in one go, after showing every change. Nothing is removed. Exempt from the company-string check.",
+    "org": "The GitHub organisation the repos belong to.",
+    "host": "The GitHub host every repo here is on. It becomes your default host only while you watch no repo yet; otherwise a repo gets it as its own host when it differs.",
+    "presets": "One per team: title; jira_team (optional: the team's value in the Jira Team field, filled in only when yours is empty); repos: repo (owner/name), name (the short name), blocker (the Stale-main guard), auto_review, evidence (why the repo is the team's); hours {from, to} and check_interval (optional: they replace yours).",
+    "excluded": "Teams left out on purpose, with the reason.",
+    "evidence": "Built 2026-09-26, read only: CODEOWNERS of every repo of the org; the last 200 PRs of each repo, the tickets named in their branches and titles looked up by their Jira Team (a sub-task takes its parent's); the PR authors by GitHub team. A repo is in a team's preset when the team owns it in CODEOWNERS, or when at least 10 tickets are linked from its PRs and 60% or more of them are the team's. acme also keeps the maintainer's own list (auth, shared with Brake). Shared, so in no preset: acme-platform, acme-ledger."
+  },
   "org": "acme",
   "host": "git.example.com",
   "presets": [
-    {"name": "acme", "repos": ["acme-billing", "acme-orders", "acme-trading", "acme-accounts", "acme-auth"],
-     "source": "the team's own services (jira-ticket skill); ticket tracker team field Acme-Shop"},
-    {"name": "Brake", "repos": ["acme-pricing", "acme-projections", "acme-cart"],
-     "source": "CODEOWNERS @brake on pricing and frontend-projections; cart tickets are Team = API-Brake"},
-    {"name": "Neptune", "repos": [],
-     "source": "to be derived from the ticket tracker's Team field and CODEOWNERS during the presets round"}
+    {"title": "acme", "jira_team": "Acme-Shop", "repos": [
+      {"repo": "acme/acme-billing", "name": "billing", "blocker": true, "auto_review": true,
+       "evidence": "Jira: 38 of 39 tickets in its PRs are Team = Acme-Shop · PRs: 50 of 51 by @acme"},
+      {"repo": "acme/acme-orders", "name": "orders", "blocker": true, "auto_review": true,
+       "evidence": "Jira: 98 of 98 tickets in its PRs are Team = Acme-Shop · PRs: 141 of 141 by @acme"},
+      {"repo": "acme/acme-trading", "name": "trading", "blocker": true, "auto_review": true,
+       "evidence": "Jira: 136 of 152 tickets in its PRs are Team = Acme-Shop · PRs: 160 of 186 by @acme"},
+      {"repo": "acme/acme-accounts", "name": "accounts", "blocker": true, "auto_review": true,
+       "evidence": "Jira: 88 of 89 tickets in its PRs are Team = Acme-Shop · PRs: 135 of 154 by @acme"},
+      {"repo": "acme/acme-auth", "name": "auth", "blocker": true, "auto_review": true,
+       "evidence": "The team's own list · Jira: 89 of 154 tickets in its PRs are Team = Acme-Shop, 63 API-Brake (shared)"}
+    ]},
+    {"title": "Brake", "jira_team": "API-Brake", "repos": [
+      {"repo": "acme/acme-pricing", "name": "pricing", "blocker": true, "auto_review": true,
+       "evidence": "CODEOWNERS: * @acme/brake · Jira: 95 of 96 tickets in its PRs are Team = API-Brake"},
+      {"repo": "acme/acme-projections", "name": "frontend-projections", "blocker": true, "auto_review": true,
+       "evidence": "CODEOWNERS: * @acme/brake · Jira: 72 of 92 tickets in its PRs are Team = API-Brake"},
+      {"repo": "acme/acme-cart", "name": "cart", "blocker": true, "auto_review": true,
+       "evidence": "Jira: 95 of 98 tickets in its PRs are Team = API-Brake · PRs: 117 of 118 by @brake"},
+      {"repo": "acme/acme-svc-fx-rates", "name": "fx-rates", "blocker": true, "auto_review": true,
+       "evidence": "Jira: 21 of 21 tickets in its PRs are Team = API-Brake · PRs: 30 of 30 by @brake"}
+    ]},
+    {"title": "Neptune", "jira_team": "API-Neptune", "repos": [
+      {"repo": "acme/acme-catalog", "name": "catalog", "blocker": true, "auto_review": true,
+       "evidence": "Jira: 86 of 93 tickets in its PRs are Team = API-Neptune · PRs: 199 of 200 by @neptune"},
+      {"repo": "acme/acme-integration", "name": "integration", "blocker": true, "auto_review": true,
+       "evidence": "Jira: 89 of 90 tickets in its PRs are Team = API-Neptune · PRs: 190 of 197 by @neptune"},
+      {"repo": "acme/acme-tenancy", "name": "tenancy", "blocker": true, "auto_review": true,
+       "evidence": "Jira: 31 of 34 tickets in its PRs are Team = API-Neptune · PRs: 47 of 52 by @neptune"}
+    ]}
   ],
-  "excluded": {"Toms": "UI team, no service repos to review (maintainer's decision)"}
+  "excluded": {"Toms": "UI team, no service repos to review (maintainer's decision); its only repo is acme-frontend (148 of 151 tickets API-Toms)"}
 }

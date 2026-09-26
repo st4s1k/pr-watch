@@ -13,6 +13,8 @@ The server prints its URL; open it in a browser. --keep leaves the folder (its p
 In tests:  with Sandbox() as box: box.run(["./install.sh", "--check"]); box.mutations()
 Reference repos (config "reference_repos"): box.reference_repo(name, files) makes a local bare "remote" and a clone
 of it; box.push_to(name, files) is someone else's push to that remote.
+Team presets: PR_WATCH_PRESETS is <home>/presets.json, missing until a test copies tests/fixtures/presets.json there
+(box.presets()), so the real presets/default-presets.json is never read and the setup page has no "Your team" step.
 
 Nothing is left behind: close() stops the servers and every job the fake launchctl started, then deletes the
 folder. A test stopped by Ctrl-C or SIGTERM skips its cleanups: then every sandbox still open is closed on the way
@@ -119,6 +121,7 @@ class Sandbox:
             "PR_WATCH_REVIEW_PATTERN": "no-review-runs-in-the-sandbox-" + self.id,
             "PR_WATCH_FIRST_CHECK_TIMEOUT": "30", "FAKE_GH_LOGIN_DELAY": "0.5",
             "PR_WATCH_DASH_PORTS": f"{first + 1}-{first + 9}",
+            "PR_WATCH_PRESETS": os.path.join(self.home, "presets.json"),   # no team presets unless a test puts some
             "PYTHONDONTWRITEBYTECODE": "1",             # no late ~/Library/Caches/com.apple.python write
         }
 
@@ -200,6 +203,13 @@ class Sandbox:
         self.git(work, "push", "-q", os.path.join(self.home, "remotes", name + ".git"), "main")
         return self.git(work, "rev-parse", "HEAD")
 
+    def presets(self):
+        """The test team presets (tests/fixtures/presets.json: Rockets with acme/api, acme/web and acme/jobs, Moons
+        with acme/tools), and the repos acme/jobs and acme/tools the fake gh can read."""
+        self.copy(os.path.join(FIXTURES, "presets.json"), self.env["PR_WATCH_PRESETS"])
+        for full in ("acme/jobs", "acme/tools"):
+            self.readable_repo(full)
+
     # ---------- what happened ----------
     def lines(self, name):
         try:
@@ -242,6 +252,13 @@ class Sandbox:
         change(data)
         with open(path, "w") as out:
             json.dump(data, out)
+
+    def readable_repo(self, full, host="github.com"):
+        """A repo with no PRs that the fake gh can read on `host`."""
+        with open(os.path.join(self.fake, "fixtures", "repos", full.replace("/", "__") + ".json"), "w") as out:
+            json.dump({"host": host, "full_name": full, "default_branch": "main", "private": True,
+                       "main_sha": "c1" * 20, "permissions": {"push": True, "pull": True}, "prs": [], "reviews": {},
+                       "runs": {}, "issue_comments": {}, "review_comments": {}}, out)
 
     def repo(self, full, change):
         path = os.path.join(self.fake, "fixtures", "repos", full.replace("/", "__") + ".json")

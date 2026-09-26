@@ -1,7 +1,8 @@
 """The pages themselves. Every theme's colours are checked from common.css (no browser). The rest runs the dashboard
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
 fake launchctl), the header's chip and watch owner, Buy me a coffee, Recent's pages, Settings with an older config,
-the themes, and the page with browser storage off. Without Google Chrome those are skipped."""
+the themes, the update dialog and What's new, and the page with browser storage off. Without Google Chrome those are
+skipped."""
 import base64
 import json
 import os
@@ -504,7 +505,7 @@ class Pages(unittest.TestCase):
             return tuple(config[key] for key in keys)
         page.click("#gearBtn")
         page.wait(f"cfgLoaded && !!{field}")
-        self.assertEqual(page.js(f"[{field}.value, {field}.placeholder]"), ["1800", "1800"], "the value in force")
+        self.assertEqual(page.js(f"[{field}.value, {field}.placeholder]"), ["21600", "21600"], "the value in force")
         self.assertEqual(page.js("document.getElementById('f_approval_skip_checks').value"), "", "empty: no check names")
         page.click("#f_auto_update")
         page.js("document.getElementById('f_approval_skip_checks').value = 'Deploy\\n\\n Lint '")
@@ -512,7 +513,7 @@ class Pages(unittest.TestCase):
         page.click("#cfgSave")
         page.wait(closed)                                 # the interval and label in force: no "Reload the watcher?"
         self.assertEqual(saved("auto_update", "update_check_interval", "check_interval", "label", "approval_skip_checks"),
-                         (True, 1800, 60, "local.pr-watch", ["Deploy", "Lint"]))
+                         (True, 21600, 60, "local.pr-watch", ["Deploy", "Lint"]))
         page.click("#gearBtn")                            # a typo in a number is an error
         page.wait(f"cfgLoaded.auto_update === true && !!{field}")
         page.js(f"{field}.focus(); {field}.select()")
@@ -524,7 +525,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.getElementById('f_title').placeholder"), "PR watch")
         page.click("#cfgSave")                            # an emptied field goes back to its default
         page.wait(closed)
-        self.assertEqual(saved("update_check_interval", "title", "label"), (1800, "PR watch", "local.pr-watch"))
+        self.assertEqual(saved("update_check_interval", "title", "label"), (21600, "PR watch", "local.pr-watch"))
         setup = self.page(f"{base}/setup?t={token}", box=box,     # the setup page's Options shows them the same way
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         setup.js("step = 2; render()")
@@ -721,8 +722,9 @@ class Pages(unittest.TestCase):
         self.band_reaches_the_window_edges(page)
         self.assertEqual(page.js("getComputedStyle(document.getElementById('title')).color"), "rgb(255, 255, 255)")
         page.js("(() => { const plain = renderVersion; renderVersion = function () {"   # Update and "auto-update on" show
-                " state.update = Object.assign({localShort: 'abc1234', localDate: new Date().toISOString()},"
-                " state.update, {behind: 3, autoUpdate: true}); plain(); }; renderVersion(); })()")
+                " state.update = Object.assign({}, state.update, {version: 'v1.4.2', release: 'v1.4.2',"
+                " localShort: 'abc1234', localDate: new Date().toISOString(), newVersion: 'v1.5.0', behind: 3,"
+                " autoUpdate: true}); plain(); }; renderVersion(); })()")
         texts, rings = self.band_is_readable(page)
         self.assertLessEqual({"title", "owner"}, texts)   # the version is a pill and a dot (checked on its own below)
         self.assertLessEqual({"1m", "updBtn", "versionBtn", "coffeeBtn", "themeBtn", "gearBtn"}, rings)
@@ -849,14 +851,17 @@ class Pages(unittest.TestCase):
 
     def header_page(self):
         """The dashboard with its chip held at a long, everyday text (it changes every second otherwise), version
-        abc1234 with auto-update on and no update waiting, nobody watching, and two functions: one sets how many
-        changes the Update button offers (0: no button) and whether auto-update is on, the other the watch owner
-        (a name in OWNERS), as the status would; the 10 s refresh keeps both. The second checks the owner line."""
+        v1.10.0+12 (a copy of main, 12 commits after release v1.10.0: the widest version) with auto-update on and no
+        update waiting, nobody watching, and two functions: one sets the release the Update button offers (None: no
+        button), whether auto-update is on and the version here, the other the watch owner (a name in OWNERS), as
+        the status would; the 10 s refresh keeps both. The second checks the owner line."""
         page = self.page()
         page.js("$('chipText').textContent = 'OK · 12 min ago'; $('chipNext').textContent = 'next in 45 s';"
-                " renderChip = () => {}; window.behind = 0; window.auto = true; (plain => { renderVersion = function () {"
-                " state.update = Object.assign({}, state.update, {localShort: 'abc1234', localDate: new Date().toISOString(),"
-                " behind: window.behind, autoUpdate: window.auto}); plain(); }; })(renderVersion); renderVersion();"
+                " renderChip = () => {}; window.offer = null; window.auto = true; window.version = 'v1.10.0+12';"
+                " (plain => { renderVersion = function () { state.update = Object.assign({}, state.update,"
+                " {version: window.version, release: window.version.split('+')[0], localShort: 'abc1234',"
+                " localDate: new Date().toISOString(), newVersion: window.offer, behind: window.offer ? 3 : 0,"
+                " autoUpdate: window.auto}); plain(); }; })(renderVersion); renderVersion();"
                 " window.owner = null; (plain => { renderHeader = function () { state.watchOwner = window.owner; plain(); };"
                 " })(renderHeader); renderHeader();")
 
@@ -868,8 +873,9 @@ class Pages(unittest.TestCase):
                         "last seen": r"Nobody is watching\n\(last seen (.+ )?\d\d:\d\d.*\)"}[owner]
             self.assertRegex(text, f"^{expected}$")
             self.assertEqual(lines, 2 if owner == "last seen" else 1, f"lines in {text!r}")
-        return page, (lambda behind=7, auto=True: page.js(f"window.behind = {behind}; window.auto = {str(auto).lower()};"
-                                                          " renderVersion()")), watched
+        return page, (lambda offer="v1.11.0", auto=True, version="v1.10.0+12": page.js(
+            f"window.offer = {json.dumps(offer)}; window.auto = {str(auto).lower()}; window.version = '{version}';"
+            " renderVersion()")), watched
 
     def header_at(self, page, width):
         """The header in a window that wide: its height, and its rows top to bottom. A row is the visible items
@@ -922,7 +928,7 @@ class Pages(unittest.TestCase):
         label = "getComputedStyle(document.querySelector('#coffeeBtn span')).display !== 'none'"
         for owner in self.OWNERS:                         # the owner line makes the title box wider, or taller
             watched(owner)
-            show_update(0)
+            show_update(None)
             before = {}
             for width in (960, 1100, 1239, 1240, 1440):
                 before[width] = self.header_at(page, width)
@@ -948,15 +954,16 @@ class Pages(unittest.TestCase):
         self.assertLessEqual(abs(gear[0] - gear[1]), 0.5, f"the gear alone is round: {gear}")
         self.assertEqual(self.accessible(page, "#gearBtn"), ("Settings", "Settings: everything in config.json"))
         # short on screen, the whole sentence in the tooltip: a screen reader says the text, then the tooltip, once
-        self.assertEqual(page.js("document.getElementById('updBtn').title"), "A new version is available: 7 changes")
-        self.assertEqual(self.accessible(page, "#updBtn"), ("Update · 7", "A new version is available: 7 changes"))
+        self.assertEqual(page.js("document.getElementById('updBtn').title"), "A new version is available: v1.11.0")
+        self.assertEqual(self.accessible(page, "#updBtn"), ("Update", "A new version is available: v1.11.0"))
         name, tooltip = self.accessible(page, "#versionBtn")
-        self.assertEqual(name, "abc1234")
-        self.assertRegex(tooltip, r"^What's new in version abc1234 from .+ · auto-update on$")
+        self.assertEqual(name, "v1.10.0+12")
+        self.assertRegex(tooltip, r"^What's new in version v1.10.0\+12 \(commit abc1234\) from .+ · auto-update on$")
         self.assertEqual(page.js("document.getElementById('versionBtn').title"), tooltip)
         self.assertEqual(self.accessible(page, "#coffeeBtn")[0], support_file()["label"], "the cup alone keeps its name")
-        show_update(1)
-        self.assertEqual(self.accessible(page, "#updBtn"), ("Update · 1", "A new version is available: 1 change"))
+        show_update(version="v1.10.0")                    # a release: its tag alone, no commit
+        self.assertEqual(self.accessible(page, "#versionBtn")[0], "v1.10.0")
+        self.assertRegex(page.js("document.getElementById('versionBtn').title"), r"^What's new in version v1.10.0 from ")
         show_update(auto=False)                           # no dot and no "auto-update on" while it is off
         self.assertIsNone(page.js("document.querySelector('#versionBtn .auto')"))
         self.assertNotIn("auto-update", page.js("document.getElementById('versionBtn').title"))
@@ -967,17 +974,18 @@ class Pages(unittest.TestCase):
                   "manual": ("manual · last check 12 min ago", "", " manual")}
 
     def test_the_header_keeps_to_one_line_with_the_longest_chips(self):
-        """Next to the widest owner line, with and without an update waiting: one line from 1100 px up."""
+        """Next to the widest owner line and the widest version (v1.10.0+12), with and without an update waiting:
+        one line from 1100 px up."""
         page, show_update, watched = self.header_page()
         page.js("applyTheme('cosmic')")
         watched("watched")
         for chip, (text, left, manual) in self.LONG_CHIPS.items():
             page.js(f"$('chipText').textContent = '{text}'; $('chipNext').textContent = '{left}';"
                     f" $('chip').className = 'chip green{manual}'")
-            for behind in (0, 7):
-                show_update(behind)
+            for offer in (None, "v1.11.0"):
+                show_update(offer)
                 for width in (1100, 1240, 1440):
-                    with self.subTest(chip=chip, update=behind, width=width):
+                    with self.subTest(chip=chip, update=offer, width=width):
                         self.assertEqual(len(self.header_at(page, width)[1]), 1, "one line")
         self.assertEqual(page.errors(), [])
 
@@ -1006,7 +1014,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_the_auto_update_dot_is_seen_in_every_theme(self):
-        """The version shows its commit and, while auto-update is on, a dot: in each theme it stands out 3:1 from
+        """The version shows its release and, while auto-update is on, a dot: in each theme it stands out 3:1 from
         what it sits on (the page, or Ocean Breeze's band), read from the screen."""
         page, show_update, _ = self.header_page()
         show_update()
@@ -1018,6 +1026,60 @@ class Pages(unittest.TestCase):
             dot, under = pixel(page, x, y), pixel(page, x, top - 5)
             with self.subTest(theme=theme, dot=dot, on=under):
                 self.assertGreaterEqual(contrast(dot, under), 3)
+        self.assertEqual(page.errors(), [])
+
+    # ---------- the update dialog and What's new ----------
+
+    def test_the_update_dialog_shows_every_release_with_its_changes(self):
+        """Two releases behind: the dialog goes from the version here to the newest release and shows both releases,
+        each with its changes (the ### sections of CHANGELOG.md). What's new still shows a section from before
+        releases (title, date, commit), the changes not released yet on a copy of main, and why the last look for
+        updates failed."""
+        page = self.page()
+        page.js("(plain => { renderVersion = function () { state.update = Object.assign({}, state.update, {"
+                " version: 'v1.0.0', release: 'v1.0.0', localShort: 'abc1234', localDate: new Date().toISOString(),"
+                " newVersion: 'v1.2.0', behind: 5, ahead: 0, dirty: [], ref: 'origin/main', autoResult: null,"
+                " error: window.lookError || null,"
+                " commits: [{sha: 'def5678', title: 'Release v1.2.0'}], changes: ["
+                " {title: 'v1.2.0', version: 'v1.2.0', date: '2030-01-03', sha: null, lines: [], parts: ["
+                " {title: 'Another change', lines: ['- **Added** One more `thing`.']},"
+                " {title: 'A third change', lines: ['- **Fixed** And another.']}]},"
+                " {title: 'v1.1.0', version: 'v1.1.0', date: '2030-01-02', sha: null, lines: [], parts: ["
+                " {title: 'A test change', lines: ['- **Changed** A thing for the test.']}]}],"
+                " current: window.current || {title: 'Before releases', version: null, date: '2029-12-31', sha: '1a2b3c4',"
+                " parts: [], lines: ['- **Fixed** A change from before releases.']}}); plain(); }; })(renderVersion);"
+                " renderVersion();")
+        texts = "(selector => [...document.querySelectorAll(selector)].map(e => e.textContent.trim()))"
+        opened = "document.getElementById('dialog').classList.contains('open')"
+        page.click("#updBtn")
+        page.wait(opened)
+        self.assertEqual(page.js("document.getElementById('dlgSub').textContent"),
+                         "v1.0.0 → v1.2.0 · the newest release on origin/main")
+        self.assertEqual(page.js(f"{texts}('#dlgBody .etitle')"), ["v1.2.0", "v1.1.0"])
+        self.assertEqual(page.js(f"{texts}('#dlgBody .emeta')"), ["2030-01-03", "2030-01-02"])
+        self.assertEqual(page.js(f"{texts}('#dlgBody .ptitle')"), ["Another change", "A third change", "A test change"])
+        self.assertEqual(page.js(f"{texts}('#dlgBody .entry li .tag')"), ["Added", "Fixed", "Changed"])
+        self.assertEqual(page.js("document.querySelector('#dlgBody .entry li code').textContent"), "thing")
+        page.key("Escape", 27)
+        page.click("#versionBtn")
+        page.wait(opened)
+        self.assertEqual(page.js(f"{texts}('#dlgBody .etitle')"), ["Before releases"])
+        self.assertEqual(page.js(f"{texts}('#dlgBody .emeta')"), ["2029-12-31 1a2b3c4"])
+        self.assertEqual(page.js(f"{texts}('#dlgBody .entry li')"), ["FixedA change from before releases."])
+        page.key("Escape", 27)
+        page.js("window.current = {title: 'Unreleased', version: null, date: null, sha: null, lines: [], parts: ["
+                " {title: 'Not released yet', lines: ['- **Added** Something on main only.']}]}; renderVersion()")
+        page.click("#versionBtn")
+        page.wait(opened)
+        self.assertEqual(page.js(f"{texts}('#dlgBody .etitle, #dlgBody .emeta, #dlgBody .ptitle')"),
+                         ["Unreleased", "not in a release yet", "Not released yet"])
+        self.assertEqual(page.js(f"{texts}('#dlgBody .warnbox')"), [])
+        page.key("Escape", 27)
+        page.js("window.lookError = 'fetch failed: could not resolve host'; renderVersion()")
+        page.click("#versionBtn")
+        page.wait(opened)
+        self.assertEqual(page.js(f"{texts}('#dlgBody .warnbox')"),
+                         ["The last look for updates failed: fetch failed: could not resolve host"])
         self.assertEqual(page.errors(), [])
 
 

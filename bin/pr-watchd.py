@@ -39,10 +39,14 @@ Each cycle, for every repo, for every open PR into the default branch that is no
 A PR unblocked from the dashboard is listed in <state_dir>/unblocked.json with its head at that moment;
 it is not blocked again until a new push, which clears the entry.
 
-3. Updates. Every update_check_interval seconds (0 = never) it fetches this repo's upstream branch
-   (bin/update.py) and writes <state_dir>/update.json. The first time a new upstream commit is seen while
-   behind: one notification ("Update available (N changes)") and one line in events.log. A failing fetch
-   is recorded in update.json and never stops the PR checks.
+3. Updates. Every update_check_interval seconds (0 = never) it fetches this repo's upstream branch and its
+   release tags (bin/update.py) and writes <state_dir>/update.json; the dashboard also looks once when it
+   starts. A release newer than this copy's, found by either, is announced once, at the next cycle: with
+   auto_update, `update.py auto` installs it and sends the one notification; otherwise, or while that waits
+   for a review to end (it tries again each cycle), one notification ("Update available: v1.2.0") and one
+   line in events.log. A failing fetch is recorded in update.json, is tried again after 30 min at most, and
+   never stops the PR checks. In Manual (check_interval 0) a cycle runs only on Check now, so the watcher's
+   look and the announcement wait for one; the dashboard's look at its start does not.
 
 Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for
 the same PR replaces the older), else osascript. Text: "api #209: reply from james".
@@ -392,33 +396,49 @@ def main():
 
 
 def check_for_update():
-    """Step 3: a periodic look for a new version of this repo. Never raises."""
+    """Step 3: a look for a new release when one is due, then the announcement of a new release, also of one the
+    dashboard found when it started. Never raises."""
     try:
-        if not update.due(CONFIG):
+        if update.due(CONFIG):
+            info = update.check(CONFIG, write=not dry_run)
+            if dry_run:
+                print(f"UPDATE checked: {info.get('version')}, newest release {info.get('newVersion')}, behind "
+                      f"{info.get('behind')}, ahead {info.get('ahead')}, error {info.get('error')}")
+        else:
+            info = update.read_state(CONFIG)
             if dry_run:
                 print("UPDATE not due (update_check_interval "
-                      f"{CONFIG.get('update_check_interval')} s, last check {update.read_state(CONFIG).get('checkedAt')})")
+                      f"{CONFIG.get('update_check_interval')} s, last check {info.get('checkedAt')})")
+            if not waiting(info):
+                return
+            info = update.status(CONFIG)               # the local part now: a pull by hand since then ends it
+        if not waiting(info):
             return
-        info = update.check(CONFIG, write=not dry_run)
-        if dry_run:
-            print(f"UPDATE checked: behind {info.get('behind')}, ahead {info.get('ahead')}, "
-                  f"new {info.get('new')}, error {info.get('error')}")
-        automatic = run_auto_update() if CONFIG.get("auto_update") and info.get("behind") and not info.get("error") \
-            else None
-        if automatic and automatic.get("action") in ("updated", "refused"):
-            return                                     # update.py auto sent the one notification
-        if info.get("new"):
-            count = info.get("behind") or 0
-            line = f"pr-watch update available ({count} change{'s' if count != 1 else ''})"
+        release = info["newVersion"]
+        if CONFIG.get("auto_update") and info.get("autoTried") != release:
+            automatic = run_auto_update()
+            if automatic and automatic.get("action") in ("updated", "refused"):
+                return                                 # update.py auto sent the one notification
+        if info.get("notified") != release:
+            line = f"pr-watch update available: {release}"
             if dry_run:
                 print(f"EVENT {line}")
             else:
                 append("events.log", line)
-            notify(f"Update available ({count} change{'s' if count != 1 else ''})", group="pr-watch-update",
+                update.remember(CONFIG, notified=release)
+            notify(f"Update available: {release}", group="pr-watch-update",
                    subtitle="Open the dashboard to read what changed")
     except Exception as failure:                       # an update problem must never break the PR checks
         if dry_run:
             print(f"UPDATE failed: {failure}")
+
+
+def waiting(info):
+    """True when a look found a release newer than this copy that is not announced yet: not notified, or (with
+    auto_update) not tried by the automatic update, which then sends the one notification."""
+    release = info.get("newVersion")
+    return bool(info.get("behind") and release) and (
+        info.get("notified") != release or (bool(CONFIG.get("auto_update")) and info.get("autoTried") != release))
 
 
 def run_auto_update():

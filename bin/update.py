@@ -1,22 +1,37 @@
 #!/usr/bin/env python3
-"""Updates for this repo: find new commits on its upstream branch, fast-forward to them, re-apply.
+"""Updates for this repo: find a new release on its upstream branch, fast-forward to it, re-apply.
+
+A release is a tag vX.Y.Z on the upstream branch (bin/release.sh cuts one). An update is offered only for a
+release newer than the one this copy runs, and installs exactly that release, never the branch head.
 
 Usage:
     update.py status                 what is known now (local git only, no network), as JSON
-    update.py check                  fetch the upstream branch, write <state_dir>/update.json, print it
-    update.py apply                  fetch, fast-forward only, then run `reapply` from the NEW code
+    update.py check                  fetch the upstream branch and its release tags, write
+                                     <state_dir>/update.json, print it
+    update.py apply                  fetch, fast-forward only to the newest release, then run `reapply` from
+                                     the NEW code
     update.py reapply <old> <new>    re-apply what install.sh would change between two commits:
                                      Desktop app, LaunchAgent (only if its plist changed), skill links
     update.py changelog [<commit>]   the CHANGELOG.md sections of a commit (default HEAD), as JSON
+    update.py cut <vX.Y.Z> [--dry-run]   bin/release.sh's changelog step: checks that the version is newer
+                                     than every release tag here and that CHANGELOG.md starts with a
+                                     "## Unreleased" section that says something, turns that heading into
+                                     "## vX.Y.Z · <today>" (not with --dry-run) and prints the section: the
+                                     release notes
     update.py summary                one line for `pr-watch-ctl.sh status`
     update.py auto                   automatic update (config "auto_update": true), started by the watcher
-                                     after a periodic check found new commits: the same safe path as the
-                                     Update button, once per upstream commit, never while a review runs
-                                     here; one notification with what changed, or with why it was refused
+                                     once a check found a new release: the same safe path as the Update
+                                     button, once per release, never while a review runs here; one
+                                     notification with what changed, or with why it was refused
 
-CHANGELOG.md sections are "## <date> · <short sha> · <title>" (the sha may be missing on the newest one)
-followed by bullets. The sections an update brings are the upstream ones whose date + title are not in
-the local file; when there are none, the commit titles stand in.
+The version of a copy: its release tag when HEAD is one ("v1.2.0"); after a release, that tag and how many
+commits HEAD is past it ("v1.2.0+3", e.g. a checkout of main); with no release in its history, the short commit.
+
+CHANGELOG.md: the changes since the last release sit on top under "## Unreleased", one "### <title>" each with
+its bullets; bin/release.sh turns that heading into "## vX.Y.Z · YYYY-MM-DD". The sections from before
+releases, "## <date> · [<short sha> · ]<title>" with bullets, stay as they are. An update shows the release
+sections after the release this copy runs, up to the one it installs (two releases behind: both); when there
+are none, the commit titles stand in.
 
     DRY_RUN=1            apply changes nothing: it says what it would do
     PR_WATCH_APPLY_DRY=1 apply fast-forwards git, but only reports the app / LaunchAgent / skills steps
@@ -27,7 +42,7 @@ the local file; when there are none, the commit titles stand in.
 
 The upstream branch is config "update_branch" ("main" = <remote>/main, or "origin/main"); empty means the
 current branch's upstream. Only a fast-forward is ever done: local changes to tracked files, or local
-commits that are not on the upstream branch, make `apply` refuse with the reason.
+commits that are not in the new release, make `apply` refuse with the reason.
 """
 import fcntl
 import json
@@ -35,7 +50,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -43,7 +58,13 @@ import prwatch  # noqa: E402
 
 REPO_DIR = prwatch.REPO_DIR
 MAX_TITLES = 10
+RETRY = 1800                                           # a look that failed is tried again after this long at most
+RELEASE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+# CHANGELOG.md headings: a release, the changes not released yet, a section from before releases, one change
+RELEASE_HEADING = re.compile(r"^##\s+(v\d+\.\d+\.\d+)\s+·\s+(\d{4}-\d{2}-\d{2})\s*$")
+UNRELEASED = re.compile(r"^##\s+Unreleased\s*$")
 HEADING = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s+·\s+(?:`?([0-9a-f]{7,40})`?\s+·\s+)?(.+?)\s*$")
+PART = re.compile(r"^###\s+(.+?)\s*$")
 
 
 def now():
@@ -79,47 +100,88 @@ def upstream(config):
 
 
 def fetch(config):
-    """Fetches the upstream branch. An https remote falls back to gh as the credential helper."""
+    """Fetches the upstream branch and the release tags (a release tag moved upstream moves here too). An https
+    remote falls back to gh as the credential helper. One fetch at a time: two at once (the dashboard's look at
+    its start and a click on Check for updates) fail to lock the ref, so a second one waits for the first."""
     remote, branch, _ = upstream(config)
     if os.environ.get("PR_WATCH_LOCAL_REMOTES_ONLY") == "1":
         url = git("remote", "get-url", remote, check=False)
         if not (url.startswith("/") or url.startswith("file://")):
             raise RuntimeError(f"fetch skipped: {remote} is not a local folder (test sandbox)")
-    try:
-        git("fetch", "--quiet", remote, branch)
-        return
-    except (RuntimeError, subprocess.TimeoutExpired) as first:
-        url = git("remote", "get-url", remote, check=False)
-        if not url.startswith("https://"):
-            raise RuntimeError(f"fetch failed: {first}") from None
-    git("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet",
-        remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}")
+    refs = [f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}", "+refs/tags/v*:refs/tags/v*"]
+    os.makedirs(config["state_dir"], exist_ok=True)
+    with open(os.path.join(config["state_dir"], ".fetch.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            git("fetch", "--quiet", "--no-tags", remote, *refs)
+            return
+        except (RuntimeError, subprocess.TimeoutExpired) as first:
+            url = git("remote", "get-url", remote, check=False)
+            if not url.startswith("https://"):
+                raise RuntimeError(f"fetch failed: {first}") from None
+        git("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet",
+            "--no-tags", remote, *refs)
 
 
 def changelog(commit="HEAD"):
-    """The CHANGELOG.md sections of a commit: [{date, sha, title, lines}], newest first."""
+    """The CHANGELOG.md sections of a commit, newest first: [{version, date, sha, title, lines, parts}]. A release
+    ("## v1.2.0 · 2026-10-01") has its version as title and its changes in parts, [{title, lines}] from each
+    "### <title>"; "## Unreleased" the same, with no version or date. A section from before releases has its
+    date, sha (or None) and title, and its bullets in lines."""
     text = git("show", f"{commit}:CHANGELOG.md", check=False)
-    entries = []
+    entries, entry, into = [], None, None
     for line in text.splitlines():
-        heading = HEADING.match(line)
-        if heading:
-            date, sha, title = heading.groups()
-            entries.append({"date": date, "sha": sha, "title": title, "lines": []})
-        elif entries and line.strip():
-            entries[-1]["lines"].append(line.rstrip())
+        release, dated = RELEASE_HEADING.match(line), HEADING.match(line)
+        if release or dated or UNRELEASED.match(line):
+            version, day = release.groups() if release else (None, dated and dated.group(1))
+            entry = {"version": version, "date": day, "sha": dated and dated.group(2),
+                     "title": version or (dated.group(3) if dated else "Unreleased"), "lines": [], "parts": []}
+            entries.append(entry)
+            into = entry["lines"]
+        elif line.startswith("## "):                   # a heading of no known kind: its lines belong to no section
+            entry = into = None
+        elif entry and PART.match(line):
+            entry["parts"].append({"title": PART.match(line).group(1), "lines": []})
+            into = entry["parts"][-1]["lines"]
+        elif into is not None and line.strip():
+            into.append(line.rstrip())
     return entries
 
 
-def new_entries(ref):
-    """The upstream sections that are not in the local file (matched by date and title, not by sha)."""
-    local = {(entry["date"], entry["title"]) for entry in changelog("HEAD")}
-    return [entry for entry in changelog(ref) if (entry["date"], entry["title"]) not in local]
+def release_key(tag):
+    return tuple(int(number) for number in RELEASE.match(tag).groups())
+
+
+def releases(commit=None):
+    """The release tags (vX.Y.Z) in a commit's history (None: all of them here), newest first."""
+    listed = git("tag", "--list", "v*", *(["--merged", commit] if commit else []))
+    return sorted((tag for tag in listed.split() if RELEASE.match(tag)), key=release_key, reverse=True)
+
+
+def version(commit="HEAD"):
+    """(the version shown for a commit, the release it is or comes after): ("v1.2.0", "v1.2.0"), three commits
+    later ("v1.2.0+3", "v1.2.0"), with no release in its history ("1a2b3c4", None)."""
+    tags = releases(commit)
+    if not tags:
+        return git("rev-parse", commit)[:7], None
+    after = int(git("rev-list", "--count", f"{tags[0]}..{commit}"))
+    return (f"{tags[0]}+{after}" if after else tags[0]), tags[0]
+
+
+def new_entries(release, since):
+    """The release sections an update to `release` brings: those in its CHANGELOG.md after the release `since`
+    (None: every one), up to and with `release`."""
+    low, high = release_key(since) if since else (), release_key(release)
+    return [entry for entry in changelog(release) if entry["version"] and low < release_key(entry["version"]) <= high]
 
 
 def local_state(config):
-    """Everything that needs no network: versions, commits between HEAD and the upstream ref, local changes."""
+    """Everything that needs no network: the version here, the newest release on the upstream ref (as last
+    fetched), the commits and release sections between them, local changes. `behind` counts the commits up to
+    the newest release, and only when it is newer than the release here."""
     info = {"local": git("rev-parse", "HEAD"), "localDate": git("log", "-1", "--format=%cI", "HEAD")}
     info["localShort"] = info["local"][:7]
+    info["version"], info["release"] = version("HEAD")
     info["dirty"] = [line[3:] for line in git("status", "--porcelain", "--untracked-files=no", strip=False).splitlines()
                      if line.strip()]
     current = changelog("HEAD")
@@ -127,17 +189,20 @@ def local_state(config):
     try:
         _, _, ref = upstream(config)
         info["ref"] = ref
-        info["remote"] = git("rev-parse", "--verify", f"{ref}^{{commit}}")
+        git("rev-parse", "--verify", f"{ref}^{{commit}}")   # fetched at least once
     except RuntimeError as failure:
-        info.update({"ref": None, "remote": None, "behind": 0, "ahead": 0, "commits": [], "changes": [],
-                     "error": str(failure)})
+        info.update({"ref": None, "newVersion": None, "remote": None, "behind": 0, "ahead": 0, "commits": [],
+                     "changes": [], "error": str(failure)})
         return info
-    info["remoteShort"] = info["remote"][:7]
-    info["behind"] = int(git("rev-list", "--count", f"HEAD..{ref}"))
-    info["ahead"] = int(git("rev-list", "--count", f"{ref}..HEAD"))
-    log = git("log", f"--max-count={MAX_TITLES}", "--format=%h%x09%s", f"HEAD..{ref}")
+    newest = releases(ref)
+    info["newVersion"] = newest[0] if newest else None
+    info["remote"] = git("rev-parse", f"{newest[0]}^{{commit}}") if newest else None
+    newer = bool(newest) and (not info["release"] or release_key(newest[0]) > release_key(info["release"]))
+    info["behind"] = int(git("rev-list", "--count", f"HEAD..{info['remote']}")) if newer else 0
+    info["ahead"] = int(git("rev-list", "--count", f"{info['remote']}..HEAD")) if newer else 0
+    log = git("log", f"--max-count={MAX_TITLES}", "--format=%h%x09%s", f"HEAD..{info['remote']}") if newer else ""
     info["commits"] = [dict(zip(("sha", "title"), line.split("\t", 1))) for line in log.splitlines() if "\t" in line]
-    info["changes"] = new_entries(ref) if info["behind"] else []
+    info["changes"] = new_entries(newest[0], info["release"]) if newer else []
     info["error"] = None
     return info
 
@@ -162,33 +227,44 @@ def write_state(config, data):
     os.replace(path + ".tmp", path)
 
 
+def remember(config, **fields):
+    write_state(config, dict(read_state(config), **fields))
+
+
 def due(config):
-    """True when update_check_interval is on and the last check is older than it."""
+    """True when update_check_interval is on and the last look is older than it. A look that failed is tried
+    again after RETRY at most: the look at login or at the dashboard's start often runs before the network is up."""
     every = int(config.get("update_check_interval") or 0)
     if every <= 0:
         return False
-    last = read_state(config).get("checkedAt")
+    saved = read_state(config)
+    last = saved.get("checkedAt")
     if not last:
         return True
+    if saved.get("error"):
+        every = min(every, RETRY)
     age = (datetime.now(timezone.utc) - datetime.strptime(last, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc))
     return age.total_seconds() >= every
 
 
-def check(config, write=True):
-    """Fetches, records the result in update.json and returns it. `new` is True the first time a given
-    upstream commit is seen while behind (the caller notifies once per new upstream commit)."""
-    previous = read_state(config)
+def check(config, write=True, seen=False):
+    """Fetches, records the result in update.json and returns it. The watcher announces each new release once
+    ("notified": the last one it did); `seen`: the person asked (Check for updates) and saw the answer, so a new
+    release found now needs no notification."""
     try:
         fetch(config)
-        info = local_state(config)
-    except Exception as failure:                   # offline, no access, no upstream: record, never raise
-        info = dict(previous, error=str(failure)[:240])
+        info, failure = local_state(config), None
+    except Exception as problem:
+        info, failure = {}, str(problem)[:240]
+    previous = read_state(config)                  # read after the fetch: another look may have ended meanwhile
+    if failure:                                    # offline, no access, no upstream: record, never raise
+        info = dict(previous, error=failure)
     info["checkedAt"] = now()
-    for key in ("autoTried", "autoResult"):       # an automatic update tries each upstream commit once: keep
-        if key in previous:                        # the record, or a refusal would be retried (and notified)
-            info.setdefault(key, previous[key])    # after every check
-    info["new"] = bool(info.get("behind")) and info.get("remote") != previous.get("notifiedRemote")
-    info["notifiedRemote"] = info.get("remote") if info["new"] else previous.get("notifiedRemote")
+    for key in ("autoTried", "autoResult", "notified"):   # each release is tried and notified once: keep the
+        if key in previous:                                # record, or a refusal would be retried (and notified)
+            info.setdefault(key, previous[key])            # after every check
+    if seen and info.get("behind"):
+        info["notified"] = info.get("newVersion")
     if write:
         write_state(config, info)
     return info
@@ -206,7 +282,8 @@ def status(config):
         info["error"] = saved["error"]             # the last fetch failed: show why
     info["checkInterval"] = int(config.get("update_check_interval") or 0)
     info["autoUpdate"] = bool(config.get("auto_update"))
-    info["autoResult"] = saved.get("autoResult")
+    for key in ("autoResult", "autoTried", "notified"):
+        info[key] = saved.get(key)
     return info
 
 
@@ -217,8 +294,9 @@ def log_action(config, line):
 
 
 def apply(config, how="updated"):
-    """Fast-forwards to the upstream branch and re-applies. Returns {ok, message, steps, old, new}.
-    `how` starts the actions.log line ("updated", or "auto-updated" for an automatic update)."""
+    """Fast-forwards to the newest release and re-applies. Returns {ok, message, steps, old, new, updated}, old and
+    new the commits, and after an update "from" and "to", the versions. `how` starts the actions.log line
+    ("updated", or "auto-updated" for an automatic update)."""
     dry = os.environ.get("DRY_RUN") == "1"
     os.makedirs(config["state_dir"], exist_ok=True)
     with open(os.path.join(config["state_dir"], ".update.lock"), "w") as lock:
@@ -233,24 +311,27 @@ def apply(config, how="updated"):
         info = local_state(config)
         if info.get("error"):
             return {"ok": False, "message": info["error"]}
-        ref = info["ref"]
+        release = info["newVersion"]
+        if not release:
+            return {"ok": True, "message": f"no release on {info['ref']} yet", "steps": [], "old": info["local"],
+                    "new": info["local"], "updated": False}
         if info["dirty"]:
             shown = ", ".join(info["dirty"][:5]) + (" …" if len(info["dirty"]) > 5 else "")
             return {"ok": False, "message": f"not updated: local changes to tracked files ({shown}). "
                                             "Commit or revert them, then update."}
         if info["ahead"] and info["behind"]:
-            return {"ok": False, "message": f"not updated: this copy and {ref} have diverged "
-                                            f"({info['ahead']} local commit(s) not on {ref}). Only a fast-forward "
+            return {"ok": False, "message": f"not updated: this copy and {release} have diverged "
+                                            f"({info['ahead']} local commit(s) not in {release}). Only a fast-forward "
                                             "is safe; rebase or reset the local commits first."}
         if not info["behind"]:
-            extra = f" ({info['ahead']} local commit(s) not pushed)" if info["ahead"] else ""
-            return {"ok": True, "message": f"already up to date at {info['localShort']}{extra}", "steps": [],
+            newest = "" if info["version"] == release else f" (the newest release is {release})"
+            return {"ok": True, "message": f"already up to date at {info['version']}{newest}", "steps": [],
                     "old": info["local"], "new": info["local"], "updated": False}
-        old, new, count = info["local"], info["remote"], info["behind"]
+        old, new, span = info["local"], info["remote"], f"{info['version']} -> {release}"
         if dry:
-            return {"ok": True, "message": f"dry run: would fast-forward {old[:7]} -> {new[:7]} ({count} change(s))",
+            return {"ok": True, "message": f"dry run: would fast-forward {span} ({info['behind']} commit(s))",
                     "steps": [], "old": old, "new": old, "updated": False}
-        git("merge", "--ff-only", "--quiet", ref)
+        git("merge", "--ff-only", "--quiet", new)
         # Re-apply with the code that just arrived: the new update.py knows what the new version needs.
         result = subprocess.run([sys.executable, os.path.join(HERE, "update.py"), "reapply", old, new],
                                 capture_output=True, text=True, timeout=180, env=dict(os.environ))
@@ -259,11 +340,10 @@ def apply(config, how="updated"):
         except (ValueError, IndexError, KeyError):
             steps = [f"re-apply failed: {(result.stderr or result.stdout).strip()[:200]}"]
         ok = result.returncode == 0
-        log_action(config, f"{how} {old[:7]} -> {new[:7]} ({count} change{'s' if count != 1 else ''}): "
-                           + "; ".join(steps))
+        log_action(config, f"{how} {span} ({old[:7]} -> {new[:7]}): " + "; ".join(steps))
         write_state(config, dict(read_state(config), **local_state(config), checkedAt=now()))
-        return {"ok": ok, "message": f"updated {old[:7]} -> {new[:7]} ({count} change{'s' if count != 1 else ''})",
-                "steps": steps, "old": old, "new": new, "updated": True}
+        return {"ok": ok, "message": f"updated {span}", "steps": steps, "old": old, "new": new,
+                "from": info["version"], "to": release, "updated": True}
 
 
 def review_running():
@@ -273,18 +353,22 @@ def review_running():
 
 
 def first_change(commit="HEAD"):
-    """The first bullet of the newest changelog section, without its Added/Changed/Fixed tag."""
+    """The first bullet of the newest changelog section (in a release, of its first change), without its
+    Added/Changed/Fixed tag."""
     entries = changelog(commit)
-    if not entries or not entries[0]["lines"]:
-        return entries[0]["title"] if entries else ""
-    line = re.sub(r"^\s*[-*]\s+", "", entries[0]["lines"][0])
+    if not entries:
+        return ""
+    lines = entries[0]["lines"] + [line for part in entries[0]["parts"] for line in part["lines"]]
+    if not lines:
+        return entries[0]["title"]
+    line = re.sub(r"^\s*[-*]\s+", "", lines[0])
     return re.sub(r"^\*\*(Added|Changed|Fixed|Removed|Security)\*\*\s*", "", line).replace("`", "")
 
 
 def auto(config):
     """One automatic update attempt. Returns {"action": "none"|"deferred"|"updated"|"refused", "message"}.
-    Tries each upstream commit once: a refusal (local changes, diverged) is not retried until upstream moves,
-    and the Update button stays, with the reason."""
+    Tries each release once: a refusal (local changes, diverged) is not retried until a newer release, and the
+    Update button stays, with the reason."""
     if not config.get("auto_update"):
         return {"action": "none", "message": "auto_update is off"}
     try:
@@ -293,17 +377,17 @@ def auto(config):
         return {"action": "none", "message": str(failure)[:200]}
     if info.get("error") or not info.get("behind"):
         return {"action": "none", "message": info.get("error") or "up to date"}
-    saved = read_state(config)
-    if saved.get("autoTried") == info["remote"]:
-        return {"action": "none", "message": f"already tried {info['remoteShort']}"}
+    release = info["newVersion"]
+    if read_state(config).get("autoTried") == release:
+        return {"action": "none", "message": f"already tried {release}"}
     if review_running():
         return {"action": "deferred", "message": "a review is running; trying again at the next check"}
     result = apply(config, how="auto-updated")
     done = bool(result.get("ok") and result.get("updated"))
     title = config.get("title") or "PR watch"
     if done:
-        new = result["new"][:7]
-        text = f"PR watch updated to {new}: {first_change('HEAD')}"[:220]
+        release = result["to"]                             # the newest release now, maybe newer than the look's
+        text = f"PR watch updated to {release}: {first_change('HEAD')}"[:220]
         message = text
     elif result.get("ok"):                                 # nothing to do after all (someone updated by hand)
         return {"action": "none", "message": result.get("message")}
@@ -312,12 +396,40 @@ def auto(config):
         text = f"Update not installed: {reason}"[:220]
         message = text
         log_action(config, f"auto-update refused: {reason}")
-    write_state(config, dict(read_state(config), autoTried=info["remote"],
-                             autoResult={"ok": done, "message": message, "at": now()}))
+    remember(config, autoTried=release, notified=release, autoResult={"ok": done, "message": message, "at": now()})
     if not os.environ.get("DRY_RUN") == "1":
         prwatch.notify(dict(config, title=title), text, group="pr-watch-update",
                        subtitle=None if done else "Use Update on the dashboard")
     return {"action": "updated" if done else "refused", "message": message}
+
+
+def new_release(release):
+    """Why `release` cannot be the next release (not vX.Y.Z, a tag already, not newer than every release tag
+    here), or None."""
+    if not RELEASE.match(release):
+        return f"{release or 'no version'}: a release is named like v1.2.0"
+    tags = releases()
+    if release in tags:
+        return f"{release} exists already"
+    if tags and release_key(release) <= release_key(tags[0]):
+        return f"{release} is not newer than {tags[0]}, the newest release"
+    return None
+
+
+def cut(text, release, day):
+    """bin/release.sh's changelog step on the text of CHANGELOG.md: (the new text, the release notes). Its first
+    section must be "## Unreleased" and say something: that heading becomes "## <release> · <day>", and what is
+    under it (the ### changes) stays, and is the notes."""
+    lines = text.split("\n")
+    top = next((i for i, line in enumerate(lines) if line.startswith("## ")), None)
+    if top is None or not UNRELEASED.match(lines[top]):
+        raise ValueError('CHANGELOG.md does not start with a "## Unreleased" section: add the changes there')
+    end = next((i for i in range(top + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    notes = "\n".join(lines[top + 1:end]).strip()
+    if not notes:
+        raise ValueError('the "## Unreleased" section of CHANGELOG.md is empty')
+    lines[top] = f"## {release} · {day}"
+    return "\n".join(lines), notes + "\n"
 
 
 def changed(old, new, *paths):
@@ -422,8 +534,28 @@ def reapply(config, old, new):
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    config = prwatch.load()
     action = sys.argv[1]
+    if action == "changelog":
+        print(json.dumps(changelog(sys.argv[2] if len(sys.argv) > 2 else "HEAD"), indent=1))
+        return
+    if action == "cut":                                # bin/release.sh, also where no config.json is
+        release = sys.argv[2] if len(sys.argv) > 2 else ""
+        problem = new_release(release)
+        if problem:
+            sys.exit(problem)
+        path = os.path.join(REPO_DIR, "CHANGELOG.md")
+        with open(path) as source:
+            text = source.read()
+        try:
+            text, notes = cut(text, release, date.today().isoformat())
+        except ValueError as failure:
+            sys.exit(str(failure))
+        if "--dry-run" not in sys.argv:
+            with open(path, "w") as out:
+                out.write(text)
+        print(notes, end="")
+        return
+    config = prwatch.load()
     if action == "status":
         print(json.dumps(status(config), indent=1))
     elif action == "check":
@@ -434,17 +566,17 @@ def main():
         sys.exit(0 if result.get("ok") else 1)
     elif action == "reapply":
         print(json.dumps({"steps": reapply(config, sys.argv[2], sys.argv[3])}))
-    elif action == "changelog":
-        print(json.dumps(changelog(sys.argv[2] if len(sys.argv) > 2 else "HEAD"), indent=1))
     elif action == "auto":
         print(json.dumps(auto(config)))
     elif action == "summary":                          # one line for `pr-watch-ctl.sh status`
         info = status(config)
-        if not info.get("localShort"):
+        if not info.get("version"):
             return
-        line = f"Version: {info['localShort']}"
+        line = f"Version: {info['version']}"
         if info.get("behind"):
-            line += f", update available: {info['behind']} change(s) on {info.get('ref')} (update on the dashboard)"
+            line += f", update available: {info['newVersion']} (update on the dashboard)"
+        elif info.get("checkedAt") and info.get("ref") and not info.get("newVersion"):
+            line += f", no release on {info['ref']} yet (last looked {info['checkedAt']})"
         elif info.get("checkedAt"):
             line += f", up to date (last looked {info['checkedAt']})"
         print(line)

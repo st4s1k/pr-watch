@@ -160,6 +160,7 @@ a.item:hover { background: var(--grey-bg); }
 .entry .etitle { font-weight: 650; font-size: 14.5px; }
 .entry .emeta { color: var(--muted); font-size: 12px; margin: 2px 0 6px; display: flex; gap: 8px; align-items: center; }
 .entry ul { margin: 0; padding-left: 0; list-style: none; }
+.entry .ptitle { font-weight: 600; margin: 8px 0 2px; }
 .entry li { padding: 3px 0; display: flex; gap: 8px; align-items: baseline; }
 .entry li .tag.added { background: var(--green-bg); color: var(--green); }
 .entry li .tag.changed { background: var(--blue-bg); color: var(--blue); }
@@ -516,16 +517,17 @@ function renderBanner() {                              // one short line, never 
 function renderVersion() {                             // short, so the header keeps to one line: the rest is in the tooltips
   const u = state.update || {};
   const vb = $("versionBtn");
-  if (u.localShort) {                                   // the commit, and a dot while auto-update is on
+  if (u.version) {                                      // the release (v1.2.0, v1.2.0+3 or a commit), a dot while auto-update is on
     const day = u.localDate ? new Date(u.localDate).toLocaleDateString(undefined, {day: "numeric", month: "short"}) : "";
-    vb.innerHTML = `<span class="sha">${esc(u.localShort)}</span>${u.autoUpdate ? '<span class="auto"></span>' : ""}`;
-    vb.title = `What's new in version ${u.localShort}` + (day ? ` from ${day}` : "") + (u.autoUpdate ? " · auto-update on" : "");
+    vb.innerHTML = `<span class="sha">${esc(u.version)}</span>${u.autoUpdate ? '<span class="auto"></span>' : ""}`;
+    vb.title = `What's new in version ${u.version}` + (u.release && u.version !== u.release ? ` (commit ${u.localShort})` : "")
+      + (day ? ` from ${day}` : "") + (u.autoUpdate ? " · auto-update on" : "");
     vb.style.display = "";
   } else vb.style.display = "none";
   const up = $("updBtn");
-  if (u.behind > 0) {                                   // a screen reader says "Update · 7", then the tooltip
-    up.innerHTML = `${ICON.update}Update · ${u.behind}`;
-    up.title = `A new version is available: ${u.behind} change${u.behind === 1 ? "" : "s"}`;
+  if (u.behind > 0) {                                   // "Update" alone, whatever the versions' length: the release in the tooltip
+    up.innerHTML = `${ICON.update}Update`;
+    up.title = `A new version is available: ${u.newVersion}`;
     if (!up.classList.contains("show")) up.classList.add("show");
   } else up.classList.remove("show");
 }
@@ -1023,9 +1025,9 @@ const FIELDS = [
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage)."],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit."],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit."],
-  ["auto_update", "Install updates automatically", "checkbox", "Installs new versions by itself when it is safe; you get a notification with what changed."],
-  ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new version of this tool. 0 turns it off. Default 1800 (30 min)."],
-  ["update_branch", "Update from branch", "text", "Where new versions come from, e.g. main or origin/main. Empty: the branch this copy tracks."],
+  ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe; you get a notification with what changed."],
+  ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new release of this tool (in Manual: only in a Check now); the dashboard also looks once when it starts. 0 turns both off (Check for updates still works). Default 21600 (6 h); a value saved in config.json stays until you change it."],
+  ["update_branch", "Update from branch", "text", "The branch whose releases (tags like v1.2.0) this copy installs, e.g. main or origin/main. Empty: the branch this copy tracks."],
 ];
 let cfgLoaded = null, cfgDefaults = {}, cfgDrawn = "", saving = false, settingsReturn = null;
 function openSettings() {
@@ -1238,16 +1240,19 @@ if (OPEN_SETTINGS) openSettings();
 function inline(text) {                                // tiny markdown: **bold**, `code`
   return esc(text).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
 }
-function entryHtml(entry) {
-  const items = entry.lines.map(line => {
+function bulletsHtml(lines) {
+  return lines.length ? `<ul>${lines.map(line => {
     const bullet = line.replace(/^\s*[-*]\s+/, "");
     const tag = bullet.match(/^\*\*(Added|Changed|Fixed|Removed|Security)\*\*\s*(.*)$/i);
     return tag ? `<li><span class="tag ${tag[1].toLowerCase()}">${esc(tag[1])}</span><span>${inline(tag[2])}</span></li>`
                : `<li><span>${inline(bullet)}</span></li>`;
-  }).join("");
+  }).join("")}</ul>` : "";
+}
+function entryHtml(entry) {                             // a release (v1.2.0: its changes as parts), "Unreleased", or an older dated section
   const sha = entry.sha ? `<span class="sha">${esc(entry.sha.slice(0, 7))}</span>` : "";
+  const parts = (entry.parts || []).map(part => `<div class="ptitle">${esc(part.title)}</div>${bulletsHtml(part.lines)}`).join("");
   return `<div class="entry"><div class="etitle">${esc(entry.title)}</div>
-    <div class="emeta">${esc(entry.date)} ${sha}</div><ul>${items}</ul></div>`;
+    <div class="emeta">${esc(entry.date || (entry.version ? "" : "not in a release yet"))} ${sha}</div>${bulletsHtml(entry.lines)}${parts}</div>`;
 }
 
 function showWhatsNew() {
@@ -1256,7 +1261,8 @@ function showWhatsNew() {
   const body = u.current ? entryHtml(u.current) : '<p class="meta">No changelog entry for this version.</p>';
   const checked = (u.checkedAt ? `Last looked for updates ${ago(u.checkedAt)}` : "Not checked for updates yet") + (u.autoUpdate ? " · auto-update on" : "");
   const auto = u.autoResult && !u.autoResult.ok ? `<div class="warnbox">${esc(u.autoResult.message)}</div>` : "";
-  ask({title: "What's new", sub: `Version <span class="sha">${esc(u.localShort || "?")}</span> · ${esc(when)}`, body: auto + body,
+  const failed = u.error ? `<div class="warnbox">The last look for updates failed: ${esc(u.error)}</div>` : "";
+  ask({title: "What's new", sub: `Version <span class="sha">${esc(u.version || "?")}</span> · ${esc(when)}`, body: failed + auto + body,
     buttons: [{html: `<span class="left">${esc(checked)}</span>`}, {label: "Close", value: "close", primary: true}], focus: "close"});
 }
 
@@ -1269,9 +1275,9 @@ function showUpdate() {
     ? entries + `<details class="commits"><summary>All ${u.behind} commit${u.behind === 1 ? "" : "s"}</summary><ul>${fallback}</ul></details>`
     : `<div class="entry"><div class="etitle">Changes</div><ul>${fallback}</ul></div>`;
   if (u.dirty && u.dirty.length) body = `<div class="warnbox bad">This copy has local changes (${esc(u.dirty.slice(0, 3).join(", "))}${u.dirty.length > 3 ? " …" : ""}). The update will be refused until they are committed or reverted.</div>` + body;
-  else if (u.ahead > 0) body = `<div class="warnbox bad">This copy has ${u.ahead} local commit(s) that are not on ${esc(u.ref)}. Only a fast-forward is safe, so the update will be refused.</div>` + body;
+  else if (u.ahead > 0) body = `<div class="warnbox bad">This copy has ${u.ahead} local commit(s) that are not in ${esc(u.newVersion)}. Only a fast-forward is safe, so the update will be refused.</div>` + body;
   if (u.autoResult && !u.autoResult.ok) body = `<div class="warnbox">${esc(u.autoResult.message)}</div>` + body;
-  const sub = `<span class="sha">${esc(u.localShort)}</span> → <span class="sha">${esc(u.remoteShort)}</span> · ${u.behind} change${u.behind === 1 ? "" : "s"} on ${esc(u.ref)}`;
+  const sub = `<span class="sha">${esc(u.version)}</span> → <span class="sha">${esc(u.newVersion)}</span> · the newest release on ${esc(u.ref)}`;
   ask({title: "Update available", sub, body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Update now", primary: true, onclick: runUpdate}], focus: "cancel"});
 }
 
@@ -1289,7 +1295,8 @@ async function runUpdate() {
     const answer = await fetch("/api/update" + Q, {method: "POST"});
     result = await answer.json();
   } catch (failure) {
-    result = {ok: false, message: "The dashboard did not answer. Try again, or run git pull and ./install.sh."};
+    const release = (state && state.update && state.update.newVersion) || "<release>";
+    result = {ok: false, message: `The dashboard did not answer. Try again, or by hand: git fetch --tags && git merge --ff-only ${release} && ./install.sh`};
   }
   const closeButton = () => { $("dlgFoot").innerHTML = '<button id="dlgClose" class="primary">Close</button>'; $("dlgClose").onclick = () => finish("close"); $("dlgClose").focus(); };
   if (!result.ok || !result.updated) {
@@ -1301,7 +1308,7 @@ async function runUpdate() {
     closeButton(); load();
     return;
   }
-  const rows = [["green", "check", `Fast-forwarded <span class="sha">${esc(result.old.slice(0, 7))}</span> → <span class="sha">${esc(result.new.slice(0, 7))}</span>`]]
+  const rows = [["green", "check", `Fast-forwarded <span class="sha">${esc(result.from)}</span> → <span class="sha">${esc(result.to)}</span>`]]
     .concat((result.steps || []).map(step => [/FAILED/.test(step) ? "red" : "green", /FAILED/.test(step) ? "cross" : "check", esc(step)]));
   $("dlgBody").innerHTML = progress(rows.concat([["blue", "spinner", "Restarting the dashboard…"]]));
   const started = Date.now();
@@ -1313,7 +1320,7 @@ async function runUpdate() {
       const fresh = await answer.json();
       if (fresh.update && fresh.update.local === result.new) {
         $("dlgBody").innerHTML = progress(rows) + `<div class="done-big"><div class="icon green">${ICON.check}</div>
-          <div class="what">Updated to <span class="sha">${esc(result.new.slice(0, 7))}</span></div>
+          <div class="what">Updated to <span class="sha">${esc(result.to)}</span></div>
           <div class="meta">Reloading the page…</div></div>`;
         setTimeout(() => location.reload(), 1500);
         return;
@@ -1330,7 +1337,8 @@ async function checkForUpdates() {
   try {
     const body = await post("/api/update/check");
     if (state && body.update) { state.update = body.update; renderVersion(); }
-    toast(body.ok ? (body.update && body.update.behind > 0 ? `Update available: ${body.update.behind} change(s)` : "You have the latest version")
+    const u = body.update || {};
+    toast(body.ok ? (u.behind > 0 ? `Update available: ${u.newVersion}` : u.newVersion ? "You have the latest version" : `No release on ${u.ref} yet`)
                   : body.message || "Check failed", !body.ok);
   } catch (failure) {
     toast("Check failed", true);

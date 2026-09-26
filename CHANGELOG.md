@@ -1,8 +1,28 @@
 # Changelog
 
-Newest first. Every change adds a section here: the date, the short commit, a title, then one to four
-bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
-update, and "What's new" for the version you run.
+Newest first. The changes since the last release sit on top under "## Unreleased": one "### <title>" each,
+then one to four bullets that start with **Added**, **Changed** or **Fixed**. `bin/release.sh vX.Y.Z` turns
+that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes on GitHub, and the dashboard
+shows it before an update and in "What's new". The sections from before the first release
+("## <date> · <title>") stay as they are.
+
+## Unreleased
+
+### The first release
+- **Added** From now on pr-watch comes in releases: **Update** installs a release, and its notes are what the update shows. Everything from before is in the dated sections below.
+- **Added** What came in the last two days: five themes and Auto, in two groups (Default: Auto, Light, Dark; Colour themes: Ocean Breeze, Cosmic Purple, Steampunk); a header that stays tidy; **Manual** checking; one plain comment instead of a hold on a PR your own change request blocks; a resolved comment of yours counts as a change; reviews read the reference repos at their latest main; Settings never blocks on a missing value; the checks an approval skips are a setting; the tests run in about 2 minutes.
+
+### Releases: updates follow release tags
+- **Changed** Updates come as releases, tags like `v1.2.0`. **Update** shows only for a release newer than yours and installs exactly that release, never newer commits on `main`; local changes or local commits still stop it, with the reason. Its dialog shows the notes of every release after yours (two releases behind: both). The notification says "Update available: v1.2.0", or "PR watch updated to v1.2.0: …".
+- **Changed** The top bar shows the version you run, not a commit: `v1.2.0`, `v1.2.0+3` on a copy three commits past it, or the short commit before the first release. The Update button says **Update**; its tooltip names the release.
+- **Changed** The dashboard looks for a new release when it starts, and the watcher every 6 hours instead of every 30 minutes; a look that failed (offline) is tried again after 30 minutes, and **What's new** says why it failed. A value saved in `config.json` stays, also the 1800 the setup page wrote: empty **Update check every** in ⚙ Settings to take the new default. **Check for updates** still looks at once.
+- **Added** `bin/release.sh v1.2.0` cuts a release: it checks for a clean tree, a copy level with `main`, a new version, a `## Unreleased` section in this file and a `gh` login, and runs the tests. Then it turns that section into `## v1.2.0 · <date>`, tags it, pushes, and publishes the GitHub release with that section as its notes. If `main` moved during the tests, or the push fails, nothing is released and nothing is left to undo. `--dry-run` changes nothing.
+
+## 2026-09-26 · Releases: updates follow release tags
+- **Changed** Updates come as releases, tags like `v1.2.0`. **Update** shows only for a release newer than yours and installs exactly that release, never newer commits on `main`; local changes or local commits still stop it, with the reason. Its dialog shows the notes of every release after yours (two releases behind: both). The notification says "Update available: v1.2.0", or "PR watch updated to v1.2.0: …".
+- **Changed** The top bar shows the version you run, not a commit: `v1.2.0`, `v1.2.0+3` on a copy three commits past it, or the short commit before the first release. The Update button says **Update**; its tooltip names the release.
+- **Changed** The dashboard looks for a new release when it starts, and the watcher every 6 hours instead of every 30 minutes; a look that failed (offline) is tried again after 30 minutes, and **What's new** says why it failed. A value saved in `config.json` stays, also the 1800 the setup page wrote: empty **Update check every** in ⚙ Settings to take the new default. **Check for updates** still looks at once.
+- **Added** `bin/release.sh v1.2.0` cuts a release: it checks for a clean tree, a copy level with `main`, a new version, a `## Unreleased` section in this file and a `gh` login, and runs the tests. Then it turns that section into `## v1.2.0 · <date>`, tags it, pushes, and publishes the GitHub release with that section as its notes. If `main` moved during the tests, or the push fails, nothing is released and nothing is left to undo. `--dry-run` changes nothing.
 
 ## 2026-09-26 · Manual checking
 - **Added** **Manual** in the header: a small hand, the first button before 1m 5m 15m 30m 1h, lit when on. The watcher then never checks by itself, not at login, at install or on Resume: only **Check now** starts a check, and the Stale-main guard and the update check run in it. The chip shows a still hand and "manual · last check 12 min ago" instead of the countdown. 1m to 1h bring the schedule back. ⚙ Settings and the setup page take `0` in "Check every (s)" for the same.

@@ -9,13 +9,14 @@ State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a
                                      resolvedBy {login} or null, path, comments {nodes [{author {login}}]}]},
                                      "graphql_error" (makes only its GraphQL queries fail)
     calls.log                        every call, one JSON line
-    mutations.log                    every call that would change GitHub (POST/PUT/PATCH/DELETE, auth login):
-                                     recorded here and applied to the fixtures (reviews, dismissals, new
-                                     issue comments), never sent
+    mutations.log                    every call that would change GitHub (POST/PUT/PATCH/DELETE, auth login,
+                                     release create): recorded here and applied to the fixtures (reviews,
+                                     dismissals, new issue comments), never sent
 
 Supported: --version; auth status [--hostname]; auth login --web; auth refresh; api (GET, and -X/-f/--input
 writes; comments paged by per_page and page) with --jq for the simple forms the code uses; api graphql: the
-reviewThreads query (paged by first and after), and any mutation recorded as a write; pr list; pr view.
+reviewThreads query (paged by first and after), and any mutation recorded as a write; pr list; pr view;
+release create (recorded with the folder it ran in and its notes).
 Anything else fails loudly and is logged as "unhandled".
 """
 import fcntl
@@ -352,6 +353,19 @@ def pr():
     die(f"fake gh: unsupported pr call: {' '.join(ARGS)}", kind="pr")
 
 
+# ---------- release ----------
+
+def release():
+    """gh release create <tag> [--title T] [--notes-file F] [--verify-tag], as bin/release.sh runs it."""
+    if ARGS[1:2] != ["create"] or len(ARGS) < 3:
+        die(f"fake gh: unsupported release call: {' '.join(ARGS)}", kind="release")
+    need_login()
+    notes = option("--notes-file")
+    log("mutations.log", {"at": now(), "host": HOST, "method": "RELEASE", "path": f"release create {ARGS[2]}",
+                          "args": ARGS, "cwd": os.getcwd(), "notes": open(notes).read() if notes else None})
+    print(f"https://{HOST}/acme/pr-watch/releases/tag/{ARGS[2]}")
+
+
 def main():
     if not os.path.isdir(ROOT):
         die(f"fake gh: no {ROOT}: run it through tests/sandbox.sh or tests/run.sh", 2)
@@ -365,6 +379,8 @@ def main():
         return api()
     if ARGS[0] == "pr":
         return pr()
+    if ARGS[0] == "release":
+        return release()
     die(f"fake gh: unsupported call: {' '.join(ARGS)}", kind="other")
 
 

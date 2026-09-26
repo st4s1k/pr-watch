@@ -60,7 +60,7 @@ DEFAULTS = {
     "tickets_dir": "~/tickets",
     "reference_repos": [],
     "approval_skip_checks": [],
-    "update_check_interval": 1800,
+    "update_check_interval": 21600,
     "update_branch": "",
     "auto_update": False,
     "auto_review": {},

@@ -54,9 +54,13 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
                            status: <state_dir>/refs.json, no git, no network)
     POST /api/refs/fetch   Fetch now: bin/refs.py sync (git fetch each one; never their files or branches), then
                            {"ok", "message", "repos"}
-    POST /api/update/check fetches the upstream branch now (bin/update.py check) and returns the update info
-    POST /api/update       fast-forwards this repo to its upstream branch (bin/update.py apply), then restarts
-                           on the same port and token
+    POST /api/update/check fetches the upstream branch and its release tags now (bin/update.py check) and returns
+                           the update info; a new release found this way needs no notification (the person saw
+                           it). The server also looks once when it starts, unless update_check_interval is 0 (in
+                           Manual too); the watcher announces what that finds, at its next check (in Manual: the
+                           next Check now).
+    POST /api/update       fast-forwards this repo to the newest release (bin/update.py apply), then restarts on
+                           the same port and token
     GET  /api/setup/state  what the wizard needs: checks, gh hosts, current config, paths, the guard's holds
     POST /api/setup/...    fix, login, repos, readable, jira, hook-preview, install, uninstall (see setup.html).
                            install refuses a session-hook folder that cannot take the hook ("hooks.<i>" errors)
@@ -758,6 +762,18 @@ def update_info():
         return update.status(prwatch.load(allow_missing=True))
     except Exception as failure:                          # e.g. not a git checkout: no badge, no button
         return {"error": str(failure)[:200]}
+
+
+def look_for_update():
+    """One look for a new release when the server starts, as apps do at launch (the watcher looks every
+    update_check_interval; 0 turns both off). Also in Manual (check_interval 0), where the watcher looks only in a
+    Check now. The watcher announces what it finds, at its next cycle."""
+    try:
+        config = prwatch.load()
+        if int(config.get("update_check_interval") or 0) > 0:
+            update.check(config, write=not DRY_RUN)
+    except Exception:                                     # e.g. a config.json that does not parse: no look
+        pass
 
 
 # ---------- actions on GitHub: Unblock and Release (only the guard's own holds) ----------
@@ -1557,9 +1573,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/update/check":
             try:
-                info = update.check(prwatch.load(), write=not DRY_RUN)
+                info = update.check(prwatch.load(), write=not DRY_RUN, seen=True)
                 ok, message = not info.get("error"), info.get("error") or (
-                    f"{info.get('behind')} change(s) available" if info.get("behind") else "up to date")
+                    f"{info['newVersion']} is available" if info.get("behind")
+                    else "up to date" if info.get("newVersion") else f"no release on {info.get('ref')} yet")
             except Exception as failure:
                 ok, message = False, f"check failed: {str(failure)[:200]}"
             self.send(200 if ok else 500, {"ok": ok, "message": message, "update": update_info()})
@@ -1770,6 +1787,7 @@ def main():
     threading.Thread(target=idle_stop, args=(server,), daemon=True).start()
     if config_exists():
         threading.Thread(target=refresh, daemon=True).start()   # warm the cache while the browser opens
+        threading.Thread(target=look_for_update, daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
     if opening:
         subprocess.run(["open", url])

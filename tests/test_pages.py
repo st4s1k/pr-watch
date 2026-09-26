@@ -1,7 +1,7 @@
 """The pages themselves. Every theme's colours are checked from common.css (no browser). The rest runs the dashboard
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
-fake launchctl), Buy me a coffee, Recent's pages, the themes, and the page with browser storage off. Without
-Google Chrome those are skipped."""
+fake launchctl), the header's chip and watch owner, Buy me a coffee, Recent's pages, the themes, and the page with
+browser storage off. Without Google Chrome those are skipped."""
 import base64
 import json
 import os
@@ -11,6 +11,7 @@ import struct
 import sys
 import unittest
 import zlib
+from datetime import datetime, timedelta, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -257,6 +258,66 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.plist()["StartInterval"], 900)
         with open(self.box.config) as saved:
             self.assertEqual(json.load(saved)["check_interval"], 900)
+        self.assertEqual(page.errors(), [])
+
+    def test_the_chip_says_checking_now_alone_while_a_check_runs(self):
+        page = self.page()
+
+        def chip(health, watcher):                        # the chip for this health and watcher; `at(s)`: s seconds ago
+            return page.js("(at => { state.fetchedAt = at(0); state.health = " + health + ";"
+                           " Object.assign(state.watcher, {running: true, paused: null, interval: 60}, " + watcher + ");"
+                           " renderChip(); return [$('chipText').textContent, $('chipNext').textContent,"
+                           " $('ring').getAttribute('class')]; })(s => new Date(Date.now() - s * 1000).toISOString())")
+        ok = "{level: 'green', kind: 'ok', text: 'OK', since: at(600)}"   # the OK state's own since is not the age
+        self.assertEqual(chip(ok, "{checking: true, lastCheck: at(5), lastFinished: at(65)}"),
+                         ["checking now", "", "ring checking"], "during a check: no age next to it")
+        self.assertEqual(chip(ok, "{checking: false, lastCheck: at(20), lastFinished: at(15)}"),
+                         ["OK · 15 s ago", "next in 40 s", "ring"], "after it: the age of the last finished check")
+        self.assertEqual(chip(ok, "{checking: false, lastCheck: at(61), lastFinished: at(56)}"),
+                         ["checking now", "", "ring checking"], "the countdown at zero, the check not started yet")
+        self.assertEqual(chip(ok, "{checking: false, lastCheck: null, lastFinished: null}"),
+                         ["checking now", "", "ring checking"], "before the first check")
+        down = "{level: 'amber', kind: 'down', text: 'GitHub down', since: '2026-09-25T14:02:00Z'}"
+        self.assertEqual(chip(down, "{checking: true, lastCheck: at(5), lastFinished: at(65)}")[:2],
+                         ["GitHub down since " + page.js("hhmm('2026-09-25T14:02:00Z')"), "checking now"], "kept")
+        stopped = "{level: 'red', kind: 'plain', text: 'Stopped'}"
+        self.assertEqual(chip(stopped, "{checking: false, lastCheck: at(420), lastFinished: at(415)}"),
+                         ["Stopped", "", "ring"], "no check for 7 min and none running: not \"checking now\"")
+
+        def due(watcher):                                 # does the page refresh in 5 s, not 10?
+            return page.js("(at => refreshDue(Object.assign({running: true, interval: 60}, " + watcher + ")))"
+                           "(s => new Date(Date.now() - s * 1000).toISOString())")
+        self.assertTrue(due("{checking: true, lastCheck: at(5)}"), "a check runs: its end shows at once")
+        self.assertFalse(due("{checking: false, lastCheck: at(5)}"), "a check just finished")
+        self.assertTrue(due("{checking: false, lastCheck: at(64)}"), "the next one is due: it lands any moment")
+        self.assertFalse(due("{running: false, checking: true, lastCheck: at(5)}"), "the watcher is not loaded")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_header_names_the_watch_owner_only_while_its_heartbeat_is_fresh(self):
+        box = Sandbox()                                   # its own server, on a clock the test moves (PR_WATCH_NOW)
+        self.addCleanup(box.close)
+        beat = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=10)
+        clock, owner = os.path.join(box.tmp, "now"), os.path.join(box.state, "watch-owner.json")
+
+        def now(after):
+            with open(clock, "w") as out:
+                out.write((beat + after).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        now(timedelta(minutes=1))
+        session, heartbeat = "5e55a0b1-2c3d-4e5f-8a9b-0c1d2e3f4a5b", beat.strftime("%Y-%m-%dT%H:%M:%SZ")
+        with open(owner, "w") as out:
+            json.dump({"session": session, "pid": 4242, "heartbeat": heartbeat}, out)
+        proc, base, token = box.start_server(env={"PR_WATCH_NOW": clock})
+        page = self.page(f"{base}/?t={token}", box=box)
+        line = "[document.getElementById('owner').textContent, document.getElementById('owner').title]"
+        seen = page.js(f"hhmm('{heartbeat}')")
+        detail = f"Session {session}, pid 4242, last heartbeat {seen}"
+        self.assertEqual(page.js(line), ["Watched by session 5e55a0b1", detail])
+        now(timedelta(minutes=3, seconds=1))
+        page.js("load()")
+        self.assertEqual(page.js(line), [f"Nobody is watching\n(last seen {seen})", detail])
+        os.remove(owner)
+        page.js("load()")
+        self.assertEqual(page.js(line), ["Nobody is watching", "No coding-agent session follows the events"])
         self.assertEqual(page.errors(), [])
 
     def test_recent_shows_five_a_page_newest_first_and_keeps_the_page(self):

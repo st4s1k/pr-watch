@@ -9,7 +9,12 @@
 #                                     watch prints no list but resumes the logs where its last Monitor stopped
 #                                     (bin/follow.py keeps the offsets per session), so nothing written while
 #                                     it was down is lost. Blank lines are dropped: each line wakes the session. When another session holds or takes
-#                                     the watch it prints one line and exits.
+#                                     the watch it prints one line and exits. So it does when the session that
+#                                     armed it has ended (the first process above this loop that is not a
+#                                     shell: the coding agent): a session killed or closed without stopping its
+#                                     Monitor leaves the loop running under launchd, and its heartbeat would
+#                                     keep the watch for nobody. A process above the agent may end (its daemon
+#                                     restarting for an update) while the session runs on: the loop goes on.
 #   watch-events.sh --wait <session>  a background wait (not a Monitor: no expiry, silent while it waits). Exits
 #                                     with one line once the owner has been silent 3 minutes: arm the Monitor.
 # PR_WATCH_BEAT: seconds between two checks (default 60; the tests use less).
@@ -34,6 +39,13 @@ if [ -n "$WAIT" ]; then
 fi
 
 size() { stat -f %z "$1" 2> /dev/null || echo 0; }
+AGENT=$(p=$PPID; while [ "${p:-1}" -gt 1 ]; do   # the session that armed us: skip the shells it ran us in
+  case $(ps -o ucomm= -p "$p" | tr -d ' ') in
+    (sh|bash|zsh|dash|ksh|fish) p=$(ps -o ppid= -p "$p" | tr -d ' ') ;;
+    (*) echo "$p"; break ;;
+  esac
+done)
+armed() { [ -z "$AGENT" ] || ps -p "$AGENT" > /dev/null; }   # that session still runs
 EV0=$(size "$STATE/events.log"); AC0=$(size "$STATE/actions.log")   # before taking the watch: nothing is missed
 out=$("$PY" "$HERE/watch-prs.py" heartbeat "$SESSION" $$ 2>&1); rc=$?
 if [ $rc = 3 ]; then
@@ -58,10 +70,14 @@ case $out in
   "took the watch"*) "$PY" "$HERE/watch-prs.py" waiting 2> /dev/null & LIST=$! ;;   # in the background: no late heartbeat
 esac
 while nap; do
+  armed || { rc=ended; break; }
   out=$("$PY" "$HERE/watch-prs.py" heartbeat "$SESSION" $$ 2>&1); rc=$?
   [ $rc = 0 ] || break
 done
-if [ $rc = 3 ]; then
+if [ $rc = ended ]; then
+  echo "the session that armed this Monitor has ended: this Monitor stopped (a session that still runs arms it" \
+    "again: $HERE/watch-events.sh $SESSION)"
+elif [ $rc = 3 ]; then
   echo "another session took over the watch: this Monitor stopped; wait in the background instead:" \
     "$HERE/watch-events.sh --wait $SESSION"
 else

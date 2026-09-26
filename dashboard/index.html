@@ -76,7 +76,7 @@
 .lockbox .what { font-weight: 650; color: var(--blue); }
 .lockbox.slow .what { color: var(--amber); } .lockbox.stuck .what { color: var(--red); }
 .titlebox { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.owner { color: var(--muted); font-size: 12px; font-weight: 500; }
+.owner { color: var(--muted); font-size: 12px; font-weight: 500; white-space: pre-line; }
 header { gap: 12px; }
 .hright { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .bar { display: inline-flex; gap: 3px; }
@@ -388,24 +388,25 @@ function renderChip() {
   const h = state.health || {level: "grey", kind: "plain", text: "…"}, w = state.watcher;
   const chip = $("chip"), ring = $("ring"), fg = $("ringFg"), full = 50.27;
   let level = h.level, text = h.text, next = "";
-  if (h.kind === "ok") text = h.since ? "OK · " + ago(h.since) : "OK";
+  if (h.kind === "ok") text = w.lastFinished ? "OK · " + ago(w.lastFinished) : "OK";   // from the last finished check
   if (h.kind === "down") text = "GitHub down since " + hhmm(h.since);
   if (h.kind === "paused") text = "Paused since " + hhmm(h.since) + (h.until ? " · until " + hhmm(h.until) : "");
-  let ringClass = "ring", offset = full;
+  let ringClass = "ring", offset = full, checking = false;
   if (dataStale()) {                                     // stop the countdown: nothing here is current
     level = "stale"; text = "data from " + hhmm(state.fetchedAt || state.now);
   } else if (w.running && !w.paused) {
     const period = w.interval || 60;
-    if (w.checking || !w.lastCheck) { ringClass = "ring checking"; offset = full * 0.75; next = "checking…"; }
-    else {
-      const left = Math.round((Date.parse(w.lastCheck) + period * 1000 - Date.now()) / 1000);
-      if (left > 0) { offset = full * (1 - left / period); next = `next in ${left} s`; }
-      else { ringClass = "ring checking"; offset = full * 0.75; next = "checking…"; }
-    }
+    const left = w.lastCheck ? Math.round((Date.parse(w.lastCheck) + period * 1000 - Date.now()) / 1000) : 0;   // 0: due
+    // a check runs, or it is due and about to start: only an OK watcher is sure to start it (not a Stopped or Slow one)
+    checking = w.checking || h.kind === "ok" && left <= 0;
+    if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
+    else if (left > 0) { offset = full * (1 - left / period); next = `next in ${left} s`; }
   }
+  if (checking && h.kind === "ok") text = "checking now";   // alone: an "OK · 2 min ago" next to it reads as stuck
+  else if (checking) next = "checking now";
   chip.className = "chip " + level;
   $("chipText").textContent = text; $("chipNext").textContent = next;
-  chip.title = (h.detail || "") + (next ? `\nNext check: ${next}` : "");
+  chip.title = (h.detail || "") + (checking ? "\nChecking now" : next ? `\nNext check: ${next}` : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
 }
 
@@ -413,8 +414,9 @@ function renderHeader() {
   const w = state.watcher;
   if (state.title) { $("title").textContent = state.title; document.title = state.title; }
   renderChip();
-  const o = state.watchOwner;                        // the one session that follows the events
-  $("owner").textContent = o && o.live ? `Watched by session ${o.session.slice(0, 8)}` : "No session watching";
+  const o = state.watchOwner;                        // the one session that follows the events: live = a heartbeat in the last 3 min
+  $("owner").textContent = o && o.live ? `Watched by session ${o.session.slice(0, 8)}`
+    : o ? `Nobody is watching\n(last seen ${hhmm(o.heartbeat)})` : "Nobody is watching";   // two lines: the header keeps one row
   $("owner").title = o ? `Session ${o.session}, pid ${o.pid}, last heartbeat ${hhmm(o.heartbeat)}` : "No coding-agent session follows the events";
   const paused = !!w.paused;
   $("pauseBtn").textContent = paused || !w.running ? "Resume" : "Pause";
@@ -948,10 +950,11 @@ setInterval(() => {                                   // keep the ages and the c
   if (state.watcher.paused) renderHeader();
 }, 1000);
 setInterval(() => { if (!busy && !dialogBusy && !runBusy) load(); }, 10000);
-setInterval(() => {                                   // a check just landed: refresh at once, not in 10 s
-  if (!busy && !dialogBusy && !runBusy && state && state.watcher.running && state.watcher.lastCheck
-      && Date.now() - Date.parse(state.watcher.lastCheck) > (state.watcher.interval || 60) * 1000 + 3000) load();
-}, 5000);
+function refreshDue(w) {                              // a check runs or just landed: refresh at once, not in 10 s
+  const landed = !!w.lastCheck && Date.now() - Date.parse(w.lastCheck) > (w.interval || 60) * 1000 + 3000;
+  return !!w.running && (!!w.checking || landed);
+}
+setInterval(() => { if (!busy && !dialogBusy && !runBusy && state && refreshDue(state.watcher)) load(); }, 5000);
 load();
 
 // ---------- Settings: every key of config.json ----------

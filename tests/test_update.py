@@ -1,43 +1,59 @@
-"""Automatic updates in a sandbox: a copy of this repo is "installed" from a local bare remote, the remote gets a
-new commit, and the installed copy's watcher cycle decides. No network: only local folders are fetched."""
+"""Updates and releases in a sandbox: a copy of this repo is "installed" from a local bare remote that has releases
+(tags vX.Y.Z); the remote gets a newer release and a commit after it, and the installed copy's watcher cycle and
+dashboard decide. bin/release.sh cuts a release into such a remote, and the fake gh records `gh release create`.
+No network: only local folders are fetched."""
+import fcntl
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import unittest
+from datetime import date, datetime, timedelta, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
-from sandbox import Sandbox  # noqa: E402
+from sandbox import Sandbox, alive  # noqa: E402
+from test_server import Client  # noqa: E402
 
 GIT = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "init.defaultBranch=main",
-       "-c", "commit.gpgsign=false"]
+       "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]
+HEADER = "# Changelog\n\nNewest first.\n\n"
+OLD = ("## 2029-12-31 · 1a2b3c4 · Before releases\n- **Fixed** A change from before releases.\n\n"
+       "## 2029-12-30 · The first change\n- **Added** The very first thing.\n")
 
 
-class AutoUpdate(unittest.TestCase):
+def section(version, day, *changes):
+    """A CHANGELOG.md section: "## <version> · <day>" ("## Unreleased" without a version), then each change as
+    "### <title>" with one bullet."""
+    head = f"## {version} · {day}" if version else "## Unreleased"
+    return head + "\n" + "".join(f"\n### {title}\n- **Added** {text}\n" for title, text in changes) + "\n"
+
+
+V100 = section("v1.0.0", "2030-01-01", ("The first release", "The start."))
+V110 = section("v1.1.0", "2030-01-02", ("A test change", "A thing for the test."))
+V120 = section("v1.2.0", "2030-01-03", ("Another change", "One more thing."), ("A third change", "And another."))
+NEXT = section(None, None, ("Not released yet", "Something on main only."))
+
+
+class Copies(unittest.TestCase):
+    """src: the maintainer's copy, which pushes to remote.git and has released v1.0.0; installed: a clone of the
+    remote at v1.0.0, as the setup makes one."""
+
     def setUp(self):
         self.box = Sandbox()
         home = self.box.home
         self.src, self.remote, self.installed = (os.path.join(home, name) for name in ("src", "remote.git", "installed"))
         shutil.copytree(REPO, self.src, ignore=shutil.ignore_patterns(".git", "__pycache__", "config.json", "*.png"))
         self.git(self.src, "init", "-q")
-        self.git(self.src, "add", "-A")
-        self.git(self.src, "commit", "-q", "-m", "v1")
+        self.v1 = self.commit("v1", V100, tag="v1.0.0")
         self.git(home, "clone", "-q", "--bare", self.src, self.remote)
-        self.git(home, "clone", "-q", self.remote, self.installed)
         self.git(self.src, "remote", "add", "origin", self.remote)
-        with open(os.path.join(self.src, "CHANGELOG.md")) as source:
-            text = source.read()
-        head, _, rest = text.partition("\n## ")
-        with open(os.path.join(self.src, "CHANGELOG.md"), "w") as out:
-            out.write(head + "\n## 2030-01-01 · A test change\n- **Added** A thing for the test.\n\n## " + rest)
-        self.git(self.src, "commit", "-q", "-am", "v2")
-        self.git(self.src, "push", "-q", "origin", "main")
-        self.v2 = self.git(self.src, "rev-parse", "HEAD")
-        self.v1 = self.git(self.installed, "rev-parse", "HEAD")
-        self.box.edit_config(lambda c: c.update(update_check_interval=300))
+        self.git(self.src, "fetch", "-q", "origin")
+        self.git(self.src, "branch", "-q", "-u", "origin/main")
+        self.git(home, "clone", "-q", self.remote, self.installed)
 
     def tearDown(self):
         self.box.close()
@@ -45,30 +61,72 @@ class AutoUpdate(unittest.TestCase):
     def git(self, where, *args):
         return subprocess.run(GIT + ["-C", where, *args], check=True, capture_output=True, text=True).stdout.strip()
 
-    def cycle(self):
-        return self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "pr-watchd.py")],
-                            env={"PR_WATCH_APPLY_DRY": "1"}, cwd=self.installed, timeout=180)
+    def commit(self, message, *sections, tag=None, push=False):
+        """A commit in src whose CHANGELOG.md has these sections on top of the ones from before releases."""
+        with open(os.path.join(self.src, "CHANGELOG.md"), "w") as out:
+            out.write(HEADER + "".join(sections) + OLD)
+        self.git(self.src, "add", "-A")
+        self.git(self.src, "commit", "-q", "-m", message)
+        if tag:
+            self.git(self.src, "tag", "-a", tag, "-m", f"Release {tag}")
+        if push:
+            self.git(self.src, "push", "-q", "--follow-tags", "origin", "main")
+        return self.git(self.src, "rev-parse", "HEAD")
 
-    def auto(self):
-        out = self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "auto"],
+    def update_py(self, *args):
+        out = self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), *args],
                            env={"PR_WATCH_APPLY_DRY": "1"}, cwd=self.installed).stdout
-        return json.loads(out.strip().splitlines()[-1])
+        return json.loads(out)
+
+    def cycle(self, **env):
+        return self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "pr-watchd.py")],
+                            env=dict({"PR_WATCH_APPLY_DRY": "1"}, **env), cwd=self.installed, timeout=180)
+
+    def looked(self, ago=None):
+        """Moves the last look back in time, `ago` seconds (None: long ago), so the next one may be due."""
+        moment = datetime.now(timezone.utc) - timedelta(seconds=ago) if ago else datetime(2020, 1, 1)
+        info = dict(self.saved(), checkedAt=moment.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        with open(os.path.join(self.box.state, "update.json"), "w") as out:
+            json.dump(info, out)
+
+    def saved(self):
+        """update.json as the last look wrote it."""
+        try:
+            with open(os.path.join(self.box.state, "update.json")) as saved:
+                return json.load(saved)
+        except (OSError, ValueError):
+            return {}
 
     def texts(self):
-        return [n[n.index("-message") + 1] for n in self.box.notifications() if "-message" in n]
+        """The update notifications, oldest first."""
+        return [n[n.index("-message") + 1] for n in self.box.notifications() if "-message" in n and "pr-watch-update" in n]
+
+
+class AutoUpdate(Copies):
+    """The remote has v1.1.0 and one commit after it on main; the installed copy runs v1.0.0."""
+
+    def setUp(self):
+        super().setUp()
+        self.v11 = self.commit("v2", V110, V100, tag="v1.1.0")
+        self.head = self.commit("after v2", NEXT, V110, V100, push=True)
+        self.box.edit_config(lambda c: c.update(update_check_interval=300))
 
     def test_off_only_offers_the_button(self):
         self.cycle()
+        self.cycle()                                       # no look due: nothing said twice
+        self.looked()
+        self.cycle()                                       # a new look finds the same release: nothing said again
         self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v1)
-        self.assertIn("pr-watch update available (1 change)", self.box.state_file("events.log"))
-        self.assertIn("Update available (1 change)", self.texts())
+        self.assertEqual(self.box.state_file("events.log").count("pr-watch update available: v1.1.0"), 1)
+        self.assertEqual(self.texts(), ["Update available: v1.1.0"])
 
-    def test_on_updates_by_itself(self):
+    def test_on_installs_the_release_not_the_branch_head(self):
         self.box.edit_config(lambda c: c.update(auto_update=True))
         result = self.cycle()
-        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v2, result.stdout + result.stderr)
-        self.assertIn(f"PR watch updated to {self.v2[:7]}: A thing for the test.", self.texts())
-        self.assertIn("pr-watch auto-updated", self.box.state_file("actions.log"))
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v11, result.stdout + result.stderr)
+        self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])
+        self.assertIn("pr-watch auto-updated v1.0.0 -> v1.1.0", self.box.state_file("actions.log"))
+        self.assertEqual(self.update_py("status")["version"], "v1.1.0")
 
     def test_local_changes_are_refused_once(self):
         self.box.edit_config(lambda c: c.update(auto_update=True))
@@ -76,29 +134,73 @@ class AutoUpdate(unittest.TestCase):
             out.write("\nlocal edit\n")
         self.cycle()
         self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v1)
-        refused = [t for t in self.texts() if t.startswith("Update not installed")]
-        self.assertEqual(len(refused), 1)
-        self.assertIn("local changes", refused[0])
-        again = self.auto()
-        self.assertEqual(again["action"], "none")
-        self.assertIn("already tried", again["message"])
-        self.assertEqual(len([t for t in self.texts() if t.startswith("Update not installed")]), 1, "no loop")
+        [refused] = self.texts()
+        self.assertTrue(refused.startswith("Update not installed: local changes"), refused)
+        again = self.update_py("auto")
+        self.assertEqual(again, {"action": "none", "message": "already tried v1.1.0"})
+        self.cycle()
+        self.assertEqual(self.texts(), [refused], "no loop, and no \"Update available\" on top")
 
     def test_a_refusal_is_not_retried_by_later_checks(self):
         self.box.edit_config(lambda c: c.update(auto_update=True))
         with open(os.path.join(self.installed, "README.md"), "a") as out:
             out.write("\nlocal edit\n")
-        state = os.path.join(self.box.state, "update.json")
         for _ in range(3):
             self.cycle()
-            with open(state) as saved:                     # the next cycle's check is due again
-                info = json.load(saved)
-            info["checkedAt"] = "2020-01-01T00:00:00Z"
-            with open(state, "w") as out:
-                json.dump(info, out)
-        self.assertEqual(len([t for t in self.texts() if t.startswith("Update not installed")]), 1, self.texts())
+            self.looked()                                  # the next cycle's look is due again
+        [refused] = self.texts()
+        self.assertTrue(refused.startswith("Update not installed"), refused)
         refused = [line for line in self.box.state_file("actions.log").splitlines() if "auto-update refused" in line]
         self.assertEqual(len(refused), 1, refused)
+
+    def test_a_review_holds_it_back_and_it_installs_after(self):
+        """While a review runs here the automatic update waits, tried again each cycle, with one notification;
+        then it installs."""
+        self.box.edit_config(lambda c: c.update(auto_update=True))
+        review = subprocess.Popen(["/bin/sleep", "97531"])
+        try:
+            for _ in range(3):
+                self.cycle(PR_WATCH_REVIEW_PATTERN="sleep 97531")
+        finally:
+            review.kill()
+            review.wait()
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v1)
+        self.assertEqual(self.texts(), ["Update available: v1.1.0"])
+        self.cycle()
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v11, self.texts())
+        self.assertEqual(self.texts(), ["Update available: v1.1.0", "PR watch updated to v1.1.0: A thing for the test."])
+
+    def test_it_names_the_release_it_installs(self):
+        """A release that came out after the look (e.g. while a review ran): the update installs the newest, and
+        the notification names that one."""
+        self.box.edit_config(lambda c: c.update(auto_update=True))
+        self.assertEqual(self.update_py("check")["newVersion"], "v1.1.0")
+        v12 = self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
+        self.assertEqual(self.update_py("auto")["action"], "updated")
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), v12)
+        self.assertEqual(self.texts(), ["PR watch updated to v1.2.0: One more thing."])
+        self.assertEqual((self.saved()["autoTried"], self.saved()["notified"]), ("v1.2.0", "v1.2.0"))
+
+    def test_a_failed_look_is_tried_again_after_30_min(self):
+        """Offline at the look (e.g. at login): the next look comes after 30 min, not after the 6 h interval, and
+        What's new says why the last one failed. A look that worked waits the whole interval."""
+        self.box.edit_config(lambda c: c.update(update_check_interval=21600))
+        os.rename(self.remote, self.remote + ".away")
+        self.cycle()
+        self.assertTrue(self.update_py("status")["error"].startswith("fetch failed"), self.saved())
+        os.rename(self.remote + ".away", self.remote)
+        self.looked(29 * 60)
+        before = self.saved()["checkedAt"]
+        self.cycle()
+        self.assertEqual((self.saved()["checkedAt"], self.texts()), (before, []), "no look due yet")
+        self.looked(30 * 60)
+        self.cycle()
+        self.assertEqual(self.texts(), ["Update available: v1.1.0"])
+        self.assertIsNone(self.update_py("status")["error"])
+        self.looked(30 * 60)
+        before = self.saved()["checkedAt"]
+        self.cycle()
+        self.assertEqual(self.saved()["checkedAt"], before, "no look due")
 
     def test_diverged_is_refused(self):
         self.box.edit_config(lambda c: c.update(auto_update=True))
@@ -109,7 +211,265 @@ class AutoUpdate(unittest.TestCase):
         local = self.git(self.installed, "rev-parse", "HEAD")
         self.cycle()
         self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), local)
-        self.assertTrue(any("diverged" in t for t in self.texts()), self.texts())
+        self.assertTrue(any("diverged" in t and "not in v1.1.0" in t for t in self.texts()), self.texts())
+
+    def test_commits_after_the_newest_release_are_no_update(self):
+        self.git(self.installed, "fetch", "-q", "--tags", "origin")
+        self.git(self.installed, "merge", "-q", "--ff-only", self.v11)
+        self.box.edit_config(lambda c: c.update(auto_update=True))
+        self.cycle()                                       # main is one commit further, with no release
+        info = self.update_py("status")
+        self.assertEqual((info["version"], info["newVersion"], info["behind"], info["changes"]),
+                         ("v1.1.0", "v1.1.0", 0, []))
+        self.assertEqual(self.texts(), [])
+        self.assertNotIn("update available", self.box.state_file("events.log"))
+        self.assertEqual(self.update_py("apply")["message"], "already up to date at v1.1.0")
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v11)
+
+    def test_the_version_is_the_release_or_how_far_past_it(self):
+        self.assertEqual(self.update_py("status")["version"], "v1.0.0")
+        self.git(self.installed, "fetch", "-q", "--tags", "origin")
+        self.git(self.installed, "merge", "-q", "--ff-only", self.head)
+        info = self.update_py("status")
+        self.assertEqual((info["version"], info["release"], info["localShort"]), ("v1.1.0+1", "v1.1.0", self.head[:7]))
+        self.assertEqual(info["current"]["title"], "Unreleased", "What's new on main: the changes not released yet")
+        self.git(self.installed, "tag", "-d", "v1.0.0", "v1.1.0")
+        self.assertEqual(self.update_py("status")["version"], self.head[:7], "no release: the commit")
+
+    def test_an_update_shows_every_release_after_the_one_installed(self):
+        self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
+        info = self.update_py("check")
+        self.assertEqual((info["version"], info["newVersion"], info["behind"]), ("v1.0.0", "v1.2.0", 3))
+        self.assertEqual([(entry["title"], entry["date"], [part["title"] for part in entry["parts"]])
+                          for entry in info["changes"]],
+                         [("v1.2.0", "2030-01-03", ["Another change", "A third change"]),
+                          ("v1.1.0", "2030-01-02", ["A test change"])], "both releases, not the one installed")
+        self.assertEqual(info["changes"][1]["parts"][0]["lines"], ["- **Added** A thing for the test."])
+        entries = self.update_py("changelog")             # the sections from before releases still read
+        self.assertEqual([(e["title"], e["version"], e["date"], e["sha"]) for e in entries],
+                         [("v1.0.0", "v1.0.0", "2030-01-01", None),
+                          ("Before releases", None, "2029-12-31", "1a2b3c4"),
+                          ("The first change", None, "2029-12-30", None)])
+        self.assertEqual((entries[1]["lines"], entries[1]["parts"]), (["- **Fixed** A change from before releases."], []))
+        unreleased = self.update_py("changelog", self.head)[0]
+        self.assertEqual((unreleased["title"], unreleased["version"], unreleased["date"]), ("Unreleased", None, None))
+        self.assertEqual(unreleased["parts"], [{"title": "Not released yet",
+                                                "lines": ["- **Added** Something on main only."]}])
+
+    def test_the_dashboard_looks_when_it_starts_and_the_watcher_tells(self):
+        self.box.edit_config(lambda c: c.update(update_check_interval=21600))
+        proc, _, _ = self.box.start_server(repo=self.installed)
+        state = os.path.join(self.box.state, "update.json")
+
+        def found():
+            try:
+                with open(state) as saved:
+                    return json.load(saved).get("newVersion")
+            except (OSError, ValueError):
+                return None
+        self.assertEqual(self.box.wait_for(found), "v1.1.0")
+        self.box.stop(proc)
+        self.cycle()                                       # no look due for 6 h: it tells what the dashboard found
+        self.cycle()
+        self.assertEqual(self.texts(), ["Update available: v1.1.0"])
+        self.assertEqual(self.box.state_file("events.log").count("pr-watch update available: v1.1.0"), 1)
+
+    def test_check_for_updates_is_seen_so_no_notification_follows(self):
+        self.box.edit_config(lambda c: c.update(update_check_interval=0))      # no look at the start: only this one
+        _, base, token = self.box.start_server(repo=self.installed)
+        code, answer = Client(base, token).call("/api/update/check", {})
+        self.assertEqual((code, answer["message"], answer["update"]["newVersion"]), (200, "v1.1.0 is available", "v1.1.0"))
+        self.cycle()
+        self.assertEqual(self.texts(), [])
+
+    def test_check_for_updates_at_once_after_the_start(self):
+        """A click on Check for updates while the dashboard's own look at its start runs: both fetch, one after
+        the other."""
+        self.box.edit_config(lambda c: c.update(update_check_interval=21600))
+        _, base, token = self.box.start_server(repo=self.installed)
+        code, answer = Client(base, token).call("/api/update/check", {})
+        self.assertEqual((code, answer["message"]), (200, "v1.1.0 is available"))
+
+    def test_one_fetch_at_a_time(self):
+        """Two fetches at once fail to lock git's ref: a look waits while another one fetches."""
+        os.makedirs(self.box.state, exist_ok=True)
+        with open(os.path.join(self.box.state, ".fetch.lock"), "w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)              # another look is fetching
+            look = subprocess.Popen(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "check"],
+                                    env=self.box.env, cwd=self.installed, stdout=subprocess.PIPE, text=True)
+            try:
+                with self.assertRaises(subprocess.TimeoutExpired, msg="it waits"):
+                    look.wait(timeout=2)
+            except BaseException:
+                look.kill()
+                raise
+        out, _ = look.communicate(timeout=60)
+        self.assertEqual(json.loads(out)["newVersion"], "v1.1.0")
+
+    def test_no_look_at_the_start_when_the_interval_is_0(self):
+        """What the dashboard runs when it starts, run on its own: update_check_interval 0 turns it off; Manual
+        (check_interval 0, where the watcher looks only in a Check now) does not."""
+        start = "import sys; sys.path.insert(0, 'dashboard'); import server; server.look_for_update()"
+        for checks, every, found in ((60, 0, None), (0, 21600, "v1.1.0")):
+            self.box.edit_config(lambda c: c.update(check_interval=checks, update_check_interval=every))
+            result = self.box.run(["/usr/bin/python3", "-c", start], cwd=self.installed)
+            self.assertEqual(self.saved().get("newVersion"), found, result.stdout + result.stderr)
+
+    def test_auto_installs_what_check_for_updates_found(self):
+        self.box.edit_config(lambda c: c.update(auto_update=True, update_check_interval=0))
+        _, base, token = self.box.start_server(repo=self.installed)
+        self.assertEqual(Client(base, token).call("/api/update/check", {})[0], 200)
+        self.cycle()                                       # no look of its own: it installs what the click found
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v11, self.texts())
+        self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])
+
+    def test_update_now_installs_the_release_and_the_dashboard_comes_back(self):
+        """Update now: POST /api/update fast-forwards to the release and answers with both versions (the dialog
+        shows them), then the updated dashboard takes over the same address and token."""
+        self.box.edit_config(lambda c: c.update(update_check_interval=0))
+        proc, base, token = self.box.start_server(repo=self.installed, env={"PR_WATCH_APPLY_DRY": "1"})
+        client = Client(base, token)
+        code, answer = client.call("/api/update", {})
+        self.assertEqual((code, answer["from"], answer["to"], answer["updated"], answer["restarting"]),
+                         (200, "v1.0.0", "v1.1.0", True, True), answer)
+        self.assertEqual((answer["old"], answer["new"]), (self.v1, self.v11))
+        proc.wait(timeout=30)                              # the old one stops once it started the new one
+
+        def restarted():                                   # the new one's pid, once it listens
+            try:
+                with open(os.path.join(self.box.state, ".dashboard.json")) as run:
+                    pid = json.load(run)["pid"]
+            except (OSError, ValueError, KeyError):
+                return None
+            return pid if pid != proc.pid else None
+        pid = self.box.wait_for(restarted)
+        self.assertTrue(pid, "the updated dashboard started")
+        try:
+            def answered():
+                try:
+                    code, data = client.call("/api/status")
+                except OSError:                            # still starting
+                    return None
+                return data.get("update") if code == 200 else None
+            now = self.box.wait_for(answered)
+            self.assertEqual((now["local"], now["version"]), (self.v11, "v1.1.0"))
+        finally:
+            os.killpg(pid, signal.SIGTERM)
+            self.box.wait_for(lambda: not alive(pid))
+
+
+class Release(Copies):
+    """bin/release.sh in src, with two changes under "## Unreleased": its checks, a dry run, a release."""
+
+    CHANGES = section(None, None, ("Two things", "The first of them."), ("And more", "The second of them."))
+
+    def setUp(self):
+        super().setUp()
+        for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid"), ("commit.gpgsign", "false"),
+                           ("tag.gpgsign", "false")):
+            self.git(self.src, "config", key, value)      # release.sh commits and tags with the sandbox's HOME
+        self.head = self.commit("two changes", self.CHANGES, V100, push=True)
+        self.ran = os.path.join(self.box.home, "tests-ran")
+
+    def release(self, *args, tests=None):
+        return self.box.run([os.path.join(self.src, "bin", "release.sh"), *args], cwd=self.src,
+                            env={"RELEASE_TESTS": tests or f"touch {self.ran}"})
+
+    def created(self):
+        return [entry for entry in self.box.mutations() if entry["method"] == "RELEASE"]
+
+    def tags(self, where):
+        return self.git(where, "tag", "--list").split()
+
+    def test_a_release(self):
+        result = self.release("v1.1.0")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(os.path.exists(self.ran), "the tests ran")
+        self.assertEqual(self.tags(self.remote), ["v1.0.0", "v1.1.0"])
+        main = self.git(self.remote, "rev-parse", "main")
+        self.assertEqual(self.git(self.remote, "rev-parse", "v1.1.0^{commit}"), main, "the tag is on the pushed commit")
+        self.assertEqual(self.git(self.remote, "log", "-2", "--format=%s", "main").splitlines(),
+                         ["Release v1.1.0", "two changes"])
+        text = self.git(self.remote, "show", "main:CHANGELOG.md")
+        self.assertEqual(text, (HEADER + self.CHANGES + V100 + OLD).replace(
+            "## Unreleased", f"## v1.1.0 · {date.today().isoformat()}").rstrip("\n"), "only the heading changed")
+        self.assertEqual(self.git(self.src, "status", "--porcelain"), "")
+        [created] = self.created()
+        self.assertEqual(created["args"][:5], ["release", "create", "v1.1.0", "--title", "v1.1.0"])
+        self.assertEqual(created["notes"], "### Two things\n- **Added** The first of them.\n\n"
+                                           "### And more\n- **Added** The second of them.\n")
+        info = self.update_py("check")                    # an install at v1.0.0 is offered it, with those changes
+        self.assertEqual((info["version"], info["newVersion"]), ("v1.0.0", "v1.1.0"))
+        self.assertEqual([part["title"] for part in info["changes"][0]["parts"]], ["Two things", "And more"])
+
+    def test_a_dry_run_changes_nothing(self):
+        result = self.release("v1.1.0", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(os.path.exists(self.ran), "the tests ran")
+        self.assertIn("run gh release create v1.1.0 with these notes:\n    ### Two things\n", result.stdout)
+        self.assertEqual((self.git(self.src, "rev-parse", "HEAD"), self.git(self.src, "status", "--porcelain")),
+                         (self.head, ""))
+        self.assertEqual((self.tags(self.src), self.tags(self.remote)), (["v1.0.0"], ["v1.0.0"]))
+        self.assertEqual(self.created(), [])
+
+    def test_it_refuses_and_says_why(self):
+        def refused(why, version="v1.1.0", *args):
+            result = self.release(version, *args)
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn(why, result.stderr)
+            self.assertFalse(os.path.exists(self.ran), "stopped before the tests")
+        for version, why in (("1.1.0", "1.1.0: a release is named like v1.2.0"), ("v1.0.0", "v1.0.0 exists already"),
+                             ("v0.9.0", "v0.9.0 is not newer than v1.0.0, the newest release")):
+            with self.subTest(version=version):
+                refused(why, version)
+        with self.subTest("gh not logged in"):              # it could not publish the notes: no tag either
+            self.box.hosts(lambda hosts: hosts["github.com"].update(state="logged-out"))
+            refused("gh is not logged in to github.com")
+            refused("gh is not logged in to github.com", "v1.1.0", "--dry-run")
+            self.box.hosts(lambda hosts: hosts["github.com"].update(state="ok"))
+        with self.subTest("local changes"):
+            with open(os.path.join(self.src, "README.md"), "a") as out:
+                out.write("\nlocal edit\n")
+            refused("the working tree has changes")
+            self.git(self.src, "checkout", "-q", "README.md")
+        with self.subTest("not pushed"):
+            self.commit("not pushed", self.CHANGES, V100.replace("The start.", "Changed here only."))
+            refused("not level with origin/main")
+            self.git(self.src, "reset", "-q", "--hard", self.head)
+        with self.subTest("no Unreleased section"):
+            self.commit("no section", V100, push=True)
+            refused('CHANGELOG.md does not start with a "## Unreleased" section')
+        with self.subTest("an empty one"):
+            self.commit("empty section", "## Unreleased\n\n", V100, push=True)
+            refused('the "## Unreleased" section of CHANGELOG.md is empty')
+        with self.subTest("the tests fail"):
+            self.commit("back", self.CHANGES, V100, push=True)
+            result = self.release("v1.1.0", tests="false")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("the tests failed: no release", result.stderr)
+        self.assertEqual((self.tags(self.src), self.tags(self.remote), self.created()), (["v1.0.0"], ["v1.0.0"], []))
+
+    def nothing_released(self, result, why):
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn(why, result.stderr)
+        self.assertEqual((self.git(self.src, "rev-parse", "HEAD"), self.git(self.src, "status", "--porcelain")),
+                         (self.head, ""), "nothing to take back by hand")
+        self.assertEqual((self.tags(self.src), self.tags(self.remote), self.created()), (["v1.0.0"], ["v1.0.0"], []))
+
+    def test_main_moved_while_the_tests_ran(self):
+        """Another copy pushes to main while the tests run (parallel builds do): no release."""
+        self.git(self.installed, "pull", "-q", "--ff-only")
+        push = (f"touch {self.ran} && git -C {self.installed} -c user.name=Test -c user.email=test@example.invalid"
+                f" -c commit.gpgsign=false commit -q --allow-empty -m 'another build'"
+                f" && git -C {self.installed} push -q origin main")
+        self.nothing_released(self.release("v1.1.0", tests=push), "origin/main moved while the tests ran")
+
+    def test_a_failed_push_takes_the_release_back(self):
+        hook = os.path.join(self.remote, "hooks", "pre-receive")
+        with open(hook, "w") as out:
+            out.write("#!/bin/sh\necho 'no pushes now' >&2\nexit 1\n")
+        os.chmod(hook, 0o755)
+        self.nothing_released(self.release("v1.1.0"), "the push failed, so nothing is released")
 
 
 if __name__ == "__main__":

@@ -138,9 +138,9 @@ class Sandbox:
         return subprocess.run(command, cwd=cwd, env=dict(self.env, **(env or {})), capture_output=True, text=True,
                               timeout=timeout, input=stdin)
 
-    def start_server(self, *args, env=None):
-        """Starts dashboard/server.py; returns (process, base URL, token)."""
-        proc = subprocess.Popen(["/usr/bin/python3", os.path.join(REPO, "dashboard", "server.py"), *args], cwd=REPO,
+    def start_server(self, *args, env=None, repo=REPO):
+        """Starts dashboard/server.py of this repo, or of another copy; returns (process, base URL, token)."""
+        proc = subprocess.Popen(["/usr/bin/python3", os.path.join(repo, "dashboard", "server.py"), *args], cwd=repo,
                                 env=dict(self.env, **(env or {})), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, start_new_session=True)
         self.processes.append(proc)

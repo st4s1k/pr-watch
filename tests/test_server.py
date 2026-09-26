@@ -152,7 +152,7 @@ class Dashboard(unittest.TestCase):
         _, saved = self.api.call("/api/config")
         defaults = saved["defaults"]
         self.assertEqual((defaults["update_check_interval"], defaults["check_interval"], defaults["tickets_dir"]),
-                         (1800, 60, "~/tickets"))
+                         (21600, 60, "~/tickets"))
         keys = [key for key in defaults if key not in ("me", "repos")]
         for how, change in (("left out", lambda config, key: config.pop(key)),   # a config.json of an older version
                             ("null", lambda config, key: config.update({key: None})),   # an empty number field

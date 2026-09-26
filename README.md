@@ -46,7 +46,7 @@ You can change every setting later on the dashboard (⚙ Settings), or run the s
    ├── notifications ─────────── macOS (a click opens the PR)
    ├── events.log · actions.log ─ state folder, health.json (what the last check found)
    ├── Stale-main guard ───────── posts / takes back one change request per stale PR
-   └── update check ──────────── git fetch of this repo, every 30 min
+   └── update check ──────────── git fetch of this repo's releases, every 6 h
         ▲
  dashboard  (Desktop app → a local page on 127.0.0.1, token-protected; the setup page too)
 ```
@@ -86,14 +86,14 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | `github_host` | Default GitHub host — `github.com` or your Enterprise host | `github.com` |
 | `me` | The login `gh` posts as: your own PRs are skipped, your reviews recognised. Checked on save | — |
 | `repos` | `[{repo, name, blocker}]`; `blocker` is the Stale-main guard for that repo (`stale_main_guard` works too); add `host` / `me` for a repo on another host | — |
-| `check_interval` | Seconds between checks (30 or more). `0` is Manual: the watcher checks only when you press **Check now** (the Stale-main guard and the update check run in that check too). The header's presets set Manual or 1 min to 1 h | `60` |
+| `check_interval` | Seconds between checks (30 or more). `0` is Manual: the watcher checks only when you press **Check now** (the Stale-main guard and the watcher's update check run in that check too; the dashboard still looks for a new release when it starts). The header's presets set Manual or 1 min to 1 h | `60` |
 | `notifications` | macOS notifications | `true` |
 | `state_dir` | Logs, review state, switches | `~/.pr-watch` |
 | `label` | Name of the background job | `local.pr-watch` |
 | `auto_review` | `{enabled, max_lines, max_per_day}` — whether a coding agent reviews new events by itself, and its limits; per repo `"auto_review": false` | on, no limits |
-| `auto_update` | Install new versions by itself when it is safe | `false` |
-| `update_check_interval` | Seconds between looks for a new version of this tool; `0` turns it off | `1800` |
-| `update_branch` | Where new versions come from, e.g. `main` or `origin/main`; empty = the branch this copy tracks | — |
+| `auto_update` | Install a new release by itself when it is safe | `false` |
+| `update_check_interval` | Seconds between the watcher's looks for a new release of this tool (the dashboard also looks when it starts, in Manual too); `0` turns both off. A value in `config.json` stays until you change it | `21600` (6 h) |
+| `update_branch` | The branch whose releases (tags like `v1.2.0`) this copy installs, e.g. `main` or `origin/main`; empty = the branch this copy tracks | — |
 | `jira_site` · `jira_team` · `tickets_dir` | Used by the review skills | `tickets_dir`: `~/tickets` |
 | `reference_repos` | Local git folders the review skills read for decisions and contracts (e.g. an architecture repo, a shared library). Always at their latest main: `bin/refs.py sync` fetches them, and reads go to `origin/<default branch>` at the commit fetched, never to the folder's files; nothing there is pulled, checked out or reset. ⚙ Settings shows each one's last fetch ("fetched 5 min ago · main at abc1234") with **Fetch now** | — |
 | `approval_skip_checks` | Checks the review's approval does not wait for, e.g. a deploy job (a workflow or job name each); a red one blocks the merge anyway. A card names such a check while only it runs and no check is red ("Deploy running") | `[]`: wait for every check |
@@ -120,7 +120,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | Let one held PR go | **Unblock** on its card. It dismisses only the guard's hold (never your review findings), and the PR stays free until the author pushes again. Unblock and release do nothing while `gh` is logged in as someone else than `me`, and never touch a hold that sits on your own change request (GitHub counts only your latest review, so dismissing that hold would lift your finding) |
 | Read the logs | **Events log** / **Actions log**, or `pr-watch-ctl.sh events` / `log` |
 | Status in a terminal | `bin/pr-watch-ctl.sh status` (also shows the version and any update) |
-| Get the newest version | **Update · N** in the top bar — see [Updating](#updating) |
+| Get the newest version | **Update** in the top bar — see [Updating](#updating) |
 
 The chip next to the title is the watcher's health: green **OK · 30 s ago** (counted from the end of the last check; **checking now** alone while a check runs; in Manual **manual · last check 12 min ago**, with a still hand instead of the countdown), amber **GitHub down since 14:02** (no network, or GitHub answers 502–504), **GitHub error in api, web**, **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since 14:02**. The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one "recovered" line when it works again. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip says **data from 12:04**. A notification link like `#api/209` opens that card on the dashboard.
 
@@ -130,15 +130,15 @@ The chip next to the title is the watcher's health: green **OK · 30 s ago** (co
 
 ## Updating
 
-The watcher looks for a new version of this repo every 30 minutes (`update_check_interval`; `0` turns it off; in Manual only in a check you start with **Check now**). When there is one:
+New versions come as **releases**: a tag like `v1.2.0` on the upstream branch. A commit on `main` that is in no release yet is never installed. The dashboard looks for a new release when it starts, and the watcher every 6 hours (`update_check_interval`; `0` turns both off); a look that failed, e.g. offline, is tried again after 30 minutes. In Manual the watcher looks, and notifies, only in a check you start with **Check now**; the dashboard still looks when it starts and shows the **Update** button at once. When there is one:
 
-1. You get **one** notification, and a green **Update · N** button appears in the dashboard.
-2. Click it to read what changed — the entries from [CHANGELOG.md](CHANGELOG.md) — then **Update now** (or **Cancel**).
-3. The dashboard fast-forwards this copy, refreshes what the new version needs (Desktop app, background job, skill links — only what changed), and restarts itself. The page reloads on its own.
+1. You get **one** notification, and a green **Update** button appears in the dashboard (its tooltip names the release).
+2. Click it to read what changed — the section of every release after yours, from [CHANGELOG.md](CHANGELOG.md), so two releases behind shows both — then **Update now** (or **Cancel**).
+3. The dashboard fast-forwards this copy to that release, refreshes what the new version needs (Desktop app, background job, skill links — only what changed), and restarts itself. The page reloads on its own.
 
-**Or let it install itself**: ⚙ Settings → **Install updates automatically** (`auto_update`, off by default). After a check finds a new version, the watcher runs the same safe update by itself — never while a review runs on this Mac, once per new version — and sends one notification: *"PR watch updated to 1a2b3c4: …"*. When it is not safe (see below) it leaves the **Update · N** button and tells you why, once. The version in the top bar then has a dot after it; its tooltip says **auto-update on**.
+**Or let it install itself**: ⚙ Settings → **Install updates automatically** (`auto_update`, off by default). Once a look finds a new release, the watcher runs the same safe update by itself — never while a review runs on this Mac, once per release — and sends one notification: *"PR watch updated to v1.2.0: …"*. When it is not safe (see below) it leaves the **Update** button and tells you why, once. The version in the top bar then has a dot after it; its tooltip says **auto-update on**.
 
-Click the version to see **What's new** in the version you run, or **Check for updates** to look right away.
+The top bar shows the version you run: `v1.2.0` on a release, `v1.2.0+3` three commits past it (a checkout of `main`), the short commit before the first release. Click it to see **What's new** in it, or **Check for updates** to look right away.
 
 ![The update dialog: what changed, then Update now](docs/dashboard-update.png)
 
@@ -147,11 +147,13 @@ Click the version to see **What's new** in the version you run, or **Check for u
 | Refused because | What to do |
 |---|---|
 | Files in this copy have local changes | commit or revert them (`git status`), then update |
-| This copy has commits that are not on the upstream branch | push them, or `git reset` to the upstream branch |
+| This copy has commits that are not in the new release | push them, or `git reset` to the release |
 
-**By hand:** `git pull --ff-only && ./install.sh` does the same.
+**By hand:** `git fetch --tags && git merge --ff-only v1.2.0 && ./install.sh` does the same.
 
-**For contributors:** every change adds a section at the top of `CHANGELOG.md` — date, short commit, title, then one to four bullets starting with **Added**, **Changed** or **Fixed**. That is what people read before they update.
+**For contributors:** every change adds a `### <title>` under `## Unreleased` at the top of `CHANGELOG.md`, then one to four bullets starting with **Added**, **Changed** or **Fixed**. That is what people read before they update. The sections from before releases (`## <date> · <title>`) stay as they are.
+
+**Releases:** `bin/release.sh v1.2.0` checks that the working tree is clean, that this copy is level with the upstream branch, that `v1.2.0` is newer than the last release, that `## Unreleased` says something and that `gh` is logged in to the remote's host, then runs `tests/run.sh` and checks that the upstream branch did not move meanwhile. Then it turns that heading into `## v1.2.0 · <date>`, commits it as "Release v1.2.0", tags that commit `v1.2.0`, pushes both, and publishes the GitHub release (`gh release create`) with that section as its notes. If the push fails, it takes the commit and the tag back: nothing is released, run it again. `--dry-run` does every check and changes nothing.
 
 ## Automatic reviews with Claude Code *(optional)*
 
@@ -220,11 +222,11 @@ The watcher reads it on every check. A new `check_interval` or `label` needs **S
 **No notifications appear.**
 Check the **Notifications** switch, and allow notifications for *Script Editor* (or *terminal-notifier*) in System Settings → Notifications. `bin/pr-watch-ctl.sh notify-test` sends one.
 
-**"Update · N" never shows up, or "What's new" says the last look failed.**
-`bin/update.py check` runs the same fetch and prints the error. The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt (`ssh -o BatchMode=yes -T git@<host>`); an https remote uses `gh` as its credential helper.
+**"Update" never shows up, or "What's new" says the last look failed.**
+It shows only for a release newer than yours: new commits on `main` without a release tag are no update. `bin/update.py check` runs the same fetch and prints the error, and `newVersion`, the newest release it found. The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt (`ssh -o BatchMode=yes -T git@<host>`); an https remote uses `gh` as its credential helper.
 
 **The update was refused.**
-The dialog says why: local changes (`git status`) or local commits the upstream branch does not have. Fix that, then **Update now** again.
+The dialog says why: local changes (`git status`) or local commits the new release does not have. Fix that, then **Update now** again.
 
 ## Uninstall
 
@@ -242,7 +244,7 @@ Without a terminal (a script) and without a flag it lists the holds and keeps th
 
 ## Development
 
-Nothing in the tests reaches GitHub or launchd, and nothing is left behind: `tests/run.sh` gives the tests their own temp folder and fails if anything is left in it. It runs them side by side: each test class in parts of a few tests, one job per part, as many jobs at once as the Mac has CPU cores minus one (`TEST_JOBS` sets another number); each job's output comes whole, in a fixed order, a failed one's at the end. `tests/fake-gh/` holds a fake `gh` (answers from the JSON in `tests/fixtures/`, and writes every change it would make — reviews, dismissals, logins — to a log instead of sending it) and fake `launchctl`, `osascript`, `osacompile`, `terminal-notifier`, `open` and `brew`. Each test runs in a new temporary HOME (`tests/sandbox.py`), with dashboard ports of its own.
+Nothing in the tests reaches GitHub or launchd, and nothing is left behind: `tests/run.sh` gives the tests their own temp folder and fails if anything is left in it. It runs them side by side: each test class in parts of a few tests, one job per part, as many jobs at once as the Mac has CPU cores minus one (`TEST_JOBS` sets another number); each job's output comes whole, in a fixed order, a failed one's at the end. `tests/fake-gh/` holds a fake `gh` (answers from the JSON in `tests/fixtures/`, and writes every change it would make — reviews, dismissals, logins, releases — to a log instead of sending it) and fake `launchctl`, `osascript`, `osacompile`, `terminal-notifier`, `open` and `brew`. Each test runs in a new temporary HOME (`tests/sandbox.py`), with dashboard ports of its own.
 
 ```bash
 tests/run.sh                      # everything: decisions, server API, pages, installer, watcher, updates, reference repos (about 2 min)

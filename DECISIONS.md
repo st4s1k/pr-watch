@@ -56,6 +56,9 @@ shipped is in `CHANGELOG.md`.
   Why: the plain vs colourful split the maintainer asked for, in words people know from Discord ("Default Themes" /
   "Color Themes"); a new theme always has an obvious place.
 - **README pictures are in the Dark theme**, except `themes.png`, which shows every theme.
+- **The update check runs when the dashboard starts and then every 6 hours** (`update_check_interval` 21600). A
+  config with its own value keeps it; **Check for updates** stays; one notification per new release.
+  Why: that is how normal apps do it: look at launch, then on a long timer.
 
 ## How we build
 
@@ -64,4 +67,8 @@ shipped is in `CHANGELOG.md`.
   Why: the full run takes minutes; the build should not wait for it, and edits must not change the files under test.
 - **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.
   Why: a batch holds every finished feature back until the slowest passes; one 20-item round took over 3 hours.
+- **Changes wait under "## Unreleased" in CHANGELOG.md, one "### <title>" each; `bin/release.sh vX.Y.Z` cuts
+  the release from them.** The release section is the GitHub release notes and what the update dialog shows.
+  Sections from before releases stay as they are.
+  Why: installs update per release, so people read what changed per release, not per commit.
 - **The public copy keeps the presets out of it, not changed.** The presets in this repo stay as they are.

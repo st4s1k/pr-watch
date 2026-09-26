@@ -39,7 +39,7 @@ In a terminal instead: `./install.sh` (the first run asks three questions: host,
 > - **Open Anyway**, once, for a DMG that is not signed (see [Desktop app](#desktop-app)).
 > - **Desktop access**, once, when a checkout's Desktop app is built. No Gatekeeper prompt: that app is built on your Mac.
 
-You can change every setting later on the dashboard (⚙ Settings), or run the setup again from there.
+You can change every setting later on the dashboard (⚙ Settings), or run the setup again from there. A setup run again has **✕ Cancel** at the top: back to the dashboard, nothing saved. After a change it asks first (**Keep editing** / **Discard**); Escape and closing the app's window ask the same, and the browser asks before its tab closes.
 
 ![The setup: check, repos, options, extras, install](docs/setup-wizard.png)
 

@@ -171,6 +171,10 @@ class Turns(unittest.TestCase):
         self.assertEqual(said(waitingForReview="new replies or reviews from james"), "james replied")
         self.assertEqual(said(waitingForReview="pushed abc -> def"), "james pushed new commits")
         self.assertEqual(said(waitingForReview="main moved to abc1234 after the approval"), "main moved after your approval")
+        self.assertEqual(said(waitingForReview="lena resolved your comment on src/app.py"),
+                         "lena resolved your comment on src/app.py")
+        self.assertEqual(said(waitingForReview="lena, mia resolved 3 of your comments"),
+                         "lena, mia resolved 3 of your comments")
         self.assertEqual(said(rebaseBlock=True, rebaseKind="old-main"), "Author must rebase: CI ran on old main")
         self.assertEqual(said(rebaseBlock=True, rebaseKind="conflicts"), "Author must rebase: conflicts with main")
         self.assertEqual(said(changesRequested=True, changesBy=["anna"]), "Author must fix: changes requested by anna")
@@ -342,6 +346,52 @@ class Age(unittest.TestCase):
         self.assertEqual(lines, {("api", 209): [("2026-09-25T13:05:31Z", "new replies or reviews from james")]})
 
 
+class ResolvedThreads(unittest.TestCase):
+    """watch-prs.py: a thread of yours that someone else resolved since the mark. GitHub does not say when a
+    thread was resolved, so the check compares with the threads the mark saved."""
+
+    def setUp(self):
+        self.watch = watcher_module("watch-prs.py")
+        self.mark = stamp(60)
+        self.asked = []
+        self.threads = [{"id": "T1", "path": "src/app.py", "resolved": True, "by": "lena"},
+                        {"id": "T2", "path": "src/db.py", "resolved": True, "by": "octo"},
+                        {"id": "T3", "path": "src/ui.py", "resolved": False, "by": None},
+                        {"id": "T4", "path": "src/old.py", "resolved": True, "by": "mia"}]
+        self.watch.my_threads = lambda repo, number: self.asked.append(number) or self.threads
+
+    def resolved(self, known, reviews=()):
+        seen = dict({"at": self.mark, "head": "7" * 40}, **({"threads": known} if known is not None else {}))
+        baselines = {}
+        return self.watch.resolved_since(ME, 77, seen, list(reviews), baselines), baselines
+
+    def test_only_what_someone_else_resolved_since_the_mark(self):
+        found, _ = self.resolved({"open": 2, "resolved": ["T4"]})
+        self.assertEqual([t["id"] for t in found], ["T1"], "T2 you resolved yourself; T4 was resolved at the mark")
+        self.assertEqual(self.watch.resolved_reason(found), "lena resolved your comment on src/app.py")
+        self.assertEqual(self.watch.resolved_reason([self.threads[3], self.threads[0]]),
+                         "lena, mia resolved 2 of your comments")
+
+    def test_github_is_asked_only_where_it_can_matter(self):
+        closed = {"open": 0, "resolved": ["T1", "T2", "T4"]}
+        later = [review(1, "CHANGES_REQUESTED", HOLD, minutes_ago=10),            # a hold and a lock start no thread
+                 review(2, "CHANGES_REQUESTED", "reviewing: starting.", minutes_ago=5),
+                 review(3, "COMMENTED", "Rename it.", login="anna", minutes_ago=5)]
+        self.assertEqual(self.resolved(closed, later)[0], [])
+        self.assertEqual(self.asked, [], "none of yours open at the mark, no review of yours since")
+        self.resolved(closed, later + [review(4, "COMMENTED", "One more note.", minutes_ago=3)])
+        self.assertEqual(self.asked, [77], "a review of yours after the mark may start a thread")
+
+    def test_a_mark_from_before_gets_a_baseline_and_reports_nothing(self):
+        found, baselines = self.resolved(None, [review(1, "COMMENTED", "Two notes.", minutes_ago=120)])
+        self.assertEqual(found, [])
+        self.assertEqual(baselines, {"77": (self.mark, {"open": 1, "resolved": ["T1", "T2", "T4"]})})
+        self.asked.clear()
+        found, baselines = self.resolved(None, [review(2, "CHANGES_REQUESTED", HOLD, minutes_ago=120)])
+        self.assertEqual((found, self.asked), ([], []), "no review of yours but the guard's hold: no threads")
+        self.assertEqual(baselines, {"77": (self.mark, {"open": 0, "resolved": []})})
+
+
 class Health(unittest.TestCase):
     W = {"running": True, "installed": True, "paused": None, "secondsAgo": 20, "interval": 60, "lastCheck": stamp()}
 
@@ -408,6 +458,13 @@ class Words(unittest.TestCase):
                          ("api #209: reply from james", 209))
         self.assertEqual(prwatch.short_event("api", "PR 7 (3 lines): pushed abc1234 -> def5678")[0], "api #7: new push")
 
+    def test_a_resolved_comment_in_recent_and_the_notification(self):
+        for why in ("lena resolved your comment on src/app.py", "lena, mia resolved 3 of your comments"):
+            said = prwatch.describe(f"web PR 77 (320 lines): {why} · review: auto")
+            self.assertEqual((said["short"], said["kind"], said["number"]), (f"web #77: {why}", "resolved", 77))
+        title = prwatch.describe("web PR 77 (320 lines): new PR by lena: Show who resolved your comment on a file")
+        self.assertEqual(title["kind"], "new", "a PR title is not a resolved comment")
+
     def test_timeline_wording_uses_the_guard_words(self):
         held = prwatch.describe("web PR 77: request changes: " + HOLD, "action")
         self.assertEqual((held["short"], held["kind"]), ("web #77 held: checks ran on old main", "held"))
@@ -453,9 +510,9 @@ class Words(unittest.TestCase):
         self.assertEqual(prwatch.applescript_text('a "b" · c'), '"a \\"b\\" · c"')
 
 
-def watcher_module():
-    """bin/pr-watchd.py as a module (its file name has a dash)."""
-    spec = importlib.util.spec_from_file_location("pr_watchd", os.path.join(REPO, "bin", "pr-watchd.py"))
+def watcher_module(name="pr-watchd.py"):
+    """bin/pr-watchd.py (or another script of bin/) as a module (its file name has a dash)."""
+    spec = importlib.util.spec_from_file_location(name[:-3].replace("-", "_"), os.path.join(REPO, "bin", name))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

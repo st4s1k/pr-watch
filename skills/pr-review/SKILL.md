@@ -212,8 +212,9 @@ owner in the header.
   request cancels its block: the old request is dismissed ("replaced by the request below (same reason)")
   and a fresh one posted.
 - `$PRW/bin/watch-prs.py check [<repo>]` lists PRs that need a pass: new (not
-  the reviewer's, not a draft), pushed, answered by someone else, or the default branch moved after our
-  approval. After every pass: `$PRW/bin/watch-prs.py mark <repo> <pr> <head the pass read>`
+  the reviewer's, not a draft), pushed, answered by someone else, a thread of ours resolved by someone
+  else, or the default branch moved after our approval. After every pass:
+  `$PRW/bin/watch-prs.py mark <repo> <pr> <head the pass read>`
   (`<repo>` = short name like `api`, or owner/repo) — the head that was read,
   not the current one (a push mid-pass must still show). `check` and `mark` share a file lock (without
   it a check overwrote a mark made in the same second).
@@ -706,8 +707,11 @@ drop it and let the thread carry it.
 
 ## 7. Next round — keep old comments honest
 
-A push, a reply, or a new PR in the same story can change an old comment's truth. List your threads
-and check each against the **new** head — `isOutdated` only says the line moved:
+A push, a reply, or a new PR in the same story can change an old comment's truth. An event
+"`<author> resolved your comment on <path>`" is the author overruling that finding: never raise it
+again (the table below), then check whether anything else of ours is still open, and approve when
+nothing is. List your threads and check each against the **new** head — `isOutdated` only says the line
+moved:
 
 ```bash
 gh api graphql -f query='

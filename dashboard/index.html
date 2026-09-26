@@ -321,7 +321,7 @@ const ICON = {
   update: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 12.5v1h11v-1"/></svg>',
   ext: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h4v4M13 3L7 9M11 10v3H3V5h3"/></svg>',
 };
-const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], main: ["me", "main"],
+const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], resolved: ["me", "check"], main: ["me", "main"],
   held: ["amber", "lock"], released: ["green", "unlock"], replaced: ["", "lock"], failed: ["red", "error"],
   recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
 let state = null, busy = false, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;

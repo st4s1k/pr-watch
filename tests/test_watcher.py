@@ -12,6 +12,7 @@ sys.path.insert(0, TESTS)
 from sandbox import Sandbox  # noqa: E402
 
 CYCLE = ["/usr/bin/python3", os.path.join(REPO, "bin", "pr-watchd.py")]
+WATCH = ["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py")]
 
 
 def health(box):
@@ -199,6 +200,103 @@ class Watcher(unittest.TestCase):
             self.assertTrue(posted()[1]["input"]["body"].endswith(f"<!-- pr-watch:stale-main {pushed} -->"))
             self.assertIn("main is now d0d0d0d", posted()[1]["input"]["body"])
             self.assertEqual(box.unhandled(), [])
+
+    def test_a_comment_of_yours_resolved_by_someone_else_needs_a_pass(self):
+        """Item: the author overruled a finding by resolving its thread, and nothing said so. web is on a second
+        host here, and your threads come after 100 of anna's (the second page)."""
+        head = "0770000000000000000000000000000000000077"
+
+        def thread(number, path, author="octo-reviewer"):
+            return {"id": f"PRRT_{number}", "path": path, "isResolved": False, "resolvedBy": None,
+                    "comments": {"nodes": [{"author": {"login": author}}]}}
+
+        def resolve(*who):                                 # (thread number, login) pairs; None: a deleted account
+            def change(r):
+                for thread_ in r["review_threads"]["77"]:
+                    for number, login in who:
+                        if thread_["id"] == f"PRRT_{number}":
+                            thread_.update(isResolved=True, resolvedBy={"login": login} if login else None)
+            return change
+
+        def setup(r):
+            r["host"] = "git.example.com"
+            r["reviews"]["77"] = [{"id": 7702, "user": {"login": "octo-reviewer"}, "state": "COMMENTED",
+                                   "submitted_at": "2026-01-01T09:00:00Z", "body": "Four notes inline."}]
+            r["review_threads"] = {"77": [thread(900 + i, "docs/intro.md", "anna") for i in range(100)]
+                                   + [thread(1, "src/checkout.py"), thread(2, "src/cart.py"), thread(3, "src/pay.py"),
+                                      thread(4, "src/tax.py"), thread(5, "src/old.py"), thread(6, "src/ship.py")]}
+        with Sandbox() as box:
+            box.hosts(lambda h: h.update({"git.example.com": dict(h["github.com"], extra_repos=[])}))
+            box.edit_config(lambda c: c["repos"][1].update(host="git.example.com"))
+            box.repo("acme/web", setup)
+            box.repo("acme/web", resolve((5, "octo-reviewer")))
+            events = lambda: [line for line in box.state_file("events.log").splitlines() if " web PR 77 " in line]
+            queries = lambda: [call for call in box.calls() if call["args"][:2] == ["api", "graphql"]
+                               and "name=web" in call["args"]]
+            box.run(CYCLE)
+            self.assertEqual(events(), [], "a mark from before: the threads of now are its baseline")
+            self.assertEqual(json.loads(box.state_file("review/web.json"))["77"]["threads"],
+                             {"open": 5, "resolved": ["PRRT_5"]})
+            box.repo("acme/web", resolve((1, "lena"), (900, "lena")))     # anna's thread is not yours
+            box.run(CYCLE)
+            self.assertTrue(events()[-1].endswith(" web PR 77 (320 lines): lena resolved your comment on "
+                                                  "src/checkout.py · review: auto"), events())
+            note = next(n for n in box.notifications() if "web #77: lena resolved your comment on src/checkout.py" in n)
+            self.assertEqual(note[note.index("-open") + 1], "https://git.example.com/acme/web/pull/77")
+            self.assertEqual({call["host"] for call in queries()}, {"git.example.com"})
+            box.run(WATCH + ["mark", "web", "77", head])
+            self.assertEqual(box.run(WATCH + ["check", "web"]).stdout, "", "marked: seen")
+            box.repo("acme/web", resolve((2, "octo-reviewer"), (3, None)))    # yours does not count
+            box.run(CYCLE)
+            self.assertTrue(events()[-1].endswith(" web PR 77 (320 lines): someone resolved your comment on "
+                                                  "src/pay.py · review: auto"), events())
+            box.repo("acme/web", resolve((4, "mia")))
+            box.run(CYCLE)
+            self.assertTrue(events()[-1].endswith(" web PR 77 (320 lines): mia, someone resolved 2 of your comments"
+                                                  " · review: auto"), events())
+            reported, noted = len(events()), len(box.notifications())
+            box.repo("acme/web", resolve((6, "mia")))
+            box.run(CYCLE)
+            self.assertEqual((len(events()), len(box.notifications())), (reported, noted),
+                             "one more resolved by the same people is not news, as a second reply is not")
+            self.assertEqual(box.run(WATCH + ["check", "web"]).stdout,
+                             "PR 77 (320 lines): mia, someone resolved 3 of your comments\n", "the card counts all")
+            box.run(WATCH + ["mark", "web", "77", head])
+            asked = len(queries())
+            box.run(CYCLE)
+            self.assertEqual(len(queries()), asked, "none of yours open, no review since the mark: GitHub not asked")
+            self.assertFalse([call for call in box.calls() if "number=81" in call["args"]], "no review of yours on #81")
+            self.assertEqual(box.unhandled(), [])
+
+    def test_a_failing_thread_query_hides_nothing_else(self):
+        """Item: GraphQL has its own rate limit. When only it fails, the other PRs still report and the pass is
+        still marked; the threads are read again at the next check."""
+        head = "0770000000000000000000000000000000000077"
+
+        def setup(r):
+            r["reviews"]["77"] = [{"id": 7702, "user": {"login": "octo-reviewer"}, "state": "COMMENTED",
+                                   "submitted_at": "2026-01-01T09:00:00Z", "body": "Notes inline."}]
+            r["review_threads"] = {"77": [{"id": "PRRT_1", "path": "src/a.py", "isResolved": True,
+                                           "resolvedBy": {"login": "lena"},
+                                           "comments": {"nodes": [{"author": {"login": "octo-reviewer"}}]}}]}
+            r["graphql_error"] = "gh: API rate limit exceeded for user ID 1. (HTTP 403)"
+            next(pr for pr in r["prs"] if pr["number"] == 80)["headRefOid"] = "0808080808080808080808080808080808080808"
+        with Sandbox() as box:
+            box.repo("acme/web", setup)
+            marks = lambda: json.loads(box.state_file("review/web.json"))["77"]
+            check = box.run(WATCH + ["check", "web"])
+            self.assertEqual((check.returncode, check.stdout), (0, "PR 80 (52 lines): pushed 0800000 -> 0808080\n"))
+            self.assertIn("web PR 77: review threads not read: gh api graphql: gh: API rate limit exceeded", check.stderr)
+            self.assertNotIn("threads", marks(), "no baseline from a failed read")
+            before = marks()["at"]
+            done = box.run(WATCH + ["mark", "web", "77", head])
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("review threads not read", done.stderr)
+            self.assertNotEqual(marks()["at"], before, "the pass is marked")
+            self.assertNotIn("threads", marks())
+            box.repo("acme/web", lambda r: r.pop("graphql_error"))
+            self.assertEqual(box.run(WATCH + ["check", "web"]).stdout, "PR 80 (52 lines): pushed 0800000 -> 0808080\n")
+            self.assertEqual(marks()["threads"], {"open": 0, "resolved": ["PRRT_1"]}, "the baseline")
 
     def test_first_look_reviews_nothing_by_itself(self):
         with Sandbox() as box:

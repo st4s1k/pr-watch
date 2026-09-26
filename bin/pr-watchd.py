@@ -9,14 +9,17 @@ Usage:
 Each cycle, for every repo, for every open PR into the default branch that is not the reviewer's own
 ("me") and not a draft:
 
-1. Watch. `watch-prs.py check <repo>` lists the PRs that need a review pass (new, pushed, answered, the
-   default branch moved after an approval). A line not reported before goes to events.log, prefixed with
-   the repo's short name and ending with the automatic-review decision ("api PR 47 (215 lines): pushed
-   ... · review: auto", or "· review: notify only (over 400 lines)"), and to a macOS notification with the
-   same decision. The first time a repo is watched, its PRs are logged one by one but notified once, as a
-   count, all as "review: notify only (first look)": the first look reviews nothing by itself and uses up
-   none of max_per_day. A coding-agent session starts a review pass only for "review: auto" lines (config
-   "auto_review": on/off, max_lines, max_per_day; per repo "auto_review": false).
+1. Watch. `watch-prs.py check <repo>` lists the PRs that need a review pass (new, pushed, answered, a
+   comment of the reviewer's resolved by someone else, the default branch moved after an approval). A
+   line not reported before goes to events.log, prefixed with the repo's short name and ending with the
+   automatic-review decision ("api PR 47 (215 lines): pushed ... · review: auto", or "· review: notify
+   only (over 400 lines)"), and to a macOS notification with the same decision. A resolved-comments line
+   is news only when someone new resolved: one more comment resolved by the same people is not, as a
+   second reply from the same person is not. The first time a repo is watched, its PRs are logged one by
+   one but notified once, as a count, all as "review: notify only (first look)": the first look reviews
+   nothing by itself and uses up none of max_per_day. A coding-agent session starts a review pass only
+   for "review: auto" lines (config "auto_review": on/off, max_lines, max_per_day; per repo "auto_review":
+   false).
 2. Hold (the Stale-main guard: repo "blocker": true, and no global .pr-watchd.no-block flag; the decision is
    prwatch.guard_plan, the same one the dashboard's "Will block now" preview lists). It holds a
    PR until its checks have run on the latest default branch. If the PR conflicts with it, or its latest
@@ -100,6 +103,17 @@ def notify(text, url=None, group=None, subtitle=None):
     prwatch.notify(CONFIG, text, url=url, group=group, subtitle=subtitle)
 
 
+RESOLVED = re.compile(r"(PR \d+) \(\d+ lines\): ([^\s,]+(?:, [^\s,]+)*) resolved "
+                      r"(?:your comment on |\d+ of your comments$)")
+
+
+def news(line):
+    """What makes a line news: the line itself; for resolved comments, the PR and who resolved them
+    ("lena resolved 2 of your comments" after "lena resolved your comment on a.py" is not news)."""
+    found = RESOLVED.match(line)
+    return f"{found.group(1)} resolved by {found.group(2)}" if found else line
+
+
 def watch(repo, reported):
     """Reports each new line of `watch-prs.py check <repo>` once. Returns the repo's current lines."""
     run = subprocess.run([sys.executable, os.path.join(HERE, "watch-prs.py"), "check", repo["name"]],
@@ -114,8 +128,8 @@ def watch(repo, reported):
         elif line.strip():
             current.append(line)
     first_time = repo["name"] not in reported
-    seen = set(reported.get(repo["name"], []))
-    fresh = [line for line in current if line not in seen]
+    seen = {news(line) for line in reported.get(repo["name"], [])}
+    fresh = [line for line in current if news(line) not in seen]
     for line in fresh:
         if first_time:                                 # the first look lists every open PR: none is reviewed
             auto, decision = False, prwatch.FIRST_LOOK     # automatically and none counts toward max_per_day

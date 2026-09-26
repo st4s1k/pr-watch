@@ -4,15 +4,19 @@
 State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a temporary HOME):
     fixtures/hosts.json              {"<host>": {"login", "scopes": [...], "state": "ok|logged-out|down"}}
     fixtures/repos/<owner>__<name>.json   one repo: default_branch, main_sha, permissions, prs, reviews, runs,
-                                     issue_comments, review_comments, "error" (makes every call on it fail)
+                                     issue_comments, review_comments, "error" (makes every call on it fail),
+                                     review_threads {"<pr>": [GraphQL thread nodes: id, isResolved,
+                                     resolvedBy {login} or null, path, comments {nodes [{author {login}}]}]},
+                                     "graphql_error" (makes only its GraphQL queries fail)
     calls.log                        every call, one JSON line
     mutations.log                    every call that would change GitHub (POST/PUT/PATCH/DELETE, auth login):
                                      recorded here and applied to the fixtures (reviews, dismissals, new
                                      issue comments), never sent
 
 Supported: --version; auth status [--hostname]; auth login --web; auth refresh; api (GET, and -X/-f/--input
-writes; comments paged by per_page and page) with --jq for the simple forms the code uses; pr list; pr view. Anything else fails loudly and is
-logged as "unhandled".
+writes; comments paged by per_page and page) with --jq for the simple forms the code uses; api graphql: the
+reviewThreads query (paged by first and after), and any mutation recorded as a write; pr list; pr view.
+Anything else fails loudly and is logged as "unhandled".
 """
 import fcntl
 import json
@@ -191,6 +195,8 @@ def api():
             target = arg; i += 1
     method = method or ("POST" if fields or stdin is not None else "GET")
     need_login()
+    if target == "graphql" and not fields.get("query", "").lstrip().startswith("mutation"):
+        return graphql(fields, expr)                   # gh POSTs a query, but it changes nothing
     path, _, query = (target or "").partition("?")
     params = dict(part.split("=", 1) for part in query.split("&") if "=" in part)
     if method != "GET":
@@ -243,6 +249,26 @@ def api():
     if pull:
         return emit(pr_object(data, full, int(pull.group(1))), expr)
     die(f"fake gh: no fixture for GET {target}", kind="api")
+
+
+def graphql(fields, expr):
+    """A PR's review threads, as GitHub pages them: reviewThreads(first:N, after:<cursor>); the cursor is the
+    index of the next thread. Any other query fails loudly."""
+    query = fields.get("query", "")
+    first = re.search(r"reviewThreads\(first:\s*(\d+)", query)
+    if not first:
+        die(f"fake gh: no fixture for graphql {' '.join(query.split())[:80]}", kind="graphql")
+    full = f"{fields.get('owner')}/{fields.get('name')}"
+    data = repo(full)
+    if data.get("graphql_error"):
+        die(data["graphql_error"])
+    pr_object(data, full, int(fields.get("number", "0")))
+    threads = data.get("review_threads", {}).get(fields["number"], [])
+    start, size = int(fields.get("after") or 0), int(first.group(1))
+    more = start + size < len(threads)
+    return emit({"data": {"repository": {"pullRequest": {"reviewThreads": {
+        "pageInfo": {"hasNextPage": more, "endCursor": str(start + size) if more else None},
+        "nodes": threads[start:start + size]}}}}}, expr)
 
 
 def write(method, path, fields, stdin, expr):

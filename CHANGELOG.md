@@ -4,6 +4,10 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · Resolved comments count as a change
+- **Added** When someone else resolves one of your review comments, the PR needs your pass again: it moves to **Your turn** with "lena resolved your comment on src/app.py" (several: "lena resolved 3 of your comments"), with a notification and a line in Recent and the events log. With automatic review on, it starts a pass like a reply does, so the pass can drop that finding, check what is left and approve. More comments resolved by the same people only update the card's count: no new notification and no new pass, as with a second reply.
+- **Changed** GitHub does not say when a comment was resolved, so marking a PR after a pass now also keeps which of your comments are resolved, and later checks compare with that. For PRs marked before this update, counting starts at the first check after it. When GitHub does not answer that question (it has its own rate limit), the other PRs and reasons still show and the pass is still marked.
+
 ## 2026-09-26 · Two header fixes
 - **Fixed** "Watched by session …" no longer stays after that session ended. A session that was killed, or whose terminal was closed, left its event monitor running, and that monitor kept sending heartbeats. The monitor now stops by itself within a minute once its session is gone, and only then: it keeps going when Claude's own background service restarts for an update.
 - **Changed** The header says **Watched by session 5e55a0b1** only while that session's heartbeat is at most 3 minutes old. Otherwise it says **Nobody is watching**, with "(last seen 14:02)" on the next line when a session watched before. Hover it for the session, the pid and the last heartbeat.

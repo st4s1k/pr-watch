@@ -26,8 +26,8 @@ shipped is in `CHANGELOG.md`.
 - **The theme preview has no lines between the slices**, only a slight shadow to the right of each cut, as if each
   slice lay on the next. Slices: Light, Ocean Breeze, Steampunk, Dark, Cosmic Purple.
 - **Themes: Light, Dark, Ocean Breeze, Cosmic Purple, Steampunk, and Auto** (the default; follows the OS between
-  Light and Dark). Ocean Breeze is the light blue one, Cosmic Purple the dark one with character, Steampunk the warm
-  dark one (brass, copper and patina, inspired by gruvbox dark, not a copy).
+  Light and Dark). Ocean Breeze is the light blue one, Cosmic Purple the dark one with character, Steampunk the dark
+  one in metals: steel, brass, copper and verdigris on gunmetal.
 - **The theme picker has two groups: Default (Auto, Light, Dark) and Colour themes** (Ocean Breeze, Cosmic Purple,
   Steampunk, and every later one).
   Why: the plain vs colourful split the maintainer asked for, in words people know from Discord ("Default Themes" /

@@ -111,23 +111,23 @@
 /* theme: steampunk */
 :root[data-theme="steampunk"] {
   color-scheme: dark;
-  --bg: #1f1a17; --panel: #2b2420; --line: #453a33; --text: #ebe4da; --muted: #ada092;
-  --blue: #7fbfbd; --blue-bg: #1d3333; --amber: #e2aa5c; --amber-bg: #3b2d1b;
-  --green: #9dc493; --green-bg: #223224; --red: #ec8a78; --red-bg: #43231f;
-  --me: #e8956a; --me-bg: #42281c; --focus: #d8ae5e; --hl: #8ccdb8; --hl-bg: #1d3630;
-  --grey: #b6a99c; --grey-bg: #372e29;
-  --shadow: 0 0 0 1px #3d332d, inset 0 1px 0 rgba(235,228,218,.04), 0 8px 24px rgba(8,5,3,.45);
-  --primary-bg: linear-gradient(135deg, #8e4b24, #9a4e27); --primary-ink: #8e4b24; --on-primary: #f4ece0;
-  --on-green: #1a1512; --on-red: #1a1512; --on-me: #1a1512; --scrim: rgba(10,7,5,.62);
+  --bg: #1e2326; --panel: #2a3135; --line: #3b4449; --text: #e6ecef; --muted: #b0bec5;
+  --blue: #d89841; --blue-bg: #3a3222; --amber: #e2b066; --amber-bg: #3a3222;
+  --green: #8fb59a; --green-bg: #26312b; --red: #e59a86; --red-bg: #3a2622;
+  --me: #e0955f; --me-bg: #3d2a20; --focus: #d89841; --hl: #d89841; --hl-bg: #3a3222;
+  --grey: #b0bec5; --grey-bg: #343c40;
+  --shadow: 0 0 0 1px #3b4449, 0 8px 24px rgba(0,0,0,.45);
+  --primary-bg: linear-gradient(135deg, #d89841, #c9853a); --primary-ink: #c9853a; --on-primary: #15191b;
+  --on-green: #15191b; --on-red: #15191b; --on-me: #15191b; --scrim: rgba(12,15,17,.66);
 }
-/* Steampunk's page: a dark workshop, a faint lamp glow from the top left and a trace of verdigris low on the right
+/* Steampunk's page: gunmetal, a faint brass glow from the top left and a trace of verdigris low on the right
    (CSS only, fixed, no texture) */
 :root[data-theme="steampunk"] body {
   background-color: var(--bg);
   background-image:
-    radial-gradient(1100px 700px at 8% -12%, rgba(226,150,90,.10), transparent 65%),
-    radial-gradient(900px 600px at 105% 110%, rgba(110,175,155,.06), transparent 65%),
-    linear-gradient(180deg, #241e1b 0%, #191513 100%);
+    radial-gradient(1100px 700px at 8% -12%, rgba(216,152,65,.10), transparent 65%),
+    radial-gradient(900px 600px at 105% 110%, rgba(99,128,106,.10), transparent 65%),
+    linear-gradient(180deg, #1e2326 0%, #181c1f 100%);
   background-attachment: fixed;
   min-height: 100vh;
 }
@@ -135,18 +135,19 @@
    takes no room, so the page does not move when the theme changes */
 :root[data-theme="steampunk"] header { position: relative; }
 :root[data-theme="steampunk"] header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0;
-  height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(176,98,52,.75) 18%,
-    rgba(216,174,94,.9) 50%, rgba(176,98,52,.75) 82%, transparent); }
-/* Steampunk has no white: the switch knob is cream, filled buttons darken under the mouse (brightening takes their
-   cream text to white), and the native checkboxes (Chrome's blue on dark) are drawn in the theme's colours. Their
-   color is never seen, but Chrome's default for it is white, and the no-white test reads it */
+  height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, #b26e41 18%, #d89841 50%,
+    #b26e41 82%, transparent); }
+/* Steampunk has no white (its text is the lightest colour): the switch knob is that text colour, filled buttons
+   darken under the mouse, so nothing on them gets lighter, and the native checkboxes (Chrome's blue on dark) are
+   drawn in the theme's colours. Their color is never seen, but Chrome's default for it is white, and the no-white
+   test reads it */
 :root[data-theme="steampunk"] .track::after { background: var(--text); }
 :root[data-theme="steampunk"] button.primary:hover { filter: brightness(.94); }
 :root[data-theme="steampunk"] input[type=checkbox]:not(.switch input) {
   appearance: none; width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: 4px;
   background: var(--bg); color: var(--text); cursor: pointer; flex: none; }
 :root[data-theme="steampunk"] input[type=checkbox]:not(.switch input):checked { border-color: var(--primary-ink);
-  background: var(--primary-ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23f4ece0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.9'/%3E%3C/svg%3E") center / 11px no-repeat; }
+  background: var(--primary-ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2315191b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.9'/%3E%3C/svg%3E") center / 11px no-repeat; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text);
   font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }

@@ -5,10 +5,10 @@ bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows
 update, and "What's new" for the version you run.
 
 ## 2026-09-26 · Theme picker in two groups
-- **Changed** The theme picker has two groups, as in Discord: **Default** (Auto, Light, Dark) and **Colour themes** (Ocean Breeze, Cosmic Purple, Steampunk). The theme button's menu has a heading over each group; ⚙ Settings → **Theme** has a labelled row for each. The arrow keys still move across all six.
+- **Changed** The theme picker has two groups, as in Discord: **Default** (Auto, Light, Dark) and **Colour themes** (Ocean Breeze, Cosmic Purple, Steampunk). The theme button's menu has a heading over each group; ⚙ Settings → **Theme** has a labelled row for each. The arrow keys still move across all six. The menu stays open when you pick a theme, so you can try them one after another; Escape or a click outside closes it.
 
 ## 2026-09-26 · Steampunk theme
-- **Added** Theme **Steampunk**: warm and dark, inspired by gruvbox dark (not a copy). Leather-brown cards in a dark workshop under a faint lamp glow, cream text, copper buttons, verdigris links and a thin brass and copper trim under the header; sage, amber and brick for the states. No bright white anywhere, the setup page included. It passes the same contrast checks as the others. Order in the picker: Auto, Light, Dark, Ocean Breeze, Cosmic Purple, Steampunk.
+- **Added** Theme **Steampunk**: dark, in metals. A gunmetal page and cards, brass buttons and links, copper for "your turn", steel-grey secondary text, a faint brass and verdigris glow and a thin copper-and-brass trim under the header; verdigris green, brass amber and rust red for the states. No bright white anywhere, the setup page included. It passes the same contrast checks as the others. Order in the picker: Auto, Light, Dark, Ocean Breeze, Cosmic Purple, Steampunk.
 - **Changed** The README's theme picture has a fifth slice, Steampunk: Light, Ocean Breeze, Steampunk, Dark, Cosmic Purple.
 - **Fixed** Auto is now the only theme that turns dark when macOS is dark: no other theme can pick up Dark's colours by mistake.
 

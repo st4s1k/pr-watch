@@ -195,7 +195,7 @@ a.item:hover { background: var(--grey-bg); }
 .sw-ocean { background: linear-gradient(135deg, #eef6fb 0 46%, #0ea5a4 46% 56%, #0077b8 56% 78%, #1d63ed 78% 100%); }
 .sw-cosmic { background: radial-gradient(circle at 28% 30%, #fff 0 1px, transparent 1.6px),
   radial-gradient(circle at 70% 64%, #e9d5ff 0 1px, transparent 1.6px), linear-gradient(135deg, #1a1440 0 45%, #7c3aed 45% 72%, #b021c9 72% 100%); }
-.sw-steampunk { background: linear-gradient(135deg, #2b2420 0 46%, #d8ae5e 46% 53%, #9a4e27 53% 78%, #5e9e98 78% 100%); }
+.sw-steampunk { background: linear-gradient(135deg, #2a3135 0 46%, #d89841 46% 53%, #b26e41 53% 78%, #63806a 78% 100%); }
 .themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }   /* 3 a row: a group's 3 fit */
 .themegroup { color: var(--muted); font-size: 12px; font-weight: 600; margin: 7px 0 6px; }
 .themes + .themegroup { margin-top: 14px; }
@@ -895,7 +895,10 @@ function renderThemePickers() {                         // both in groups: a hea
     + list.map(t => `<button role="menuitemradio" tabindex="-1" data-theme-pick="${t.id}" aria-checked="${t.id === current}">`
     + `<span class="sw sw-${t.id}"></span><span class="tx"><b>${esc(t.name)}</b><span class="hint">${esc(t.hint)}</span></span>${t.id === current ? ICON.check : ""}</button>`).join("")
     + `</div>`).join("");
-  $("themeMenu").querySelectorAll("[data-theme-pick]").forEach(b => b.onclick = () => { pickTheme(b.dataset.themePick); closeThemeMenu(true); });
+  $("themeMenu").querySelectorAll("[data-theme-pick]").forEach(b => b.onclick = () => {   // the menu stays open: try one after another
+    pickTheme(b.dataset.themePick);
+    const again = $("themeMenu").querySelector(`[data-theme-pick="${b.dataset.themePick}"]`); if (again) again.focus();
+  });
   $("themeRadios").innerHTML = themeGroups().map(([g, list]) => `<div class="themegroup" id="themeRadios-${g.id}">${esc(g.name)}</div>`
     + `<div class="themes">` + list.map(t => `<label class="themeopt${t.id === current ? " on" : ""}" title="${esc(t.hint)}">`
     + `<input type="radio" name="theme" value="${t.id}" aria-describedby="themeRadios-${g.id}"${t.id === current ? " checked" : ""}><span class="sw sw-${t.id}"></span>${esc(t.name)}</label>`).join("")
@@ -926,7 +929,9 @@ $("themeMenu").addEventListener("keydown", e => {        // arrows move over the
   if (go !== undefined) { e.preventDefault(); items[(go + items.length) % items.length].focus(); }
   else if (e.key === "Tab") closeThemeMenu(false);
 });
-document.addEventListener("click", e => { if (!e.target.closest(".themepick")) closeThemeMenu(false); });
+document.addEventListener("click", e => {             // the path the click took: a picked theme's button is re-rendered by now
+  if (!e.composedPath().some(n => n.classList && n.classList.contains("themepick"))) closeThemeMenu(false);
+});
 window.addEventListener("storage", e => { if (e.key === THEME_KEY) renderThemePickers(); });   // another tab chose
 renderThemePickers();
 

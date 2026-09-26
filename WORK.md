@@ -39,24 +39,32 @@ come at the very end: every UI item above changes them.
    follows to review a PR; needed for automatic reviews and "review PR N"), the session hook (only if you open Claude
    yourself in that repo; not needed with background reviews). One local-folder field per repo, used by the hook and by
    background reviews (the background change added its own).
-3. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
+3. **Uninstall leaves nothing behind, from the UI.** "Uninstall PR Watch…" in the app's menu-bar menu and in ⚙ Settings
+   (not only on the setup page). One dialog: the guard's holds listed with Release them; a checkbox **Keep my settings**,
+   on by default (settings, your own presets and review marks stay, so a reinstall picks up where it left off); unticked,
+   everything pr-watch wrote goes (Application Support, the state folder, the app's logs). Either way it removes the
+   watcher, background sessions, skill links, the session hooks it added (from its backups) and the login item; it never
+   touches the user's own files (ticket notes, review records in the tickets folder). The app then moves itself to the
+   Trash and quits; a checkout removes its Desktop app instead. Dragging the app to the Trash without Uninstall: the
+   watcher notices its scripts are gone and says so once (Errors), instead of failing every minute.
+4. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
    page: xterm.js (vendored, MIT) talks to a PTY on the local server running `tmux attach`. Type into it and answer
    permission prompts there. Safety: localhost only, token required, Origin checked on every terminal request.
-4. **Errors, part 2.** Error notifications, OS + UI: first time, "still failing" after N min, "recovered"; critical
+5. **Errors, part 2.** Error notifications, OS + UI: first time, "still failing" after N min, "recovered"; critical
    always notifies. Health self-check (watcher alive, last good cycle per repo, gh login per host, disk writable,
    config valid, update state). Activity panel: everything done under the user's name (posted, dismissed, updated,
    config changed, unblocked), linked.
-5. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+6. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
    broken state, read-only folders, launchctl and notification failures).
-6. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
+7. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
    edge. Wrap them; no sideways scroll.
-7. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
+8. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
    `dashboard-settings`, `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add
    `docs/make-screenshots.sh` (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they
    can be redone after any UI change. `themes.png` keeps all the themes.
-8. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
+9. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
    light page and on a dark one). Inspiration only, not a copy: take the palette from spring.io when built and tune
    it with the contrast checks. They go under "Colour themes" in the picker and into `docs/themes.png`. Names to
    settle when built: the brand name, or a neutral one as with Ocean Breeze.

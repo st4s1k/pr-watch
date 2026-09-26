@@ -217,7 +217,7 @@ New versions come as **releases**: a tag like `v1.2.0` on the upstream branch. A
 
 **Or let it install itself**: ⚙ Settings → **Install updates automatically** (`auto_update`, off by default). Once a look finds a new release, the watcher runs the same safe update by itself — also while paused or in Manual, never while a review runs on this Mac, once per release — and sends one notification: *"PR watch updated to v1.2.0: …"*. When it is not safe (see below) it leaves the **Update** button and tells you why, once. A fetch or a download that fails, or an app's DMG that fails its checks, is tried again 30 minutes later, without a notification. The version in the top bar then has a dot after it; its tooltip says **auto-update on**.
 
-The top bar shows the version you run: `v1.2.0` on a release, `v1.2.0+3` three commits past it (a checkout of `main`), the short commit before the first release. Click it to see **What's new** in it, or **Check for updates** to look right away.
+The top bar shows the version you run: `v1.2.0` on a release, `v1.2.0+3` three commits past it (a checkout of `main`), the short commit before the first release. Click it to see **What's new** in it, or **Check for updates**, at the right of the tabs row, to look right away.
 
 ![The update dialog: what changed, then Update now](docs/dashboard-update.png)
 
@@ -288,7 +288,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 | **Auto review** switch per repo | The same, for one repo |
 | Working hours (`auto_review.hours`), the two fields next to the switch | Local time, 24 h, 08:00–19:00 by default. Outside them, events only notify you, and the list of PRs waiting that a session reads says it is for reference only; next to the fields: **active now** or **paused until 08:00** (**tomorrow** when it is the next day). A window across midnight works (22:00–06:00); the same time twice means all day. The Stale-main guard does not look at them: it runs around the clock |
 | Auto review up to *N* lines (`auto_review.max_lines`) | Bigger PRs only notify you |
-| Auto reviews per day (`auto_review.max_per_day`) | After *N* in a day, events only notify you until tomorrow. The top bar shows "3 / 5 today" |
+| Auto reviews per day (`auto_review.max_per_day`) | After *N* in a day, events only notify you until tomorrow. Under the **Automatic review** switch: "3 / 5 today" |
 
 Every event says what happens next — in the log, the notification and the PR card: **review: auto**, or **notify only** with the reason (off · repo off · outside 08:00–19:00 · over 400 lines · daily limit 5 reached). A review starts only for `review: auto`; with background sessions an event outside the working hours also gets its pass when they start (then its size and the daily limit are checked, and it is counted). A card that waits for a background pass says **review: next in the background** or **review: at 08:00, in the background**; a later event of that PR that only notifies (over 400 lines, the daily limit) takes it out of the line. When automatic review is off, the session hook tells it not to follow events at all. The first check of a repo lists its open PRs as **notify only (first look)**: none is reviewed by itself, and none counts toward the daily limit.
 

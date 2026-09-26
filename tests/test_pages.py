@@ -1,8 +1,8 @@
 """The pages themselves. Every theme's colours are checked from common.css (no browser). The rest runs the dashboard
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
 fake launchctl), the header's chip and watch owner, the automatic-review hours, Buy me a coffee, Recent's pages,
-Settings with an older config, the themes, the update dialog and What's new, and the page with browser storage off.
-Without Google Chrome those are skipped."""
+Settings with an older config, the Errors panel, the themes, the update dialog and What's new, and the page with
+browser storage off. Without Google Chrome those are skipped."""
 import base64
 import json
 import os
@@ -17,7 +17,9 @@ from datetime import datetime, timedelta, timezone
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
 import browser  # noqa: E402
+import prwatch  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
 CSS = os.path.join(REPO, "dashboard", "common.css")
@@ -882,6 +884,151 @@ class Pages(unittest.TestCase):
             with self.subTest(setup_step=step):
                 self.assertEqual(self.whites(setup), [])
         self.assertEqual(page.errors() + setup.errors(), [])
+
+    def errors_page(self, url_extra="", ready="document.querySelectorAll('.card').length > 0"):
+        """Its own sandbox and server, with four errors in errors.log, minutes apart: the updates one acknowledged, the
+        watcher's "api watch" twice. Returns (page, sandbox)."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        now = datetime.now(timezone.utc)
+        for source, severity, message, hint, link, minutes_ago in (
+                ("updates", "warning", "Update check failed: no network", None, None, 10),
+                ("reference repos", "error", "architecture: fetch failed: no answer in 60 s",
+                 "Check the folder, then Fetch now.", None, 7),
+                ("watcher", "critical", "web block failed: gh is logged in as other-user, not octo-reviewer",
+                 "Set Your login in ⚙ Settings.", None, 5),
+                ("watcher", "warning", "api watch failed: error connecting to api.github.com", "Nothing to do.",
+                 "https://www.githubstatus.com", 6),
+                ("watcher", "warning", "api watch failed: error connecting to api.github.com", "Nothing to do.",
+                 "https://www.githubstatus.com", 1)):
+            prwatch.report(source, severity, message, detail="gh: error connecting", fix_hint=hint, link=link,
+                           state_dir=box.state, at=(now - timedelta(minutes=minutes_ago)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        prwatch.acknowledge(box.state, {next(r["id"] for r in prwatch.read_errors(box.state) if r["source"] == "updates")})
+        proc, base, token = box.start_server()
+        return self.page(f"{base}/?t={token}{url_extra}", box=box, ready=ready), box
+
+    ROWS = ("[...document.querySelectorAll('#errList .eitem')].map(e => [e.querySelector('.pill').textContent,"
+            " e.querySelector('.tag').textContent, e.querySelector('.emsg').textContent])")
+
+    def test_the_errors_panel_lists_filters_acknowledges_and_copies(self):
+        page, box = self.errors_page()
+        button = "[$('errorsBtn').textContent, $('errorsBtn').querySelector('.badge') && $('errorsBtn').querySelector('.badge')" \
+                 ".className, $('errorsBtn').getAttribute('aria-label')]"
+        self.assertEqual(page.js(button), ["Errors3", "badge err", "Errors: 3 not acknowledged"], "red: the worst is critical")
+        middles = page.js("[...document.querySelectorAll('.controls > *, .tabrow > *')].filter(e => e.getBoundingClientRect()"
+                          ".width).map(e => [e.closest('.controls') ? 'controls' : e.id || e.className,"
+                          " (b => Math.round(b.top + b.height / 2))(e.getBoundingClientRect())])")
+        controls = sorted(mid for where, mid in middles if where == "controls")
+        lines = [mid for before, mid in zip([None] + controls, controls) if before is None or mid - before > 8]
+        self.assertLessEqual(len(lines), 2, "the controls row keeps to its two lines (the Automatic review group and "
+                                            "the links wrap as a whole): the Errors button adds none")
+        at = dict(middles)
+        self.assertLessEqual(abs(at["errorsBtn"] - at["tabs"]), 2, "the Errors button is on the tabs' row")
+        self.assertEqual(page.js("(r => Math.round(r.right))($('errorsBtn').getBoundingClientRect())"),
+                         page.js("(r => Math.round(r.right))(document.querySelector('.tabrow').getBoundingClientRect())"),
+                         "at its right end")
+        page.js("$('errorsBtn').focus()")
+        page.key("Enter", 13)
+        page.wait("errorsOpen() && document.querySelectorAll('#errList .eitem').length")
+        self.assertEqual(page.js(self.ROWS), [
+            ["Warning", "watcher", "api watch failed: error connecting to api.github.com"],
+            ["Critical", "watcher", "web block failed: gh is logged in as other-user, not octo-reviewer"],
+            ["Error", "reference repos", "architecture: fetch failed: no answer in 60 s"]], "newest first, open ones")
+        first = "document.querySelector('#errList .eitem')"
+        self.assertRegex(page.js(f"{first}.querySelector('.etimes').textContent"), r"^2 times · first .+ · last .+$")
+        self.assertEqual(page.js(f"[{first}.querySelector('.efix').textContent, {first}.querySelector('.eacts a').href]"),
+                         ["Fix: Nothing to do.", "https://www.githubstatus.com/"])
+        self.assertEqual(page.js("$('errPath').textContent"), os.path.join(box.state, "errors.log"))
+
+        def choose(select, value):
+            page.js(f"$('{select}').value = '{value}'; $('{select}').dispatchEvent(new Event('change'))")
+            return [row[2].split(":")[0] for row in page.js(self.ROWS)]
+        self.assertEqual(page.js("[...$('errSource').options].map(o => o.textContent)"),
+                         ["All", "reference repos", "updates", "watcher"])
+        self.assertEqual(choose("errSeverity", "critical"), ["web block failed"])
+        self.assertEqual(choose("errSeverity", "info"), [])
+        self.assertEqual(page.js("$('errList').textContent.trim()"), "Nothing matches these filters.")
+        choose("errSeverity", "")
+        self.assertEqual(choose("errSource", "watcher"), ["api watch failed", "web block failed"])
+        choose("errSource", "")
+        page.click("#errAcked")                             # acknowledged too: greyed, with when
+        self.assertEqual(page.js(self.ROWS)[-1], ["Warning", "updates", "Update check failed: no network"])
+        self.assertRegex(page.js("document.querySelector('#errList .eitem.acked .etimes').textContent"),
+                         r"^once · .+ · acknowledged .+$")
+        self.assertFalse(page.js("!!document.querySelector('#errList .eitem.acked [data-err-ack]')"))
+        page.click("#errAcked")
+        page.call("Browser.grantPermissions", {"permissions": ["clipboardReadWrite", "clipboardSanitizedWrite"],
+                                               "origin": page.js("location.origin")}, browser=True)
+        page.click("#errList [data-err-copy]")
+        self.assertEqual(page.wait("document.querySelector('#toast.show') && $('toastText').textContent"), "Copied the details")
+        copied = page.js("navigator.clipboard.readText()")
+        self.assertEqual(copied, page.js("errorsData.errors[0].text"))
+        self.assertTrue(copied.startswith("[warning] watcher: api watch failed: error connecting to api.github.com\n2 times, "
+                                          "first seen "), copied)
+        self.assertIn("\nFix: Nothing to do.\nLink: https://www.githubstatus.com\nDetail:\ngh: error connecting", copied)
+        page.js("document.querySelector('#errList [data-err-ack]').focus()")
+        page.key("Enter", 13)                               # acknowledge one: its row goes, the badge counts down
+        page.wait("$('errorsBtn').textContent === 'Errors2'")
+        self.assertEqual([row[2].split(":")[0] for row in page.js(self.ROWS)], ["web block failed", "architecture"])
+        self.assertEqual(page.js("document.activeElement.dataset.errAck"), page.js("errorsData.errors[1].id"),
+                         "the keyboard moves on to the next one")
+        self.assertTrue(next(r for r in prwatch.read_errors(box.state) if r["message"].startswith("api watch"))["acknowledged"])
+        self.assertEqual(choose("errSource", "reference repos"), ["architecture"])
+        self.assertEqual(page.js("$('errAckAll').textContent"), "Acknowledge shown")
+        page.click("#errAckAll")                            # with a filter set: only the rows it shows
+        page.wait("$('errorsBtn').textContent === 'Errors1'")
+        self.assertFalse(next(r for r in prwatch.read_errors(box.state) if r["severity"] == "critical")["acknowledged"],
+                         "the critical one the filter hid stays open")
+        choose("errSource", "")
+        self.assertEqual(page.js("$('errAckAll').textContent"), "Acknowledge all")
+        page.click("#errAckAll")
+        page.wait("$('errorsBtn').textContent === 'Errors'")
+        self.assertEqual(page.js("$('errorsBtn').getAttribute('aria-label')"), "Errors")
+        self.assertEqual(page.js("$('errList').textContent.trim()"),
+                         "No open errors. 4 acknowledged: switch on Acknowledged too to see them.")
+        self.assertTrue(page.js("$('errAckAll').disabled"))
+        self.assertEqual(prwatch.errors_summary(box.state), {"open": 0, "worst": None})
+        page.click("#errAcked")
+        page.click("#errList .eitem summary")
+        [opened] = page.js("[...document.querySelectorAll('#errList details[open]')].map(d => d.dataset.errDetails)")
+        prwatch.report("setup", "error", "Install failed: no output", state_dir=box.state)
+        page.js("load()")                                   # what the page does every 10 s: the open panel follows
+        page.wait("document.querySelectorAll('#errList .eitem').length === 5")
+        self.assertEqual(page.js(self.ROWS)[0], ["Error", "setup", "Install failed: no output"])
+        self.assertEqual(page.js("$('errorsBtn').textContent"), "Errors1")
+        self.assertEqual(page.js("[...document.querySelectorAll('#errList details[open]')].map(d => d.dataset.errDetails)"),
+                         [opened], "the Details that were open stay open")
+        page.js("focusables($('errorsPanel')).pop().focus()")
+        page.key("Tab", 9)
+        self.assertTrue(page.js("$('errorsPanel').contains(document.activeElement) && $('page').inert"),
+                        "Tab goes round inside the panel; the page behind takes no focus")
+        page.key("Escape", 27)
+        page.wait("!errorsOpen()")
+        self.assertEqual(page.js("document.activeElement.id"), "errorsBtn", "the focus goes back")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_errors_panel_is_readable_in_every_theme(self):
+        """Each severity pill, message, time, fix, link and button in the panel, and the button's badge, stand out
+        4.5:1 from what they sit on, in every theme; #errors opens the panel."""
+        page, _ = self.errors_page("#errors", ready="document.querySelectorAll('#errList .eitem').length === 3")
+        page.click("#errAcked")
+        seen = ("[...document.querySelectorAll('#errList .pill, #errList .tag, #errList .emsg, #errList .etimes, #errList .efix,"
+                " #errList .eacts a, #errList button, #errList summary, .errbar label, .errbar select, #errorsBtn,"
+                " #errorsBtn .badge')].map(e => { let under = e;"
+                " while (getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)') under = under.parentElement;"
+                " return [e.className || e.tagName, e.textContent.trim().slice(0, 30), getComputedStyle(e).color,"
+                " getComputedStyle(under).backgroundColor]; })")
+        for theme in ("light", "dark", "ocean", "cosmic", "steampunk"):
+            page.js(f"applyTheme('{theme}')")
+            self.assertEqual(page.js("getComputedStyle(document.querySelector('#errorsPanel .sheet')).backgroundColor"),
+                             page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="
+                                     " getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))"))
+            found = page.js(seen)
+            self.assertGreater(len(found), 30)
+            for name, text, colour, under in found:
+                with self.subTest(theme=theme, element=name, text=text):
+                    self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
+        self.assertEqual(page.errors(), [])
 
     def test_the_pages_work_with_browser_storage_off(self):
         page = self.page(before=STORAGE_OFF)

@@ -16,6 +16,7 @@ import unittest
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
+import prwatch  # noqa: E402
 import refs  # noqa: E402
 from sandbox import REPO, Sandbox  # noqa: E402
 from test_server import Client  # noqa: E402
@@ -201,6 +202,16 @@ class Refs(unittest.TestCase):
                                      "gone: folder not found"])
         saved = self.saved()[self.arch]
         self.assertEqual((saved["sha"], saved["fetchedAt"], saved["failedAt"]), (self.latest, NOW, LATER))
+        errors = {record["message"].split(":")[0]: record for record in prwatch.read_errors(self.box.state)}
+        self.assertEqual({name: (record["source"], record["severity"]) for name, record in errors.items()},
+                         {"architecture": ("reference repos", "warning"), "online": ("reference repos", "warning"),
+                          "plain": ("reference repos", "error"), "docs": ("reference repos", "error"),
+                          "gone": ("reference repos", "error")}, "no commit to read at all is an error")
+        self.assertRegex(errors["architecture"]["message"],
+                         r"^architecture: fetch failed: .*does not appear to be a git repository$")
+        self.assertTrue(errors["architecture"]["fixHint"].startswith("Reviews read its last good fetch."))
+        self.assertEqual((errors["gone"]["message"], errors["gone"]["fixHint"][:23]),
+                         ("gone: folder not found", "Reviews cannot read it."))
         read = self.refs("show", "architecture", ADR, now=LATER)
         self.assertEqual(read.stdout, "# Use events\nStatus: accepted\n")
         self.assertRegex(read.stderr, r"^note: architecture: fetch failed: .*does not appear to be a git repository; "
@@ -218,6 +229,10 @@ class Refs(unittest.TestCase):
         self.refs("sync", now=LATER)
         self.assertEqual({key: self.saved()[self.arch][key] for key in ("error", "failedAt", "fetchedAt")},
                          {"error": None, "failedAt": None, "fetchedAt": LATER})
+        self.assertEqual({record["message"].split(":")[0]: record["recoveredAt"]
+                          for record in prwatch.read_errors(self.box.state)},
+                         {"architecture": LATER, "online": None, "plain": None, "docs": None, "gone": None},
+                         "the Errors panel says it works again")
         # an origin that never answers: the fetch is stopped, and the last good one stays the one read
         self.box.push_to("architecture", {ADR: "# Use events\nStatus: superseded\n"}, "supersede")
         self.box.git(self.arch, "config", "remote.origin.uploadpack", "sleep 20; git-upload-pack")

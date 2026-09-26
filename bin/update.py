@@ -7,7 +7,8 @@ release newer than the one this copy runs, and installs exactly that release, ne
 Usage:
     update.py status                 what is known now (local git only, no network), as JSON
     update.py check                  fetch the upstream branch and its release tags, write
-                                     <state_dir>/update.json, print it
+                                     <state_dir>/update.json, print it (a failed fetch, or no release on the
+                                     upstream branch, also goes to errors.log, the dashboard's Errors panel)
     update.py apply                  fetch, fast-forward only to the newest release, then run `reapply` from
                                      the NEW code
     update.py reapply <old> <new>    re-apply what install.sh would change between two commits:
@@ -253,9 +254,9 @@ def check(config, write=True, seen=False):
     release found now needs no notification."""
     try:
         fetch(config)
-        info, failure = local_state(config), None
+        info, failure, detail = local_state(config), None, None
     except Exception as problem:
-        info, failure = {}, str(problem)[:240]
+        info, failure, detail = {}, str(problem)[:240], str(problem)
     previous = read_state(config)                  # read after the fetch: another look may have ended meanwhile
     if failure:                                    # offline, no access, no upstream: record, never raise
         info = dict(previous, error=failure)
@@ -267,7 +268,32 @@ def check(config, write=True, seen=False):
         info["notified"] = info.get("newVersion")
     if write:
         write_state(config, info)
+        report_look(config, info, previous, detail)
     return info
+
+
+NO_RELEASE = "No release to update to yet"             # the Errors panel's record while the upstream branch has none
+
+
+def report_look(config, info, previous, detail=None):
+    """A look in the Errors panel (errors.log): a failed one, tried again in RETRY at most, marked recovered once a
+    look works again; and a look that found no release on the upstream branch (this copy never updates then),
+    marked recovered once one is there."""
+    state = config["state_dir"]
+    if info.get("error"):
+        prwatch.report("updates", "warning", f"Update check failed: {info['error']}", detail=detail or info["error"],
+                       fix_hint="It is tried again in 30 min at most. Check for updates on the dashboard tries now.",
+                       state_dir=state)
+        return
+    if previous.get("error"):
+        prwatch.recovered("updates", f"Update check failed: {previous['error']}", state_dir=state)
+    if not info.get("newVersion"):
+        prwatch.report("updates", "info", NO_RELEASE, detail=f"{info.get('ref')} has no release tag (vX.Y.Z) yet.",
+                       fix_hint="Nothing to do: Update offers the first release once it is out. If this copy should "
+                                "follow another branch, set Update from branch in ⚙ Settings.",
+                       state_dir=state, recovers=True)
+    elif "newVersion" in previous and not previous["newVersion"]:     # the last look found none
+        prwatch.recovered("updates", NO_RELEASE, state_dir=state)
 
 
 def status(config):
@@ -341,6 +367,10 @@ def apply(config, how="updated"):
             steps = [f"re-apply failed: {(result.stderr or result.stdout).strip()[:200]}"]
         ok = result.returncode == 0
         log_action(config, f"{how} {span} ({old[:7]} -> {new[:7]}): " + "; ".join(steps))
+        if not ok:
+            prwatch.report("updates", "error", f"Updated {span}, but re-applying it failed",
+                           detail="\n".join(steps + [result.stderr.strip()]), state_dir=config["state_dir"],
+                           fix_hint="⚙ Settings → Re-run setup → Install applies it again.")
         write_state(config, dict(read_state(config), **local_state(config), checkedAt=now()))
         return {"ok": ok, "message": f"updated {span}", "steps": steps, "old": old, "new": new,
                 "from": info["version"], "to": release, "updated": True}
@@ -396,6 +426,8 @@ def auto(config):
         text = f"Update not installed: {reason}"[:220]
         message = text
         log_action(config, f"auto-update refused: {reason}")
+        prwatch.report("updates", "warning", f"Automatic update not installed: {reason}", state_dir=config["state_dir"],
+                       fix_hint="Open Update on the dashboard: it says what to fix first.")
     remember(config, autoTried=release, notified=release, autoResult={"ok": done, "message": message, "at": now()})
     if not os.environ.get("DRY_RUN") == "1":
         prwatch.notify(dict(config, title=title), text, group="pr-watch-update",

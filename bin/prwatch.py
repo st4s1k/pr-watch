@@ -24,6 +24,8 @@ As a command (used by the shell scripts):
                                          ("web#80<tab><title>"); a repo that could not be read goes to stderr
     prwatch.py release-holds <why> [<name>#<pr> ...]   dismiss the guard's holds (only on the PRs listed, when
                                          given), never a real finding; DRY_RUN=1 says what it would dismiss
+    prwatch.py errors [all]              the errors not acknowledged yet (all: every one), newest first, as the
+                                         dashboard's Errors panel lists them (<state_dir>/errors.log)
 
 The Stale-main guard ("blocker" in config.json; "stale_main_guard" is read as the same key) holds a PR
 until its checks have run on the latest default branch.
@@ -40,12 +42,14 @@ terminal-notifier outside PATH; PR_WATCH_NOW (a stamp, or a file holding one) fi
 the watch owner and the working hours (tests; the hours read it in the local time zone, TZ).
 """
 import fcntl
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import time
 from datetime import date, datetime, timedelta, timezone
 
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -270,6 +274,246 @@ def failure_kind(text):
 
 
 REPO_MISSING = "repo not found or no access"          # what a "repo" failure says on the chip and the banner
+
+
+def failure_advice(text, host="github.com", repo_url=None):
+    """(severity, fix hint, link) for a failed GitHub call, by its kind (failure_kind): what the Errors panel says."""
+    if str(text).startswith("gh is logged in as "):        # login_problem's wrong login, not its "cannot tell who"
+        return ("critical", "Set Your login in ⚙ Settings to the account gh uses, or log gh in as yours "
+                            "(⚙ Settings → Re-run setup → Log in). Nothing is posted until they match.", None)
+    kind = failure_kind(text)
+    if kind == "auth":
+        return ("critical", f"Log gh in to {host}: ⚙ Settings → Re-run setup → Log in "
+                            f"(or gh auth login --hostname {host}).", None)
+    if kind == "repo":
+        return "error", "Check the repo's name in ⚙ Settings, and that your login can open it on GitHub.", repo_url
+    if kind == "down":
+        return ("warning", "Nothing to do: it is tried again at the next check.",
+                "https://www.githubstatus.com" if host == "github.com" else None)
+    return "error", "It is tried again at the next check.", repo_url
+
+
+# ---------- errors: one record per distinct error, in <state_dir>/errors.log (the dashboard's Errors panel) ----------
+
+ERRORS_FILE = "errors.log"
+ERRORS_MAX = 256 * 1024                                # bytes; above it the oldest records move to errors.log.1
+SEVERITIES = ("info", "warning", "error", "critical")
+REOPEN_AFTER = timedelta(hours=1)                      # an acknowledged error this long gone comes back when it recurs
+                                                       # (unless its caller says when it works again: recovered())
+DETAIL_MAX = 4000
+SECRETS = (                                            # blanked out before anything is written
+    (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_\w{20,}|xox[abpr]-[A-Za-z0-9-]{10,})"), "<secret>"),
+    (re.compile(r"(?i)\b(authorization:\s*(?:token|bearer|basic)\s+)\S+"), r"\1<secret>"),
+    (re.compile(r"(?i)\b(bearer\s+)[\w.~+/=-]{12,}"), r"\1<secret>"),
+    (re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@"), r"\1<secret>@"),     # user:password@host
+    (re.compile(r"(?i)([?&](?:t|token|access_token|key|password|secret|sig)=)[^&#\s]+"), r"\1<secret>"),
+    (re.compile(r'(?i)((?:\b|_)(?:password|passwd|secret|token|api[_-]?key)"?\s*[=:]\s*"?)[^\s,;&"]+'),
+     r"\1<secret>"),                                   # token: x, GH_TOKEN=x, {"token": "x"}
+)
+VARYING = (                                            # what changes from one time an error happens to the next
+    (re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z?"), "<time>"),
+    (re.compile(r"\b\d\d?:\d\d(?::\d\d)?\b"), "<time>"),
+    (re.compile(r"(?i)\brequest[ _-]?id\b[\s:=]*[\w:-]+"), "request id <id>"),
+    (re.compile(r"(?i)\b[0-9a-f]{4,}(?::[0-9a-f]{4,}){3,}\b"), "<id>"),       # GraphQL's "Please include `D2E4:…`"
+    (re.compile(r"(?i)\b(?=[0-9a-f-]*\d)[0-9a-f]{7,}(?:-[0-9a-f]+)*\b"), "<id>"),       # commits, uuids
+    (re.compile(r"(?<!HTTP )\b\d+\b"), "#"),             # PR numbers, counts, seconds; an HTTP status stays
+)
+
+
+def redact(text):
+    for pattern, blank in SECRETS:
+        text = pattern.sub(blank, text)
+    return text
+
+
+def error_key(source, message, repo=None):
+    """What makes two errors the same: the source, the repo it is about (whole: svc-1 and svc-2 are two repos) and
+    the message without its numbers, ids and times, so "gh api repos/acme/web/pulls/77/reviews: HTTP 502" and
+    ".../pulls/81/reviews: HTTP 502" are one error."""
+    text = " ".join(str(message).split())
+    for pattern, same in VARYING:
+        text = pattern.sub(same, text)
+    return f"{source}|" + (f"{repo}|" if repo else "") + text.lower()
+
+
+def errors_path(state_dir, older=False):
+    return os.path.join(state_dir, ERRORS_FILE + (".1" if older else ""))
+
+
+TEXTS = ("id", "key", "source", "severity", "message", "detail", "fixHint", "link", "firstSeen", "lastSeen",
+         "recoveredAt", "acknowledgedAt")                # a record's fields that are text (or null)
+
+
+def well_formed(record):
+    """A record as report() writes it: an id, a lastSeen stamp, a whole count, text where text belongs."""
+    try:
+        return isinstance(record, dict) and bool(record.get("id")) and isinstance(record.get("count", 0), int) \
+            and all(isinstance(record.get(field), (str, type(None))) for field in TEXTS) \
+            and bool(parse_stamp(record["lastSeen"]))
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def read_errors(state_dir, older=False):
+    """The records of errors.log (errors.log.1 with older=True), oldest first. A line that does not parse, or is
+    not a record as report() writes it (a bad byte, a hand edit), is skipped: it never stops the panel or report()."""
+    try:
+        with open(errors_path(state_dir, older), errors="replace") as source:
+            lines = source.readlines()
+    except (OSError, ValueError):
+        return []
+    records = []
+    for line in lines:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if well_formed(record):
+            records.append(record)
+    return records
+
+
+def save_lines(path, records):
+    """JSON lines, written whole and then put in place (a reader never sees half a file), readable by this user only."""
+    fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as out:
+        out.writelines(json.dumps(record, sort_keys=True) + "\n" for record in records)
+    os.replace(path + ".tmp", path)
+
+
+def write_errors(state_dir, records):
+    """errors.log, oldest first. Above ERRORS_MAX the oldest records (acknowledged ones first) go to errors.log.1,
+    which they replace, until errors.log is at most half of it."""
+    records = sorted(records, key=lambda record: record["lastSeen"])
+    sizes = [len(json.dumps(record, sort_keys=True)) + 1 for record in records]
+    if sum(sizes) > ERRORS_MAX:
+        order = sorted(range(len(records)), key=lambda i: (not records[i].get("acknowledged"), records[i]["lastSeen"]))
+        left, moved = sum(sizes), set()
+        for i in order:
+            if left <= ERRORS_MAX // 2:
+                break
+            moved.add(i)
+            left -= sizes[i]
+        save_lines(errors_path(state_dir, older=True), [record for i, record in enumerate(records) if i in moved])
+        records = [record for i, record in enumerate(records) if i not in moved]
+    save_lines(errors_path(state_dir), records)
+
+
+def change_errors(state_dir, change):
+    """change(records) on errors.log under its lock, then the records written back: two processes (the watcher and
+    the dashboard) never lose each other's. Returns what change returned, or None when the state folder is gone
+    (uninstall --purge: it is not made again here) or the lock stayed taken for 5 s."""
+    if not state_dir or not os.path.isdir(state_dir):
+        return None
+    with open(errors_path(state_dir) + ".lock", "a") as lock:
+        for _ in range(100):
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                time.sleep(0.05)
+        else:
+            return None
+        records = read_errors(state_dir)
+        result = change(records)
+        write_errors(state_dir, records)
+        return result
+
+
+def report(source, severity, message, detail=None, fix_hint=None, link=None, state_dir=None, at=None, repo=None,
+           recovers=False):
+    """Records one error in <state_dir>/errors.log (the dashboard's Errors panel) and returns its record, or None
+    when it could not be written. Never raises: a failure to report must not stop what failed.
+
+    One record per distinct error (error_key: the source, the repo, and the message without its numbers, ids and
+    times): a repeat counts up, moves lastSeen and keeps the newest message, detail, fix hint and link. source: the
+    part that failed ("watcher", "dashboard", "updates", "reference repos", "settings", "background job", "setup");
+    severity: info, warning, error or critical; repo: the name of the repo it is about, if any. Tokens and
+    passwords are blanked out first. The record returned has "new": True for an error not seen before, or one that
+    happens again after it stopped: what a notification would announce. Such a comeback is no longer acknowledged.
+    It stopped when recovered() was called for it; or, when the caller never calls recovered() (recovers=False),
+    when an hour went by without it. recovers=True: only recovered() says so, as a check every hour or a Mac
+    asleep is not a stop."""
+    try:
+        at = at or clock().strftime(STAMP)
+        message = one_line(redact(str(message or "(no message)")))
+        detail = redact(str(detail)).strip() if detail else None
+        if detail and len(detail) > DETAIL_MAX:
+            detail = "…" + detail[-DETAIL_MAX:]              # a traceback ends with what matters
+        key = error_key(source, message, repo)
+        fields = {"severity": severity if severity in SEVERITIES else "error", "message": message, "detail": detail,
+                  "fixHint": one_line(redact(fix_hint)) if fix_hint else None, "lastSeen": at,
+                  "link": redact(link) if isinstance(link, str) and re.match(r"https?://", link) else None}
+
+        def add(records):
+            record = next((found for found in records if found.get("key") == key), None)
+            if record is None:
+                record = {"id": hashlib.sha1(key.encode()).hexdigest()[:12], "key": key, "source": source,
+                          "count": 0, "firstSeen": at, "acknowledged": False, "acknowledgedAt": None}
+                records.append(record)
+                new = True
+            else:                                       # it stopped: recovered since, or quiet for an hour
+                new = (record.get("recoveredAt") or "") >= record["lastSeen"] \
+                    or not recovers and parse_stamp(at) - parse_stamp(record["lastSeen"]) > REOPEN_AFTER
+                if new:
+                    record.update(acknowledged=False, acknowledgedAt=None)
+            record.update(fields, count=int(record.get("count") or 0) + 1, recoveredAt=None)
+            return dict(record, new=new)
+        return change_errors(state_dir or load(allow_missing=True)["state_dir"], add)
+    except Exception:                                   # reporting never breaks the caller
+        return None
+
+
+def recovered(source, message, state_dir=None, at=None, repo=None):
+    """The error `message` of `source` (about `repo`) works again (the watcher saw that step run fine): its record
+    says since when, and once acknowledged it comes back the next time it happens. Never raises."""
+    key = error_key(source, one_line(redact(str(message))), repo)
+
+    def mark(records):
+        for record in records:
+            if record.get("key") == key and not record.get("recoveredAt"):
+                record["recoveredAt"] = at or clock().strftime(STAMP)
+    try:
+        change_errors(state_dir or load(allow_missing=True)["state_dir"], mark)
+    except Exception:                                   # reporting never breaks the caller
+        pass
+
+
+def acknowledge(state_dir, ids=None, at=None):
+    """Acknowledges the records with these ids (None: every open one). Returns how many it acknowledged."""
+    at = at or clock().strftime(STAMP)
+
+    def mark(records):
+        done = 0
+        for record in records:
+            if not record.get("acknowledged") and (ids is None or record["id"] in ids):
+                record.update(acknowledged=True, acknowledgedAt=at)
+                done += 1
+        return done
+    return change_errors(state_dir, mark) or 0
+
+
+def errors_summary(state_dir):
+    """{"open": how many records are not acknowledged, "worst": their highest severity or None}: the Errors badge."""
+    ranks = [SEVERITIES.index(record["severity"]) if record.get("severity") in SEVERITIES else 2
+             for record in read_errors(state_dir) if not record.get("acknowledged")]
+    return {"open": len(ranks), "worst": SEVERITIES[max(ranks)] if ranks else None}
+
+
+def error_text(record):
+    """One record as plain text: Copy details on the dashboard, and `prwatch.py errors`."""
+    lines = [f"[{record.get('severity')}] {record.get('source')}: {record.get('message')}",
+             ("once" if record.get("count") == 1 else f"{record.get('count')} times")
+             + f", first seen {record.get('firstSeen')}, last seen {record.get('lastSeen')}"
+             + (f", recovered {record['recoveredAt']}" if record.get("recoveredAt") else "")
+             + (f", acknowledged {record['acknowledgedAt']}" if record.get("acknowledged") else "")]
+    if record.get("fixHint"):
+        lines.append(f"Fix: {record['fixHint']}")
+    if record.get("link"):
+        lines.append(f"Link: {record['link']}")
+    if record.get("detail"):
+        lines += ["Detail:", record["detail"]]
+    return "\n".join(lines)
 
 
 # ---------- gh ----------
@@ -1110,6 +1354,10 @@ def main():
     elif action == "examples":
         for key in example_values(read_raw()):
             print(key)
+    elif action == "errors":
+        shown = [record for record in reversed(read_errors(config["state_dir"]))
+                 if sys.argv[2:3] == ["all"] or not record.get("acknowledged")]
+        print("\n\n".join(error_text(record) for record in shown) or "no errors")
     else:
         sys.exit(f"unknown action {action}")
 

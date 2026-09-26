@@ -54,6 +54,9 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
                            status: <state_dir>/refs.json, no git, no network)
     POST /api/refs/fetch   Fetch now: bin/refs.py sync (git fetch each one; never their files or branches), then
                            {"ok", "message", "repos"}
+    GET  /api/errors       <state_dir>/errors.log for the Errors panel, newest first, each record with its text for
+                           Copy details (prwatch.error_text), and the summary the Errors button's badge shows
+    POST /api/errors/acknowledge   {"ids": [...]} or {"all": true}: acknowledges those records; answers as GET does
     POST /api/update/check fetches the upstream branch and its release tags now (bin/update.py check) and returns
                            the update info; a new release found this way needs no notification (the person saw
                            it). The server also looks once when it starts, unless update_check_interval is 0 (in
@@ -67,9 +70,14 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
                            before it saves anything. uninstall {"preview": true} lists the guard's standing holds;
                            {"release": ["web#77", ...]} dismisses those after the watcher is removed.
 
-/api/status also carries "version" and "update" (see bin/update.py), and "support": the maintainer's details from
-the tracked support.json for "Buy me a coffee" ({label, method, phone, note}; null when the file is missing or
-empty, and the button is hidden). /api/setup/state carries "support" too. Nothing is sent anywhere.
+/api/status also carries "version" and "update" (see bin/update.py), "errors" ({open, worst}: the Errors button's
+badge), and "support": the maintainer's details from the tracked support.json for "Buy me a coffee" ({label, method,
+phone, note}; null when the file is missing or empty, and the button is hidden). /api/setup/state carries "support"
+too. Nothing is sent anywhere.
+
+What fails here goes to errors.log too (prwatch.report): a repo GitHub does not answer, a Settings save, launchctl
+(Pause, Resume, Check now, a reloaded watcher), the setup's install and uninstall, updates, and a setup request
+that breaks.
 """
 import fcntl
 import json
@@ -82,6 +90,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import urllib.parse
 import urllib.request
 from collections import deque
@@ -176,6 +185,15 @@ check_running = threading.Lock()
 
 def gh(host, *args):
     return prwatch.gh(host, *args, timeout=60)
+
+
+def report(source, severity, message, detail=None, fix_hint=None, link=None, repo=None):
+    """prwatch.report into this dashboard's state folder: the Errors panel."""
+    return prwatch.report(source, severity, message, detail, fix_hint, link, state_dir=WATCH_DIR, repo=repo)
+
+
+class AgentNotLoaded(RuntimeError):
+    """launchctl could not load the watcher (reload_agent has already reported it)."""
 
 
 def stamp(moment=None):
@@ -516,6 +534,10 @@ def github():
                 repos.append(data)
             except Exception as failure:                 # one repo failing must not hide the others
                 text = str(failure)[:200]
+                severity, hint, link = prwatch.failure_advice(text, config["host"],
+                                                              f"https://{config['host']}/{config['repo']}")
+                report("dashboard", severity, f"{config['name']}: GitHub read failed: {text}", str(failure), hint, link,
+                       config["name"])
                 kept = LAST_GOOD.get(config["name"])
                 if kept:                                  # keep its last good PRs, greyed, "as of 14:01"
                     repos.append(dict(kept, error=text, errorKind=prwatch.failure_kind(text), stale=True,
@@ -673,6 +695,8 @@ def refresh():
             data, error = github(), None
         except Exception as failure:                     # keep the last good data, show the error
             data, error = None, str(failure)
+            report("dashboard", "error", f"GitHub read failed: {failure}", traceback.format_exc(),
+                   "It is read again in 20 s.")
         with cache_lock:
             if data is not None:
                 cache["data"] = data
@@ -731,8 +755,17 @@ def status(fresh=False):
                  if broken else None,
                  "limits": {"stale": STALE_SECONDS, "lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
                  "guardName": prwatch.GUARD, "guardHint": prwatch.GUARD_HINT,
-                 "watchOwner": prwatch.watch_owner(config), "support": support_info()})
+                 "watchOwner": prwatch.watch_owner(config), "support": support_info(),
+                 "errors": errors_badge()})
     return data
+
+
+def errors_badge():
+    """The Errors button's badge. The chip and the rest of /api/status never depend on errors.log."""
+    try:
+        return prwatch.errors_summary(WATCH_DIR)
+    except Exception:
+        return {"open": 0, "worst": None}
 
 
 def held_in(repos):
@@ -768,13 +801,18 @@ def update_info():
 def look_for_update():
     """One look for a new release when the server starts, as apps do at launch (the watcher looks every
     update_check_interval; 0 turns both off). Also in Manual (check_interval 0), where the watcher looks only in a
-    Check now. The watcher announces what it finds, at its next cycle."""
+    Check now. The watcher announces what it finds, at its next cycle. A look that breaks goes to the Errors panel
+    (a failed fetch is recorded there by the check itself)."""
     try:
         config = prwatch.load()
+    except Exception:                                     # e.g. a config.json that does not parse: no look
+        return
+    try:
         if int(config.get("update_check_interval") or 0) > 0:
             update.check(config, write=not DRY_RUN)
-    except Exception:                                     # e.g. a config.json that does not parse: no look
-        pass
+    except Exception as failure:
+        report("updates", "error", f"Update check failed: {failure}", traceback.format_exc(),
+               "Check for updates on the dashboard tries now.")
 
 
 # ---------- actions on GitHub: Unblock and Release (only the guard's own holds) ----------
@@ -901,7 +939,10 @@ def run_check(timeout=150):
         sizes, started = log_sizes(), stamp()
         result = subprocess.run([CTL, "run"], capture_output=True, text=True, timeout=60)
         if result.returncode != 0:
-            return False, (result.stdout.strip() or result.stderr.strip() or "could not start a check").splitlines()[-1]
+            why = (result.stdout.strip() or result.stderr.strip() or "could not start a check").splitlines()[-1]
+            report("background job", "error", f"Check now failed: {why}", result.stderr,
+                   "Press Resume, then Check now again. If it fails again: ⚙ Settings → Re-run setup → Install.")
+            return False, why
         end = time.time() + timeout
         while time.time() < end:
             health = prwatch.read_health(config)
@@ -1286,7 +1327,10 @@ def reload_agent(old_label, config):
         return ["watcher paused: the new settings load on Resume"]
     loaded = prwatch.launchctl("bootstrap", domain, plist)
     if loaded.returncode != 0:
-        raise RuntimeError("launchctl bootstrap failed: " + loaded.stderr.strip()[:160])
+        problem = "launchctl bootstrap failed: " + loaded.stderr.strip()[:160]
+        report("background job", "critical", f"The watcher is not loaded: {problem}", loaded.stderr,
+               "Press Resume. If it fails again: ⚙ Settings → Re-run setup → Install.")
+        raise AgentNotLoaded(problem)
     every = int(config["check_interval"])
     return [f"watcher reloaded ({config['label']}, {f'every {every} s' if every else 'manual'})"]
 
@@ -1424,6 +1468,10 @@ def install_job(options, config_file, first_lines=()):
         job["ok"], job["done"] = proc.returncode == 0, True
         use_settings(prwatch.load(allow_missing=True))
         cache["at"] = 0.0
+        if not job["ok"]:
+            report("setup", "error", "Install failed: " + (job["lines"][-1] if job["lines"] else "no output"),
+                   "\n".join(job["lines"][-60:]), "The setup page lists each step: fix the one that failed, "
+                   "then press Install again.")
 
     threading.Thread(target=work, daemon=True).start()
     return job
@@ -1488,9 +1536,28 @@ def setup_uninstall(purge=False, listed=None, preview=False):
     done = subprocess.run(command, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL,
                           env=dict(os.environ, PR_WATCH_CONFIG=prwatch.config_path()))
     lines = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
+    if done.returncode != 0:
+        report("setup", "error", "Uninstall failed: " + (lines[-1] if lines else "no output"), "\n".join(lines[-60:]))
     if done.returncode == 0 and isinstance(listed, list) and listed:
         lines += release(configs, listed, why="watcher removed")
     return {"ok": done.returncode == 0, "lines": lines}
+
+
+# ---------- the Errors panel ----------
+
+def errors_answer(message=None):
+    """errors.log for the panel: newest first, each with its text for Copy details, and the badge's summary."""
+    records = [dict(record, text=prwatch.error_text(record)) for record in reversed(prwatch.read_errors(WATCH_DIR))]
+    return {"ok": True, "message": message, "errors": records, "summary": prwatch.errors_summary(WATCH_DIR),
+            "path": prwatch.errors_path(WATCH_DIR)}
+
+
+def acknowledge(request):
+    ids = request.get("ids")
+    if not request.get("all") and not (isinstance(ids, list) and all(isinstance(i, str) for i in ids)):
+        return {"ok": False, "message": "send {\"ids\": [...]} or {\"all\": true}"}
+    done = prwatch.acknowledge(WATCH_DIR, None if request.get("all") else set(ids))
+    return errors_answer(f"Acknowledged {done} error{'' if done == 1 else 's'}" if done else "Nothing to acknowledge")
 
 
 # ---------- HTTP ----------
@@ -1557,6 +1624,8 @@ class Handler(BaseHTTPRequestHandler):
                             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS)})
         elif path == "/api/refs":
             self.send(200, {"repos": refs.status(prwatch.load(allow_missing=True))})
+        elif path == "/api/errors":
+            self.send(200, errors_answer())
         elif path == "/api/setup/state":
             self.send(200, setup_state())
         elif path == "/api/setup/login":
@@ -1580,6 +1649,10 @@ class Handler(BaseHTTPRequestHandler):
             request = self.body()
         except ValueError:
             request = {}
+        if path == "/api/errors/acknowledge":
+            result = acknowledge(request)
+            self.send(200 if result["ok"] else 400, result)
+            return
         if path in ("/api/config", "/api/config/rollback"):
             try:
                 if path == "/api/config":
@@ -1587,6 +1660,9 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     result = rollback_config(request)
             except Exception as failure:
+                if not isinstance(failure, AgentNotLoaded):
+                    report("settings", "error", f"Settings save failed: {failure}", traceback.format_exc(),
+                           "Your edits are still in the form: fix what it says, then Save again.")
                 result = {"ok": False, "errors": {"_": str(failure)[:200]}}
             self.send(200 if result.get("ok") else 400, result)
             return
@@ -1598,6 +1674,7 @@ class Handler(BaseHTTPRequestHandler):
                     else "up to date" if info.get("newVersion") else f"no release on {info.get('ref')} yet")
             except Exception as failure:
                 ok, message = False, f"check failed: {str(failure)[:200]}"
+                report("updates", "error", f"Update check failed: {failure}", traceback.format_exc())
             self.send(200 if ok else 500, {"ok": ok, "message": message, "update": update_info()})
             return
         if path == "/api/refs/fetch":
@@ -1605,6 +1682,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = fetch_refs()
             except Exception as failure:
                 result = {"ok": False, "message": f"fetch failed: {str(failure)[:200]}"}
+                report("reference repos", "error", f"Fetch now failed: {failure}", traceback.format_exc())
             self.send(200 if result["ok"] else 500, result)
             return
         if path == "/api/update":
@@ -1612,6 +1690,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = update.apply(prwatch.load())
             except Exception as failure:
                 result = {"ok": False, "message": f"update failed: {str(failure)[:200]}"}
+                report("updates", "error", f"Update failed: {failure}", traceback.format_exc())
             result["restarting"] = bool(result.get("updated")) and SERVER is not None
             self.send(200 if result.get("ok") else 409, result)
             if result["restarting"]:
@@ -1625,6 +1704,7 @@ class Handler(BaseHTTPRequestHandler):
                                              preview=bool(request.get("preview")))
             except Exception as failure:
                 ok, message, holds = False, f"unblock failed: {str(failure)[:200]}", []
+                report("dashboard", "error", f"Unblock failed: {failure}", traceback.format_exc())
             preview = bool(request.get("preview"))
             self.send(200 if ok else 500, {"ok": ok, "message": message, "holds": holds,
                                            "status": None if preview else status(fresh=ok)})
@@ -1652,6 +1732,8 @@ class Handler(BaseHTTPRequestHandler):
                 ok, message = set_interval(request.get("seconds"))
             except Exception as failure:                  # e.g. launchctl bootstrap failed
                 ok, message = False, f"watcher not reloaded: {str(failure)[:200]}"
+                if not isinstance(failure, AgentNotLoaded):
+                    report("settings", "error", f"Check interval not set: {failure}", traceback.format_exc())
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action in REPO_ACTIONS and repo in {config["name"] for config in repos_config()}:
@@ -1666,6 +1748,10 @@ class Handler(BaseHTTPRequestHandler):
         result = subprocess.run(command, capture_output=True, text=True, timeout=60)
         message = (result.stdout.strip() or result.stderr.strip() or action).splitlines()[-1]
         ok = result.returncode == 0
+        if not ok:                                        # Pause and Resume are launchctl; the others write files
+            what = action.replace("-", " ").capitalize() + (f" ({repo})" if action in REPO_ACTIONS else "")
+            report("background job" if action in ("pause", "resume") else "dashboard", "error", f"{what}: {message}",
+                   result.stdout + result.stderr)
         listed = request.get("release")
         if ok and listed and action in ("blocker-off", "repo-blocker-off"):
             # the dialog's scope: that repo, or (top switch) the repos whose own switch is on
@@ -1716,6 +1802,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
         except Exception as failure:
             result = {"ok": False, "message": str(failure)[:300]}
+            report("setup", "error", f"Setup ({name}) failed: {failure}", traceback.format_exc())
         self.send(200 if result.get("ok") else 400, result)
 
 

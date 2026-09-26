@@ -19,6 +19,11 @@ def health(box):
     return json.loads(box.state_file("health.json") or "{}")
 
 
+def errors(box):
+    """errors.log: {message: record}."""
+    return {record["message"]: record for record in map(json.loads, box.state_file("errors.log").splitlines())}
+
+
 def comment_reads(box):
     """The PRs whose comments the guard read to find its note ("web#77"); the "since" reads of the
     watch step are not these."""
@@ -58,6 +63,11 @@ class Watcher(unittest.TestCase):
             self.assertEqual(len(failures), 2, "one line per repo, not one per cycle")
             self.assertIn("gh is logged in as other-user, not octo-reviewer", failures[0])
             self.assertEqual(health(box)["repos"]["web"]["failures"], 2)
+            wrong = "web block failed: gh is logged in as other-user, not octo-reviewer: nothing posted on github.com"
+            record = errors(box)[wrong]
+            self.assertEqual((record["source"], record["severity"], record["count"]), ("watcher", "critical", 2),
+                             "one record, counted each cycle")
+            self.assertIn("⚙ Settings", record["fixHint"])
 
     def test_new_event_notification_is_short_and_opens_the_pr(self):
         with Sandbox() as box:
@@ -133,6 +143,11 @@ class Watcher(unittest.TestCase):
             self.assertEqual(sorted(line.split(" failed: ")[0] for line in lines),
                              ["api block", "api watch", "web block", "web watch"], lines)
             self.assertEqual(sorted(health(box)["failing"]), ["api block", "api watch", "web block", "web watch"])
+            down = errors(box)
+            self.assertEqual(sorted(message.split(" failed: ")[0] for message in down),
+                             ["api block", "api watch", "web block", "web watch"])
+            self.assertEqual({(r["source"], r["severity"], r["count"], r["link"], r["recoveredAt"]) for r in down.values()},
+                             {("watcher", "warning", 3, "https://www.githubstatus.com", None)})
             box.hosts(lambda h: h["github.com"].update(state="ok"))
             box.run(CYCLE)
             box.run(CYCLE)
@@ -140,6 +155,11 @@ class Watcher(unittest.TestCase):
             self.assertEqual(sorted(line.split(" recovered ")[0] for line in back),
                              ["api block", "api watch", "web block", "web watch"], back)
             self.assertEqual(health(box)["failing"], {})
+            self.assertTrue(all(r["recoveredAt"] and r["count"] == 3 for r in errors(box).values()), errors(box))
+            self.assertEqual(box.run(CYCLE, env={"DRY_RUN": "1"}).returncode, 0)
+            box.hosts(lambda h: h["github.com"].update(state="down"))
+            box.run(CYCLE, env={"DRY_RUN": "1"})
+            self.assertEqual({r["count"] for r in errors(box).values()}, {3}, "a dry run writes nothing")
 
     def test_a_missing_repo_is_a_repo_error(self):
         """Item: "Could not resolve to a Repository" was counted as GitHub down."""
@@ -318,6 +338,10 @@ class Watcher(unittest.TestCase):
             self.assertIn("review threads not read", done.stderr)
             self.assertNotEqual(marks()["at"], before, "the pass is marked")
             self.assertNotIn("threads", marks())
+            [record] = errors(box).values()
+            self.assertEqual((record["message"], record["severity"], record["count"], record["link"]),
+                             ("web PR 77: review threads not read: gh api graphql: gh: API rate limit exceeded for user "
+                              "ID 1. (HTTP 403)", "warning", 2, "https://github.com/acme/web/pull/77"))
             box.repo("acme/web", lambda r: r.pop("graphql_error"))
             self.assertEqual(box.run(WATCH + ["check", "web"]).stdout, "PR 80 (52 lines): pushed 0800000 -> 0808080\n")
             self.assertEqual(marks()["threads"], {"open": 0, "resolved": ["PRRT_1"]}, "the baseline")

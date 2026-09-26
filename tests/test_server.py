@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS)
+sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
+import prwatch  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
 
@@ -55,6 +57,11 @@ def stamp(moment):
     return moment.strftime(STAMP)
 
 
+def errors(box):
+    """errors.log: {message: record}."""
+    return {record["message"]: record for record in prwatch.read_errors(box.state)}
+
+
 def pr(status, name, number):
     return next(p for r in status["repos"] if r["name"] == name for p in r["prs"] if p["number"] == number)
 
@@ -73,6 +80,9 @@ class Dashboard(unittest.TestCase):
     def test_needs_the_token(self):
         code, _ = self.api.call("/api/status", token=False)
         self.assertEqual(code, 403)
+        for path, body in (("/api/errors", None), ("/api/errors/acknowledge", {"all": True})):
+            code, answer = self.api.call(path, body, token=False)
+            self.assertEqual((code, answer), (403, {"error": "forbidden"}), path)
 
     def test_turns_reasons_and_ages(self):
         d = self.data
@@ -579,6 +589,46 @@ class Changes(unittest.TestCase):
         self.assertEqual(len(web["prs"]), 3, "the last good PRs stay")
         self.assertEqual(d["github"]["repos"], ["web"])
         self.assertEqual(d["github"]["kind"], "down")
+        [record] = [r for message, r in errors(self.box).items() if message.startswith("web: GitHub read failed: ")]
+        self.assertEqual((record["source"], record["severity"], record["link"]), ("dashboard", "warning",
+                                                                                  "https://www.githubstatus.com"))
+        self.assertEqual(self.api.status()["errors"], {"open": 1, "worst": "warning"}, "the Errors button's badge")
+
+    def test_errors_are_listed_newest_first_and_acknowledged(self):
+        state = self.box.state
+        prwatch.report("updates", "warning", "Update check failed: no network", state_dir=state, at="2026-09-26T10:00:00Z")
+        prwatch.report("watcher", "critical", "web block failed: gh is logged in as someone", state_dir=state,
+                       fix_hint="Set Your login.", at="2026-09-26T10:05:00Z")
+        prwatch.report("settings", "error", "Settings save failed: disk full", state_dir=state, at="2026-09-26T10:02:00Z")
+        code, answer = self.api.call("/api/errors")
+        self.assertEqual(code, 200)
+        self.assertEqual([r["source"] for r in answer["errors"]], ["watcher", "settings", "updates"], "newest first")
+        self.assertEqual(answer["errors"][0]["text"], "[critical] watcher: web block failed: gh is logged in as someone\n"
+                         "once, first seen 2026-09-26T10:05:00Z, last seen 2026-09-26T10:05:00Z\nFix: Set Your login.")
+        self.assertEqual((answer["summary"], answer["path"]), ({"open": 3, "worst": "critical"},
+                                                               os.path.join(state, "errors.log")))
+        self.assertEqual(self.api.status()["errors"], {"open": 3, "worst": "critical"})
+        code, answer = self.api.call("/api/errors/acknowledge", {"ids": [answer["errors"][0]["id"]]})
+        self.assertEqual((code, answer["message"], answer["summary"]), (200, "Acknowledged 1 error", {"open": 2, "worst": "error"}))
+        self.assertTrue(answer["errors"][0]["acknowledged"])
+        code, answer = self.api.call("/api/errors/acknowledge", {"all": True})
+        self.assertEqual((code, answer["message"], answer["summary"]), (200, "Acknowledged 2 errors", {"open": 0, "worst": None}))
+        self.assertTrue(all(r["acknowledged"] and r["acknowledgedAt"] for r in prwatch.read_errors(state)))
+        code, answer = self.api.call("/api/errors/acknowledge", {"all": True})
+        self.assertEqual((code, answer["message"]), (200, "Nothing to acknowledge"))
+        for wrong in ({}, {"ids": "abc"}, {"ids": [1]}):
+            self.assertEqual(self.api.call("/api/errors/acknowledge", wrong)[0], 400, wrong)
+
+    def test_a_settings_save_that_breaks_is_an_error(self):
+        _, saved = self.api.call("/api/config")
+        os.makedirs(self.box.config + ".bak.tmp")          # the backup cannot be written
+        code, answer = self.api.call("/api/config", {"config": saved["config"]})
+        self.assertEqual(code, 400)
+        self.assertIn("Is a directory", answer["errors"]["_"])
+        [record] = [r for message, r in errors(self.box).items() if message.startswith("Settings save failed: ")]
+        self.assertEqual((record["source"], record["severity"]), ("settings", "error"))
+        self.assertIn("Traceback", record["detail"])
+        self.assertIn("Save again", record["fixHint"])
 
 
 class Reload(unittest.TestCase):
@@ -680,6 +730,39 @@ class IntervalPresets(unittest.TestCase):
         self.assertEqual(self.job()["StartInterval"], 900)
         self.assertNotIn("bootstrap", self.reloads(before), "a paused watcher stays unloaded")
         self.assertIsNotNone(self.api.status()["watcher"]["paused"])
+
+    def test_a_watcher_that_does_not_load_is_a_critical_error(self):
+        open(os.path.join(self.box.fake, "launchd", f"test.pr-watch.{self.box.id}.disabled"), "w").close()
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 300})
+        self.assertEqual((code, answer["message"]), (400, "watcher not reloaded: launchctl bootstrap failed: Bootstrap "
+                                                          "failed: 5: Input/output error"), answer)
+        [record] = errors(self.box).values()
+        self.assertEqual((record["source"], record["severity"], record["message"]),
+                         ("background job", "critical", "The watcher is not loaded: launchctl bootstrap failed: "
+                                                        "Bootstrap failed: 5: Input/output error"))
+        self.assertIn("Resume", record["fixHint"])
+        _, saved = self.api.call("/api/config")             # a Settings save that reloads it fails the same way
+        code, answer = self.api.call("/api/config", {"config": dict(saved["config"], check_interval=900)})
+        self.assertEqual(code, 400, answer)
+        [record] = errors(self.box).values()
+        self.assertEqual((record["source"], record["count"]), ("background job", 2), "one record, not a second one")
+        code, answer = self.api.call("/api/action", {"action": "resume"})   # Resume enables and loads it again
+        self.assertEqual(code, 200, answer)
+        self.assertEqual(answer["status"]["errors"], {"open": 1, "worst": "critical"}, "the badge stays until acknowledged")
+
+    def test_check_now_and_resume_that_launchctl_refuses_are_errors(self):
+        job = self.job()
+        job["EnvironmentVariables"]["PATH"] = "/usr/bin:/bin"     # no fake gh on it: the fake launchctl refuses it
+        with open(self.plist, "wb") as out:
+            plistlib.dump(job, out)
+        code, answer = self.api.call("/api/action", {"action": "run"})
+        self.assertEqual(code, 409, answer)
+        self.assertEqual(self.api.call("/api/action", {"action": "pause"})[0], 200)
+        code, answer = self.api.call("/api/action", {"action": "resume"})
+        self.assertEqual(code, 500, answer)
+        self.assertEqual(sorted((r["source"], r["message"].split(": fake launchctl: ")[0]) for r in errors(self.box).values()),
+                         [("background job", "Check now failed: Could not start a check"),
+                          ("background job", "Resume: Could not start the watcher")])
 
     def test_not_installed_only_saves_the_config(self):
         os.remove(self.plist)
@@ -866,6 +949,25 @@ class Wizard(unittest.TestCase):
             self.assertEqual([m["path"] for m in box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
             self.assertIn("web PR 80: released from the dashboard (watcher removed)", box.state_file("actions.log"))
 
+    def test_a_failed_uninstall_is_in_the_errors_panel(self):
+        with Sandbox() as box:
+            agents = os.path.join(box.home, "Library", "LaunchAgents")
+            plist = os.path.join(agents, f"test.pr-watch.{box.id}.plist")
+            os.makedirs(agents)
+            open(plist, "w").close()
+            os.chmod(agents, 0o500)                          # uninstall.sh cannot remove the plist
+            try:
+                proc, base, token = box.start_server("--setup")
+                code, answer = Client(base, token).call("/api/setup/uninstall", {"release": []})
+            finally:
+                os.chmod(agents, 0o700)
+            self.assertEqual((code, answer["ok"]), (400, False))
+            self.assertEqual(answer["lines"][-1], f"rm: {plist}: Permission denied")
+            [record] = [record for record in errors(box).values() if record["source"] == "setup"]
+            self.assertEqual((record["severity"], record["message"]),
+                             ("error", f"Uninstall failed: rm: {plist}: Permission denied"))
+            self.assertEqual(record["detail"], "\n".join(answer["lines"]))
+
     def test_install_with_the_guard_off_holds_nothing(self):
         with Sandbox(config=False, seed=False) as box:
             proc, base, token = box.start_server("--setup")
@@ -880,6 +982,27 @@ class Wizard(unittest.TestCase):
             job = box.wait_for(lambda: (lambda d: d if d["done"] else None)(api.call("/api/setup/progress")[1]), 120, 1)
             self.assertIn("first check OK", "\n".join(job["lines"]))
             self.assertEqual([m for m in box.mutations() if m["method"] != "AUTH"], [])
+
+    def test_a_failed_install_is_a_setup_error(self):
+        with Sandbox(config=False, seed=False) as box:
+            os.makedirs(os.path.join(box.home, "Library"), exist_ok=True)
+            with open(os.path.join(box.home, "Library", "LaunchAgents"), "w") as out:
+                out.write("a file where the LaunchAgents folder goes: install.sh stops there\n")
+            proc, base, token = box.start_server("--setup")
+            api = Client(base, token)
+            _, state = api.call("/api/setup/state")
+            config = dict(state["defaults"], github_host="github.com", me="octo-reviewer", state_dir=box.state,
+                          label=f"test.pr-watch.{box.id}", tickets_dir=os.path.join(box.home, "t"), update_check_interval=0,
+                          repos=[{"repo": "acme/api", "name": "api", "blocker": False}])
+            code, answer = api.call("/api/setup/install", {"config": config})
+            self.assertEqual(code, 200, answer)
+            job = box.wait_for(lambda: (lambda d: d if d["done"] else None)(api.call("/api/setup/progress")[1]), 120, 1)
+            self.assertFalse(job["ok"], job["lines"])
+            [record] = errors(box).values()
+            self.assertEqual((record["source"], record["severity"], record["message"]),
+                             ("setup", "error", "Install failed: " + job["lines"][-1]))
+            self.assertIn("LaunchAgents", record["message"])
+            self.assertIn("press Install again", record["fixHint"])
 
     def test_gh_login_shows_the_code(self):
         with Sandbox(config=False, seed=False) as box:

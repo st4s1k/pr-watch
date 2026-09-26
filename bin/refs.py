@@ -44,6 +44,7 @@ sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 
 STATE_FILE = "refs.json"
+SOURCE = "reference repos"                             # in the Errors panel
 FETCH_TIMEOUT = int(os.environ.get("PR_WATCH_FETCH_TIMEOUT") or 60)
 OLD = timedelta(hours=1)                                # a read notes a last fetch older than this
 # origin's default branch, asked of origin: the branch its HEAD names, and whether it has main or master
@@ -255,7 +256,8 @@ def sync_one(path, name, before):
 
 def sync(config):
     """Fetches every reference repo at once, records the results in <state_dir>/refs.json and returns them (as
-    status does). One sync at a time: a review pass and the dashboard's Fetch now wait for each other."""
+    status does). One sync at a time: a review pass and the dashboard's Fetch now wait for each other. A failed
+    fetch also goes to errors.log (the dashboard's Errors panel), marked recovered once a fetch works again."""
     repos = folders(config)
     if not repos:
         return []
@@ -265,6 +267,17 @@ def sync(config):
         known = saved(config)
         with ThreadPoolExecutor(max_workers=min(8, len(repos))) as pool:
             records = list(pool.map(lambda path: sync_one(path, repos[path], known.get(path, {})), repos))
+        for record in records:                          # the Errors panel: each failure, and when it works again
+            if record["error"]:                         # no commit to read at all is worse than an old one
+                meanwhile = "Reviews read its last good fetch." if record["sha"] else "Reviews cannot read it."
+                prwatch.report(SOURCE, "warning" if record["sha"] else "error",
+                               f"{record['name']}: {record['error']}", detail=record["path"],
+                               fix_hint=f"{meanwhile} Check the folder and its access to origin, then ⚙ Settings → "
+                                        "Reference repos → Fetch now.", state_dir=config["state_dir"],
+                               repo=record["name"], recovers=True)
+            elif (known.get(record["path"]) or {}).get("error"):
+                prwatch.recovered(SOURCE, f"{record['name']}: {known[record['path']]['error']}",
+                                  state_dir=config["state_dir"], repo=record["name"])
         known.update({record["path"]: record for record in records})
         prwatch.write_json(state_path(config), known)
     return records

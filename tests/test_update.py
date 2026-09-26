@@ -111,6 +111,11 @@ class AutoUpdate(Copies):
         self.head = self.commit("after v2", NEXT, V110, V100, push=True)
         self.box.edit_config(lambda c: c.update(update_check_interval=300))
 
+    def errors(self):
+        """The updates' records in errors.log (the dashboard's Errors panel)."""
+        records = map(json.loads, self.box.state_file("errors.log").splitlines())
+        return [record for record in records if record["source"] == "updates"]
+
     def test_off_only_offers_the_button(self):
         self.cycle()
         self.cycle()                                       # no look due: nothing said twice
@@ -140,6 +145,80 @@ class AutoUpdate(Copies):
         self.assertEqual(again, {"action": "none", "message": "already tried v1.1.0"})
         self.cycle()
         self.assertEqual(self.texts(), [refused], "no loop, and no \"Update available\" on top")
+        [record] = self.errors()
+        self.assertEqual((record["severity"], record["count"]), ("warning", 1))
+        self.assertRegex(record["message"], r"^Automatic update not installed: .*local changes")
+
+    def test_a_failed_check_is_in_the_errors_panel(self):
+        os.rename(self.remote, self.remote + ".moved")     # offline, or the remote is gone
+        self.cycle()
+        [record] = self.errors()
+        self.assertEqual((record["severity"], record["count"]), ("warning", 1))
+        # git's error as update.git() keeps it (240 chars); the message cuts it again: a long temp path cuts it short
+        said = "fetch failed: git fetch: " + f"fatal: '{self.remote}' does not appear to be a git repository"[:240]
+        self.assertTrue(record["message"].startswith("Update check failed: " + said[:240]), record["message"])
+        self.assertTrue(record["detail"].startswith(said), record["detail"])
+        self.assertIsNone(record["recoveredAt"])
+        os.rename(self.remote + ".moved", self.remote)
+        self.looked()
+        self.cycle()                                       # the next look works: recovered, nothing new
+        [record] = self.errors()
+        self.assertEqual(record["count"], 1)
+        self.assertIsNotNone(record["recoveredAt"])
+        with open(os.path.join(self.box.state, "update.json"), "w") as out:
+            json.dump({"checkedAt": "not a time"}, out)    # the watcher's own update step breaks
+        result = self.cycle()
+        self.assertEqual(result.returncode, 0, "the PR checks go on")
+        self.assertEqual([(r["severity"], r["message"]) for r in self.errors()][1:],
+                         [("error", "Update check failed: time data 'not a time' does not match format "
+                                    "'%Y-%m-%dT%H:%M:%SZ'")])
+
+    def test_no_release_upstream_is_in_the_errors_panel_until_one_is_out(self):
+        """An upstream branch with no release yet: this copy never updates, and the Errors panel says so (info)
+        until a look finds one."""
+        self.git(self.remote, "tag", "-d", "v1.0.0", "v1.1.0")
+        self.git(self.installed, "tag", "-d", "v1.0.0")
+        self.cycle()
+        [record] = self.errors()
+        self.assertEqual((record["severity"], record["message"], record["recoveredAt"]),
+                         ("info", "No release to update to yet", None))
+        self.assertEqual(self.texts(), [])
+        self.git(self.src, "push", "-q", "origin", "v1.1.0")
+        self.looked()
+        self.cycle()
+        [record] = self.errors()
+        self.assertEqual(record["count"], 1)
+        self.assertIsNotNone(record["recoveredAt"])
+        self.assertEqual(self.texts(), ["Update available: v1.1.0"])
+
+    def break_code(self, where, line, instead):
+        """Replaces one line of bin/update.py in `where` (the source or the installed copy)."""
+        path = os.path.join(where, "bin", "update.py")
+        with open(path) as source:
+            code = source.read()
+        self.assertEqual(code.count(line), 1, line)
+        with open(path, "w") as out:
+            out.write(code.replace(line, instead))
+
+    def test_a_failed_reapply_is_in_the_errors_panel(self):
+        self.box.edit_config(lambda c: c.update(auto_update=True))
+        self.break_code(self.src, 'print(json.dumps({"steps": reapply(config, sys.argv[2], sys.argv[3])}))',
+                        'sys.exit("re-apply broke")')      # the new release's re-apply fails
+        v12 = self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
+        self.cycle()
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), v12, "the code did move")
+        [record] = [r for r in self.errors() if r["severity"] == "error"]
+        self.assertEqual(record["message"], "Updated v1.0.0 -> v1.2.0, but re-applying it failed")
+        self.assertEqual(record["detail"].splitlines()[-1], "re-apply broke")
+
+    def test_an_automatic_update_that_breaks_is_in_the_errors_panel(self):
+        self.box.edit_config(lambda c: c.update(auto_update=True))
+        self.break_code(self.installed, "print(json.dumps(auto(config)))", 'sys.exit("auto broke")')
+        self.assertEqual(self.cycle().returncode, 0, "the PR checks go on")
+        [record] = self.errors()
+        self.assertEqual((record["severity"], record["detail"]), ("error", "auto broke"))
+        self.assertRegex(record["message"], r"^Automatic update failed: ")
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v1)
 
     def test_a_refusal_is_not_retried_by_later_checks(self):
         self.box.edit_config(lambda c: c.update(auto_update=True))

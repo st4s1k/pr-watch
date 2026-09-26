@@ -1,0 +1,180 @@
+#!/usr/bin/python3
+"""Runs the tests side by side for tests/run.sh: one unittest process per job, several jobs at once.
+
+    tests/parallel.py                   every tests/test_*.py
+    tests/parallel.py test_server ...   those modules (or any unittest name, e.g. test_server.Changes)
+
+A job is a part of one test class: every class is cut into parts of at most PART tests, dealt out in turn (the
+1st test to part 1, the 2nd to part 2 ...), so no module and no class sets the wall time. A class with a shared
+fixture (setUpClass) sets it up once per part. The jobs start in the listing's order, at most TEST_JOBS at once:
+by default the CPU count minus one; TEST_JOBS=1 runs them one after the other.
+
+Each job has a folder of its own inside this process's TMPDIR: its TMPDIR, with its HOME in it (no test sees the
+real home folder). It is removed when the job leaves it empty; anything left stays there, and tests/run.sh,
+which gives this process a TMPDIR of its own, reports it. Each test sandbox has its own dashboard ports
+(tests/sandbox.py), so jobs never take each other's. On Ctrl-C (it reaches the jobs too) or SIGTERM no new job
+starts, and the running ones are waited for: they close their sandboxes first.
+
+The jobs' outputs come in a fixed order, each one whole, as soon as it and the jobs before it are done; a
+failed job's output comes at the end. The last lines add up every job in unittest's words: "Ran N tests in
+X.XXXs" (the wall time), then "OK" or "FAILED (failures=1)".
+"""
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+PART = 3
+FAILED_LOAD = "unittest.loader._FailedTest."        # a name unittest could not load: run as its own job
+RAN = re.compile(r"^Ran (\d+) tests? in ", re.M)
+RESULT = re.compile(r"^(OK|FAILED)(?: \((.*)\))?$", re.M)
+COUNTS = ("failures", "errors", "skipped", "expected failures", "unexpected successes")   # unittest's order
+TRAILER = "\n" + "-" * 70 + "\nRan "
+
+
+def listing(names):
+    """Prints the tests of the names (every tests/test_*.py without any) as JSON lines, in unittest's order:
+    each test's id and its class. This imports the test modules, so it runs in a process of its own. A name
+    that does not load is listed as it is, so its job shows the error."""
+    sys.path.insert(0, REPO)
+    loader = unittest.TestLoader()
+    if names:
+        suites = [("tests." + name, loader.loadTestsFromName("tests." + name)) for name in names]
+    else:
+        suites = [(None, loader.discover(TESTS, pattern="test_*.py", top_level_dir=REPO))]
+
+    def flat(suite):
+        for item in suite:
+            yield from flat(item) if isinstance(item, unittest.TestSuite) else [item]
+    for name, suite in suites:
+        for test in flat(suite):
+            if test.id().startswith(FAILED_LOAD):
+                failed = name or test.id()[len(FAILED_LOAD):]
+                print(json.dumps({"id": failed, "class": failed}))
+            else:
+                print(json.dumps({"id": test.id(), "class": test.id().rsplit(".", 1)[0]}))
+
+
+def plan(tests, part=PART):
+    """[(label, [test ids])]: each class cut into parts of at most `part` tests, in the listing's order."""
+    classes = {}
+    for test in tests:
+        classes.setdefault(test["class"], []).append(test["id"])
+    jobs = []
+    for name, ids in classes.items():
+        count = -(-len(ids) // part)
+        label = name[len("tests."):] if name.startswith("tests.") else name
+        for index in range(count):
+            jobs.append((f"{label} {index + 1}/{count}" if count > 1 else label, ids[index::count]))
+    return jobs
+
+
+def counts(output):
+    """(tests run, {"failures": 1, ...}, passed) from a job's output; no summary at all counts as one error."""
+    ran, result = RAN.findall(output), RESULT.findall(output)
+    if not ran or not result:
+        return 0, {"errors": 1}, False
+    found = {}
+    for pair in filter(None, (result[-1][1] or "").split(", ")):
+        key, _, value = pair.partition("=")
+        found[key] = int(value)
+    return int(ran[-1]), found, result[-1][0] == "OK"
+
+
+def total(results, seconds):
+    """The last lines: every job's tests and counts added up, in unittest's words."""
+    ran, found, passed = 0, {}, True
+    for tests, numbers, ok in results:
+        ran += tests
+        passed = passed and ok
+        for key, value in numbers.items():
+            found[key] = found.get(key, 0) + value
+    details = ", ".join(f"{key}={found[key]}" for key in COUNTS if found.get(key))
+    word = "OK" if passed else "FAILED"
+    return (f"{'-' * 70}\nRan {ran} test{'' if ran == 1 else 's'} in {seconds:.3f}s\n\n"
+            f"{word}{f' ({details})' if details else ''}")
+
+
+def isolated(name, args, **how):
+    """Runs Python with the args in a new folder named name-XXXXXXXX inside this process's TMPDIR: that folder is
+    its TMPDIR, and an empty folder in it its HOME. Both are removed if it left them empty."""
+    folder = tempfile.mkdtemp(prefix=name + "-")
+    home = os.path.join(folder, "home")
+    os.mkdir(home)
+    done = subprocess.run([sys.executable, "-W", "ignore::ResourceWarning", *args], cwd=REPO, text=True,
+                          env=dict(os.environ, TMPDIR=folder, HOME=home), stdin=subprocess.DEVNULL, **how)
+    for empty in (home, folder):
+        try:
+            os.rmdir(empty)
+        except OSError:
+            break
+    return done
+
+
+def run(job, index):
+    """Runs one job; returns (output, exit code, seconds)."""
+    label, ids = job
+    name = f"{index + 1:02d}-" + label.replace(" ", "-").replace("/", "-of-")      # 05-test_server.Changes-2-of-8
+    started = time.time()
+    done = isolated(name, ["-m", "unittest", "-v", *ids], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    return done.stdout, done.returncode, time.time() - started
+
+
+def width(count):
+    """How many of `count` jobs run at once: TEST_JOBS, by default the CPU count minus one."""
+    try:
+        wanted = int(os.environ.get("TEST_JOBS") or max(1, (os.cpu_count() or 2) - 1))
+    except ValueError:
+        sys.exit(f"TEST_JOBS must be a number: {os.environ['TEST_JOBS']}")
+    return max(1, min(wanted, count))
+
+
+def main(names):
+    signal.signal(signal.SIGTERM, signal.default_int_handler)       # as Ctrl-C
+    started = time.time()
+    listed = isolated("00-listing", [__file__, "--list", *names], capture_output=True)
+    if listed.returncode != 0:
+        print(listed.stdout + listed.stderr + "the tests could not be listed\n" + total([(0, {"errors": 1}, False)], 0))
+        return 1
+    jobs = plan([json.loads(line) for line in listed.stdout.splitlines()])
+    at_once = width(len(jobs))
+    print(f"{len(jobs)} jobs, {at_once} at a time", flush=True)
+    results, failed = [], []
+    pool = ThreadPoolExecutor(max_workers=at_once)
+    try:
+        futures = [pool.submit(run, job, index) for index, job in enumerate(jobs)]
+        for (label, ids), future in zip(jobs, futures):
+            output, code, seconds = future.result()
+            tests, numbers, ok = counts(output)
+            ok = ok and code == 0
+            results.append((tests, numbers, ok))
+            head = f"-- {label} · {len(ids)} test{'' if len(ids) == 1 else 's'} · {seconds:.1f} s"
+            if ok:
+                cut = output.rfind(TRAILER)
+                print(head + "\n" + (output[:cut] if cut >= 0 else output).rstrip("\n"), flush=True)
+            else:
+                print(f"{head} · FAILED, its output is at the end", flush=True)
+                failed.append((head, output, " ".join(name[len("tests."):] for name in ids)))
+    except KeyboardInterrupt:
+        pool.shutdown(cancel_futures=True)                          # the running jobs close their sandboxes first
+        return 130
+    pool.shutdown()
+    for head, output, names in failed:
+        print(f"\n== failed: {head[3:]}\n   alone: tests/run.sh {names}\n{output}", end="")
+    print(f"\n== all {len(jobs)} jobs\n{total(results, time.time() - started)}")
+    return 0 if all(ok for _, _, ok in results) else 1
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--list"]:
+        listing(sys.argv[2:])
+    else:
+        sys.exit(main(sys.argv[1:]))

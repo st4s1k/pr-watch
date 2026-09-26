@@ -13,14 +13,21 @@ The server prints its URL; open it in a browser. --keep leaves the folder (its p
 In tests:  with Sandbox() as box: box.run(["./install.sh", "--check"]); box.mutations()
 
 Nothing is left behind: close() stops the servers and every job the fake launchctl started, then deletes the
-folder. PYTHONDONTWRITEBYTECODE=1 keeps a Python child from writing its bytecode cache into
+folder. A test stopped by Ctrl-C or SIGTERM skips its cleanups: then every sandbox still open is closed on the way
+out. PYTHONDONTWRITEBYTECODE=1 keeps a Python child from writing its bytecode cache into
 ~/Library/Caches (Apple's python3 does that) after the folder is gone.
+
+Each sandbox has dashboard ports of its own (PR_WATCH_DASH_PORTS) that no other sandbox takes, in this process
+or another one (tests/run.sh runs tests side by side, and another checkout may run its tests at the same time):
+a test that stops a server and starts it again gets the same port back.
 """
+import atexit
 import json
 import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -32,6 +39,8 @@ REPO = os.path.dirname(TESTS)
 FAKE_BIN = os.path.join(TESTS, "fake-gh")
 FIXTURES = os.path.join(TESTS, "fixtures")
 PLACEHOLDER = re.compile(r"\{\{(now|hhmm)(?:-(\d+)([smh]))?\}\}")
+PORT_BLOCKS = range(40000, 49152, 10)                 # below 49152, where macOS starts the ports it picks by itself
+OPEN = set()                                          # the sandboxes not closed yet
 
 
 def fill(text, values):
@@ -47,10 +56,29 @@ def fill(text, values):
     return text
 
 
+def port_block():
+    """A socket on the first port of a block of ten that are all free. While it is open, no other sandbox, in any
+    process, takes that block: its other nine ports are this sandbox's own."""
+    for first in PORT_BLOCKS:
+        guard = socket.socket()
+        try:
+            guard.bind(("127.0.0.1", first))
+            for port in range(first + 1, first + 10):     # not in use, e.g. by a dashboard an interrupted run left
+                with socket.socket() as probe:
+                    probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)     # as the server binds
+                    probe.bind(("127.0.0.1", port))
+            return guard
+        except OSError:
+            guard.close()
+    raise RuntimeError(f"no free block of ports between {PORT_BLOCKS[0]} and {PORT_BLOCKS[-1] + 9}")
+
+
 class Sandbox:
     def __init__(self, scenario="default", config=True, seed=True):
         self.home = os.path.realpath(tempfile.mkdtemp(prefix="pr-watch-sandbox-"))
         self.processes = []
+        self.ports = None
+        OPEN.add(self)
         try:
             self.setup(scenario, config, seed)
         except BaseException:
@@ -77,6 +105,8 @@ class Sandbox:
                     os.replace(seeded, os.path.join(self.state, name + ".log"))
         if config:
             self.copy(os.path.join(source, "config.template.json"), self.config)
+        self.ports = port_block()
+        first = self.ports.getsockname()[1]
         self.env = {
             "HOME": self.home, "USER": os.environ.get("USER", "tester"), "LANG": "en_US.UTF-8", "TMPDIR": self.tmp,
             "PATH": f"{FAKE_BIN}:/usr/bin:/bin:/usr/sbin:/sbin",
@@ -84,6 +114,7 @@ class Sandbox:
             "PR_WATCH_NO_SYSTEM_NOTIFIER": "1", "PR_WATCH_LOCAL_REMOTES_ONLY": "1",
             "PR_WATCH_REVIEW_PATTERN": "no-review-runs-in-the-sandbox-" + self.id,
             "PR_WATCH_FIRST_CHECK_TIMEOUT": "30", "FAKE_GH_LOGIN_DELAY": "0.5",
+            "PR_WATCH_DASH_PORTS": f"{first + 1}-{first + 9}",
             "PYTHONDONTWRITEBYTECODE": "1",             # no late ~/Library/Caches/com.apple.python write
         }
 
@@ -218,16 +249,39 @@ class Sandbox:
             self.stop(proc)
         self.processes = []
         self.stop_jobs()
+        if self.ports:
+            self.ports.close()
         if not keep:
             shutil.rmtree(self.home, ignore_errors=True)
             if os.path.exists(self.home):                 # something wrote into it while it was being deleted
                 shutil.rmtree(self.home, ignore_errors=True)
+        OPEN.discard(self)
 
     def __enter__(self):
         return self
 
     def __exit__(self, *exc):
         self.close()
+
+
+def close_open():
+    """Closes every sandbox still open, and no second Ctrl-C stops that halfway."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    for box in list(OPEN):
+        box.close()
+
+
+def interrupted(signum, frame):
+    """Ctrl-C (it reaches every job of tests/run.sh) or SIGTERM. The test's cleanups do not run then, and the
+    servers it started, each in a session of its own, would go on writing into its sandbox: so every sandbox still
+    open is closed on the way out."""
+    atexit.register(close_open)
+    raise KeyboardInterrupt
+
+
+signal.signal(signal.SIGINT, interrupted)
+signal.signal(signal.SIGTERM, interrupted)
 
 
 def alive(pid):

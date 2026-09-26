@@ -5,16 +5,23 @@
 #               Check now, port and token reuse, a repo that goes down, the setup wizard's install and gh login
 #   install     install.sh --help / --check / --dry-run / a real install / uninstall.sh, the three questions
 #   watcher     one cycle: holds, a wrong login, notifications, pause, GitHub down
+#   sessions    claims and the watch owner: one session per review pass, the hook, the event monitor
 #   update      automatic updates against a local bare remote
 #   pages       the pages themselves: the dashboard and the setup page in headless Chrome (tests/browser.py; that
 #               part is skipped without Google Chrome)
+#   harness     the harness itself: nothing left behind, the parallel runner, each sandbox's own ports
 # Nothing reaches GitHub or launchd: tests/fake-gh holds a fake gh (answers from tests/fixtures, records every
 # change in the sandbox's ~/.fake-gh/mutations.log instead of sending it) and fake launchctl, osascript,
 # osacompile, terminal-notifier, open and brew.
-#   tests/run.sh                 everything
+#   tests/run.sh                 everything (about 2 min; one at a time it takes about 7)
 #   tests/run.sh test_server     one module (or any unittest name, e.g. test_server.Changes)
-# The tests run with their own temp folder (TMPDIR): whatever is left in it afterwards is a FAIL, and it is
-# deleted in any case, also on Ctrl-C.
+#   TEST_JOBS=1 tests/run.sh     one job at a time
+# The tests run side by side (tests/parallel.py): each class in parts of a few tests, each part a job (one unittest
+# process), at most TEST_JOBS at once (default: the CPU count minus one). Each job's output is shown whole, in a
+# fixed order; a failed job's output comes last. Each job has its own temp folder (TMPDIR) inside the run's, with
+# its HOME in it: whatever is left in one afterwards is a FAIL, and it is all deleted in any case, also on Ctrl-C
+# (an interrupted test still stops its servers and deletes its sandbox). Each sandbox has its own dashboard ports,
+# so no job takes another's.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 PY=/usr/bin/python3
@@ -69,18 +76,14 @@ fi
 
 echo "== tests"
 tests_tmp="$RUN_TMP/tests"; mkdir "$tests_tmp"
-if [ $# -gt 0 ]; then
-  targets=(); for name in "$@"; do targets+=("tests.$name"); done
-  TMPDIR="$tests_tmp" "$PY" -W ignore::ResourceWarning -m unittest -v "${targets[@]}" 2>&1 | tee "$report"
-else
-  TMPDIR="$tests_tmp" "$PY" -W ignore::ResourceWarning -m unittest discover -s tests -t . -p 'test_*.py' -v 2>&1 | tee "$report"
-fi
+TMPDIR="$tests_tmp" "$PY" tests/parallel.py "$@" 2>&1 | tee "$report"
 status=${PIPESTATUS[0]}
-summary=$(grep -E "^(Ran|OK|FAILED)" "$report" | tr '\n' ' ')
+summary=$(grep -E "^(Ran|OK|FAILED)" "$report" | tail -n 2 | tr '\n' ' ')   # the last two: all jobs added up
 [ "$status" = 0 ] || FAIL=1
 
 echo "== temp folders"
-left=$(ls -A "$tests_tmp")
+# each job's own folder is gone once the job left it empty: whatever is still in one, or next to them, was left
+left=$(cd "$tests_tmp" && find . -mindepth 1 -maxdepth 2 \( -path './*/*' -o ! -type d -o -empty \) | sed 's|^\./||')
 if [ -n "$left" ]; then
   echo "FAIL the tests left temp folders behind: $(echo $left)"; FAIL=1
 else

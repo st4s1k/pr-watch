@@ -145,6 +145,8 @@ def saved_address():
 
 # A server restarted after an update takes over its predecessor's port and token, so the open page reconnects.
 HANDOVER_PORT = int(os.environ.pop("PR_WATCH_DASH_PORT", "0") or 0)
+# "first-last": a new port is the first free one of these, not any free one (each test sandbox has its own)
+NEW_PORTS = os.environ.get("PR_WATCH_DASH_PORTS", "")
 SAVED_PORT, SAVED_TOKEN = saved_address()
 TOKEN = os.environ.pop("PR_WATCH_DASH_TOKEN", "") or SAVED_TOKEN or secrets.token_urlsafe(18)
 SERVER = None
@@ -1630,7 +1632,15 @@ def running_dashboard():
 
 
 def bind(port, retry=True):
-    """The handed-over port can take a moment to free up after the old server closes it."""
+    """The handed-over port can take a moment to free up after the old server closes it. Port 0: a new port."""
+    if not port and NEW_PORTS:
+        first, last = (int(end) for end in NEW_PORTS.split("-"))
+        for candidate in range(first, last + 1):
+            try:
+                return ThreadingHTTPServer(("127.0.0.1", candidate), Handler)
+            except OSError:
+                pass
+        raise OSError(f"no free port in {NEW_PORTS}")
     for attempt in range(40 if retry else 1):
         try:
             return ThreadingHTTPServer(("127.0.0.1", port), Handler)

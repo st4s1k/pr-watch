@@ -4,6 +4,12 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · Fast tests
+- **Changed** `tests/run.sh` runs the tests side by side: each test class in parts of a few tests, as many parts at once as the Mac has CPU cores minus one. The full run takes about 2 minutes instead of about 7; `TEST_JOBS=1 tests/run.sh` runs one part at a time. `tests/run.sh test_server` and `tests/run.sh test_server.Changes` still run one module or class.
+- **Changed** Each part's output comes whole and in a fixed order; a failed part's output comes at the end, with the command to run just that part. The last line reads as before: `ALL CHECKS PASSED (Ran N tests in Xs OK )`, with N counted over all parts.
+- **Fixed** A test that restarts the dashboard gets its port back even while other tests run, also another checkout's: each test sandbox has ports of its own, which no other one takes. A full run once failed in `test_port_and_token_are_reused` this way.
+- **Fixed** Ctrl-C during `tests/run.sh` stops the dashboards and headless Chrome the running tests started, and leaves no temp folder behind. Before, a dashboard stayed up for 15 minutes.
+
 ## 2026-09-26 · A tidy header when an update is waiting
 - **Fixed** With an update waiting, the dashboard header no longer breaks into a loose, staggered second line. From 1100 px up it stays on one line, as tall as without the update. On a narrower window the right-hand buttons move together to a second row of their own, lined up on the right, and the first row stays as it was. Ocean Breeze's blue band and Steampunk's trim follow a two-row header.
 - **Changed** The right-hand buttons are shorter. **Update · 7** (the tooltip says "A new version is available: 7 changes"). The version shows only its commit, with a dot while auto-update is on; the date and "auto-update on" are in its tooltip. **Buy me a coffee** shows only its cup on a window under 1240 px and while the Update button shows; its name is in the tooltip. The theme button is round, as tall as the buttons next to it.

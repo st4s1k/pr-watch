@@ -546,6 +546,7 @@ function cardOf(pr) {
   if (pr.base && pr.defaultBranch && pr.base !== pr.defaultBranch) pills.push(pill("", "→ " + pr.base, "main"));
   const notes = [];
   if (pr.unblockedByMe) notes.push("unblocked by you until the next push");
+  if (pr.guardNoted) notes.push(pr.guardNoted);          // your own finding blocks it: a comment, not a hold
   if (pr.review && pr.turn !== "reviewing") notes.push(pr.review.auto ? "review: auto" : pr.review.text);
   const unblock = pr.rebaseBlock && !pr.liveLock && !pr.holdOverFinding   // dismissing it would lift your finding
     ? `<button class="linkbtn unblock" data-unblock="${esc(pr.repo)}#${pr.number}" title="Dismiss the Stale-main guard's hold on this PR">Unblock</button>` : "";

@@ -14,6 +14,10 @@ shipped is in `CHANGELOG.md`.
 - **The review advises; it does not rule.** Only the stale-main guard and the short "reviewing" lock may block a
   merge. Findings are comments.
   Why: the checker can be wrong; the stale-main check is the one thing it knows for sure.
+- **Your own change request is never covered by a hold.** When it already blocks a PR whose checks ran on an old
+  main (or that conflicts), the guard leaves one plain comment per push saying so instead of a hold.
+  Why: GitHub counts only your latest review, so a hold on top would lift your finding when it is released; the
+  author still learns to rebase.
 - **Authors can overrule any finding by resolving its thread.** A resolved thread is never raised again.
 - **Approval does not wait for the deploy/test job**, but does wait for the other checks. Never approve over a
   standing stale-main hold.

@@ -16,15 +16,14 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Building side by side, each in its own folder: Fast tests (`../pr-watch-fast-tests`), Two header fixes
-(`../pr-watch-header-fixes`). Done and waiting for its push: the stale-main note (`../pr-watch-guard`).
+(`../pr-watch-header-fixes`).
 
 **Live install state:** automatic review is off since Friday 2026-09-25 evening (weekend). The maintainer turns it back
 on from the dashboard. The watcher and the stale-main guard keep running.
 
 ## Waiting for the maintainer
 
-- The stale-main guard never holds a PR on top of the reviewer's own open change request and never releases a hold
-  from under it. Built and shipped; needs his yes, or it comes out.
+Nothing.
 
 ## Queue (in order)
 

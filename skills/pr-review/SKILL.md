@@ -202,12 +202,13 @@ owner in the header.
   on all blockers by default"). Why the name: "Blocker is not descriptive enough".
 - The guard leaves alone: the reviewer's own PRs, drafts, PRs not into the default branch, a PR with a live
   lock (a body that starts `reviewing:`, or the `### 🟡 reviewing: …` heading of review-status.py; the bare
-  word "reviewing" in a finding is not a lock), a PR where the reviewer's own change request already blocks
-  it (no hold on top, and none released from under it: that would lift the finding), and a PR unblocked
-  from the dashboard until its next push. GitHub counts only a
-  reviewer's latest review, so an approval or a dismissed review after a rebase request cancels its
-  block: the old request is dismissed ("replaced by the request below (same reason)") and a fresh one
-  posted.
+  word "reviewing" in a finding is not a lock), and a PR unblocked from the dashboard until its next push.
+  A PR where the reviewer's own change request already blocks it gets no hold on top, and none released
+  from under it (that would lift the finding): when its checks ran on an old main (or it conflicts), the
+  guard leaves one plain comment per push instead, ending with a hidden `<!-- pr-watch:stale-main <head> -->`.
+  GitHub counts only a reviewer's latest review, so an approval or a dismissed review after a rebase
+  request cancels its block: the old request is dismissed ("replaced by the request below (same reason)")
+  and a fresh one posted.
 - `$PRW/bin/watch-prs.py check [<repo>]` lists PRs that need a pass: new (not
   the reviewer's, not a draft), pushed, answered by someone else, or the default branch moved after our
   approval. After every pass: `$PRW/bin/watch-prs.py mark <repo> <pr> <head the pass read>`
@@ -791,6 +792,9 @@ then delete the previous one, so exactly one remains:
 gh api "repos/$REPO/issues/$PR/comments" --input - <<< "$(jq -Rs '{body:.}' < note.md)"   # new first
 gh api -X DELETE "repos/$REPO/issues/comments/$OLD_ID"                                     # then the old
 ```
+
+`$OLD_ID` is your own comment that starts with the `**Triage — head` heading. Never delete a comment
+that carries `pr-watch:stale-main`: that is the guard's note, and it would only be posted again.
 
 Post before deleting, so the PR is never left without one. An edited comment keeps its original
 position and timestamp, so by round three the newest assessment is dated to round one and sits buried

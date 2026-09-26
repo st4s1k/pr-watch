@@ -67,6 +67,30 @@ class Watcher(unittest.TestCase):
             self.assertEqual(notes[0][notes[0].index("-open") + 1], "https://github.com/acme/api/pull/215")
             self.assertEqual(notes[0][notes[0].index("-subtitle") + 1], "review: auto")
 
+    def test_outside_the_working_hours_events_only_notify_and_the_guard_still_holds(self):
+        with Sandbox() as box:
+            def setup(config):
+                config["repos"][1]["blocker"] = True
+                config["auto_review"]["hours"] = {"from": "08:00", "to": "19:00"}
+            box.edit_config(setup)
+            before = len(box.state_file("events.log").splitlines())
+            night = {"TZ": "Asia/Tokyo", "PR_WATCH_NOW": "2026-09-25T12:30:00Z"}      # 21:30 local time
+            result = box.run(CYCLE, env=night)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            events = box.state_file("events.log").splitlines()[before:]
+            self.assertTrue(events, "the cycle found news")
+            self.assertTrue(all(line.endswith("review: notify only (outside 08:00–19:00)") for line in events), events)
+            notes = [n for n in box.notifications() if "api #215: new PR by lena" in n]
+            self.assertEqual(notes[0][notes[0].index("-subtitle") + 1], "review: notify only (outside 08:00–19:00)")
+            self.assertEqual(box.state_file("review-count.json"), "", "nothing counted")
+            posted = sorted(m["path"] for m in box.mutations() if m["method"] == "POST")
+            self.assertEqual(posted, ["repos/acme/web/pulls/77/reviews", "repos/acme/web/pulls/81/reviews"],
+                             "the Stale-main guard runs around the clock")
+            box.repo("acme/api", lambda r: r["prs"].append({"number": 220, "title": "Later", "author": {"login": "mia"},
+                                                              "headRefOid": "2" * 40, "additions": 5, "deletions": 1}))
+            box.run(CYCLE, env=dict(night, PR_WATCH_NOW="2026-09-26T00:30:00Z"))      # 09:30 the next morning
+            self.assertTrue(box.state_file("events.log").rstrip().endswith("api PR 220 (6 lines): new PR by mia: Later · review: auto"))
+
     def test_paused_cycle_does_nothing(self):
         with Sandbox() as box:
             box.run([os.path.join(REPO, "bin", "prwatch.py"), "pause-write", "0"])

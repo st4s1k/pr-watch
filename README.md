@@ -21,7 +21,7 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
 
 1. **Check** — what your Mac needs, each with a **Fix** button (e.g. `brew install gh`, or a GitHub login with a one-time code).
 2. **You & repos** — your GitHub host and login, and a list of your repos to tick.
-3. **Options** — Stale-main guard, notifications, automatic review, how often to check (`0`: only when you press **Check now**).
+3. **Options** — Stale-main guard, notifications, automatic review and its hours, how often to check (`0`: only when you press **Check now**).
 4. **Extras** — Jira token, the review skills and the session hook for a coding agent (optional).
 5. **Install** — one button. If the Stale-main guard would hold PRs at once, it lists them first: **Turn on**, or install with the guard off. It ends with **Installed and working** (the first check and a test notification), then the dashboard. In Manual it ends with **Installed** and a test notification; the first check waits for **Check now**.
 
@@ -90,7 +90,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | `notifications` | macOS notifications | `true` |
 | `state_dir` | Logs, review state, switches | `~/.pr-watch` |
 | `label` | Name of the background job | `local.pr-watch` |
-| `auto_review` | `{enabled, max_lines, max_per_day}` — whether a coding agent reviews new events by itself, and its limits; per repo `"auto_review": false` | on, no limits |
+| `auto_review` | `{enabled, hours, max_lines, max_per_day}` — whether a coding agent reviews new events by itself, when (`hours: {from, to}`, local time, 24 h), and its limits; per repo `"auto_review": false` | on, 08:00–19:00, no limits |
 | `auto_update` | Install a new release by itself when it is safe | `false` |
 | `update_check_interval` | Seconds between the watcher's looks for a new release of this tool (the dashboard also looks when it starts, in Manual too); `0` turns both off. A value in `config.json` stays until you change it | `21600` (6 h) |
 | `update_branch` | The branch whose releases (tags like `v1.2.0`) this copy installs, e.g. `main` or `origin/main`; empty = the branch this copy tracks | — |
@@ -115,7 +115,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | Check right now | **Check now** — it says what it found ("held web #77", "nothing new"). Or `bin/pr-watch-ctl.sh run` |
 | Stop everything for a while | **Pause** → *1 hour* or *until I resume*. It stays paused after a restart. `pr-watch-ctl.sh pause [seconds]` / `resume` |
 | Silence notifications | the **Notifications** switch, or `pr-watch-ctl.sh notify-off` |
-| Stop (or limit) automatic reviews | the **Automatic review** switch, per repo **Auto review**, limits in ⚙ Settings, or `pr-watch-ctl.sh auto-review-off [repo]` — see [Automatic review](#automatic-review-on-off-or-limited) |
+| Stop (or limit) automatic reviews | the **Automatic review** switch and its hours next to it, per repo **Auto review**, limits in ⚙ Settings, or `pr-watch-ctl.sh auto-review-off [repo]` / `auto-review-hours 08:00 19:00` — see [Automatic review](#automatic-review-on-off-or-limited) |
 | Turn the Stale-main guard on or off | the switch — for all repos in the top bar, per repo in **Repos**. It lists the PRs it will hold before it starts, and asks **Also release the PRs it blocked?** when it goes off — the same with ⚙ Settings, **Undo last save**, the setup and **Uninstall** |
 | Let one held PR go | **Unblock** on its card. It dismisses only the guard's hold (never your review findings), and the PR stays free until the author pushes again. Unblock and release do nothing while `gh` is logged in as someone else than `me`, and never touch a hold that sits on your own change request (GitHub counts only your latest review, so dismissing that hold would lift your finding) |
 | Read the logs | **Events log** / **Actions log**, or `pr-watch-ctl.sh events` / `log` |
@@ -192,10 +192,11 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 |---|---|
 | **Automatic review** switch (top bar) | Off: every event only notifies you. The session is never woken — zero usage. |
 | **Auto review** switch per repo | The same, for one repo |
+| Working hours (`auto_review.hours`), the two fields next to the switch | Local time, 24 h, 08:00–19:00 by default. Outside them, events only notify you, and the list of PRs waiting that a session reads says it is for reference only; next to the fields: **active now** or **paused until 08:00** (**tomorrow** when it is the next day). A window across midnight works (22:00–06:00); the same time twice means all day. The Stale-main guard does not look at them: it runs around the clock |
 | Auto review up to *N* lines (`auto_review.max_lines`) | Bigger PRs only notify you |
 | Auto reviews per day (`auto_review.max_per_day`) | After *N* in a day, events only notify you until tomorrow. The top bar shows "3 / 5 today" |
 
-Every event says what happens next — in the log, the notification and the PR card: **review: auto**, or **notify only** with the reason (off · repo off · over 400 lines · daily limit 5 reached). A session starts a review only for `review: auto`. When automatic review is off, the session hook tells it not to follow events at all. The first check of a repo lists its open PRs as **notify only (first look)**: none is reviewed by itself, and none counts toward the daily limit.
+Every event says what happens next — in the log, the notification and the PR card: **review: auto**, or **notify only** with the reason (off · repo off · outside 08:00–19:00 · over 400 lines · daily limit 5 reached). A session starts a review only for `review: auto`. When automatic review is off, the session hook tells it not to follow events at all. The first check of a repo lists its open PRs as **notify only (first look)**: none is reviewed by itself, and none counts toward the daily limit.
 
 **Permission rules.** If you do want a session to run the installer, add the rules `./install.sh --rules` prints to `permissions.allow` in `~/.claude/settings.json`: `launchctl`, `plutil`, this install's plist, `install.sh`, `pr-watch-ctl.sh`, and each hooked repo's `.claude/settings.local.json`.
 

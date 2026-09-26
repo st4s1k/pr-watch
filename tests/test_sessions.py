@@ -17,6 +17,7 @@ from sandbox import Sandbox, alive  # noqa: E402
 
 WATCH = ["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py")]
 START = [os.path.join(REPO, "bin", "session-start.sh")]
+CTL = os.path.join(REPO, "bin", "pr-watch-ctl.sh")
 EVENTS = os.path.join(REPO, "bin", "watch-events.sh")
 HEAD = "2150000000000000000000000000000000000215"
 T0 = datetime(2026, 9, 25, 10, 0, tzinfo=timezone.utc)
@@ -331,6 +332,26 @@ class WatchOwner(unittest.TestCase):
         a, _ = self.loop("session-a")
         self.assertTrue(self.box.wait_for(lambda: self.owner().get("session") == "session-a", step=0.05))
         self.assertTrue(alive(self.owner()["pid"]))
+
+    def test_the_hook_says_the_working_hours_the_terminal_sets(self):
+        clock = dict(at(), TZ="UTC")                      # 10:00 local time
+        self.assertIn("Automatic review: on · all day · PRs up to 400 lines\n", self.start("session-a", clock),
+                      "the fixture's 00:00 to 00:00")
+        done = self.box.run([CTL, "auto-review-hours", "8:00", "19:00"], env=clock)
+        self.assertEqual((done.returncode, done.stdout), (0, "Automatic review hours: 08:00–19:00 (active now)\n"))
+        refused = self.box.run([CTL, "auto-review-hours", "8:00", "7pm"], env=clock)
+        self.assertEqual((refused.returncode, refused.stderr),
+                         (1, "Not saved: 7pm is not a time of day, 24 h (HH:MM, e.g. 08:00)\n"))
+        self.assertIn("usage:", self.box.run([CTL, "auto-review-hours", "8:00"], env=clock).stderr, "both times, or none is written")
+        day = self.start("session-a", clock)
+        self.assertIn("Automatic review: on · 08:00–19:00 (active now) · PRs up to 400 lines\n", day)
+        self.assertIn("\nPRs waiting for a review pass (one at a time, smallest first, in that repo's folder):\napi PR ", day)
+        late = self.start("session-a", dict(at(minutes=9 * 60), TZ="UTC"))       # 19:00
+        self.assertIn("Automatic review: on · 08:00–19:00 (paused until 08:00 tomorrow) · PRs up to 400 lines\n", late)
+        self.assertIn("arm a Monitor", late, "it still follows the events: outside the hours they say notify only")
+        self.assertIn("\nPRs waiting for a review pass, for reference only: automatic review is paused until 08:00 "
+                      "tomorrow (outside 08:00–19:00), so review one only when the person asks:\napi PR ", late,
+                      "the list starts no pass by itself (the Monitor prints the same list when it takes the watch)")
 
     def test_automatic_review_off_takes_no_watch(self):
         self.box.edit_config(lambda c: c["auto_review"].update(enabled=False))

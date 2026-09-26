@@ -613,7 +613,8 @@ class Config(unittest.TestCase):
         config = prwatch.expand({"check_interval": None, "label": "", "reference_repos": None,
                                  "auto_review": {"enabled": None, "max_lines": 400}})
         self.assertEqual((config["check_interval"], config["label"], config["reference_repos"]), (60, "local.pr-watch", []))
-        self.assertEqual(config["auto_review"], {"enabled": True, "max_lines": 400, "max_per_day": None})
+        self.assertEqual(config["auto_review"], {"enabled": True, "max_lines": 400, "max_per_day": None,
+                                                 "hours": {"from": "08:00", "to": "19:00"}})
 
     def test_example_values_are_found(self):
         with open(os.path.join(REPO, "config.example.json")) as source:
@@ -636,6 +637,62 @@ class Config(unittest.TestCase):
         self.assertIsNotNone(prwatch.pause_state(config, raw=True))
         prwatch.set_paused(config)
         self.assertIsNone(prwatch.pause_state(config)["until"])
+
+
+class WorkingHours(unittest.TestCase):
+    """auto_review.hours on a fake local clock: the `now` the decision takes (the watcher and the dashboard pass
+    none: they read the clock, PR_WATCH_NOW in the tests, in the local time zone)."""
+    REPO = {"name": "api", "auto_review": True}
+
+    def hours(self, **hours):
+        return prwatch.expand({"auto_review": {"hours": hours} if hours else {}})
+
+    def at(self, config, hhmm, lines=10, done=0):
+        now = datetime(2026, 9, 26, *map(int, hhmm.split(":")))
+        return prwatch.working_hours(config, now)["text"], prwatch.review_decision(config, self.REPO, lines, done, now)
+
+    def test_default_08_to_19_local_time(self):
+        config = self.hours()
+        self.assertEqual(config["auto_review"]["hours"], {"from": "08:00", "to": "19:00"}, "none set: the default")
+        outside = (False, "notify only (outside 08:00–19:00)")
+        self.assertEqual(self.at(config, "07:59"), ("paused until 08:00", outside))
+        self.assertEqual(self.at(config, "08:00"), ("active now", (True, "auto")))
+        self.assertEqual(self.at(config, "18:59"), ("active now", (True, "auto")))
+        self.assertEqual(self.at(config, "19:00"), ("paused until 08:00 tomorrow", outside), "the next start is tomorrow")
+        self.assertEqual(self.at(config, "23:30"), ("paused until 08:00 tomorrow", outside))
+
+    def test_a_window_across_midnight(self):
+        config = self.hours(**{"from": "22:00", "to": "6:30"})
+        self.assertEqual(config["auto_review"]["hours"], {"from": "22:00", "to": "06:30"}, "written as HH:MM")
+        outside = (False, "notify only (outside 22:00–06:30)")
+        self.assertEqual(self.at(config, "21:59"), ("paused until 22:00", outside))
+        self.assertEqual(self.at(config, "22:00"), ("active now", (True, "auto")))
+        self.assertEqual(self.at(config, "02:00"), ("active now", (True, "auto")))
+        self.assertEqual(self.at(config, "06:29"), ("active now", (True, "auto")))
+        self.assertEqual(self.at(config, "06:30"), ("paused until 22:00", outside), "today, not tomorrow")
+
+    def test_the_same_time_twice_is_all_day(self):
+        config = self.hours(**{"from": "00:00", "to": "00:00"})
+        for hhmm in ("00:00", "12:00", "23:59"):
+            self.assertEqual(self.at(config, hhmm), ("all day", (True, "auto")), hhmm)
+
+    def test_the_other_reasons_keep_their_order(self):
+        config = self.hours()
+        config["auto_review"].update(max_lines=100, max_per_day=2)
+        self.assertEqual(self.at(config, "20:00", lines=500, done=2)[1], (False, "notify only (outside 08:00–19:00)"),
+                         "outside the hours says so, not the size or the daily limit")
+        self.assertEqual(self.at(config, "12:00", lines=500)[1], (False, "notify only (over 100 lines)"))
+        self.assertEqual(self.at(config, "12:00", done=2)[1], (False, "notify only (daily limit 2 reached)"))
+        self.assertEqual(prwatch.review_decision(config, dict(self.REPO, auto_review=False), 10, 0, datetime(2026, 9, 26, 20))[1],
+                         "notify only (repo off)")
+        config["auto_review"]["enabled"] = False
+        self.assertEqual(self.at(config, "20:00")[1], (False, "notify only (off)"))
+
+    def test_a_wrong_time_in_config_json_takes_the_default(self):   # edited by hand; Settings refuses it
+        config = self.hours(**{"from": "7pm", "to": "24:00"})
+        self.assertEqual(config["auto_review"]["hours"], {"from": "08:00", "to": "19:00"})
+        self.assertEqual([prwatch.hhmm(text) for text in ("8:05", "08:05", "23:59", " 07:30 ", "24:00", "8:5", "0800", 8, None)],
+                         ["08:05", "08:05", "23:59", "07:30", None, None, None, None, None])
 
 
 class Hook(unittest.TestCase):

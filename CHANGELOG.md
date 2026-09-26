@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Automatic review keeps working hours
+- **Added** Automatic review runs only in its working hours, 08:00 to 19:00 local time by default (`auto_review.hours` in `config.json`). Outside them each event says **review: notify only (outside 08:00–19:00)** in the notification, the events log and the card, and the list of PRs waiting that a session reads says it is for reference only. A window across midnight works (22:00 to 06:00); the same time twice means all day. The Stale-main guard does not look at the hours: it runs around the clock. After this update your install reviews only 08:00–19:00; to keep reviewing all day, set the same time twice (00:00 and 00:00).
+- **Added** Two small fields next to the **Automatic review** switch set the hours (24 h, HH:MM; saved when you press Enter or leave the field), and next to them the page says **active now** or **paused until 08:00** (**tomorrow** when it is the next day). A wrong time such as 25:00 is refused with a message, nothing is written, and the field shows the hours in force again. ⚙ Settings (**Auto review from** / **to**), the setup page's Options step and `pr-watch-ctl.sh auto-review-hours 08:00 19:00` set them too.
+- **Changed** The session hook and `pr-watch-ctl.sh status` say the hours: "Automatic review: on · 08:00–19:00 (active now)". The pr-review skill knows the new reason and the `hours` key.
+- **Changed** In the controls row the Automatic review switch, its hours and today's count stay together, and Events log, Actions log and Check for updates stay at the right end, also when the row takes two lines.
+
 ## v1.0.0 · 2026-09-26
 
 ### The first release

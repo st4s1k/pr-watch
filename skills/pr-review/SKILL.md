@@ -190,12 +190,15 @@ holder can; exit 3 otherwise). The dashboard shows the claimer on the Reviewing 
 owner in the header.
 
 - **Automatic review decides what wakes the session.** Every event line ends with `· review: auto` or
-  `· review: notify only (<reason>)`: off, repo off, over `max_lines`, or daily limit (`max_per_day`)
-  reached. Start a review pass **only** for `review: auto` lines. A `notify only` line needs nothing — the
-  person already got the notification; mention it only when asked what is waiting. When automatic review
-  is off, the SessionStart hook says so: do not arm the Monitor at all (no wake-ups, zero usage), and
-  review only on request. Switches: the dashboard (header and per repo), Settings, or
-  `pr-watch-ctl.sh auto-review-on|off [repo]`; config `auto_review` {enabled, max_lines, max_per_day},
+  `· review: notify only (<reason>)`: off, repo off, outside its working hours (`outside 08:00–19:00`),
+  over `max_lines`, or daily limit (`max_per_day`) reached. Start a review pass **only** for `review: auto`
+  lines. A `notify only` line needs nothing — the person already got the notification; mention it only when
+  asked what is waiting. When automatic review is off, the SessionStart hook says so: do not arm the Monitor
+  at all (no wake-ups, zero usage), and review only on request. Outside the working hours the Monitor stays
+  armed, but the waiting list says `for reference only`: start no pass from it, only on request. Switches:
+  the dashboard (header, the hours next to the switch, and per repo), Settings, or
+  `pr-watch-ctl.sh auto-review-on|off [repo]` / `auto-review-hours <from> <to>`; config `auto_review`
+  {enabled, hours {from, to} (local time, 24 h; the same time twice = all day), max_lines, max_per_day},
   per repo `"auto_review": false`. The "auto" decisions are counted per local day in
   `<state_dir>/review-count.json`.
   Why: not everyone has a large usage plan ("some people don't have [a large plan] like me, limited

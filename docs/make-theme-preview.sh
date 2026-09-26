@@ -17,7 +17,7 @@ W=1240; H=900                                          # one shot, and the whole
 # id|label|label style, left to right. A new theme is one more line; the slices share the width evenly.
 THEMES='light|Light|background: #ffffff; color: #16181d; box-shadow: 0 0 0 1px #e3e6ea, 0 6px 20px rgba(0,0,0,.14);
 ocean|Ocean Breeze|background: linear-gradient(135deg, #0077b8, #1d63ed); color: #ffffff; box-shadow: 0 0 0 1px rgba(255,255,255,.4), 0 6px 22px rgba(0,98,160,.35);
-steampunk|Steampunk|background: linear-gradient(135deg, #3a2e27, #2b2420); color: #ebe4da; box-shadow: 0 0 0 1.5px #d8ae5e, 0 6px 20px rgba(8,5,3,.5);
+steampunk|Steampunk|background: linear-gradient(135deg, #343c40, #2a3135); color: #e6ecef; box-shadow: 0 0 0 1.5px #d89841, 0 6px 20px rgba(0,0,0,.5);
 dark|Dark|background: #171a21; color: #e7e9ee; box-shadow: 0 0 0 1px #343a46, 0 6px 20px rgba(0,0,0,.4);
 cosmic|Cosmic Purple|background: linear-gradient(135deg, #7c3aed, #b021c9); color: #ffffff; box-shadow: 0 0 0 1px rgba(233,213,255,.35), 0 6px 24px rgba(124,58,237,.45);'
 
@@ -102,7 +102,7 @@ html, body {{ margin: 0; background: #0e0a24; }}
 .stage {{ position: relative; width: {width}px; height: {height}px; overflow: hidden;
   font: 650 15px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }}
 .stage img {{ position: absolute; inset: 0; width: {width}px; height: {height}px; }}
-.over {{ position: absolute; inset: 0; filter: drop-shadow(5px 0 7px rgba(0,0,0,.24)); }}
+.over {{ position: absolute; inset: 0; filter: drop-shadow(4px 0 12px rgba(0,0,0,.13)); }}
 .label {{ position: absolute; bottom: 24px; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px;
   letter-spacing: -.005em; white-space: nowrap; }}
 </style>

@@ -10,7 +10,7 @@ import unittest
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -62,6 +62,10 @@ def stamp(moment):
 def errors(box):
     """errors.log: {message: record}."""
     return {record["message"]: record for record in prwatch.read_errors(box.state)}
+
+
+def utc(text):
+    return datetime.strptime(text, STAMP).replace(tzinfo=timezone.utc)
 
 
 def pr(status, name, number):
@@ -177,17 +181,23 @@ class Dashboard(unittest.TestCase):
                 self.assertEqual((code, answer["errors"]), (200, {}))
                 self.assertEqual({key: answer["config"][key] for key in keys}, {key: defaults[key] for key in keys})
         nulls = dict(saved["config"], auto_review={"enabled": None, "max_lines": None, "max_per_day": None,
-                                                   "hours": {"from": None, "to": ""}})
+                                                   "hours": {"from": None, "to": ""}, "background": None,
+                                                   "session_minutes": "", "stay_open_minutes": None})
         code, answer = self.api.call("/api/config", {"config": nulls, "check": True})
         self.assertEqual(answer["config"]["auto_review"], {"enabled": True, "max_lines": None, "max_per_day": None,
-                                                           "hours": {"from": "08:00", "to": "19:00"}})
+                                                           "hours": {"from": "08:00", "to": "19:00"}, "background": True,
+                                                           "session_minutes": 30, "stay_open_minutes": 30})
         wrong = dict(saved["config"], check_interval="soon", update_check_interval=100, label="a label", me="",
-                     auto_review={"hours": {"from": "25:00", "to": "7:30"}})
+                     auto_review={"hours": {"from": "25:00", "to": "7:30"}, "session_minutes": 0, "stay_open_minutes": "x"},
+                     repos=[dict(saved["config"]["repos"][0], folder=self.box.home)])
         code, answer = self.api.call("/api/config", {"config": wrong, "check": True})
         self.assertEqual(answer["errors"], {"check_interval": "a number of seconds",
                                             "update_check_interval": "0 (off) or at least 300 seconds",
                                             "label": "letters, digits, dots, dashes only", "me": "required",
-                                            "auto_review.hours.from": "a time of day, 24 h (HH:MM, e.g. 08:00)"})
+                                            "auto_review.hours.from": "a time of day, 24 h (HH:MM, e.g. 08:00)",
+                                            "auto_review.session_minutes": "a whole number of minutes, 1 or more",
+                                            "auto_review.stay_open_minutes": "a whole number of minutes, 0 or more",
+                                            "repos.0": f"local folder: {self.box.home} is not a git folder"})
         self.assertEqual(answer["config"]["auto_review"]["hours"]["to"], "07:30", "a right one is written as HH:MM")
 
     def test_approval_skip_checks_are_names_one_per_line(self):
@@ -228,9 +238,8 @@ class Dashboard(unittest.TestCase):
         texts = [c["text"] for c in state["checks"]]
         self.assertIn("gh posts as octo-reviewer on github.com (matches \"me\")", texts)
         self.assertFalse(state["app"], "a git checkout, not the desktop app")
-        claude = next(c for c in state["checks"] if c["key"] == "claude")   # Homebrew (the fake) is there
-        self.assertEqual((claude["state"], claude["fix"], claude["action"]),
-                         ("optional", "brew install --cask claude-code", "brew-claude"))
+        claude = next(c for c in state["checks"] if c["key"] == "claude")   # the fake; without it: BackgroundSessions
+        self.assertEqual((claude["state"], claude["text"]), ("ok", "Claude Code 2.9.0 (Claude Code, fake), logged in"))
         code, fixed = self.api.call("/api/setup/fix", {"action": "brew-claude"})
         self.assertEqual(code, 200, fixed)
         self.assertIn('["install", "--cask", "claude-code"]', self.box.read(".fake-gh", "brew.log"))
@@ -948,7 +957,7 @@ class WorkingHours(unittest.TestCase):
     def test_the_fields_next_to_the_switch_save_and_refuse_a_wrong_time(self):
         code, answer = self.api.call("/api/action", {"action": "hours", "from": "20:00", "to": "7:00"})
         self.assertEqual((code, answer["message"]), (200, "Automatic review hours: 20:00–07:00 (active now)"), answer)
-        self.assertEqual(self.saved(), {"enabled": True, "max_lines": 400, "max_per_day": None,
+        self.assertEqual(self.saved(), {"enabled": True, "max_lines": 400, "max_per_day": None, "background": False,
                                         "hours": {"from": "20:00", "to": "07:00"}}, "the rest of auto_review is kept")
         self.assertEqual(answer["status"]["autoReview"]["hours"]["text"], "active now", "the page shows it at once")
         self.assertFalse(os.path.exists(self.box.config + ".bak"), "like a switch: Undo keeps the last Settings save")
@@ -1224,6 +1233,95 @@ class PresetManager(unittest.TestCase):
             self.assertIn("Nothing was changed", record["fixHint"])
             self.assertEqual(box.state_file("presets.json"), before)
             self.untouched(box)
+
+
+class BackgroundSessions(unittest.TestCase):
+    """The review sessions the watcher started (bin/background.py) on the cards, and Stop and Close (fake tmux): api #209
+    is in its pass, web #77's pass is over and its window open for questions, api #215 waits for the working hours."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.box.background_on()
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        self.started, self.ended = stamp(now - timedelta(minutes=2)), stamp(now - timedelta(minutes=1))
+        record = {"session": "b1b2b3b4-0000-4000-8000-000000000209", "limit": 30, "stay": 30, "startedAt": self.started}
+        folder = os.path.join(self.box.state, "background")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-209": dict(record, name="pr-watch-api-209", repo="api", pr=209),
+                       "pr-watch-web-77": dict(record, name="pr-watch-web-77", repo="web", pr=77, session="s-77",
+                                               passEndedAt=self.ended)}, out)
+        with open(os.path.join(folder, "queue.json"), "w") as out:
+            json.dump([{"repo": "api", "pr": 215, "lines": 2, "why": "hours", "at": self.started}], out)
+        with open(os.path.join(self.box.state, "claims", "api.209.2090000.json"), "w") as out:
+            json.dump({"session": record["session"], "repo": "api", "pr": 209, "head": "2" * 40, "at": self.started}, out)
+        proc, base, token = self.box.start_server()
+        self.api = Client(base, token)
+
+    def test_the_cards_show_each_session_and_what_waits(self):
+        data = self.api.status()
+        self.assertEqual(data["background"], {"active": True, "why": None, "failing": None, "wanted": True})
+        running = pr(data, "api", 209)
+        self.assertEqual((running["turn"], running["reason"], running["since"]),
+                         ("reviewing", "Starting in the background", self.started), "no lock posted yet")
+        self.assertEqual(running["background"], {"name": "pr-watch-api-209", "phase": "reviewing", "startedAt": self.started,
+                                                 "endsAt": stamp(utc(self.started) + timedelta(minutes=30)),
+                                                 "closesAt": None, "asking": None, "attach": "tmux attach -t pr-watch-api-209"})
+        done = pr(data, "web", 77)
+        self.assertEqual((done["turn"], done["background"]["phase"], done["background"]["closesAt"]),
+                         ("author", "open", stamp(utc(self.ended) + timedelta(minutes=30))))
+        self.assertEqual(pr(data, "api", 215)["queued"], {"why": "hours", "at": self.started})
+        path = os.path.join(self.box.state, "background", "sessions.json")
+        with open(path) as source:
+            sessions = json.load(source)
+        sessions["pr-watch-api-209"]["asking"] = self.ended                # no claim 3 min after its start
+        with open(path, "w") as out:
+            json.dump(sessions, out)
+        running = pr(self.api.status(), "api", 209)
+        self.assertEqual((running["reason"], running["background"]["asking"]), ("May be waiting for your answer", self.ended))
+        with open(os.path.join(self.box.state, "background", "failing.json"), "w") as out:   # e.g. Claude Code logged out
+            json.dump({"": {"why": "Claude Code is not logged in (claude auth login)", "since": self.ended}}, out)
+        self.assertEqual(self.api.call("/api/status")[1]["background"]["failing"],
+                         {"why": "Claude Code is not logged in (claude auth login)", "since": self.ended})
+        os.remove(os.path.join(self.box.home, ".claude", "skills", "pr-review", "SKILL.md"))
+        self.assertEqual(self.api.call("/api/status")[1]["background"],
+                         {"active": False, "why": "the pr-review skill is not installed", "failing": None, "wanted": True})
+        self.box.edit_config(lambda c: c["auto_review"].update(enabled=False))
+        self.assertEqual(self.api.call("/api/status")[1]["background"],
+                         {"active": False, "why": "automatic review is off", "failing": None, "wanted": False})
+
+    def test_stop_ends_the_pass_and_close_the_window(self):
+        self.assertEqual(pr(self.api.status(), "api", 209)["turn"], "reviewing")
+        code, answer = self.api.call("/api/action", {"action": "review-stop", "repo": "api", "pr": 209})
+        self.assertEqual((code, answer["message"]), (200, "api #209: review stopped"), answer)
+        self.assertEqual(os.listdir(os.path.join(self.box.state, "claims")), ["api.214.2140000.json"], "its claim released")
+        self.assertIn("api PR 209: background review stopped from the dashboard", self.box.state_file("actions.log"))
+        self.assertEqual(pr(answer["status"], "api", 209)["turn"], "me", "it waits for a review again")
+        code, answer = self.api.call("/api/action", {"action": "review-close", "repo": "web", "pr": 77})
+        self.assertEqual((code, answer["message"]), (200, "web #77: session closed"))
+        self.assertEqual([args for args in self.box.tmux() if args[0] == "kill-session"],
+                         [["kill-session", "-t", "=pr-watch-api-209"], ["kill-session", "-t", "=pr-watch-web-77"]])
+        self.assertEqual(json.loads(self.box.state_file("background/sessions.json")), {})
+        code, answer = self.api.call("/api/action", {"action": "review-close", "repo": "web", "pr": 77})
+        self.assertEqual((code, answer["message"]), (400, "web #77: no background session"))
+        self.assertEqual(self.api.call("/api/action", {"action": "review-stop", "repo": "web"})[1]["message"], "which PR?")
+
+    def test_the_setup_checks_tmux_and_claude_code_and_installs_them_with_brew(self):
+        missing = {"PR_WATCH_TMUX": os.path.join(self.box.home, "no-tmux"),
+                   "PR_WATCH_CLAUDE": os.path.join(self.box.home, "no-claude")}
+        self.box.stop(self.box.processes[-1])
+        proc, base, token = self.box.start_server(env=missing)
+        api = Client(base, token)
+        checks = {entry["key"]: entry for entry in api.call("/api/setup/state")[1]["checks"]}
+        self.assertEqual([(checks[key]["state"], checks[key]["fix"], checks[key]["action"]) for key in ("tmux", "claude")],
+                         [("optional", "brew install tmux", "brew-tmux"),     # Homebrew (the fake) is there
+                          ("optional", "brew install --cask claude-code", "brew-claude")])
+        self.assertEqual(api.call("/api/status")[1]["background"],
+                         {"active": False, "why": "tmux is not installed", "failing": None, "wanted": True})
+        code, answer = api.call("/api/setup/fix", {"action": "brew-tmux"})
+        self.assertEqual(code, 200, answer)
+        self.assertEqual(self.box.lines("brew.log"), [["install", "tmux"]])
 
 
 class Wizard(unittest.TestCase):

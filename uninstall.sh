@@ -1,5 +1,6 @@
 #!/bin/bash
-# Removes what install.sh set up. Keeps config.json and the state folder unless --purge.
+# Removes what install.sh set up, and stops the review sessions the watcher started in tmux. Keeps config.json and
+# the state folder unless --purge.
 #   ./uninstall.sh [--dry-run] [--purge] [--release-holds | --keep-holds]
 # The Stale-main guard's holds stay on GitHub once the watcher is gone. In a terminal it lists them and asks
 # "Release them now?"; --release-holds releases them without asking, --keep-holds keeps them without asking.
@@ -11,7 +12,7 @@ DRY=0; PURGE=0; HOLDS=ask
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;; --purge) PURGE=1 ;; --release-holds) HOLDS=release ;; --keep-holds) HOLDS=keep ;;
-    -h|--help) sed -n '2,7p' "$0"; exit 0 ;; *) echo "unknown option $arg"; exit 2 ;;
+    -h|--help) sed -n '2,8p' "$0"; exit 0 ;; *) echo "unknown option $arg"; exit 2 ;;
   esac
 done
 LAUNCHCTL=${PR_WATCH_LAUNCHCTL:-launchctl}
@@ -45,6 +46,11 @@ if [ $HOLDS != keep ]; then
 fi
 
 if "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; then run "$LAUNCHCTL" bootout "$DOMAIN/$LABEL"; fi
+# the review sessions the watcher started in tmux: nothing closes them after this (a running pass is stopped,
+# its claim released and its lock taken off the PR)
+if [ -s "$STATE/background/sessions.json" ]; then
+  run /usr/bin/python3 "$REPO_DIR/bin/background.py" end-all | sed 's/^/  /' || echo "  closing the review sessions failed"
+fi
 if [ -e "$STATE/.pr-watchd.paused" ]; then
   run "$LAUNCHCTL" enable "$DOMAIN/$LABEL"                # a pause disabled the job: leave launchd clean
   run rm -f "$STATE/.pr-watchd.paused"

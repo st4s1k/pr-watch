@@ -47,6 +47,10 @@ shipped is in `CHANGELOG.md`.
 - **Automatic review keeps working hours; the Stale-main guard does not.** Default 08:00–19:00 local time; outside,
   events only notify. The same time twice means all day.
   Why: a pass nobody reads until morning only uses usage; the stale-main check is cheap and must hold a PR at any hour.
+- **A PR whose event came outside the working hours gets its background pass when the hours start**, one at a
+  time, smallest first; its size and the daily limit are checked then, and it is counted then.
+  Why: outside the hours automatic review is only paused, not off; a PR opened at night still needs its review in
+  the morning.
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
   The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
   says so, and findings that rest on that repo say "as of" the last good fetch.

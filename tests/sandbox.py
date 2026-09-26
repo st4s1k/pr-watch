@@ -1,6 +1,6 @@
 #!/usr/bin/python3
-"""A throwaway HOME with fake gh, launchctl, osascript, swiftc, lipo, terminal-notifier, open and brew, and a
-codesign that is the real one but can name a team.
+"""A throwaway HOME with fake gh, launchctl, osascript, swiftc, lipo, terminal-notifier, open, brew, tmux and
+claude, and a codesign that is the real one but can name a team.
 
 Nothing inside it can reach GitHub or launchd: tests/fake-gh is first on PATH and PR_WATCH_LAUNCHCTL points at
 the fake launchctl; HOME is a new temporary folder (the real gh finds no login there either).
@@ -234,6 +234,9 @@ class Sandbox:
     def notifications(self):
         return self.lines("terminal-notifier.log")
 
+    def tmux(self):
+        return [entry["args"] for entry in self.lines("tmux.log")]
+
     def read(self, *parts):
         with open(os.path.join(self.home, *parts)) as source:
             return source.read()
@@ -276,13 +279,26 @@ class Sandbox:
         with open(self.config, "w") as out:
             json.dump(data, out, indent=2)
 
+    def background_on(self):
+        """Background review sessions on: auto_review.background, and a pr-review skill in ~/.claude/skills (a stub:
+        the fake claude does the pass)."""
+        self.edit_config(lambda c: c["auto_review"].update(background=True))
+        skill = os.path.join(self.home, ".claude", "skills", "pr-review")
+        os.makedirs(skill, exist_ok=True)
+        with open(os.path.join(skill, "SKILL.md"), "w") as out:
+            out.write("---\nname: pr-review\n---\nA stub for the tests.\n")
+
     def jobs(self):
-        """The pids of the jobs the fake launchctl started (bootstrap with RunAtLoad, kickstart)."""
-        try:
-            with open(os.path.join(self.home, ".fake-gh", "launchd", "pids")) as listed:
-                return [int(line) for line in listed if line.strip().isdigit()]
-        except OSError:
-            return []
+        """The pids of the jobs the fake launchctl started (bootstrap with RunAtLoad, kickstart), and of the sessions the
+        fake tmux started."""
+        pids = []
+        for name in ("launchd", "tmux"):
+            try:
+                with open(os.path.join(self.home, ".fake-gh", name, "pids")) as listed:
+                    pids += [int(line) for line in listed if line.strip().isdigit()]
+            except OSError:
+                pass
+        return pids
 
     def stop_jobs(self, timeout=10):
         """Stops those jobs (each leads its own session) and waits until they are gone: a watcher cycle that

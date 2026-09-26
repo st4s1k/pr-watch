@@ -9,6 +9,8 @@
 #                   notify-on | notify-off
 #                   auto-review-on [repo] | auto-review-off [repo]   automatic review by a coding agent
 #                   auto-review-hours <from> <to>        its working hours, local time, 24 h (08:00 19:00)
+#                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
+#                                        pass now (claim released, lock dismissed), or closes its finished window
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
@@ -46,6 +48,7 @@ status() {
   echo "Stale-main guard: $(on_off .pr-watchd.no-block) (top switch)"
   echo "Notifications: $(on_off .pr-watchd.no-notify)"
   "$PY" "$HERE/prwatch.py" auto-review
+  "$PY" "$HERE/background.py" list
   echo
   echo "Repos:"
   "$PY" "$HERE/prwatch.py" repos | while read -r name host repo blocker; do
@@ -107,6 +110,7 @@ case "$1" in
   auto-review-on)  "$PY" "$HERE/prwatch.py" set-auto-review true ${2:+"$2"} ;;
   auto-review-off) "$PY" "$HERE/prwatch.py" set-auto-review false ${2:+"$2"} ;;
   auto-review-hours) "$PY" "$HERE/prwatch.py" set-auto-review-hours ${2:+"$2"} ${3:+"$3"} ;;
+  review-stop) "$PY" "$HERE/background.py" stop ${2:+"$2"} ${3:+"$3"} ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
@@ -119,5 +123,6 @@ case "$1" in
                echo "                                                     have run on the latest main (no repo: top switch)"
                echo "       $me notify-on | notify-off"
                echo "       $me auto-review-on [repo] | auto-review-off [repo] | auto-review-hours <from> <to>"
+               echo "       $me review-stop <repo> <pr>    ends a background review session (or closes its window)"
                exit 2 ;;
 esac

@@ -21,7 +21,10 @@ Usage:
                                               then taken over). One file per claim in <state_dir>/claims/.
     watch-prs.py release <repo> <pr> <session>
                                               drop the claims of <session> on <pr> at the end of the pass.
-                                              Exit 3 and the holder when <session> does not hold it.
+                                              Exit 3 and the holder when <session> does not hold it. For a
+                                              background session (bin/background.py) it also says its pass is
+                                              over, also when it held no claim: its window then stays open for
+                                              questions until it closes.
     watch-prs.py heartbeat <session> [<pid>]  take or keep the watch: exit 0 when <session> owns it (heartbeat
                                               refreshed; "took the watch: <session>" when it did not own a live
                                               watch before, else "watch owner: <session>"),
@@ -57,6 +60,7 @@ from datetime import datetime, timezone
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import background  # noqa: E402
 import prwatch  # noqa: E402
 
 
@@ -393,6 +397,7 @@ def claims_main(config, action, args):
             sys.exit("usage: watch-prs.py release <repo> <pr> <session>")
         repo, number = pr_args(config, args)
         done, found = release(config, repo, number, session_arg(args[2]))
+        background.ended(config, args[2])
         if not done:
             print(f"refused: {repo['name']} PR {number} is claimed by {found.get('session')}, not {args[2]}")
             sys.exit(REFUSED)

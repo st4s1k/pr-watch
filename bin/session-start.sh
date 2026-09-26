@@ -5,6 +5,9 @@
 # characters outside A-Za-z0-9._- become _): only one live session follows the events (the watch owner,
 # <state_dir>/watch-owner.json); an open session waits in the background and takes over when the owner stops.
 # This hook only reads the owner file: bin/watch-events.sh writes it.
+# While the watcher starts the review sessions itself (bin/background.py active), no session follows the events:
+# a session opened by hand reviews only when asked, and a background session (PR_WATCH_BACKGROUND, the tmux
+# session's name) only the PR its prompt names.
 HERE=$(cd "$(dirname "$0")" && pwd)
 SHOWN=$(printf '%q' "$HERE")                           # as a command to copy: a space in the path escaped
 PY=/usr/bin/python3
@@ -18,8 +21,20 @@ TITLE=$("$PY" "$HERE/prwatch.py" get title)
 LABEL=$("$PY" "$HERE/prwatch.py" get label)
 echo "$TITLE runs as LaunchAgent $LABEL over the repos in $("$PY" "$HERE/prwatch.py" config-path)."
 echo "This session: $SESSION (claim and release a review pass with it)."
+if [ -n "${PR_WATCH_BACKGROUND:-}" ]; then
+  echo "This is a background review session that $TITLE started (tmux session $PR_WATCH_BACKGROUND): review only"
+  echo "the PR your prompt names, with the claim and release it gives. Do not arm the monitor."
+  exit 0
+fi
 "$PY" "$HERE/prwatch.py" auto-review
-if [ "$("$PY" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import prwatch; print(prwatch.load()["auto_review"].get("enabled", True))' "$HERE")" = True ]; then
+BACKGROUND=$("$PY" "$HERE/background.py" active 2>&1)
+if [ "$BACKGROUND" = on ]; then
+  echo "Automatic review runs in background sessions: the watcher starts one per PR, in tmux (pr-watch-<repo>-<pr>)."
+  echo "Do NOT arm the monitor. Review only when the person asks; the list below is for reference."
+elif [ "$("$PY" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import prwatch; print(prwatch.load()["auto_review"].get("enabled", True))' "$HERE")" = True ]; then
+  case $BACKGROUND in
+    *"not installed") echo "No background review sessions (${BACKGROUND#off: }), so this session follows the events." ;;
+  esac
   owner=$("$PY" "$HERE/watch-prs.py" owner "$SESSION" 2>&1); rc=$?
   if [ $rc = 0 ]; then
     echo "No other session is watching: arm a Monitor (30 min, re-arm it when it expires) on"

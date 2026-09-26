@@ -189,6 +189,21 @@ guard, MERGED / CLOSED, an error): `"$PRW/bin/watch-prs.py" release <repo> "$PR"
 holder can; exit 3 otherwise). The dashboard shows the claimer on the Reviewing now card and the watch
 owner in the header.
 
+**Background sessions: the watcher starts the pass itself.** With automatic review on and
+`auto_review.background` (the default; needs tmux and Claude Code), no session follows the events: the watcher
+starts one interactive session per PR that needs a pass, in tmux (`pr-watch-<repo>-<pr>`), one pass at a time,
+smallest first, in its working hours, in the repo's folder (`repos[].folder`, else a clone in
+`<state_dir>/checkouts/`), fetched just before (`git fetch origin`: `origin/main` is today's). Its prompt names the
+PR, the session id to claim and release with, the two folders it may write in (the review record in `tickets_dir`,
+and its own folder for the status file) and the time limit (`auto_review.session_minutes`, 30). A tool off its
+fixed list is refused (`--permission-mode dontAsk`): nobody is there to answer. In such a session (the hook says
+so): review only that PR; release **also on a stop before the claim**: the release is how the watcher learns the
+pass is over; then say it is done in one line and wait for questions. The window closes by itself
+`stay_open_minutes` after the release; a pass over its limit is stopped, its claim released and its lock
+dismissed. A session opened by hand then arms no Monitor and reviews only on request. Why: "reviews run in the
+background" was chosen over a session the person opens and keeps open, which uses usage while it waits; the old
+flow stays for a Mac without tmux.
+
 - **Automatic review decides what wakes the session.** Every event line ends with `· review: auto` or
   `· review: notify only (<reason>)`: off, repo off, outside its working hours (`outside 08:00–19:00`),
   over `max_lines`, or daily limit (`max_per_day`) reached. Start a review pass **only** for `review: auto`
@@ -226,7 +241,8 @@ owner in the header.
   `unblocked.json`, `.pr-watchd.last` (start of the last check), `.pr-watchd.lock` (held while a check
   runs), `health.json` (what the last check found: last good check, failures per repo), flags
   `.pr-watchd.no-block` (global off), `.pr-watchd.no-notify` and `.pr-watchd.paused` ({since, until}),
-  `pr-watchd.out`, `claims/` (one file per claimed pass) and `watch-owner.json` ({session, pid, heartbeat}).
+  `pr-watchd.out`, `claims/` (one file per claimed pass), `watch-owner.json` ({session, pid, heartbeat}),
+  `background/` (the background sessions and the PRs waiting for one) and `checkouts/` (the clones they run in).
 - A coding agent in auto mode may refuse to install the LaunchAgent ("Unauthorized Persistence")
   until the user adds permission rules for `launchctl`, `plutil`, the plist and the hook file (README →
   Troubleshooting); the user's "yes" alone does not clear it. Rejected: a 30-minute cron (wakes the
@@ -506,7 +522,8 @@ runs.
 Start it with `run_in_background` right after the claim and keep its task id:
 
 ```bash
-STATUS="<session scratchpad>/pr-<service>-$PR-status"   # "<n> <detail>", rewritten at every change
+STATUS="<session scratchpad>/pr-<service>-$PR-status"   # "<n> <detail>", rewritten at every change (a background
+                                                        # session: in the folder its prompt names)
 echo "2 reading the ticket" > "$STATUS"
 "$PRW/bin/review-status.py" "$REPO" "$PR" "$MARKER_ID" "$STATUS" \
   "~/.claude/projects/<project>/<session-id>"            # session dir: its .jsonl log and workflows

@@ -100,6 +100,13 @@ header { gap: 12px; }
 .lockbox.slow .bar i.now { background: var(--amber); animation: none; } .lockbox.stuck .bar i.now { background: var(--red); animation: none; }
 @keyframes pulse { 50% { opacity: .45; } }
 .lockbox .waiting { color: var(--muted); width: 100%; }
+.bgline { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }   /* a background session */
+.lockbox .bgline { width: 100%; }
+.card > .bgline { margin: -2px 0 8px; }
+.bgline button.linkbtn { padding: 0 2px; font-size: 12.5px; }
+.bgline button.stop { color: var(--red); }
+.bgline.busy { opacity: .5; pointer-events: none; }
+.owner a { color: inherit; }
 details.quiet > summary { list-style: none; cursor: pointer; }
 details.quiet > summary::-webkit-details-marker { display: none; }
 details.quiet > summary h2 { display: inline-flex; gap: 8px; margin: 0 0 8px; }
@@ -152,6 +159,7 @@ a.item:hover { background: var(--grey-bg); }
 .bad input, .bad textarea { border-color: var(--red); }
 .repo-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 64px 78px auto; gap: 6px; align-items: center; margin-top: 6px; }
 .repo-row .err { grid-column: 1 / -1; }
+.repo-row .folder { grid-column: 1 / 4; }             /* a line of its own under the repo */
 .repo-head-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 64px 78px auto; gap: 6px; color: var(--muted);
   font-size: 12px; margin-top: 8px; }
 .sheet .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
@@ -525,10 +533,21 @@ function renderHeader() {
   const w = state.watcher;
   if (state.title) { $("title").textContent = state.title; document.title = state.title; }
   renderChip();
-  const o = state.watchOwner;                        // the one session that follows the events: live = a heartbeat in the last 3 min
-  $("owner").textContent = o && o.live ? `Watched by session ${o.session.slice(0, 8)}`
-    : o ? `Nobody is watching\n(last seen ${hhmm(o.heartbeat)})` : "Nobody is watching";   // two lines: the header keeps one row
-  $("owner").title = o ? `Session ${o.session}, pid ${o.pid}, last heartbeat ${hhmm(o.heartbeat)}` : "No coding-agent session follows the events";
+  const o = state.watchOwner, bg = state.background || {};   // the one session that follows the events: live = a heartbeat in the last 3 min
+  if (bg.active && bg.failing) {                        // e.g. Claude Code logged out: the PRs wait, the setup's Check says why
+    $("owner").innerHTML = `<a href="/setup${Q}">Background reviews not starting</a>`;
+    $("owner").title = `${bg.failing.why} (since ${hhmm(bg.failing.since)}). The PRs wait and are tried again at each check; Re-run setup (Check) shows what is missing`;
+  } else if (bg.active) {                               // the watcher starts the review sessions itself: nobody needs to watch
+    $("owner").textContent = "Reviews run in the background";
+    $("owner").title = "The watcher starts a Claude Code session in tmux for each PR to review, one at a time (tmux ls lists them)";
+  } else if (!(o && o.live) && bg.wanted && /not installed/.test(bg.why || "")) {   // the fix is on the setup page
+    $("owner").innerHTML = `<a href="/setup${Q}">Background reviews need ${esc(bg.why.replace(/ is not installed$/, ""))}</a>`;
+    $("owner").title = `${bg.why}: install it in Re-run setup (${/skill/.test(bg.why) ? "Extras: Install the review skills" : "Check"}), then reviews run in the background`;
+  } else {
+    $("owner").textContent = o && o.live ? `Watched by session ${o.session.slice(0, 8)}`
+      : o ? `Nobody is watching\n(last seen ${hhmm(o.heartbeat)})` : "Nobody is watching";   // two lines: the header keeps one row
+    $("owner").title = o ? `Session ${o.session}, pid ${o.pid}, last heartbeat ${hhmm(o.heartbeat)}` : "No coding-agent session follows the events";
+  }
   const paused = !!w.paused;
   $("pauseBtn").textContent = paused || !w.running ? "Resume" : "Pause";
   $("pauseBtn").className = paused || !w.running ? "primary" : "";
@@ -543,7 +562,9 @@ function renderHeader() {
   const ar = state.autoReview || {enabled: true};
   $("autoReview").checked = ar.enabled;
   const limitsText = [ar.maxLines ? `PRs up to ${ar.maxLines} lines` : "", ar.maxPerDay ? `${ar.maxPerDay} a day` : ""].filter(Boolean).join(", ");
-  $("autoSw").title = "A coding-agent session reviews new events by itself" + (limitsText ? ` (${limitsText})` : "") + ". Off: you only get notified (no usage).";
+  $("autoSw").title = ((state.background || {}).active ? "The watcher starts a Claude Code session in tmux for each PR to review, one at a time"
+    : "A coding-agent session reviews new events by itself") + (limitsText ? ` (${limitsText})` : "") + ". Off: you only get notified (no usage)"
+    + ((state.background || {}).active ? "; a pass already running finishes (Stop on its card ends it)." : ".");
   showHours(false);
   const count = $("autoCount");
   count.textContent = ar.enabled && ar.maxPerDay ? `${ar.today} / ${ar.maxPerDay} today` : "";
@@ -660,18 +681,32 @@ function ageHtml(pr) {
 }
 function lockHtml(pr) {
   const lock = pr.lock || {};
-  const age = secondsSince(lock.changedAt) ?? 0, L = limits();
-  const level = age >= L.lockStuck ? "stuck" : age >= L.lockSlow ? "slow" : "ok";
+  const changed = lock.changedAt || (pr.background || {}).startedAt;   // a background pass before its lock: since its start
+  const age = secondsSince(changed) ?? 0, L = limits();
+  const asking = !lock.changedAt && (pr.background || {}).asking;   // no claim 3 min after its start: a question on its screen?
+  const level = asking ? "slow" : !lock.changedAt ? "ok" : age >= L.lockStuck ? "stuck" : age >= L.lockSlow ? "slow" : "ok";   // no lock: nothing is stuck
   const segs = Array.from({length: lock.of || 6}, (_, i) => `<i class="${lock.step ? (i + 1 < lock.step ? "done" : i + 1 === lock.step ? "now" : "") : ""}"></i>`).join("");
-  let what = lock.step ? `Reviewing · ${lock.step}/${lock.of} ${esc(lock.name)}` : "Reviewing now";
-  if (level === "slow") what = `Reviewing · no update ${span(age)}`;
+  let what = lock.step ? `Reviewing · ${lock.step}/${lock.of} ${esc(lock.name)}` : pr.liveLock ? "Reviewing now"
+    : asking ? "May be waiting for your answer" : "Starting in the background";
+  if (level === "slow" && !asking) what = `Reviewing · no update ${span(age)}`;
   if (level === "stuck") what = `Lock stuck: no update for ${span(age)}`;
   const link = lock.url ? `<a href="${esc(lock.url)}" target="_blank" rel="noopener" title="The lock on GitHub">` : "<span>";
-  return `<div class="lockbox ${level}" data-lock="${esc(lock.changedAt || "")}">${link}<span class="what">${what}</span>${lock.url ? "</a>" : "</span>"}
-    <span class="bar">${segs}</span><span class="age" data-age="${esc(lock.changedAt || "")}">${esc(ago(lock.changedAt))}</span>
+  return `<div class="lockbox ${level}" data-lock="${esc(changed || "")}">${link}<span class="what">${what}</span>${lock.url ? "</a>" : "</span>"}
+    <span class="bar">${segs}</span><span class="age" data-age="${esc(changed || "")}">${esc(ago(changed))}</span>
     ${lock.detail ? `<span class="meta">${esc(lock.detail)}</span>` : ""}
     ${pr.claim ? `<span class="meta" title="Session ${esc(pr.claim.session)} claimed this pass at ${esc(hhmm(pr.claim.at))}">by session ${esc(pr.claim.session.slice(0, 8))}</span>` : ""}
-    ${lock.waiting ? `<span class="waiting">Waiting for: ${esc(lock.waiting)}</span>` : ""}</div>`;
+    ${lock.waiting ? `<span class="waiting">Waiting for: ${esc(lock.waiting)}</span>` : ""}${bgHtml(pr)}</div>`;
+}
+function bgHtml(pr) {                                   // the tmux session the watcher started for this PR: Stop or Close
+  const b = pr.background;
+  if (!b) return "";
+  const running = b.phase === "reviewing";
+  const what = running && b.asking ? `open it to answer: tmux attach -t ${b.name}` : running ? `running in background (tmux ${b.name})`
+    : `review done · open for questions until ${hhmm(b.closesAt)} (tmux ${b.name})`;
+  const tip = `${b.attach} in a terminal opens it` + (running ? `; stopped at ${hhmm(b.endsAt)} if still running` : "");
+  return `<div class="bgline"><span class="meta" title="${esc(tip)}">${esc(what)}</span>`
+    + `<button class="linkbtn${running ? " stop" : ""}" data-bg="${esc(pr.repo)}#${pr.number}" data-bg-act="${running ? "review-stop" : "review-close"}"`
+    + ` title="${running ? "End this review now: its session closes, its claim and its lock come off" : "Close this session now"}">${running ? "Stop" : "Close"}</button></div>`;
 }
 function cardOf(pr) {
   const ci = pr.ci || {state: "none"}, pills = [];
@@ -689,7 +724,9 @@ function cardOf(pr) {
   const notes = [];
   if (pr.unblockedByMe) notes.push("unblocked by you until the next push");
   if (pr.guardNoted) notes.push(pr.guardNoted);          // your own finding blocks it: a comment, not a hold
-  if (pr.review && pr.turn !== "reviewing") notes.push(pr.review.auto ? "review: auto" : pr.review.text);
+  if (pr.queued && (state.background || {}).active && pr.turn !== "reviewing") notes.push(pr.queued.why === "hours"   // waits for a background pass
+    ? `review: at ${((state.autoReview || {}).hours || {}).from || "the start of the hours"}, in the background` : "review: next in the background");
+  else if (pr.review && pr.turn !== "reviewing") notes.push(pr.review.auto ? "review: auto" : pr.review.text);
   const unblock = pr.rebaseBlock && !pr.liveLock && !pr.holdOverFinding   // dismissing it would lift your finding
     ? `<button class="linkbtn unblock" data-unblock="${esc(pr.repo)}#${pr.number}" title="Dismiss the Stale-main guard's hold on this PR">Unblock</button>` : "";
   const stale = pr.repoStale ? ` <span class="age">· as of ${esc(hhmm(pr.asOf))}</span>` : "";
@@ -697,7 +734,7 @@ function cardOf(pr) {
   return `<div class="card ${pr.turn}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">
     <div class="top"><span class="tag">${esc(pr.repo)}</span><span class="num">#${pr.number}</span>
       <a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${esc(pr.author)} · ${pr.lines} lines">${esc(pr.title)}</a>${unblock}</div>
-    ${pr.turn === "reviewing" ? lockHtml(pr) : why}
+    ${pr.turn === "reviewing" ? lockHtml(pr) : why + bgHtml(pr)}
     ${pills.length || notes.length ? `<div class="pills">${pills.join("")}${notes.map(n => `<span class="note">${esc(n)}</span>`).join(" · ")}</div>` : ""}</div>`;
 }
 function quietRow(pr) {
@@ -727,6 +764,7 @@ function renderPrs() {
     const [repo, pr] = button.dataset.unblock.split("#");
     unblockPr(repo, Number(pr));
   });
+  document.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
   if (flashWanted) {                                    // #api/209: open that card and make it flash
     const want = flashWanted, el = $(`pr-${want.name}-${want.pr}`);
     if (el) {
@@ -851,7 +889,7 @@ document.addEventListener("keydown", e => {
 function remember() {                                   // the focused element, and how to find its twin after a re-render
   const el = document.activeElement;
   if (!el || el === document.body) return null;
-  const attr = ["data-repo", "data-auto-repo", "data-unblock", "data-action", "data-tab", "data-page", "data-interval",
+  const attr = ["data-repo", "data-auto-repo", "data-unblock", "data-bg", "data-action", "data-tab", "data-page", "data-interval",
     "data-err-ack", "data-err-copy"].find(a => el.hasAttribute(a));
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
 }
@@ -1016,6 +1054,15 @@ async function guardSwitch(box, repo) {
   act(actionName, sw, Object.assign({release: choice === "release" ? held.map(p => `${p.repo}#${p.number}`) : false}, extra));
 }
 
+async function endSession(button) {                     // Stop asks first: the pass is lost; Close does not
+  const [repo, pr] = button.dataset.bg.split("#"), action = button.dataset.bgAct;
+  if (action === "review-stop") {
+    const choice = await ask({title: `Stop the review of ${repo} #${pr}?`, sub: "Its session closes, its claim and its lock come off. The PR waits for its next event.",
+      buttons: [{label: "Cancel", value: "cancel"}, {label: "Stop", value: "stop", danger: true}], focus: "cancel"});
+    if (choice !== "stop") return;
+  }
+  act(action, button.closest(".bgline"), {repo, pr: Number(pr)});
+}
 async function unblockPr(repo, pr) {                    // only the guard's own holds; lists each one first
   if (busy) return;
   let preview;
@@ -1240,11 +1287,14 @@ const FIELDS = [
   ["tickets_dir", "Tickets folder", "text", "Where the review skills keep ticket notes."],
   ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional."],
   ["approval_skip_checks", "Approval does not wait for", "textarea", "Checks the review's approval does not wait for, one per line (a workflow or job name), e.g. a deploy job; a red one blocks the merge anyway. Empty: wait for every check."],
-  ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage)."],
+  ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage); a background pass already running finishes (Stop on its card ends it)."],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit."],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit."],
   ["auto_review.hours.from", "Auto review from", "text", "Local time, 24 h (HH:MM). Outside the hours, events only notify you; the Stale-main guard runs around the clock. The fields next to the Automatic review switch set them too."],
   ["auto_review.hours.to", "Auto review to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day."],
+  ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, one at a time, in the repo's local folder (below; without one, in a copy it keeps). Needs tmux and Claude Code. Off: a session you open follows the events."],
+  ["auto_review.session_minutes", "Time limit per pass (min)", "number", "A background review still running after this is stopped: its claim and its lock come off."],
+  ["auto_review.stay_open_minutes", "Open for questions (min)", "number", "After its pass a background session stays open this long for your questions (e.g. tmux attach -t pr-watch-web-77), then closes. 0: it closes at once."],
   ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe; you get a notification with what changed."],
   ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new release of this tool (in Manual: only in a Check now); the dashboard also looks once when it starts. 0 turns both off (Check for updates still works). Default 21600 (6 h); a value saved in config.json stays until you change it."],
   ["update_branch", "Update from branch", "text", "The branch whose releases (tags like v1.2.0) this copy installs, e.g. main or origin/main. Empty: the branch this copy tracks."],
@@ -1296,7 +1346,8 @@ function drawConfig(cfg, errors) {
     return `<div class="field ${errors[key] ? "bad" : ""}"><label class="name" for="${id}">${label}</label><div>${input}</div><div class="help">${help}</div>${refs}${err}</div>`;
   }).join("");
   html += `<div class="field ${errors.repos ? "bad" : ""}"><label class="name">Repos</label><div class="help">One row per repo. Host empty = the default host.
-    Guard = the Stale-main guard for that repo (${esc((state && state.guardHint) || "")}). Auto review = a coding-agent session reviews its events by itself.</div>
+    Guard = the Stale-main guard for that repo (${esc((state && state.guardHint) || "")}). Auto review = a coding-agent session reviews its events by itself.
+    Local folder = your clone of it, where its background reviews run (optional).</div>
     ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}</div>
     <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>guard</span><span>auto review</span><span></span></div>
     <div id="repoRows">` + (cfg.repos || []).map((r, i) => repoRow(r, errors["repos." + i])).join("") + `</div>
@@ -1553,7 +1604,8 @@ function repoRow(r, err, evidence) {                    // evidence: a row of th
     <label class="switch small" title="Stale-main guard"><input type="checkbox" data-r="blocker" aria-label="Stale-main guard" ${guard ? "checked" : ""}><span class="track"></span></label>
     <label class="switch small" title="Automatic review"><input type="checkbox" data-r="auto_review" aria-label="Automatic review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span></label>
     <button class="remove" title="Remove this repo" aria-label="Remove this repo">✕</button>
-    ${evidence ? `<input type="text" class="evidence" data-r="evidence" placeholder="Why it is the team's (optional), e.g. CODEOWNERS: * @acme/rockets" aria-label="Why it is the team's" value="${esc(r.evidence || "")}">` : ""}
+    ${evidence ? `<input type="text" class="evidence" data-r="evidence" placeholder="Why it is the team's (optional), e.g. CODEOWNERS: * @acme/rockets" aria-label="Why it is the team's" value="${esc(r.evidence || "")}">`
+      : `<input type="text" class="folder" data-r="folder" placeholder="local folder (optional), e.g. ~/code/${esc(r.name || "api")}" aria-label="local folder" value="${esc(r.folder || "")}">`}
     ${err ? `<div class="err">${esc(err)}</div>` : ""}</div>`;
 }
 function wireRemove(rows) { rows.querySelectorAll(".remove").forEach(b => b.onclick = () => b.closest(".repo-row").remove()); }
@@ -1577,6 +1629,7 @@ function readForm() {
     entry.blocker = get("blocker").checked; delete entry.stale_main_guard;
     if (get("auto_review").checked) delete entry.auto_review; else entry.auto_review = false;
     const host = get("host").value.trim(); if (host) entry.host = host; else delete entry.host;
+    const folder = get("folder").value.trim(); if (folder) entry.folder = folder; else delete entry.folder;
     return entry;
   }).filter(r => r.repo || r.name);
   return cfg;

@@ -50,6 +50,14 @@ it is not blocked again until a new push, which clears the entry.
    (check_interval 0) a cycle runs only on Check now, so the watcher's look and the announcement wait for
    one; the dashboard's look at its start does not.
 
+4. Background reviews (bin/background.py), while automatic review is on with auto_review.background (the
+   default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
+   hours, queues its PR (any other decision takes it off the queue); at the end of the cycle the next one starts
+   in a tmux session of its own (pr-watch-<repo>-<pr>), smallest first, one pass at a time, in its working hours.
+   A pass over its time limit is stopped, and a finished one's window closes after its time open for questions;
+   between two cycles (Manual, a pause) the time keeper in tmux session pr-watch-timer does that. Lines in actions.log:
+   "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...".
+
 Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for
 the same PR replaces the older), else osascript. Text: "api #209: reply from james".
 
@@ -80,6 +88,7 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import background  # noqa: E402
 import prwatch  # noqa: E402
 import update  # noqa: E402
 
@@ -88,7 +97,9 @@ force_block = dry_run and os.environ.get("FORCE_BLOCK") == "1"
 CONFIG = {}
 STATE = "."
 UNBLOCKED = {}                                         # "<name>#<pr>" -> head, from unblocked.json
-AUTO = {"today": 0}                                    # automatic reviews today, counted as this cycle decides
+AUTO = {"today": 0, "background": False}               # automatic reviews today, counted as this cycle decides;
+                                                       # background: the watcher starts the sessions (tmux)
+WAITS = []                                             # (repo, pr, lines, "auto"|"hours"|None) for step 4
 CLEARED = {}                                           # entries a new push made obsolete this cycle
 LOGINS = {}                                            # host -> (login or None, error or None), once per cycle
 HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
@@ -162,6 +173,11 @@ def watch(repo, reported):
             text, number = prwatch.short_event(repo["name"], line)
             notify(text, url=prwatch.pr_url(repo, number) if number else None,
                    group=f"{repo['name']}#{number}" if number else repo["name"], subtitle=f"review: {decision}")
+            # a background pass, now or when the working hours start (automatic review is only paused outside them);
+            # any other decision (over the size, the daily limit) takes a waiting PR off the queue
+            if AUTO["background"] and number:
+                WAITS.append((repo, number, prwatch.lines_in(line),
+                              "auto" if auto else "hours" if decision.startswith(prwatch.OUTSIDE) else None))
     if first_time and fresh:
         notify(f"{repo['name']}: {len(fresh)} open PR{'s' if len(fresh) > 1 else ''} to review",
                url=f"https://{repo['host']}/{repo['repo']}/pulls", group=repo["name"],
@@ -298,8 +314,9 @@ def log_recoveries():
             print(f"RECOVERED {line}")
             continue
         append("actions.log", line)
+        # key: "<repo> <step>", or "background" (step 4: no repo)
         prwatch.recovered("watcher", f"{key} failed: {HEALTH['was_failing'][key].get('error')}", state_dir=STATE,
-                          at=now(), repo=key.split(" ", 1)[0])      # key: "<repo> <step>"
+                          at=now(), repo=key.split(" ", 1)[0] if " " in key else None)
 
 
 def recovery_lines(previous, failing, ran_ok):
@@ -381,6 +398,7 @@ def main():
             reported = {}
         UNBLOCKED.update(load_unblocked())
         AUTO["today"] = prwatch.auto_today(CONFIG)
+        AUTO["background"] = background.active(CONFIG)[0]
         blocking_off = os.path.exists(os.path.join(STATE, ".pr-watchd.no-block"))
         if blocking_off and dry_run:
             print("SKIP block in every repo (.pr-watchd.no-block)")
@@ -401,6 +419,7 @@ def main():
                     RAN_OK.add(f"{repo['name']} block")
                 except Exception as failure:
                     failed(repo, "block", failure)
+        run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})
         log_recoveries()
         if CLEARED and not dry_run:
             with open(os.path.join(STATE, "unblocked.json.lock"), "w") as held_lock:
@@ -414,6 +433,37 @@ def main():
             write_json(reported_file, reported)
         write_health(started)
         check_for_update()
+
+
+def run_background(current):
+    """Step 4: the background review sessions (bin/background.py): this cycle's events queued (WAITS), each running
+    pass checked against its time limit, finished windows closed after their time open for questions, and the next
+    queued PR started when no pass runs. current: {repo name: its lines this cycle}, for the repos checked. Never
+    stops the cycle: a failure is logged like a failing step ("background failed: ..."), in errors.log too, and
+    marked recovered when step 4 works again (log_recoveries). What fails in a session background.py reports
+    itself."""
+    if dry_run:
+        found = background.listing(CONFIG)
+        print(f"BACKGROUND {'on' if found['active'] else 'off (' + found['why'] + ')'}: {len(found['sessions'])} "
+              f"session(s), {len(found['queue'])} queued, {len(WAITS)} new; a dry run starts and stops none")
+        return
+    needs = {name: {int(line.split()[1]) for line in lines if re.match(r"PR \d+ ", line)}
+             for name, lines in current.items()}
+    try:
+        for repo, number, lines, why in WAITS:
+            background.queue(CONFIG, repo, number, lines, why)
+        said = background.tick(CONFIG, needs)
+        RAN_OK.add("background")
+    except Exception as failure:
+        text = prwatch.one_line(failure)
+        line = failure_line(HEALTH["failing"], HEALTH["was_failing"], "background", text, now())
+        if line:
+            append("actions.log", line)
+        prwatch.report("watcher", "error", f"background failed: {text}", detail=traceback.format_exc(),
+                       fix_hint="The review sessions are left as they are: none starts or stops until this works "
+                                "again. It is tried again at the next check.", state_dir=STATE, at=now(), recovers=True)
+        return
+    background.tell(CONFIG, said)
 
 
 def check_for_update():

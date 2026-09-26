@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.3.0 · 2026-09-26
 
 ### Error notifications, health check, Activity
 - **Added** An error or critical error is now also a macOS notification: the first time, **Still failing since 14:02** every 30 minutes while it goes on (until you acknowledge it), and once it has worked again for 10 minutes (**web watch works again**), so an error that comes and goes stays one notification (and, once acknowledged, stays acknowledged). Set the 30 in ⚙ Settings → **Still failing after (min)** (`errors.still_failing_minutes`; 0: no reminder). A critical error notifies also with the **Notifications** switch off; **Pause** stops them all. Errors with one cause at once (`gh` logged out fails every repo) are one notification, and the watcher and the dashboard never send the same one twice. With the dashboard open, the same words show as a toast.

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.1.0 · 2026-09-26
 
 ### Errors in one place
 - **Added** **Errors**, at the end of the tabs row: every error pr-watch runs into, once each, newest first. Each row says how bad it is (Critical, Error, Warning, Info), where it came from, how often and when, what to do, and a link. A count shows while some are open, red when one is an error or critical. Filter by severity and source; **Copy details** puts the whole record on the clipboard; **Acknowledge** (one, all, or the ones a filter shows) takes it off the count.

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.0.0 · 2026-09-26
 
 ### The first release
 - **Added** From now on pr-watch comes in releases: **Update** installs a release, and its notes are what the update shows. Everything from before is in the dated sections below.

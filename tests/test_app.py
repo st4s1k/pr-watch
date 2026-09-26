@@ -356,6 +356,10 @@ class Built(unittest.TestCase, App):
         saved["autoRetry"]["at"] = "2020-01-01T00:00:00Z"   # 30 min later
         with open(state, "w") as out:
             json.dump(saved, out)
+        record = self.errors()["Update to v1.1.0 not installed: the DMG of v1.1.0 does not match its SHA-256; nothing "
+                               "was changed"]
+        self.assertEqual((record["severity"], record.get("notice")), ("error", None),
+                         "in the Errors panel, not announced: it is tried again by itself")
         self.assertEqual(self.box.notifications(), [])
         self.assertEqual(json.loads(self.py("update.py", "auto").stdout)["action"], "updated")
         self.assertEqual((self.version(), len(self.box.notifications())), ("v1.1.0", 1))
@@ -650,6 +654,8 @@ class Unbuilt(unittest.TestCase, App):
         code, answer = app.call("/api/setup/import", {})
         self.assertEqual((code, answer["message"]), (200, f"imported the settings of {REPO}"), answer)
         self.assertEqual(mine(), (["My team"], os.path.join(shared, "presets.json")))
+        self.assertEqual([item["text"] for item in app.call("/api/activity?kind=config")[1]["items"]],
+                         [f"Settings imported from {REPO}"], "in the Activity panel")
         with open(self.config) as source:
             imported = source.read()
         self.assertEqual(json.loads(imported)["state_dir"], shared)
@@ -664,6 +670,11 @@ class Unbuilt(unittest.TestCase, App):
         [watcher] = [entry for entry in state["checks"] if entry["key"] == "watcher"]
         self.assertEqual((watcher["text"], watcher["action"]),
                          (f"watcher runs {REPO}, not this copy (test.pr-watch.{self.box.id})", "install"))
+
+        def health(api):                                   # the Errors panel's Health line of the watcher
+            [line] = [line for line in api.call("/api/health")[1]["checks"] if line["id"] == "watcher"]
+            return line["level"], line["text"]
+        self.assertEqual(health(app), ("amber", f"runs {REPO}, with its settings, not this copy"))
         _, base, other = self.box.start_server(env=quiet)  # the checkout's dashboard: its own, not the app's
         self.assertNotEqual(other, token)
         left = f"watcher runs {REPO}: left there; Run it from here moves it"   # only Install moves it
@@ -682,6 +693,8 @@ class Unbuilt(unittest.TestCase, App):
                          (os.path.join(self.app, PART, "bin", "pr-watchd.py"), self.config))
         self.assertIsNone(app.call("/api/setup/state")[1]["watcherElsewhere"])
         self.assertEqual(Client(base, other).call("/api/status")[1]["watcher"]["elsewhere"]["where"], self.app)
+        self.assertEqual(health(Client(base, other)), ("amber", f"runs {self.app}, with its settings, not this copy"))
+        self.assertFalse(health(app)[1].startswith("runs "), "the app's own now")
 
 
     def test_an_import_that_fails_changes_nothing_and_says_what_to_do(self):

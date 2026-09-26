@@ -2,15 +2,19 @@
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
 fake launchctl), the header's chip and watch owner, the automatic-review hours, Buy me a coffee, Recent's pages,
 Settings with an older config, the team presets (the setup page's Your team step, Settings' Apply a team preset…
-and Team presets…), the Errors panel, the themes, the update dialog and What's new, and the page with browser
-storage off. Without Google Chrome those are skipped."""
+and Team presets…), the Errors panel with its Health section and toasts, the Activity panel, the themes, the update
+dialog and What's new, and the page with browser storage off. Without Google Chrome those are skipped. An error this
+process reports itself is announced to a file in its own temp folder, never on the screen."""
+import atexit
 import base64
 import json
 import os
 import plistlib
 import re
+import shutil
 import struct
 import sys
+import tempfile
 import unittest
 import zlib
 from datetime import datetime, timedelta, timezone
@@ -19,6 +23,9 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
+NOTICES = tempfile.mkdtemp(prefix="pr-watch-notices-")
+atexit.register(shutil.rmtree, NOTICES, True)
+os.environ["PR_WATCH_NOTIFIER_LOG"] = os.path.join(NOTICES, "notifications.log")
 import browser  # noqa: E402
 import prwatch  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
@@ -1182,7 +1189,7 @@ class Pages(unittest.TestCase):
                 self.assertEqual(self.whites(setup), [])
         self.assertEqual(page.errors() + setup.errors(), [])
 
-    def errors_page(self, url_extra="", ready="document.querySelectorAll('.card').length > 0"):
+    def errors_page(self, url_extra="", ready="document.querySelectorAll('.card').length > 0", env=None):
         """Its own sandbox and server, with four errors in errors.log, minutes apart: the updates one acknowledged, the
         watcher's "api watch" twice. Returns (page, sandbox)."""
         box = Sandbox()
@@ -1201,7 +1208,7 @@ class Pages(unittest.TestCase):
             prwatch.report(source, severity, message, detail="gh: error connecting", fix_hint=hint, link=link,
                            state_dir=box.state, at=(now - timedelta(minutes=minutes_ago)).strftime("%Y-%m-%dT%H:%M:%SZ"))
         prwatch.acknowledge(box.state, {next(r["id"] for r in prwatch.read_errors(box.state) if r["source"] == "updates")})
-        proc, base, token = box.start_server()
+        proc, base, token = box.start_server(env=env(box) if env else None)
         return self.page(f"{base}/?t={token}{url_extra}", box=box, ready=ready), box
 
     ROWS = ("[...document.querySelectorAll('#errList .eitem')].map(e => [e.querySelector('.pill').textContent,"
@@ -1309,9 +1316,11 @@ class Pages(unittest.TestCase):
         4.5:1 from what they sit on, in every theme; #errors opens the panel."""
         page, _ = self.errors_page("#errors", ready="document.querySelectorAll('#errList .eitem').length === 3")
         page.click("#errAcked")
+        page.wait("document.querySelectorAll('#healthList .hline b').length > 5")
         seen = ("[...document.querySelectorAll('#errList .pill, #errList .tag, #errList .emsg, #errList .etimes, #errList .efix,"
                 " #errList .eacts a, #errList button, #errList summary, .errbar label, .errbar select, #errorsBtn,"
-                " #errorsBtn .badge')].map(e => { let under = e;"
+                " #errorsBtn .badge, .health h3, #healthAgain, #healthList b, #healthList .htext, #healthList .hfix')]"
+                ".map(e => { let under = e;"
                 " while (getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)') under = under.parentElement;"
                 " return [e.className || e.tagName, e.textContent.trim().slice(0, 30), getComputedStyle(e).color,"
                 " getComputedStyle(under).backgroundColor]; })")
@@ -1427,6 +1436,137 @@ class Pages(unittest.TestCase):
         self.assertEqual(setup.js("[buildConfig().repos.map(r => r.folder || null), hooksOn()]"), [["~/code/api", None], []],
                          "saved as the repo's folder; a folder alone adds no session hook")
         self.assertEqual(setup.errors(), [])
+
+    def test_health_sits_on_top_of_the_errors_panel_and_an_announced_error_is_a_toast(self):
+        def moved(box, minutes=0):                          # the server's clock (PR_WATCH_NOW), a file the test moves
+            clock = os.path.join(box.tmp, "now")
+            with open(clock, "w") as out:
+                out.write((datetime.now(timezone.utc) + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+            return {"PR_WATCH_NOW": clock}
+        page, box = self.errors_page(env=moved)
+        page.click("#errorsBtn")
+        page.wait("document.querySelectorAll('#healthList .hline b').length > 5")
+        lines = page.js("[...document.querySelectorAll('#healthList .hline')].map(e => [e.dataset.health, e.className,"
+                        " e.querySelector('b').textContent, e.querySelector('.htext').textContent])")
+        self.assertEqual([line[0] for line in lines],
+                         ["watcher", "repo:api", "repo:web", "login:github.com", "state", "config", "updates"])
+        self.assertEqual(lines[0][1:], ["hline red", "Watcher", "not installed: nothing is checked"])
+        self.assertEqual(lines[3][1:], ["hline green", "gh on github.com", "logged in as octo-reviewer"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#healthList .hfix')].map(e => e.textContent)")[0],
+                         "Fix: ⚙ Settings → Re-run setup → Install.", "a fix under each line that is not green")
+        self.assertLess(page.js("document.querySelector('.health').getBoundingClientRect().bottom"),
+                        page.js("document.querySelector('.errbar').getBoundingClientRect().top") + 1, "above the list")
+        box.hosts(lambda h: h["github.com"].update(state="logged-out"))
+        page.click("#healthAgain")                          # asks gh again: it is logged out now
+        page.wait("document.querySelector('[data-health=\"login:github.com\"]').className === 'hline red'")
+        page.wait("[...document.querySelectorAll('#errList .emsg')].some(e => e.textContent === 'gh on github.com: not logged in')")
+        page.key("Escape", 27)
+        page.wait("!errorsOpen()")
+        page.js("load()")                                   # the 10 s refresh: what was announced since, as a toast
+        self.assertEqual(page.wait("document.querySelector('#toast.show') && [$('toastText').textContent,"
+                                   " $('toast').className]"), ["gh on github.com: not logged in", "toast show bad"])
+        page.click("#toastClose")
+        box.hosts(lambda h: h["github.com"].update(state="ok"))
+        page.click("#errorsBtn")
+        page.click("#healthAgain")
+        page.wait("document.querySelector('[data-health=\"login:github.com\"]').className === 'hline green'")
+        moved(box, 11)                                      # "works again" once it stayed fixed 10 min
+        self.assertTrue(page.js("(async () => (await (await fetch('/api/health' + Q, {cache: 'no-store'})).json()).ok)()"),
+                        "the health check, as every 5 min")
+        page.key("Escape", 27)
+        page.js("load()")
+        self.assertEqual(page.wait("document.querySelector('#toast.show') && [$('toastText').textContent,"
+                                   " $('toast').className]"), ["Fixed: gh on github.com: not logged in", "toast show"])
+        self.assertEqual(page.errors(), [])
+
+    def activity_page(self):
+        """Its own sandbox and server; its actions.log has 25 more lines than the fixture's: two pages."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        start = datetime.now(timezone.utc) - timedelta(days=2)      # older than the fixture's lines
+        with open(os.path.join(box.state, "actions.log"), "a") as log:
+            for i in range(25):
+                log.write(f"{(start + timedelta(seconds=i)).strftime('%Y-%m-%dT%H:%M:%SZ')} api PR {300 + i}: "
+                          f"unblocked from the dashboard\n")
+        proc, base, token = box.start_server()
+        return self.page(f"{base}/?t={token}", box=box), box
+
+    ACTS = "[...document.querySelectorAll('#actList .item .what')].map(e => e.textContent)"
+
+    def test_activity_lists_what_was_done_under_your_name_filters_and_pages(self):
+        page, box = self.activity_page()
+        at = page.js("[...document.querySelectorAll('.tabrow > *')].filter(e => e.getBoundingClientRect().width)"
+                     ".map(e => [e.id || e.className, (b => [Math.round(b.top + b.height / 2), Math.round(b.left)])"
+                     "(e.getBoundingClientRect())])")
+        at = dict((name, where) for name, where in at)
+        self.assertEqual(at["activityBtn"][0], at["errorsBtn"][0], "next to Errors, on the tabs' row")
+        self.assertLess(at["activityBtn"][1], at["errorsBtn"][1], "before it")
+        page.js("$('activityBtn').focus()")
+        page.key("Enter", 13)
+        page.wait("activityOpen() && document.querySelectorAll('#actList .item').length === 20")
+        self.assertEqual(page.js("document.activeElement.id"), "actTitle")
+        rows = page.js(self.ACTS)
+        self.assertEqual(rows[:2], ["api #214 review pass running (session 5e55a0b1)", "api #214 review pass done at 2140000"])
+        self.assertIn("web #80 held: checks ran on old main", rows)
+        link = page.js("[...document.querySelectorAll('#actList a.item')].find(a => a.textContent.includes('web #80 held')).href")
+        self.assertEqual(link, "https://github.com/acme/web/pull/80")
+        self.assertEqual(page.js("[...document.querySelectorAll('#actPager .nums button')].map(b => b.textContent)"), ["1", "2"])
+        page.js("document.querySelector('#actPager [data-act-page=\"next\"]').focus()")
+        page.key("Enter", 13)
+        page.wait("activityData.page === 2")
+        self.assertEqual(page.js("document.querySelectorAll('#actList .item').length"), 17)
+        self.assertEqual(page.js(self.ACTS)[-1], "api #300 unblocked by you", "the oldest last")
+        self.assertEqual(page.js("[document.activeElement.dataset.actPage, document.activeElement.textContent]"),
+                         ["2", "2"], "Next is off on the last page: the keyboard stays on the pager")
+        self.assertEqual(page.js("[...$('actKind').options].map(o => o.textContent)"),
+                         ["All", "Holds posted (3)", "Notes posted (0)", "Holds released (2)", "Unblocked (25)",
+                          "Review passes (7)", "Updates (0)", "Settings changed (0)"])
+
+        def choose(select, value):
+            page.js(f"$('{select}').value = '{value}'; $('{select}').dispatchEvent(new Event('change'))")
+            page.wait(f"activityData.page === 1 && (!'{value}' || activityData.items.every(i => i.kind === '{value}'"
+                      f" || i.repo === '{value}'))")
+            return page.js(self.ACTS)
+        self.assertEqual(choose("actKind", "hold"), ["web #80 held: checks ran on old main", "api #205 held: checks ran on old main",
+                                                    "web #74 held: conflicts with main"])
+        self.assertEqual(choose("actRepo", "web"), ["web #80 held: checks ran on old main", "web #74 held: conflicts with main"])
+        self.assertTrue(page.js("document.getElementById('actPager').hidden"))
+        choose("actKind", "config")
+        self.assertEqual(page.js("$('actList').textContent.trim()"), "Nothing matches these filters.")
+        choose("actRepo", "")
+        self.assertTrue(page.js("(async () => { const c = (await (await fetch('/api/config' + Q)).json()).config;"
+                                " return (await post('/api/config', {config: Object.assign(c, {title: 'Other title'})})).ok; })()"),
+                        "a Settings save")
+        page.js("load()")                                   # the open panel follows the 10 s refresh
+        page.wait("document.querySelectorAll('#actList .item').length === 1")
+        self.assertEqual(page.js(self.ACTS), ["Settings changed: title"])
+        page.click("#actList [data-act-open='settings']")   # a change of Settings opens them
+        page.wait("$('settings').classList.contains('open') && !activityOpen()")
+        page.js("closeSettings()")
+        page.click("#activityBtn")
+        page.wait("activityOpen()")
+        page.key("Escape", 27)
+        page.wait("!activityOpen()")
+        self.assertEqual(page.js("document.activeElement.id"), "activityBtn", "the focus goes back")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_activity_panel_is_readable_in_every_theme(self):
+        page, _ = self.activity_page()
+        page.click("#activityBtn")
+        page.wait("document.querySelectorAll('#actList .item').length === 20")
+        seen = ("[...document.querySelectorAll('#actList .what, #actList .when, #actPager button:not(:disabled), #actPath,"
+                " #activityPanel label, #activityPanel select, #actTitle, #actClose, #activityBtn')].map(e => { let under = e;"
+                " while (getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)') under = under.parentElement;"
+                " return [e.className || e.id || e.tagName, e.textContent.trim().slice(0, 30), getComputedStyle(e).color,"
+                " getComputedStyle(under).backgroundColor]; })")
+        for theme in ("light", "dark", "ocean", "cosmic", "steampunk"):
+            page.js(f"applyTheme('{theme}')")
+            found = page.js(seen)
+            self.assertGreater(len(found), 40)
+            for name, text, colour, under in found:
+                with self.subTest(theme=theme, element=name, text=text):
+                    self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
+        self.assertEqual(page.errors(), [])
 
     def test_the_pages_work_with_browser_storage_off(self):
         page = self.page(before=STORAGE_OFF)

@@ -31,6 +31,10 @@ shipped is in `CHANGELOG.md`.
   Why: GitHub counts only your latest review, so a hold on top would lift your finding when it is released; the
   author still learns to rebase.
 - **Authors can overrule any finding by resolving its thread.** A resolved thread is never raised again.
+- **A critical error always notifies, also with the Notifications switch off.** Only Pause silences it. Warnings and
+  infos never notify; they stay in the Errors panel.
+  Why: a critical error means nothing is checked or posted (the watcher stopped, gh logged out or as someone else);
+  switching off the noise must not hide that. Pause says "no notifications until you resume", and keeps its word.
 - **A comment of yours that someone else resolves is a change: the PR needs a pass.** The card says who
   resolved which file's comment.
   Why: resolving is how the author overrules a finding; without a pass nobody checks what is left, and the

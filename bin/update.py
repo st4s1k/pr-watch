@@ -368,7 +368,8 @@ def install_app(config, info, how):
     """apply() for the desktop app: downloads the newest release's DMG and .sha256, checks them, swaps the new app
     in for this one, and re-applies with the new app's code. Nothing is changed when a check fails; such a failure
     is "retry": the workflow may still be replacing the files (its signed build replaces bin/release.sh's). Each
-    failure also goes to the Errors panel, with what to do about it (APP_HINTS)."""
+    failure also goes to the Errors panel, with what to do about it (APP_HINTS); an automatic update's without a
+    notification, as it is tried again by itself 30 min later (auto)."""
     release, span = info["newVersion"], f"{info['version']} -> {info['newVersion']}"
     entry = next(entry for entry in info["releases"] if entry["version"] == release)
     parent, name = os.path.split(APP)
@@ -377,7 +378,7 @@ def install_app(config, info, how):
         severity = "warning" if step == "download" else "error"     # a download may work by itself later
         prwatch.report("updates", severity, f"Update to {release} not installed: {why}", detail=detail or why,
                        fix_hint=APP_HINTS[step].format(folder=parent, app=APP), link=entry.get("url"),
-                       state_dir=config["state_dir"])
+                       state_dir=config["state_dir"], quiet=how == "auto-updated")
         return {"ok": False, "retry": True, "message": f"not updated: {why}"}
 
     fresh, old = (os.path.join(parent, f".{name[:-4]}.{kind}.app") for kind in ("new", "old"))

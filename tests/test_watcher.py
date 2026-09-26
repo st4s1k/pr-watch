@@ -5,6 +5,7 @@ import re
 import shutil
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -200,6 +201,72 @@ class Watcher(unittest.TestCase):
             box.hosts(lambda h: h["github.com"].update(state="down"))
             box.run(CYCLE, env={"DRY_RUN": "1"})
             self.assertEqual({r["count"] for r in errors(box).values()}, {3}, "a dry run writes nothing")
+
+    def test_what_was_posted_is_linked_in_actions_log_and_each_repo_keeps_its_last_good_check(self):
+        with Sandbox() as box:
+            box.edit_config(lambda c: c["repos"][1].update(blocker=True))
+            box.run(CYCLE)
+            held = [line for line in box.state_file("actions.log").splitlines() if " web PR 77: request changes: " in line]
+            self.assertRegex(held[0], r"push so they run again\. · https://github\.com/acme/web/pull/77#pullrequestreview-\d+$",
+                             "the Activity panel links the hold itself")
+            good = health(box)
+            self.assertEqual({name: entry["lastGoodAt"] for name, entry in good["repos"].items()},
+                             {"api": good["finishedAt"], "web": good["finishedAt"]})
+            box.repo("acme/web", lambda r: r.update(error="gh: Server Error (HTTP 500)"))
+            box.run(CYCLE)
+            now = health(box)
+            self.assertEqual((now["repos"]["web"]["lastGoodAt"], now["repos"]["api"]["lastGoodAt"]),
+                             (good["finishedAt"], now["finishedAt"]), "a failing repo keeps the time it last worked")
+
+    def test_an_error_notifies_once_and_once_it_works_again_a_critical_one_also_when_notifications_are_off(self):
+        def said(since):                                   # the error notifications after `since` others: (text, subtitle)
+            return [(n[n.index("-message") + 1], n[n.index("-subtitle") + 1]) for n in box.notifications()[since:]
+                    if n[n.index("-group") + 1].startswith("pr-watch-error-")]
+        with Sandbox() as box:
+            box.run(CYCLE)
+            before = len(box.notifications())
+            box.repo("acme/web", lambda r: r.update(error="gh: Server Error (HTTP 500)"))
+            box.run(CYCLE)
+            box.run(CYCLE)
+            [(text, subtitle)] = said(before)
+            self.assertTrue(text.startswith("web watch failed: ") and text.endswith("(HTTP 500)"), text)
+            self.assertEqual(subtitle, "Error · watcher")
+            note = box.notifications()[before]
+            self.assertEqual(note[note.index("-open") + 1], "https://github.com/acme/web", "a click opens the repo")
+            box.repo("acme/web", lambda r: r.pop("error"))
+            box.run(CYCLE)
+            box.run(CYCLE)
+            self.assertEqual(said(before)[1:], [], "not yet: it may come back")
+            later = (datetime.now(timezone.utc) + timedelta(minutes=11)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            box.run(["/usr/bin/python3", "bin/prwatch.py", "health"], env={"PR_WATCH_NOW": later})
+            self.assertEqual(said(before)[1:], [("web watch works again", "Recovered · watcher")],
+                             "10 min later: the dashboard's health check (or the next check) says so")
+            before = len(box.notifications())
+            box.run(["bin/pr-watch-ctl.sh", "notify-off"])
+            box.repo("acme/web", lambda r: r.update(error="gh: Server Error (HTTP 500)"))
+            box.edit_config(lambda c: c["repos"][0].update(blocker=True))
+            box.hosts(lambda h: h["github.com"].update(login="other-user"))
+            box.run(CYCLE)
+            self.assertEqual(said(before), [("api block failed: gh is logged in as other-user, not octo-reviewer: nothing "
+                                             "posted on github.com", "Critical · watcher")], "the error is quiet, not this")
+            self.assertEqual(box.unhandled(), [])
+
+    def test_a_state_folder_it_cannot_write_to_is_left_to_the_dashboard(self):
+        """Finding: with the state folder read-only, each check announced its critical errors again, once per repo
+        (errors.log cannot keep what was said, and each check is a new process): the dashboard's State folder line
+        says it, once."""
+        with Sandbox() as box:
+            box.edit_config(lambda c: [repo.update(blocker=True) for repo in c["repos"]])
+            box.run(CYCLE)
+            before = len(box.notifications())
+            box.hosts(lambda h: h["github.com"].update(login="other-user"))
+            os.chmod(box.state, 0o555)
+            try:
+                for _ in range(2):
+                    box.run(CYCLE)
+            finally:
+                os.chmod(box.state, 0o755)
+            self.assertEqual([n for n in box.notifications()[before:] if "Critical · watcher" in n], [])
 
     def test_a_missing_repo_is_a_repo_error(self):
         """Item: "Could not resolve to a Repository" was counted as GitHub down."""

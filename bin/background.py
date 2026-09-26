@@ -459,7 +459,7 @@ def not_started(config, failing, repo, entry, failure, now, every=False):
         return []
     failing[key] = {"why": why, "since": stamp(now)}
     return [(f"{tag}: background review not started: {why}; it waits, tried again at each check",
-             f"{short}: review not started: {why}")]
+             None if every else f"{short}: review not started: {why}")]   # an error: report() announced it
 
 
 def start_failure(key, why):
@@ -588,7 +588,7 @@ def settle_one(config, sessions, name, now):
         failed(config, record, "error", DIED.format(tag=tag), f"tmux {name}{note}",
                "Its claim and lock came off; its next event starts a new pass. To see why it ends, run claude in "
                "the repo's folder: Claude Code may be logged out, or stop at a question.")
-        return [(f"{DIED.format(tag=tag)} (tmux {name}){note}", f"{short}: review failed in the background")]
+        return [(f"{DIED.format(tag=tag)} (tmux {name}){note}", None)]   # an error: report() announced it
     if now >= prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=int(record["limit"])):
         kill(name)
         note = end_pass(config, record, "stopped")
@@ -648,9 +648,9 @@ def keep_time():
 
 def tell(config, said):
     """What tick() or settle() said: each line in actions.log, each note a notification (a click opens the PR). What
-    failed is in errors.log already (prwatch.report, where it was found)."""
-    quiet = not config.get("notifications", True) or os.path.exists(
-        os.path.join(config["state_dir"], ".pr-watchd.no-notify"))
+    failed is in errors.log already (prwatch.report, where it was found), and an error there was announced by
+    report() itself: its line has no note, so it is not said twice."""
+    quiet = not prwatch.notifications_on(config)
     for line, note in said:
         prwatch.log_action(config["state_dir"], line)
         found = prwatch.PR_LINE.match(line)

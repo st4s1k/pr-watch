@@ -17,6 +17,8 @@ from datetime import date, datetime, timedelta, timezone
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+import prwatch  # noqa: E402
 from sandbox import Sandbox, alive  # noqa: E402
 from test_server import Client  # noqa: E402
 
@@ -511,6 +513,9 @@ class PausedOrManual(Copies):
         self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])
         self.no_pr_check()
         self.assertEqual(self.box.state_file(".pr-watchd.paused"), paused, "still paused, since the same time")
+        done = [prwatch.activity(line.split(" ", 1)[1]) for line in self.box.state_file("actions.log").splitlines()]
+        self.assertEqual([said["short"] for said in done if said and said["kind"] == "update"],
+                         ["Updated by itself v1.0.0 → v1.1.0"], "in the Activity panel")
 
     def test_paused_without_auto_update_it_only_looks(self):
         """auto_update off: a look and one notification, nothing installed; the next look after 6 h."""

@@ -70,13 +70,18 @@ runs, it skips the guard of the repos still to come and the start of a backgroun
 Each cycle writes its start time to .pr-watchd.last (launchd counts the interval from the start), holds
 .pr-watchd.lock while it runs, and writes health.json at the end: startedAt, finishedAt, lastGoodAt (the
 last cycle in which every GitHub call worked), badSince, per repo ok / open PRs / the numbers of the PRs waiting for
-a review pass (a repo that failed keeps the last good list) / error / failures in a row, and "failing": each step
-that fails now ("api block") with its message and since when.
+a review pass (a repo that failed keeps the last good list) / error / failures in a row / its own lastGoodAt, and
+"failing": each step that fails now ("api block") with its message and since when.
 actions.log gets each failure once per (repo, step, message): "api block failed: <message>". While the
 same failure goes on, one "api block still failing since 14:02 UTC: <message>" at most every 30 min; when
 that step works again, one "api block recovered (failing since 14:02 UTC)". Each failure also goes to
 errors.log (prwatch.report, the dashboard's Errors panel): one record per failure, counted every cycle, with
-its severity and fix hint, marked recovered when the step works again; so does a failing update check.
+its severity and fix hint, marked recovered when the step works again; so does a failing update check. An error
+or critical one is a notification too (prwatch.report announces it): the first time, "still failing" every
+errors.still_failing_minutes (30), and once when it works again and stays so for 10 min (one that comes and goes
+in between is the same stretch).
+Each change on GitHub is one line in actions.log ("api PR 77: request changes: <body>"), ending with the link
+to what was posted or dismissed, when GitHub names it (" · https://…/pull/77#pullrequestreview-9").
 Plain gh calls only.
 """
 import fcntl
@@ -121,7 +126,7 @@ def append(name, line):
 
 
 def notify(text, url=None, group=None, subtitle=None):
-    if not CONFIG.get("notifications", True) or os.path.exists(os.path.join(STATE, ".pr-watchd.no-notify")):
+    if not prwatch.notifications_on(CONFIG, STATE):
         return
     if dry_run:
         print(f"NOTIFY {text}" + (f" · {subtitle}" if subtitle else "") + (f" -> {url}" if url else ""))
@@ -263,11 +268,14 @@ def explain(repo, number, why):
 
 
 def act(repo, what, *args, payload=None):
+    """One change on GitHub, and its line in actions.log, ending with the link GitHub gives what it posted or
+    dismissed (" · https://…#pullrequestreview-9"): the dashboard's Activity panel links it."""
     if dry_run:
         print(f"WOULD {repo['name']} {what}")
         return
-    prwatch.gh(repo["host"], *args, payload=payload)
-    append("actions.log", f"{repo['name']} {what}")
+    answer = prwatch.gh(repo["host"], *args, payload=payload)
+    link = answer.get("html_url") if isinstance(answer, dict) else None
+    append("actions.log", f"{repo['name']} {what}" + (f" · {link}" if link else ""))
 
 
 def failed(repo, step, failure):
@@ -311,7 +319,8 @@ def failure_line(failing, previous, key, text, at):
 
 def log_recoveries():
     """After the last step of a cycle: one "recovered" line for each step that failed in the last cycle and
-    worked in this one, and its record in errors.log marked recovered."""
+    worked in this one, and its record in errors.log marked recovered; then "works again" for each announced error
+    that stayed fixed 10 min (prwatch.announce_recovered)."""
     for key, line in recovery_lines(HEALTH["was_failing"], HEALTH["failing"], RAN_OK):
         if dry_run:
             print(f"RECOVERED {line}")
@@ -320,6 +329,8 @@ def log_recoveries():
         # key: "<repo> <step>", or "background" (step 4: no repo)
         prwatch.recovered("watcher", f"{key} failed: {HEALTH['was_failing'][key].get('error')}", state_dir=STATE,
                           at=now(), repo=key.split(" ", 1)[0] if " " in key else None)
+    if not dry_run:
+        prwatch.announce_recovered(STATE, at=now())
 
 
 def recovery_lines(previous, failing, ran_ok):
@@ -334,6 +345,8 @@ def write_health(started):
     good = all(entry.get("ok") for entry in HEALTH["repos"].values())
     previous = prwatch.read_health(CONFIG)
     finished = now()
+    for name, entry in HEALTH["repos"].items():        # each repo's last good check: the Errors panel's Health
+        entry["lastGoodAt"] = finished if entry.get("ok") else (HEALTH["previous"].get(name) or {}).get("lastGoodAt")
     data = {"startedAt": started, "finishedAt": finished, "repos": HEALTH["repos"], "logins": HEALTH["logins"],
             "failing": HEALTH["failing"], "lastGoodAt": finished if good else previous.get("lastGoodAt"),
             "badSince": None if good else (previous.get("badSince") or started)}

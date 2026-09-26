@@ -324,6 +324,18 @@ class WatchOwner(unittest.TestCase):
         self.assertEqual(shown[-len(lines):], lines)
         self.assertEqual([line for line in shown if line.startswith("==> ") or not line.strip()], [], shown)
 
+    def test_a_settings_change_wakes_no_session(self):
+        """Finding: each save of config.json wrote "config changed: ..." to actions.log, and each of its lines wakes
+        the session: a Settings save cost a turn. It goes to settings.log (the Activity panel) instead."""
+        a, a_out = self.loop("session-a")
+        self.assertTrue(self.printed(a_out, "web PR 77"))
+        result = self.box.run(["/usr/bin/python3", "bin/prwatch.py", "set-auto-review-hours", "09:00", "18:00"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("config changed: auto_review.hours.from, auto_review.hours.to", self.box.state_file("settings.log"))
+        self.event("web PR 81 (12 lines): pushed · review: auto")
+        self.assertTrue(self.printed(a_out, "web PR 81"))
+        self.assertNotIn("config changed", self.box.read("tmp", os.path.basename(a_out)))
+
     def test_an_odd_session_id_is_made_safe(self):
         out = self.start("id with spaces/and:colons", at())
         self.assertIn("This session: id_with_spaces_and_colons", out)
@@ -550,7 +562,12 @@ class Background(unittest.TestCase):
         self.cycle()
         self.assertEqual(self.said()[1:], ["api PR 215: background review failed: the session ended before its pass did "
                                            "(tmux pr-watch-api-215)", "api PR 220: background review started (tmux pr-watch-api-220)"])
-        self.assertTrue([n for n in self.box.notifications() if "api #215: review failed in the background" in n])
+        self.assertEqual(self.notes("background review failed"),
+                         ["api PR 215: background review failed: the session ended before its pass did"],
+                         "one notification: the error's (prwatch.report), not a second one of its own")
+        self.assertEqual([prwatch.activity(line)["short"] for line in self.said()], [
+            "api #215 review started in the background", "api #215 review failed: the session ended before its pass did",
+            "api #220 review started in the background"], "the Activity panel's rows")
         self.assertEqual(list(self.sessions()), ["pr-watch-api-220"])
 
     def test_a_pr_that_came_outside_the_hours_gets_its_pass_when_they_start(self):
@@ -797,8 +814,9 @@ class Background(unittest.TestCase):
         self.assertEqual((self.started(), self.queued()), ([], [215, 220]), "the line stays")
         self.assertEqual(self.said(), ["api PR 215: background review not started: Claude Code is not logged in (claude "
                                        "auth login); it waits, tried again at each check"], "said once; 220 not tried")
-        self.assertEqual(self.notes("review not started"),
-                         ["api #215: review not started: Claude Code is not logged in (claude auth login)"])
+        self.assertEqual(self.notes("not started"),
+                         ["Background reviews not started: Claude Code is not logged in (claude auth login)"],
+                         "one notification: the error's (prwatch.report), not a second one of its own")
         self.assertEqual(json.loads(self.box.state_file("background/failing.json"))[""]["why"],
                          "Claude Code is not logged in (claude auth login)")
         self.set_clock(minutes=2)

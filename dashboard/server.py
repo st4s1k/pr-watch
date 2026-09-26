@@ -86,6 +86,15 @@ while someone looks at it.
                            answers, or the Settings form) and what it changes (apply_preset). Nothing is written:
                            the page shows the changes first, then saves the merged config its normal way (Install,
                            or Settings' Save through /api/config, with the guard's lists)
+    GET  /api/health       the health self-check (setup.health: watcher, repos, gh logins, background reviews,
+                           state folder, config, updates), one line each, for the Errors panel's Health section;
+                           ?fresh=1 asks gh again. A problem it finds goes to errors.log. The server runs it every
+                           5 min too (PR_WATCH_HEALTH_EVERY seconds in the tests)
+    GET  /api/activity     what pr-watch did under your name, newest first, a page at a time (?kind=&repo=&page=):
+                           actions.log (holds, notes, releases, unblocks, background review sessions, updates),
+                           settings.log (settings changes, team presets, an import, the watcher moved here) and the
+                           review passes (<state_dir>/review marks, running claims); per kind and repo counts for
+                           the filters
     POST /api/update/check fetches the upstream branch and its release tags now (bin/update.py check) and returns
                            the update info; a new release found this way needs no notification (the person saw
                            it). The server also looks once when it starts, unless update_check_interval is 0 (in
@@ -107,9 +116,10 @@ while someone looks at it.
 sessions itself, and {why, since} while no PR can start (not logged in); each PR has its "background" session {name,
 phase reviewing|open, startedAt, endsAt, closesAt, asking, attach} (asking: since when a pass with no claim may wait
 for an answer) and its "queued" entry {why auto|hours, at}), "version" and "update" (see bin/update.py), "errors"
-({open, worst}: the Errors button's badge), and "support": the maintainer's details from the tracked support.json for
-"Buy me a coffee" ({label, method, phone, note}; null when the file is missing or empty, and the button is hidden).
-/api/setup/state carries "support" too. Nothing is sent anywhere.
+({open, worst}: the Errors button's badge), "notices" (the errors announced in the last 15 minutes: the page toasts
+the new ones), and "support": the maintainer's details from the tracked support.json for "Buy me a coffee" ({label,
+method, phone, note}; null when the file is missing or empty, and the button is hidden). /api/setup/state carries
+"support" too. Nothing is sent anywhere.
 
 What fails here goes to errors.log too (prwatch.report): a repo GitHub does not answer, a Settings save, launchctl
 (Pause, Resume, Check now, a reloaded watcher), the setup's install and uninstall, updates, and a setup request
@@ -581,6 +591,8 @@ def github():
                 LAST_GOOD[config["name"]] = data
                 fresh = True
                 repos.append(data)
+                prwatch.recovered("dashboard", f"{config['name']}: GitHub read failed", state_dir=WATCH_DIR,
+                                  repo=config["name"], prefix=True)
             except Exception as failure:                 # one repo failing must not hide the others
                 text = str(failure)[:200]
                 severity, hint, link = prwatch.failure_advice(text, config["host"],
@@ -818,7 +830,7 @@ def status(fresh=False):
                  "limits": {"stale": STALE_SECONDS, "lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
                  "guardName": prwatch.GUARD, "guardHint": prwatch.GUARD_HINT,
                  "watchOwner": prwatch.watch_owner(config), "support": support_info(),
-                 "errors": errors_badge()})
+                 "errors": errors_badge(), "notices": recent_notices()})
     return data
 
 
@@ -828,6 +840,15 @@ def errors_badge():
         return prwatch.errors_summary(WATCH_DIR)
     except Exception:
         return {"open": 0, "worst": None}
+
+
+def recent_notices():
+    """The errors announced in the last 15 minutes (a notification, or one the Notifications switch kept quiet): the
+    page toasts the ones newer than what it saw."""
+    try:
+        return prwatch.notices(WATCH_DIR, stamp(datetime.now(timezone.utc) - timedelta(minutes=15)))
+    except Exception:
+        return []
 
 
 def held_in(repos):
@@ -921,6 +942,12 @@ def dismiss(config, number, holds, message):
 
 def log_action(line):
     prwatch.log_action(WATCH_DIR, line)
+
+
+def log_setting(line):
+    """One line in settings.log: a change of this install (a team preset, an import, the watcher moved here) for
+    the Activity panel. Not actions.log: a review session's Monitor wakes on each of its lines."""
+    prwatch.log_action(WATCH_DIR, line, prwatch.SETTINGS_LOG)
 
 
 def unblock(name, number, ids=None, preview=False):
@@ -1147,187 +1174,10 @@ def set_hours(start, end):
     return prwatch.set_auto_review_hours(start, end)
 
 
-# ---------- Settings ----------
-
-LABEL_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-HOST_OK = re.compile(r"^[A-Za-z0-9.-]+(:[0-9]+)?$")
-REPO_OK = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-NAME_OK = re.compile(r"^[A-Za-z0-9_-]+$")
-BRANCH_OK = re.compile(r"^[A-Za-z0-9._/-]+$")
-
-
-def creatable(path):
-    """True when the folder exists or its nearest existing parent is writable."""
-    path = os.path.expanduser(path)
-    while path and not os.path.exists(path):
-        path = os.path.dirname(path)
-    return bool(path) and os.path.isdir(path) and os.access(path, os.W_OK)
-
+# ---------- Settings: setup.validate checks every field (the setup page's too, and the health check) ----------
 
 def readable(host, repo):
     return setup.readable(host, repo)
-
-
-def validate(raw):
-    """Returns (errors {field: message}, cleaned config). Field names match the Settings form. A field left out,
-    null or empty takes its default (prwatch.DEFAULTS), which the cleaned config then holds: only a wrong value is
-    an error."""
-    errors, clean = {}, {key: value for key, value in dict(raw).items() if not key.startswith("_")}
-
-    def given(key, source=raw, defaults=prwatch.DEFAULTS):
-        value = source.get(key)
-        return defaults[key] if value is None or value == "" else value
-
-    def text(key, required=False):
-        value = str(raw.get(key) or "").strip() or prwatch.DEFAULTS[key]
-        if required and not value:
-            errors[key] = "required"
-        clean[key] = value
-        return value
-
-    def seconds(key, fits, rule):
-        try:
-            clean[key] = every = int(given(key))
-        except (TypeError, ValueError):
-            errors[key] = "a number of seconds"
-            return
-        if not fits(every):
-            errors[key] = rule
-    text("title")
-    host = text("github_host")
-    if not HOST_OK.match(host):
-        errors["github_host"] = "a host name, e.g. github.com"
-    text("me", required=True)
-    if not LABEL_OK.match(text("label")):
-        errors["label"] = "letters, digits, dots, dashes only"
-    seconds("check_interval", lambda every: every == 0 or every >= 30, "0 (manual) or at least 30 seconds")
-    clean["notifications"] = bool(given("notifications"))
-    clean["auto_update"] = bool(given("auto_update"))
-    for key in ("state_dir", "tickets_dir"):
-        if not creatable(text(key)):
-            errors[key] = "cannot be created here"
-    site = text("jira_site").rstrip("/")
-    clean["jira_site"] = site
-    if site and not site.startswith("https://"):
-        errors["jira_site"] = "starts with https://"
-    text("jira_team")
-    refs = raw.get("reference_repos") or []
-    if isinstance(refs, str):
-        refs = [line.strip() for line in refs.splitlines() if line.strip()]
-    missing = [path for path in refs if not os.path.isdir(os.path.expanduser(path))]
-    real = [os.path.realpath(os.path.expanduser(path)) for path in refs]
-    twice = [path for index, path in enumerate(refs) if real[index] in real[:index]]
-    if missing:
-        errors["reference_repos"] = "not found: " + ", ".join(missing)
-    elif twice:
-        errors["reference_repos"] = "listed twice: " + ", ".join(twice)
-    clean["reference_repos"] = refs
-    skips = raw.get("approval_skip_checks") or []
-    if isinstance(skips, str):
-        skips = [line for line in skips.splitlines() if line.strip()]
-    if isinstance(skips, list) and all(isinstance(name, str) and name.strip() for name in skips):
-        clean["approval_skip_checks"] = [name.strip() for name in skips]
-    else:
-        errors["approval_skip_checks"] = "check names, one per line"
-    review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
-    cleaned_review = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background")}
-    for key, least in (("session_minutes", 1), ("stay_open_minutes", 0)):
-        try:
-            cleaned_review[key] = int(given(key, review, prwatch.AUTO_DEFAULTS))
-            if cleaned_review[key] < least:
-                raise ValueError
-        except (TypeError, ValueError):
-            errors[f"auto_review.{key}"] = f"a whole number of minutes, {least} or more"
-    for key in ("max_lines", "max_per_day"):
-        value = review.get(key)
-        if value in (None, "", 0):
-            cleaned_review[key] = None
-            continue
-        try:
-            value = int(value)
-            if value < 1:
-                raise ValueError
-            cleaned_review[key] = value
-        except (TypeError, ValueError):
-            errors[f"auto_review.{key}"] = "a whole number of 1 or more, or empty for no limit"
-    hours = review.get("hours") if isinstance(review.get("hours"), dict) else {}
-    cleaned_review["hours"] = {}
-    for key in ("from", "to"):
-        value = given(key, hours, prwatch.AUTO_DEFAULTS["hours"])
-        cleaned_review["hours"][key] = prwatch.hhmm(value) or value
-        if not prwatch.hhmm(value):
-            errors[f"auto_review.hours.{key}"] = prwatch.HOURS_RULE
-    clean["auto_review"] = cleaned_review
-    seconds("update_check_interval", lambda every: every == 0 or every >= 300, "0 (off) or at least 300 seconds")
-    branch = text("update_branch")
-    if branch:
-        if not BRANCH_OK.match(branch):
-            errors["update_branch"] = "a branch name, e.g. main or origin/main"
-        else:
-            try:
-                _, _, ref = update.upstream(dict(clean, update_branch=branch))
-                update.git("rev-parse", "--verify", f"{ref}^{{commit}}")
-            except Exception:
-                errors["update_branch"] = "no such branch here yet (leave empty for the current branch's upstream)"
-    repos, names = [], set()
-    for index, entry in enumerate(raw.get("repos") or []):
-        repo = str(entry.get("repo", "")).strip()
-        name = str(entry.get("name", "") or repo.split("/")[-1]).strip()
-        repo_host = str(entry.get("host", "") or "").strip()
-        field = f"repos.{index}"
-        if not REPO_OK.match(repo):
-            errors[field] = "owner/name"
-        elif not NAME_OK.match(name) or name in names:
-            errors[field] = "short name must be unique, letters/digits/dashes"
-        elif repo_host and not HOST_OK.match(repo_host):
-            errors[field] = "host must be a host name"
-        names.add(name)
-        cleaned = {"repo": repo, "name": name, "blocker": prwatch.guard_of(entry)}
-        if entry.get("auto_review") is False:                 # on is the default and is not written
-            cleaned["auto_review"] = False
-        folder = str(entry.get("folder", "") or "").strip()
-        if folder:                                            # where its background reviews run; optional
-            cleaned["folder"] = folder
-            if not os.path.exists(os.path.join(os.path.expanduser(folder), ".git")) and field not in errors:
-                errors[field] = f"local folder: {folder} is not a git folder"
-        if repo_host and repo_host != host:
-            cleaned["host"] = repo_host
-        if str(entry.get("me", "") or "").strip() and entry["me"].strip() != clean.get("me"):
-            cleaned["me"] = entry["me"].strip()
-        repos.append(cleaned)
-    if not repos:
-        errors["repos"] = "add at least one repo"
-    clean["repos"] = repos
-    if not errors:                                        # only ask GitHub once the shape is right
-        errors.update(github_checks(clean))
-    return errors, clean
-
-
-def github_checks(clean):
-    """Each repo readable, and gh logged in as the right login on each host (a wrong login would never
-    see its own earlier holds and post a new one every cycle)."""
-    errors = {}
-    host = clean["github_host"]
-    wanted = {}                                           # (host, login) -> the form field that set it
-    for index, repo in enumerate(clean["repos"]):
-        pair = (repo.get("host") or host, repo.get("me") or clean["me"])
-        field = "me" if pair == (host, clean["me"]) else f"repos.{index}"
-        wanted.setdefault(pair, field)
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        reads = {f"repos.{i}": pool.submit(readable, r.get("host") or host, r["repo"])
-                 for i, r in enumerate(clean["repos"])}
-        logins = {h: pool.submit(setup.login_of, h) for h in {pair[0] for pair in wanted}}
-    for (repo_host, login), field in wanted.items():
-        found, error = logins[repo_host].result()
-        if error:
-            errors[field] = f"gh is not logged in to {repo_host}: gh auth login --hostname {repo_host}"
-        elif found != login:
-            errors[field] = f"gh is logged in as {found}, not {login}"
-    for field, future in reads.items():
-        problem = future.result()
-        if problem and field not in errors:
-            errors[field] = "not readable with gh: " + problem
-    return errors
 
 
 # ---------- turning the guard on: the "Will block now" list first, whatever the way ----------
@@ -1442,7 +1292,7 @@ def reload_agent(old_label, config, move=False):
 
 
 def apply_config(raw, check_only, request=None):
-    errors, clean = validate(raw)
+    errors, clean = setup.validate(raw)
     if errors or check_only:
         return {"ok": not errors, "errors": errors, "config": clean}
     request = request or {}
@@ -1499,7 +1349,7 @@ def preset_checks(preset, local=False):
     checks = []
     if not str(preset.get("title") or "").strip():
         checks.append(("title", "no title"))
-    if "host" in preset and not HOST_OK.match(str(preset["host"] or "")):
+    if "host" in preset and not setup.HOST_OK.match(str(preset["host"] or "")):
         checks.append(("host", "a host name, e.g. github.com"))
     if not isinstance(preset.get("jira_team") or "", str):
         checks.append(("jira_team", "jira_team is not text"))
@@ -1516,13 +1366,13 @@ def preset_checks(preset, local=False):
             continue
         repo, name, host = str(entry["repo"]), str(entry["name"]), str(entry.get("host") or "")
         where = ((host or str(preset.get("host") or "")).lower(), repo.lower())
-        if not REPO_OK.match(repo):
+        if not setup.REPO_OK.match(repo):
             checks.append((field, "not owner/name"))
         elif where in seen:
             checks.append((field, "listed twice"))
-        if not NAME_OK.match(name) or name in names:
+        if not setup.NAME_OK.match(name) or name in names:
             checks.append((field, "short name must be unique, letters/digits/dashes"))
-        if host and not HOST_OK.match(host):
+        if host and not setup.HOST_OK.match(host):
             checks.append((field, "host must be a host name"))
         if not all(isinstance(entry[key], bool) for key in ("blocker", "auto_review")):
             checks.append((field, "blocker and auto_review are true or false"))
@@ -1550,7 +1400,7 @@ def preset_problems(raw, local=False):
     if not isinstance(raw, dict):
         return ["not a JSON object"]
     problems = []
-    if not local and not HOST_OK.match(str(raw.get("host") or "")):
+    if not local and not setup.HOST_OK.match(str(raw.get("host") or "")):
         problems.append("host: a host name, e.g. github.com")
     hidden = raw.get("hidden", [])
     if local and not (isinstance(hidden, list) and all(isinstance(title, str) for title in hidden)):
@@ -1783,8 +1633,9 @@ def preview_preset(request):
 def change_local(change):
     """change(local) on your presets file ({"presets", "hidden"}), under its lock: changes from two tabs at once are
     both kept (a save over a preset another tab changed is refused: save_preset). What change returns is the answer;
-    only an answer with "ok" writes the file back, whole (a temp file put in place). A file that could not be read
-    is then kept as presets.json.broken and a new one started, and the answer says so."""
+    only an answer with "ok" writes the file back, whole (a temp file put in place), and its "activity" (what it
+    did, in words) goes to settings.log: the Activity panel. A file that could not be read is then kept as
+    presets.json.broken and a new one started, and the answer says so."""
     os.makedirs(WATCH_DIR, exist_ok=True)
     path = local_path()
     with open(path + ".lock", "a") as lock:
@@ -1795,6 +1646,7 @@ def change_local(change):
         answer = change(mine)
         if not answer["ok"]:
             return answer
+        line = answer.pop("activity", None)
         if DRY_RUN:
             return dict(answer, message=answer["message"] + " (dry run: nothing written)")
         if found["error"]:
@@ -1804,6 +1656,8 @@ def change_local(change):
             json.dump({"_help": LOCAL_HELP, **mine}, out, indent=2, ensure_ascii=False)
             out.write("\n")
         os.replace(path + ".tmp", path)
+        if line:
+            log_setting(line)
         return answer
 
 
@@ -1869,7 +1723,8 @@ def save_preset(request):
             local["presets"][titles.index(was.lower())] = preset
         else:
             local["presets"].append(preset)
-        return {"ok": True, "errors": {}, "message": f"Saved {preset['title']}"}
+        return {"ok": True, "errors": {}, "message": f"Saved {preset['title']}",
+                "activity": f"team preset saved: {preset['title']}"}
     answer = change_local(change)
     return dict(presets_answer(), **answer)
 
@@ -1884,13 +1739,16 @@ def delete_preset(request):
         titles = [mine["title"].lower() for mine in local["presets"]]
         if title.lower() in titles:
             gone = local["presets"].pop(titles.index(title.lower()))
-            return {"ok": True, "message": f"Deleted {gone['title']}"}
+            return {"ok": True, "message": f"Deleted {gone['title']}",
+                    "activity": f"team preset deleted: {gone['title']}"}
         name = next((found for found in built if found.lower() == title.lower()), None)
         if name is None:
             return missing_preset(title, "Preset not deleted")
+        answer = {"ok": True, "message": f"Hid {name}: Restore built-ins brings it back"}
         if name.lower() not in {hidden.lower() for hidden in local["hidden"]}:
             local["hidden"].append(name)
-        return {"ok": True, "message": f"Hid {name}: Restore built-ins brings it back"}
+            answer["activity"] = f"team preset hidden: {name}"
+        return answer
     answer = change_local(change)
     return dict(presets_answer(), **answer)
 
@@ -1903,7 +1761,10 @@ def restore_presets(request):
         hidden = {title.lower() for title in local["hidden"]}
         back = [title for title in built if title.lower() in hidden]
         local["hidden"] = []
-        return {"ok": True, "message": "Back: " + ", ".join(back) if back else "No built-in preset was hidden"}
+        if not back:
+            return {"ok": True, "message": "No built-in preset was hidden"}
+        return {"ok": True, "message": "Back: " + ", ".join(back),
+                "activity": "team presets shown again: " + ", ".join(back)}
     answer = change_local(change)
     return dict(presets_answer(), **answer)
 
@@ -1930,7 +1791,7 @@ def setup_state():
     email, token, mode = setup.jira_saved()
     cards = last_cards()
     return {"configured": raw is not None, "config": raw, "checks": setup.checks(raw),
-            "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS),
+            "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS, errors=prwatch.ERRORS_DEFAULTS),
             "hosts": setup.gh_hosts(), "repoDir": REPO_DIR, "configPath": prwatch.config_path(),
             "installed": os.path.exists(PLIST), "label": config["label"], "stateDir": config["state_dir"],
             "jira": {"site": (raw or {}).get("jira_site") or "", "email": email, "hasToken": bool(token),
@@ -1979,6 +1840,7 @@ def setup_import():
     use_settings(prwatch.load())
     os.makedirs(WATCH_DIR, exist_ok=True)
     save_address()
+    log_setting(f"settings imported from {job['where']}")
     return {"ok": True, "message": f"imported the settings of {job['where']}"}
 
 
@@ -1999,7 +1861,7 @@ def setup_fix(action):
         return {"ok": True, "message": "Follow the macOS dialog, then press Check again."}
     if action.startswith("login:") or action.startswith("scopes:"):
         kind, _, host = action.partition(":")
-        if not HOST_OK.match(host):
+        if not setup.HOST_OK.match(host):
             return {"ok": False, "message": "not a host name"}
         current = SETUP["logins"].get(host)
         if current is None or current.done:
@@ -2060,7 +1922,7 @@ def setup_install(request):
     if job and not job["done"]:
         return {"ok": False, "message": "the install is already running"}
     raw = request.get("config") or {}
-    errors, clean = validate(raw)
+    errors, clean = setup.validate(raw)
     hooks = [str(folder) for folder in request.get("hooks") or []]
     errors.update(hook_errors(hooks))                     # a folder typo stops here, before anything is installed
     if errors:
@@ -2137,6 +1999,107 @@ def acknowledge(request):
     return errors_answer(f"Acknowledged {done} error{'' if done == 1 else 's'}" if done else "Nothing to acknowledge")
 
 
+# ---------- health: the Errors panel's Health section, and the same check every 5 min ----------
+
+HEALTH_EVERY = float(os.environ.get("PR_WATCH_HEALTH_EVERY") or 300)   # seconds; the tests make it short
+
+
+def settings_now():
+    """config.json as it is now; while it does not parse, the settings this dashboard runs with (its label and state
+    folder), so the health check still sees the watcher, and its Config line says what is wrong."""
+    try:
+        return prwatch.load(allow_missing=True)
+    except Exception:
+        return SETTINGS
+
+
+def health_answer(fresh=False):
+    """The health check's lines (setup.health), its problems recorded in errors.log."""
+    if not config_exists():
+        return {"ok": True, "checks": [], "at": stamp()}
+    lines = setup.health(settings_now(), fresh=fresh)
+    setup.health_report(lines, WATCH_DIR)
+    return {"ok": True, "checks": lines, "at": stamp()}
+
+
+def health_loop(turn=HEALTH_EVERY):
+    """The health check every 5 minutes (PR_WATCH_HEALTH_EVERY) while the dashboard runs, so a watcher that stopped
+    reaches the Errors panel (and, critical, a notification) with nobody looking. The turn after the Mac slept is
+    skipped: launchd starts the check it missed when the Mac wakes, and a late check then is no problem."""
+    previous = time.time()
+    while True:
+        time.sleep(turn)
+        now = time.time()
+        slept, previous = now - previous > turn + 60, now
+        if slept:
+            continue
+        try:
+            health_answer()
+        except Exception as failure:
+            report("dashboard", "error", f"Health check failed: {failure}", traceback.format_exc())
+
+
+# ---------- Activity: what pr-watch did under your name ----------
+
+ACTIVITY_PER_PAGE = 20
+
+
+def review_passes(config, urls):
+    """The review passes as items: the last one marked done on each PR (<state_dir>/review/<name>.json) and the ones
+    running now (claims)."""
+    items = []
+    for name, url in urls.items():
+        try:
+            with open(os.path.join(WATCH_DIR, "review", f"{name}.json")) as saved:
+                marks = json.load(saved)
+        except (OSError, ValueError):
+            continue
+        for number, mark in (marks.items() if isinstance(marks, dict) else []):
+            if isinstance(mark, dict) and mark.get("at") and str(number).isdigit():
+                items.append({"at": mark["at"], "kind": "review", "repo": name, "number": int(number),
+                              "text": f"{name} #{number} review pass done at {str(mark.get('head') or '')[:7]}",
+                              "url": f"{url}/pull/{number}"})
+    for (name, number), claim in prwatch.live_claims(config).items():
+        if name in urls:
+            items.append({"at": claim["at"], "kind": "review", "repo": name, "number": number,
+                          "text": f"{name} #{number} review pass running (session {str(claim.get('session'))[:8]})",
+                          "url": f"{urls[name]}/pull/{number}"})
+    return items
+
+
+def activity(kind="", repo="", page="1"):
+    """Everything pr-watch did under your name, newest first: each line of actions.log and settings.log that is
+    such an action (prwatch.activity) and the review passes, filtered by kind and repo, one page of
+    ACTIVITY_PER_PAGE. Returns {items, page, pages, total, kinds {kind: count}, repos [names], path (the folder)}."""
+    config = settings_now()
+    urls = {repo_entry["name"]: f"https://{repo_entry['host']}/{repo_entry['repo']}" for repo_entry in config["repos"]}
+    items = []
+    for name in ("actions.log", prwatch.SETTINGS_LOG):
+        try:
+            with open(os.path.join(WATCH_DIR, name), errors="replace") as log:
+                for line in log:
+                    if not LOG_LINE.match(line):
+                        continue
+                    at, _, text = line.rstrip("\n").partition(" ")
+                    done = prwatch.activity(text)
+                    if done:
+                        url = done["link"] or (f"{urls[done['name']]}/pull/{done['number']}" if done["name"] in urls
+                                               else None)
+                        items.append({"at": at, "kind": done["kind"], "repo": done["name"], "number": done["number"],
+                                      "text": done["short"], "detail": text, "url": url})
+        except OSError:
+            pass
+    items += review_passes(config, urls)
+    items.sort(key=lambda item: item["at"], reverse=True)
+    kinds = {name: sum(1 for item in items if item["kind"] == name) for name in prwatch.ACTIVITY_KINDS}
+    repos = sorted({item["repo"] for item in items if item["repo"]})
+    shown = [item for item in items if (not kind or item["kind"] == kind) and (not repo or item["repo"] == repo)]
+    pages = max(1, -(-len(shown) // ACTIVITY_PER_PAGE))
+    at = min(max(1, int(page) if str(page).isdigit() else 1), pages)
+    return {"items": shown[(at - 1) * ACTIVITY_PER_PAGE:at * ACTIVITY_PER_PAGE], "page": at, "pages": pages,
+            "total": len(shown), "kinds": kinds, "repos": repos, "path": WATCH_DIR}
+
+
 # ---------- HTTP ----------
 
 def page(name):
@@ -2200,13 +2163,18 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/config":
             self.send(200, {"config": prwatch.read_raw() if config_exists() else None, "path": prwatch.config_path(),
                             "hasBackup": os.path.exists(prwatch.config_path() + ".bak"),
-                            "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS)})
+                            "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS,
+                                             errors=prwatch.ERRORS_DEFAULTS)})
         elif path == "/api/refs":
             self.send(200, {"repos": refs.status(prwatch.load(allow_missing=True))})
         elif path == "/api/errors":
             self.send(200, errors_answer())
         elif path == "/api/presets":
             self.send(200, presets_answer())
+        elif path == "/api/health":
+            self.send(200, health_answer(fresh=query.get("fresh") == ["1"]))
+        elif path == "/api/activity":
+            self.send(200, activity(*(query.get(key, [""])[0] for key in ("kind", "repo", "page"))))
         elif path == "/api/setup/state":
             self.send(200, setup_state())
         elif path == "/api/setup/login":
@@ -2327,9 +2295,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action == "take-watcher":                     # the watcher runs another copy: this one from now on
+            away = prwatch.watcher_elsewhere(SETTINGS)
             try:
                 ok, message = True, "the watcher runs this copy now: " + "; ".join(reload_agent(LABEL, SETTINGS,
                                                                                                 move=True))
+                if away and not DRY_RUN:
+                    log_setting(f"watcher moved here from {away['where']}")
             except Exception as failure:
                 ok, message = False, f"watcher not moved: {str(failure)[:200]}"
                 if not isinstance(failure, AgentNotLoaded):   # that one is in the Errors panel already
@@ -2396,7 +2367,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"ok": True, "results": {repo: future.result() for repo, future in found.items()},
                           "login": login, "loginError": error}
             elif name == "validate":
-                errors, clean = validate(request.get("config") or {})
+                errors, clean = setup.validate(request.get("config") or {})
                 result = {"ok": not errors, "errors": errors, "config": clean}
             elif name == "jira":
                 ok, message = setup.jira_test(str(request.get("site") or "").rstrip("/"),
@@ -2523,6 +2494,7 @@ def main():
     if config_exists():
         threading.Thread(target=refresh, daemon=True).start()   # warm the cache while the browser opens
         threading.Thread(target=look_for_update, daemon=True).start()
+    threading.Thread(target=health_loop, daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
     if opening:
         subprocess.run(["open", url])

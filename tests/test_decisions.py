@@ -22,6 +22,8 @@ atexit.register(shutil.rmtree, UNIT_HOME, True)    # also when only some of thes
 os.environ["HOME"] = UNIT_HOME                     # nothing here may read or write the real home folder
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"        # a child python writes no cache into it
 os.environ["PR_WATCH_CONFIG"] = os.path.join(UNIT_HOME, "config.json")
+NOTIFIED = os.path.join(UNIT_HOME, "notifications.log")
+os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED     # an error's notification is a line there, never on the screen
 import prwatch  # noqa: E402
 import server  # noqa: E402
 import setup  # noqa: E402
@@ -581,6 +583,104 @@ class Words(unittest.TestCase):
         self.assertEqual(prwatch.applescript_text('a "b" · c'), '"a \\"b\\" · c"')
 
 
+class Activity(unittest.TestCase):
+    """The Activity panel: what pr-watch did under your name, read from actions.log; the rest of it is not listed."""
+    def test_each_kind_of_line_and_its_link(self):
+        review = "https://github.com/acme/web/pull/77#pullrequestreview-9001"
+        comment = "https://github.com/acme/api/pull/7#issuecomment-5001"
+        conflict = "The branch conflicts with main (now a1a1a1a), so no checks have run on 0810000. Rebase on main and push so they run."
+        lines = {
+            f"web PR 77: request changes: {HOLD} · {review}": ("hold", "web", 77, "web #77 held: checks ran on old main", review),
+            f"web PR 81: request changes: {conflict}": ("hold", "web", 81, "web #81 held: conflicts with main", None),
+            f"api PR 7: comment: {HOLD} · {comment}": ("note", "api", 7, "api #7 noted in a comment: checks ran on old main", comment),
+            "web PR 74: dismiss 7401 (runs on main a1a1a1a)": ("release", "web", 74, "web #74 released: checks now on latest main", None),
+            "web PR 80: dismiss 8001 (a later review of ours cancelled its block)":
+                ("release", "web", 80, "web #80 old hold dismissed: a new one replaces it", None),
+            "web PR 80: unblocked from the dashboard": ("unblock", "web", 80, "web #80 unblocked by you", None),
+            "api PR 205: released from the terminal (watcher removed)":
+                ("release", "api", 205, "api #205 released: watcher removed (from the terminal)", None),
+            "pr-watch updated v1.0.0 -> v1.1.0 (d4d61e9 -> 55e1328): watcher unchanged":
+                ("update", None, None, "Updated v1.0.0 → v1.1.0", None),
+            "pr-watch auto-updated v1.1.0 -> v1.2.0 (55e1328 -> 0123abc): skills unchanged":
+                ("update", None, None, "Updated by itself v1.1.0 → v1.2.0", None),
+            "config changed: check_interval, repos.web.blocker":
+                ("config", None, None, "Settings changed: check_interval, repos.web.blocker", None),
+            "pr-watch updated v1.2.0 -> v1.3.0 (app): downloaded, SHA-256 and signature checked; PR Watch.app swapped":
+                ("update", None, None, "Updated v1.2.0 → v1.3.0 (the app)", None),
+            "team preset saved: Payments": ("config", None, None, "Team preset saved: Payments", None),
+            "team preset hidden: Moons": ("config", None, None, "Team preset hidden: Moons", None),
+            "team presets shown again: Moons, Rockets": ("config", None, None, "Team presets shown again: Moons, Rockets", None),
+            "settings imported from /Users/me/pr-watch": ("config", None, None, "Settings imported from /Users/me/pr-watch", None),
+            "watcher moved here from /Applications/PR Watch.app":
+                ("config", None, None, "Watcher moved here from /Applications/PR Watch.app", None),
+            "web PR 77: background review started (tmux pr-watch-web-77)":
+                ("review", "web", 77, "web #77 review started in the background", None),
+            "web PR 77: background review finished; tmux pr-watch-web-77 stays open 30 min for questions":
+                ("review", "web", 77, "web #77 review finished", None),
+            "web PR 77: background review stopped: over its 30 min limit (tmux pr-watch-web-77)":
+                ("review", "web", 77, "web #77 review stopped: over its 30 min limit", None),
+            "web PR 77: background review failed: the session ended before its pass did (tmux pr-watch-web-77)":
+                ("review", "web", 77, "web #77 review failed: the session ended before its pass did", None),
+            "web PR 77: background review stopped from the dashboard":
+                ("review", "web", 77, "web #77 review stopped from the dashboard", None),
+            "web PR 77: background review closed while a recheck ran (tmux pr-watch-web-77)":
+                ("review", "web", 77, "web #77 review closed while a recheck ran", None),
+        }
+        for line, want in lines.items():
+            said = prwatch.activity(line)
+            self.assertEqual((said["kind"], said["name"], said["number"], said["short"], said["link"]), want, line)
+        for line in ("api watch failed: gh: Server Error (HTTP 500)", "api block still failing since 14:00 UTC: HTTP 500",
+                     "api block recovered (failing since 14:00 UTC)", "pr-watch auto-update refused: local changes",
+                     "web PR 77: something else",
+                     "web PR 77: background review not started: Claude Code is not logged in (claude auth login); it "
+                     "waits, tried again at each check",
+                     "web PR 77: background review may be waiting for your answer; no claim 3 min after its start "
+                     "(tmux pr-watch-web-77)", "background session pr-watch-web-1: record dropped, it cannot be read"):
+            self.assertIsNone(prwatch.activity(line), line)
+        self.assertEqual(prwatch.describe(f"web PR 77: request changes: {HOLD} · {review}", "action")["short"],
+                         "web #77 held: checks ran on old main", "Recent reads the line as before")
+
+    def test_a_save_names_the_keys_it_changes_and_logs_them(self):
+        old = {"me": "octo", "check_interval": 60, "repos": [
+            {"repo": "acme/api", "name": "api"}, {"repo": "acme/web", "name": "web", "stale_main_guard": False}]}
+        new = dict(old, check_interval=300, update_check_interval=21600, auto_review={"hours": {"from": "09:00"}},
+                   repos=[{"repo": "acme/web", "name": "web", "blocker": False, "auto_review": False},
+                          {"repo": "acme/docs", "name": "docs"}])
+        self.assertEqual(prwatch.config_changes(old, new), [
+            "auto_review.hours.from", "check_interval", "repos.api removed", "repos.docs added", "repos.web.auto_review"],
+            "a default written out (update_check_interval) or an alias (stale_main_guard) is no change")
+        self.assertEqual(prwatch.config_changes(old, dict(old, me="other")), ["me"], "not each repo's me too")
+        self.assertEqual(prwatch.config_changes(old, dict(old, github_host="ghe.example.com")), ["github_host"])
+        folder = temp_folder(self)
+        with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
+            json.dump(dict(old, state_dir=folder), out)
+        self.addCleanup(os.remove, os.environ["PR_WATCH_CONFIG"])
+        prwatch.save_config(dict(old, state_dir=folder, check_interval=0))
+        prwatch.save_config(dict(old, state_dir=folder, check_interval=0))      # the same again: no line
+        with open(os.path.join(folder, "settings.log")) as log:
+            self.assertEqual([line.split(" ", 1)[1] for line in log.read().splitlines()], ["config changed: check_interval"])
+        self.assertFalse(os.path.exists(os.path.join(folder, "actions.log")),
+                         "not in actions.log: a review session's Monitor wakes on each of its lines")
+
+
+class HealthReport(unittest.TestCase):
+    def test_a_repo_named_like_a_part_keeps_the_parts_record(self):
+        """Finding: a repo named "config" marked the Config line's error recovered at each run, and the Config line
+        then reported it as new: it flapped, and notified at each run."""
+        os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED
+        open(NOTIFIED, "w").close()
+        state = temp_folder(self)
+        wrong = "check_interval: 0 (manual) or at least 30 seconds"
+        lines = [setup.health_line("repo:config", "config", "green", "last good check 1 min ago"),
+                 setup.health_line("config", "Config", "red", wrong, "Open ⚙ Settings.", ("error", f"Config: {wrong}"))]
+        for _ in range(3):
+            setup.health_report(lines, state)
+        [record] = prwatch.read_errors(state)
+        self.assertEqual((record["message"], record["count"], record["recoveredAt"]), (f"Config: {wrong}", 3, None))
+        with open(NOTIFIED) as log:
+            self.assertEqual([json.loads(line)["text"] for line in log], [f"Config: {wrong}"])
+
+
 def watcher_module(name="pr-watchd.py"):
     """bin/pr-watchd.py (or another script of bin/) as a module (its file name has a dash)."""
     spec = importlib.util.spec_from_file_location(name[:-3].replace("-", "_"), os.path.join(REPO, "bin", name))
@@ -644,6 +744,32 @@ class FailureLog(unittest.TestCase):
                          ("watcher", "warning", 90, "2026-09-25T14:00:00Z", "2026-09-25T15:29:00Z", "2026-09-25T15:30:00Z",
                           "https://www.githubstatus.com"))
         self.assertEqual(record["detail"], f"acme/api on github.com, step block:\n{down}")
+
+    def sent(self):
+        with open(NOTIFIED) as log:
+            return [(note["text"], note["subtitle"]) for note in map(json.loads, log)]
+
+    def test_an_error_notifies_the_first_time_every_30_min_and_once_when_it_works_again(self):
+        os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED  # another test module imported in this process may have set it
+        open(NOTIFIED, "w").close()
+        failure = "web block failed: gh: Server Error (HTTP 500)"
+        self.run_cycles(81, lambda m: {"web block": "gh: Server Error (HTTP 500)"} if m < 70 else {})
+        since = datetime(2026, 9, 25, 14, 0, tzinfo=timezone.utc).astimezone().strftime("%H:%M")
+        self.assertEqual(self.sent(), [(failure, "Error · watcher"), (f"Still failing since {since}: {failure}", "Error · watcher"),
+                                       (f"Still failing since {since}: {failure}", "Error · watcher"),
+                                       ("web block works again", "Recovered · watcher")],
+                         "at 14:00, 14:30, 15:00; 15:20, once it worked for 10 min")
+
+    def test_an_error_that_comes_and_goes_is_one_stretch(self):
+        """Finding: web failing every other check sent a notification every check ("failed", "works again", ...)."""
+        os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED
+        open(NOTIFIED, "w").close()
+        failure = "web watch failed: gh: Server Error (HTTP 500)"
+        self.run_cycles(72, lambda m: {"web watch": "gh: Server Error (HTTP 500)"} if m < 60 and m % 2 == 0 else {})
+        since = datetime(2026, 9, 25, 14, 0, tzinfo=timezone.utc).astimezone().strftime("%H:%M")
+        self.assertEqual(self.sent(), [(failure, "Error · watcher"), (f"Still failing since {since}: {failure}", "Error · watcher"),
+                                       ("web watch works again", "Recovered · watcher")],
+                         "at 14:00 and 14:30 while it comes and goes; 15:09, 10 min after it last worked again")
 
     def test_a_new_message_is_a_new_line(self):
         lines = self.run_cycles(10, lambda m: {"web block": "HTTP 500" if m < 5 else "HTTP 502"})

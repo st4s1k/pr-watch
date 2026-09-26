@@ -16,13 +16,14 @@ State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a
                                      release create, upload, edit): recorded here and applied to the
                                      fixtures (reviews, dismissals, new issue comments), never sent
 
-Supported: --version; auth status [--hostname]; auth login --web; auth refresh; api (GET, and -X/-f/--input
-writes; comments paged by per_page and page) with --jq for the simple forms the code uses; api graphql: the
-reviewThreads query (paged by first and after), and any mutation recorded as a write; pr list; pr view;
-release create (recorded with the folder it ran in and its notes), release upload (recorded with each file's
-name and SHA-256), release edit (recorded), release download -p <name> -D <folder>; api
-repos/<owner>/<name>/releases; repo clone (a git clone of the local bare "remote" $HOME/remotes/<owner>/<name>.git,
-made empty the first time; Sandbox.push_to pushes to it).
+Supported: --version; auth status [--hostname] (a host "down" fails it as a revoked token would, as real gh does);
+auth login --web; auth refresh; api (GET, and -X/-f/--input writes, answered with the review or comment and its
+html_url; comments paged by per_page and page) with --jq for the simple forms the code uses; api graphql: the
+reviewThreads query (paged by first and after), and any mutation recorded as a write; pr list; pr view; release
+create (recorded with the folder it ran in and its notes), release upload (recorded with each file's name and
+SHA-256), release edit (recorded), release download -p <name> -D <folder>; api repos/<owner>/<name>/releases; repo
+clone (a git clone of the local bare "remote" $HOME/remotes/<owner>/<name>.git, made empty the first time;
+Sandbox.push_to pushes to it).
 Anything else fails loudly and is logged as "unhandled".
 """
 import fcntl
@@ -157,12 +158,20 @@ def auth():
         if not shown:
             die(f"You are not logged into any GitHub hosts. To log in, run: gh auth login" if wanted is None
                 else f"You are not logged into any accounts on {wanted}")
+        down = [host for host in shown if table[host].get("state") == "down"]
         for host in shown:
             entry = table[host]
+            if host in down:                           # gh 2.97 when it cannot reach the host: as for a revoked token
+                sys.stderr.write(f"{host}\n  X Failed to log in to {host} account {entry.get('login')} (keyring)\n"
+                                 f"  - Active account: true\n  - The token in keyring is invalid.\n"
+                                 f"  - To re-authenticate, run: gh auth login -h {host}\n")
+                continue
             scopes = ", ".join(f"'{s}'" for s in entry.get("scopes", []))
             print(f"{host}\n  ✓ Logged in to {host} account {entry.get('login')} (keyring)\n  - Active account: true\n"
                   f"  - Git operations protocol: https\n  - Token: gho_************************************\n"
                   f"  - Token scopes: {scopes}")
+        if down:
+            sys.exit(1)
         return
     if sub in ("login", "refresh"):
         host = option("--hostname", HOST)
@@ -331,6 +340,8 @@ def write(method, path, fields, stdin, expr):
                       "body": body.get("body", ""), "submitted_at": now()}
             reviews.append(answer)
         save(repo_path(full), data)
+    if answer:                                         # as GitHub answers: the review's own page
+        answer = dict(answer, html_url=f"https://{HOST}/{full}/pull/{number}#pullrequestreview-{answer['id']}")
     return emit(answer, expr)
 
 

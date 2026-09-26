@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.2.0 · 2026-09-26
 
 ### Desktop app (DMG)
 - **Added** **PR Watch**, a small Mac app, as a DMG on each release: drag it to Applications and open it. The first launch opens the setup, later ones the dashboard, in its own window. The menu bar shows how many PRs wait for your review pass, the dashboard's **Your turn** (not the ones being reviewed now, here or elsewhere), with **Open Dashboard**, **Check Now**, **Pause** / **Resume**, **Settings…** and **Open at Login** (on from the first launch). Notifications come in its name, and a click opens the PR; turned off for PR Watch in System Settings, nothing else sends them. Settings and state live in `~/Library/Application Support/PR Watch`; a dashboard that does not start shows its error, with **Open the Log**. A release that is not signed asks once: **Open Anyway** in System Settings → Privacy & Security.

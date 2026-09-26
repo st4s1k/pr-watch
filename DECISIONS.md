@@ -11,6 +11,10 @@ shipped is in `CHANGELOG.md`.
 - **An empty setting means its default.** A key missing from `config.json` shows its default in ⚙ Settings; a field
   with a default never blocks Save when empty, it is saved as the default. Your login and the repos stay required.
   Why: a config from an older version lacked a newer key, and Save stayed blocked until the user typed a number.
+- **A team preset adds; it never removes.** Applying one adds its repos and sets their switches (and its hours and
+  interval, when it has them); a repo you watch that it does not list stays, and is only named. Every change is
+  shown before anything is saved.
+  Why: a preset is a starting point; repos you chose yourself must not vanish behind one click.
 - **Reviews run in the background.** When automatic review is on, the watcher starts the Claude session itself
   (inside tmux), and the dashboard has a terminal for it.
   Why: chosen over opening a Terminal window, which must stay open and uses usage while it waits.

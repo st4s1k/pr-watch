@@ -46,7 +46,7 @@ input[type=text], input[type=number], input[type=password], input[type=search], 
 .pick:hover { background: var(--grey-bg); }
 .pick .lock { color: var(--muted); font-size: 11.5px; }
 .chosen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.chosen .pill { gap: 6px; }
+.chosen .pill { gap: 6px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }   /* a long owner/name wraps */
 .chosen .pill button { border: 0; background: none; padding: 0 0 0 2px; color: inherit; font-size: 12px; }
 .addrow { display: flex; gap: 8px; margin-top: 8px; }
 .addrow input { flex: 1; }
@@ -113,7 +113,7 @@ const ICON = {
   dot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor"/></svg>',
   spinner: '<svg class="spin" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2a6 6 0 1 0 6 6"/></svg>',
 };
-const STEPS = ["Check", "You & repos", "Options", "Extras", "Install"];
+let TEAMS = {presets: []};                               // the team presets (GET /api/presets); none: no "Your team" step (a wrong file: step 2 says why)
 let S = null, step = 0, answers = null, owners = {}, readableState = {}, loginWho = {}, jiraResult = "", installing = false;
 let hookState = {};                                     // folder -> {ok, text}: can this folder take the session hook?
 
@@ -185,7 +185,7 @@ function initialAnswers() {
     hoursFrom: ((c.auto_review || {}).hours || {}).from || d.auto_review.hours.from,
     hoursTo: ((c.auto_review || {}).hours || {}).to || d.auto_review.hours.to,
     interval: c.check_interval ?? d.check_interval, autoUpdate: c.auto_update === true,   // 0: manual
-    jira: {site: c.jira_site || "", email: (S.jira || {}).email || "", token: ""},
+    jira: {site: c.jira_site || "", email: (S.jira || {}).email || "", token: ""}, jiraTeam: c.jira_team || "",
     skills: Object.values(S.skills || {}).some(Boolean), hooks: {},
   };
 }
@@ -201,27 +201,31 @@ function buildConfig() {
   for (const k of Object.keys(c)) if (k.startsWith("_")) delete c[k];
   Object.assign(c, {
     title: a.title || d.title, github_host: a.host, me: a.me, check_interval: a.interval === "" ? d.check_interval : Number(a.interval),
-    notifications: a.notifications, auto_update: a.autoUpdate, jira_site: (a.jira.site || "").replace(/\/$/, ""),
+    notifications: a.notifications, auto_update: a.autoUpdate, jira_site: (a.jira.site || "").replace(/\/$/, ""), jira_team: a.jiraTeam,
     auto_review: {enabled: a.autoReview, max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null,
                   hours: {from: a.hoursFrom.trim(), to: a.hoursTo.trim()}},
     repos: a.repos.map(r => { const e = Object.assign({}, r, {blocker: guardFor(r)}); delete e.stale_main_guard; return e; }),
   });
   for (const k of ["state_dir", "label", "tickets_dir", "update_check_interval", "update_branch"]) if (c[k] === undefined) c[k] = d[k];
-  if (c.jira_team === undefined) c.jira_team = "";
   if (c.reference_repos === undefined) c.reference_repos = [];
   if (c.approval_skip_checks === undefined) c.approval_skip_checks = [];
   return c;
 }
 
 // ---------- render ----------
+function steps() {                                      // [name, draw] in order; "Your team" only when there are presets
+  return [["Check", stepCheck], ["You & repos", stepRepos]].concat(TEAMS.presets.length ? [["Your team", stepTeam]] : [],
+    [["Options", stepOptions], ["Extras", stepExtras], ["Install", stepInstall]]);
+}
+function at(draw) { return steps().findIndex(([, d]) => d === draw); }   // a step's place (its number is one more)
 function render() {
-  $("stepper").innerHTML = STEPS.map((name, i) => `<button class="${i === step ? "on" : i < step ? "done" : ""}" data-step="${i}"><span class="n">${i < step ? "✓" : i + 1}</span>${esc(name)}</button>`).join("");
+  $("stepper").innerHTML = steps().map(([name], i) => `<button class="${i === step ? "on" : i < step ? "done" : ""}" data-step="${i}"><span class="n">${i < step ? "✓" : i + 1}</span>${esc(name)}</button>`).join("");
   document.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { if (!installing) { step = Number(b.dataset.step); render(); } });
   $("back").style.visibility = step === 0 || installing ? "hidden" : "visible";
-  $("next").style.display = step === STEPS.length - 1 ? "none" : "";
+  $("next").style.display = step === steps().length - 1 ? "none" : "";
   $("uninstall").style.display = S.installed ? "" : "none";
   $("toDash").style.display = S.configured ? "" : "none";
-  [stepCheck, stepRepos, stepOptions, stepExtras, stepInstall][step]();
+  steps()[step][1]();
 }
 function row(entry) {
   const later = ["setup", "install"].includes(entry.action);       // this wizard does it in a later step
@@ -231,7 +235,7 @@ function row(entry) {
   if (entry.state !== "ok" && entry.fix) {
     const act = entry.action && !["setup", "install"].includes(entry.action)
       ? `<button class="${entry.state === "missing" ? "primary" : ""}" data-fix="${esc(entry.action)}">${entry.action.startsWith("login:") ? "Log in" : entry.action.startsWith("scopes:") ? "Add scopes" : "Fix"}</button>` : "";
-    const note = entry.action === "setup" ? '<span class="meta">This setup does it in the next steps.</span>' : entry.action === "install" ? '<span class="meta">Step 5 does it.</span>' : "";
+    const note = entry.action === "setup" ? '<span class="meta">This setup does it in the next steps.</span>' : entry.action === "install" ? `<span class="meta">Step ${at(stepInstall) + 1} does it.</span>` : "";
     fix = later ? `<div class="fix">${note}</div>` : /^https?:/.test(entry.fix)
       ? `<div class="fix"><a href="${esc(entry.fix)}" target="_blank" rel="noopener">${esc(entry.fix)}</a></div>`
       : `<div class="fix">${act}<code>${esc(entry.fix)}</code><button class="linkbtn" data-copy="${esc(entry.fix)}">Copy</button>${note}</div>`;
@@ -301,7 +305,8 @@ function stepRepos() {
   const whoNote = who === undefined ? "" : who.login ? (a.me && a.me !== who.login ? `<span class="err">gh is logged in as ${esc(who.login)}, not ${esc(a.me)}</span>` : `<span class="ok">gh is logged in as ${esc(who.login)}</span>`)
     : `<span class="err">gh is not logged in to ${esc(a.host)}.</span> <button data-fix="login:${esc(a.host)}">Log in</button>`
       + (flow && flow.code && !flow.done ? loginBox(flow) : "");
-  $("step").innerHTML = `<h2>2 · You and your repos</h2><p class="lead">Pick the repos whose PRs you review.</p>
+  $("step").innerHTML = `<h2>2 · You and your repos</h2><p class="lead">Pick the repos whose PRs you review${TEAMS.presets.length ? ", or choose your team's in the next step" : ""}.</p>
+    ${TEAMS.error ? `<p class="meta" id="teamsError">Team presets not shown: ${esc(TEAMS.error)}</p>` : ""}
     <div class="form">
       <label for="host">GitHub host</label><select id="host">${hosts.map(h => `<option ${h === a.host ? "selected" : ""}>${esc(h)}</option>`).join("")}<option value="__other">Other…</option></select>
       <label for="me">Your login</label><input id="me" type="text" value="${esc(a.me)}" autocomplete="off">
@@ -314,7 +319,7 @@ function stepRepos() {
     <div class="chosen">${a.repos.map(r => {
       const st = readableState[r.repo];
       const kind = st === undefined ? "" : st === null ? "green" : "red";
-      return `<span class="pill ${kind}" title="${esc(st || (st === null ? "readable" : "checking…"))}">${st === null ? ICON.check : st ? ICON.cross : ICON.dot}${esc(r.repo)}<button data-drop="${esc(r.repo)}" aria-label="Remove ${esc(r.repo)}">✕</button></span>`;
+      return `<span class="pill ${kind}" title="${esc(st || (st === null ? "readable" : "checking…"))}">${st === null ? ICON.check : st ? ICON.cross : ICON.dot}${esc(r.repo + (r.host && r.host !== a.host ? " · " + r.host : ""))}<button data-drop="${esc(r.repo)}" aria-label="Remove ${esc(r.repo)}">✕</button></span>`;
     }).join("")}</div>`;
   $("host").onchange = async e => {
     let h = e.target.value;
@@ -341,22 +346,60 @@ function toggleRepo(full, on) {
   render();
 }
 let readableTimer = null;
-function checkReadable() {
+function checkReadable() {                              // each repo on its own host (a preset's may be another): one call per host
   clearTimeout(readableTimer);
   readableTimer = setTimeout(async () => {
-    const r = await post("/api/setup/readable", {host: answers.host, repos: answers.repos.map(x => x.repo)});
-    Object.assign(readableState, r.results || {});
-    loginWho["@" + answers.host] = {login: r.login};
-    if (!answers.me && r.login) answers.me = r.login;
-    if (step === 1) render();
+    const host = answers.host, byHost = {[host]: []};   // the default host always: your login there
+    answers.repos.forEach(x => (byHost[x.host || host] = byHost[x.host || host] || []).push(x.repo));
+    const found = await Promise.all(Object.entries(byHost).map(([h, repos]) => post("/api/setup/readable", {host: h, repos})));
+    found.forEach(r => Object.assign(readableState, r.results || {}));
+    const login = found[0].login;                       // the default host's answer comes first
+    loginWho["@" + host] = {login};
+    if (!answers.me && login && host === answers.host) answers.me = login;
+    if (step === at(stepRepos)) render();
   }, 300);
 }
 async function loadRepos() {
+  const host = answers.host;
   window.reposLoading = true; window.reposError = "";
-  const r = await get("/api/setup/repos?host=" + encodeURIComponent(answers.host));
+  const r = await get("/api/setup/repos?host=" + encodeURIComponent(host));
+  if (host !== answers.host) return;                    // the host changed meanwhile: that host's list comes next
   owners = r.owners || {}; window.reposLoading = false; window.reposError = r.error || "";
   checkReadable();
-  if (step === 1) render();
+  if (step === at(stepRepos)) render();
+}
+
+function stepTeam() {
+  const a = answers;
+  $("step").innerHTML = `<h2>${at(stepTeam) + 1} · Your team</h2><p class="lead">Choose your team to watch its repos with their switches, or press Next to skip. You see every change first; nothing is saved until Install.</p>
+    ${teamList(TEAMS.presets, esc, a.host, a.repos)}`;
+  document.querySelectorAll("[data-team]").forEach(b => b.onclick = () => chooseTeam(TEAMS.presets[Number(b.dataset.team)]));
+}
+async function chooseTeam(preset) {                     // the changes first (the same list as in Settings), then into the answers
+  const r = await post("/api/presets/preview", {title: preset.title, config: buildConfig()});
+  if (!r.ok) { toast(r.message || "Preset not applied", true); return; }
+  const changes = teamChanged(r.changes);
+  const go = await ask({title: `Apply ${preset.title}?`, sub: changes ? "Nothing is removed, and nothing is saved until Install." : "",
+    body: teamChanges(r.changes, esc), focus: "cancel",
+    buttons: changes ? [{label: "Cancel", value: "cancel"}, {label: "Apply", value: "apply", primary: true}] : [{label: "Close", value: "cancel", primary: true}]});
+  if (go !== "apply") return;
+  takeConfig(r.config);
+  const c = r.changes, count = (n, what, done) => n ? `${n} ${what}${n === 1 ? "" : "s"} ${done}` : "";
+  toast(`${preset.title}: ` + [count(c.added.length, "repo", "added"), count(c.changed.length, "repo", "switched"),
+    count(c.settings.length, "setting", "changed")].filter(Boolean).join(", "));
+  render();
+}
+function takeConfig(c) {                                // an applied preset's config back into the answers
+  const a = answers, before = a.host;
+  a.host = c.github_host; a.repos = c.repos.map(r => Object.assign({}, r));
+  a.guardSaved = Object.fromEntries(c.repos.map(r => [r.repo, guardOf(r)]));   // each repo keeps its own switch
+  a.guard = c.repos.some(guardOf); a.guardTouched = false; a.guardOff = [];
+  a.hoursFrom = c.auto_review.hours.from; a.hoursTo = c.auto_review.hours.to;
+  a.interval = c.check_interval; a.jiraTeam = c.jira_team;
+  if (a.host === before) { checkReadable(); return; }
+  const known = (S.hosts || []).find(h => h.host === a.host);   // the preset's host: your login there
+  if (known && known.login) a.me = known.login;
+  owners = {}; loadRepos();
 }
 
 function sw(id, on, label, hint) {
@@ -365,7 +408,7 @@ function sw(id, on, label, hint) {
 }
 function stepOptions() {
   const a = answers;
-  $("step").innerHTML = `<h2>3 · Options</h2><p class="lead">You can change all of these later in ⚙ Settings.</p>
+  $("step").innerHTML = `<h2>${at(stepOptions) + 1} · Options</h2><p class="lead">You can change all of these later in ⚙ Settings.</p>
     <div class="form"><label for="title">Name</label><input id="title" type="text" placeholder="${esc(S.defaults.title)}" value="${esc(a.title)}">
       <div class="help">On the dashboard, the notifications and the Desktop app.</div></div>
     ${sw("oGuard", a.guard, S.guardName || "Stale-main guard", S.guardHint || "")}
@@ -409,7 +452,7 @@ function stepExtras() {
   }).join("") || '<p class="meta">No repos chosen.</p>';
   const dirs = Object.values(a.hooks).filter(h => h.on && h.dir && !(hookState[h.dir] && !hookState[h.dir].ok)).map(h => h.dir);
   const rules = (S.rules || []).filter(r => !r.includes("<repo dir>")).concat(dirs.length ? dirs.map(d => `"Edit(${d.replace(/\/$/, "")}/.claude/settings.local.json)"`) : ['"Edit(<repo dir>/.claude/settings.local.json)"']);
-  $("step").innerHTML = `<h2>4 · Extras</h2><p class="lead">Optional. Skip this step if you do not use Jira or a coding agent.</p>
+  $("step").innerHTML = `<h2>${at(stepExtras) + 1} · Extras</h2><p class="lead">Optional. Skip this step if you do not use Jira or a coding agent.</p>
     <div class="section">Jira (for the ticket skill)</div>
     <div class="form">
       <label for="jSite">Site</label><input id="jSite" type="text" placeholder="https://acme.atlassian.net" value="${esc(a.jira.site)}">
@@ -444,7 +487,7 @@ function stepExtras() {
     stepExtras.guessed = true;
     get("/api/setup/dirs?names=" + encodeURIComponent(unknown.join(","))).then(r => {
       for (const [n, d] of Object.entries(r.dirs || {})) if (d) a.hooks[n] = Object.assign({on: false}, a.hooks[n] || {}, {dir: d});
-      if (step === 3) render();
+      if (step === at(stepExtras)) render();
     });
   }
 }
@@ -463,7 +506,7 @@ async function checkHooks() {                           // each folder is checke
       : {ok: false, text: (r.status || r.message || "cannot use this folder").replace(/^failed: /, "")};
     hookChecking.delete(dir);
   }));
-  if (step === 3) render();
+  if (step === at(stepExtras)) render();
 }
 
 function manualChecks() { return answers.interval !== "" && Number(answers.interval) === 0; }   // check_interval 0
@@ -480,11 +523,11 @@ function stepInstall(job) {
   const hookDirs = Object.values(a.hooks).filter(h => h.on && h.dir).map(h => h.dir);
   const summary = `<ul class="summary">
     <li><b>GitHub</b><span>${esc(a.me || "?")} on ${esc(a.host)}</span></li>
-    <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : '<span class="err">none chosen (step 2)</span>'}</span></li>
+    <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : `<span class="err">none chosen (step 2${TEAMS.presets.length ? ` or ${at(stepTeam) + 1}` : ""})</span>`}</span></li>
     <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? `automatic review ${hoursText()}` : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : `every ${Number(a.interval) || S.defaults.check_interval} s`].filter(Boolean).join(" · "))}</span></li>
     <li><b>Extras</b><span>${esc([a.jira.site ? "Jira" : "", a.skills ? "skills" : "", hookDirs.length ? `hook in ${hookDirs.length} repo${hookDirs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
   const held = manualChecks() && (S.config || {}).check_interval !== 0 ? S.held || 0 : 0;   // only Check now releases them
-  $("step").innerHTML = `<h2>5 · Install</h2><p class="lead">Writes config.json, starts the background watcher, builds the Desktop app${manualChecks() ? " (manual: no first check)" : ", runs a first check"}.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
+  $("step").innerHTML = `<h2>${at(stepInstall) + 1} · Install</h2><p class="lead">Writes config.json, starts the background watcher, builds the Desktop app${manualChecks() ? " (manual: no first check)" : ", runs a first check"}.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
     ${summary}${held ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you press Check now.</div>` : ""}
     <div id="errors"></div><div id="progress"></div>
     <div class="nav"><button class="primary" id="installBtn">${S.installed ? "Save and reinstall" : "Install"}</button></div>
@@ -523,7 +566,7 @@ async function install() {
   if (!r.ok) {
     installing = false; $("installBtn").disabled = false; $("progress").innerHTML = ""; $("back").style.visibility = "visible";
     const errs = r.errors || {};
-    const where = k => k === "me" || k === "github_host" || k.startsWith("repos") ? 1 : k.startsWith("hooks.") ? 3 : 2;
+    const where = k => at(k === "me" || k === "github_host" || k.startsWith("repos") ? stepRepos : k.startsWith("hooks.") ? stepExtras : stepOptions);
     const label = k => k.startsWith("repos.") ? (a.repos[Number(k.split(".")[1])] || {}).repo || k
       : k.startsWith("hooks.") ? `Session hook for ${(hookList[Number(k.split(".")[1])] || [k])[0]}` : k;
     for (const [k, v] of Object.entries(errs)) if (k.startsWith("hooks.") && hookDirs[Number(k.split(".")[1])]) hookState[hookDirs[Number(k.split(".")[1])]] = {ok: false, text: v};
@@ -626,9 +669,12 @@ function render_progress(rows, raw) {
 
 $("back").onclick = () => { if (step > 0) { step--; render(); } };
 $("next").onclick = () => {
-  if (step === 1 && !answers.repos.length) { toast("Choose at least one repo", true); return; }
-  if (step === 1 && !answers.me) { toast("Enter your login", true); return; }
-  if (step < STEPS.length - 1) { step++; render(); window.scrollTo(0, 0); }
+  const draw = steps()[step][1], teams = TEAMS.presets.length > 0;   // with presets, the repos may come from "Your team"
+  if (draw === stepRepos && !answers.me) { toast("Enter your login", true); return; }
+  if (!answers.repos.length && (draw === stepTeam || draw === stepRepos && !teams)) {
+    toast(teams ? "Choose your team, or a repo in step 2" : "Choose at least one repo", true); return;
+  }
+  if (step < steps().length - 1) { step++; render(); window.scrollTo(0, 0); }
 };
 $("toDash").onclick = e => { e.preventDefault(); location.href = "/" + Q; };
 $("uninstall").onclick = async () => {
@@ -652,7 +698,7 @@ $("uninstall").onclick = async () => {
 
 (async () => {
   $("step").innerHTML = `<p class="meta">${ICON.spinner.replace("<svg", '<svg width="14" height="14"')} Checking this Mac…</p>`;
-  S = await get("/api/setup/state");
+  [S, TEAMS] = await Promise.all([get("/api/setup/state"), get("/api/presets").catch(() => ({presets: []}))]);
   answers = initialAnswers();
   render();
   loadRepos();

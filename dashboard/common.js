@@ -89,3 +89,34 @@ function coffeeCopy(support, done) {                    // copies the phone; don
   };
   try { navigator.clipboard.writeText(support.phone).then(() => done(true), fallback); } catch (e) { fallback(); }
 }
+
+// ---------- team presets: the chooser and what Apply changes (setup's "Your team" step, Settings' button) ----------
+function teamList(presets, escape, host, repos) {       // one row per team: its repos, how many you watch, Choose…
+  const key = (h, repo) => `${String(h || "").toLowerCase()}/${String(repo || "").toLowerCase()}`;
+  const watched = new Set((repos || []).map(r => key(r.host || host, r.repo)));
+  return `<div class="teams">${presets.map((p, i) => {
+    const mine = p.repos.filter(r => watched.has(key(p.host, r.repo))).length;
+    const where = key(p.host, "") === key(host, "") ? "" : " on " + p.host;
+    const note = !mine ? "" : mine === p.repos.length ? " · you watch them all" : ` · you watch ${mine}`;
+    return `<div class="team"><div class="tx"><b>${escape(p.title)}</b><span class="hint">${p.repos.length} repo${p.repos.length === 1 ? "" : "s"}`
+      + `${escape(where)}: ${escape(p.repos.map(r => r.name).join(", "))}${note}</span></div>`
+      + `<button data-team="${i}" aria-label="Choose ${escape(p.title)}">Choose…</button></div>`;
+  }).join("")}</div>`;
+}
+function teamChanged(changes) { return changes.added.length + changes.changed.length + changes.settings.length > 0; }
+function teamChanges(changes, escape) {                 // the repos it adds (and why), the switches and settings it changes, what stays
+  const list = (items, line) => `<ul class="plain">${items.map(line).join("")}</ul>`;
+  const off = r => [r.blocker ? "" : "Stale-main guard off", r.auto_review ? "" : "automatic review off"].filter(Boolean);
+  const parts = [];
+  if (changes.added.length) parts.push(`<p class="teamhead">Adds ${changes.added.length} repo${changes.added.length === 1 ? "" : "s"}</p>`
+    + list(changes.added, r => `<li><span class="tag">${escape(r.name)}</span><span><b>${escape(r.repo)}</b>`
+      + `${escape([r.host ? "on " + r.host : ""].concat(off(r)).filter(Boolean).map(t => " · " + t).join(""))}<span class="why">${escape(r.evidence)}</span></span></li>`));
+  if (changes.changed.length) parts.push('<p class="teamhead">Switches</p>'
+    + list(changes.changed, r => `<li><span class="tag">${escape(r.name)}</span><span>${escape(r.what.join(" · "))}</span></li>`));
+  if (changes.settings.length) parts.push('<p class="teamhead">Settings</p>'
+    + list(changes.settings, s => `<li><b>${escape(s.what)}</b><span>${escape(s.from)} → ${escape(s.to)}</span></li>`));
+  const stays = [changes.same.length ? `Already watched, no change: ${changes.same.join(", ")}.` : "",
+                 changes.kept.length ? `Not in this preset, kept: ${changes.kept.join(", ")}.` : ""].filter(Boolean);
+  return (parts.length ? parts.join("") : '<div class="warnbox good">Nothing to change: you watch its repos with these switches already.</div>')
+    + (stays.length ? `<p class="meta">${escape(stays.join(" "))}</p>` : "");
+}

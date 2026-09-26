@@ -57,6 +57,13 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
     GET  /api/errors       <state_dir>/errors.log for the Errors panel, newest first, each record with its text for
                            Copy details (prwatch.error_text), and the summary the Errors button's badge shows
     POST /api/errors/acknowledge   {"ids": [...]} or {"all": true}: acknowledges those records; answers as GET does
+    GET  /api/presets      the team presets (presets/default-presets.json; PR_WATCH_PRESETS: another file):
+                           {"host", "org", "presets", "error"}. No file: no presets, and the setup page has no
+                           "Your team" step
+    POST /api/presets/preview   {"title", "config"}: that preset merged into the page's config (the setup page's
+                           answers, or the Settings form) and what it changes (apply_preset). Nothing is written:
+                           the page shows the changes first, then saves the merged config its normal way (Install,
+                           or Settings' Save through /api/config, with the guard's lists)
     POST /api/update/check fetches the upstream branch and its release tags now (bin/update.py check) and returns
                            the update info; a new release found this way needs no notification (the person saw
                            it). The server also looks once when it starts, unless update_check_interval is 0 (in
@@ -125,6 +132,7 @@ REPO_ACTIONS = {"repo-blocker-on": "blocker-on", "repo-blocker-off": "blocker-of
                 "repo-auto-review-on": "auto-review-on", "repo-auto-review-off": "auto-review-off"}
 INTERVAL_PRESETS = (0, 60, 300, 900, 1800, 3600)    # the header's Manual (0) 1m 5m 15m 30m 1h
 SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
+PRESETS_FILE = os.environ.get("PR_WATCH_PRESETS") or os.path.join(REPO_DIR, "presets", "default-presets.json")
 NOT_CI = ("slack",)                                  # notification workflows are not checks
 LOCK_STEP = re.compile(r"reviewing: step (\d+) of (\d+), (\w+)")
 LOCK_UPDATED = re.compile(r"Updated (\d{1,2}):(\d{2}) UTC")
@@ -1377,6 +1385,207 @@ def rollback_config(request=None):
     return result
 
 
+# ---------- team presets: a team's repos with their switches, in one go ----------
+
+PRESET_REPO_KEYS = ("repo", "name", "blocker", "auto_review", "evidence")
+
+
+def preset_problems(raw):
+    """What is wrong with a presets file (presets/default-presets.json), one plain sentence each; none: it can be
+    used. The format: {"host", "org", "presets": [{"title", "jira_team" (optional), "repos": [{"repo" (owner/name),
+    "name" (short name), "blocker" (the Stale-main guard), "auto_review", "evidence" (why it is the team's)}],
+    "hours": {"from", "to"} and "check_interval" (both optional)}], "excluded": {team: why} (optional)}. Keys that
+    start with "_" are notes."""
+    if not isinstance(raw, dict):
+        return ["not a JSON object"]
+    problems = []
+    if not HOST_OK.match(str(raw.get("host") or "")):
+        problems.append("host: a host name, e.g. github.com")
+    presets = raw.get("presets")
+    if not isinstance(presets, list):
+        return problems + ["presets: a list"]
+    titles = set()
+    for index, preset in enumerate(presets):
+        if not isinstance(preset, dict):
+            problems.append(f"preset {index + 1}: not an object")
+            continue
+        title = str(preset.get("title") or "").strip()
+        where = title or f"preset {index + 1}"
+        if not title:
+            problems.append(f"{where}: no title")
+        elif title.lower() in titles:
+            problems.append(f"{where}: listed twice")
+        titles.add(title.lower())
+        if not isinstance(preset.get("jira_team") or "", str):
+            problems.append(f"{where}: jira_team is not text")
+        repos = preset.get("repos")
+        if not isinstance(repos, list) or not repos:
+            problems.append(f"{where}: no repos")
+            continue
+        seen, names = set(), set()
+        for entry in repos:
+            if not isinstance(entry, dict) or set(PRESET_REPO_KEYS) - set(entry):
+                problems.append(f"{where}: each repo needs " + ", ".join(PRESET_REPO_KEYS))
+                continue
+            repo, name = str(entry["repo"]), str(entry["name"])
+            if not REPO_OK.match(repo):
+                problems.append(f"{where}: {repo}: not owner/name")
+            elif repo.lower() in seen:
+                problems.append(f"{where}: {repo}: listed twice")
+            if not NAME_OK.match(name) or name in names:
+                problems.append(f"{where}: {repo}: short name must be unique, letters/digits/dashes")
+            if not all(isinstance(entry[key], bool) for key in ("blocker", "auto_review")):
+                problems.append(f"{where}: {repo}: blocker and auto_review are true or false")
+            if not str(entry["evidence"]).strip():
+                problems.append(f"{where}: {repo}: no evidence")
+            seen.add(repo.lower())
+            names.add(name)
+        hours = preset.get("hours")
+        if hours is not None and not (isinstance(hours, dict) and all(prwatch.hhmm(hours.get(end)) for end in ("from", "to"))):
+            problems.append(f"{where}: hours: from and to, {prwatch.HOURS_RULE}")
+        every = preset.get("check_interval")
+        if every is not None and (isinstance(every, bool) or not isinstance(every, int) or not (every == 0 or every >= 30)):
+            problems.append(f"{where}: check_interval: 0 (manual) or at least 30 seconds")
+    return problems
+
+
+def broken_presets(empty, error, detail):
+    """A presets file that cannot be used: no presets and what is wrong, for the pages, and a warning in the Errors
+    panel (only the team presets are missing; the rest works)."""
+    report("team presets", "warning", f"Team presets not shown: {error}", f"{PRESETS_FILE}\n{detail}",
+           f"Fix {PRESETS_FILE}: the details list what is wrong. Until then no team presets are offered.")
+    return dict(empty, error=error)
+
+
+def team_presets():
+    """{"host", "org", "presets", "error"} for the pages, each preset with its host. No file: no presets and no
+    error (the setup page then has no "Your team" step); a file that is wrong: no presets, and what is wrong (also
+    reported: broken_presets)."""
+    empty = {"host": None, "org": None, "presets": [], "error": None}
+    try:
+        with open(PRESETS_FILE, encoding="utf-8") as source:
+            raw = json.load(source)
+    except FileNotFoundError:
+        return empty
+    except (OSError, ValueError) as failure:
+        return broken_presets(empty, f"{os.path.basename(PRESETS_FILE)}: not readable ({str(failure)[:120]})",
+                              str(failure))
+    problems = preset_problems(raw)
+    if problems:
+        return broken_presets(empty, f"{os.path.basename(PRESETS_FILE)}: " + "; ".join(problems[:3]),
+                              "\n".join(problems))
+    presets = []
+    for preset in raw["presets"]:
+        kept = {"title": str(preset["title"]).strip(), "host": raw["host"], "jira_team": preset.get("jira_team") or "",
+                "repos": [{key: entry[key] for key in PRESET_REPO_KEYS} for entry in preset["repos"]]}
+        for key in ("hours", "check_interval"):
+            if preset.get(key) is not None:
+                kept[key] = preset[key]
+        presets.append(kept)
+    return {"host": raw["host"], "org": raw.get("org") or "", "presets": presets, "error": None}
+
+
+def window_text(hours):
+    return "all day" if hours["from"] == hours["to"] else f"{hours['from']}–{hours['to']}"
+
+
+def apply_preset(config, preset):
+    """`config` (as config.json holds it: the Settings form, or the setup page's answers) with a team preset merged
+    in, and what that changes: (merged, changes). Its repos are added, or take the preset's switches where they are
+    watched already; a repo the preset does not list stays, and is only named: nothing is removed. A new repo keeps
+    its short name unless another repo has it ("-2" then). The preset's host becomes the default host only while no
+    repo is watched yet; its hours and check interval replace yours; its Jira team fills an empty one.
+    changes: {"added": [{repo, name, host (its own, or None), blocker, auto_review, evidence}], "changed": [{repo,
+    name, what, evidence}], "same": [names], "kept": [names], "settings": [{what, from, to}]}; nothing is written."""
+    merged = json.loads(json.dumps(config))
+    repos = merged["repos"] = [entry for entry in merged.get("repos") or [] if isinstance(entry, dict)]
+    host, settings = str(merged.get("github_host") or prwatch.DEFAULTS["github_host"]), []
+    if not repos and host.lower() != preset["host"].lower():
+        settings.append({"what": "GitHub host", "from": host, "to": preset["host"]})
+        merged["github_host"] = host = preset["host"]
+
+    def where(entry):
+        return (str(entry.get("host") or host).lower(), str(entry.get("repo") or "").lower())
+    watched = {where(entry): entry for entry in repos}
+    taken = {str(entry.get("name") or str(entry.get("repo") or "").split("/")[-1]) for entry in repos}
+    listed, added, changed, same = set(), [], [], []
+    for item in preset["repos"]:
+        key = (preset["host"].lower(), item["repo"].lower())
+        listed.add(key)
+        entry = watched.get(key)
+        if entry is None:
+            name, count = item["name"], 2
+            while name in taken:
+                name, count = f"{item['name']}-{count}", count + 1
+            taken.add(name)
+            entry = {"repo": item["repo"], "name": name, "blocker": item["blocker"]}
+            if not item["auto_review"]:
+                entry["auto_review"] = False
+            if preset["host"].lower() != host.lower():
+                entry["host"] = preset["host"]
+            repos.append(entry)
+            added.append(dict(item, name=name, host=entry.get("host")))
+            continue
+        name, what = entry.get("name") or item["repo"].split("/")[-1], []
+        if prwatch.guard_of(entry) != item["blocker"]:
+            what.append(f"{prwatch.GUARD} {'off → on' if item['blocker'] else 'on → off'}")
+            entry.pop("stale_main_guard", None)
+            entry["blocker"] = item["blocker"]
+        if (entry.get("auto_review") is not False) != item["auto_review"]:
+            what.append(f"automatic review {'off → on' if item['auto_review'] else 'on → off'}")
+            if item["auto_review"]:
+                entry.pop("auto_review", None)
+            else:
+                entry["auto_review"] = False
+        if what:
+            changed.append({"repo": item["repo"], "name": name, "what": what, "evidence": item["evidence"]})
+        else:
+            same.append(name)
+    kept = [entry.get("name") or str(entry.get("repo") or "").split("/")[-1] for entry in repos
+            if where(entry) not in listed]
+    if preset.get("hours"):
+        review = dict(merged.get("auto_review") or {})
+        before = prwatch.expand({"auto_review": review})["auto_review"]["hours"]
+        after = {end: prwatch.hhmm(preset["hours"][end]) for end in ("from", "to")}
+        if before != after:
+            settings.append({"what": "Automatic review hours", "from": window_text(before), "to": window_text(after)})
+            merged["auto_review"] = dict(review, hours=after)
+    if preset.get("check_interval") is not None:
+        before = merged.get("check_interval")
+        before = prwatch.DEFAULTS["check_interval"] if before in (None, "") else before
+        if before != preset["check_interval"]:
+            try:
+                said = every_text(before)
+            except (TypeError, ValueError):
+                said = str(before)
+            settings.append({"what": "Check every", "from": said, "to": every_text(preset["check_interval"])})
+            merged["check_interval"] = preset["check_interval"]
+    if preset.get("jira_team") and not str(merged.get("jira_team") or "").strip():
+        settings.append({"what": "Jira team", "from": "none", "to": preset["jira_team"]})
+        merged["jira_team"] = preset["jira_team"]
+    return merged, {"added": added, "changed": changed, "same": same, "kept": kept, "settings": settings}
+
+
+def preview_preset(request):
+    """POST /api/presets/preview: {"title", "config"} -> {ok, title, config (merged), changes}. The page shows the
+    changes and saves the merged config its normal way (Install, or Settings' Save): nothing is written here."""
+    title = str(request.get("title") or "").strip()
+    found = team_presets()
+    preset = next((p for p in found["presets"] if p["title"].lower() == title.lower()), None)
+    if preset is None and found["error"]:                 # a wrong file: team_presets has reported it
+        return {"ok": False, "message": found["error"]}
+    if preset is None:
+        message = f"no team preset called {title or '(none)'}"
+        report("team presets", "warning", f"Preset preview failed: {message}", None,
+               "Reload the page: the presets file may have changed since it opened.")
+        return {"ok": False, "message": message}
+    config = request.get("config")
+    if not isinstance(config, dict):
+        config = prwatch.read_raw() if config_exists() else {}
+    merged, changes = apply_preset(config, preset)
+    return {"ok": True, "title": preset["title"], "config": merged, "changes": changes}
+
+
 # ---------- setup wizard ----------
 
 SETUP = {"logins": {}, "job": None}
@@ -1626,6 +1835,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, {"repos": refs.status(prwatch.load(allow_missing=True))})
         elif path == "/api/errors":
             self.send(200, errors_answer())
+        elif path == "/api/presets":
+            self.send(200, team_presets())
         elif path == "/api/setup/state":
             self.send(200, setup_state())
         elif path == "/api/setup/login":
@@ -1684,6 +1895,15 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"ok": False, "message": f"fetch failed: {str(failure)[:200]}"}
                 report("reference repos", "error", f"Fetch now failed: {failure}", traceback.format_exc())
             self.send(200 if result["ok"] else 500, result)
+            return
+        if path == "/api/presets/preview":
+            try:
+                result = preview_preset(request)
+            except Exception as failure:
+                result = {"ok": False, "message": f"preset not applied: {str(failure)[:200]}"}
+                report("team presets", "error", f"Preset preview failed: {failure}", traceback.format_exc(),
+                       "Nothing was saved. Correct the value it names, then choose the team again.")
+            self.send(200 if result["ok"] else 400, result)
             return
         if path == "/api/update":
             try:

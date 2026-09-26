@@ -1,0 +1,16 @@
+{
+  "_help": "Team presets for the tests, in the format of presets/default-presets.json. The sandbox reads it only when a test copies it to PR_WATCH_PRESETS.",
+  "org": "acme",
+  "host": "github.com",
+  "presets": [
+    {"title": "Rockets", "jira_team": "ACME-Rockets", "hours": {"from": "09:00", "to": "17:00"}, "check_interval": 300, "repos": [
+      {"repo": "acme/api", "name": "api", "blocker": true, "auto_review": true, "evidence": "CODEOWNERS: * @acme/rockets"},
+      {"repo": "acme/web", "name": "web", "blocker": true, "auto_review": false,
+       "evidence": "Jira: 12 of 12 tickets in its PRs are Team = ACME-Rockets"},
+      {"repo": "acme/jobs", "name": "jobs", "blocker": true, "auto_review": true, "evidence": "CODEOWNERS: * @acme/rockets"}
+    ]},
+    {"title": "Moons", "repos": [
+      {"repo": "acme/tools", "name": "tools", "blocker": false, "auto_review": true, "evidence": "PRs: 9 of 10 by @acme/moons"}
+    ]}
+  ]
+}

@@ -1,5 +1,6 @@
 """Unit-ish checks of the decisions: what each card says, when the chip turns red, what Unblock may touch,
-how config values and log lines are read. No server, no subprocess except review-status.py in dry run.
+how config values and log lines are read, what a team preset adds and changes (and the built-in presets file's
+format). No server, no subprocess except review-status.py in dry run.
 Every folder these tests make lives in UNIT_HOME, which is deleted when the test process ends."""
 import atexit
 import importlib.util
@@ -813,6 +814,127 @@ class IntervalWords(unittest.TestCase):
         self.assertEqual([server.every_text(s) for s in server.INTERVAL_PRESETS],
                          ["manual", "1 min", "5 min", "15 min", "30 min", "1 h"])
         self.assertEqual(server.every_text(90), "90 s")
+
+
+class TeamPresets(unittest.TestCase):
+    """The team presets: the built-in file keeps its format, a wrong file is named, and applying one adds and
+    switches, never removes (tests/fixtures/presets.json, not the built-in file)."""
+    BUILT_IN = os.path.join(REPO, "presets", "default-presets.json")
+    FIXTURE = os.path.join(TESTS, "fixtures", "presets.json")
+    CONFIG = {"github_host": "github.com", "me": "octo", "check_interval": 60, "jira_team": "",
+              "auto_review": {"enabled": True, "hours": {"from": "00:00", "to": "00:00"}},
+              "repos": [{"repo": "acme/api", "name": "api", "blocker": True},
+                        {"repo": "acme/web", "name": "web", "stale_main_guard": False},
+                        {"repo": "acme/tools", "name": "tools", "blocker": False}]}
+
+    def presets_from(self, content):
+        folder = temp_folder(self)
+        path = os.path.join(folder, "presets.json")
+        if content is not None:
+            with open(path, "w") as out:
+                out.write(content)
+        old, server.PRESETS_FILE = server.PRESETS_FILE, path
+        try:
+            return server.team_presets()
+        finally:
+            server.PRESETS_FILE = old
+
+    def preset(self, title):
+        with open(self.FIXTURE) as source:
+            found = self.presets_from(source.read())
+        return next(p for p in found["presets"] if p["title"] == title)
+
+    def test_the_built_in_file_keeps_its_format(self):
+        with open(self.BUILT_IN) as source:
+            raw = json.load(source)
+        self.assertEqual(server.preset_problems(raw), [])
+        self.assertTrue(raw["presets"], "at least one team")
+        for preset in raw["presets"]:
+            repos = [entry["repo"].lower() for entry in preset["repos"]]
+            self.assertEqual(len(repos), len(set(repos)), preset["title"])
+            for entry in preset["repos"]:
+                self.assertTrue(entry["evidence"].strip(), entry["repo"])
+                self.assertTrue(entry["repo"].startswith(raw["org"] + "/"), entry["repo"])
+        titles = [preset["title"].lower() for preset in raw["presets"]]
+        self.assertEqual(len(titles), len(set(titles)))
+        self.assertIsNone(self.presets_from(json.dumps(raw))["error"])
+
+    def test_a_missing_file_has_no_presets_and_a_wrong_one_says_why(self):
+        self.assertEqual(self.presets_from(None), {"host": None, "org": None, "presets": [], "error": None})
+        self.assertIn("not readable", self.presets_from("{not json")["error"])
+        with open(self.FIXTURE) as source:
+            raw = json.load(source)
+        entry = raw["presets"][0]["repos"][0]
+        wrong = [("evidence", " ", "Rockets: acme/api: no evidence"),
+                 ("repo", "acme/web", "Rockets: acme/web: listed twice"),
+                 ("name", "web", "Rockets: acme/web: short name must be unique, letters/digits/dashes"),
+                 ("blocker", "yes", "Rockets: acme/api: blocker and auto_review are true or false"),
+                 ("repo", "api", "Rockets: api: not owner/name")]
+        for key, value, said in wrong:
+            with self.subTest(key=key):
+                broken = json.loads(json.dumps(raw))
+                broken["presets"][0]["repos"][0] = dict(entry, **{key: value})
+                self.assertIn(said, server.preset_problems(broken))
+                found = self.presets_from(json.dumps(broken))
+                self.assertEqual(found["presets"], [])
+                self.assertIn(said, found["error"])
+        broken = json.loads(json.dumps(raw))
+        broken["presets"][1].update(title="rockets", hours={"from": "25:00", "to": "17:00"}, check_interval=10)
+        broken["presets"].append({"title": "Empty", "repos": []})
+        self.assertEqual(server.preset_problems(broken)[-4:], [
+            "rockets: listed twice", "rockets: hours: from and to, a time of day, 24 h (HH:MM, e.g. 08:00)",
+            "rockets: check_interval: 0 (manual) or at least 30 seconds", "Empty: no repos"])
+
+    def test_applying_adds_and_switches_and_removes_nothing(self):
+        before = json.dumps(self.CONFIG)
+        merged, changes = server.apply_preset(self.CONFIG, self.preset("Rockets"))
+        self.assertEqual(json.dumps(self.CONFIG), before, "the config given is not changed")
+        self.assertEqual([entry["repo"] for entry in merged["repos"]], ["acme/api", "acme/web", "acme/tools", "acme/jobs"])
+        self.assertEqual(merged["repos"][1], {"repo": "acme/web", "name": "web", "blocker": True, "auto_review": False})
+        self.assertEqual(merged["repos"][2], self.CONFIG["repos"][2], "not in the preset: kept as it is")
+        self.assertEqual(merged["repos"][3], {"repo": "acme/jobs", "name": "jobs", "blocker": True})
+        self.assertEqual([(entry["name"], entry["host"], entry["evidence"]) for entry in changes["added"]],
+                         [("jobs", None, "CODEOWNERS: * @acme/rockets")])
+        self.assertEqual([(entry["name"], entry["what"]) for entry in changes["changed"]],
+                         [("web", ["Stale-main guard off → on", "automatic review on → off"])])
+        self.assertEqual((changes["same"], changes["kept"]), (["api"], ["tools"]))
+        self.assertEqual(changes["settings"], [
+            {"what": "Automatic review hours", "from": "all day", "to": "09:00–17:00"},
+            {"what": "Check every", "from": "1 min", "to": "5 min"},
+            {"what": "Jira team", "from": "none", "to": "ACME-Rockets"}])
+        self.assertEqual((merged["check_interval"], merged["auto_review"], merged["jira_team"]),
+                         (300, {"enabled": True, "hours": {"from": "09:00", "to": "17:00"}}, "ACME-Rockets"))
+        again, changes = server.apply_preset(merged, self.preset("Rockets"))
+        self.assertEqual((again, [changes[key] for key in ("added", "changed", "settings")]), (merged, [[], [], []]),
+                         "applied twice: nothing more to change")
+
+    def test_a_jira_team_you_have_stays_and_a_taken_name_gets_a_number(self):
+        moons = self.preset("Moons")
+        preset = dict(moons, host="github.example.com", jira_team="ACME-Moons",
+                      repos=[dict(moons["repos"][0], repo="moon/api", name="api")])
+        merged, changes = server.apply_preset(dict(self.CONFIG, jira_team="ACME-Suns"), preset)
+        self.assertEqual(merged["repos"][-1], {"repo": "moon/api", "name": "api-2", "blocker": False,
+                                               "host": "github.example.com"})
+        self.assertEqual([(entry["name"], entry["host"]) for entry in changes["added"]], [("api-2", "github.example.com")])
+        self.assertEqual((merged["jira_team"], merged["github_host"], changes["settings"]), ("ACME-Suns", "github.com", []))
+
+    def test_with_no_repo_yet_the_preset_host_becomes_the_default(self):
+        preset = dict(self.preset("Moons"), host="github.example.com")
+        merged, changes = server.apply_preset({"github_host": "github.com", "repos": []}, preset)
+        self.assertEqual((merged["github_host"], merged["repos"]),
+                         ("github.example.com", [{"repo": "acme/tools", "name": "tools", "blocker": False}]))
+        self.assertEqual(changes["settings"], [{"what": "GitHub host", "from": "github.com", "to": "github.example.com"}])
+
+    def test_a_repo_on_its_own_host_is_found_there(self):
+        preset = dict(self.preset("Rockets"), host="github.example.com")
+        config = dict(self.CONFIG, repos=[dict(self.CONFIG["repos"][0], host="github.example.com"), self.CONFIG["repos"][1]])
+        merged, changes = server.apply_preset(config, preset)
+        self.assertEqual(merged["repos"][0], config["repos"][0], "watched there already: not added again")
+        self.assertEqual((changes["same"], changes["kept"]), (["api"], ["web"]))
+        self.assertEqual([(entry["repo"], entry["name"], entry["host"]) for entry in changes["added"]],
+                         [("acme/web", "web-2", "github.example.com"), ("acme/jobs", "jobs", "github.example.com")],
+                         "acme/web on github.com is another repo")
+        self.assertEqual(len(merged["repos"]), 4)
 
 
 if __name__ == "__main__":

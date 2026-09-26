@@ -157,6 +157,8 @@ a.item:hover { background: var(--grey-bg); }
 .sheet .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
 .sheet .note { color: var(--amber); font-size: 12.5px; }
 .remove { border: 0; background: none; color: var(--red); font-size: 16px; }
+.repo-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.repo-actions .err { color: var(--red); font-size: 12.5px; font-weight: 600; }
 .version { border: 0; background: none; box-shadow: none; padding: 2px 4px; display: inline-flex; align-items: center; gap: 6px;
   color: var(--muted); font-size: 12.5px; font-weight: 550; }
 .version:hover { background: none; color: var(--text); }
@@ -1246,6 +1248,7 @@ async function loadConfig() {
   $("cfgPath").textContent = data.path;
   $("cfgUndo").disabled = !data.hasBackup;
   loadRefs();
+  loadTeams();
   drawConfig(cfgLoaded, {});
   cfgDrawn = JSON.stringify(readForm());
   if (document.activeElement === $("cfgTitle") && $("f_title")) $("f_title").focus();
@@ -1268,11 +1271,47 @@ function drawConfig(cfg, errors) {
     ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}</div>
     <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>guard</span><span>auto review</span><span></span></div>
     <div id="repoRows">` + (cfg.repos || []).map((r, i) => repoRow(r, errors["repos." + i])).join("") + `</div>
-    <button id="addRepo" style="margin-top:8px">+ Add repo</button>`;
+    <div class="repo-actions"><button id="addRepo">+ Add repo</button><span id="teamBox"></span></div>`;
   $("cfgForm").innerHTML = html;
   $("addRepo").onclick = () => { $("repoRows").insertAdjacentHTML("beforeend", repoRow({blocker: true})); wireRemove(); };
   wireRemove();
   drawRefs();
+  drawTeams();
+}
+// "Apply a team preset…": the setup page's "Your team" chooser, the changes, then the normal Save (the guard's lists too)
+let teams = {presets: [], error: null};
+async function loadTeams() {
+  try { teams = await (await fetch("/api/presets" + Q, {cache: "no-store"})).json(); }
+  catch (failure) { teams = {presets: [], error: null}; }
+  drawTeams();
+}
+function drawTeams() {                                  // no presets file: no button; a wrong one: what is wrong with it
+  const box = $("teamBox");
+  if (!box) return;
+  box.innerHTML = teams.presets.length ? '<button id="teamBtn" title="Adds the repos of a team with their switches; every change is shown first">Apply a team preset…</button>'
+    : teams.error ? `<span class="err">${esc(teams.error)}</span>` : "";
+  if (teams.presets.length) $("teamBtn").onclick = chooseTeam;
+}
+async function chooseTeam() {
+  if (saving) return;
+  const form = readForm();
+  const picked = ask({title: "Apply a team preset", sub: "Adds a team's repos with their switches. You see every change before it is saved.",
+    body: teamList(teams.presets, esc, inForce(form, "github_host"), form.repos), buttons: [{label: "Cancel", value: "cancel"}], focus: "cancel"});
+  $("dlgBody").querySelectorAll("[data-team]").forEach(b => b.onclick = () => finish(b.dataset.team));
+  const choice = await picked;
+  if (choice === "cancel") return;
+  const preset = teams.presets[Number(choice)];
+  let data;
+  try { data = await post("/api/presets/preview", {title: preset.title, config: form}); }
+  catch (failure) { toast("The dashboard did not answer.", true); return; }
+  if (!data.ok) { toast(data.message || "Preset not applied", true); return; }
+  const changes = teamChanged(data.changes), unsaved = changes && JSON.stringify(form) !== cfgDrawn;   // Apply saves the whole form
+  const go = await ask({title: `Apply ${preset.title}?`, sub: changes ? "Nothing is removed. Saved at once, checked with GitHub first." : "",
+    body: teamChanges(data.changes, esc) + (unsaved ? '<div class="warnbox">Your other unsaved changes in Settings are saved too.</div>' : ""), focus: "cancel",
+    buttons: changes ? [{label: "Cancel", value: "cancel"}, {label: "Apply", value: "apply", primary: true}] : [{label: "Close", value: "cancel", primary: true}]});
+  if (go !== "apply") return;
+  drawConfig(data.config, {});
+  sendConfig(false);
 }
 // the saved reference repos under their field: "fetched 5 min ago · main at abc1234" each, and Fetch now
 let refRepos = [], refBusy = false;

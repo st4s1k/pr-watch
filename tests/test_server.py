@@ -857,6 +857,91 @@ class WorkingHours(unittest.TestCase):
                          "not 'active now' while nothing runs")
 
 
+class TeamPresets(unittest.TestCase):
+    """GET /api/presets and the preview that Apply shows first, with the test presets (tests/fixtures/presets.json),
+    never the built-in file. The merged config is then saved the normal way."""
+
+    def test_no_file_no_presets(self):
+        with Sandbox() as box:
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            self.assertEqual(api.call("/api/presets"), (200, {"host": None, "org": None, "presets": [], "error": None}))
+            self.assertEqual(api.call("/api/presets", token=False)[0], 403)
+            self.assertEqual(errors(box), {}, "no file is not an error")
+            code, answer = api.call("/api/presets/preview", {"title": "Rockets"})
+            self.assertEqual((code, answer["message"]), (400, "no team preset called Rockets"))
+            [record] = errors(box).values()                 # a failing preview is in the Errors panel too
+            self.assertEqual((record["source"], record["severity"], record["message"]),
+                             ("team presets", "warning", "Preset preview failed: no team preset called Rockets"))
+            self.assertIn("Reload the page", record["fixHint"])
+
+    def test_a_preview_that_breaks_is_an_error(self):
+        with Sandbox() as box:
+            box.presets()
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            code, answer = api.call("/api/presets/preview", {"title": "Rockets", "config": {"repos": [], "auto_review": "x"}})
+            self.assertEqual((code, answer["ok"]), (400, False), answer)
+            self.assertTrue(answer["message"].startswith("preset not applied: "), answer["message"])
+            [record] = errors(box).values()
+            self.assertEqual((record["source"], record["severity"]), ("team presets", "error"))
+            self.assertTrue(record["message"].startswith("Preset preview failed: "), record["message"])
+            self.assertIn("Traceback", record["detail"])
+            self.assertIn("Nothing was saved", record["fixHint"])
+
+    def test_the_preview_writes_nothing_and_the_save_lists_the_holds_first(self):
+        with Sandbox() as box:
+            box.presets()
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            code, found = api.call("/api/presets")
+            self.assertEqual((code, found["host"], [p["title"] for p in found["presets"]]), (200, "github.com", ["Rockets", "Moons"]))
+            self.assertEqual(found["presets"][0]["repos"][2]["evidence"], "CODEOWNERS: * @acme/rockets")
+            before = box.read("config.json")
+            code, answer = api.call("/api/presets/preview", {"title": "rockets"})   # no config sent: the saved one
+            self.assertEqual(code, 200, answer)
+            changes = answer["changes"]
+            self.assertEqual(([e["name"] for e in changes["added"]], changes["same"], changes["kept"]), (["jobs"], ["api"], []))
+            self.assertEqual(changes["changed"][0]["what"], ["Stale-main guard off → on", "automatic review on → off"])
+            self.assertEqual([s["what"] for s in changes["settings"]], ["Automatic review hours", "Check every", "Jira team"])
+            self.assertEqual(box.read("config.json"), before, "a preview writes nothing")
+            code, saved = api.call("/api/config", {"config": answer["config"]})
+            self.assertEqual((code, saved.get("needsGuard"), saved["guard"]["repos"]), (400, True, ["web", "jobs"]))
+            self.assertEqual(box.read("config.json"), before, "nothing saved before the guard's list is confirmed")
+            code, saved = api.call("/api/config", {"config": answer["config"], "guardConfirmed": ["web", "jobs"]})
+            self.assertEqual(code, 200, saved)
+            with open(box.config) as current:
+                config = json.load(current)
+            self.assertEqual([(r["name"], r["blocker"], r.get("auto_review", True)) for r in config["repos"]],
+                             [("api", True, True), ("web", True, False), ("jobs", True, True)])
+            self.assertEqual((config["check_interval"], config["auto_review"]["hours"], config["jira_team"]),
+                             (300, {"from": "09:00", "to": "17:00"}, "ACME-Rockets"))
+            self.assertEqual(box.mutations(), [], "nothing posted on GitHub")
+
+    def test_a_wrong_file_says_why(self):
+        with Sandbox() as box:
+            with open(box.env["PR_WATCH_PRESETS"], "w") as out:
+                json.dump({"host": "github.com", "presets": [{"title": "Rockets", "repos": [
+                    {"repo": "acme/api", "name": "api", "blocker": True, "auto_review": True, "evidence": ""}]}]}, out)
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            code, found = api.call("/api/presets")
+            self.assertEqual((found["presets"], found["error"]), ([], "presets.json: Rockets: acme/api: no evidence"))
+            [record] = errors(box).values()                 # the page says why, and so does the Errors panel
+            self.assertEqual((record["source"], record["severity"], record["message"]),
+                             ("team presets", "warning", "Team presets not shown: presets.json: Rockets: acme/api: no evidence"))
+            self.assertIn(box.env["PR_WATCH_PRESETS"], record["fixHint"])
+            code, answer = api.call("/api/presets/preview", {"title": "Rockets"})
+            self.assertEqual((code, answer["message"]), (400, "presets.json: Rockets: acme/api: no evidence"))
+            [record] = errors(box).values()
+            self.assertEqual(record["count"], 2, "the same error counted, not a second one")
+            with open(box.env["PR_WATCH_PRESETS"], "w") as out:
+                out.write("{not json")
+            code, found = api.call("/api/presets")
+            self.assertTrue(found["error"].startswith("presets.json: not readable ("), found["error"])
+            self.assertIn("Team presets not shown: " + found["error"], errors(box))
+
+
 class Wizard(unittest.TestCase):
     def test_install_from_the_wizard(self):
         with Sandbox(config=False, seed=False) as box:

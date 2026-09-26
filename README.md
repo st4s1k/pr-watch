@@ -21,9 +21,10 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
 
 1. **Check** — what your Mac needs, each with a **Fix** button (e.g. `brew install gh`, or a GitHub login with a one-time code).
 2. **You & repos** — your GitHub host and login, and a list of your repos to tick.
-3. **Options** — Stale-main guard, notifications, automatic review and its hours, how often to check (`0`: only when you press **Check now**).
-4. **Extras** — Jira token, the review skills and the session hook for a coding agent (optional).
-5. **Install** — one button. If the Stale-main guard would hold PRs at once, it lists them first: **Turn on**, or install with the guard off. It ends with **Installed and working** (the first check and a test notification), then the dashboard. In Manual it ends with **Installed** and a test notification; the first check waits for **Check now**.
+3. **Your team** — only with [team presets](#team-presets): pick your team, see what it adds and changes, **Apply** (or **Next** to skip).
+4. **Options** — Stale-main guard, notifications, automatic review and its hours, how often to check (`0`: only when you press **Check now**).
+5. **Extras** — Jira token, the review skills and the session hook for a coding agent (optional).
+6. **Install** — one button. If the Stale-main guard would hold PRs at once, it lists them first: **Turn on**, or install with the guard off. It ends with **Installed and working** (the first check and a test notification), then the dashboard. In Manual it ends with **Installed** and a test notification; the first check waits for **Check now**.
 
 In a terminal instead: `./install.sh` (the first run asks three questions: host, login, repos; a fourth, with the list, only when the guard would hold PRs at once). `./install.sh --check` lists what is missing and the command that fixes it.
 
@@ -101,6 +102,15 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 **Everything is editable on the dashboard: ⚙ Settings.** A key missing from `config.json` shows its default, and a field you empty goes back to it (in grey). It checks each value (every repo must be readable with `gh`, and `gh` must be logged in as `me`), keeps the previous version as `config.json.bak` ("Undo last save"), and reloads the watcher when the interval or label changes.
 
 ![Settings](docs/dashboard-settings.png)
+
+### Team presets
+
+A team preset is a team's repos with their switches (Stale-main guard, automatic review), and optionally the automatic-review hours and the check interval. The built-in ones are in `presets/default-presets.json`: one per team, each repo with the evidence that it is the team's (CODEOWNERS, the Jira Team field of the tickets in its PRs). The file's `_help` describes the format.
+
+- **In the setup**: the **Your team** step lists them. **Choose…** shows every change first — repos added (with their evidence), switches changed, hours or interval changed — and **Apply** puts them in your answers; nothing is saved until **Install**.
+- **Later**: ⚙ Settings → **Apply a team preset…** (under Repos), the same list and changes. **Apply** saves the form through the normal Save, with any other edit you have not saved yet (the changes say so): it is checked with GitHub, and the Stale-main guard lists the PRs it would hold first.
+- Applying adds, it never removes: a repo you watch that the preset does not list stays, and the changes name it ("Not in this preset, kept"). A preset's Jira team fills yours only when it is empty.
+- Without the file there is no **Your team** step and no button. A file that is wrong has none either: step 2 of the setup and Settings say what is wrong with it.
 
 ## Daily use
 

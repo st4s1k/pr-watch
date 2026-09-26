@@ -427,13 +427,13 @@ def report(source, severity, message, detail=None, fix_hint=None, link=None, sta
 
     One record per distinct error (error_key: the source, the repo, and the message without its numbers, ids and
     times): a repeat counts up, moves lastSeen and keeps the newest message, detail, fix hint and link. source: the
-    part that failed ("watcher", "dashboard", "updates", "reference repos", "settings", "background job", "setup");
-    severity: info, warning, error or critical; repo: the name of the repo it is about, if any. Tokens and
-    passwords are blanked out first. The record returned has "new": True for an error not seen before, or one that
-    happens again after it stopped: what a notification would announce. Such a comeback is no longer acknowledged.
-    It stopped when recovered() was called for it; or, when the caller never calls recovered() (recovers=False),
-    when an hour went by without it. recovers=True: only recovered() says so, as a check every hour or a Mac
-    asleep is not a stop."""
+    part that failed ("watcher", "dashboard", "updates", "reference repos", "settings", "background job", "setup",
+    "team presets"); severity: info, warning, error or critical; repo: the name of the repo it is about, if any.
+    Tokens and passwords are blanked out first. The record returned has "new": True for an error not seen before,
+    or one that happens again after it stopped: what a notification would announce. Such a comeback is no longer
+    acknowledged. It stopped when recovered() was called for it; or, when the caller never calls recovered()
+    (recovers=False), when an hour went by without it. recovers=True: only recovered() says so, as a check every
+    hour or a Mac asleep is not a stop."""
     try:
         at = at or clock().strftime(STAMP)
         message = one_line(redact(str(message or "(no message)")))

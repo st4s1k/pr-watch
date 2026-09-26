@@ -1,8 +1,9 @@
 """The pages themselves. Every theme's colours are checked from common.css (no browser). The rest runs the dashboard
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
 fake launchctl), the header's chip and watch owner, the automatic-review hours, Buy me a coffee, Recent's pages,
-Settings with an older config, the Errors panel, the themes, the update dialog and What's new, and the page with
-browser storage off. Without Google Chrome those are skipped."""
+Settings with an older config, the team presets (the setup page's Your team step, Settings' Apply a team preset…),
+the Errors panel, the themes, the update dialog and What's new, and the page with browser storage off. Without Google
+Chrome those are skipped."""
 import base64
 import json
 import os
@@ -667,6 +668,166 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("getComputedStyle(document.querySelector('#refState .bad')).color"), red)
         self.assertEqual(json.loads(box.state_file("refs.json"))[arch]["sha"][:7], newer)
         self.assertEqual(page.errors(), [])
+
+    def dialog(self, page, title):
+        """The open dialog once it has this title: its rows ("li"), the line under them, its buttons, the focus."""
+        page.wait(f"document.getElementById('dialog').classList.contains('open') && document.getElementById('dlgTitle').textContent === {json.dumps(title)}")
+        return page.js("[[...document.querySelectorAll('#dlgBody li')].map(li => li.textContent),"
+                       " (document.querySelector('#dlgBody > p.meta') || {}).textContent || '',"
+                       " [...document.querySelectorAll('#dlgFoot button')].map(b => b.textContent), document.activeElement.textContent]")
+
+    def test_the_setup_page_has_a_team_step_that_shows_the_changes_first(self):
+        ready = "typeof S !== 'undefined' && S && document.getElementById('stepper').children.length"
+        stepper = "[...document.querySelectorAll('#stepper button')].map(b => b.textContent)"
+        toast = "document.querySelector('#toast.show') && document.getElementById('toastText').textContent.startsWith({}) && document.getElementById('toastText').textContent"
+        plain = self.page(f"{self.base}/setup?t={self.token}", ready=ready)
+        self.assertEqual(plain.js(stepper), ["1Check", "2You & repos", "3Options", "4Extras", "5Install"], "no presets: no step")
+        box = Sandbox(config=False, seed=False)           # a first setup, with gh logged in on a second host too
+        self.addCleanup(box.close)
+        box.presets()
+        box.hosts(lambda hosts: hosts.update({"ghe.example.com": dict(hosts["github.com"], login="octo-ghe", extra_repos=[])}))
+        box.readable_repo("corp/one", "ghe.example.com")
+        with open(box.env["PR_WATCH_PRESETS"], "w") as out:   # a wrong presets file: no step, and step 2 says why
+            out.write('{"host": "github.com", "presets": "none"}')
+        url = "{}/setup?t={}".format(*box.start_server("--setup")[1:])
+        page = self.page(url, box=box, ready=ready)
+        self.assertEqual(page.js(stepper), ["1Check", "2You & repos", "3Options", "4Extras", "5Install"])
+        page.js("step = 1; render()")
+        self.assertEqual(page.js("document.getElementById('teamsError').textContent"),
+                         "Team presets not shown: presets.json: presets: a list")
+        box.presets()
+        page.open(url)
+        page.wait(ready)
+        self.assertEqual(page.js(stepper), ["1Check", "2You & repos", "3Your team", "4Options", "5Extras", "6Install"])
+        page.js("step = 1; render()")
+        self.assertIsNone(page.js("document.getElementById('teamsError')"))
+        page.js("const h = document.getElementById('host'); h.value = 'ghe.example.com'; h.dispatchEvent(new Event('change'));"
+                " const me = document.getElementById('me'); me.value = 'octo-ghe'; me.dispatchEvent(new Event('input'))")
+        page.wait("!!document.querySelector('[data-pick=\"corp/one\"]')")
+        page.click("#next")                               # no repo yet: they may come from the team
+        page.wait("document.querySelector('#step h2').textContent === '3 · Your team'")
+        self.assertEqual(page.js("[...document.querySelectorAll('.team')].map(t => t.textContent)"),
+                         ["Rockets3 repos on github.com: api, web, jobsChoose…", "Moons1 repo on github.com: toolsChoose…"])
+        page.click("#next")
+        self.assertEqual(page.wait(toast.format("'Choose'")), "Choose your team, or a repo in step 2")
+        page.click('[data-team="1"]')                     # Moons: its host becomes yours, as no repo is chosen yet
+        rows, stays, buttons, focused = self.dialog(page, "Apply Moons?")
+        self.assertEqual(rows, ["toolsacme/tools · Stale-main guard offPRs: 9 of 10 by @acme/moons",
+                                "GitHub hostghe.example.com → github.com"])
+        self.assertEqual((stays, buttons, focused), ("", ["Cancel", "Apply"], "Cancel"))
+        page.click("#dlgB0")                              # Cancel: nothing changes
+        page.wait("!document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(page.js("[answers.host, answers.me, answers.repos.length]"), ["ghe.example.com", "octo-ghe", 0])
+        page.click('[data-team="1"]')
+        self.dialog(page, "Apply Moons?")
+        page.click("#dlgB1")
+        self.assertEqual(page.wait(toast.format("'Moons'")), "Moons: 1 repo added, 1 setting changed")
+        page.click("#back")                               # step 2 on the new host: your login there, its repos
+        self.assertEqual(page.wait("!!document.querySelector('[data-pick=\"acme/api\"]') && document.querySelector('.chosen .pill.green')"
+                                   " && [document.getElementById('host').value, document.getElementById('me').value,"
+                                   " !!document.querySelector('[data-pick=\"corp/one\"]'), document.querySelector('.chosen').textContent]"),
+                         ["github.com", "octo-reviewer", False, "acme/tools✕"])
+        page.click("#next")
+        page.wait("document.querySelector('#step h2').textContent === '3 · Your team'")
+        self.assertEqual(page.js("[...document.querySelectorAll('.team')].map(t => t.textContent)"),
+                         ["Rockets3 repos: api, web, jobsChoose…", "Moons1 repo: tools · you watch them allChoose…"])
+        page.click('[data-team="0"]')
+        rows, stays, buttons, focused = self.dialog(page, "Apply Rockets?")
+        self.assertEqual(rows, ["apiacme/apiCODEOWNERS: * @acme/rockets",
+                                "webacme/web · automatic review offJira: 12 of 12 tickets in its PRs are Team = ACME-Rockets",
+                                "jobsacme/jobsCODEOWNERS: * @acme/rockets",
+                                "Automatic review hours08:00–19:00 → 09:00–17:00", "Check every1 min → 5 min",
+                                "Jira teamnone → ACME-Rockets"])
+        self.assertEqual((stays, buttons, focused), ("Not in this preset, kept: tools.", ["Cancel", "Apply"], "Cancel"))
+        self.assertEqual(page.js("document.getElementById('dlgSub').textContent"), "Nothing is removed, and nothing is saved until Install.")
+        page.click("#dlgB1")
+        self.assertEqual(page.wait(toast.format("'Rockets'")), "Rockets: 3 repos added, 3 settings changed")
+        self.assertEqual(page.js("buildConfig().repos.map(r => [r.name, r.blocker, r.auto_review !== false])"),
+                         [["tools", False, True], ["api", True, True], ["web", True, False], ["jobs", True, True]],
+                         "each repo keeps its own guard")
+        self.assertEqual(page.js("(c => [c.check_interval, c.auto_review.hours, c.jira_team])(buildConfig())"),
+                         [300, {"from": "09:00", "to": "17:00"}, "ACME-Rockets"])
+        self.assertIn("you watch them all", page.wait("document.querySelector('.team .hint').textContent"))
+        page.click('[data-team="0"]')                     # again: nothing left to change
+        rows, stays, buttons, focused = self.dialog(page, "Apply Rockets?")
+        self.assertEqual((rows, stays, buttons), ([], "Already watched, no change: api, web, jobs. Not in this preset, kept: tools.", ["Close"]))
+        self.assertIn("Nothing to change", page.js("document.getElementById('dlgBody').textContent"))
+        page.click("#dlgB0")
+        # a repo on its own host (an older config, or a preset on another host) is read there, and named with it
+        page.js("answers.repos.push({repo: 'corp/one', name: 'one', host: 'ghe.example.com'}); step = at(stepRepos); render(); checkReadable()")
+        self.assertEqual(page.wait("[...document.querySelectorAll('.chosen .pill')].every(p => /green|red/.test(p.className))"
+                                   " && [...document.querySelectorAll('.chosen .pill')].map(p => p.className + ' ' + p.textContent)"),
+                         ["pill green acme/tools✕", "pill green acme/api✕", "pill green acme/web✕", "pill green acme/jobs✕",
+                          "pill green corp/one · ghe.example.com✕"])
+        page.click('[data-drop="corp/one"]')
+        page.js("step = at(stepOptions); render()")
+        self.assertEqual(page.js("[document.getElementById('interval').value, document.getElementById('hoursFrom').value]"), ["300", "09:00"])
+        page.js("step = at(stepInstall); render()")
+        summary = page.js("document.querySelector('.summary').textContent")
+        self.assertIn("acme/tools, acme/api, acme/web, acme/jobs", summary)
+        self.assertIn("automatic review 09:00–17:00", summary)
+        self.assertEqual(page.js("document.querySelector('#step h2').textContent"), "6 · Install")
+        self.assertFalse(os.path.exists(box.config), "nothing saved before Install")
+        self.assertEqual(plain.errors() + page.errors(), [])
+
+    def test_settings_apply_a_team_preset_after_its_changes_through_the_normal_save(self):
+        plain = self.page()                               # no presets file: no button
+        plain.click("#gearBtn")
+        plain.wait("cfgLoaded && !!document.getElementById('teamBox')")
+        self.assertEqual(plain.js("loadTeams().then(() => document.getElementById('teamBox').innerHTML)"), "")
+        box = Sandbox()                                   # its own server, with the test presets
+        self.addCleanup(box.close)
+        box.presets()
+        box.edit_config(lambda config: config["repos"].append({"repo": "acme/tools", "name": "tools", "blocker": False}))
+        with open(box.env["PR_WATCH_PRESETS"], "w") as out:   # a wrong presets file first: no button, and why
+            out.write('{"host": "github.com", "presets": "none"}')
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.click("#gearBtn")
+        self.assertEqual(page.wait("document.querySelector('#teamBox .err') && document.getElementById('teamBox').textContent"),
+                         "presets.json: presets: a list")
+        box.presets()
+        page.js("closeSettings()")
+        page.click("#gearBtn")
+        page.wait("!!document.getElementById('teamBtn')")
+        page.js("document.getElementById('f_title').value = 'Team watch'")   # an edit not saved yet
+        page.click("#teamBtn")
+        self.dialog(page, "Apply a team preset")
+        self.assertEqual(page.js("[...document.querySelectorAll('#dlgBody .team')].map(t => t.textContent)"),
+                         ["Rockets3 repos: api, web, jobs · you watch 2Choose…", "Moons1 repo: tools · you watch them allChoose…"])
+        page.click('#dlgBody [data-team="0"]')
+        rows, stays, buttons, focused = self.dialog(page, "Apply Rockets?")
+        self.assertEqual(rows, ["jobsacme/jobsCODEOWNERS: * @acme/rockets",
+                                "webStale-main guard off → on · automatic review on → off",
+                                "Automatic review hoursall day → 09:00–17:00", "Check every1 min → 5 min",
+                                "Jira teamnone → ACME-Rockets"])
+        self.assertEqual((stays, buttons, focused),
+                         ("Already watched, no change: api. Not in this preset, kept: tools.", ["Cancel", "Apply"], "Cancel"))
+        self.assertEqual(page.js("document.querySelector('#dlgBody .warnbox').textContent"),
+                         "Your other unsaved changes in Settings are saved too.")
+        before, form = box.read("config.json"), page.js("JSON.stringify(readForm())")
+        page.click("#dlgB0")                              # Cancel: nothing changes
+        page.wait("!document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual((page.js("JSON.stringify(readForm())"), box.read("config.json")), (form, before))
+        page.click("#teamBtn")
+        self.dialog(page, "Apply a team preset")
+        page.click('#dlgBody [data-team="0"]')
+        self.dialog(page, "Apply Rockets?")
+        page.click("#dlgB1")                              # Apply: the Save of Settings, with its questions
+        self.dialog(page, "Reload the watcher?")
+        self.assertEqual(box.read("config.json"), before, "nothing saved yet")
+        page.click("#dlgB1")
+        self.dialog(page, "Turn on the Stale-main guard for web, jobs?")
+        self.assertEqual(box.read("config.json"), before, "nothing saved before the guard's list")
+        page.click("#dlgB2")
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        with open(box.config) as source:
+            config = json.load(source)
+        self.assertEqual([(r["name"], r["blocker"], r.get("auto_review", True)) for r in config["repos"]],
+                         [("api", True, True), ("web", True, False), ("tools", False, True), ("jobs", True, True)])
+        self.assertEqual((config["check_interval"], config["auto_review"]["hours"], config["jira_team"], config["title"]),
+                         (300, {"from": "09:00", "to": "17:00"}, "ACME-Rockets", "Team watch"))
+        self.assertEqual(plain.errors() + page.errors(), [])
 
     def test_themes_auto_follows_macos_and_the_choice_is_kept(self):
         page = self.page()

@@ -35,6 +35,9 @@ As a command (used by the shell scripts):
     prwatch.py report <source> <severity> <message> [<fix hint> [<detail file>]]   one error into errors.log,
                                          as report() does it, for a shell script (bin/release.sh); also before
                                          the config exists (then into the default state folder, if it is there)
+    prwatch.py health                    the health self-check, one line each (watcher, repos, gh logins, state
+                                         folder, config, updates), as the Errors panel's Health section shows it;
+                                         a problem found goes to errors.log. Exit 1 when a line is red
 
 The Stale-main guard ("blocker" in config.json; "stale_main_guard" is read as the same key) holds a PR
 until its checks have run on the latest default branch.
@@ -94,10 +97,12 @@ DEFAULTS = {
     "update_branch": "",
     "auto_update": False,
     "auto_review": {},
+    "errors": {},
     "repos": [],
 }
 AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "hours": {"from": "08:00", "to": "19:00"},
                  "background": True, "session_minutes": 30, "stay_open_minutes": 30}
+ERRORS_DEFAULTS = {"still_failing_minutes": 30}        # an error that goes on notifies again this often (0: never)
 HHMM = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])$")
 HOURS_RULE = "a time of day, 24 h (HH:MM, e.g. 08:00)"
 LINES = re.compile(r"\((\d+) lines?\)")
@@ -177,6 +182,8 @@ def expand(raw):
     hours = config["auto_review"]["hours"] if isinstance(config["auto_review"]["hours"], dict) else {}
     config["auto_review"]["hours"] = {end: hhmm(hours.get(end)) or AUTO_DEFAULTS["hours"][end]
                                       for end in ("from", "to")}
+    errors = config["errors"] if isinstance(config["errors"], dict) else {}
+    config["errors"] = dict(ERRORS_DEFAULTS, **{key: value for key, value in errors.items() if value not in (None, "")})
     config["repos"] = [repo_entry(config, entry) for entry in config["repos"]]
     return config
 
@@ -425,15 +432,17 @@ def errors_path(state_dir, older=False):
 
 
 TEXTS = ("id", "key", "source", "severity", "message", "detail", "fixHint", "link", "firstSeen", "lastSeen",
-         "recoveredAt", "acknowledgedAt")                # a record's fields that are text (or null)
+         "recoveredAt", "acknowledgedAt", "notice", "noticeAt", "failingSince")   # a record's text fields (or null)
 
 
 def well_formed(record):
-    """A record as report() writes it: an id, a lastSeen stamp, a whole count, text where text belongs."""
+    """A record as report() writes it: an id, a lastSeen stamp (and noticeAt, when there is one), a whole count, text
+    where text belongs."""
     try:
         return isinstance(record, dict) and bool(record.get("id")) and isinstance(record.get("count", 0), int) \
             and all(isinstance(record.get(field), (str, type(None))) for field in TEXTS) \
-            and bool(parse_stamp(record["lastSeen"]))
+            and bool(parse_stamp(record["lastSeen"])) \
+            and (not record.get("noticeAt") or bool(parse_stamp(record["noticeAt"])))
     except (KeyError, TypeError, ValueError):
         return False
 
@@ -505,22 +514,31 @@ def change_errors(state_dir, change):
 
 
 def report(source, severity, message, detail=None, fix_hint=None, link=None, state_dir=None, at=None, repo=None,
-           recovers=False):
+           recovers=False, quiet=False):
     """Records one error in <state_dir>/errors.log (the dashboard's Errors panel) and returns its record, or None
     when it could not be written. Never raises: a failure to report must not stop what failed.
 
     One record per distinct error (error_key: the source, the repo, and the message without its numbers, ids and
     times): a repeat counts up, moves lastSeen and keeps the newest message, detail, fix hint and link. source: the
     part that failed ("watcher", "dashboard", "updates", "reference repos", "settings", "background job", "setup",
-    "team presets", "background reviews"); severity: info, warning, error or critical; repo: the name of the repo it
-    is about, if any.
-    Tokens and passwords are blanked out first. The record returned has "new": True for an error not seen before,
-    or one that happens again after it stopped: what a notification would announce. Such a comeback is no longer
-    acknowledged. It stopped when recovered() was called for it; or, when the caller never calls recovered()
-    (recovers=False), when an hour went by without it. recovers=True: only recovered() says so, as a check every
-    hour or a Mac asleep is not a stop."""
+    "team presets", "background reviews", "health"); severity: info, warning, error or critical; repo: the name of
+    the repo it is about, if any. Tokens and passwords are blanked out first. The record returned has "new": True for
+    an error not seen before, or one that happens again after it stopped. Such a comeback is no longer acknowledged,
+    unless it was announced and is back before it stayed fixed STAYS_FIXED (fixing: the same stretch). It stopped
+    when recovered() was called for it; or, when the caller never calls recovered() (recovers=False), when an hour
+    went by without it. recovers=True: only recovered() says so, as a check every hour or a Mac asleep is not a stop.
+
+    An error or critical one is also announced (next_notice): a notification the first time in each stretch, and
+    "still failing" every errors.still_failing_minutes while it goes on; announce_recovered() says it works again
+    once it stayed fixed STAYS_FIXED, so an error that comes and goes stays one stretch. The record keeps the last
+    announcement (notice, noticeAt), written under the same lock as the count, so the watcher and the dashboard
+    never announce one event twice; the dashboard shows it as a toast too. A critical error of the health check
+    that errors.log cannot take is announced all the same (unwritten). quiet=True: recorded, not announced (an
+    automatic update that failed is tried again by itself 30 min later, without a notification)."""
     try:
         at = at or clock().strftime(STAMP)
+        config = settings_or_defaults()
+        state_dir = state_dir or config["state_dir"]
         message = one_line(redact(str(message or "(no message)")))
         detail = redact(str(detail)).strip() if detail else None
         if detail and len(detail) > DETAIL_MAX:
@@ -540,28 +558,204 @@ def report(source, severity, message, detail=None, fix_hint=None, link=None, sta
             else:                                       # it stopped: recovered since, or quiet for an hour
                 new = (record.get("recoveredAt") or "") >= record["lastSeen"] \
                     or not recovers and parse_stamp(at) - parse_stamp(record["lastSeen"]) > REOPEN_AFTER
-                if new:
-                    record.update(acknowledged=False, acknowledgedAt=None)
+            if new and not fixing(record, at):          # a new stretch: announced afresh, and no longer acknowledged
+                record.update(acknowledged=False, acknowledgedAt=None, notice=None, noticeAt=None, failingSince=at)
             record.update(fields, count=int(record.get("count") or 0) + 1, recoveredAt=None)
-            return dict(record, new=new)
-        return change_errors(state_dir or load(allow_missing=True)["state_dir"], add)
+            notice = None if quiet else next_notice(record, at, config)
+            if notice:
+                record.update(notice=notice, noticeAt=at)
+            return dict(record, new=new, announce=bool(notice) and not same_cause(records, record))
+        try:
+            record = change_errors(state_dir, add)
+        except OSError:                                 # errors.log cannot be written: read-only folder, full disk
+            return unwritten(key, source, fields, at, state_dir, config)
+        if record and record["announce"]:
+            announce(record, state_dir, config)
+        return record
     except Exception:                                   # reporting never breaks the caller
         return None
 
 
-def recovered(source, message, state_dir=None, at=None, repo=None):
+def recovered(source, message, state_dir=None, at=None, repo=None, prefix=False, but=None):
     """The error `message` of `source` (about `repo`) works again (the watcher saw that step run fine): its record
-    says since when, and once acknowledged it comes back the next time it happens. Never raises."""
+    says since when, and once acknowledged it comes back the next time it happens. prefix=True: every error of
+    `source` whose message starts with `message`, but the one whose message is `but` (a part that fails in another
+    way now). One that was announced is announced again once it stays fixed (announce_recovered). Never raises."""
     key = error_key(source, one_line(redact(str(message))), repo)
+    kept = error_key(source, one_line(redact(str(but))), repo) if but else None
+
+    def matches(found):
+        return (found.startswith(key) if prefix else found == key) and found != kept
 
     def mark(records):
+        when = at or clock().strftime(STAMP)
         for record in records:
-            if record.get("key") == key and not record.get("recoveredAt"):
-                record["recoveredAt"] = at or clock().strftime(STAMP)
+            if matches(record.get("key") or "") and not record.get("recoveredAt"):
+                record["recoveredAt"] = when
     try:
-        change_errors(state_dir or load(allow_missing=True)["state_dir"], mark)
+        for found in [found for found in UNWRITTEN if matches(found)]:
+            del UNWRITTEN[found]
+        state_dir = state_dir or settings_or_defaults()["state_dir"]
+        if any(matches(record.get("key") or "") and not record.get("recoveredAt")
+               for record in read_errors(state_dir)):   # nothing to mark: no lock, no write
+            change_errors(state_dir, mark)
     except Exception:                                   # reporting never breaks the caller
         pass
+
+
+# ---------- announcing errors: a notification, and a toast on the dashboard ----------
+
+NOTICE_SEVERITIES = ("error", "critical")              # a warning or an info shows only in the Errors panel
+SAME_CAUSE = timedelta(minutes=10)                     # errors with one cause announced this close: one notification
+STAYS_FIXED = timedelta(minutes=10)                    # an announced error fixed this long is announced as working
+                                                       # again; one back before that goes on in the same stretch
+GH_COMMAND = re.compile(r"^gh [^:]*: ")                # what gh() puts in front of a failure: "gh pr list: "
+UNWRITTEN = {}                                         # error key -> its last announcement, for a critical error of
+                                                       # the health check errors.log could not take (this process)
+
+
+def fixing(record, at):
+    """True while an announced error works again but has not stayed so STAYS_FIXED: "works again" is not said
+    yet, and if it happens again now, that is the same stretch (no new "failed", "still failing" keeps its time)."""
+    return record.get("notice") in ("failing", "still") and bool(record.get("recoveredAt")) \
+        and parse_stamp(at) - parse_stamp(record["recoveredAt"]) < STAYS_FIXED
+
+
+def announce_recovered(state_dir=None, at=None):
+    """Announces "works again" for each announced error that stayed fixed STAYS_FIXED since recovered() said so.
+    The watcher calls it after each check, the dashboard's health check every 5 min. Never raises."""
+    at = at or clock().strftime(STAMP)
+
+    def fixed(record):
+        return record.get("notice") in ("failing", "still") and bool(record.get("recoveredAt")) \
+            and not fixing(record, at)
+
+    def mark(records):
+        told = []
+        for record in records:
+            if fixed(record):
+                record.update(notice="recovered", noticeAt=at)
+                if not same_cause(records, record):
+                    told.append(dict(record))
+        return told
+    try:
+        config = settings_or_defaults()
+        state_dir = state_dir or config["state_dir"]
+        if any(fixed(record) for record in read_errors(state_dir)):   # nothing to say: no lock, no write
+            for record in change_errors(state_dir, mark) or []:
+                announce(record, state_dir, config)
+    except Exception:                                   # reporting never breaks the caller
+        pass
+
+
+def unwritten(key, source, fields, at, state_dir, config):
+    """A critical error of the health check that errors.log cannot take (the state folder read-only, the disk full)
+    is announced all the same: the first time, then "still failing" as a recorded one. Its last announcement is kept
+    in this process (the dashboard runs the health check every 5 min, and its State folder line names the cause);
+    recovered() forgets it. Not the watcher's: each check is a new process, and would announce it again. Returns
+    None: nothing is recorded."""
+    if fields["severity"] != "critical" or source != "health":
+        return None
+    last = UNWRITTEN.get(key)
+    every = still_failing_minutes(config)
+    if last and not (every and parse_stamp(at) - parse_stamp(last["noticeAt"]) >= timedelta(minutes=every)):
+        return None
+    record = dict(fields, id=hashlib.sha1(key.encode()).hexdigest()[:12], key=key, source=source, noticeAt=at,
+                  notice="still" if last else "failing", failingSince=last["failingSince"] if last else at)
+    UNWRITTEN[key] = record
+    announce(record, state_dir, config)
+    return None
+
+
+def settings_or_defaults():
+    """The config, or the defaults when config.json cannot be read (reporting that must still work)."""
+    try:
+        return load(allow_missing=True)
+    except Exception:
+        return expand({})
+
+
+def still_failing_minutes(config):
+    try:
+        return max(0, int(config["errors"]["still_failing_minutes"]))
+    except (KeyError, TypeError, ValueError):
+        return ERRORS_DEFAULTS["still_failing_minutes"]
+
+
+def next_notice(record, at, config):
+    """What to announce about a record just counted: "failing" (not announced yet in this stretch), "still" (still
+    failing still_failing_minutes after the last announcement; not once acknowledged: you know), or None. Only an
+    error or critical one."""
+    if record.get("severity") not in NOTICE_SEVERITIES:
+        return None
+    if record.get("notice") in (None, "recovered") or not record.get("noticeAt"):
+        if "notice" not in record and record.get("acknowledged"):   # from before notifications, acknowledged: you know
+            return None
+        return "failing"
+    every = still_failing_minutes(config)
+    if record.get("acknowledged") or not every:
+        return None
+    return "still" if parse_stamp(at) - parse_stamp(record["noticeAt"]) >= timedelta(minutes=every) else None
+
+
+def cause(record):
+    """What errors must share to be one notification: gh logged out on a host, or GitHub down (their fix hint names
+    the host); else the same failure in another step or repo, whatever gh command met it ("web watch failed: gh pr
+    list: X", "web: GitHub read failed: gh api repos/acme/web: X"). A fix hint that fits any error ("It is tried
+    again at the next check.") joins nothing."""
+    message = record.get("message") or ""
+    if failure_kind(message) in ("auth", "down") and record.get("fixHint"):
+        return record["fixHint"]
+    return error_key("", GH_COMMAND.sub("", message.split(" failed: ", 1)[-1]))
+
+
+def same_cause(records, record):
+    """True when another error with the same cause and severity got the same announcement in the last 10 minutes:
+    gh logged out fails every repo's steps at once, and one notification says it. The record still keeps its
+    announcement (the dashboard's toast counts them all)."""
+    same = (cause(record), record.get("severity"), record.get("notice"))
+    at = parse_stamp(record["noticeAt"])
+    return any(other is not record and other.get("noticeAt")
+               and (cause(other), other.get("severity"), other.get("notice")) == same
+               and abs(at - parse_stamp(other["noticeAt"])) <= SAME_CAUSE for other in records)
+
+
+def notice_text(record):
+    """(text, subtitle) of a record's announcement: the notification and the dashboard's toast."""
+    name, message = record.get("severity", "error").capitalize(), record["message"]
+    if record.get("notice") == "recovered":                 # "web watch failed: HTTP 500" -> "web watch works again"
+        failed = message.split(" failed", 1)[0] if " failed" in message else None
+        return (f"{failed} works again" if failed else f"Fixed: {message}"), f"Recovered · {record['source']}"
+    if record.get("notice") == "still":
+        since = parse_stamp(record.get("failingSince") or record["firstSeen"]).astimezone().strftime("%H:%M")
+        return f"Still failing since {since}: {message}", f"{name} · {record['source']}"
+    return message, f"{name} · {record['source']}"
+
+
+def notifications_on(config, state_dir=None):
+    """The Notifications switch: config "notifications", and no .pr-watchd.no-notify in the state folder."""
+    return bool(config.get("notifications", True)) and not os.path.exists(
+        os.path.join(state_dir or config["state_dir"], ".pr-watchd.no-notify"))
+
+
+def announce(record, state_dir, config):
+    """One notification for a record's announcement, while the Notifications switch is on; a critical error also
+    with it off. None while paused (Pause: no notifications until you resume). A newer one about the same error
+    replaces the older (terminal-notifier's group); a click opens its link."""
+    if pause_state(dict(config, state_dir=state_dir or config["state_dir"])):
+        return
+    if record.get("severity") != "critical" and not notifications_on(config, state_dir):
+        return
+    text, subtitle = notice_text(record)
+    notify(config, text, url=record.get("link"), group=f"pr-watch-error-{record['id']}", subtitle=subtitle)
+
+
+def notices(state_dir, since):
+    """The announcements made since `since` (a stamp), oldest first: the dashboard's toasts."""
+    found = [record for record in read_errors(state_dir) if (record.get("noticeAt") or "") > since]
+    return [{"id": record["id"], "notice": record["notice"], "at": record["noticeAt"],
+             "severity": record.get("severity"), "text": notice_text(record)[0]}
+            for record in sorted(found, key=lambda record: record["noticeAt"])]
 
 
 def acknowledge(state_dir, ids=None, at=None):
@@ -850,10 +1044,10 @@ def dismiss_reviews(repo, number, reviews, message):
     return failures
 
 
-def log_action(state_dir, line):
-    """One line in <state_dir>/actions.log. Never raises: the folder may be gone (uninstall --purge)."""
+def log_action(state_dir, line, name="actions.log"):
+    """One line in <state_dir>/actions.log (or `name`). Never raises: the folder may be gone (uninstall --purge)."""
     try:
-        with open(os.path.join(state_dir, "actions.log"), "a") as log:
+        with open(os.path.join(state_dir, name), "a") as log:
             log.write(f"{now()} {one_line(line, 1000)}\n")
     except OSError:
         pass
@@ -1022,6 +1216,91 @@ def describe(text, source="event"):
         return {"short": f"{tag}: {branch} moved after your approval", "kind": "main", "name": name,
                 "number": number}
     return {"short": f"{tag}: {rest}", "kind": "other", "name": name, "number": number}
+
+
+ACTIVITY_KINDS = ("hold", "note", "release", "unblock", "review", "update", "config")   # the Activity panel's filter
+SETTINGS_LOG = "settings.log"                          # one line per save of config.json that changed something,
+                                                       # and per other change of this install: a team preset, an
+                                                       # import, the watcher moved here (SETTINGS_LINES)
+SETTINGS_LINES = ("team preset", "settings imported from ", "watcher moved here from ")
+LINK_AT_END = re.compile(r" · (https?://\S+)$")         # what the watcher posted or dismissed, when GitHub names it:
+                                                       # "... · https://github.com/acme/api/pull/7#pullrequestreview-9"
+
+
+def activity(text):
+    """What one line of actions.log or settings.log (without its time) did under your name, for the Activity panel:
+    {"kind" (one of ACTIVITY_KINDS), "name", "number", "short", "link" (the review or comment posted, when the line
+    names it)}; None for a line that is not such an action (a failing step, a refused update, a background review
+    that could not start or may wait for an answer). "review": a background review session (bin/background.py)
+    started, finished, stopped or closed; one that stopped or failed also dismissed its "reviewing" lock."""
+    found = LINK_AT_END.search(text)
+    link = found.group(1) if found else None
+    text = LINK_AT_END.sub("", text)
+    if text.startswith("config changed: "):
+        return {"kind": "config", "name": None, "number": None, "link": None,
+                "short": "Settings changed: " + text[len("config changed: "):]}
+    if text.startswith(SETTINGS_LINES):                 # "team preset saved: Payments": ⚙ Settings has it too
+        return {"kind": "config", "name": None, "number": None, "link": None, "short": text[:1].upper() + text[1:]}
+    updated = re.match(r"^pr-watch (auto-)?updated (\S+) -> (\S+)( \(app\))?", text)
+    if updated:
+        how = "Updated by itself" if updated.group(1) else "Updated"
+        app = " (the app)" if updated.group(4) else ""
+        return {"kind": "update", "name": None, "number": None, "link": None,
+                "short": f"{how} {updated.group(2)} → {updated.group(3)}{app}"}
+    pr = PR_LINE.match(text)
+    if not pr or ": " not in text:
+        return None
+    name, number, body = pr.group("name"), int(pr.group("number")), text.split(": ", 1)[1]
+    why = "conflicts with main" if "conflicts with" in body else "checks ran on old main"
+    released = re.search(r"released from (.+?) \((.+)\)$", body)
+    if body.startswith("background review "):          # "started (tmux pr-watch-web-77)", "finished; tmux ..."
+        what = re.split(r" \(tmux |; ", body[len("background review "):])[0]
+        if what.startswith(("not started", "may be waiting")):
+            return None
+        kind, short = "review", f"review {what}" + (" in the background" if what == "started" else "")
+    elif body.startswith("request changes"):
+        kind, short = "hold", f"held: {why}"
+    elif body.startswith("comment: "):
+        kind, short = "note", f"noted in a comment: {why}"
+    elif "unblocked from the dashboard" in body:
+        kind, short = "unblock", "unblocked by you"
+    elif released:
+        kind, short = "release", f"released: {released.group(2)} (from {released.group(1)})"
+    elif body.startswith("dismiss") and "cancelled its block" in body:
+        kind, short = "release", "old hold dismissed: a new one replaces it"
+    elif body.startswith("dismiss"):
+        kind, short = "release", "released: checks now on latest main"
+    else:
+        return None
+    return {"kind": kind, "name": name, "number": number, "short": f"{name} #{number} {short}", "link": link}
+
+
+def config_changes(old, new):
+    """The keys a save of config.json changes, compared as the watcher reads them (a default written out is no
+    change; a repo by its own keys): "check_interval", "auto_review.hours.from", "repos.web.blocker",
+    "repos.web added"."""
+    before, after = expand(old), expand(new)
+    changes = []
+
+    def walk(one, two, path):
+        for key in sorted(set(one) | set(two)):
+            if key == "repos" and not path:
+                continue
+            if isinstance(one.get(key), dict) and isinstance(two.get(key), dict):
+                walk(one[key], two[key], f"{path}{key}.")
+            elif one.get(key) != two.get(key):
+                changes.append(path + key)
+    walk(before, after, "")
+    own = {"github_host": None, "me": None}             # a repo's own keys: a new top-level "me" is one change
+    olds = {repo["repo"]: repo for repo in (repo_entry(own, entry) for entry in old.get("repos") or [])}
+    news = {repo["repo"]: repo for repo in (repo_entry(own, entry) for entry in new.get("repos") or [])}
+    for full in sorted(set(olds) | set(news), key=lambda full: (news.get(full) or olds[full])["name"]):
+        one, two = olds.get(full), news.get(full)
+        if not one or not two:
+            changes.append(f"repos.{(two or one)['name']} {'added' if two else 'removed'}")
+            continue
+        changes += [f"repos.{two['name']}.{field}" for field in sorted(two) if one.get(field) != two[field]]
+    return changes
 
 
 def short_event(name, line):
@@ -1327,9 +1606,15 @@ def watch_owner(config, now=None):
 
 
 def save_config(raw, backup=False):
-    """Writes config.json atomically; with backup, the previous version goes to config.json.bak first."""
+    """Writes config.json atomically; with backup, the previous version goes to config.json.bak first. What changed
+    goes to settings.log ("config changed: check_interval, repos.web.blocker"): the dashboard's Activity panel. Not
+    to actions.log: a review session's Monitor wakes on each of its lines, and Recent lists them."""
     path = config_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    try:
+        old = read_raw()
+    except (OSError, ValueError):
+        old = None
     if backup and os.path.exists(path):
         with open(path) as current, open(path + ".bak.tmp", "w") as bak:
             bak.write(current.read())
@@ -1338,6 +1623,12 @@ def save_config(raw, backup=False):
         json.dump(raw, out, indent=2)
         out.write("\n")
     os.replace(path + ".tmp", path)
+    try:
+        changed = config_changes(old, raw) if isinstance(old, dict) else []
+    except Exception:                                   # a hand-edited old file: the save counts, the list does not
+        changed = []
+    if changed:
+        log_action(expand(raw)["state_dir"], "config changed: " + ", ".join(changed), SETTINGS_LOG)
 
 
 def read_raw():
@@ -1380,6 +1671,24 @@ def render_plist(config, repo_dir=REPO_DIR):
     return text
 
 
+def print_health():
+    """`prwatch.py health`: the health check, one line each, what it found recorded in errors.log. A config.json that
+    does not parse gives only its own line: the others need it. Returns the exit code: 1 when a line is red."""
+    import setup                                        # setup.py holds the checks (and Settings' validate)
+    try:
+        config = load()
+    except Exception:                                   # does not parse, or not an object
+        lines = [setup.config_line()]
+    else:
+        lines = setup.health(config, fresh=True)
+        setup.health_report(lines, config["state_dir"])
+    for line in lines:
+        print(f"{setup.HEALTH_WORDS[line['level']]:<5} {line['name']}: {line['text']}")
+        if line["level"] != "green" and line.get("fix"):
+            print(f"      fix: {line['fix']}")
+    return 1 if any(line["level"] == "red" for line in lines) else 0
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -1397,6 +1706,8 @@ def main():
                 pass
         report(sys.argv[2], sys.argv[3], sys.argv[4], detail, hint or None)
         return
+    if action == "health":
+        sys.exit(print_health())
     config = load()
     if action == "get":
         key = sys.argv[2]

@@ -1,10 +1,15 @@
 """The dashboard server's API in a sandbox: a temp HOME, a temp config, the fake gh (every change it would
-make on GitHub is only recorded) and the fake launchctl."""
+make on GitHub is only recorded) and the fake launchctl. An error this process reports itself is announced to a
+file in its own temp folder, never on the screen."""
+import atexit
+import fcntl
 import json
 import os
 import plistlib
 import re
+import shutil
 import sys
+import tempfile
 import time
 import unittest
 import urllib.error
@@ -16,6 +21,9 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
+NOTICES = tempfile.mkdtemp(prefix="pr-watch-notices-")
+atexit.register(shutil.rmtree, NOTICES, True)
+os.environ["PR_WATCH_NOTIFIER_LOG"] = os.path.join(NOTICES, "notifications.log")
 import prwatch  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
@@ -66,6 +74,31 @@ def errors(box):
 
 def utc(text):
     return datetime.strptime(text, STAMP).replace(tzinfo=timezone.utc)
+
+
+def install_plist(box):
+    """The LaunchAgent's plist, as the setup writes it (not loaded yet). Returns its path."""
+    label = json.loads(box.read("config.json"))["label"]
+    plist = os.path.join(box.home, "Library", "LaunchAgents", label + ".plist")
+    os.makedirs(os.path.dirname(plist), exist_ok=True)
+    with open(plist, "wb") as out:
+        plistlib.dump({"Label": label, "StartInterval": 60}, out)
+    return plist
+
+
+def load_plist(box, plist):
+    """The fake launchctl: loaded."""
+    os.makedirs(os.path.join(box.fake, "launchd"), exist_ok=True)
+    with open(os.path.join(box.fake, "launchd", os.path.basename(plist)[:-len(".plist")] + ".loaded"), "w") as out:
+        out.write(plist)
+
+
+def checks(box, finished, started=None, repos=None):
+    """The watcher's marks: health.json (the last check that finished) and .pr-watchd.last (the last one started)."""
+    with open(os.path.join(box.state, "health.json"), "w") as out:
+        json.dump({"finishedAt": stamp(finished), "repos": repos or {}}, out)
+    with open(os.path.join(box.state, ".pr-watchd.last"), "w") as out:
+        out.write(stamp(started or finished) + "\n")
 
 
 def pr(status, name, number):
@@ -170,7 +203,7 @@ class Dashboard(unittest.TestCase):
         self.assertEqual((defaults["update_check_interval"], defaults["check_interval"], defaults["tickets_dir"]),
                          (21600, 60, "~/tickets"))
         keys = [key for key in defaults if key not in ("me", "repos")]
-        for how, change in (("left out", lambda config, key: config.pop(key)),   # a config.json of an older version
+        for how, change in (("left out", lambda config, key: config.pop(key, None)),   # a config.json of an older version
                             ("null", lambda config, key: config.update({key: None})),   # an empty number field
                             ("empty", lambda config, key: config.update({key: ""}))):
             with self.subTest(how):
@@ -189,7 +222,7 @@ class Dashboard(unittest.TestCase):
                                                            "session_minutes": 30, "stay_open_minutes": 30})
         wrong = dict(saved["config"], check_interval="soon", update_check_interval=100, label="a label", me="",
                      auto_review={"hours": {"from": "25:00", "to": "7:30"}, "session_minutes": 0, "stay_open_minutes": "x"},
-                     repos=[dict(saved["config"]["repos"][0], folder=self.box.home)])
+                     repos=[dict(saved["config"]["repos"][0], folder=self.box.home)], errors={"still_failing_minutes": -5})
         code, answer = self.api.call("/api/config", {"config": wrong, "check": True})
         self.assertEqual(answer["errors"], {"check_interval": "a number of seconds",
                                             "update_check_interval": "0 (off) or at least 300 seconds",
@@ -197,7 +230,8 @@ class Dashboard(unittest.TestCase):
                                             "auto_review.hours.from": "a time of day, 24 h (HH:MM, e.g. 08:00)",
                                             "auto_review.session_minutes": "a whole number of minutes, 1 or more",
                                             "auto_review.stay_open_minutes": "a whole number of minutes, 0 or more",
-                                            "repos.0": f"local folder: {self.box.home} is not a git folder"})
+                                            "repos.0": f"local folder: {self.box.home} is not a git folder",
+                                            "errors.still_failing_minutes": "a whole number of minutes, 0 or more"})
         self.assertEqual(answer["config"]["auto_review"]["hours"]["to"], "07:30", "a right one is written as HH:MM")
 
     def test_approval_skip_checks_are_names_one_per_line(self):
@@ -645,6 +679,10 @@ class Changes(unittest.TestCase):
         self.assertEqual((record["source"], record["severity"], record["link"]), ("dashboard", "warning",
                                                                                   "https://www.githubstatus.com"))
         self.assertEqual(self.api.status()["errors"], {"open": 1, "worst": "warning"}, "the Errors button's badge")
+        self.box.repo("acme/web", lambda r: r.pop("error"))
+        self.assertTrue(self.box.wait_for(lambda: not next(r for r in self.api.status()["repos"] if r["name"] == "web")
+                                          .get("stale"), timeout=60, step=2))
+        self.assertTrue(errors(self.box)[record["message"]]["recoveredAt"], "the dashboard's read works again")
 
     def test_errors_are_listed_newest_first_and_acknowledged(self):
         state = self.box.state
@@ -681,6 +719,314 @@ class Changes(unittest.TestCase):
         self.assertEqual((record["source"], record["severity"]), ("settings", "error"))
         self.assertIn("Traceback", record["detail"])
         self.assertIn("Save again", record["fixHint"])
+
+
+class Health(unittest.TestCase):
+    """The health self-check: /api/health (the Errors panel's Health section) and `prwatch.py health`; what it finds
+    goes to errors.log, and a critical one is a notification."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        proc, base, token = self.box.start_server()
+        self.api = Client(base, token)
+
+    def lines(self, fresh=False):
+        code, answer = self.api.call("/api/health" + ("?fresh=1" if fresh else ""))
+        self.assertEqual(code, 200, answer)
+        return {line["id"]: (line["level"], line["text"]) for line in answer["checks"]}
+
+    def notified(self, text):
+        return [n for n in self.box.notifications() if n[n.index("-message") + 1] == text]
+
+    def test_each_part_says_how_it_stands_and_a_problem_is_reported(self):
+        box = self.box
+        lines = self.lines()
+        self.assertEqual(list(lines), ["watcher", "repo:api", "repo:web", "login:github.com", "state", "config", "updates"])
+        self.assertEqual([lines[part] for part in lines], [
+            ("red", "not installed: nothing is checked"), ("amber", "not checked yet"), ("amber", "not checked yet"),
+            ("green", "logged in as octo-reviewer"), ("green", f"{box.state} is writable"), ("green", "config.json is valid"),
+            ("green", "no look yet · no look by itself (Update check every: 0)")])
+        self.assertEqual(errors(box), {}, "nothing to report: a watcher not installed is your choice")
+        plist = install_plist(box)
+        self.assertEqual(self.lines()["watcher"], ("red", "not loaded: nothing is checked"))
+        self.assertEqual((errors(box)["Watcher: not loaded"]["severity"], len(self.notified("Watcher: not loaded"))),
+                         ("critical", 1))
+        load_plist(box, plist)
+        now = datetime.now(timezone.utc)
+        checks(box, finished=now - timedelta(minutes=10), started=now - timedelta(seconds=5))
+        self.assertEqual(self.lines()["watcher"], ("red", "last check 10 min ago, but it checks every 1 min"),
+                         "checks start but none ends (a crash at the end of each): counted from the last finished one")
+        self.assertTrue(errors(box)["Watcher: not loaded"]["recoveredAt"], "it fails another way now")
+        with open(os.path.join(box.state, ".pr-watchd.lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)                # a check that runs now, slowly (GitHub is slow)
+            self.assertEqual(self.lines()["watcher"], ("amber", "checking now, slowly: last check 10 min ago"))
+            self.assertTrue(errors(box)["Watcher: no check for 3 intervals"]["recoveredAt"], "no stop")
+            checks(box, finished=datetime.now(timezone.utc))
+            self.assertRegex(" ".join(self.lines()["watcher"]), r"^green checking now · last check \d s ago \(every 1 min\)$")
+        self.assertRegex(" ".join(self.lines()["watcher"]), r"^green running · last check \d s ago \(every 1 min\)$")
+        self.assertEqual(self.notified("Fixed: Watcher: no check for 3 intervals"), [],
+                         "said once it stays fixed 10 min (test_errors)")
+
+        box.hosts(lambda h: h["github.com"].update(state="logged-out"))
+        self.assertEqual(self.lines()["login:github.com"][0], "green", "gh's answer is kept 5 min: it is slow")
+        level, text = self.lines(fresh=True)["login:github.com"]
+        self.assertEqual(level, "red")
+        self.assertTrue(text.startswith("not logged in: To get started with GitHub CLI, please run: gh auth login"), text)
+        record = errors(box)["gh on github.com: not logged in"]
+        self.assertEqual((record["source"], record["severity"]), ("health", "critical"))
+        self.assertTrue(record["fixHint"].startswith("Log gh in to github.com"), record["fixHint"])
+        self.assertEqual([n[n.index("-subtitle") + 1] for n in self.notified("gh on github.com: not logged in")],
+                         ["Critical · health"])
+        self.assertIn("gh on github.com: not logged in", [n["text"] for n in self.api.call("/api/status")[1]["notices"]],
+                      "the page toasts it too")
+        box.hosts(lambda h: h["github.com"].update(state="ok"))
+        self.assertEqual(self.lines(fresh=True)["login:github.com"][0], "green")
+        self.assertTrue(errors(box)["gh on github.com: not logged in"]["recoveredAt"])
+
+        box.edit_config(lambda c: c.update(check_interval=10, errors={"still_failing_minutes": -1}))
+        self.assertEqual(self.lines()["config"], ("red", "check_interval: 0 (manual) or at least 30 seconds (+1 more)"))
+        self.assertEqual(errors(box)["Config: check_interval: 0 (manual) or at least 30 seconds (+1 more)"]["severity"], "error")
+        box.edit_config(lambda c: c.update(check_interval=60, errors={}))
+        self.assertEqual(self.lines()["config"], ("green", "config.json is valid"))
+        self.assertTrue(all(r["recoveredAt"] for message, r in errors(box).items() if message.startswith("Config:")))
+
+    def test_each_line_that_is_not_green_says_why(self):
+        box = self.box
+        load_plist(box, install_plist(box))
+        now = datetime.now(timezone.utc)
+        checks(box, finished=now - timedelta(minutes=10), repos={
+            "api": {"ok": True, "lastGoodAt": stamp(now - timedelta(minutes=10))},
+            "web": {"ok": False, "step": "watch", "error": "gh: Server Error (HTTP 500)",
+                    "since": stamp(now - timedelta(hours=1)), "lastGoodAt": stamp(now - timedelta(hours=2))}})
+        with open(os.path.join(box.state, "update.json"), "w") as out:
+            json.dump({"checkedAt": stamp(now), "error": "git fetch: could not read from remote"}, out)
+        box.hosts(lambda h: h["github.com"].update(login="other-user"))
+        lines = self.lines(fresh=True)
+        since = (now - timedelta(hours=1)).astimezone().strftime("%H:%M")
+        self.assertEqual({part: lines[part] for part in ("repo:api", "repo:web", "login:github.com", "updates")}, {
+            "repo:api": ("amber", "last good check 10 min ago"),
+            "repo:web": ("red", f"watch failing since {since} (last good check 2 h ago): gh: Server Error (HTTP 500)"),
+            "login:github.com": ("red", "logged in as other-user, not octo-reviewer: nothing is posted"),
+            "updates": ("amber", "the last look failed: git fetch: could not read from remote")})
+        record = errors(box)["gh on github.com: logged in as someone else"]
+        self.assertEqual((record["severity"], record["source"]), ("critical", "health"))
+        self.assertEqual(sorted(errors(box)), ["Watcher: no check for 3 intervals",
+                                               "gh on github.com: logged in as someone else"],
+                         "a failing repo and a failed look for updates report themselves")
+
+    def test_github_out_of_reach_is_no_login_problem(self):
+        """Finding: with the network or the VPN down, gh auth status says "the token is invalid", and the health check
+        sent a critical "not logged in" every 30 min. It asks as the watcher does (gh api user)."""
+        box = self.box
+        box.hosts(lambda h: h["github.com"].update(state="down"))
+        level, text = self.lines(fresh=True)["login:github.com"]
+        self.assertEqual((level, text), ("amber", "cannot reach github.com: error connecting to api.github.com check "
+                                                  "your internet connection or https://githubstatus.com"))
+        self.assertEqual([message for message in errors(box) if message.startswith("gh on")], [])
+        self.assertEqual(self.notified("gh on github.com: not logged in"), [])
+        result = box.run([os.path.join(os.path.dirname(TESTS), "tests", "fake-gh", "gh"), "auth", "status"])
+        self.assertEqual(result.returncode, 1, "the fake answers as real gh does")
+        self.assertIn("X Failed to log in to github.com account octo-reviewer", result.stderr)
+
+    def test_manual_and_paused_are_choices_not_problems(self):
+        box = self.box
+        plist = install_plist(box)
+        load_plist(box, plist)
+        ten = datetime.now(timezone.utc) - timedelta(minutes=10)
+        checks(box, finished=ten, repos={"api": {"ok": True, "lastGoodAt": stamp(ten)},
+                                         "web": {"ok": True, "lastGoodAt": stamp(ten)}})
+        box.edit_config(lambda c: c.update(check_interval=0))
+        self.assertEqual(self.lines()["watcher"],
+                         ("green", "manual: checks only when you press Check now · last check 10 min ago"),
+                         "its start every 5 min only looks for updates: no check, and no stop either")
+        self.assertEqual(errors(box), {})
+        box.edit_config(lambda c: c.update(check_interval=60, update_check_interval=21600))
+        with open(os.path.join(box.state, prwatch.PAUSE_FILE), "w") as out:
+            json.dump({"since": stamp(ten), "until": None}, out)
+        lines = self.lines()
+        paused = f"paused since {ten.astimezone().strftime('%H:%M')}, until you resume"
+        self.assertEqual((lines["watcher"], lines["repo:api"]), (("amber", paused + ": updates go on"),
+                                                                 ("green", "last good check 10 min ago")),
+                         "a pause leaves the watcher loaded: it still looks for updates")
+        os.remove(os.path.join(box.fake, "launchd", os.path.basename(plist)[:-len(".plist")] + ".loaded"))
+        self.assertEqual(self.lines()["watcher"], ("amber", paused + "; not loaded, so no update runs either"),
+                         "a pause of an older version took it out of launchd: Resume loads it")
+        self.assertEqual(errors(box), {})
+
+    def test_in_manual_only_a_check_now_that_started_no_check_is_late(self):
+        box = self.box
+        load_plist(box, install_plist(box))
+        checks(box, finished=datetime.now(timezone.utc) - timedelta(hours=5))
+        box.edit_config(lambda c: c.update(check_interval=0))
+        self.assertEqual(self.lines()["watcher"], ("green", "manual: checks only when you press Check now · last check 5 h ago"))
+        flag = os.path.join(box.state, prwatch.CHECK_NOW_FILE)
+        open(flag, "w").close()                             # Check now, just pressed: the start it asks for takes it
+        self.assertEqual(self.lines()["watcher"][0], "green")
+        old = time.time() - 6 * 60
+        os.utime(flag, (old, old))                          # still there after the next update tick, which takes it too
+        self.assertEqual(self.lines()["watcher"], ("red", "Check now 6 min ago started no check (last check 5 h ago)"))
+        self.assertEqual(errors(box)["Watcher: Check now started no check"]["severity"], "critical")
+        os.remove(flag)                                     # taken: the check ran
+        checks(box, finished=datetime.now(timezone.utc))
+        self.assertRegex(" ".join(self.lines()["watcher"]), r"^green manual: checks only when you press Check now · "
+                                                            r"last check \d s ago$")
+        self.assertTrue(errors(box)["Watcher: Check now started no check"]["recoveredAt"])
+
+    def test_background_reviews_say_whether_one_can_start(self):
+        box = self.box
+        self.assertNotIn("background", self.lines(), "no line while background reviews are off")
+        box.background_on()
+        self.assertEqual(self.lines()["background"], ("green", "tmux and Claude Code ready · none running"))
+        folder, now = os.path.join(box.state, "background"), datetime.now(timezone.utc)
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-215": {"name": "pr-watch-api-215", "repo": "api", "pr": 215, "session": "5e55a0b1",
+                                            "startedAt": stamp(now), "limit": 30, "stay": 30}}, out)
+        with open(os.path.join(folder, "queue.json"), "w") as out:
+            json.dump([{"repo": "api", "pr": 220, "lines": 5, "why": "auto", "at": stamp(now)}], out)
+        self.assertEqual(self.lines()["background"], ("green", "tmux and Claude Code ready · reviewing api #215 · 1 waiting"))
+        hour = now - timedelta(hours=1)
+        with open(os.path.join(folder, "failing.json"), "w") as out:
+            json.dump({"": {"why": "Claude Code is not logged in (claude auth login)", "since": stamp(hour)}}, out)
+        code, answer = self.api.call("/api/health")
+        [line] = [line for line in answer["checks"] if line["id"] == "background"]
+        self.assertEqual((line["level"], line["text"]), ("red", f"none started since {hour.astimezone().strftime('%H:%M')}: "
+                                                                "Claude Code is not logged in (claude auth login)"))
+        self.assertTrue(line["fix"].startswith("Log Claude Code in: claude auth login"), line["fix"])
+        os.remove(os.path.join(box.home, ".claude", "skills", "pr-review", "SKILL.md"))
+        self.assertEqual(self.lines()["background"], ("amber", "none can start: the pr-review skill is not installed"))
+        self.assertEqual([message for message, record in errors(box).items() if record["source"] == "health"], [],
+                         "bin/background.py reports these itself, at each check")
+        box.edit_config(lambda c: c["auto_review"].update(background=False))
+        self.assertNotIn("background", self.lines())
+
+    def test_a_timed_pause_that_just_ran_out_is_no_stop(self):
+        """Finding: 1 min after a 1 h pause, with a check every 15 min, the last check was 62 min old: a critical
+        "no check for 3 intervals", while the watcher's next tick ends the pause and checks."""
+        box = self.box
+        load_plist(box, install_plist(box))
+        box.edit_config(lambda c: c.update(check_interval=900))
+        now = datetime.now(timezone.utc)
+        last = now - timedelta(minutes=62)
+        checks(box, finished=last, repos={"api": {"ok": True, "lastGoodAt": stamp(last)},
+                                          "web": {"ok": True, "lastGoodAt": stamp(last)}})
+        for ended, watcher, repo in ((1, "green", "green"), (50, "red", "amber")):
+            with open(os.path.join(box.state, prwatch.PAUSE_FILE), "w") as out:
+                json.dump({"since": stamp(last), "until": stamp(now - timedelta(minutes=ended))}, out)
+            lines = self.lines()
+            self.assertEqual((lines["watcher"][0], lines["repo:api"][0]), (watcher, repo), (ended, lines))
+            self.assertEqual("Watcher: no check for 3 intervals" in errors(box), ended == 50)
+
+    def test_a_state_folder_it_cannot_write_to_is_a_notification(self):
+        """Finding: errors.log lives in that folder, so the critical record could not be written and nothing was
+        announced."""
+        os.chmod(self.box.state, 0o500)
+        self.addCleanup(os.chmod, self.box.state, 0o755)
+        level, text = self.lines()["state"]
+        self.assertEqual((level, text.startswith(f"cannot write to {self.box.state}: ")), ("red", True), text)
+        self.lines()
+        self.assertEqual([n[n.index("-subtitle") + 1] for n in self.notified("State folder: cannot write to it")],
+                         ["Critical · health"], "once: the dashboard keeps what it said")
+        self.assertEqual(errors(self.box), {})
+        os.chmod(self.box.state, 0o755)
+        self.assertEqual(self.lines()["state"][0], "green")
+
+    def test_a_config_that_does_not_parse_is_its_own_line(self):
+        """Finding: the other lines then used the defaults (another label and state folder), the command crashed and
+        /api/activity dropped the connection. Finding: the watcher, which stops at each start, also sent a critical
+        "no check for 3 intervals" with a fix that does not help, and the Config fix sent you to Settings, which
+        cannot open."""
+        box = self.box
+        plist = install_plist(box)
+        with open(box.config, "a") as out:
+            out.write("{")
+        lines = self.lines()
+        self.assertEqual(lines["config"][0], "red")
+        self.assertTrue(lines["config"][1].startswith("cannot be read: "), lines["config"])
+        self.assertEqual((lines["watcher"], lines["state"]), (("red", "not loaded: nothing is checked"),
+                                                              ("green", f"{box.state} is writable")),
+                         "checked with the dashboard's own label and state folder")
+        [record] = [record for message, record in errors(box).items() if message.startswith("Config: cannot be read: ")]
+        self.assertEqual((record["severity"], record["fixHint"]),
+                         ("error", f"Fix {box.config} by hand: ⚙ Settings cannot open it."))
+        load_plist(box, plist)
+        checks(box, finished=datetime.now(timezone.utc) - timedelta(minutes=10))
+        self.assertEqual(self.lines()["watcher"], ("red", "last check 10 min ago: each check stops at its start, as "
+                                                          "config.json cannot be read"))
+        self.assertEqual([message for message in errors(box) if message.startswith("Watcher")], ["Watcher: not loaded"],
+                         "no critical of its own: the Config line names the cause")
+        self.assertEqual(self.api.call("/api/activity")[0], 200)
+        result = box.run(["/usr/bin/python3", "bin/prwatch.py", "health"])
+        self.assertEqual((result.returncode, result.stderr), (1, ""))
+        self.assertTrue(result.stdout.startswith("FAIL  Config: cannot be read: "), result.stdout)
+
+    def test_the_command_prints_it(self):
+        result = self.box.run(["bin/prwatch.py", "health"])
+        self.assertEqual(result.returncode, 1, "a red line")
+        self.assertEqual(result.stdout.splitlines()[:2], ["FAIL  Watcher: not installed: nothing is checked",
+                                                          "      fix: ⚙ Settings → Re-run setup → Install."])
+        self.assertIn("ok    gh on github.com: logged in as octo-reviewer", result.stdout.splitlines())
+
+
+class HealthLoop(unittest.TestCase):
+    def test_the_dashboard_runs_the_check_by_itself(self):
+        """With nobody on the page, a watcher that is not loaded reaches Errors (every 5 min; here every 0.3 s)."""
+        with Sandbox() as box:
+            install_plist(box)
+            box.start_server(env={"PR_WATCH_HEALTH_EVERY": "0.3"})
+            self.assertTrue(box.wait_for(lambda: "Watcher: not loaded" in errors(box), timeout=30),
+                            "no /api/health call: the loop did it")
+
+
+class Activity(unittest.TestCase):
+    def test_everything_done_under_your_name_newest_first_filtered_and_paged(self):
+        with Sandbox() as box:
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            code, answer = api.call("/api/activity")
+            self.assertEqual(code, 200)
+            self.assertEqual([(item["kind"], item["text"]) for item in answer["items"]], [
+                ("review", "api #214 review pass running (session 5e55a0b1)"),
+                ("review", "api #214 review pass done at 2140000"),
+                ("hold", "web #80 held: checks ran on old main"),
+                ("review", "web #77 review pass done at 0770000"),
+                ("review", "api #203 review pass done at 2030000"),
+                ("review", "api #209 review pass done at 2090000"),
+                ("review", "web #80 review pass done at 0800000"),
+                ("review", "web #81 review pass done at 0810000"),
+                ("release", "api #205 released: checks now on latest main"),
+                ("hold", "api #205 held: checks ran on old main"),
+                ("release", "web #74 released: checks now on latest main"),
+                ("hold", "web #74 held: conflicts with main")], "the seeded actions.log, the review marks and a claim")
+            self.assertEqual(answer["items"][2]["url"], "https://github.com/acme/web/pull/80")
+            self.assertEqual((answer["kinds"]["hold"], answer["kinds"]["review"], answer["kinds"]["config"],
+                              answer["repos"], answer["page"], answer["pages"], answer["total"]),
+                             (3, 7, 0, ["api", "web"], 1, 1, 12))
+            _, held = api.call("/api/activity?kind=hold&repo=web")
+            self.assertEqual([item["text"] for item in held["items"]], ["web #80 held: checks ran on old main",
+                                                                        "web #74 held: conflicts with main"])
+            _, saved = api.call("/api/config")
+            self.assertEqual(api.call("/api/config", {"config": dict(saved["config"], title="Other title")})[0], 200)
+            _, changed = api.call("/api/activity?kind=config")
+            self.assertEqual([(item["text"], item["url"], item["repo"]) for item in changed["items"]],
+                             [("Settings changed: title", None, None)])
+            start = datetime.now(timezone.utc)
+            posted = "https://github.com/acme/web/pull/81#pullrequestreview-9"
+            with open(os.path.join(box.state, "actions.log"), "a") as log:
+                log.write(f"{stamp(start - timedelta(seconds=1))} web PR 81: request changes: Checks ran against "
+                          f"main@a1a1a1a; main is now b2b2b2b. Rebase on main and push so they run again. · {posted}\n")
+                for i in range(30):
+                    log.write(f"{stamp(start + timedelta(seconds=i))} api PR {300 + i}: unblocked from the dashboard\n")
+            _, first = api.call("/api/activity")
+            self.assertEqual((first["pages"], first["total"], len(first["items"]), first["items"][0]["text"]),
+                             (3, 44, 20, "api #329 unblocked by you"))
+            _, held = api.call("/api/activity?kind=hold")
+            self.assertEqual((held["items"][0]["text"], held["items"][0]["url"]), ("web #81 held: checks ran on old main", posted),
+                             "the hold itself, as the line names it")
+            _, last = api.call("/api/activity?page=9")
+            self.assertEqual((last["page"], len(last["items"]), last["items"][-1]["text"]),
+                             (3, 4, "web #74 held: conflicts with main"), "past the end: the last page")
 
 
 class Reload(unittest.TestCase):
@@ -863,6 +1209,14 @@ class IntervalPresets(unittest.TestCase):
         self.assertEqual((state["watcherElsewhere"]["where"], watcher["state"], watcher["action"]),
                          (away["where"], "missing", "install"))
         self.assertEqual(watcher["text"], f"watcher runs {away['where']}, not this copy (test.pr-watch.{self.box.id})")
+
+        def health():
+            [line] = [line for line in self.api.call("/api/health")[1]["checks"] if line["id"] == "watcher"]
+            return line["level"], line["text"], line["fix"]
+        self.assertEqual(health(), ("amber", f"runs {away['where']}, with its settings, not this copy",
+                                    "Press Run it from here, on top of the dashboard."),
+                         "that copy checks with its own settings: no stop of this one's")
+        self.assertEqual([r["message"] for r in errors(self.box).values() if r["source"] == "health"], [])
         before = len(self.box.launchctl())
         code, answer = self.api.call("/api/action", {"action": "take-watcher"})
         self.assertEqual((code, answer["message"]), (200, f"the watcher runs this copy now: watcher reloaded "
@@ -870,6 +1224,9 @@ class IntervalPresets(unittest.TestCase):
         self.assertEqual(self.reloads(before), ["bootout", "bootstrap"])
         self.assertEqual(self.job()["ProgramArguments"][-1], os.path.join(REPO, "bin", "pr-watchd.py"))
         self.assertIsNone(answer["status"]["watcher"]["elsewhere"])
+        self.assertFalse(health()[1].startswith("runs "))
+        self.assertEqual([item["text"] for item in self.api.call("/api/activity?kind=config")[1]["items"]],
+                         [f"Watcher moved here from {away['where']}"], "in the Activity panel")
         self.elsewhere()
         installed = self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         self.assertIn(f"the watcher runs {away['where']} now: this install moves it here, and that copy stops checking",
@@ -1216,6 +1573,9 @@ class PresetManager(unittest.TestCase):
             self.assertEqual((code, answer["message"]), (200, "Saved Moons"), "still yours to change")
             code, answer = api.call("/api/presets/save", {"title": "", "preset": dict(found["presets"][0], title="Rockets")})
             self.assertEqual((code, answer["errors"]), (400, {"title": "a built-in preset has this title"}))
+            self.assertEqual([line.split(" ", 1)[1] for line in box.state_file("settings.log").splitlines()],
+                             ["team preset hidden: Moons", "team presets shown again: Moons", "team preset saved: Moons"],
+                             "the Activity panel's lines; none for a change that changed nothing or was refused")
             self.untouched(box)
 
     def test_a_broken_file_of_yours_is_kept_aside_by_the_next_change(self):

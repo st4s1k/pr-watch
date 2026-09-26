@@ -1,6 +1,8 @@
 """The error model (prwatch.report and errors.log): one record per distinct error with a count and first / last seen,
-secrets blanked out, rotation, two writers at once, acknowledge and a comeback. No server; the two writers are two
-python processes. Every folder these tests make lives in UNIT_HOME, which is deleted when the test process ends."""
+secrets blanked out, rotation, two writers at once, acknowledge and a comeback; and its announcements: a notification
+the first time, "still failing", "works again", critical ones always, one per event. No server; the two writers are
+two python processes. Every folder these tests make lives in UNIT_HOME, which is deleted when the test process ends;
+a notification is a line in UNIT_HOME/notifications.log, never one on the screen."""
 import atexit
 import json
 import os
@@ -19,6 +21,8 @@ atexit.register(shutil.rmtree, UNIT_HOME, True)
 os.environ["HOME"] = UNIT_HOME                         # nothing here may read or write the real home folder
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 os.environ["PR_WATCH_CONFIG"] = os.path.join(UNIT_HOME, "config.json")
+NOTIFIED = os.path.join(UNIT_HOME, "notifications.log")
+os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED            # the writers below inherit it too
 import prwatch  # noqa: E402
 
 DOWN = "api block failed: gh api repos/acme/api/pulls/{pr}/reviews?per_page=100: error connecting to api.github.com"
@@ -198,6 +202,260 @@ class ErrorLog(unittest.TestCase):
         every = subprocess.run(command + ["all"], capture_output=True, text=True, env=os.environ).stdout
         self.assertEqual([block.splitlines()[0] for block in every.split("\n\n")],
                          ["[critical] watcher: newer", "[warning] watcher: older"])
+
+
+class Notices(unittest.TestCase):
+    """Errors, part 2: an error or critical one is announced the first time, "still failing" every
+    errors.still_failing_minutes (30) while it goes on, and once when it has worked again for 10 min. A fake clock
+    (report's `at`)."""
+    FAILING = "api watch failed: gh: Server Error (HTTP 500)"
+
+    def setUp(self):
+        self.state = tempfile.mkdtemp(dir=UNIT_HOME)
+        self.addCleanup(shutil.rmtree, self.state, True)
+        self.config()
+        self.addCleanup(os.remove, os.environ["PR_WATCH_CONFIG"])
+        os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED   # another test module imported in this process may have set it
+        open(NOTIFIED, "w").close()
+
+    def config(self, **extra):
+        with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
+            json.dump(dict({"title": "Test watch", "me": "octo", "state_dir": self.state, "repos": []}, **extra), out)
+
+    def sent(self):
+        with open(NOTIFIED) as log:
+            return [json.loads(line) for line in log if line.strip()]
+
+    def report(self, minute, message=FAILING, severity="error", **fields):
+        return prwatch.report("watcher", severity, message, state_dir=self.state, at=at(minute), recovers=True, **fields)
+
+    def test_first_time_then_still_failing_every_30_min_then_works_again_once_it_stays_so(self):
+        record = self.report(0, fix_hint="It is tried again at the next check.", link="https://github.com/acme/api")
+        [first] = self.sent()
+        self.assertEqual(first, {"title": "Test watch", "text": self.FAILING, "url": "https://github.com/acme/api",
+                                 "group": f"pr-watch-error-{record['id']}", "subtitle": "Error · watcher"})
+        for minute in range(1, 70):
+            self.report(minute)
+        since = prwatch.parse_stamp(at(0)).astimezone().strftime("%H:%M")
+        self.assertEqual([n["text"] for n in self.sent()], [self.FAILING] + [f"Still failing since {since}: {self.FAILING}"] * 2,
+                         "at 30 and at 60 min, not in between")
+        prwatch.recovered("watcher", self.FAILING, state_dir=self.state, at=at(70))
+        prwatch.recovered("watcher", self.FAILING, state_dir=self.state, at=at(71))
+        prwatch.announce_recovered(self.state, at=at(79))
+        self.assertEqual(len(self.sent()), 3, "not yet: it may come back")
+        prwatch.announce_recovered(self.state, at=at(80))
+        prwatch.announce_recovered(self.state, at=at(81))
+        self.assertEqual(self.sent()[-1]["text"], "api watch works again")
+        self.assertEqual((len(self.sent()), self.sent()[-1]["subtitle"]), (4, "Recovered · watcher"), "once")
+        for minute in range(90, 121):
+            self.report(minute)
+        back = prwatch.parse_stamp(at(90)).astimezone().strftime("%H:%M")
+        self.assertEqual([n["text"] for n in self.sent()[4:]], [self.FAILING, f"Still failing since {back}: {self.FAILING}"],
+                         "back: announced as new again, and its reminder names when it came back")
+        self.assertEqual([(n["notice"], n["at"]) for n in prwatch.notices(self.state, at(115))], [("still", at(120))],
+                         "the dashboard's toasts: the announcements since a time")
+
+    def test_one_that_comes_back_before_it_stayed_fixed_is_the_same_stretch(self):
+        """Finding: an error that came and went sent "failed" and "works again" at every check."""
+        for minute in range(0, 60):
+            if minute % 2:
+                prwatch.recovered("watcher", self.FAILING, state_dir=self.state, at=at(minute))
+                prwatch.announce_recovered(self.state, at=at(minute))
+            else:
+                self.report(minute)
+        since = prwatch.parse_stamp(at(0)).astimezone().strftime("%H:%M")
+        self.assertEqual([n["text"] for n in self.sent()], [self.FAILING, f"Still failing since {since}: {self.FAILING}"])
+        for minute in range(60, 69):
+            prwatch.announce_recovered(self.state, at=at(minute))
+        self.assertEqual(len(self.sent()), 2, "it last worked again at minute 59")
+        prwatch.announce_recovered(self.state, at=at(69))
+        prwatch.announce_recovered(self.state, at=at(70))
+        self.assertEqual([n["text"] for n in self.sent()[2:]], ["api watch works again"])
+
+    def test_an_error_acknowledged_before_notifications_existed_is_not_announced(self):
+        """Finding: after the update, an error acknowledged in part 1's errors.log (no notice field) notified once."""
+        record = self.report(0)
+        prwatch.acknowledge(self.state, at=at(1))
+        with open(prwatch.errors_path(self.state)) as log:
+            old = [json.loads(line) for line in log]
+        for line in old:
+            for field in ("notice", "noticeAt", "failingSince"):
+                line.pop(field, None)
+        prwatch.save_lines(prwatch.errors_path(self.state), old)
+        open(NOTIFIED, "w").close()
+        again = self.report(2)
+        self.assertEqual((again["id"], again["acknowledged"], self.sent()), (record["id"], True, []), "you know")
+        prwatch.recovered("watcher", self.FAILING, state_dir=self.state, at=at(3))
+        self.report(4)
+        self.assertEqual([n["text"] for n in self.sent()], [self.FAILING], "back after it stopped: announced")
+
+    def test_warnings_are_never_announced_and_acknowledged_errors_are_not_reminded(self):
+        for minute in range(0, 40):
+            self.report(minute, "api watch failed: error connecting to api.github.com", "warning")
+        prwatch.recovered("watcher", "api watch failed: error connecting to api.github.com", state_dir=self.state, at=at(41))
+        self.assertEqual(self.sent(), [], "a warning shows in the Errors panel only, and so does its recovery")
+        self.report(50, severity="warning")
+        self.report(51)                                     # the same error, now an error: announced once
+        self.assertEqual([n["text"] for n in self.sent()], [self.FAILING])
+        prwatch.acknowledge(self.state, at=at(52))
+        for minute in range(53, 120):
+            self.report(minute)
+        self.assertEqual(len(self.sent()), 1, "acknowledged: you know, no reminder")
+
+    def test_a_critical_error_notifies_with_notifications_off_and_the_reminder_follows_the_setting(self):
+        self.config(notifications=False, errors={"still_failing_minutes": 10})
+        self.report(0, "web watch failed: HTTP 500")
+        critical = "web block failed: gh is logged in as other-user, not octo: nothing posted on github.com"
+        self.report(0, critical, "critical")
+        self.report(10, critical, "critical")
+        self.assertEqual([(n["text"].split(":")[0], n["subtitle"]) for n in self.sent()],
+                         [("web block failed", "Critical · watcher"), ("Still failing since " + prwatch.parse_stamp(at(0))
+                           .astimezone().strftime("%H"), "Critical · watcher")], "every 10 min, as set")
+        self.assertEqual({n["text"].split(":")[0] for n in prwatch.notices(self.state, at(-1))},
+                         {"web watch failed", "Still failing since " + prwatch.parse_stamp(at(0)).astimezone().strftime("%H")},
+                         "the quiet one is still announced on the dashboard")
+        self.config(errors={"still_failing_minutes": 0})
+        with open(os.path.join(self.state, ".pr-watchd.no-notify"), "w"):
+            pass                                            # the Notifications switch off
+        for minute in range(11, 200):
+            self.report(minute, critical, "critical")
+        self.assertEqual(len(self.sent()), 2, "0: no reminder")
+        prwatch.recovered("watcher", critical, state_dir=self.state, at=at(200))
+        prwatch.announce_recovered(self.state, at=at(210))
+        self.assertEqual(self.sent()[-1]["text"], "web block works again", "critical: also with the switch off")
+
+    def test_nothing_is_announced_while_paused(self):
+        """Finding: Pause says "no notifications until you resume", but a critical one still came."""
+        with open(os.path.join(self.state, prwatch.PAUSE_FILE), "w") as out:
+            json.dump({"since": at(0), "until": None}, out)
+        self.report(0, "gh on github.com: not logged in", "critical")
+        self.assertEqual(self.sent(), [])
+        self.assertEqual([n["text"] for n in prwatch.notices(self.state, at(-1))], ["gh on github.com: not logged in"],
+                         "the dashboard still shows it")
+
+    def test_a_critical_error_of_the_health_check_errors_log_cannot_take_is_announced_all_the_same(self):
+        """Finding: a state folder that cannot be written never reached Errors or a notification: report() writes
+        errors.log in that very folder. Finding: the watcher's critical errors then notified at every check, once per
+        repo (each check is a new process): only the health check's are announced, the dashboard keeps what it said."""
+        message = "State folder: cannot write to it"
+        os.chmod(self.state, 0o555)
+        self.addCleanup(os.chmod, self.state, 0o755)
+
+        def health(minute, text=message, severity="critical"):
+            return prwatch.report("health", severity, text, state_dir=self.state, at=at(minute), repo="state",
+                                  recovers=True)
+        self.assertIsNone(health(0))
+        self.assertIsNone(health(1))
+        self.assertIsNone(health(1, "Config: cannot be read", "error"), "an error: only in a log it can write")
+        self.assertIsNone(self.report(1, "web block failed: gh is logged in as other-user", "critical"))
+        health(30)
+        since = prwatch.parse_stamp(at(0)).astimezone().strftime("%H:%M")
+        self.assertEqual([(n["text"], n["subtitle"]) for n in self.sent()],
+                         [(message, "Critical · health"), (f"Still failing since {since}: {message}", "Critical · health")],
+                         "not the watcher's: the State folder line names the cause")
+        self.assertFalse(os.path.exists(prwatch.errors_path(self.state)))
+        prwatch.recovered("health", "", state_dir=self.state, at=at(31), repo="state", prefix=True)
+        health(32)
+        self.assertEqual(self.sent()[-1]["text"], message, "fixed, then back: announced as new")
+
+    def test_one_notification_per_event_from_two_writers(self):
+        script = ("import sys; sys.path.insert(0, sys.argv[1]); import prwatch\n"
+                  "for i in range(60):\n"
+                  "    prwatch.report('watcher', 'critical', 'api watch failed: HTTP 401: Bad credentials', state_dir=sys.argv[2],"
+                  " recovers=True)\n")
+        writers = [subprocess.Popen(["/usr/bin/python3", "-c", script, BIN, self.state]) for _ in range(2)]
+        self.assertEqual([writer.wait(timeout=120) for writer in writers], [0, 0])
+        self.assertEqual(len(self.sent()), 1, "the watcher and the dashboard never announce one event twice")
+        self.assertEqual(self.records_count(), 120)
+
+    def records_count(self):
+        return sum(record["count"] for record in prwatch.read_errors(self.state))
+
+    def test_errors_with_one_fix_at_once_are_one_notification(self):
+        hint = "Log gh in to github.com: ⚙ Settings → Re-run setup → Log in (or gh auth login --hostname github.com)."
+        for step in ("api watch", "api block", "web watch"):
+            prwatch.report("watcher", "critical", f"{step} failed: HTTP 401: Bad credentials", fix_hint=hint,
+                           state_dir=self.state, at=at(0), repo=step.split()[0], recovers=True)
+        prwatch.report("dashboard", "critical", "web: GitHub read failed: HTTP 401", fix_hint=hint, state_dir=self.state,
+                       at=at(3), repo="web")
+        self.assertEqual([n["text"] for n in self.sent()], ["api watch failed: HTTP 401: Bad credentials"],
+                         "gh logged out fails every step at once: one notification says it")
+        self.assertEqual(len(prwatch.notices(self.state, at(-1))), 4, "the dashboard's toast counts them all")
+        self.report(20)                                     # another cause: its own notification
+        self.assertEqual(len(self.sent()), 2)
+        for step in ("api watch", "api block", "web watch"):
+            prwatch.recovered("watcher", f"{step} failed: HTTP 401: Bad credentials", state_dir=self.state, at=at(21),
+                              repo=step.split()[0])
+        prwatch.announce_recovered(self.state, at=at(31))
+        self.assertEqual([n["text"] for n in self.sent()[2:]], ["api watch works again"])
+
+    def test_errors_with_only_the_general_fix_are_not_one_notification(self):
+        """Finding: a 500 on web and a 422 on api 3 min later shared the fix "It is tried again at the next check.",
+        and the api error got no notification. The same failure in two repos or steps is one."""
+        hint = "It is tried again at the next check."
+        prwatch.report("watcher", "error", "web watch failed: gh: Server Error (HTTP 500)", fix_hint=hint,
+                       state_dir=self.state, at=at(0), repo="web", recovers=True)
+        prwatch.report("watcher", "error", "api watch failed: gh: Validation Failed (HTTP 422)", fix_hint=hint,
+                       state_dir=self.state, at=at(3), repo="api", recovers=True)
+        prwatch.report("watcher", "error", "api block failed: gh: Server Error (HTTP 500)", fix_hint=hint,
+                       state_dir=self.state, at=at(4), repo="api", recovers=True)
+        self.assertEqual([n["text"] for n in self.sent()], ["web watch failed: gh: Server Error (HTTP 500)",
+                                                            "api watch failed: gh: Validation Failed (HTTP 422)"])
+
+    def test_errors_with_one_cause_far_apart_are_two_notifications(self):
+        """Only errors announced within 10 min of each other are one event: api's 401, acknowledged, keeps its
+        announcement, and web's 401 20 min later must not hide behind it."""
+        hint = "Log gh in to github.com: ⚙ Settings → Re-run setup → Log in (or gh auth login --hostname github.com)."
+        prwatch.report("watcher", "critical", "api watch failed: HTTP 401: Bad credentials", fix_hint=hint,
+                       state_dir=self.state, at=at(0), repo="api", recovers=True)
+        prwatch.acknowledge(self.state, at=at(1))
+        prwatch.report("watcher", "critical", "web watch failed: HTTP 401: Bad credentials", fix_hint=hint,
+                       state_dir=self.state, at=at(20), repo="web", recovers=True)
+        self.assertEqual([n["text"] for n in self.sent()], ["api watch failed: HTTP 401: Bad credentials",
+                                                            "web watch failed: HTTP 401: Bad credentials"])
+
+    def test_the_same_failure_met_by_the_watcher_and_the_dashboard_is_one_notification(self):
+        """Finding: the watcher's gh pr list and the dashboard's gh api repos/acme/web met one HTTP 500; the gh command
+        in front made them two causes, two notifications and two "still failing" every 30 min."""
+        hint = "It is tried again at the next check."
+        for minute in (0, 30):
+            prwatch.report("dashboard", "error", "web: GitHub read failed: gh api repos/acme/web: gh: Server Error "
+                           "(HTTP 500)", fix_hint=hint, state_dir=self.state, at=at(minute), repo="web")
+            prwatch.report("watcher", "error", "web watch failed: gh pr list: gh: Server Error (HTTP 500)",
+                           fix_hint=hint, state_dir=self.state, at=at(minute + 1), repo="web", recovers=True)
+        since = prwatch.parse_stamp(at(0)).astimezone().strftime("%H:%M")
+        self.assertEqual([n["text"] for n in self.sent()], [
+            "web: GitHub read failed: gh api repos/acme/web: gh: Server Error (HTTP 500)",
+            f"Still failing since {since}: web: GitHub read failed: gh api repos/acme/web: gh: Server Error (HTTP 500)"])
+
+    def test_an_acknowledged_error_that_comes_and_goes_stays_acknowledged(self):
+        """Finding: each comeback before it stayed fixed 10 min cleared the acknowledge, and "still failing" came
+        again, also for a critical one with the Notifications switch off."""
+        for minute in range(0, 120):
+            if minute == 5:
+                prwatch.acknowledge(self.state, at=at(minute))
+            if minute % 2:
+                prwatch.recovered("watcher", self.FAILING, state_dir=self.state, at=at(minute))
+                prwatch.announce_recovered(self.state, at=at(minute))
+            else:
+                self.report(minute)
+        self.assertEqual([n["text"] for n in self.sent()], [self.FAILING], "acknowledged at minute 5: you know")
+        self.assertTrue(prwatch.read_errors(self.state)[0]["acknowledged"])
+        prwatch.announce_recovered(self.state, at=at(129))
+        back = self.report(140)
+        self.assertEqual([n["text"] for n in self.sent()[1:]], ["api watch works again", self.FAILING])
+        self.assertFalse(back["acknowledged"], "back after it stayed fixed: a new stretch")
+
+    def test_recovered_by_the_start_of_the_message(self):
+        """The dashboard's own GitHub reads, and the health check's parts, end every error of theirs at once."""
+        prwatch.report("dashboard", "error", "api: GitHub read failed: HTTP 500", state_dir=self.state, at=at(0), repo="api")
+        prwatch.report("dashboard", "error", "web: GitHub read failed: HTTP 500", state_dir=self.state, at=at(0), repo="web")
+        prwatch.recovered("dashboard", "api: GitHub read failed", state_dir=self.state, at=at(1), repo="api", prefix=True)
+        self.assertEqual({r["message"].split(":")[0]: bool(r["recoveredAt"]) for r in prwatch.read_errors(self.state)},
+                         {"api": True, "web": False})
+        before = os.stat(prwatch.errors_path(self.state)).st_mtime_ns
+        prwatch.recovered("dashboard", "api: GitHub read failed", state_dir=self.state, at=at(2), repo="api", prefix=True)
+        self.assertEqual(os.stat(prwatch.errors_path(self.state)).st_mtime_ns, before, "nothing to mark: nothing written")
 
 
 if __name__ == "__main__":

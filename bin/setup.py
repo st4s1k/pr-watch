@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Setup helpers shared by install.sh (terminal) and the setup wizard (dashboard/server.py --setup).
+"""Setup helpers shared by install.sh (terminal) and the setup wizard (dashboard/server.py --setup); also the check
+of every config.json field (validate: Settings, the setup page) and the health self-check (health: the dashboard's
+Errors panel, `prwatch.py health`).
 
 Usage:
     setup.py check [--json]          every dependency: OK / MISSING (with the fix) / OPTIONAL / SKIPPED.
@@ -15,9 +17,11 @@ Usage:
     setup.py first-check <since> [<timeout s>]   wait for the watcher's first check after <since> (UTC stamp)
     setup.py jira                    ask for your Jira email and API token, save them (mode 600)
 
-Everything here only reads, except: init (config.json), hook (the settings file, after a backup) and jira
-(~/.config/jira/credentials). gh is called as the user; nothing is posted.
+Everything here only reads, except: init (config.json), hook (the settings file, after a backup), jira
+(~/.config/jira/credentials) and health_report (errors.log). gh is called as the user; nothing is posted.
 """
+import errno
+import fcntl
 import getpass
 import json
 import os
@@ -26,11 +30,13 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
 from base64 import b64encode
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -399,6 +405,514 @@ def report(items):
     print()
     print("Everything required is in place." if not bad else "Fix the MISSING lines above, then run ./install.sh --check again.")
     return 1 if bad else 0
+
+
+# ---------- Settings: every field of config.json checked (the dashboard's Settings and setup page) ----------
+
+LABEL_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+HOST_OK = re.compile(r"^[A-Za-z0-9.-]+(:[0-9]+)?$")
+REPO_OK = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+NAME_OK = re.compile(r"^[A-Za-z0-9_-]+$")
+BRANCH_OK = re.compile(r"^[A-Za-z0-9._/-]+$")
+
+
+def creatable(path):
+    """True when the folder exists or its nearest existing parent is writable."""
+    path = os.path.expanduser(path)
+    while path and not os.path.exists(path):
+        path = os.path.dirname(path)
+    return bool(path) and os.path.isdir(path) and os.access(path, os.W_OK)
+
+
+def validate(raw, remote=True):
+    """Returns (errors {field: message}, cleaned config). Field names match the Settings form. A field left out,
+    null or empty takes its default (prwatch.DEFAULTS), which the cleaned config then holds: only a wrong value is
+    an error. remote=False asks GitHub nothing (the health check): the shape only."""
+    errors, clean = {}, {key: value for key, value in dict(raw).items() if not key.startswith("_")}
+
+    def given(key, source=raw, defaults=prwatch.DEFAULTS):
+        value = source.get(key)
+        return defaults[key] if value is None or value == "" else value
+
+    def text(key, required=False):
+        value = str(raw.get(key) or "").strip() or prwatch.DEFAULTS[key]
+        if required and not value:
+            errors[key] = "required"
+        clean[key] = value
+        return value
+
+    def seconds(key, fits, rule):
+        try:
+            clean[key] = every = int(given(key))
+        except (TypeError, ValueError):
+            errors[key] = "a number of seconds"
+            return
+        if not fits(every):
+            errors[key] = rule
+    text("title")
+    host = text("github_host")
+    if not HOST_OK.match(host):
+        errors["github_host"] = "a host name, e.g. github.com"
+    text("me", required=True)
+    if not LABEL_OK.match(text("label")):
+        errors["label"] = "letters, digits, dots, dashes only"
+    seconds("check_interval", lambda every: every == 0 or every >= 30, "0 (manual) or at least 30 seconds")
+    clean["notifications"] = bool(given("notifications"))
+    clean["auto_update"] = bool(given("auto_update"))
+    for key in ("state_dir", "tickets_dir"):
+        if not creatable(text(key)):
+            errors[key] = "cannot be created here"
+    site = text("jira_site").rstrip("/")
+    clean["jira_site"] = site
+    if site and not site.startswith("https://"):
+        errors["jira_site"] = "starts with https://"
+    text("jira_team")
+    refs = raw.get("reference_repos") or []
+    if isinstance(refs, str):
+        refs = [line.strip() for line in refs.splitlines() if line.strip()]
+    missing = [path for path in refs if not os.path.isdir(os.path.expanduser(path))]
+    real = [os.path.realpath(os.path.expanduser(path)) for path in refs]
+    twice = [path for index, path in enumerate(refs) if real[index] in real[:index]]
+    if missing:
+        errors["reference_repos"] = "not found: " + ", ".join(missing)
+    elif twice:
+        errors["reference_repos"] = "listed twice: " + ", ".join(twice)
+    clean["reference_repos"] = refs
+    skips = raw.get("approval_skip_checks") or []
+    if isinstance(skips, str):
+        skips = [line for line in skips.splitlines() if line.strip()]
+    if isinstance(skips, list) and all(isinstance(name, str) and name.strip() for name in skips):
+        clean["approval_skip_checks"] = [name.strip() for name in skips]
+    else:
+        errors["approval_skip_checks"] = "check names, one per line"
+    review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
+    cleaned_review = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background")}
+    for key, least in (("session_minutes", 1), ("stay_open_minutes", 0)):
+        try:
+            cleaned_review[key] = int(given(key, review, prwatch.AUTO_DEFAULTS))
+            if cleaned_review[key] < least:
+                raise ValueError
+        except (TypeError, ValueError):
+            errors[f"auto_review.{key}"] = f"a whole number of minutes, {least} or more"
+    for key in ("max_lines", "max_per_day"):
+        value = review.get(key)
+        if value in (None, "", 0):
+            cleaned_review[key] = None
+            continue
+        try:
+            value = int(value)
+            if value < 1:
+                raise ValueError
+            cleaned_review[key] = value
+        except (TypeError, ValueError):
+            errors[f"auto_review.{key}"] = "a whole number of 1 or more, or empty for no limit"
+    hours = review.get("hours") if isinstance(review.get("hours"), dict) else {}
+    cleaned_review["hours"] = {}
+    for key in ("from", "to"):
+        value = given(key, hours, prwatch.AUTO_DEFAULTS["hours"])
+        cleaned_review["hours"][key] = prwatch.hhmm(value) or value
+        if not prwatch.hhmm(value):
+            errors[f"auto_review.hours.{key}"] = prwatch.HOURS_RULE
+    clean["auto_review"] = cleaned_review
+    told = raw.get("errors") if isinstance(raw.get("errors"), dict) else {}
+    try:
+        minutes = given("still_failing_minutes", told, prwatch.ERRORS_DEFAULTS)
+        if isinstance(minutes, bool) or int(minutes) < 0:
+            raise ValueError
+        clean["errors"] = dict(told, still_failing_minutes=int(minutes))
+    except (TypeError, ValueError):
+        errors["errors.still_failing_minutes"] = "a whole number of minutes, 0 or more"
+    seconds("update_check_interval", lambda every: every == 0 or every >= 300, "0 (off) or at least 300 seconds")
+    branch = text("update_branch")
+    if branch:
+        if not BRANCH_OK.match(branch):
+            errors["update_branch"] = "a branch name, e.g. main or origin/main"
+        else:
+            try:
+                _, _, ref = update.upstream(dict(clean, update_branch=branch))
+                update.git("rev-parse", "--verify", f"{ref}^{{commit}}")
+            except Exception:
+                errors["update_branch"] = "no such branch here yet (leave empty for the current branch's upstream)"
+    repos, names = [], set()
+    for index, entry in enumerate(raw.get("repos") or []):
+        repo = str(entry.get("repo", "")).strip()
+        name = str(entry.get("name", "") or repo.split("/")[-1]).strip()
+        repo_host = str(entry.get("host", "") or "").strip()
+        field = f"repos.{index}"
+        if not REPO_OK.match(repo):
+            errors[field] = "owner/name"
+        elif not NAME_OK.match(name) or name in names:
+            errors[field] = "short name must be unique, letters/digits/dashes"
+        elif repo_host and not HOST_OK.match(repo_host):
+            errors[field] = "host must be a host name"
+        names.add(name)
+        cleaned = {"repo": repo, "name": name, "blocker": prwatch.guard_of(entry)}
+        if entry.get("auto_review") is False:                 # on is the default and is not written
+            cleaned["auto_review"] = False
+        folder = str(entry.get("folder", "") or "").strip()
+        if folder:                                            # where its background reviews run; optional
+            cleaned["folder"] = folder
+            if not os.path.exists(os.path.join(os.path.expanduser(folder), ".git")) and field not in errors:
+                errors[field] = f"local folder: {folder} is not a git folder"
+        if repo_host and repo_host != host:
+            cleaned["host"] = repo_host
+        if str(entry.get("me", "") or "").strip() and entry["me"].strip() != clean.get("me"):
+            cleaned["me"] = entry["me"].strip()
+        repos.append(cleaned)
+    if not repos:
+        errors["repos"] = "add at least one repo"
+    clean["repos"] = repos
+    if remote and not errors:                             # only ask GitHub once the shape is right
+        errors.update(github_checks(clean))
+    return errors, clean
+
+
+def github_checks(clean):
+    """Each repo readable, and gh logged in as the right login on each host (a wrong login would never
+    see its own earlier holds and post a new one every cycle)."""
+    errors = {}
+    host = clean["github_host"]
+    wanted = {}                                           # (host, login) -> the form field that set it
+    for index, repo in enumerate(clean["repos"]):
+        pair = (repo.get("host") or host, repo.get("me") or clean["me"])
+        field = "me" if pair == (host, clean["me"]) else f"repos.{index}"
+        wanted.setdefault(pair, field)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        reads = {f"repos.{i}": pool.submit(readable, r.get("host") or host, r["repo"])
+                 for i, r in enumerate(clean["repos"])}
+        logins = {h: pool.submit(login_of, h) for h in {pair[0] for pair in wanted}}
+    for (repo_host, login), field in wanted.items():
+        found, error = logins[repo_host].result()
+        if error:
+            errors[field] = f"gh is not logged in to {repo_host}: gh auth login --hostname {repo_host}"
+        elif found != login:
+            errors[field] = f"gh is logged in as {found}, not {login}"
+    for field, future in reads.items():
+        problem = future.result()
+        if problem and field not in errors:
+            errors[field] = "not readable with gh: " + problem
+    return errors
+
+
+# ---------- health: one line per part, for the Errors panel's Health section and `prwatch.py health` ----------
+
+HEALTH_WORDS = {"green": "ok", "amber": "warn", "red": "FAIL"}
+LOGIN_TTL = 300                                          # seconds a host's gh login is kept: asking GitHub is slow
+LOGINS = {}                                              # host -> (when it was asked, (login, why))
+
+
+def host_login(host, fresh=False):
+    """(the login gh posts as on `host`, None) or (None, why), asked as the watcher asks (gh api user: gh auth status
+    says "the token is invalid" also when it cannot reach the host); kept LOGIN_TTL seconds unless `fresh`."""
+    kept = LOGINS.get(host)
+    if kept and not fresh and time.time() - kept[0] < LOGIN_TTL:
+        return kept[1]
+    login, why = login_of(host)
+    found = (login, None) if login else (None, prwatch.one_line(prwatch.GH_COMMAND.sub("", why), 160))
+    LOGINS[host] = (time.time(), found)
+    return found
+
+
+def span(seconds):
+    """30 s, 12 min, 3 h, 2 d."""
+    seconds = max(0, int(seconds))
+    for size, unit in ((86400, "d"), (3600, "h"), (60, "min")):
+        if seconds >= size:
+            return f"{seconds // size} {unit}"
+    return f"{seconds} s"
+
+
+def local_time(stamp):
+    return prwatch.parse_stamp(stamp).astimezone().strftime("%H:%M")
+
+
+def health_line(part, name, level, text, fix=None, problem=None):
+    """One line of the health check. problem: (severity, message) for errors.log; None when there is nothing to
+    report: all fine, a state you chose (paused), or a failure its own part reports already (a repo's check, a
+    look for updates)."""
+    return {"id": part, "name": name, "level": level, "text": text, "fix": fix,
+            "problem": {"severity": problem[0], "message": problem[1]} if problem else None}
+
+
+def health(config, fresh=False, now=None):
+    """The health self-check: the watcher (loaded, its last finished check within 3 intervals or one running now, or
+    Manual), each repo's last good check (health.json), gh's login on each host, the background reviews (while they
+    are on), the state folder, config.json (checked as Settings does, GitHub not asked) and the last look for
+    updates. One line each: {id, name, level (green, amber, red), text, fix, problem}. It only reads;
+    health_report() records what it found. fresh: ask gh again, not its answer of 5 min."""
+    now = now or prwatch.clock()
+    return ([watcher_line(config, now)] + repo_lines(config, now) + login_lines(config, fresh)
+            + background_lines(config) + [state_line(config), config_line(), update_line(config, now)])
+
+
+def watcher_line(config, now):
+    """Installed, loaded, and its last finished check (health.json) no older than 3 intervals, or than the end of a
+    timed pause (unchecked_for); a check that runs now (it holds .pr-watchd.lock) is no stop, however long a slow
+    GitHub makes it. A config.json it cannot read stops each check at its start: the Config line reports that. In
+    the desktop app the LaunchAgent runs the app's own scripts; one that runs another copy (the checkout next to the
+    app, or the app next to this checkout) checks with that copy's settings: amber, and the dashboard's banner has
+    Run it from here, which moves it. Paused, it stays loaded and looks for updates (only a pause of an older
+    version took it out of launchd: Resume loads it). In Manual it starts every 5 min for the update step alone,
+    which checks nothing and leaves no mark: only a Check now that started no check makes it late (manual_line)."""
+    every = int(config["check_interval"])
+    held = prwatch.pause_state(config)
+    finished = age_of(prwatch.read_health(config).get("finishedAt"), now)
+    since = f"last check {span(finished)} ago" if finished is not None else "no check yet"
+    if not os.path.exists(os.path.join(prwatch.agents_dir(), config["label"] + ".plist")):
+        return health_line("watcher", "Watcher", "red", "not installed: nothing is checked",
+                           "⚙ Settings → Re-run setup → Install.")
+    away = prwatch.watcher_elsewhere(config)
+    if away:
+        return health_line("watcher", "Watcher", "amber", f"runs {away['where']}, with its settings, not this copy",
+                           "Press Run it from here, on top of the dashboard.")
+    loaded = prwatch.agent_loaded(config["label"])
+    if held:
+        paused = f"paused since {local_time(held['since'])}, " + (f"until {local_time(held['until'])}"
+                                                                  if held["until"] else "until you resume")
+        if not loaded:                                  # a pause of an older version took it out of launchd
+            return health_line("watcher", "Watcher", "amber", f"{paused}; not loaded, so no update runs either",
+                               "Press Resume.")
+        looks = int(config.get("update_check_interval") or 0) > 0
+        return health_line("watcher", "Watcher", "amber", paused + (": updates go on" if looks else ""),
+                           "Press Resume.")
+    if not loaded:
+        return health_line("watcher", "Watcher", "red", "not loaded: nothing is checked",
+                           "Press Resume. If it stays so: ⚙ Settings → Re-run setup → Install.",
+                           ("critical", "Watcher: not loaded"))
+    if not every:
+        return manual_line(config, now, since)
+    try:
+        with open(os.path.join(config["state_dir"], ".pr-watchd.last")) as mark:
+            started = age_of(mark.read().strip(), now)
+    except OSError:
+        started = None
+    last = finished if finished is not None else started   # none finished yet: counted from the last one's start
+    late = (unchecked_for(last, config, now) or 0) > 3 * every
+    if check_running(config["state_dir"]):
+        if late:
+            return health_line("watcher", "Watcher", "amber", f"checking now, slowly: {since}",
+                               "A slow GitHub makes a check long: it ends by itself. If it stays so: press Pause, "
+                               "then Resume.")
+        return health_line("watcher", "Watcher", "green", f"checking now · {since} (every {span(every)})")
+    if late and raw_config()[1]:
+        return health_line("watcher", "Watcher", "red", f"{since}: each check stops at its start, as config.json "
+                           "cannot be read", "Fix config.json: the Config line says how.")
+    if late:
+        return health_line("watcher", "Watcher", "red", f"{since}, but it checks every {span(every)}",
+                           "Press Pause, then Resume. If no check follows: ⚙ Settings → Re-run setup → Install.",
+                           ("critical", "Watcher: no check for 3 intervals"))
+    if finished is None:
+        return health_line("watcher", "Watcher", "amber", "loaded, no check yet", "The first check starts by itself.")
+    return health_line("watcher", "Watcher", "green", f"running · {since} (every {span(every)})")
+
+
+def manual_line(config, now, since):
+    """Manual (check_interval 0): only Check now checks. It leaves .pr-watchd.check-now for the start it asks for;
+    any start takes it, the update tick every 5 min (prwatch.UPDATE_TICK) too, and then checks. One still there after
+    a tick is a Check now that started no check: late. The ticks themselves check nothing, so their times say
+    nothing about the PR checks."""
+    try:
+        flag = os.path.getmtime(os.path.join(config["state_dir"], prwatch.CHECK_NOW_FILE))
+        asked = (now - datetime.fromtimestamp(flag, timezone.utc)).total_seconds()
+    except OSError:
+        asked = None
+    manual = f"manual: checks only when you press Check now · {since}"
+    if check_running(config["state_dir"]):
+        return health_line("watcher", "Watcher", "green", f"manual: checking now · {since}")
+    if asked is None or asked <= prwatch.UPDATE_TICK + 60:
+        return health_line("watcher", "Watcher", "green", manual)
+    if raw_config()[1]:
+        return health_line("watcher", "Watcher", "red", f"Check now {span(asked)} ago started no check, as "
+                           "config.json cannot be read", "Fix config.json: the Config line says how.")
+    return health_line("watcher", "Watcher", "red", f"Check now {span(asked)} ago started no check ({since})",
+                       "Press Pause, then Resume, then Check now. If no check follows: ⚙ Settings → Re-run setup → "
+                       "Install.", ("critical", "Watcher: Check now started no check"))
+
+
+def background_lines(config):
+    """While automatic review with background sessions is on (auto_review.background): can a review session start?
+    tmux, Claude Code and the pr-review skill there (background.active), and no start that fails for every PR (not
+    logged in, tmux: failing.json). No line while they are off. Nothing reported: bin/background.py reports these
+    itself, at each check."""
+    settings = config["auto_review"]
+    if not (settings.get("enabled", True) and settings.get("background", True)):
+        return []
+    found = background.listing(config)
+    name = "Background reviews"
+    if not found["active"]:
+        return [health_line("background", name, "amber", f"none can start: {found['why']}",
+                            background.MISSING.get(found["why"]))]
+    if found["failing"]:
+        why = found["failing"].get("why") or ""
+        since = f" since {local_time(found['failing']['since'])}" if found["failing"].get("since") else ""
+        return [health_line("background", name, "red", f"none started{since}: {why}",
+                            background.start_hint(config, None, why, True))]
+    running = [key.replace("#", " #") for key, session in sorted(found["sessions"].items())
+               if session["phase"] == "reviewing"]
+    now = f"reviewing {', '.join(running)}" if running else "none running"
+    waiting = f" · {len(found['queue'])} waiting" if found["queue"] else ""
+    return [health_line("background", name, "green", f"tmux and Claude Code ready · {now}{waiting}")]
+
+
+def age_of(stamp, now):
+    """Seconds since a stamp; None for none, or one that does not parse."""
+    try:
+        return (now - prwatch.parse_stamp(stamp)).total_seconds()
+    except (TypeError, ValueError):
+        return None
+
+
+def unchecked_for(age, config, now):
+    """How long checks have been due: `age` (seconds since the last one), or since a timed pause ran out, when that
+    is later. Its file stays until the watcher's next tick, up to an interval later, which ends it and checks."""
+    held = prwatch.pause_state(config, raw=True)
+    ended = age_of(held["until"], now) if held and held["until"] else None
+    return ended if age is None else age if ended is None else min(age, ended)
+
+
+def check_running(state_dir):
+    """True while a check runs: the watcher holds .pr-watchd.lock for the whole cycle."""
+    try:
+        with open(os.path.join(state_dir, ".pr-watchd.lock")) as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(lock, fcntl.LOCK_UN)
+    except BlockingIOError:
+        return True
+    except OSError:                                     # no lock file: no check has run here yet
+        pass
+    return False
+
+
+def repo_lines(config, now):
+    """Each repo's last good check (health.json): amber once it is older than 3 intervals and the end of a timed
+    pause (the watcher line says why; not in Manual or while paused), red or amber while the repo fails, by how bad
+    (failure_advice)."""
+    saved = prwatch.read_health(config)
+    every = int(config["check_interval"])
+    old = 3 * every if every and not prwatch.pause_state(config) else None
+    lines = []
+    for repo in config["repos"]:
+        entry = (saved.get("repos") or {}).get(repo["name"])
+        part = f"repo:{repo['name']}"
+        if not entry:
+            lines.append(health_line(part, repo["name"], "amber", "not checked yet", "It is read at the next check."))
+            continue
+        age = age_of(entry.get("lastGoodAt") or (saved.get("finishedAt") if entry.get("ok") else None), now)
+        good = f"last good check {span(age)} ago" if age is not None else "no good check yet"
+        if entry.get("ok"):
+            stale = old and (unchecked_for(age, config, now) or 0) > old
+            lines.append(health_line(part, repo["name"], "amber" if stale else "green", good,
+                                     "No check has finished since: the Watcher line says why." if stale else None))
+            continue
+        severity, hint, _ = prwatch.failure_advice(entry.get("error") or "", repo["host"])
+        since = f" since {local_time(entry['since'])}" if entry.get("since") else ""
+        lines.append(health_line(part, repo["name"], "amber" if severity == "warning" else "red",
+                                 f"{entry.get('step') or 'check'} failing{since} ({good}): {entry.get('error')}", hint))
+    return lines
+
+
+def login_lines(config, fresh=False):
+    wanted = {}
+    for repo in config["repos"]:
+        wanted.setdefault(repo["host"], set()).add(repo["me"])
+    lines = []
+    for host, logins in sorted(wanted.items()):
+        login, why = host_login(host, fresh)
+        name, part, mine = f"gh on {host}", f"login:{host}", ", ".join(sorted(logins))
+        kind = prwatch.failure_kind(why) if why else None
+        if kind == "auth":                              # logged out, or a token GitHub refused (HTTP 401)
+            lines.append(health_line(part, name, "red", f"not logged in: {why}", prwatch.failure_advice(why, host)[1],
+                                     ("critical", f"{name}: not logged in")))
+        elif not login:                                 # GitHub or the network down (a VPN off): the checks report it
+            said = f"cannot reach {host}" if kind == "down" else "cannot tell who gh is logged in as"
+            lines.append(health_line(part, name, "amber", f"{said}: {why}", prwatch.failure_advice(why, host)[1]))
+        elif login not in logins:
+            text = f"gh is logged in as {login}, not {mine}"
+            lines.append(health_line(part, name, "red", f"logged in as {login}, not {mine}: nothing is posted",
+                                     prwatch.failure_advice(text, host)[1],
+                                     ("critical", f"{name}: logged in as someone else")))
+        else:
+            lines.append(health_line(part, name, "green", f"logged in as {login}"))
+    return lines
+
+
+def state_line(config):
+    folder = config["state_dir"]
+    if not os.path.isdir(folder):
+        return health_line("state", "State folder", "amber", f"{folder} is not there yet", "The first check makes it.")
+    try:
+        with tempfile.NamedTemporaryFile(dir=folder, prefix=".health-") as probe:
+            probe.write(b"\n" * 4096)                   # an empty file needs no room: a full disk makes one too
+            probe.flush()
+            os.fsync(probe.fileno())
+    except OSError as failure:
+        fix = ("Make room on that disk" if failure.errno == errno.ENOSPC else
+               "Give it back to your user (Finder → Get Info → Sharing & Permissions)")
+        return health_line("state", "State folder", "red", f"cannot write to {folder}: {failure.strerror or failure}",
+                           f"{fix}, or choose another State folder in ⚙ Settings.",
+                           ("critical", "State folder: cannot write to it"))
+    return health_line("state", "State folder", "green", f"{folder} is writable")
+
+
+def raw_config():
+    """(config.json as saved, None), or (None, why the watcher cannot read it: it does not parse, is no JSON object,
+    or has a shape Settings never writes)."""
+    try:
+        raw = prwatch.read_raw()
+        if not isinstance(raw, dict):
+            return None, "not a JSON object"
+        prwatch.expand(raw)
+        return raw, None
+    except Exception as failure:
+        return None, f"cannot be read: {prwatch.one_line(failure, 160)}"
+
+
+def config_line():
+    """config.json checked as Settings checks it, GitHub not asked. One that cannot be read at all stops each check,
+    and Settings cannot open it either: it is fixed by hand."""
+    raw, why = raw_config()
+    try:
+        problems = validate(raw, remote=False)[0] if raw is not None else {"_": why}
+    except Exception as failure:                        # a shape Settings never writes
+        problems = {"_": f"cannot be read: {prwatch.one_line(failure, 160)}"}
+    if not problems:
+        return health_line("config", "Config", "green", "config.json is valid")
+    field, why = sorted(problems.items())[0]
+    text = (why if field == "_" else f"{field}: {why}") + (f" (+{len(problems) - 1} more)" if len(problems) > 1 else "")
+    path = prwatch.config_path()
+    fix = ("Open ⚙ Settings: it marks each field to fix, then Save." if field != "_" else
+           f"Fix {path} by hand" + (", or copy config.json.bak back over it" if os.path.exists(path + ".bak") else "")
+           + ": ⚙ Settings cannot open it.")
+    return health_line("config", "Config", "red", text, fix, ("error", f"Config: {text}"))
+
+
+def update_line(config, now):
+    info = update.read_state(config)
+    off = "" if int(config.get("update_check_interval") or 0) else " · no look by itself (Update check every: 0)"
+    if info.get("error"):
+        return health_line("updates", "Updates", "amber", f"the last look failed: {info['error']}",
+                           "It is tried again in 30 min at most; Check for updates looks now.")
+    if not info.get("checkedAt"):
+        return health_line("updates", "Updates", "green", "no look yet" + off)
+    found = (f"{info['newVersion']} is available" if info.get("behind") else "up to date" if info.get("newVersion")
+             else f"no release{' with its DMG' if info.get('app') else ''} on {info.get('ref')} yet")
+    age = span((now - prwatch.parse_stamp(info["checkedAt"])).total_seconds())
+    return health_line("updates", "Updates", "green", f"last look {age} ago: {found}{off}")
+
+
+def health_report(lines, state_dir):
+    """What the health check found, in errors.log (the Errors panel; a notification for a critical one); each other
+    problem of that part (all of them, when it has none) is marked recovered, and one fixed for 10 min is announced
+    as working again. A part's errors are kept apart by its id ("config", "repo:config"), not by its name. A repo's
+    check and a look for updates report their own failures."""
+    for line in lines:
+        problem = line["problem"]
+        if problem:
+            prwatch.report("health", problem["severity"], problem["message"], detail=line["text"],
+                           fix_hint=line["fix"], state_dir=state_dir, repo=line["id"], recovers=True)
+        prwatch.recovered("health", "", state_dir=state_dir, repo=line["id"], prefix=True,
+                          but=problem and problem["message"])
+    prwatch.announce_recovered(state_dir)
 
 
 # ---------- config ----------

@@ -436,7 +436,7 @@ function stepOptions() {
     <div class="form"><label for="title">Name</label><input id="title" type="text" placeholder="${esc(S.defaults.title)}" value="${esc(a.title)}">
       <div class="help">On the dashboard, the notifications and the Desktop app.</div></div>
     ${sw("oGuard", a.guard, S.guardName || "Stale-main guard", S.guardHint || "")}
-    ${sw("oNotify", a.notifications, "Notifications", "A macOS notification for each new PR event.")}
+    ${sw("oNotify", a.notifications, "Notifications", "A macOS notification for each new PR event and each error. A critical error always notifies.")}
     ${sw("oAuto", a.autoReview, "Automatic review", "Claude Code reviews new events by itself, one PR at a time, in the background (tmux). Off: you only get notified.")}
     ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}
     <div class="form"><label for="interval">Check every (s)</label><input id="interval" type="number" min="0" placeholder="${esc(S.defaults.check_interval)}" value="${esc(a.interval)}">

@@ -17,6 +17,7 @@ CFG=~/.claude/skills/pr-review/config.sh                      # prints one confi
 export ME=$($CFG me)                                          # the reviewer's GitHub login
 TICKETS=$($CFG tickets_dir)                                   # where ticket folders and WORK.md live
 PRW=$($CFG repo_dir)                                          # the pr-watch repo (watcher, dashboard, scripts)
+SKIP=$($CFG approval_skip_checks)                             # checks the approval does not wait for, one per line
 ```
 
 Ticket folders follow the `jira-ticket` skill: `$TICKETS/<service>/<ROOT-KEY>/`, and a
@@ -126,7 +127,7 @@ away from under you), and **re-measure after a base merges** — the child was p
 When a base merges, GitHub retargets the child to `main` and **dismisses its approvals** ("The base
 branch was changed"), even with the head unchanged. On a recheck, read `reviewDecision`, not just the
 head SHA, and re-approve by the approval rules in §5 (seen once). The retarget
-does not start the `test` job either, so a child that was pushed while stacked has still never been
+does not start the checks either, so a child that was pushed while stacked has still never been
 tested by CI; run it locally or wait for the next push.
 
 ### Watching for new work
@@ -292,30 +293,30 @@ A finding may be posted only after a pass whose sole job is to **disprove** it:
   if it is the claim that matters, mutate and run once, and keep the surefire line
 - "this PR broke a test it does not touch" → **check the job attempts before blaming the PR.** A run
   whose conclusion is `success` can still contain a failed first attempt, and `gh pr checks` shows
-  whichever it likes. Get the job's own run and compare attempts:
+  whichever it likes. Get the job's own run and compare attempts (`$JOB` = the failing job's name):
   ```bash
   gh api "repos/$REPO/actions/jobs/$JOB_ID" --jq '.run_id'
   gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '.run_attempt'
   for A in 1 2; do gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$A/jobs" \
-      --jq ".jobs[] | select(.name==\"test\") | \"attempt $A: \(.conclusion)\""; done
+      --jq ".jobs[] | select(.name==\"$JOB\") | \"attempt $A: \(.conclusion)\""; done
   ```
   Same commit, same base, red then green = a flaky test, and the PR is innocent. Real case: a red
-  build was blamed on a Spring Boot patch bump; attempt 2 passed unchanged, and the flake was in a
-  test on `main`. One green run on `main` is not a baseline for a test that can flake — comparing a
-  single green run against a single red one proves nothing.
+  build was blamed on a PR that only bumped a framework's patch version; attempt 2 passed unchanged,
+  and the flake was in a test already on `main`. One green run on `main` is not a baseline for a test
+  that can flake — comparing a single green run against a single red one proves nothing.
 - "the contract says X" → read the schema or OpenAPI, not its examples; trace the value to the
-  producer. Real case: every doc example said `marketRef` was `mkt-<uuid>`, the schema said
+  producer. Real case: every doc example showed an id field as `<prefix>-<uuid>`, the schema said
   `type: string`, and the producer emitted a bare UUID. The finding would have been wrong.
 - **"this is redundant, the value is already carried over there"** → redundancy is about **readers**,
   not about the value existing twice. A header and a body field are different channels with different
   consumers: a filter, a gateway or a mesh policy can act on a header without ever parsing the body.
-  Name who reads each channel before calling either one redundant. Real case: a PR added `X-Tenant-Id`
-  to the ledger client and the comment argued "the tenant is already a required body field". The
-  user pushed back — correctly — that a header and a body are not the same thing. The finding survived
-  only after checking consumers: cart/Catalog/auth/Pricing reject a call without the header
-  (`common-core`'s `TenantContextFilter`), ledger has no filter and no mesh policy reads it, and
-  its service design puts tenancy in the body on purpose. Same conclusion, sound reason — and the
-  comment had to be rewritten in place.
+  Name who reads each channel before calling either one redundant. Real case: a PR added a tenant id
+  header to the client of one service, and the comment argued "the tenant is already a required body
+  field". The user pushed back — correctly — that a header and a body are not the same thing. The
+  finding survived only after checking consumers: the sibling services reject a call without the
+  header (a filter in the shared tenancy library), the called service has no such filter and no mesh
+  policy reads the header, and its service design puts the tenant in the body on purpose. Same
+  conclusion, sound reason — and the comment had to be rewritten in place.
 
 Then search the repo's own history. "The ticket says X, the code does Y" is the exact shape of a
 finding that has usually already been argued out and settled the other way:
@@ -327,7 +328,7 @@ gh pr list --state all --limit 40 --json number --jq '.[].number' \
 ```
 
 A class that existed and was **deleted** is a decision, not an oversight — find the comment that
-removed it. Real case: `app.tenant_id` vs `app.current_scope` was raised across two rounds; PR 1
+removed it. Real case: `app.region` vs `app.default_region` was raised across two rounds; PR 1
 had settled it weeks earlier and deleted the override on that decision.
 
 What does not survive goes in "Checked and clean" in the record, never on the PR.
@@ -362,15 +363,15 @@ per comment, under ~100 words, this shape:
 6. **The way out, as the last line**, in italics: `_Wrong or disagree? Resolve this thread and the review won't hold the PR on it._`
    Why: the author must be able to overrule a comment without a round trip; a resolved thread is their answer.
 
-> The order is [read **before** `converge`](https://<host>/<org>/<repo>/blob/<head-sha>/src/…/cleanupsweepService.java#L88-L94).
-> If this read fails, `converge` never runs and the order stays PENDING, which
+> The reminder is [read **before** `send`](https://<host>/<org>/<repo>/blob/<head-sha>/src/…/ReminderService.java#L88-L94).
+> If this read fails, `send` never runs and the reminder stays QUEUED, which
 > [story AC 3](https://<jira>/browse/ABC-123) forbids.
 >
-> Expected: converge first, count after.
+> Expected: send first, count after.
 >
 > ```java
-> Optional<ConvergedOrder> converged = orderConvergencePort.converge(transactionRef, outcome, failureReason);
-> converged.ifPresent(order -> ordersMetricsPort.recordcleanupsweepConverged(ageMs, outcome.getValue()));
+> Optional<SentReminder> sent = reminderPort.send(reminderId, channel);
+> sent.ifPresent(reminder -> metricsPort.recordReminderSent(ageMs, channel.name()));
 > ```
 
 **Back every claim with a reference the author can open, linked inside the sentence that makes it.**
@@ -493,13 +494,22 @@ or a build means a longer step, so fewer refreshes are needed to show it moving.
 the body once, to check it before starting.
 
 **What the approval waits for — and what it does not.** Why: "I don't want to wait on
-CI deploy / test before approving, if it fails PR merge is blocked anyway … a check will run on it
-anyway", then "but only deploy / test, a red CI on other checks can be non blocking for the merge".
-- **Do not wait for `CI / Deploy` (the `test` job).** It is required for merge, so a red run blocks
-  the merge by itself and the author has to act.
-- **Do wait for the other checks** (Code Quality, Security Scans, …). They are fast, and they do not
+[the deploy job] before approving, if it fails PR merge is blocked anyway … a check will run on it
+anyway", then "but only [that job], a red CI on other checks can be non blocking for the merge".
+- **Do not wait for the checks in `$SKIP`** (`approval_skip_checks` in the config; the dashboard's
+  Settings, "Approval does not wait for"). They are required for merge, so a red run blocks the merge
+  by itself and the author has to act. A check is one of them when its workflow name, its job name
+  or `<workflow> / <job>` is listed, case aside. An empty list: wait for every check.
+- **Do wait for every other check** (code quality, security scans, …). They are fast, and they do not
   block the merge, so a red one is only caught if the review catches it. Red for a real reason: no
   approval; red for infra: re-run it.
+  ```bash
+  # the checks the approval waits for, and how each stands; SKIP is read here, as a new shell starts without it
+  export SKIP=$(~/.claude/skills/pr-review/config.sh approval_skip_checks)
+  gh pr checks "$PR" --json workflow,name,bucket --jq '($ENV.SKIP | ascii_downcase | split("\n") - [""]) as $skip
+    | .[] | select([.workflow, .name, "\(.workflow) / \(.name)"] | map(ascii_downcase) | any(IN($skip[])) | not)
+    | "\(.bucket)\t\(.workflow) / \(.name)"'
+  ```
 - **Never approve while the checks ran on an older main, or while a rebase request of ours stands.**
   Check `main` right before posting the approval. GitHub counts only a reviewer's **latest** review:
   an approval posted after our rebase request cancels the block, and so does dismissing that approval
@@ -514,8 +524,8 @@ still waiting on CI, "nothing says that in the PR".
 what is it waiting for currently, cause Find step 4 is insufficient". Whenever the pass waits on
 something outside itself — a CI run, a re-run, an author's push — write it as the file's **second
 line**; it shows under the heading as "⏳ Waiting for: …". Name the run and the reason, e.g.
-`the test job re-run on main 078ceff (run 397304, attempt 2). The first run never tested: the CI runner
-could not reach Nexus.` Clear the line when the wait ends.
+`the build job re-run on main <sha> (run <id>, attempt 2). The first run never tested: the CI runner
+could not reach the package mirror.` Clear the line when the wait ends.
 
 Rewrite the file at every change. The detail says **progress only**, in plain words — `3 reading the
 code, 9 of 19 files`, `4 checking 6 findings`, `5 posting comments`. Never a finding, a verdict or a
@@ -675,7 +685,7 @@ act on before they reach the sentence that matters. Start at the problem. Never 
 the merge": the build's colour is already visible, and a note headed by a non-statement trains the
 author to skip the next one.
 
-Lead with, in this order of cost: a business rule misread (money, tenancy, grading first); an
+Lead with, in this order of cost: a business rule misread (money, tenancy, access first); an
 architecture or contract violation (cite document and line); an operational consequence (an alert
 that cannot fire, a scan on every heartbeat, a record dropped with only a log line); a claim the PR
 does not support (on a coverage PR, a test that cannot fail — say which AC cannot be ticked).

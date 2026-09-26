@@ -4,6 +4,12 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · Company-neutral skills
+- **Added** ⚙ Settings → **Approval does not wait for** (`approval_skip_checks` in `config.json`): the checks the review's approval does not wait for, one per line, such as a deploy job whose red run blocks the merge anyway. Empty, the default, means the approval waits for every check. If your reviews skipped a deploy job before, enter its name there after this update.
+- **Added** A card whose only running check is one the approval does not wait for names it ("Deploy running") instead of "CI running"; its tooltip says the approval does not wait for it. A red check still shows as "CI red" while that one runs.
+- **Changed** The pr-review skill reads that list instead of naming one team's CI job. Its examples and the simple-message skill's examples no longer use one company's service, class, commit or event names.
+- **Changed** The check for personal and company strings in `tests/run.sh` knows nine more words.
+
 ## 2026-09-26 · Settings: empty fields take their default
 - **Fixed** ⚙ Settings no longer blocks Save on a `config.json` from an older version. A key it lacks, such as "Update check every (s)", shows its default (1800) instead of an empty field you had to fill in first, and the first Save no longer asks "Reload the watcher?" when nothing changes.
 - **Changed** A field you empty goes back to its default: the default shows in grey, and Save stores it. This covers Title, GitHub host, Check every, State folder, LaunchAgent name, Tickets folder and Update check every; the setup page's Name and Check every work the same. Only a wrong value (text in a number, out of range) or an empty login stops a save.

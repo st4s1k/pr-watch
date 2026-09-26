@@ -552,8 +552,12 @@ function cardOf(pr) {
     pr.holdOverFinding ? "The Stale-main guard's hold, on top of your own change request: it stays, so your finding keeps blocking" : "The Stale-main guard's hold, on GitHub"));
   if (pr.changesRequested) pills.push(pill("", "Changes requested", "cross", pr.changesUrl, "The change request, on GitHub"));
   if (pr.mergeable === "CONFLICTING" && !(pr.rebaseBlock && pr.rebaseKind === "conflicts")) pills.push(pill("red", "Conflicts", "cross"));
+  const running = (ci.runs || []).filter(r => r.state === "running");
   if (ci.state === "red") pills.push(pill("red", "CI red", "cross", ci.url, "The failing run"));
-  if (ci.state === "running") pills.push(pill("", "CI running", "spinner", ci.url, "The run"));
+  else if (running.length && running.every(r => r.waited === false))   // only checks the approval does not wait for
+    pills.push(pill("", running.map(r => r.name).join(", ") + " running", "spinner", running[0].url,
+      "The review's approval does not wait for it (⚙ Settings: Approval does not wait for)"));
+  else if (ci.state === "running") pills.push(pill("", "CI running", "spinner", ci.url, "The run"));
   if (pr.base && pr.defaultBranch && pr.base !== pr.defaultBranch) pills.push(pill("", "→ " + pr.base, "main"));
   const notes = [];
   if (pr.unblockedByMe) notes.push("unblocked by you until the next push");
@@ -979,6 +983,7 @@ const FIELDS = [
   ["jira_team", "Jira team", "text", "Your team's value in the Jira \"Team\" field. Optional."],
   ["tickets_dir", "Tickets folder", "text", "Where the review skills keep ticket notes."],
   ["reference_repos", "Reference repos", "textarea", "Local folders the review skills read for decisions and contracts, one per line. Optional."],
+  ["approval_skip_checks", "Approval does not wait for", "textarea", "Checks the review's approval does not wait for, one per line (a workflow or job name), e.g. a deploy job; a red one blocks the merge anyway. Empty: wait for every check."],
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage)."],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit."],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit."],
@@ -1069,7 +1074,7 @@ function readForm() {
     if (el.type === "checkbox") value = el.checked;
     else if (el.type === "number")                      // "90e" reads as empty: sent as "?", so Save says it is no number
       value = el.validity.badInput ? "?" : el.value.trim() === "" ? null : Number(el.value);
-    else if (key === "reference_repos") value = el.value.split("\n").map(x => x.trim()).filter(Boolean);
+    else if (el.tagName === "TEXTAREA") value = el.value.split("\n").map(x => x.trim()).filter(Boolean);   // a list, one per line
     else value = el.value.trim();
     setKey(cfg, key, value);
   });

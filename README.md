@@ -95,6 +95,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | `update_check_interval` | Seconds between looks for a new version of this tool; `0` turns it off | `1800` |
 | `update_branch` | Where new versions come from, e.g. `main` or `origin/main`; empty = the branch this copy tracks | — |
 | `jira_site` · `jira_team` · `tickets_dir` · `reference_repos` | Used by the review skills | `tickets_dir`: `~/tickets` |
+| `approval_skip_checks` | Checks the review's approval does not wait for, e.g. a deploy job (a workflow or job name each); a red one blocks the merge anyway. A card names such a check while only it runs and no check is red ("Deploy running") | `[]`: wait for every check |
 
 **Everything is editable on the dashboard: ⚙ Settings.** A key missing from `config.json` shows its default, and a field you empty goes back to it (in grey). It checks each value (every repo must be readable with `gh`, and `gh` must be logged in as `me`), keeps the previous version as `config.json.bak` ("Undo last save"), and reloads the watcher when the interval or label changes.
 

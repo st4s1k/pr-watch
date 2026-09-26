@@ -16,9 +16,9 @@ The message must work with zero context.
 
 - Short words, short sentences. One idea per sentence.
 - No code identifiers, no file paths, no local document names, no ADR numbers. Event and API
-  names from shared contracts (e.g. `orderdone`) are allowed — they are the shared language.
+  names from shared contracts (e.g. `OrderPlaced`) are allowed — they are the shared language.
 - No jargon, no abbreviations the reader may not know. If a term is unavoidable, explain it in
-  five words the first time ("PARTIAL means some combinations won and some lost").
+  five words the first time ("PARTIAL means some items shipped and some did not").
 - Every problem item shows two things: **what happens now** and **what is expected**. Nothing else.
 - Number the items. One item, one problem. Never mix two problems in one item.
 - A question is one paste-able block: the facts in two or three sentences, then one question
@@ -56,7 +56,7 @@ Expected: <what should happen, 1 sentence>.
 
 ## Anti-patterns
 
-- "As per the registry rewrite driven by adr-0001 D3…" — the reader has no idea what that is.
+- "As per the cache rework driven by ADR-0412 D2…" — the reader has no idea what that is.
 - "We might want to consider possibly aligning…" — say "Expected: X".
 - Explaining the investigation ("I unzipped the jar and checked…") — state only the fact
   ("The newest library version still does not have these events").
@@ -93,6 +93,6 @@ anything that would rewrite an instruction the user gave in their own words.
 ## Learned rules
 
 - **No colons as connectors; write whole sentences joined by words.** Use "because", "but", "so",
-  "which", "while", "if … then" instead of "X: Y" or "e.g." fragments. Start an example with "Take a
-  single of 10.00 on…". Why: colon-packed one-liners were rejected as hard to read — "use words,
+  "which", "while", "if … then" instead of "X: Y" or "e.g." fragments. Start an example with "Take an
+  order of 10.00 for…". Why: colon-packed one-liners were rejected as hard to read — "use words,
   grammar, make it easy to read, tie together parts of the sentence".

@@ -26,9 +26,11 @@ shipped is in `CHANGELOG.md`.
   resolved which file's comment.
   Why: resolving is how the author overrules a finding; without a pass nobody checks what is left, and the
   PR waits for an approval that never comes.
-- **Approval does not wait for the deploy/test job**, but does wait for the other checks. Never approve over a
-  standing stale-main hold.
-  Why: a red deploy/test job blocks the merge anyway; waiting for it only delays the approval.
+- **Approval does not wait for the checks listed in `approval_skip_checks`** (⚙ Settings: "Approval does not wait
+  for", e.g. a deploy job), but does wait for every other check; the list is empty by default, so it waits for all.
+  Never approve over a standing stale-main hold.
+  Why: a red required job blocks the merge anyway; waiting for it only delays the approval. Job names differ per
+  team, so they live in the config, not in the skill.
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
   The tool never pulls, checks out or resets in those folders.
   Why: a local platform library checkout was found 3 days behind GitHub; the user may have their own work in those folders.

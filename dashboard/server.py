@@ -291,7 +291,11 @@ def runs_of(config, head):
             or {}).get("workflow_runs", [])
 
 
-def ci_of(runs, main):
+def ci_of(runs, main, skip=()):
+    """The CI of a PR head, one entry per workflow. skip: the checks the approval does not wait for
+    (approval_skip_checks); these are workflow runs, so a listed workflow name marks its run "waited": false (case
+    aside)."""
+    skipped = {name.lower() for name in skip}
     newest = {}
     for run in runs:                                      # newest first; keep one per workflow
         if any(word in run["name"].lower() for word in NOT_CI):
@@ -307,10 +311,12 @@ def ci_of(runs, main):
             states.append("green")
         else:
             states.append("red")
-    state = "running" if "running" in states else ("red" if "red" in states else "green")
     bases = [run["pull_requests"][0]["base"]["sha"] for run in newest.values() if run.get("pull_requests")]
-    listed = [{"name": name, "state": s, "url": run.get("html_url"), "at": run.get("updated_at") or run.get("created_at")}
-              for (name, run), s in zip(newest.items(), states)]
+    listed = [{"name": name, "state": s, "url": run.get("html_url"), "at": run.get("updated_at") or run.get("created_at"),
+               "waited": name.lower() not in skipped} for (name, run), s in zip(newest.items(), states)]
+    waited = [r["state"] for r in listed if r["waited"]]  # running wins, but a skipped check never hides a red one
+    state = "running" if "running" in waited else ("red" if "red" in states else
+                                                   "running" if "running" in states else "green")
     failing = next((r for r in listed if r["state"] == "red"), None)
     return {"state": state, "onLatestMain": all(base == main for base in bases) if bases else None,
             "runs": listed, "url": failing["url"] if failing else (listed[0]["url"] if listed else None),
@@ -378,7 +384,8 @@ def pr_facts(config, pr, branch, main, held):
     plan = prwatch.guard_plan(pr, reviews, runs, branch, main, config["me"],
                               held.get(f"{config['name']}#{pr['number']}"),
                               comments=lambda: prwatch.pr_comments(config, pr["number"], timeout=60))
-    return review_facts(config, pr["number"], reviews, pr["url"]), ci_of(runs, main), plan
+    return (review_facts(config, pr["number"], reviews, pr["url"]),
+            ci_of(runs, main, SETTINGS["approval_skip_checks"]), plan)
 
 
 def review_facts(config, number, reviews, url=""):
@@ -1023,6 +1030,13 @@ def validate(raw):
     if missing:
         errors["reference_repos"] = "not found: " + ", ".join(missing)
     clean["reference_repos"] = refs
+    skips = raw.get("approval_skip_checks") or []
+    if isinstance(skips, str):
+        skips = [line for line in skips.splitlines() if line.strip()]
+    if isinstance(skips, list) and all(isinstance(name, str) and name.strip() for name in skips):
+        clean["approval_skip_checks"] = [name.strip() for name in skips]
+    else:
+        errors["approval_skip_checks"] = "check names, one per line"
     review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
     cleaned_review = {"enabled": bool(given("enabled", review, prwatch.AUTO_DEFAULTS))}
     for key in ("max_lines", "max_per_day"):

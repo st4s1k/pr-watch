@@ -132,7 +132,7 @@ struct Summary: Decodable {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate,
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate,
                          UNUserNotificationCenterDelegate {
     var window: NSWindow!
     var web: WKWebView!
@@ -385,6 +385,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window.contentView = web
         window.minSize = NSSize(width: 480, height: 400)
         window.isReleasedWhenClosed = false
+        window.delegate = self
         window.center()
         window.setFrameAutosaveName("Dashboard")
         titleWatch = web.observe(\.title) { [weak self] view, _ in
@@ -392,6 +393,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 if let title = view.title, !title.isEmpty { self?.window.title = title }
             }
         }
+    }
+
+    /// Closing the window leaves a setup run again as its Cancel does: the page's prwatchBeforeClose() asks first
+    /// when an answer is not saved, and says whether to close (Keep editing: no). A page without it closes at once.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        let ask = "return typeof prwatchBeforeClose !== 'function' || await prwatchBeforeClose()"
+        web.callAsyncJavaScript(ask, arguments: [:], in: nil, in: .page) { result in
+            if case .success(let close as Bool) = result, !close { return }   // Keep editing
+            sender.close()                                // close() does not ask again
+        }
+        return false
     }
 
     @objc func showDashboard(_ sender: Any?) { show(hash: nil, activate: true) }

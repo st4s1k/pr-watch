@@ -34,6 +34,10 @@ shipped is in `CHANGELOG.md`.
   Why: GitHub counts only your latest review, so a hold on top would lift your finding when it is released; the
   author still learns to rebase.
 - **Authors can overrule any finding by resolving its thread.** A resolved thread is never raised again.
+- **Leaving a setup run again saves nothing; a first setup has no Cancel.** Cancel, Escape and closing the app's
+  window go back to the dashboard, and ask first only when something changed. Only Install saves.
+  Why: the maintainer wants to look through the setup and back out without changing anything; a first setup has no
+  dashboard to go back to.
 - **A critical error always notifies, also with the Notifications switch off.** Only Pause silences it. Warnings and
   infos never notify; they stay in the Errors panel.
   Why: a critical error means nothing is checked or posted (the watcher stopped, gh logged out or as someone else);

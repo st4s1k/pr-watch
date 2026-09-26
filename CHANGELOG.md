@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Cancel a setup run again
+- **Added** A setup run again (⚙ Settings → **Re-run setup**) has **✕ Cancel** at the top, in place of the old "Back to the dashboard" link. It goes back to the dashboard and saves nothing: `config.json` stays as it was and the watcher is not reloaded. With nothing changed it goes straight back; after a change it asks **Discard your changes? Nothing is saved.** (**Keep editing** / **Discard**). Escape asks the same. While an install or an uninstall runs, Cancel waits for it (greyed out).
+- **Added** Closing the desktop app's window during a setup run again asks the same question; **Discard** closes it and the next open shows the dashboard. In a browser, closing the tab after a change asks first too. A first setup has no Cancel, and its window closes as before.
+
 ### The setup says why
 - **Changed** The setup's **Extras** step now says, first and in plain words, what each option gives and when you need it; the paths and files it touches come after, smaller. **Install the review skills**: what Claude follows to review a PR the pr-watch way (lock the PR, comment, approve), needed for automatic reviews and whenever you ask Claude to review a PR. **Local folder of each repo**: where the repo is on your Mac; background reviews run there, without one in a copy pr-watch keeps. **Permission rules**: only for Claude in auto mode installing pr-watch or changing its switches for you. **Jira**: lets Claude read the ticket behind a PR.
 - **Changed** The box under each folder now has its words next to it: "Also tell Claude sessions you open here which PRs wait for you". Only useful if you start Claude yourself in that repo; background reviews do not need it. It also says that with automatic review on but no background reviews, such a session reviews new PRs by itself. The Claude Code part comes first, Jira and the permission rules after it; on a phone the folder field takes the whole width.

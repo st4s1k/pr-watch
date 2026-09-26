@@ -63,16 +63,16 @@
    header's border-image pushed out to the window's edges: it paints there but takes no room and adds no sideways
    scroll, so the header keeps its width; the header's box (header, below) already starts at the window's top.
    The image is a window wider on each side, so its two colours sit at 50% -/+ 50vw: the window's edges. Only
-   what has no fill of its own turns white (title, owner line, version, the setup page's link); the pills keep
-   theirs, and the theme menu inside stays a normal white panel. */
+   what has no fill of its own turns white (title, owner line, version); the pills and buttons keep theirs (the
+   setup page's Cancel too), and the theme menu inside stays a normal white panel. */
 :root[data-theme="ocean"] header {
   border-image: linear-gradient(100deg, #0077b8 calc(50% - 50vw), #1d63ed calc(50% + 50vw)) fill 0 / 0 / 0 100vw;
   color: #ffffff;
 }
-:root[data-theme="ocean"] header h1, :root[data-theme="ocean"] header .owner, :root[data-theme="ocean"] header > a,
-:root[data-theme="ocean"] header .version, :root[data-theme="ocean"] header .version .auto { color: #ffffff; }
+:root[data-theme="ocean"] header h1, :root[data-theme="ocean"] header .owner, :root[data-theme="ocean"] header .version,
+:root[data-theme="ocean"] header .version .auto { color: #ffffff; }
 :root[data-theme="ocean"] header .version:hover { text-decoration: underline; }   /* stays white: underlined */
-:root[data-theme="ocean"] header > a:focus-visible, :root[data-theme="ocean"] header .hright > button:focus-visible,
+:root[data-theme="ocean"] header > button:focus-visible, :root[data-theme="ocean"] header .hright > button:focus-visible,
 :root[data-theme="ocean"] header .themebtn:focus-visible { outline-color: #ffffff; }
 /* Ocean's filled buttons darken under the mouse: the usual 1.08 takes white on their blue under 4.5 */
 :root[data-theme="ocean"] button.primary:hover { filter: brightness(.94); }

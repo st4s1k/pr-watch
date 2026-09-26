@@ -2,9 +2,9 @@
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
 fake launchctl), the header's chip and watch owner, the automatic-review hours, Buy me a coffee, Recent's pages,
 Settings with an older config, the team presets (the setup page's Your team step, Settings' Apply a team preset…
-and Team presets…), the Errors panel with its Health section and toasts, the Activity panel, the themes, the header
-and the controls row on one line (the links in the tabs row), the update dialog and What's new, and the page with
-browser storage off. Without Google Chrome those are skipped. An error this
+and Team presets…), the setup page's Cancel, the Errors panel with its Health section and toasts, the Activity
+panel, the themes, the header and the controls row on one line (the links in the tabs row), the update dialog and
+What's new, and the page with browser storage off. Without Google Chrome those are skipped. An error this
 process reports itself is announced to a file in its own temp folder, never on the screen."""
 import atexit
 import base64
@@ -16,6 +16,7 @@ import shutil
 import struct
 import sys
 import tempfile
+import time
 import unittest
 import zlib
 from datetime import datetime, timedelta, timezone
@@ -1134,7 +1135,7 @@ class Pages(unittest.TestCase):
         self.assertIn("linear-gradient", setup.js("getComputedStyle(document.querySelector('header')).borderImageSource"))
         self.band_reaches_the_window_edges(setup)
         self.assertEqual(setup.js("getComputedStyle(document.querySelector('header h1')).color"), "rgb(255, 255, 255)")
-        self.assertEqual(self.band_is_readable(setup), ({"H1", "toDash"}, {"toDash"}))
+        self.assertEqual(self.band_is_readable(setup), ({"H1"}, {"cancel"}))
         self.assertEqual(page.errors() + setup.errors(), [])
 
     def whites(self, page):
@@ -1479,6 +1480,149 @@ class Pages(unittest.TestCase):
         self.assertIn(f"Auto review = Claude reviews its PRs by itself. Local folder (the line under each repo, optional): {folder}",
                       " ".join(repos.split()))
         self.assertEqual(page.errors(), [])
+
+    def arrive(self, page, path):
+        """Waits until a navigation the page started lands on `path`: while it goes, asking the old page may fail,
+        and is asked again."""
+        end = time.time() + 30
+        while True:
+            try:
+                if page.js(f"location.pathname === {json.dumps(path)} && document.readyState === 'complete'"):
+                    return
+            except browser.BrowserError:
+                pass
+            if time.time() > end:
+                raise AssertionError(f"never at {path}")
+            time.sleep(0.1)
+
+    def test_cancel_leaves_a_setup_run_again_without_saving(self):
+        ready = "typeof S !== 'undefined' && S && document.getElementById('stepper').children.length"
+        url = f"{self.base}/setup?t={self.token}"
+        asked = "document.getElementById('dialog').classList.contains('open')"
+        with open(self.box.config, "rb") as source:
+            config = source.read()
+        reloads = [call for call in self.box.launchctl() if call[0] in ("bootout", "bootstrap", "kickstart")]
+        page = self.page(url, ready=ready)
+        self.assertEqual(page.js("(b => [b.textContent, b.getClientRects().length > 0, b.title])(document.getElementById('cancel'))"),
+                         ["✕ Cancel", True, "Back to the dashboard, without saving"])
+        page.click("#cancel")                             # nothing changed: straight back
+        self.arrive(page, "/")
+        page.open(url)
+        page.wait(ready)
+        page.js("step = at(stepRepos); render(); const f = document.getElementById('filter'); f.value = 'api';"
+                " f.dispatchEvent(new Event('input'))")
+        page.key("Escape", 27)                            # Escape in a search with text only empties it
+        self.assertEqual(page.js(f"[location.pathname, {asked}]"), ["/setup", False])
+        page.js("step = at(stepOptions); render()")
+        page.click("#oNotify")                            # one change
+        page.click("#cancel")
+        self.assertEqual(self.dialog(page, "Discard your changes?")[2:], [["Keep editing", "Discard"], "Keep editing"])
+        self.assertEqual(page.js("document.getElementById('dlgSub').textContent"), "Nothing is saved.")
+        page.click("#dlgB0")                              # Keep editing: still here, with the change
+        page.wait(f"!{asked}")
+        self.assertEqual(page.js("[location.pathname, answers.notifications]"), ["/setup", False])
+        page.key("Escape", 27)                            # Escape asks the same; Escape again keeps editing
+        self.dialog(page, "Discard your changes?")
+        page.key("Escape", 27)
+        page.wait(f"!{asked}")
+        self.assertTrue(page.js("(e => (dispatchEvent(e), e.defaultPrevented))(new Event('beforeunload', {cancelable: true}))"),
+                        "the browser asks before the tab closes")
+        page.click("#oNotify")                            # undone: nothing to discard
+        self.assertFalse(page.js("changed()"))
+        page.js("stepExtras.guessed = true; step = at(stepExtras); render()")   # no folder guessed here (the next test)
+        flip = "(e => e.type === 'checkbox' ? e.click() : (e.value = e.value ? '' : 'a-token', e.dispatchEvent(new Event('input'))))" \
+               "(document.querySelector({}))"
+        for change in ("#oSkills", "[data-hook]", "#jToken"):   # what Install saves besides config.json is a change too
+            page.js(flip.format(json.dumps(change)))
+            page.click("#cancel")
+            self.dialog(page, "Discard your changes?")
+            page.click("#dlgB0")
+            page.wait(f"!{asked}")
+            page.js(flip.format(json.dumps(change)))    # and undone
+            self.assertFalse(page.js("changed()"), change)
+        page.click("#oSkills")                            # a change again, for the rest
+        leaving = f"[document.getElementById('cancel').disabled, location.pathname, {asked}]"
+        page.js("step = at(stepInstall); render(); post = () => new Promise(done => window.answer = done); install(); 0")
+        page.wait("installing")                           # an install runs (its post answers when the test says)
+        page.key("Escape", 27)
+        self.assertEqual(page.js(leaving), [True, "/setup", False], "no Cancel, and Escape does not ask")
+        self.assertEqual(page.js(f"prwatchBeforeClose().then(close => [close, location.pathname, {asked}])"),
+                         [True, "/setup", False], "the window just closes")
+        page.js("answer({ok: false, message: 'Not installed.'}); 0")
+        page.wait("!installing && !document.getElementById('cancel').disabled")
+        page.js("post = async (path, body) => body.preview ? {holds: []} : new Promise(done => window.answer = done); 0")
+        page.click("#uninstall")
+        self.dialog(page, "Uninstall PR watch?")
+        page.click("#dlgB1")
+        page.wait("uninstalling")                         # an uninstall runs: the same
+        page.key("Escape", 27)
+        self.assertEqual(page.js(leaving), [True, "/setup", False])
+        page.js("answer({ok: true, lines: ['LaunchAgent removed']}); 0")
+        self.dialog(page, "Uninstalled")                  # its result is read, then Cancel works again
+        page.click("#dlgB0")
+        page.wait("!uninstalling && !document.getElementById('cancel').disabled")
+        with open(os.path.join(REPO, "app", "PRWatch.swift")) as source:   # closing the app's window asks the page
+            swift = source.read()
+        for line in ("window.delegate = self", "func windowShouldClose(", "await prwatchBeforeClose()", ", !close { return }"):
+            self.assertIn(line, swift)
+        page.js("window.__first = null; ask({title: 'Another question', buttons: [{label: 'Close', value: 'close'}]})"
+                ".then(choice => window.__first = choice); null")
+        self.dialog(page, "Another question")
+        page.js("window.__close = null; prwatchBeforeClose().then(close => window.__close = close); null")   # not awaited: it asks
+        self.dialog(page, "Discard your changes?")        # the question on screen is answered as Escape does
+        self.assertEqual(page.js("window.__first"), "cancel")
+        page.click("#dlgB0")
+        self.assertEqual(page.wait("window.__close !== null && [window.__close]"), [False], "Keep editing: the window stays")
+        self.assertEqual(page.errors(), [])
+        page.js("addEventListener('beforeunload', e => sessionStorage.setItem('prompted', e.defaultPrevented));"   # after the page's own
+                " prwatchBeforeClose().then(close => sessionStorage.setItem('close', close)); null")
+        self.dialog(page, "Discard your changes?")
+        page.click("#dlgB1")                              # Discard: the window closes, on the dashboard
+        self.arrive(page, "/")
+        self.assertEqual(page.js("[sessionStorage.getItem('close'), sessionStorage.getItem('prompted')]"), ["true", "false"],
+                         "and the browser does not ask a second time")
+        with open(self.box.config, "rb") as source:
+            self.assertEqual(source.read(), config, "nothing saved")
+        self.assertEqual([call for call in self.box.launchctl() if call[0] in ("bootout", "bootstrap", "kickstart")],
+                         reloads, "the watcher not reloaded")
+        box = Sandbox(config=False, seed=False)           # a first setup: no Cancel, and the window just closes
+        self.addCleanup(box.close)
+        first = self.page("{}/setup?t={}".format(*box.start_server("--setup")[1:]), box=box, ready=ready)
+        self.assertEqual(first.js("document.getElementById('cancel').getClientRects().length"), 0)
+        first.js("step = at(stepOptions); render()")
+        first.click("#oNotify")
+        first.key("Escape", 27)
+        self.assertEqual(first.js(f"prwatchBeforeClose().then(close => [close, location.pathname, {asked}])"), [True, "/setup", False])
+        self.assertEqual(page.errors() + first.errors(), [])
+
+    def test_what_the_setup_page_fills_in_itself_is_nothing_to_discard(self):
+        """A local folder it guesses, settings it imports, answers an install saved: after each, Cancel goes straight
+        back to the dashboard."""
+        ready = "typeof S !== 'undefined' && S && document.getElementById('stepper').children.length"
+        cases = (
+            ("a guessed folder", "get = (real => async path => path.startsWith('/api/setup/dirs')"
+             " ? {dirs: Object.fromEntries(answers.repos.map(r => [r.name, '/code/' + r.name]))} : real(path))(get);"
+             " step = at(stepExtras); render()", "answers.repos.every(r => (answers.hooks[r.name] || {}).dir)"),
+            ("imported settings", "(was => { post = async () => ({ok: true, message: 'imported'});"
+             " get = (real => async path => path === '/api/setup/state'"
+             " ? Object.assign({}, was, {config: Object.assign({}, was.config, {title: 'Imported'})}) : real(path))(get);"
+             " S = Object.assign({}, was, {importFrom: {where: '/elsewhere/pr-watch'}, configured: false}); step = 0; render();"
+             " document.getElementById('importBtn').click(); })(S)", "answers.title === 'Imported' && S.configured"),
+            ("an install", "answers.notifications = !answers.notifications; step = at(stepInstall); render();"
+             " post = async () => ({ok: true}); get = (real => async path => path === '/api/setup/progress'"
+             " ? {done: true, ok: true, lines: ['LaunchAgent: test.pr-watch']}"
+             " : path === '/api/setup/state' ? Object.assign({}, S, {dryRun: false, config: buildConfig()}) : real(path))(get);"
+             " install()", "!installing && !!document.querySelector('.bigdone')"),
+        )
+        for name, script, done in cases:
+            page = self.page(f"{self.base}/setup?t={self.token}", ready=ready)
+            page.js(script + "; 0")
+            page.wait(done)
+            self.assertEqual(page.js("[changed(), document.getElementById('dialog').classList.contains('open')]"),
+                             [False, False], name)
+            self.assertEqual(page.errors(), [], name)
+            page.click("#cancel")
+            self.arrive(page, "/")
 
     def test_health_sits_on_top_of_the_errors_panel_and_an_announced_error_is_a_toast(self):
         def moved(box, minutes=0):                          # the server's clock (PR_WATCH_NOW), a file the test moves

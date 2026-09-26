@@ -91,7 +91,7 @@ details.raw pre { font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; w
   <header>
     <h1>Set up {{TITLE}}</h1>
     <span class="spacer"></span>
-    <a class="meta" id="toDash" href="#" style="display:none">Back to the dashboard</a>
+    <button id="cancel" style="display:none" title="Back to the dashboard, without saving"><span aria-hidden="true">✕</span> Cancel</button>
   </header>
   <nav class="stepper" id="stepper" aria-label="Setup steps"></nav>
   <main class="card" id="step"></main>
@@ -121,8 +121,9 @@ const ICON = {
   spinner: '<svg class="spin" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2a6 6 0 1 0 6 6"/></svg>',
 };
 let TEAMS = {presets: []};                               // the team presets (GET /api/presets); none: no "Your team" step (a wrong file: step 2 says why)
-let S = null, step = 0, answers = null, owners = {}, readableState = {}, loginWho = {}, jiraResult = "", installing = false;
+let S = null, step = 0, answers = null, owners = {}, readableState = {}, loginWho = {}, jiraResult = "", installing = false, uninstalling = false;
 let hookState = {};                                     // folder -> {ok, text}: can this folder take the session hook?
+let pristine = null, left = false;                      // what Install would save, as the page opened; left: going, ask no more
 
 function esc(text) { return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c])); }
 function toast(text, bad) {
@@ -150,6 +151,7 @@ document.addEventListener("keydown", e => {
   else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
 });
 function ask({title, sub = "", body = "", buttons, focus}) {
+  if ($("dialog").classList.contains("open")) finish("cancel");   // one question at a time: the one on screen is answered as Escape does
   return new Promise(resolve => {
     dialogDone = resolve; dialogReturn = document.activeElement;
     $("dlgTitle").textContent = title; $("dlgSub").innerHTML = sub; $("dlgBody").innerHTML = body;
@@ -166,7 +168,11 @@ function finish(v) {
   dialogReturn = null;
   if (d) d(v);
 }
-document.addEventListener("keydown", e => { if (e.key === "Escape" && $("dialog").classList.contains("open")) finish("cancel"); });
+document.addEventListener("keydown", e => {             // Escape: the question on screen, else Cancel
+  if (e.key !== "Escape" || e.isComposing) return;
+  if ($("dialog").classList.contains("open")) finish("cancel");
+  else if (canLeave() && !(e.target.type === "search" && e.target.value)) leave();   // a search with text: it empties
+});
 $("dialog").addEventListener("click", e => { if (e.target.id === "dialog") finish("cancel"); });
 
 // ---------- state ----------
@@ -227,6 +233,31 @@ function buildConfig() {
   return c;
 }
 
+// ---------- Cancel: a setup run again leaves without saving ----------
+function saving() { return JSON.stringify([buildConfig(), answers.skills, hooksOn(), answers.jira]); }   // what Install saves
+function changed() { return pristine !== null && saving() !== pristine; }
+function quietly(fill) { const was = changed(); fill(); if (!was) pristine = saving(); }   // the page's own guess is no change of yours
+function canLeave() { return !!S && S.configured && !installing && !uninstalling; }   // a first setup has no Cancel; an (un)install finishes first
+let discarding = null;                                  // the one "Discard your changes?" on screen
+function mayLeave() {                                   // true: go; with changes it asks first
+  if (!changed()) return Promise.resolve(true);
+  if (!discarding) {
+    discarding = ask({title: "Discard your changes?", sub: "Nothing is saved.", focus: "cancel",
+      buttons: [{label: "Keep editing", value: "cancel", primary: true}, {label: "Discard", value: "discard", danger: true}]})
+      .then(choice => { discarding = null; return choice === "discard"; });
+  }
+  return discarding;
+}
+async function leave() {                                // back to the dashboard, nothing saved; false: Keep editing
+  if (!(await mayLeave())) return false;
+  left = true; location.href = "/" + Q;
+  return true;
+}
+// the desktop app calls it before it closes its window, and closes it on true: a setup run again leaves as Cancel
+// does; a first setup, or one (un)installing, stays in the window as before
+window.prwatchBeforeClose = () => canLeave() ? leave() : Promise.resolve(true);
+addEventListener("beforeunload", e => { if (!left && changed()) { e.preventDefault(); e.returnValue = true; } });
+
 // ---------- render ----------
 function steps() {                                      // [name, draw] in order; "Your team" only when there are presets
   return [["Check", stepCheck], ["You & repos", stepRepos]].concat(TEAMS.presets.length ? [["Your team", stepTeam]] : [],
@@ -239,7 +270,7 @@ function render() {
   $("back").style.visibility = step === 0 || installing ? "hidden" : "visible";
   $("next").style.display = step === steps().length - 1 ? "none" : "";
   $("uninstall").style.display = S.installed ? "" : "none";
-  $("toDash").style.display = S.configured ? "" : "none";
+  $("cancel").style.display = S.configured ? "" : "none";
   steps()[step][1]();
 }
 function row(entry) {
@@ -293,7 +324,7 @@ async function importSettings() {
   S = await get("/api/setup/state");
   if (r.ok) {                                             // that copy's state folder holds its own team presets
     TEAMS = await get("/api/presets").catch(() => TEAMS);
-    answers = initialAnswers(); loadRepos();
+    answers = initialAnswers(); pristine = saving(); loadRepos();   // saved as imported: nothing to discard
   }
   render();
 }
@@ -317,7 +348,7 @@ async function pollLogin(host) {
     if (l.login || l.done) break;
   }
   if (loginWho[host].login) toast(`Logged in to ${host} as ${loginWho[host].login}`); else toast(`Login to ${host} did not finish`, true);
-  S = await get("/api/setup/state"); if (!answers.me && loginWho[host].login && host === answers.host) answers.me = loginWho[host].login;
+  S = await get("/api/setup/state"); if (!answers.me && loginWho[host].login && host === answers.host) quietly(() => answers.me = loginWho[host].login);
   if (host === answers.host) { delete loginWho["@" + host]; loadRepos(); }
   render();
 }
@@ -386,7 +417,7 @@ function checkReadable() {                              // each repo on its own 
     found.forEach(r => Object.assign(readableState, r.results || {}));
     const login = found[0].login;                       // the default host's answer comes first
     loginWho["@" + host] = {login};
-    if (!answers.me && login && host === answers.host) answers.me = login;
+    if (!answers.me && login && host === answers.host) quietly(() => answers.me = login);
     if (step === at(stepRepos)) render();
   }, 300);
 }
@@ -528,7 +559,7 @@ function stepExtras() {
   if (unknown.length && !stepExtras.guessed) {
     stepExtras.guessed = true;
     get("/api/setup/dirs?names=" + encodeURIComponent(unknown.join(","))).then(r => {
-      for (const [n, d] of Object.entries(r.dirs || {})) if (d) a.hooks[n] = Object.assign({on: false}, a.hooks[n] || {}, {dir: d});
+      quietly(() => { for (const [n, d] of Object.entries(r.dirs || {})) if (d) a.hooks[n] = Object.assign({on: false}, a.hooks[n] || {}, {dir: d}); });
       if (step === at(stepExtras)) render();
     });
   }
@@ -580,10 +611,13 @@ function stepInstall(job) {
   $("installBtn").onclick = install;
   if (S.support) $("coffeeLink").onclick = showCoffee;
 }
+function busy(on) {                                     // an install runs: no Back, no Cancel, no second Install
+  installing = on; $("installBtn").disabled = on; $("cancel").disabled = on; $("back").style.visibility = on ? "hidden" : "visible";
+}
 async function install() {
   const a = answers;
   if (!a.repos.length) { toast("Choose at least one repo (step 2)", true); return; }
-  installing = true; $("installBtn").disabled = true; $("back").style.visibility = "hidden"; $("errors").innerHTML = "";
+  busy(true); $("errors").innerHTML = "";
   render_progress([["blue", "spinner", "Checking your answers with GitHub…"]]);
   const hookList = hooksOn(), hookDirs = hookList.map(([, dir]) => dir);
   let r, confirmed = null, released = null;
@@ -593,23 +627,22 @@ async function install() {
     if (r.needsRelease) {                               // the guard goes off where it holds PRs: release them too?
       const choice = await releaseDialog(r.release);
       if (choice === "release" || choice === "keep") { released = choice === "release" ? r.release.holds.map(p => `${p.repo}#${p.number}`) : []; continue; }
-      installing = false; $("installBtn").disabled = false; $("progress").innerHTML = ""; $("back").style.visibility = "visible";
+      busy(false); $("progress").innerHTML = "";
       return;
     }
     if (!r.needsGuard) break;
     const choice = await guardDialog(r.guard);
     if (choice === "on") { confirmed = r.guard.repos; continue; }
     if (choice === "off") {                             // install anyway, with the guard off in those repos
-      a.guardOff = a.guardOff.concat(r.guard.repos); stepInstall();
-      $("installBtn").disabled = true; $("back").style.visibility = "hidden";
+      a.guardOff = a.guardOff.concat(r.guard.repos); stepInstall(); busy(true);
       render_progress([["blue", "spinner", "Checking your answers with GitHub…"]]);
       continue;
     }
-    installing = false; $("installBtn").disabled = false; $("progress").innerHTML = ""; $("back").style.visibility = "visible";
+    busy(false); $("progress").innerHTML = "";
     return;
   }
   if (!r.ok) {
-    installing = false; $("installBtn").disabled = false; $("progress").innerHTML = ""; $("back").style.visibility = "visible";
+    busy(false); $("progress").innerHTML = "";
     const errs = r.errors || {};
     const where = (k, v) => at(k.startsWith("hooks.") || /^local folder/.test(v) ? stepExtras
       : k === "me" || k === "github_host" || k.startsWith("repos") ? stepRepos : stepOptions);
@@ -628,8 +661,8 @@ async function install() {
     if (!job.done) rows.push(["blue", "spinner", job.lines.some(l => /waiting for the first check/.test(l)) ? "Waiting for the first check…" : "Working…"]);
     render_progress(rows, job.lines);
     if (job.done) {
-      installing = false;
       S = await get("/api/setup/state");
+      if (!S.dryRun) pristine = saving();              // saved: Cancel has nothing to discard
       const firstOk = job.lines.some(l => bare(l).startsWith("first check OK"));
       const manual = job.lines.some(l => bare(l).startsWith("manual checking"));   // no first check to wait for
       const started = job.lines.some(l => /^LaunchAgent: /.test(bare(l)));   // the watcher was (re)loaded
@@ -643,7 +676,7 @@ async function install() {
       $("progress").insertAdjacentHTML("beforeend", `<div class="bigdone"><div class="icon ${job.ok && (firstOk || manual) ? "green" : runs ? "amber" : "red"}">${runs ? ICON.check : ICON.cross}</div>
         <div class="what">${title}</div><p class="meta">${note}</p>
         ${runs ? '<button class="primary" id="openDash">Open the dashboard</button>' : ""}</div>`);
-      $("installBtn").disabled = false; $("installBtn").textContent = again; $("back").style.visibility = "visible";
+      busy(false); $("installBtn").textContent = again;
       if (runs) { $("openDash").onclick = () => location.href = "/" + Q; if (job.ok && !S.dryRun && (firstOk || manual)) setTimeout(() => location.href = "/" + Q, 4000); }
       break;
     }
@@ -723,7 +756,7 @@ $("next").onclick = () => {
   }
   if (step < steps().length - 1) { step++; render(); window.scrollTo(0, 0); }
 };
-$("toDash").onclick = e => { e.preventDefault(); location.href = "/" + Q; };
+$("cancel").onclick = () => leave();
 $("uninstall").onclick = async () => {
   const button = $("uninstall");
   button.disabled = true; button.innerHTML = ICON.spinner.replace("<svg", '<svg width="14" height="14"') + " Checking…";
@@ -738,16 +771,18 @@ $("uninstall").onclick = async () => {
       ? [{label: "Cancel", value: "cancel"}, {label: "Uninstall, keep holds", value: "go", danger: true}, {label: "Uninstall and release", value: "release", danger: true}]
       : [{label: "Cancel", value: "cancel"}, {label: "Uninstall", value: "go", danger: true}], focus: "cancel"});
   if (choice !== "go" && choice !== "release") return;
+  uninstalling = true; $("cancel").disabled = true;      // it runs: no Cancel until its result is read
   const r = await post("/api/setup/uninstall", {release: choice === "release" ? held.map(p => `${p.repo}#${p.number}`) : []});
   await ask({title: r.ok ? "Uninstalled" : "Uninstall failed", body: `<ul class="plain">${(r.lines || []).map(l => `<li>${esc(l)}</li>`).join("")}</ul>`,
     buttons: [{label: "Close", value: "close", primary: true}], focus: "close"});
+  uninstalling = false; $("cancel").disabled = false;
   S = await get("/api/setup/state"); render();
 };
 
 (async () => {
   $("step").innerHTML = `<p class="meta">${ICON.spinner.replace("<svg", '<svg width="14" height="14"')} Checking this Mac…</p>`;
   [S, TEAMS] = await Promise.all([get("/api/setup/state"), get("/api/presets").catch(() => ({presets: []}))]);
-  answers = initialAnswers();
+  answers = initialAnswers(); pristine = saving();
   render();
   loadRepos();
 })();

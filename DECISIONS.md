@@ -21,6 +21,11 @@ shipped is in `CHANGELOG.md`.
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
   The tool never pulls, checks out or resets in those folders.
   Why: a local platform library checkout was found 3 days behind GitHub; the user may have their own work in those folders.
+- **The desktop app is a small native Swift app, shipped as a DMG built by GitHub Actions on each release.** First
+  launch opens the setup. App installs update by swapping the app from the release, git checkouts by fast-forward;
+  both follow tags.
+  Why: pr-watch is macOS-only; Electron would bundle Chrome and Node (about 150 MB), Tauri needs Rust; a DMG is how
+  Mac apps install, so a developer only downloads it.
 - **Squashing is never an ask.**
 - **The maintainer's payment details show in every install**, read only from `support.json`.
 - **The theme preview has no lines between the slices**, only a slight shadow to the right of each cut, as if each

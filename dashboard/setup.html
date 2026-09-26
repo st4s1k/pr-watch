@@ -411,7 +411,7 @@ function stepExtras() {
     </div>
     <div class="section">Coding agent (Claude Code)</div>
     <div class="opt"><label class="switch"><input type="checkbox" id="oSkills" ${a.skills ? "checked" : ""}><span class="track"></span></label>
-      <div class="text"><b>Install the review skills</b><span class="hint">Links pr-review, jira-ticket and simple-message into ~/.claude/skills. Never overwrites your own folders.</span></div></div>
+      <div class="text"><b>Install the review skills</b><span class="hint">Links pr-review, jira-ticket, simple-message and check-reference into ~/.claude/skills. Never overwrites your own folders.</span></div></div>
     <p class="hint" style="margin:10px 0 4px">Session hook per repo: new sessions in that folder list the PRs waiting. Added to its .claude/settings.local.json, with a backup.</p>
     ${hooks}
     <p class="hint" style="margin:12px 0 4px">In auto mode the agent needs these permission rules (add them to permissions.allow in ~/.claude/settings.json):</p>

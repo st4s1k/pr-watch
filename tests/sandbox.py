@@ -11,6 +11,8 @@ As a command, to try the dashboard or the wizard by hand:
 The server prints its URL; open it in a browser. --keep leaves the folder (its path is printed first).
 
 In tests:  with Sandbox() as box: box.run(["./install.sh", "--check"]); box.mutations()
+Reference repos (config "reference_repos"): box.reference_repo(name, files) makes a local bare "remote" and a clone
+of it; box.push_to(name, files) is someone else's push to that remote.
 
 Nothing is left behind: close() stops the servers and every job the fake launchctl started, then deletes the
 folder. A test stopped by Ctrl-C or SIGTERM skips its cleanups: then every sandbox still open is closed on the way
@@ -41,6 +43,8 @@ FIXTURES = os.path.join(TESTS, "fixtures")
 PLACEHOLDER = re.compile(r"\{\{(now|hhmm)(?:-(\d+)([smh]))?\}\}")
 PORT_BLOCKS = range(40000, 49152, 10)                 # below 49152, where macOS starts the ports it picks by itself
 OPEN = set()                                          # the sandboxes not closed yet
+AUTHOR = {"GIT_AUTHOR_NAME": "Test Author", "GIT_AUTHOR_EMAIL": "author@example.com",   # the sandbox HOME has no
+          "GIT_COMMITTER_NAME": "Test Author", "GIT_COMMITTER_EMAIL": "author@example.com"}   # git config
 
 
 def fill(text, values):
@@ -163,6 +167,38 @@ class Sandbox:
                 return value
             time.sleep(step)
         return None
+
+    # ---------- reference repos: a local bare "remote" and a clone of it, as a person would have one ----------
+    def git(self, folder, *args):
+        result = self.run(["git", "-C", folder, *args], env=AUTHOR)
+        if result.returncode != 0:
+            raise RuntimeError(f"git {' '.join(args)}: {result.stderr.strip()}")
+        return result.stdout.strip()
+
+    def reference_repo(self, name, files):
+        """<home>/remotes/<name>.git, a bare repo whose main holds `files` ({path: text}), and a clone of it at
+        <home>/code/<name>. Returns the clone's folder."""
+        remote, clone = os.path.join(self.home, "remotes", name + ".git"), os.path.join(self.home, "code", name)
+        os.makedirs(remote)
+        self.git(remote, "init", "-q", "--bare", "-b", "main")
+        self.push_to(name, files, "first")
+        self.git(self.home, "clone", "-q", remote, clone)
+        return clone
+
+    def push_to(self, name, files, message="upstream change"):
+        """Someone else's push: a new commit on main of <name>'s remote that writes `files`. Returns its sha."""
+        work = os.path.join(self.home, "pushers", name)
+        if not os.path.isdir(work):
+            os.makedirs(work)
+            self.git(work, "init", "-q", "-b", "main")
+        for path, content in files.items():
+            os.makedirs(os.path.dirname(os.path.join(work, path)), exist_ok=True)
+            with open(os.path.join(work, path), "w") as out:
+                out.write(content)
+        self.git(work, "add", "-A")
+        self.git(work, "commit", "-q", "-m", message)
+        self.git(work, "push", "-q", os.path.join(self.home, "remotes", name + ".git"), "main")
+        return self.git(work, "rev-parse", "HEAD")
 
     # ---------- what happened ----------
     def lines(self, name):

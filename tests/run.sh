@@ -7,6 +7,8 @@
 #   watcher     one cycle: holds, a wrong login, notifications, pause, GitHub down
 #   sessions    claims and the watch owner: one session per review pass, the hook, the event monitor
 #   update      automatic updates against a local bare remote
+#   refs        bin/refs.py: the reference repos fetched and read at origin's main (local bare remotes), never the
+#               folder's own work; the dashboard's /api/refs and Fetch now
 #   pages       the pages themselves: the dashboard and the setup page in headless Chrome (tests/browser.py; that
 #               part is skipped without Google Chrome)
 #   harness     the harness itself: nothing left behind, the parallel runner, each sandbox's own ports

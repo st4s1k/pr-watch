@@ -48,6 +48,11 @@ idle loop resets the timer); an open page refreshes every 10 s, so it stays up w
                            dismisses those holds only (never a real review, never while a "reviewing" lock is
                            on) and records the PR's head in <state_dir>/unblocked.json, so the watcher does not
                            hold it again until a new push. DRY_RUN=1: says what it would dismiss.
+    GET  /api/refs         the reference repos (config reference_repos), as the last fetch left them: per repo the
+                           default branch, the commit read, when it was fetched, the last failure (bin/refs.py
+                           status: <state_dir>/refs.json, no git, no network)
+    POST /api/refs/fetch   Fetch now: bin/refs.py sync (git fetch each one; never their files or branches), then
+                           {"ok", "message", "repos"}
     POST /api/update/check fetches the upstream branch now (bin/update.py check) and returns the update info
     POST /api/update       fast-forwards this repo to its upstream branch (bin/update.py apply), then restarts
                            on the same port and token
@@ -86,6 +91,7 @@ REPO_DIR = os.path.dirname(HERE)
 BIN = os.path.join(REPO_DIR, "bin")
 sys.path.insert(0, BIN)
 import prwatch  # noqa: E402
+import refs  # noqa: E402
 import setup  # noqa: E402
 import update  # noqa: E402
 
@@ -905,6 +911,19 @@ def restart_after_update():
     threading.Thread(target=hand_over, daemon=True).start()
 
 
+# ---------- reference repos: Settings shows their last fetch, Fetch now fetches them ----------
+
+def fetch_refs():
+    """Fetch now: git fetch every reference repo (refs.sync). Returns {ok, message (for the toast), repos}."""
+    records = refs.sync(prwatch.load(allow_missing=True))
+    failed = [record for record in records if record["error"]]
+    if failed:
+        message = "; ".join(f"{record['name']}: {record['error']}" for record in failed)[:300]
+    else:
+        message = f"fetched {len(records)} reference repo{'' if len(records) == 1 else 's'}"
+    return {"ok": not failed, "message": message, "repos": records}
+
+
 # ---------- Buy me a coffee ----------
 
 def support_info():
@@ -1027,8 +1046,12 @@ def validate(raw):
     if isinstance(refs, str):
         refs = [line.strip() for line in refs.splitlines() if line.strip()]
     missing = [path for path in refs if not os.path.isdir(os.path.expanduser(path))]
+    real = [os.path.realpath(os.path.expanduser(path)) for path in refs]
+    twice = [path for index, path in enumerate(refs) if real[index] in real[:index]]
     if missing:
         errors["reference_repos"] = "not found: " + ", ".join(missing)
+    elif twice:
+        errors["reference_repos"] = "listed twice: " + ", ".join(twice)
     clean["reference_repos"] = refs
     skips = raw.get("approval_skip_checks") or []
     if isinstance(skips, str):
@@ -1484,6 +1507,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, {"config": prwatch.read_raw() if config_exists() else None, "path": prwatch.config_path(),
                             "hasBackup": os.path.exists(prwatch.config_path() + ".bak"),
                             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS)})
+        elif path == "/api/refs":
+            self.send(200, {"repos": refs.status(prwatch.load(allow_missing=True))})
         elif path == "/api/setup/state":
             self.send(200, setup_state())
         elif path == "/api/setup/login":
@@ -1525,6 +1550,13 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as failure:
                 ok, message = False, f"check failed: {str(failure)[:200]}"
             self.send(200 if ok else 500, {"ok": ok, "message": message, "update": update_info()})
+            return
+        if path == "/api/refs/fetch":
+            try:
+                result = fetch_refs()
+            except Exception as failure:
+                result = {"ok": False, "message": f"fetch failed: {str(failure)[:200]}"}
+            self.send(200 if result["ok"] else 500, result)
             return
         if path == "/api/update":
             try:

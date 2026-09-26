@@ -459,6 +459,38 @@ class Pages(unittest.TestCase):
         self.assertEqual(pills([{"name": "test", "state": "running"}]), [["CI running", "The run"]], "a server without the key")
         self.assertEqual(page.errors(), [])
 
+    def test_settings_shows_each_reference_repos_last_fetch_and_fetches_now(self):
+        box = Sandbox()                                   # its own server, with two reference repos
+        self.addCleanup(box.close)
+        arch = box.reference_repo("architecture", {"docs/adr/0001-use-events.md": "Status: proposed\n"})
+        platform = box.reference_repo("platform", {"schemas/account.json": "{}\n"})
+        box.edit_config(lambda c: c.update(reference_repos=[arch, platform]))
+        five_ago = (datetime.now(timezone.utc) - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        box.run(["/usr/bin/python3", "bin/refs.py", "sync"], env={"PR_WATCH_NOW": five_ago})
+        first, kept = (box.git(folder, "rev-parse", "--short=7", "origin/main") for folder in (arch, platform))
+        newer = box.push_to("architecture", {"docs/adr/0001-use-events.md": "Status: accepted\n"})[:7]
+        os.rename(os.path.join(box.home, "remotes", "platform.git"), os.path.join(box.home, "remotes", "moved.git"))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.click("#gearBtn")
+        lines = "[...document.querySelectorAll('#refState > div')].map(line => line.textContent)"
+        page.wait(f"{lines}.length === 2")
+        shown = page.js(lines)                            # 5 min, or 6 once the page takes over 30 s to get there
+        self.assertRegex(shown[0], rf"^architecture fetched [56] min ago · main at {first}$")
+        self.assertRegex(shown[1], rf"^platform fetched [56] min ago · main at {kept}$")
+        self.assertEqual(page.js("document.getElementById('refFetch').textContent"), "Fetch now")
+        page.click("#refFetch")
+        toast = page.wait("document.querySelector('#toast.show.bad') && document.getElementById('toastText').textContent")
+        self.assertRegex(toast, r"^platform: fetch failed: .*does not appear to be a git repository")
+        after = page.wait(f"!document.getElementById('refFetch').disabled && {lines}")
+        self.assertEqual(after[0], f"architecture fetched just now · main at {newer}")
+        self.assertRegex(after[1], rf"^platform fetch failed: .* · reading main at {kept}, fetched [56] min ago$")
+        red = page.js("(e => { e.style.color = 'var(--red)'; document.body.append(e); const c = getComputedStyle(e).color;"
+                      " e.remove(); return c; })(document.createElement('i'))")
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('#refState .bad')).color"), red)
+        self.assertEqual(json.loads(box.state_file("refs.json"))[arch]["sha"][:7], newer)
+        self.assertEqual(page.errors(), [])
+
     def test_themes_auto_follows_macos_and_the_choice_is_kept(self):
         page = self.page()
         bg = "getComputedStyle(document.body).backgroundColor"

@@ -282,6 +282,26 @@ The reference repos (`$CFG reference_repos`: for example an architecture repo wi
 per-domain docs, and a platform library — read the source) are the authorities on contracts and on
 what a shared library actually does. Sibling services are the authority on house convention.
 
+**Read the reference repos at their latest main, and only through `refs.py`.** Why: a platform library
+checkout was found 3 days behind GitHub, so a review would have taken old code for the truth; and those
+folders may hold the person's own work, so the review never pulls, checks out, resets or edits there.
+Fetch them once at the start of the pass, right after the lock; every read then goes to
+`origin/<default branch>` at the commit that fetch recorded (where to look: the `check-reference` skill):
+
+```bash
+REFS=$PRW/bin/refs.py
+$REFS sync                                    # git fetch each one: "<repo>: main at <sha>", or why it failed
+$REFS ls <repo> [<dir>]                       # a folder's names
+$REFS grep [-i] <pattern> [<repo>] [-- <path>...]   # <repo>:<path>:<line>:<text>
+$REFS show <repo> <path>                      # one file
+$REFS permalink <repo> <path> [<line>|<a>-<b>]   # the link for a comment, at the commit read
+```
+
+Never `cat`, `Read` or `grep` those folders themselves: they hold the checked-out branch and its local edits.
+**A fetch that failed** (exit 1; its line says why): go on with what is there, write it in the record's
+Scope ("platform: fetch failed (<why>); read main at def5678 as of 2026-09-23 10:01 UTC"), and end every
+finding that rests on that repo with "(platform as of 2026-09-23 10:01 UTC)", in the comment and in the record.
+
 ## 4. Find, disprove, then check it is not a decision already taken
 
 A finding may be posted only after a pass whose sole job is to **disprove** it:
@@ -384,9 +404,9 @@ mechanism still goes in `WORK.md` — but every fact it states is linked where i
 | The claim rests on | Link to |
 |---|---|
 | code in this repo | a permalink at the reviewed head sha: `https://<host>/<org>/<repo>/blob/<sha>/<path>#L<a>-L<b>` (never a branch name — it moves) |
-| code in another repo (platform library, sibling service) | a permalink at that repo's commit you read |
+| code in another repo (platform library, sibling service) | a permalink at that repo's commit you read; for a reference repo, `$REFS permalink <repo> <path> <line>` |
 | the ticket or story | the Jira issue URL, naming the AC ("AC 4") |
-| an architecture decision or doc | the ADR / doc file permalink in the architecture repo, with the line |
+| an architecture decision or doc | the ADR / doc file permalink in the architecture repo, with the line (`$REFS permalink`) |
 | a CI failure or log | the job run URL (and the step) |
 | an earlier decision or review thread | the PR comment URL (`#discussion_r<id>` / `#issuecomment-<id>`) |
 | something you ran (test, mutation, promtool, SQL) | the exact command and its result line, in one code span, and the tool version |
@@ -828,7 +848,8 @@ mutation once and confirm it now goes red.
 **Read it before each round** — other sessions write there. Body:
 
 ```markdown
-## Scope           PR, author, branch, base, what the ticket asked for; which sub-task owns what
+## Scope           PR, author, branch, base, what the ticket asked for; which sub-task owns what;
+                  the reference repos' commits read, and any fetch that failed
 ## Ticket vs PR    | AC | Ticket says | PR does | Verdict |   met / partly / missed / out of scope
 ## Findings        numbered, one problem each, what was posted; UNVERIFIED labelled, never posted
 ## Checked and clean   what was suspected and disproved, with the evidence
@@ -847,6 +868,8 @@ zero and does not re-chase a ghost.
 - [ ] `REQUEST_CHANGES` "reviewing: <step>" posted before reading the diff; status loop running,
       file rewritten at every step, progress only
 - [ ] Ticket read, or its absence stated
+- [ ] Reference repos fetched at the start (`refs.py sync`) and read only through `refs.py`; a failed fetch
+      named in the record, and the findings that rest on it marked "as of <its last fetch>"
 - [ ] Findings posted as they are found, not held for verification; no Workflow
 - [ ] Every finding survived a disprove pass and a prior-decision search
 - [ ] One problem per comment, under ~100 words, plain factual words with no rhetorical framing, a fix snippet, an anchor inside the diff

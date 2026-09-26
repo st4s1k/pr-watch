@@ -32,7 +32,8 @@ shipped is in `CHANGELOG.md`.
   Why: a red required job blocks the merge anyway; waiting for it only delays the approval. Job names differ per
   team, so they live in the config, not in the skill.
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
-  The tool never pulls, checks out or resets in those folders.
+  The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
+  says so, and findings that rest on that repo say "as of" the last good fetch.
   Why: a local platform library checkout was found 3 days behind GitHub; the user may have their own work in those folders.
 - **The desktop app is a small native Swift app, shipped as a DMG built by GitHub Actions on each release.** First
   launch opens the setup. App installs update by swapping the app from the release, git checkouts by fast-forward;

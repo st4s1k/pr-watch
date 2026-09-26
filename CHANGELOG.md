@@ -4,6 +4,12 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · Reference repos at their latest main
+- **Fixed** A review no longer reads the reference repos (an architecture repo, a shared library) from whatever the local folder holds: one was 3 days behind GitHub. At the start of a pass it fetches each one, then reads only its `origin/<default branch>` at the commit fetched, through the new `bin/refs.py` (`sync`, `status`, `ls`, `show`, `grep`, `permalink`). Links in comments point at that commit.
+- **Changed** Your own work in those folders is never touched: no pull, checkout or reset, and a fetch moves only origin's default branch (`origin/main`), never your branches, other branches, tags or `FETCH_HEAD`. Each fetch also asks origin for its default branch, so a repo that moved from `master` to `main` is read at `main`. When a fetch fails, the review record says so, and every finding that rests on that repo says "as of" its last good fetch.
+- **Added** ⚙ Settings → **Reference repos** shows one line per repo, "fetched 5 min ago · main at abc1234" (or why the last fetch failed, in red), and a **Fetch now** button. A folder listed twice is refused; two folders with the same name show as `team1/platform` and `team2/platform`.
+- **Added** Skill `check-reference`: answers questions from the reference repos (decision records, service docs, event schemas, API contracts) at their latest main, with links at the commit read, from any session. `./install.sh --skills` links it like the others.
+
 ## 2026-09-26 · Company-neutral skills
 - **Added** ⚙ Settings → **Approval does not wait for** (`approval_skip_checks` in `config.json`): the checks the review's approval does not wait for, one per line, such as a deploy job whose red run blocks the merge anyway. Empty, the default, means the approval waits for every check. If your reviews skipped a deploy job before, enter its name there after this update.
 - **Added** A card whose only running check is one the approval does not wait for names it ("Deploy running") instead of "CI running"; its tooltip says the approval does not wait for it. A red check still shows as "CI red" while that one runs.

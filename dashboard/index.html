@@ -126,7 +126,12 @@ a.item:hover { background: var(--grey-bg); }
 .field .name { font-weight: 600; padding-top: 6px; }
 .field .help { grid-column: 2; color: var(--muted); font-size: 12.5px; }
 .field .err, .repo-row .err { grid-column: 2; color: var(--red); font-size: 12.5px; font-weight: 600; }
-@media (max-width: 620px) { .field { grid-template-columns: 1fr; } .field .help, .field .err { grid-column: 1; } }
+.field .refs { grid-column: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin-top: 4px;
+  font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }   /* a long path in git's message wraps */
+.field .refs b { color: var(--text); font-weight: 600; }
+.field .refs .bad { color: var(--red); font-weight: 600; }
+.field .refs button { margin-top: 4px; padding: 4px 12px; }
+@media (max-width: 620px) { .field { grid-template-columns: 1fr; } .field .help, .field .err, .field .refs { grid-column: 1; } }
 .field input[type=text], .field input[type=number], .field textarea, .repo-row input[type=text] {
   width: 100%; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
   color: var(--text); font: inherit; }
@@ -982,7 +987,7 @@ const FIELDS = [
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials."],
   ["jira_team", "Jira team", "text", "Your team's value in the Jira \"Team\" field. Optional."],
   ["tickets_dir", "Tickets folder", "text", "Where the review skills keep ticket notes."],
-  ["reference_repos", "Reference repos", "textarea", "Local folders the review skills read for decisions and contracts, one per line. Optional."],
+  ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional."],
   ["approval_skip_checks", "Approval does not wait for", "textarea", "Checks the review's approval does not wait for, one per line (a workflow or job name), e.g. a deploy job; a red one blocks the merge anyway. Empty: wait for every check."],
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage)."],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit."],
@@ -1018,6 +1023,7 @@ async function loadConfig() {
   cfgLoaded = data.config || {}; cfgDefaults = data.defaults || {};
   $("cfgPath").textContent = data.path;
   $("cfgUndo").disabled = !data.hasBackup;
+  loadRefs();
   drawConfig(cfgLoaded, {});
   cfgDrawn = JSON.stringify(readForm());
   if (document.activeElement === $("cfgTitle") && $("f_title")) $("f_title").focus();
@@ -1032,7 +1038,8 @@ function drawConfig(cfg, errors) {
     } else if (kind === "textarea") input = `<textarea id="${id}" data-key="${key}">${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
     else input = `<input id="${id}" type="${kind}" data-key="${key}" value="${esc(String(value))}"${fallback ? ` placeholder="${esc(String(fallback))}"` : ""}>`;
     const err = errors[key] ? `<div class="err">${esc(errors[key])}</div>` : "";
-    return `<div class="field ${errors[key] ? "bad" : ""}"><label class="name" for="${id}">${label}</label><div>${input}</div><div class="help">${help}</div>${err}</div>`;
+    const refs = key === "reference_repos" ? '<div class="refs" id="refState" aria-live="polite"></div>' : "";
+    return `<div class="field ${errors[key] ? "bad" : ""}"><label class="name" for="${id}">${label}</label><div>${input}</div><div class="help">${help}</div>${refs}${err}</div>`;
   }).join("");
   html += `<div class="field ${errors.repos ? "bad" : ""}"><label class="name">Repos</label><div class="help">One row per repo. Host empty = the default host.
     Guard = the Stale-main guard for that repo (${esc((state && state.guardHint) || "")}). Auto review = a coding-agent session reviews its events by itself.</div>
@@ -1043,6 +1050,37 @@ function drawConfig(cfg, errors) {
   $("cfgForm").innerHTML = html;
   $("addRepo").onclick = () => { $("repoRows").insertAdjacentHTML("beforeend", repoRow({blocker: true})); wireRemove(); };
   wireRemove();
+  drawRefs();
+}
+// the saved reference repos under their field: "fetched 5 min ago · main at abc1234" each, and Fetch now
+let refRepos = [], refBusy = false;
+async function loadRefs() {
+  try { refRepos = (await (await fetch("/api/refs" + Q, {cache: "no-store"})).json()).repos || []; }
+  catch (failure) { refRepos = []; }
+  drawRefs();
+}
+function refLine(r) {
+  const at = r.sha ? `${esc(r.branch)} at <span class="sha">${esc(r.sha.slice(0, 7))}</span>` : "";
+  if (r.error) return `<span class="bad">${esc(r.error)}</span>`
+    + (at ? ` · reading ${at}` + (r.fetchedAt ? `, fetched ${esc(ago(r.fetchedAt))}` : "") : "");
+  return r.fetchedAt ? `fetched ${esc(ago(r.fetchedAt))} · ${at}` : "not fetched yet";
+}
+function drawRefs() {
+  const box = $("refState");
+  if (!box) return;
+  box.innerHTML = refRepos.map(r => `<div title="${esc(r.path)}"><b>${esc(r.name)}</b> ${refLine(r)}</div>`).join("")
+    + (refRepos.length ? `<button id="refFetch" title="git fetch each one now; nothing else changes there" ${refBusy ? "disabled" : ""}>${refBusy ? "Fetching…" : "Fetch now"}</button>` : "");
+  if (refRepos.length) $("refFetch").onclick = fetchRefs;
+}
+async function fetchRefs() {
+  refBusy = true; drawRefs();
+  try {
+    const data = await post("/api/refs/fetch");
+    if (data.repos) refRepos = data.repos;
+    toast(data.message || "Fetch failed", !data.ok);
+  } catch (failure) {
+    toast("The dashboard did not answer.", true);
+  } finally { refBusy = false; drawRefs(); }
 }
 function getKey(cfg, key) { return key.split(".").reduce((o, k) => (o == null ? undefined : o[k]), cfg); }
 function inForce(cfg, key) {                          // left out, null or empty: the default, which Save stores

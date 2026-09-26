@@ -94,7 +94,8 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | `auto_update` | Install new versions by itself when it is safe | `false` |
 | `update_check_interval` | Seconds between looks for a new version of this tool; `0` turns it off | `1800` |
 | `update_branch` | Where new versions come from, e.g. `main` or `origin/main`; empty = the branch this copy tracks | — |
-| `jira_site` · `jira_team` · `tickets_dir` · `reference_repos` | Used by the review skills | `tickets_dir`: `~/tickets` |
+| `jira_site` · `jira_team` · `tickets_dir` | Used by the review skills | `tickets_dir`: `~/tickets` |
+| `reference_repos` | Local git folders the review skills read for decisions and contracts (e.g. an architecture repo, a shared library). Always at their latest main: `bin/refs.py sync` fetches them, and reads go to `origin/<default branch>` at the commit fetched, never to the folder's files; nothing there is pulled, checked out or reset. ⚙ Settings shows each one's last fetch ("fetched 5 min ago · main at abc1234") with **Fetch now** | — |
 | `approval_skip_checks` | Checks the review's approval does not wait for, e.g. a deploy job (a workflow or job name each); a red one blocks the merge anyway. A card names such a check while only it runs and no check is red ("Deploy running") | `[]`: wait for every check |
 
 **Everything is editable on the dashboard: ⚙ Settings.** A key missing from `config.json` shows its default, and a field you empty goes back to it (in grey). It checks each value (every repo must be readable with `gh`, and `gh` must be logged in as `me`), keeps the previous version as `config.json.bak` ("Undo last save"), and reloads the watcher when the interval or label changes.
@@ -163,6 +164,7 @@ The repo ships the skills an automatic review uses. They read your `config.json`
 | `pr-review` | Reviews one PR end to end: locks it while reviewing, reads the ticket and the code, posts one short comment per problem with a fix, and gives the verdict |
 | `jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps a `WORK.md` per ticket |
 | `simple-message` | Writes plain, short messages for people without context (Jira comments, questions) |
+| `check-reference` | Answers questions from the reference repos (decision records, service docs, event schemas, API contracts) at their latest main, with links at the commit read; `pr-review` reads them the same way |
 
 Set it up (the setup page's Extras step does the same):
 
@@ -243,7 +245,7 @@ Without a terminal (a script) and without a flag it lists the holds and keeps th
 Nothing in the tests reaches GitHub or launchd, and nothing is left behind: `tests/run.sh` gives the tests their own temp folder and fails if anything is left in it. It runs them side by side: each test class in parts of a few tests, one job per part, as many jobs at once as the Mac has CPU cores minus one (`TEST_JOBS` sets another number); each job's output comes whole, in a fixed order, a failed one's at the end. `tests/fake-gh/` holds a fake `gh` (answers from the JSON in `tests/fixtures/`, and writes every change it would make — reviews, dismissals, logins — to a log instead of sending it) and fake `launchctl`, `osascript`, `osacompile`, `terminal-notifier`, `open` and `brew`. Each test runs in a new temporary HOME (`tests/sandbox.py`), with dashboard ports of its own.
 
 ```bash
-tests/run.sh                      # everything: decisions, server API, pages, installer, watcher, updates (about 2 min)
+tests/run.sh                      # everything: decisions, server API, pages, installer, watcher, updates, reference repos (about 2 min)
 tests/run.sh test_server          # one module; also e.g. test_install.Installer.test_dry_run_changes_nothing
 TEST_JOBS=1 tests/run.sh          # one job at a time (about 7 min)
 ```

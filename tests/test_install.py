@@ -103,7 +103,12 @@ class Installer(unittest.TestCase):
             self.assertIn(f'"Edit({hook_dir}/.claude/settings.local.json)"', out)
             self.assertTrue(os.path.exists(plist(box)))
             self.assertIn(["bootstrap", f"gui/{os.getuid()}", plist(box)], box.launchctl())
-            self.assertTrue(os.path.islink(os.path.join(box.home, ".claude", "skills", "pr-review")))
+            for skill in ("pr-review", "check-reference"):
+                self.assertEqual(os.path.realpath(os.path.join(box.home, ".claude", "skills", skill)),
+                                 os.path.realpath(os.path.join(REPO, "skills", skill)), skill)
+            linked = box.run([os.path.join(box.home, ".claude", "skills", "check-reference", "refs.sh"), "status"])
+            self.assertEqual((linked.returncode, linked.stdout), (0, "no reference repos (Settings → Reference repos, "
+                                                                     "or reference_repos in config.json)\n"), linked.stderr)
             self.assertTrue(os.path.isdir(os.path.join(box.home, "Desktop", "Test PR watch.app")))
             self.assertEqual(os.listdir(box.tmp), [], "install.sh leaves no temp files")
             self.assertEqual(box.unhandled(), [])

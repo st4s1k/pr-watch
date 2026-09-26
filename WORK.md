@@ -43,7 +43,14 @@ come at the very end: every UI item above changes them.
    saving: with changes it asks "Discard your changes? Nothing is saved." (Keep editing / Discard), without changes it
    goes straight back to the dashboard. Escape and closing the app's window ask the same. A first setup has no Cancel.
    The old "Back to the dashboard" link becomes this button.
-4. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
+4. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
+   says what it is, how to use it and why it is there (2-3 short lines). Next / Back / Skip tour, arrow keys and Escape,
+   "4 of 12". Stops: the health chip, Manual and the interval presets, Check now and Pause, the Stale-main guard,
+   Notifications, Automatic review and its hours, the repo tabs, the bands (Your turn, Reviewing now, Author's turn),
+   a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
+   is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
+   Readable in every theme and at phone width. A test checks every step points at an element that exists.
+5. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
    words: "all I care is that those agents and other apps and processes are stopped"): the watcher's launchd job
    (booted out, plist deleted), the tmux review sessions (a running pass stopped, its lock off the PR), every dashboard
    server of this install, the login item, and the app itself; at the end it checks and shows "Nothing of PR Watch is
@@ -55,24 +62,24 @@ come at the very end: every UI item above changes them.
    touches the user's own files (ticket notes, review records in the tickets folder). The app then moves itself to the
    Trash and quits; a checkout removes its Desktop app instead. Dragging the app to the Trash without Uninstall: the
    watcher notices its scripts are gone and says so once (Errors), instead of failing every minute.
-5. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
+6. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
    page: xterm.js (vendored, MIT) talks to a PTY on the local server running `tmux attach`. Type into it and answer
    permission prompts there. Safety: localhost only, token required, Origin checked on every terminal request.
-6. **Errors, part 2.** Error notifications, OS + UI: first time, "still failing" after N min, "recovered"; critical
+7. **Errors, part 2.** Error notifications, OS + UI: first time, "still failing" after N min, "recovered"; critical
    always notifies. Health self-check (watcher alive, last good cycle per repo, gh login per host, disk writable,
    config valid, update state). Activity panel: everything done under the user's name (posted, dismissed, updated,
    config changed, unblocked), linked.
-7. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+8. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
    broken state, read-only folders, launchctl and notification failures).
-8. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
+9. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
    edge. Wrap them; no sideways scroll.
-9. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
-   `dashboard-settings`, `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add
-   `docs/make-screenshots.sh` (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they
-   can be redone after any UI change. `themes.png` keeps all the themes.
-10. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
+10. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
+    `dashboard-settings`, `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add
+    `docs/make-screenshots.sh` (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they
+    can be redone after any UI change. `themes.png` keeps all the themes.
+11. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
     light page and on a dark one). Inspiration only, not a copy: take the palette from spring.io when built and tune
     it with the contrast checks. They go under "Colour themes" in the picker and into `docs/themes.png`. Names to
     settle when built: the brand name, or a neutral one as with Ocean Breeze.

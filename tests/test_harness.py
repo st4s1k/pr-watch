@@ -1,15 +1,21 @@
 """The test harness cleans up after itself: no temp folder is left once a test is done (tests/run.sh also fails
-when one is)."""
+when one is). tests/run.sh runs the tests side by side (tests/parallel.py), and no test takes another's ports."""
 import os
+import re
 import shutil
+import signal
+import socket
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
+import parallel  # noqa: E402
+import sandbox  # noqa: E402
 from sandbox import Sandbox, alive  # noqa: E402
 
 
@@ -37,6 +43,179 @@ class Cleanup(unittest.TestCase):
                              cwd=REPO, env=dict(os.environ, TMPDIR=folder), capture_output=True, text=True, timeout=120)
         self.assertEqual(run.returncode, 0, run.stderr[-2000:])
         self.assertEqual(os.listdir(folder), [])
+
+    def test_an_interrupted_test_still_stops_its_server_and_deletes_its_sandbox(self):
+        """Item: Ctrl-C during a run left a dashboard running per job, and sometimes the run's temp folder: an
+        interrupted test's cleanups do not run, and the server went on writing into its sandbox."""
+        folder = tempfile.mkdtemp(prefix="pr-watch-harness-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        test = ("import sys, time; sys.path.insert(0, sys.argv[1]); from sandbox import Sandbox; box = Sandbox(); "
+                "proc, _, _ = box.start_server(); print(proc.pid, flush=True); time.sleep(60)")
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            with subprocess.Popen([sys.executable, "-c", test, TESTS], env=dict(os.environ, TMPDIR=folder),
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as proc:
+                server = int(proc.stdout.readline())
+                proc.send_signal(sig)
+                proc.wait(timeout=30)
+            if alive(server):                             # not left running for 15 minutes
+                os.killpg(server, signal.SIGTERM)
+                self.fail(f"the server outlived the test stopped by {sig.name}")
+            self.assertEqual(os.listdir(folder), [], f"the sandbox outlived the test stopped by {sig.name}")
+
+
+class Parallel(unittest.TestCase):
+    class Leaves(unittest.TestCase):
+        """A test that leaves a file in its temp folder, for the run below (a class in a class: no other run
+        collects it)."""
+
+        def test_leaves_a_file(self):
+            with open(os.path.join(tempfile.gettempdir(), "left-behind"), "w"):
+                pass
+
+    def test_each_class_is_cut_into_parts_dealt_out_in_turn(self):
+        listed = [{"id": f"tests.test_a.Slow.test_{n}", "class": "tests.test_a.Slow"} for n in range(7)]
+        listed += [{"id": "tests.test_a.Fast.test_x", "class": "tests.test_a.Fast"},
+                   {"id": "tests.test_nope", "class": "tests.test_nope"}]             # a name that did not load
+        self.assertEqual(parallel.plan(listed, part=3), [
+            ("test_a.Slow 1/3", ["tests.test_a.Slow.test_0", "tests.test_a.Slow.test_3", "tests.test_a.Slow.test_6"]),
+            ("test_a.Slow 2/3", ["tests.test_a.Slow.test_1", "tests.test_a.Slow.test_4"]),
+            ("test_a.Slow 3/3", ["tests.test_a.Slow.test_2", "tests.test_a.Slow.test_5"]),
+            ("test_a.Fast", ["tests.test_a.Fast.test_x"]),
+            ("test_nope", ["tests.test_nope"])])
+
+    def test_the_last_lines_add_up_every_job_in_unittest_words(self):
+        """Other scripts read "ALL CHECKS PASSED (Ran N tests in Xs OK )" from tests/run.sh: N over all jobs."""
+        outputs = ["test_a ... ok\n" + "-" * 70 + "\nRan 3 tests in 1.000s\n\nOK\n",
+                   "Ran 1 test in 0.100s\n\nOK (skipped=1)\n",
+                   "Ran 2 tests in 2.000s\n\nFAILED (failures=1, skipped=2)\n",
+                   "Fatal Python error: Segmentation fault\n"]                        # a job that died
+        results = [parallel.counts(output) for output in outputs]
+        self.assertEqual(results[3], (0, {"errors": 1}, False))
+        self.assertEqual(parallel.total(results, 12.3456).splitlines()[-3:],
+                         ["Ran 6 tests in 12.346s", "", "FAILED (failures=1, errors=1, skipped=3)"])
+        self.assertEqual(parallel.total(results[:2], 1).splitlines()[-3:],
+                         ["Ran 4 tests in 1.000s", "", "OK (skipped=1)"])
+
+    def test_a_run_shows_each_job_whole_in_order_and_a_failed_one_at_the_end(self):
+        folder = tempfile.mkdtemp(prefix="pr-watch-harness-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        run = subprocess.run([sys.executable, os.path.join(TESTS, "parallel.py"), "test_decisions.Words", "test_nope"],
+                             cwd=REPO, env=dict(os.environ, TMPDIR=folder, TEST_JOBS="2"), capture_output=True, text=True,
+                             timeout=120)
+        self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+        self.assertRegex(run.stdout, r"^\d+ jobs, 2 at a time\n")
+        blocks = re.split(r"^(?=-- |== )", run.stdout, flags=re.M)[1:]
+        heads = [block.splitlines()[0] for block in blocks]
+        words = [head for head in heads if head.startswith("-- test_decisions.Words")]
+        self.assertGreater(len(words), 1, "a class of more than a few tests is cut into parts")
+        self.assertEqual([head.split(" · ")[0] for head in words],
+                         [f"-- test_decisions.Words {n}/{len(words)}" for n in range(1, len(words) + 1)])
+        ran = 0
+        for block in blocks[:len(words)]:                 # each part whole: its own tests and nothing else
+            count = int(re.search(r" · (\d+) tests? · ", block).group(1))
+            self.assertEqual(len(re.findall(r"^test_\w+ \(tests\.test_decisions\.Words\)(?:\n.*)? \.\.\. ok$", block,
+                                            flags=re.M)), count, block)
+            ran += count
+        self.assertEqual(heads[len(words)].split(" · ")[0], "-- test_nope")
+        self.assertTrue(heads[len(words)].endswith("FAILED, its output is at the end"))
+        self.assertEqual(heads[len(words) + 1], "== failed: test_nope · 1 test · " + heads[len(words)].split(" · ")[2])
+        self.assertIn("   alone: tests/run.sh test_nope\n", blocks[len(words) + 1])
+        self.assertIn("No module named 'tests.test_nope'", blocks[len(words) + 1])
+        self.assertRegex(blocks[-1], rf"^== all {len(words) + 1} jobs\n-{{70}}\nRan {ran + 1} tests in \d+\.\d{{3}}s\n\n"
+                                     r"FAILED \(errors=1\)\n$")
+        self.assertEqual(os.listdir(folder), [], "each job's own temp folder is removed once it is empty")
+
+    def test_a_job_has_a_home_of_its_own_in_its_temp_folder(self):
+        """Item: in a full run a test saw the real home folder (test_update runs git with the job's HOME, so git read
+        the real ~/.gitconfig)."""
+        folder = tempfile.mkdtemp(prefix="pr-watch-harness-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        probe = "import os, tempfile; print(tempfile.gettempdir(), os.environ['HOME'])"
+        with mock.patch.object(tempfile, "tempdir", folder):
+            job = parallel.isolated("01-probe", ["-c", probe], capture_output=True)
+        tmp, home = job.stdout.split()
+        self.assertRegex(tmp, "^" + re.escape(folder + "/01-probe-"))
+        self.assertEqual(home, os.path.join(tmp, "home"))
+        self.assertEqual(os.listdir(folder), [], "both are removed when the job left them empty")
+
+    def test_a_file_a_job_leaves_fails_the_run_and_the_last_line_keeps_its_form(self):
+        """Other scripts read the last line of tests/run.sh: "... CHECKS ... (Ran N tests in Xs OK )"."""
+        folder = tempfile.mkdtemp(prefix="pr-watch-harness-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        run = subprocess.run([os.path.join(TESTS, "run.sh"), "test_harness.Parallel.Leaves"], cwd=REPO,
+                             env=dict(os.environ, TMPDIR=folder), capture_output=True, text=True, timeout=120)
+        self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+        self.assertRegex(run.stdout, r"\nFAIL the tests left temp folders behind: "
+                                     r"01-test_harness\.Parallel\.Leaves-\w+/left-behind\n")
+        self.assertRegex(run.stdout.splitlines()[-1], r"^SOME CHECKS FAILED \(Ran 1 test in \d+\.\d{3}s OK \)$")
+        self.assertEqual(os.listdir(folder), [], "tests/run.sh deletes its temp folder in any case")
+
+    def test_by_default_as_many_jobs_at_once_as_cpus_minus_one(self):
+        with mock.patch("os.cpu_count", return_value=10):
+            with mock.patch.dict(os.environ, {"TEST_JOBS": ""}):
+                self.assertEqual([parallel.width(jobs) for jobs in (40, 9, 3, 0)], [9, 9, 3, 1])
+            with mock.patch.dict(os.environ, {"TEST_JOBS": "1"}):
+                self.assertEqual(parallel.width(40), 1)
+            with mock.patch.dict(os.environ, {"TEST_JOBS": "16"}):
+                self.assertEqual(parallel.width(40), 16)
+        with mock.patch("os.cpu_count", return_value=1), mock.patch.dict(os.environ, {"TEST_JOBS": ""}):
+            self.assertEqual(parallel.width(40), 1)
+
+
+class Ports(unittest.TestCase):
+    """Item: a full run dropped a connection in test_port_and_token_are_reused while another suite ran. A stopped
+    server frees its port, and another test's new server could take it before the restart."""
+
+    def test_each_sandbox_has_ports_no_other_sandbox_takes(self):
+        one, two = Sandbox(), Sandbox()
+        self.addCleanup(one.close)
+        self.addCleanup(two.close)
+        ranges = [range(first, last + 1) for first, last in
+                  (map(int, box.env["PR_WATCH_DASH_PORTS"].split("-")) for box in (one, two))]
+        self.assertEqual([len(ports) for ports in ranges], [9, 9])
+        self.assertFalse(set(ranges[0]) & set(ranges[1]))
+        for ports in ranges:
+            self.assertLess(ports[-1], 49152, "below the ports macOS picks by itself")
+            other = socket.socket()                       # another sandbox, also in another process
+            self.addCleanup(other.close)
+            with self.assertRaises(OSError):
+                other.bind(("127.0.0.1", ports[0] - 1))
+
+    def test_a_block_with_a_port_in_use_is_not_handed_out(self):
+        """Item: a dashboard an interrupted run left on a sandbox port made the next sandbox with that block fail."""
+        guard = sandbox.port_block()                     # a block no other sandbox takes meanwhile ...
+        first = guard.getsockname()[1]
+        busy = socket.socket()                            # ... where something serves on one of the nine ports
+        self.addCleanup(busy.close)
+        busy.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        busy.bind(("127.0.0.1", first + 4))
+        busy.listen()
+        guard.close()
+        with mock.patch.object(sandbox, "PORT_BLOCKS", range(first, 49152, 10)):
+            other = sandbox.port_block()
+        self.addCleanup(other.close)
+        self.assertGreater(other.getsockname()[1], first)
+
+    def test_a_server_takes_the_first_free_port_of_its_sandbox_and_gets_it_back(self):
+        box, other = Sandbox(), Sandbox()
+        self.addCleanup(box.close)
+        self.addCleanup(other.close)
+        first = int(box.env["PR_WATCH_DASH_PORTS"].split("-")[0])
+        taken = socket.socket()                           # something else already serves on the first one
+        self.addCleanup(taken.close)
+        taken.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)     # an earlier test may have closed connections on it
+        taken.bind(("127.0.0.1", first))
+        taken.listen()
+        proc, base, _ = box.start_server()
+        self.assertEqual(int(base.rsplit(":", 1)[1]), first + 1)
+        box.stop(proc)
+        other.start_server()                              # another test's new server, right after the stop
+        _, again, _ = box.start_server()
+        self.assertEqual(again, base)
+        installed = Sandbox()                             # without the range, as installed: any free port
+        self.addCleanup(installed.close)
+        _, base, _ = installed.start_server(env={"PR_WATCH_DASH_PORTS": ""})
+        self.assertGreaterEqual(int(base.rsplit(":", 1)[1]), 49152)
 
 
 if __name__ == "__main__":

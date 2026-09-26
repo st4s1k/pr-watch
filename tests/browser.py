@@ -42,6 +42,7 @@ class Browser:
         self.proc = subprocess.Popen(["/bin/sh", "-c", f'exec "$@" 3<&{to_chrome} 4>&{from_chrome}', "chrome", *args],
                                      pass_fds=(to_chrome, from_chrome), env=box.env, stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        box.processes.append(self.proc)                   # the sandbox stops it too, also after a Ctrl-C
         os.close(to_chrome)
         os.close(from_chrome)
         try:

@@ -17,7 +17,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: the queue from the top. One build and one full test suite at a time (`TEST_JOBS=4`).
+Next: Cancel a re-run setup, then the guided tour. One build and one full test suite at a time (`TEST_JOBS=4`).
 
 **Live install state:** automatic review is off since Friday 2026-09-25 evening (weekend). The maintainer turns it back
 on from the dashboard. The watcher and the stale-main guard keep running.
@@ -32,15 +32,11 @@ One feature per commit, pushed to `main` as soon as its tests pass.
 By use: faster builds, reviews that are right, reviews that run by themselves, errors, teams. The README pictures
 come at the very end: every UI item above changes them.
 
-1. **Setup Extras says why.** Each option says what it gives and when it is needed: the review skills (what Claude
-   follows to review a PR; needed for automatic reviews and "review PR N"), the session hook (only if you open Claude
-   yourself in that repo; not needed with background reviews). One local-folder field per repo, used by the hook and by
-   background reviews (the background change added its own).
-2. **Cancel a re-run setup.** When the setup is re-run (a config exists), an X / Cancel in its header leaves without
+1. **Cancel a re-run setup.** When the setup is re-run (a config exists), an X / Cancel in its header leaves without
    saving: with changes it asks "Discard your changes? Nothing is saved." (Keep editing / Discard), without changes it
    goes straight back to the dashboard. Escape and closing the app's window ask the same. A first setup has no Cancel.
    The old "Back to the dashboard" link becomes this button.
-3. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
+2. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
    explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
    "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
    moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
@@ -51,7 +47,7 @@ come at the very end: every UI item above changes them.
    a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
    is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
    Readable in every theme and at phone width. A test checks every step points at an element that exists.
-4. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
+3. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
    words: "all I care is that those agents and other apps and processes are stopped"): the watcher's launchd job
    (booted out, plist deleted), the tmux review sessions (a running pass stopped, its lock off the PR), every dashboard
    server of this install, the login item, and the app itself; at the end it checks and shows "Nothing of PR Watch is
@@ -63,20 +59,20 @@ come at the very end: every UI item above changes them.
    touches the user's own files (ticket notes, review records in the tickets folder). The app then moves itself to the
    Trash and quits; a checkout removes its Desktop app instead. Dragging the app to the Trash without Uninstall: the
    watcher notices its scripts are gone and says so once (Errors), instead of failing every minute.
-5. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
+4. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
    page: xterm.js (vendored, MIT) talks to a PTY on the local server running `tmux attach`. Type into it and answer
    permission prompts there. Safety: localhost only, token required, Origin checked on every terminal request.
-6. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+5. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
    broken state, read-only folders, launchctl and notification failures).
-7. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
+6. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
    edge. Wrap them; no sideways scroll.
-8. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
+7. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
    `dashboard-settings`, `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add
    `docs/make-screenshots.sh` (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they
    can be redone after any UI change. `themes.png` keeps all the themes.
-9. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
+8. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
    light page and on a dark one). Inspiration only, not a copy: take the palette from spring.io when built and tune
    it with the contrast checks. They go under "Colour themes" in the picker and into `docs/themes.png`. Names to
    settle when built: the brand name, or a neutral one as with Ocean Breeze.

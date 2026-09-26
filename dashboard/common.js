@@ -120,3 +120,6 @@ function teamChanges(changes, escape) {                 // the repos it adds (an
   return (parts.length ? parts.join("") : '<div class="warnbox good">Nothing to change: you watch its repos with these switches already.</div>')
     + (stays.length ? `<p class="meta">${escape(stays.join(" "))}</p>` : "");
 }
+
+// ---------- a repo's local folder: the setup's Extras step and Settings say it the same way ----------
+const FOLDER_WHY = "Where the repo is on your Mac. Background reviews run there; without one, they run in a copy pr-watch keeps.";

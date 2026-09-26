@@ -57,8 +57,15 @@ input[type=text], input[type=number], input[type=password], input[type=search], 
 .opt .more label { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
 .opt .more input { width: 90px; }
 .section { margin: 18px 0 6px; font-weight: 700; font-size: 15px; }
-.hookrow { display: grid; grid-template-columns: auto 120px 1fr; gap: 8px; align-items: center; padding: 5px 0; }
-.hookrow .note { grid-column: 3; margin-top: -4px; }
+/* an option says what it gives and when you need it first; the technical detail (paths, files) after it, smaller */
+.why { display: block; color: var(--text); font-size: 13px; margin-top: 1px; }
+.detail { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+.block { padding: 10px 0 4px; border-top: 1px solid var(--line); } .block > b { display: block; }
+.hookrow { display: grid; grid-template-columns: 120px 1fr; gap: 5px 8px; align-items: center; padding: 6px 0; }
+.hookrow .tag { justify-self: start; }
+.hookrow .hookon, .hookrow .note { grid-column: 2; }
+.hookon { display: flex; gap: 7px; align-items: center; font-size: 13px; cursor: pointer; }
+@media (max-width: 620px) { .hookrow { grid-template-columns: 1fr; } .hookrow .hookon, .hookrow .note { grid-column: 1; } }
 .rules { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--grey-bg); border-radius: 10px; padding: 10px 12px;
   white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
 .nav { display: flex; gap: 10px; align-items: center; margin-top: 16px; }
@@ -426,9 +433,9 @@ function takeConfig(c) {                                // an applied preset's c
   owners = {}; loadRepos();
 }
 
-function sw(id, on, label, hint) {
+function sw(id, on, label, hint, detail) {             // detail: what it needs, smaller, under the hint
   return `<div class="opt"><label class="switch"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><span class="track"></span></label>
-    <div class="text"><b>${esc(label)}</b><span class="hint">${esc(hint)}</span><div class="more" id="${id}More"></div></div></div>`;
+    <div class="text"><b>${esc(label)}</b><span class="hint">${esc(hint)}</span>${detail ? `<span class="detail">${esc(detail)}</span>` : ""}<div class="more" id="${id}More"></div></div></div>`;
 }
 function stepOptions() {
   const a = answers;
@@ -437,7 +444,8 @@ function stepOptions() {
       <div class="help">On the dashboard, the notifications and the Desktop app.</div></div>
     ${sw("oGuard", a.guard, S.guardName || "Stale-main guard", S.guardHint || "")}
     ${sw("oNotify", a.notifications, "Notifications", "A macOS notification for each new PR event and each error. A critical error always notifies.")}
-    ${sw("oAuto", a.autoReview, "Automatic review", "Claude Code reviews new events by itself, one PR at a time, in the background (tmux). Off: you only get notified.")}
+    ${sw("oAuto", a.autoReview, "Automatic review", "Claude reviews a PR by itself when something new happens on it, one PR at a time, in the background. Off: you only get notified.",
+      `Needs Claude Code and tmux (step ${at(stepCheck) + 1}) and the review skills (step ${at(stepExtras) + 1}).`)}
     ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}
     <div class="form"><label for="interval">Check every (s)</label><input id="interval" type="number" min="0" placeholder="${esc(S.defaults.check_interval)}" value="${esc(a.interval)}">
       <div class="help">At least 30. 0 is Manual: checks only when you press Check now on the dashboard.</div></div>`;
@@ -470,27 +478,37 @@ function stepExtras() {
     const st = h.dir ? hookState[h.dir] : null;
     const note = !h.on ? "" : !h.dir ? '<span class="err">Enter the folder</span>'
       : !st ? '<span class="meta">Checking…</span>' : st.ok ? `<span class="ok">${esc(st.text)}</span>` : `<span class="err">${esc(st.text)}</span>`;
-    return `<div class="hookrow"><input type="checkbox" data-hook="${esc(r.name)}" ${h.on ? "checked" : ""} aria-label="Hook for ${esc(r.name)}">
-      <span class="tag" style="font-weight:700">${esc(r.name)}</span><input type="text" data-hookdir="${esc(r.name)}" placeholder="local folder of ${esc(r.repo)}" value="${esc(h.dir)}">
+    return `<div class="hookrow" role="group" aria-label="${esc(r.repo)}"><span class="tag" style="font-weight:700">${esc(r.name)}</span>
+      <input type="text" data-hookdir="${esc(r.name)}" placeholder="local folder of ${esc(r.repo)}" aria-label="Local folder of ${esc(r.repo)}" value="${esc(h.dir)}">
+      <label class="hookon"><input type="checkbox" data-hook="${esc(r.name)}" ${h.on ? "checked" : ""}>Also tell Claude sessions you open here which PRs wait for you</label>
       ${note ? `<div class="note">${note}</div>` : ""}</div>`;
   }).join("") || '<p class="meta">No repos chosen.</p>';
   const dirs = Object.values(a.hooks).filter(h => h.on && h.dir && !(hookState[h.dir] && !hookState[h.dir].ok)).map(h => h.dir);
   const rules = (S.rules || []).filter(r => !r.includes("<repo dir>")).concat(dirs.length ? dirs.map(d => `"Edit(${d.replace(/\/$/, "")}/.claude/settings.local.json)"`) : ['"Edit(<repo dir>/.claude/settings.local.json)"']);
-  $("step").innerHTML = `<h2>${at(stepExtras) + 1} · Extras</h2><p class="lead">Optional. Skip this step if you do not use Jira or a coding agent.</p>
-    <div class="section">Jira (for the ticket skill)</div>
+  $("step").innerHTML = `<h2>${at(stepExtras) + 1} · Extras</h2><p class="lead">Optional. What Claude needs to review PRs for you, and Jira for the tickets behind them. Skip what you do not use.</p>
+    <div class="section">Claude Code</div>
+    <div class="opt"><label class="switch"><input type="checkbox" id="oSkills" ${a.skills ? "checked" : ""}><span class="track"></span></label>
+      <div class="text"><b>Install the review skills</b>
+        <span class="why">What Claude follows to review a PR the pr-watch way: lock the PR, comment, approve. Needed for automatic reviews and whenever you ask Claude to review a PR.</span>
+        <span class="detail">Links pr-review, jira-ticket, simple-message and check-reference into ~/.claude/skills. Never overwrites your own folders.</span></div></div>
+    <div class="block" id="folders"><b>Local folder of each repo</b>
+      <span class="why">${esc(FOLDER_WHY)}</span>
+      <span class="why">Tick the box under a folder only if you start Claude yourself in that repo. Background reviews do not need it.</span>
+      <span class="detail">With automatic review on but no background reviews, a Claude session you open in that repo also reviews new PRs by itself.
+        The tick adds a session hook to the folder's .claude/settings.local.json, with a backup.</span></div>
+    ${hooks}
+    <div class="section">Jira</div>
+    <p class="why" style="margin:0 0 8px">Lets Claude read the ticket behind a PR, to check the PR does what the ticket asks. Only if your team uses Jira.</p>
     <div class="form">
       <label for="jSite">Site</label><input id="jSite" type="text" placeholder="https://acme.atlassian.net" value="${esc(a.jira.site)}">
       <label for="jEmail">Work email</label><input id="jEmail" type="text" value="${esc(a.jira.email)}" autocomplete="off">
       <label for="jToken">API token</label><input id="jToken" type="password" placeholder="${(S.jira || {}).hasToken ? "saved (leave empty to keep)" : "from id.atlassian.com"}" value="${esc(a.jira.token)}" autocomplete="off">
-      <div class="help"><a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">Create a token</a>. Saved to ~/.config/jira/credentials (mode 600).</div>
+      <div class="help"><a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">Create a token</a>. Saved to ~/.config/jira/credentials, readable only by you.</div>
       <span></span><div><button id="jTest">Test</button> <span id="jResult">${jiraResult}</span></div>
     </div>
-    <div class="section">Coding agent (Claude Code)</div>
-    <div class="opt"><label class="switch"><input type="checkbox" id="oSkills" ${a.skills ? "checked" : ""}><span class="track"></span></label>
-      <div class="text"><b>Install the review skills</b><span class="hint">Links pr-review, jira-ticket, simple-message and check-reference into ~/.claude/skills. Never overwrites your own folders.</span></div></div>
-    <p class="hint" style="margin:10px 0 4px">Local folder per repo: your clone of it, where its background reviews run (without one, in a copy pr-watch keeps). Tick it to also add the session hook there, for sessions you open yourself: they list the PRs waiting. Added to its .claude/settings.local.json, with a backup.</p>
-    ${hooks}
-    <p class="hint" style="margin:12px 0 4px">In auto mode the agent needs these permission rules (add them to permissions.allow in ~/.claude/settings.json):</p>
+    <div class="section">Permission rules</div>
+    <p class="why" style="margin:0">Only if you want Claude in auto mode (it acts without asking you) to install pr-watch or change its switches for you. The setup, the dashboard and the reviews do not need them.</p>
+    <p class="detail" style="margin:3px 0 0">Add them to permissions.allow in ~/.claude/settings.json.</p>
     <div class="rules" id="rules">${rules.map(esc).join(",\n")}</div><button class="linkbtn" data-copy="${esc(rules.join(",\n"))}">Copy rules</button>`;
   $("jSite").oninput = e => a.jira.site = e.target.value.trim();
   $("jEmail").oninput = e => a.jira.email = e.target.value.trim();
@@ -544,12 +562,14 @@ function guardSummary() {
 }
 function stepInstall(job) {
   const a = answers;
-  const hookDirs = Object.values(a.hooks).filter(h => h.on && h.dir).map(h => h.dir);
+  const folders = Object.values(a.hooks).filter(h => h.dir).length, hooked = Object.values(a.hooks).filter(h => h.on && h.dir).length;
+  const repos = n => `${n} repo${n === 1 ? "" : "s"}`;
   const summary = `<ul class="summary">
     <li><b>GitHub</b><span>${esc(a.me || "?")} on ${esc(a.host)}</span></li>
     <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : `<span class="err">none chosen (step 2${TEAMS.presets.length ? ` or ${at(stepTeam) + 1}` : ""})</span>`}</span></li>
     <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? `automatic review ${hoursText()}` : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : `every ${Number(a.interval) || S.defaults.check_interval} s`].filter(Boolean).join(" · "))}</span></li>
-    <li><b>Extras</b><span>${esc([a.jira.site ? "Jira" : "", a.skills ? "skills" : "", hookDirs.length ? `hook in ${hookDirs.length} repo${hookDirs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
+    <li><b>Extras</b><span>${esc([a.jira.site ? "Jira" : "", a.skills ? "review skills" : "", folders ? `local folder${folders === 1 ? "" : "s"} of ${repos(folders)}` : "",
+      hooked ? `PR list for Claude sessions in ${repos(hooked)}` : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
   const held = manualChecks() && (S.config || {}).check_interval !== 0 ? S.held || 0 : 0;   // only Check now releases them
   $("step").innerHTML = `<h2>${at(stepInstall) + 1} · Install</h2><p class="lead">Writes config.json, starts the background watcher${S.app ? "" : ", builds the Desktop app"}${manualChecks() ? " (manual: no first check)" : ", runs a first check"}.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
     ${summary}${held ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you press Check now.</div>` : ""}

@@ -28,7 +28,7 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
 2. **You & repos** — your GitHub host and login, and a list of your repos to tick.
 3. **Your team** — only with [team presets](#team-presets): pick your team, see what it adds and changes, **Apply** (or **Next** to skip).
 4. **Options** — Stale-main guard, notifications, automatic review and its hours, how often to check (`0`: only when you press **Check now**).
-5. **Extras** — Jira token, the review skills, each repo's local folder (where its background reviews run) and the session hook for a coding agent (optional).
+5. **Extras** (optional) — the review skills (what Claude follows to review a PR: needed for automatic reviews and whenever you ask Claude to review one), each repo's local folder (where its background reviews run), the session hook (only for Claude sessions you open yourself in that repo) and a Jira token (so Claude can read the ticket behind a PR).
 6. **Install** — one button. If the Stale-main guard would hold PRs at once, it lists them first: **Turn on**, or install with the guard off. It ends with **Installed and working** (the first check and a test notification), then the dashboard. In Manual it ends with **Installed** and a test notification; the first check waits for **Check now**.
 
 In a terminal instead: `./install.sh` (the first run asks three questions: host, login, repos; a fourth, with the list, only when the guard would hold PRs at once). `./install.sh --check` lists what is missing and the command that fixes it.

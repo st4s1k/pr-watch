@@ -1,0 +1,24 @@
+#!/usr/bin/python3
+"""The real codesign for the tests, but for one thing: `codesign -dv <app>` of an app named in
+$HOME/.fake-gh/codesign-teams.json ({"<app path>": "<team id>"}) says it is signed by that team. The tests' apps
+are signed ad hoc, with no team, so the update's same-team check needs this to be tried at all."""
+import json
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.environ.get("FAKE_GH_DIR") or os.path.join(os.path.expanduser("~"), ".fake-gh")
+args = sys.argv[1:]
+try:
+    with open(os.path.join(ROOT, "codesign-teams.json")) as source:
+        teams = {os.path.realpath(path): team for path, team in json.load(source).items()}
+except (OSError, ValueError):
+    teams = {}
+team = teams.get(os.path.realpath(args[1])) if len(args) == 2 and args[0] == "-dv" else None
+if not team:
+    os.execv("/usr/bin/codesign", ["codesign", *args])
+shown = subprocess.run(["/usr/bin/codesign", *args], capture_output=True, text=True)
+sys.stdout.write(shown.stdout)
+sys.stderr.write(re.sub(r"^TeamIdentifier=.*$", f"TeamIdentifier={team}", shown.stderr, flags=re.M))
+sys.exit(shown.returncode)

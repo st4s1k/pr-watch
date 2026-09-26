@@ -10,15 +10,18 @@
 #   watcher     one cycle: holds, a wrong login, notifications, pause, GitHub down
 #   sessions    claims and the watch owner: one session per review pass, the hook, the event monitor
 #   update      updates and releases against a local bare remote: the watcher, the dashboard's look at its
-#               start, the automatic update, bin/release.sh (the fake gh records gh release create)
+#               start, the automatic update, bin/release.sh (the fake gh records gh release create and upload)
 #   refs        bin/refs.py: the reference repos fetched and read at origin's main (local bare remotes), never the
 #               folder's own work; the dashboard's /api/refs and Fetch now
+#   app         the desktop app: built with the real swiftc (skipped without it), its DMG, the dashboard run from
+#               inside it, its update (download, SHA-256, signature, swap), its install and notifications, the
+#               release workflow
 #   pages       the pages themselves: the dashboard and the setup page in headless Chrome (tests/browser.py; that
 #               part is skipped without Google Chrome)
 #   harness     the harness itself: nothing left behind, the parallel runner, each sandbox's own ports
 # Nothing reaches GitHub or launchd: tests/fake-gh holds a fake gh (answers from tests/fixtures, records every
 # change in the sandbox's ~/.fake-gh/mutations.log instead of sending it) and fake launchctl, osascript,
-# osacompile, terminal-notifier, open and brew.
+# swiftc, lipo, terminal-notifier, open and brew (and codesign: the real one, able to name a team).
 #   tests/run.sh                 everything (about 2 min; one at a time it takes about 7)
 #   tests/run.sh test_server     one module (or any unittest name, e.g. test_server.Changes)
 #   TEST_JOBS=1 tests/run.sh     one job at a time
@@ -49,10 +52,11 @@ else
 fi
 
 echo "== syntax"
-for file in bin/*.py dashboard/server.py tests/*.py tests/fake-gh/gh tests/fake-gh/launchctl; do
+for file in bin/*.py dashboard/server.py tests/*.py tests/fake-gh/gh tests/fake-gh/launchctl tests/fake-gh/swiftc \
+            tests/fake-gh/codesign; do
   "$PY" -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$file" || { echo "FAIL $file"; FAIL=1; }
 done
-for file in install.sh uninstall.sh "Install PR Watch.command" bin/*.sh tests/run.sh skills/*/*.sh; do
+for file in install.sh uninstall.sh "Install PR Watch.command" bin/*.sh tests/run.sh tests/fake-gh/lipo skills/*/*.sh; do
   bash -n "$file" || { echo "FAIL $file"; FAIL=1; }
 done
 if command -v node > /dev/null; then

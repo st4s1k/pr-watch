@@ -1,30 +1,41 @@
 #!/bin/bash
 # Cuts a release of this repo. Installs update to releases only (bin/update.py), never to a branch head.
 #   bin/release.sh vX.Y.Z             check, then release
-#   bin/release.sh vX.Y.Z --dry-run   every check (the tests too), then what it would do; changes nothing
+#   bin/release.sh vX.Y.Z --dry-run   every check (the tests and the DMG build too), then what it would do; changes
+#                                     nothing
+#   bin/release.sh vX.Y.Z --no-dmg    no desktop app: the release gets no DMG from this Mac
 # It stops at the first check that fails: the working tree is clean; this copy is level with its upstream branch
 # (fetched first, with the release tags); the version is vX.Y.Z and newer than every release tag; CHANGELOG.md
 # starts with a "## Unreleased" section that says something; gh is logged in to the remote's host; the tests pass
 # (tests/run.sh, or the command in RELEASE_TESTS); the upstream branch did not move while they ran. Then that
 # heading becomes "## vX.Y.Z · <today>" (its ### changes stay) in a commit "Release vX.Y.Z", the tag vX.Y.Z goes
-# on that commit, both are pushed together, and `gh release create` publishes the release with that section as
-# its notes. A push that fails takes the commit and the tag back here: nothing is released, run it again.
+# on that commit, the desktop app is built from it (bin/build-app.sh: the DMG and its .sha256), the commit and the
+# tag are pushed together, `gh release create` makes the release with that section as its notes, a draft until
+# `gh release upload` has attached the DMG and its .sha256 (no app sees a release without them), and then
+# publishes it. So a release always has its DMG, also where GitHub Actions has no macOS runner
+# (.github/workflows/release-dmg.yml replaces it with its own build, signed when it can). A build or a push that
+# fails takes the commit and the tag back here: nothing is released, run it again. A DMG that does not build, attach
+# or publish also goes to the dashboard's Errors panel (errors.log), with what to do.
 # PR_WATCH_LOCAL_REMOTES_ONLY=1 refuses a remote that is not a local folder (the test sandbox).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=/usr/bin/python3
-VERSION=""; DRY=0
+VERSION=""; DRY=0; DMG=1
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
+    --no-dmg) DMG=0 ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
     -*) echo "unknown option $arg (see bin/release.sh --help)"; exit 2 ;;
     *) VERSION=$arg ;;
   esac
 done
-[ -n "$VERSION" ] || { echo "usage: bin/release.sh vX.Y.Z [--dry-run]"; exit 2; }
+[ -n "$VERSION" ] || { echo "usage: bin/release.sh vX.Y.Z [--dry-run] [--no-dmg]"; exit 2; }
 say()  { echo "• $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
+report() {   # a DMG step that failed also goes to the dashboard's Errors panel: <what failed> <fix> [<log file>]
+  "$PY" -B bin/prwatch.py report release error "Release $VERSION: $1" "$2" ${3:+"$3"} > /dev/null 2>&1 || true
+}
 
 changes=$(git status --porcelain)
 [ -z "$changes" ] || fail "the working tree has changes; commit or remove them first:
@@ -49,13 +60,29 @@ trap 'rm -f "$NOTES"' EXIT
 "$PY" bin/update.py cut "$VERSION" --dry-run > "$NOTES" || exit 1     # the version and the changelog section
 say "$VERSION: new, and CHANGELOG.md has its section"
 
-case "$url" in                               # the host gh publishes the release on
+case "$url" in                               # the host gh publishes the release on, and the repo there
   /*|file://*) host=${GH_HOST:-github.com} ;;  # a local folder (the test sandbox): gh's own default
-  *) host=$(sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#[:/].*##' <<<"$url") ;;
+  *) PR_WATCH_UPSTREAM=$("$PY" bin/update.py place "$url") \
+       || fail "cannot tell the GitHub host and repo of $remote ($url)"
+     export PR_WATCH_UPSTREAM; host=${PR_WATCH_UPSTREAM%%/*} ;;   # the app built below takes its updates there
 esac
 gh auth status --hostname "$host" >/dev/null 2>&1 \
   || fail "gh is not logged in to $host, so it cannot publish the release: gh auth login --hostname $host"
 say "gh is logged in to $host"
+if [ $DMG = 1 ]; then
+  command -v swiftc > /dev/null || fail "no swiftc to build the desktop app: xcode-select --install (or --no-dmg)"
+fi
+DIST=$(mktemp -d "${TMPDIR:-/tmp}/pr-watch-dist.XXXXXX")
+trap 'rm -f "$NOTES"; rm -rf "$DIST"' EXIT
+build() {    # the desktop app of this copy as it is now, into $DIST: prints the DMG's path
+  bin/build-app.sh --version "$VERSION" --out "$DIST" > "$DIST/build.log" 2>&1 || {
+    tail -5 "$DIST/build.log" >&2
+    report "the desktop app did not build" "Nothing is released. Fix what the build says (its log is the detail), \
+then run bin/release.sh again; or release with --no-dmg." "$DIST/build.log"
+    return 1
+  }
+  ls "$DIST"/*.dmg
+}
 
 tests=${RELEASE_TESTS:-tests/run.sh}
 say "running the tests: $tests"
@@ -63,24 +90,51 @@ bash -c "$tests" || fail "the tests failed: no release"
 level || fail "$upstream moved while the tests ran: git pull --ff-only, then run it again"
 
 if [ $DRY = 1 ]; then
+  if [ $DMG = 1 ]; then
+    dmg=$(build) || fail "the desktop app did not build (the lines above)"
+    say "the desktop app builds: $(basename "$dmg")"
+  fi
   say "dry run, every check passed. A release would now:"
   echo "  turn \"## Unreleased\" in CHANGELOG.md into \"## $VERSION · $(date +%Y-%m-%d)\""
-  echo "  commit that as \"Release $VERSION\", tag it $VERSION, push the commit and the tag to $upstream"
-  echo "  run gh release create $VERSION with these notes:"
+  echo "  commit that as \"Release $VERSION\", tag it $VERSION$([ $DMG = 1 ] && echo ", build the DMG from it"), push the commit and the tag to $upstream"
+  echo "  run gh release create $VERSION$([ $DMG = 1 ] && echo " as a draft") with these notes:"
   sed 's/^/    /' "$NOTES"
+  [ $DMG = 0 ] || echo "  attach the DMG and its .sha256 (gh release upload), then publish it (gh release edit)"
   exit 0
 fi
 "$PY" bin/update.py cut "$VERSION" > "$NOTES"
 git commit --quiet -m "Release $VERSION" -- CHANGELOG.md
 git tag -a "$VERSION" -m "Release $VERSION"
-if ! git push --quiet --atomic "$remote" "HEAD:refs/heads/$branch" "refs/tags/$VERSION"; then
+take_back() {
   git tag -d "$VERSION" >/dev/null
   git reset --quiet --keep HEAD~1
-  fail "the push failed, so nothing is released; the commit and the tag $VERSION are taken back here.
-If $upstream moved meanwhile: git pull --ff-only, then run it again"
+  fail "$1, so nothing is released; the commit and the tag $VERSION are taken back here.
+$2"
+}
+if [ $DMG = 1 ]; then
+  dmg=$(build) || take_back "the desktop app did not build (the lines above)" "Fix it, or release with --no-dmg"
+  say "built $(basename "$dmg")"
 fi
+git push --quiet --atomic "$remote" "HEAD:refs/heads/$branch" "refs/tags/$VERSION" \
+  || take_back "the push failed" "If $upstream moved meanwhile: git pull --ff-only, then run it again"
 say "pushed $VERSION to $upstream"
-gh release create "$VERSION" --title "$VERSION" --notes-file "$NOTES" --verify-tag \
-  || fail "gh release create failed. The tag is pushed, so installs update to $VERSION; publish its notes by hand:
+create=(--title "$VERSION" --notes-file "$NOTES" --verify-tag)
+[ $DMG = 0 ] || create+=(--draft)                  # published once its DMG is attached
+gh release create "$VERSION" "${create[@]}" \
+  || fail "gh release create failed. The tag is pushed, so git checkouts update to $VERSION; publish its notes by hand:
   gh release create $VERSION --notes-file <its section of CHANGELOG.md>"
+if [ $DMG = 1 ]; then
+  gh release upload "$VERSION" "$dmg" "$dmg.sha256" || {
+    report "the DMG was not attached, so it is still a draft" "Attach it and publish it by hand, with the two commands \
+bin/release.sh printed."
+    fail "the DMG was not attached, so $VERSION is still a draft; attach it and publish it by hand:
+  bin/build-app.sh --version $VERSION && gh release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256
+  gh release edit $VERSION --draft=false"
+  }
+  say "attached $(basename "$dmg") and its .sha256"
+  gh release edit "$VERSION" --draft=false > /dev/null || {
+    report "it is still a draft" "Publish it by hand: gh release edit $VERSION --draft=false"
+    fail "$VERSION is still a draft; publish it by hand: gh release edit $VERSION --draft=false"
+  }
+fi
 say "released $VERSION"

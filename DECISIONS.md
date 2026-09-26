@@ -74,6 +74,12 @@ shipped is in `CHANGELOG.md`.
   Why: the full run takes minutes; the build should not wait for it, and edits must not change the files under test.
 - **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.
   Why: a batch holds every finished feature back until the slowest passes; one 20-item round took over 3 hours.
+- **Every release carries the app's DMG: `bin/release.sh` builds it on the maintainer's Mac and attaches it (with
+  its `.sha256`) before it publishes the release; the GitHub Actions workflow builds it again on a macOS runner and
+  replaces it, signed when the Developer ID secrets are set. An app install sees a release only once both files are
+  there.**
+  Why: the repo's Enterprise host may have no GitHub-hosted macOS runners, and a release without a DMG leaves every
+  app install without its update.
 - **Changes wait under "## Unreleased" in CHANGELOG.md, one "### <title>" each; `bin/release.sh vX.Y.Z` cuts
   the release from them.** The release section is the GitHub release notes and what the update dialog shows.
   Sections from before releases stay as they are.

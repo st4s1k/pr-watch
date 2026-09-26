@@ -8,21 +8,28 @@ State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a
                                      review_threads {"<pr>": [GraphQL thread nodes: id, isResolved,
                                      resolvedBy {login} or null, path, comments {nodes [{author {login}}]}]},
                                      "graphql_error" (makes only its GraphQL queries fail)
+    fixtures/releases/<owner>__<name>.json   the releases of a repo, as GitHub lists them, with each asset's
+                                     local file in "path" (release download copies it; its browser_download_url
+                                     is that file's file:// address)
     calls.log                        every call, one JSON line
     mutations.log                    every call that would change GitHub (POST/PUT/PATCH/DELETE, auth login,
-                                     release create): recorded here and applied to the fixtures (reviews,
-                                     dismissals, new issue comments), never sent
+                                     release create, upload, edit): recorded here and applied to the
+                                     fixtures (reviews, dismissals, new issue comments), never sent
 
 Supported: --version; auth status [--hostname]; auth login --web; auth refresh; api (GET, and -X/-f/--input
 writes; comments paged by per_page and page) with --jq for the simple forms the code uses; api graphql: the
 reviewThreads query (paged by first and after), and any mutation recorded as a write; pr list; pr view;
-release create (recorded with the folder it ran in and its notes).
+release create (recorded with the folder it ran in and its notes), release upload (recorded with each file's
+name and SHA-256), release edit (recorded), release download -p <name> -D <folder>; api
+repos/<owner>/<name>/releases.
 Anything else fails loudly and is logged as "unhandled".
 """
 import fcntl
+import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import time
 from datetime import datetime, timezone
@@ -224,6 +231,8 @@ def api():
     if not found:
         die(f"fake gh: no fixture for GET {target}", kind="api")
     full, rest = found.group(1), found.group(2) or ""
+    if rest == "/releases":
+        return emit(releases(full), expr)
     data = repo(full)
     if rest == "":
         return emit({"full_name": full, "default_branch": data.get("default_branch", "main"),
@@ -355,15 +364,52 @@ def pr():
 
 # ---------- release ----------
 
+def releases(full):
+    """A repo's releases from fixtures/releases, as the API lists them."""
+    listed = load(os.path.join(FIX, "releases", full.replace("/", "__") + ".json"))
+    if listed is None:
+        die("gh: Not Found (HTTP 404)")
+    for entry in listed:
+        for asset in entry.get("assets", []):
+            asset.setdefault("browser_download_url", "file://" + asset["path"])
+    return listed
+
+
 def release():
-    """gh release create <tag> [--title T] [--notes-file F] [--verify-tag], as bin/release.sh runs it."""
-    if ARGS[1:2] != ["create"] or len(ARGS) < 3:
+    """gh release create <tag> [--title T] [--notes-file F] [--verify-tag] [--draft], gh release upload <tag>
+    <file>... and gh release edit <tag> --draft=false, as bin/release.sh runs them; gh release download <tag> -R
+    [host/]owner/name -p <name> -D <folder>, as bin/update.py runs it."""
+    kind = ARGS[1] if len(ARGS) > 2 else ""
+    if kind not in ("create", "upload", "edit", "download"):
         die(f"fake gh: unsupported release call: {' '.join(ARGS)}", kind="release")
     need_login()
+    tag = ARGS[2]
+    if kind == "download":
+        full = "/".join(option("-R").split("/")[-2:])
+        wanted, folder = option("-p"), option("-D", ".")
+        entry = next((entry for entry in releases(full) if entry["tag_name"] == tag), None)
+        asset = next((asset for asset in (entry or {}).get("assets", []) if asset["name"] == wanted), None)
+        if asset is None:
+            die(f"release {tag}: no asset matches {wanted}")
+        shutil.copyfile(asset["path"], os.path.join(folder, asset["name"]))
+        return
+    if kind == "upload":
+        files = [arg for arg in ARGS[3:] if not arg.startswith("-")]
+        sums = {}
+        for path in files:
+            with open(path, "rb") as source:
+                sums[os.path.basename(path)] = hashlib.sha256(source.read()).hexdigest()
+        log("mutations.log", {"at": now(), "host": HOST, "method": "RELEASE", "path": f"release upload {tag}",
+                              "args": ARGS, "cwd": os.getcwd(), "files": sums})
+        return
+    if kind == "edit":
+        log("mutations.log", {"at": now(), "host": HOST, "method": "RELEASE", "path": f"release edit {tag}",
+                              "args": ARGS})
+        return
     notes = option("--notes-file")
-    log("mutations.log", {"at": now(), "host": HOST, "method": "RELEASE", "path": f"release create {ARGS[2]}",
+    log("mutations.log", {"at": now(), "host": HOST, "method": "RELEASE", "path": f"release create {tag}",
                           "args": ARGS, "cwd": os.getcwd(), "notes": open(notes).read() if notes else None})
-    print(f"https://{HOST}/acme/pr-watch/releases/tag/{ARGS[2]}")
+    print(f"https://{HOST}/acme/pr-watch/releases/tag/{tag}")
 
 
 def main():

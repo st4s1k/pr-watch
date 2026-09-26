@@ -49,6 +49,7 @@ if repo.count("/") == 2:
     os.environ["GH_HOST"], repo = repo.split("/", 1)
 else:
     try:
+        sys.dont_write_bytecode = True                 # no __pycache__ next to the code
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import prwatch
         _config = prwatch.load()

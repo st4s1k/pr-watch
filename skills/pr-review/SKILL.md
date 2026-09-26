@@ -176,7 +176,7 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
    ```bash
    SESSION=<this session's id, printed by session-start.sh>
    HEAD=$(gh pr view "$PR" --json headRefOid -q .headRefOid)
-   $PRW/bin/watch-prs.py claim <repo> "$PR" "$HEAD" "$SESSION"; echo "claim exit $?"
+   "$PRW/bin/watch-prs.py" claim <repo> "$PR" "$HEAD" "$SESSION"; echo "claim exit $?"
    ```
    Exit 0: yours. Exit 3 (it prints the holder): skip the event, post nothing; a pass the person asked
    for: tell them who holds it and stop. Any other exit (a bad argument, a broken config): stop and tell
@@ -185,7 +185,7 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
 3. **Live lock or finished record** (§1) stays as the second guard, after the claim.
 
 Release the claim at the end of the pass, after `mark`, **and on every stop after the claim** (the second
-guard, MERGED / CLOSED, an error): `$PRW/bin/watch-prs.py release <repo> "$PR" "$SESSION"` (only the
+guard, MERGED / CLOSED, an error): `"$PRW/bin/watch-prs.py" release <repo> "$PR" "$SESSION"` (only the
 holder can; exit 3 otherwise). The dashboard shows the claimer on the Reviewing now card and the watch
 owner in the header.
 
@@ -215,10 +215,10 @@ owner in the header.
   GitHub counts only a reviewer's latest review, so an approval or a dismissed review after a rebase
   request cancels its block: the old request is dismissed ("replaced by the request below (same reason)")
   and a fresh one posted.
-- `$PRW/bin/watch-prs.py check [<repo>]` lists PRs that need a pass: new (not
+- `"$PRW/bin/watch-prs.py" check [<repo>]` lists PRs that need a pass: new (not
   the reviewer's, not a draft), pushed, answered by someone else, a thread of ours resolved by someone
   else, or the default branch moved after our approval. After every pass:
-  `$PRW/bin/watch-prs.py mark <repo> <pr> <head the pass read>`
+  `"$PRW/bin/watch-prs.py" mark <repo> <pr> <head the pass read>`
   (`<repo>` = short name like `api`, or owner/repo) — the head that was read,
   not the current one (a push mid-pass must still show). `check` and `mark` share a file lock (without
   it a check overwrote a mark made in the same second).
@@ -238,7 +238,8 @@ owner in the header.
 **Dashboard.** Why: "control the watchers … from desktop", "more modern … easily visually
 understand what is happening", "different views for each repo", "see the cooldown of the watcher",
 "unblock the PRs from the dashboard", "all the possible configurations to be accessible in the UI".
-`~/Desktop/<title>.app` opens a local page (or the one already running):
+The desktop app (PR Watch in Applications, or `~/Desktop/<title>.app` on a git checkout) shows it in its window,
+and the "your turn" count in the menu bar:
 
 - Top: one health chip: a ring counting down to the next check and "OK · 30 s ago" (green), amber
   "GitHub down since 14:02" / "api: block failed 3 times", red "Stopped" / "gh not logged in", grey
@@ -262,7 +263,8 @@ understand what is happening", "different views for each repo", "see the cooldow
 Files under `$PRW/dashboard/`: `server.py` (127.0.0.1 only, a random token in the URL guards every request,
 GitHub data cached 20 s, stops after 15 min idle, pid, URL, port and token in `<state_dir>/.dashboard.json`
 so a reopened app keeps the address, `DRY_RUN=1` makes Unblock only say what it would dismiss),
-`index.html`, `setup.html` (the wizard), `common.css`, `launch.applescript` (`$PRW/install.sh` compiles it).
+`index.html`, `setup.html` (the wizard), `common.css`. The desktop app around them is `app/PRWatch.swift` in the
+git repo (`bin/build-app.sh` builds it; the DMG's app holds `$PRW` itself).
 The buttons run `$PRW/bin/pr-watch-ctl.sh`, which does the same from a terminal: `status | pause [seconds] |
 resume | run | blocker-on [repo] | blocker-off [repo] | notify-on | notify-off | notify-test | events | log`.
 
@@ -292,12 +294,12 @@ Fetch them once at the start of the pass, right after the lock; every read then 
 `origin/<default branch>` at the commit that fetch recorded (where to look: the `check-reference` skill):
 
 ```bash
-REFS=$PRW/bin/refs.py
-$REFS sync                                    # git fetch each one: "<repo>: main at <sha>", or why it failed
-$REFS ls <repo> [<dir>]                       # a folder's names
-$REFS grep [-i] <pattern> [<repo>] [-- <path>...]   # <repo>:<path>:<line>:<text>
-$REFS show <repo> <path>                      # one file
-$REFS permalink <repo> <path> [<line>|<a>-<b>]   # the link for a comment, at the commit read
+REFS="$PRW/bin/refs.py"                       # the folder has a space in the desktop app: quote it
+"$REFS" sync                                  # git fetch each one: "<repo>: main at <sha>", or why it failed
+"$REFS" ls <repo> [<dir>]                     # a folder's names
+"$REFS" grep [-i] <pattern> [<repo>] [-- <path>...]   # <repo>:<path>:<line>:<text>
+"$REFS" show <repo> <path>                    # one file
+"$REFS" permalink <repo> <path> [<line>|<a>-<b>]   # the link for a comment, at the commit read
 ```
 
 Never `cat`, `Read` or `grep` those folders themselves: they hold the checked-out branch and its local edits.
@@ -407,9 +409,9 @@ mechanism still goes in `WORK.md` — but every fact it states is linked where i
 | The claim rests on | Link to |
 |---|---|
 | code in this repo | a permalink at the reviewed head sha: `https://<host>/<org>/<repo>/blob/<sha>/<path>#L<a>-L<b>` (never a branch name — it moves) |
-| code in another repo (platform library, sibling service) | a permalink at that repo's commit you read; for a reference repo, `$REFS permalink <repo> <path> <line>` |
+| code in another repo (platform library, sibling service) | a permalink at that repo's commit you read; for a reference repo, `"$REFS" permalink <repo> <path> <line>` |
 | the ticket or story | the Jira issue URL, naming the AC ("AC 4") |
-| an architecture decision or doc | the ADR / doc file permalink in the architecture repo, with the line (`$REFS permalink`) |
+| an architecture decision or doc | the ADR / doc file permalink in the architecture repo, with the line (`"$REFS" permalink`) |
 | a CI failure or log | the job run URL (and the step) |
 | an earlier decision or review thread | the PR comment URL (`#discussion_r<id>` / `#issuecomment-<id>`) |
 | something you ran (test, mutation, promtool, SQL) | the exact command and its result line, in one code span, and the tool version |
@@ -506,7 +508,7 @@ Start it with `run_in_background` right after the claim and keep its task id:
 ```bash
 STATUS="<session scratchpad>/pr-<service>-$PR-status"   # "<n> <detail>", rewritten at every change
 echo "2 reading the ticket" > "$STATUS"
-$PRW/bin/review-status.py "$REPO" "$PR" "$MARKER_ID" "$STATUS" \
+"$PRW/bin/review-status.py" "$REPO" "$PR" "$MARKER_ID" "$STATUS" \
   "~/.claude/projects/<project>/<session-id>"            # session dir: its .jsonl log and workflows
 ```
 
@@ -576,10 +578,10 @@ comes off:
 2. Push the finished body once: every step green, `reviewed: all 6 steps done`, the finish time.
 3. Dismiss; the dismissal message is permanent, so it says when the pass finished.
 4. Minimize the entry. **Do not blank it**: the finished table is the record of the pass, folded away.
-5. After the verdict and `mark`: `$PRW/bin/watch-prs.py release <repo> "$PR" "$SESSION"`.
+5. After the verdict and `mark`: `"$PRW/bin/watch-prs.py" release <repo> "$PR" "$SESSION"`.
 
 ```bash
-FINAL=1 $PRW/bin/review-status.py "$REPO" "$PR" "$MARKER_ID" "$STATUS" "<session dir>"
+FINAL=1 "$PRW/bin/review-status.py" "$REPO" "$PR" "$MARKER_ID" "$STATUS" "<session dir>"
 gh api -X PUT "repos/$REPO/pulls/$PR/reviews/$MARKER_ID/dismissals" \
   -f message="reviewed $(date -u +%Y-%m-%dT%H:%M:%SZ)" -f event=DISMISS
 NODE=$(gh api "repos/$REPO/pulls/$PR/reviews" --jq ".[] | select(.id==$MARKER_ID) | .node_id")

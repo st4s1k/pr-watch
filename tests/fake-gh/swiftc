@@ -1,0 +1,33 @@
+#!/usr/bin/python3
+"""A stub swiftc for the tests: records the call in $HOME/.fake-gh/swiftc.log and writes, at -o, a small script in
+place of the app. `<app> --icon <png>` draws a one-colour PNG (bin/build-app.sh makes the icon from it); any other
+call is recorded in $HOME/.fake-gh/app.log. FAKE_SWIFTC_FAIL=1 makes it fail as on a compile error.
+tests/test_app.py builds the real app with /usr/bin/swiftc."""
+import json
+import os
+import sys
+
+ROOT = os.environ.get("FAKE_GH_DIR") or os.path.join(os.path.expanduser("~"), ".fake-gh")
+APP = r"""#!/bin/sh
+if [ "$1" = --icon ]; then
+  exec /usr/bin/python3 -c '
+import struct, sys, zlib
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+rows = b"".join(b"\0" + b"\x1d\x63\xed\xff" * 16 for _ in range(16))
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 6, 0, 0, 0))
+                             + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))' "$2"
+fi
+/usr/bin/python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@" >> "${FAKE_GH_DIR:-$HOME/.fake-gh}/app.log"
+"""
+
+if not os.path.isdir(ROOT):
+    sys.exit(f"fake swiftc: no {ROOT}: run it through tests/sandbox.py or tests/run.sh")
+with open(os.path.join(ROOT, "swiftc.log"), "a") as out:
+    out.write(json.dumps(sys.argv[1:]) + "\n")
+if os.environ.get("FAKE_SWIFTC_FAIL") == "1":
+    sys.exit("app/PRWatch.swift:1:1: error: fake compile error")
+target = sys.argv[sys.argv.index("-o") + 1]
+with open(target, "w") as out:
+    out.write(APP)
+os.chmod(target, 0o755)

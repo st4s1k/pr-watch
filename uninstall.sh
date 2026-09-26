@@ -16,7 +16,8 @@ for arg in "$@"; do
 done
 LAUNCHCTL=${PR_WATCH_LAUNCHCTL:-launchctl}
 run() { if [ $DRY = 1 ]; then echo "  would run: $*"; else "$@"; fi; }
-export PR_WATCH_CONFIG=${PR_WATCH_CONFIG:-$REPO_DIR/config.json}
+export PR_WATCH_CONFIG=${PR_WATCH_CONFIG:-$(/usr/bin/python3 "$REPO_DIR/bin/prwatch.py" config-path)}
+APP=0; case "$REPO_DIR" in *.app/Contents/Resources/pr-watch) APP=1 ;; esac   # the desktop app runs this itself
 [ -f "$PR_WATCH_CONFIG" ] || { echo "no config at $PR_WATCH_CONFIG: nothing to uninstall"; exit 0; }
 PRWATCH=(/usr/bin/python3 "$REPO_DIR/bin/prwatch.py")
 cfg() { "${PRWATCH[@]}" get "$1"; }
@@ -56,7 +57,7 @@ if [ $RELEASE = 1 ]; then                                  # after the bootout, 
   fi
 fi
 run rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
-run rm -rf "$HOME/Desktop/$TITLE.app"
+[ $APP = 1 ] || run rm -rf "$HOME/Desktop/$TITLE.app"
 for skill in "$REPO_DIR"/skills/*/; do
   [ -d "$skill" ] || continue
   target="$HOME/.claude/skills/$(basename "$skill")"
@@ -66,6 +67,9 @@ done
 if [ $DRY = 1 ]; then
   echo "Dry run: nothing was removed."
 else
-  echo "Removed the LaunchAgent, the Desktop app and the skill links$([ $PURGE = 1 ] && echo ", and the state folder")."
+  if [ $APP = 1 ]; then what="the LaunchAgent and the skill links"
+  else what="the LaunchAgent, the Desktop app and the skill links"; fi
+  echo "Removed $what$([ $PURGE = 1 ] && echo ", and the state folder")."
+  [ $APP = 0 ] || echo "To remove the app itself, drag it from Applications to the Trash."
   echo "If you added the SessionStart hook, remove it from that repo's .claude/settings.local.json (a backup is next to it)."
 fi

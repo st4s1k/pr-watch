@@ -1,0 +1,12 @@
+#!/bin/bash
+# A stub lipo for the tests: records the call in $HOME/.fake-gh/lipo.log and, for -create -output <file> <inputs>,
+# copies the first input (the fake swiftc's apps are scripts, one per CPU).
+ROOT=${FAKE_GH_DIR:-$HOME/.fake-gh}
+[ -d "$ROOT" ] || { echo "fake lipo: no sandbox (~/.fake-gh); refusing" >&2; exit 2; }
+/usr/bin/python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@" >> "$ROOT/lipo.log"
+out=""; inputs=()
+while [ $# -gt 0 ]; do
+  case "$1" in -create) ;; -output) out=$2; shift ;; *) inputs+=("$1") ;; esac
+  shift
+done
+cp "${inputs[0]}" "$out"

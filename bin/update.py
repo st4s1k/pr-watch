@@ -4,6 +4,14 @@
 A release is a tag vX.Y.Z on the upstream branch (bin/release.sh cuts one). An update is offered only for a
 release newer than the one this copy runs, and installs exactly that release, never the branch head.
 
+The desktop app (this copy sits in PR Watch.app/Contents/Resources/pr-watch, with no git) follows the same
+releases on GitHub instead: its VERSION file is its version, its UPSTREAM file (host/owner/repo) where they
+are. A look reads the releases with gh (github.com also answers without a login); an update downloads the
+release's DMG and its .sha256, checks the SHA-256 and the signature (whole, and by the same team when this app
+has a Developer ID), swaps the new app in for this one, and re-applies with the new app's code; a step that
+fails changes nothing and goes to errors.log (the dashboard's Errors panel) with what to do. The app relaunches
+itself when it sees it was swapped. A release is an update only once both files are attached.
+
 Usage:
     update.py status                 what is known now (local git only, no network), as JSON
     update.py check                  fetch the upstream branch and its release tags, write
@@ -12,7 +20,10 @@ Usage:
     update.py apply                  fetch, fast-forward only to the newest release, then run `reapply` from
                                      the NEW code
     update.py reapply <old> <new>    re-apply what install.sh would change between two commits:
-                                     Desktop app, LaunchAgent (only if its plist changed), skill links
+                                     Desktop app (rebuilt when it changed), LaunchAgent (only if its plist
+                                     changed), skill links
+    update.py reapply-app <old app>  the same after the desktop app was swapped (run by the new app's code;
+                                     <old app> is the one it replaced): LaunchAgent, skill links
     update.py changelog [<commit>]   the CHANGELOG.md sections of a commit (default HEAD), as JSON
     update.py cut <vX.Y.Z> [--dry-run]   bin/release.sh's changelog step: checks that the version is newer
                                      than every release tag here and that CHANGELOG.md starts with a
@@ -20,10 +31,14 @@ Usage:
                                      "## vX.Y.Z · <today>" (not with --dry-run) and prints the section: the
                                      release notes
     update.py summary                one line for `pr-watch-ctl.sh status`
+    update.py place <git remote url>  host/owner/repo of a GitHub remote (bin/release.sh and bin/build-app.sh
+                                     write it into the app as its UPSTREAM); exit 1 for a local folder
     update.py auto                   automatic update (config "auto_update": true), started by the watcher
                                      once a check found a new release: the same safe path as the Update
                                      button, once per release, never while a review runs here; one
-                                     notification with what changed, or with why it was refused
+                                     notification with what changed, or with why it was refused (a fetch or
+                                     a download that fails, or a DMG that fails its checks, is tried again
+                                     30 min later, with no notification)
 
 The version of a copy: its release tag when HEAD is one ("v1.2.0"); after a release, that tag and how many
 commits HEAD is past it ("v1.2.0+3", e.g. a checkout of main); with no release in its history, the short commit.
@@ -37,7 +52,10 @@ are none, the commit titles stand in.
     DRY_RUN=1            apply changes nothing: it says what it would do
     PR_WATCH_APPLY_DRY=1 apply fast-forwards git, but only reports the app / LaunchAgent / skills steps
                          (used by the tests, so a test never touches the real LaunchAgent)
-    PR_WATCH_LOCAL_REMOTES_ONLY=1   fetch only from a remote that is a local folder (the test sandbox)
+    PR_WATCH_LOCAL_REMOTES_ONLY=1   fetch only from a remote that is a local folder, and read only file://
+                         addresses (the test sandbox)
+    PR_WATCH_RELEASES_API   the address of the release list when gh cannot read it (default: GitHub's API;
+                         the tests use a file:// one)
     PR_WATCH_REVIEW_PATTERN   what `pgrep -f` looks for to tell a review is running (default
                          "/bin/review-status.py", the status loop of a review pass)
 
@@ -46,18 +64,24 @@ current branch's upstream. Only a fast-forward is ever done: local changes to tr
 commits that are not in the new release, make `apply` refuse with the reason.
 """
 import fcntl
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import urllib.request
 from datetime import date, datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 
 REPO_DIR = prwatch.REPO_DIR
+APP = prwatch.APP                                      # the desktop app this copy sits in, or None
 MAX_TITLES = 10
 RETRY = 1800                                           # a look that failed is tried again after this long at most
 RELEASE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
@@ -103,7 +127,10 @@ def upstream(config):
 def fetch(config):
     """Fetches the upstream branch and the release tags (a release tag moved upstream moves here too). An https
     remote falls back to gh as the credential helper. One fetch at a time: two at once (the dashboard's look at
-    its start and a click on Check for updates) fail to lock the ref, so a second one waits for the first."""
+    its start and a click on Check for updates) fail to lock the ref, so a second one waits for the first.
+    The desktop app has no git: it reads the releases instead, and returns them."""
+    if APP:
+        return app_releases()
     remote, branch, _ = upstream(config)
     if os.environ.get("PR_WATCH_LOCAL_REMOTES_ONLY") == "1":
         url = git("remote", "get-url", remote, check=False)
@@ -129,7 +156,11 @@ def changelog(commit="HEAD"):
     ("## v1.2.0 · 2026-10-01") has its version as title and its changes in parts, [{title, lines}] from each
     "### <title>"; "## Unreleased" the same, with no version or date. A section from before releases has its
     date, sha (or None) and title, and its bullets in lines."""
-    text = git("show", f"{commit}:CHANGELOG.md", check=False)
+    return sections(git("show", f"{commit}:CHANGELOG.md", check=False))
+
+
+def sections(text):
+    """changelog() of the text of a CHANGELOG.md."""
     entries, entry, into = [], None, None
     for line in text.splitlines():
         release, dated = RELEASE_HEADING.match(line), HEADING.match(line)
@@ -176,10 +207,250 @@ def new_entries(release, since):
     return [entry for entry in changelog(release) if entry["version"] and low < release_key(entry["version"]) <= high]
 
 
-def local_state(config):
+# ---------- the desktop app: releases on GitHub instead of git ----------
+
+LOGIN = "gh is not logged in to {host}, where the app's updates are: press Log in next to it on the setup page"
+
+
+def read_file(path):
+    try:
+        with open(path) as source:
+            return source.read().strip()
+    except OSError:
+        return ""
+
+
+def place(url):
+    """(host, "owner/repo") of a git remote's address: git@host:owner/repo.git, https://host/owner/repo(.git) or
+    ssh://git@host[:port]/owner/repo.git. None for a local folder, or anything else."""
+    found = re.match(r"^[a-z+]+://(?:[^@/]+@)?([^/:]+)(?::\d+)?/(.+)$", url or "") \
+        or re.match(r"^(?:[^@/]+@)?([^/:]+):(?!/)(.+)$", url or "")
+    if not found:
+        return None
+    host, repo = found.group(1), re.sub(r"\.git$", "", found.group(2).strip("/"))
+    return (host, repo) if repo.count("/") == 1 else None
+
+
+def app_version():
+    """The desktop app's version: its VERSION file, which bin/build-app.sh wrote."""
+    return read_file(os.path.join(REPO_DIR, "VERSION")) or "unknown"
+
+
+def app_upstream():
+    """(host, "owner/repo") of the app's releases, from the UPSTREAM file bin/build-app.sh wrote, or None."""
+    host, _, repo = read_file(os.path.join(REPO_DIR, "UPSTREAM")).partition("/")
+    return (host, repo) if host and repo.count("/") == 1 else None
+
+
+def read_url(url, target=None):
+    """What an https (or file://, in the tests) address answers; saved to `target` when given."""
+    if os.environ.get("PR_WATCH_LOCAL_REMOTES_ONLY") == "1" and not url.startswith("file://"):
+        raise RuntimeError(f"not read: {url} is not a local file (test sandbox)")
+    with urllib.request.urlopen(url, timeout=120) as answer:
+        if not target:
+            return answer.read()
+        with open(target, "wb") as out:
+            shutil.copyfileobj(answer, out)
+    return None
+
+
+def app_releases():
+    """The app's releases (vX.Y.Z; no draft or pre-release) that have their DMG and its .sha256 attached, newest
+    first: [{version, date, notes, url, dmg, sha}], dmg and sha those assets {name, url}. A release without both
+    is no update yet: released with bin/release.sh --no-dmg until the workflow attaches them, or while it replaces
+    them. gh reads them when it is logged in to the host; github.com also answers without a login (a public repo),
+    an Enterprise host does not."""
+    found = app_upstream()
+    if not found:
+        raise RuntimeError("this app does not say where its releases are (no UPSTREAM file in it)")
+    host, repo = found
+    path = f"repos/{repo}/releases?per_page=30"
+    try:
+        listed = prwatch.gh(host, "api", path, timeout=60)
+    except Exception as failure:
+        if host != "github.com":
+            if isinstance(failure, OSError) or prwatch.failure_kind(failure) == "auth":
+                raise RuntimeError(LOGIN.format(host=host)) from None
+            raise RuntimeError(f"could not read the releases of {host}/{repo}: {prwatch.one_line(failure, 200)}") \
+                from None
+        listed = json.loads(read_url(os.environ.get("PR_WATCH_RELEASES_API") or f"https://api.github.com/{path}"))
+    releases = []
+    for entry in listed or []:
+        tag = entry.get("tag_name") or ""
+        if entry.get("draft") or entry.get("prerelease") or not RELEASE.match(tag):
+            continue
+        assets = {asset["name"]: {"name": asset["name"], "url": asset.get("browser_download_url")}
+                  for asset in entry.get("assets") or []}
+        dmg = next((asset for name, asset in sorted(assets.items()) if name.endswith(".dmg")), None)
+        sha = dmg and assets.get(dmg["name"] + ".sha256")
+        if not sha:
+            continue
+        releases.append({"version": tag, "date": (entry.get("published_at") or "")[:10], "notes": entry.get("body") or "",
+                         "url": entry.get("html_url"), "dmg": dmg, "sha": sha})
+    return sorted(releases, key=lambda release: release_key(release["version"]), reverse=True)
+
+
+def app_state(config, found=None):
+    """local_state of the desktop app: its version is the VERSION file, the releases are this look's (`found`) or
+    the last look's. `behind` counts the releases newer than this one; `changes` are their notes."""
+    here = app_version()
+    release = here if RELEASE.match(here) else None
+    entries = sections(read_file(os.path.join(REPO_DIR, "CHANGELOG.md")))
+    current = next((entry for entry in entries if entry["version"] == here), entries[0] if entries else None)
+    listed = found if found is not None else read_state(config).get("releases") or []
+    newer = [entry for entry in listed if not release or release_key(entry["version"]) > release_key(release)]
+    place = app_upstream()
+    return {"app": True, "local": here, "localShort": here, "version": here, "release": release,
+            "localDate": current and current["date"], "dirty": [], "current": current,
+            "ref": "/".join(place) if place else None, "releases": listed,
+            "newVersion": listed[0]["version"] if listed else None, "remote": listed[0]["version"] if listed else None,
+            "behind": len(newer), "ahead": 0, "commits": [],
+            "changes": [sections(f"## {entry['version']} · {entry['date'] or '0000-00-00'}\n{entry['notes']}")[0]
+                        for entry in newer],
+            "releaseUrl": newer[0]["url"] if newer else None,
+            "error": None if place else "this app does not say where its releases are (no UPSTREAM file in it)"}
+
+
+def download(asset, release, folder):
+    """One asset of a release into `folder`: with gh (it has the login), else from its address. Returns its path."""
+    host, repo = app_upstream()
+    target = os.path.join(folder, asset["name"])
+    try:
+        subprocess.run(["gh", "release", "download", release, "-R", f"{host}/{repo}", "-p", asset["name"],
+                        "-D", folder, "--clobber"], capture_output=True, text=True, timeout=900, check=True,
+                       env=prwatch.gh_env(host))
+    except (OSError, subprocess.SubprocessError) as failure:
+        if not asset.get("url"):
+            raise RuntimeError(f"could not download {asset['name']}: {failure}") from None
+        read_url(asset["url"], target)
+    if not os.path.isfile(target):
+        raise RuntimeError(f"could not download {asset['name']}")
+    return target
+
+
+def team_of(app):
+    """The Developer ID team that signed an app, or None (signed ad hoc, or not at all)."""
+    shown = subprocess.run(["codesign", "-dv", app], capture_output=True, text=True).stderr
+    found = re.search(r"^TeamIdentifier=(\S+)$", shown, re.M)
+    return found.group(1) if found and found.group(1) != "not set" else None
+
+
+def app_problem(app, release):
+    """Why the downloaded app may not replace this one, or None: its signature must be whole, by this app's team
+    when this app has a Developer ID, and it must be the release it says."""
+    verified = subprocess.run(["codesign", "--verify", "--deep", "--strict", app], capture_output=True, text=True)
+    if verified.returncode != 0:
+        return f"its signature does not verify ({prwatch.one_line(verified.stderr, 160)})"
+    mine = team_of(APP)
+    if mine and team_of(app) != mine:
+        return f"it is not signed by this app's team ({mine})"
+    inside = read_file(os.path.join(app, prwatch.APP_PART, "VERSION"))
+    if inside != release:
+        return f"it is {inside or 'no release'}, not {release}"
+    return None
+
+
+# What to do about an app update that failed, by the step that failed (the Errors panel's fix hint)
+APP_HINTS = {
+    "download": "Nothing was changed. Check the network (and, for an Enterprise host, the gh login on the setup "
+                "page), then press Update again; an automatic update tries again in 30 min.",
+    "check": "Nothing was changed. The release's build may still be replacing its files: press Update again later "
+             "(an automatic update tries again in 30 min). If it stays, do not install that DMG by hand: say so on "
+             "the release page.",
+    "copy": "Nothing was changed. Check the free disk space and that you can change {folder}, then press Update "
+            "again.",
+    "swap": "Nothing was changed: this app is as it was. Check that you can change {app} (Finder → Get Info → Sharing "
+            "& Permissions), then press Update again.",
+}
+
+
+def install_app(config, info, how):
+    """apply() for the desktop app: downloads the newest release's DMG and .sha256, checks them, swaps the new app
+    in for this one, and re-applies with the new app's code. Nothing is changed when a check fails; such a failure
+    is "retry": the workflow may still be replacing the files (its signed build replaces bin/release.sh's). Each
+    failure also goes to the Errors panel, with what to do about it (APP_HINTS)."""
+    release, span = info["newVersion"], f"{info['version']} -> {info['newVersion']}"
+    entry = next(entry for entry in info["releases"] if entry["version"] == release)
+    parent, name = os.path.split(APP)
+
+    def refused(why, step, detail=None):
+        severity = "warning" if step == "download" else "error"     # a download may work by itself later
+        prwatch.report("updates", severity, f"Update to {release} not installed: {why}", detail=detail or why,
+                       fix_hint=APP_HINTS[step].format(folder=parent, app=APP), link=entry.get("url"),
+                       state_dir=config["state_dir"])
+        return {"ok": False, "retry": True, "message": f"not updated: {why}"}
+
+    fresh, old = (os.path.join(parent, f".{name[:-4]}.{kind}.app") for kind in ("new", "old"))
+    work = tempfile.mkdtemp(prefix=".update-", dir=config["state_dir"])
+    disk = os.path.join(work, "disk")
+    attached, step = False, "download"
+    try:
+        dmg = download(entry["dmg"], release, work)
+        wanted = (read_file(download(entry["sha"], release, work)).split() or [""])[0].lower()
+        with open(dmg, "rb") as source:
+            if hashlib.sha256(source.read()).hexdigest() != wanted:
+                return refused(f"the DMG of {release} does not match its SHA-256; nothing was changed", "check")
+        step = "copy"
+        os.makedirs(disk)
+        subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", disk, dmg],
+                       capture_output=True, text=True, timeout=300, check=True)
+        attached = True
+        apps = sorted(item for item in os.listdir(disk) if item.endswith(".app"))
+        if not apps:
+            return refused(f"the DMG of {release} holds no app", "check")
+        shutil.rmtree(fresh, ignore_errors=True)
+        subprocess.run(["ditto", os.path.join(disk, apps[0]), fresh], capture_output=True, text=True, timeout=300,
+                       check=True)
+        problem = app_problem(fresh, release)
+        if problem:
+            return refused(f"the app in the DMG of {release}: {problem}; nothing was changed", "check")
+        step = "swap"
+        shutil.rmtree(old, ignore_errors=True)
+        os.rename(APP, old)
+        try:
+            os.rename(fresh, APP)
+        except OSError:
+            os.rename(old, APP)
+            raise
+    except (OSError, subprocess.SubprocessError, RuntimeError) as failure:
+        why = prwatch.one_line(getattr(failure, "stderr", None) or failure, 240)
+        return refused(why, step, detail=f"{step}: {getattr(failure, 'stderr', None) or failure}")
+    finally:
+        if attached:
+            subprocess.run(["hdiutil", "detach", "-force", disk], capture_output=True, timeout=120)
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(fresh, ignore_errors=True)
+    # Re-apply with the code that just arrived, then the old app goes.
+    result = subprocess.run([sys.executable, os.path.join(HERE, "update.py"), "reapply-app", old],
+                            capture_output=True, text=True, timeout=180, env=dict(os.environ))
+    try:
+        steps = json.loads(result.stdout.strip().splitlines()[-1])["steps"]
+    except (ValueError, IndexError, KeyError):
+        steps = [f"re-apply failed: {(result.stderr or result.stdout).strip()[:200]}"]
+    shutil.rmtree(old, ignore_errors=True)
+    steps = ["downloaded, SHA-256 and signature checked", f"{name} swapped"] + steps
+    ok = result.returncode == 0
+    log_action(config, f"{how} {span} (app): " + "; ".join(steps))
+    if not ok:
+        prwatch.report("updates", "error", f"Updated {span}, but re-applying it failed",
+                       detail="\n".join(steps + [result.stderr.strip()]), state_dir=config["state_dir"],
+                       fix_hint="⚙ Settings → Re-run setup → Install applies it again.")
+    write_state(config, dict(read_state(config), **local_state(config), checkedAt=now()))
+    return {"ok": ok, "message": f"updated {span}", "steps": steps, "old": info["local"],
+            "new": release, "from": info["version"], "to": release, "updated": True}
+
+
+def running():
+    """What this copy runs, to tell new code on disk: the commit, or the app's version."""
+    return app_version() if APP else git("rev-parse", "HEAD")
+
+
+def local_state(config, found=None):
     """Everything that needs no network: the version here, the newest release on the upstream ref (as last
     fetched), the commits and release sections between them, local changes. `behind` counts the commits up to
-    the newest release, and only when it is newer than the release here."""
+    the newest release, and only when it is newer than the release here. The desktop app: app_state."""
+    if APP:
+        return app_state(config, found)
     info = {"local": git("rev-parse", "HEAD"), "localDate": git("log", "-1", "--format=%cI", "HEAD")}
     info["localShort"] = info["local"][:7]
     info["version"], info["release"] = version("HEAD")
@@ -232,6 +503,12 @@ def remember(config, **fields):
     write_state(config, dict(read_state(config), **fields))
 
 
+def age(stamp):
+    """Seconds since a now() stamp."""
+    then = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - then).total_seconds()
+
+
 def due(config):
     """True when update_check_interval is on and the last look is older than it. A look that failed is tried
     again after RETRY at most: the look at login or at the dashboard's start often runs before the network is up."""
@@ -244,8 +521,7 @@ def due(config):
         return True
     if saved.get("error"):
         every = min(every, RETRY)
-    age = (datetime.now(timezone.utc) - datetime.strptime(last, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc))
-    return age.total_seconds() >= every
+    return age(last) >= every
 
 
 def check(config, write=True, seen=False):
@@ -253,17 +529,16 @@ def check(config, write=True, seen=False):
     ("notified": the last one it did); `seen`: the person asked (Check for updates) and saw the answer, so a new
     release found now needs no notification."""
     try:
-        fetch(config)
-        info, failure, detail = local_state(config), None, None
+        info, failure, detail = local_state(config, fetch(config)), None, None
     except Exception as problem:
         info, failure, detail = {}, str(problem)[:240], str(problem)
     previous = read_state(config)                  # read after the fetch: another look may have ended meanwhile
     if failure:                                    # offline, no access, no upstream: record, never raise
         info = dict(previous, error=failure)
     info["checkedAt"] = now()
-    for key in ("autoTried", "autoResult", "notified"):   # each release is tried and notified once: keep the
-        if key in previous:                                # record, or a refusal would be retried (and notified)
-            info.setdefault(key, previous[key])            # after every check
+    for key in ("autoTried", "autoRetry", "autoResult", "notified"):   # each release is tried and notified
+        if key in previous:                                # once: keep the record, or a refusal would be retried
+            info.setdefault(key, previous[key])            # (and notified) after every check
     if seen and info.get("behind"):
         info["notified"] = info.get("newVersion")
     if write:
@@ -287,7 +562,11 @@ def report_look(config, info, previous, detail=None):
         return
     if previous.get("error"):
         prwatch.recovered("updates", f"Update check failed: {previous['error']}", state_dir=state)
-    if not info.get("newVersion"):
+    if not info.get("newVersion") and info.get("app"):  # the desktop app follows releases with a DMG, no branch
+        prwatch.report("updates", "info", NO_RELEASE, detail=f"{info.get('ref')} has no release with its DMG yet.",
+                       fix_hint="Nothing to do: Update offers the first release once its DMG is attached.",
+                       state_dir=state, recovers=True)
+    elif not info.get("newVersion"):
         prwatch.report("updates", "info", NO_RELEASE, detail=f"{info.get('ref')} has no release tag (vX.Y.Z) yet.",
                        fix_hint="Nothing to do: Update offers the first release once it is out. If this copy should "
                                 "follow another branch, set Update from branch in ⚙ Settings.",
@@ -321,20 +600,20 @@ def log_action(config, line):
 
 def apply(config, how="updated"):
     """Fast-forwards to the newest release and re-applies. Returns {ok, message, steps, old, new, updated}, old and
-    new the commits, and after an update "from" and "to", the versions. `how` starts the actions.log line
-    ("updated", or "auto-updated" for an automatic update)."""
+    new the commits, and after an update "from" and "to", the versions; "retry" with a failure that may pass by
+    itself (a fetch, a download). `how` starts the actions.log line ("updated", or "auto-updated" for an
+    automatic update)."""
     dry = os.environ.get("DRY_RUN") == "1"
     os.makedirs(config["state_dir"], exist_ok=True)
     with open(os.path.join(config["state_dir"], ".update.lock"), "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return {"ok": False, "message": "an update is already running"}
+            return {"ok": False, "retry": True, "message": "an update is already running"}
         try:
-            fetch(config)
+            info = local_state(config, fetch(config))
         except Exception as failure:
-            return {"ok": False, "message": f"could not fetch the update: {failure}"}
-        info = local_state(config)
+            return {"ok": False, "retry": True, "message": f"could not fetch the update: {failure}"}
         if info.get("error"):
             return {"ok": False, "message": info["error"]}
         release = info["newVersion"]
@@ -355,8 +634,12 @@ def apply(config, how="updated"):
                     "old": info["local"], "new": info["local"], "updated": False}
         old, new, span = info["local"], info["remote"], f"{info['version']} -> {release}"
         if dry:
-            return {"ok": True, "message": f"dry run: would fast-forward {span} ({info['behind']} commit(s))",
+            what = "install" if APP else "fast-forward"
+            return {"ok": True, "message": f"dry run: would {what} {span} ({info['behind']} "
+                                           f"{'release' if APP else 'commit'}(s))",
                     "steps": [], "old": old, "new": old, "updated": False}
+        if APP:
+            return install_app(config, info, how)
         git("merge", "--ff-only", "--quiet", new)
         # Re-apply with the code that just arrived: the new update.py knows what the new version needs.
         result = subprocess.run([sys.executable, os.path.join(HERE, "update.py"), "reapply", old, new],
@@ -384,8 +667,8 @@ def review_running():
 
 def first_change(commit="HEAD"):
     """The first bullet of the newest changelog section (in a release, of its first change), without its
-    Added/Changed/Fixed tag."""
-    entries = changelog(commit)
+    Added/Changed/Fixed tag. The desktop app has no git: its own CHANGELOG.md, the new one after a swap."""
+    entries = sections(read_file(os.path.join(REPO_DIR, "CHANGELOG.md"))) if APP else changelog(commit)
     if not entries:
         return ""
     lines = entries[0]["lines"] + [line for part in entries[0]["parts"] for line in part["lines"]]
@@ -398,7 +681,8 @@ def first_change(commit="HEAD"):
 def auto(config):
     """One automatic update attempt. Returns {"action": "none"|"deferred"|"updated"|"refused", "message"}.
     Tries each release once: a refusal (local changes, diverged) is not retried until a newer release, and the
-    Update button stays, with the reason."""
+    Update button stays, with the reason. A failure that may pass by itself (a fetch, the app's download or its
+    checks) sends no notification and is tried again after RETRY."""
     if not config.get("auto_update"):
         return {"action": "none", "message": "auto_update is off"}
     try:
@@ -407,9 +691,12 @@ def auto(config):
         return {"action": "none", "message": str(failure)[:200]}
     if info.get("error") or not info.get("behind"):
         return {"action": "none", "message": info.get("error") or "up to date"}
-    release = info["newVersion"]
-    if read_state(config).get("autoTried") == release:
+    release, saved = info["newVersion"], read_state(config)
+    if saved.get("autoTried") == release:
         return {"action": "none", "message": f"already tried {release}"}
+    later = saved.get("autoRetry") or {}
+    if later.get("release") == release and age(later["at"]) < RETRY:
+        return {"action": "deferred", "message": f"{release} is tried again {RETRY // 60} min after the last try"}
     if review_running():
         return {"action": "deferred", "message": "a review is running; trying again at the next check"}
     result = apply(config, how="auto-updated")
@@ -421,6 +708,13 @@ def auto(config):
         message = text
     elif result.get("ok"):                                 # nothing to do after all (someone updated by hand)
         return {"action": "none", "message": result.get("message")}
+    elif result.get("retry"):                              # e.g. the workflow still replaces the DMG: again later
+        reason = result.get("message", "").replace("not updated: ", "")
+        message = f"Update not installed yet: {reason}; trying again in {RETRY // 60} min"[:220]
+        log_action(config, f"auto-update not installed yet: {reason}")
+        remember(config, autoRetry={"release": release, "at": now()},
+                 autoResult={"ok": False, "message": message, "at": now()})
+        return {"action": "deferred", "message": message}
     else:
         reason = result.get("message", "refused").replace("not updated: ", "")
         text = f"Update not installed: {reason}"[:220]
@@ -473,16 +767,29 @@ def skill_names(commit):
     return set(listing.split()) if listing else set()
 
 
-def reapply(config, old, new):
-    """What install.sh would change after moving from `old` to `new`. Returns a list of short steps."""
+def skill_folders(folder):
+    """The skills in a copy of pr-watch on disk (an app's)."""
+    skills = os.path.join(folder, "skills")
+    return {name for name in os.listdir(skills) if os.path.isdir(os.path.join(skills, name))} \
+        if os.path.isdir(skills) else set()
+
+
+def reapply(config, before, after, commits=None):
+    """What install.sh would change after an update: the LaunchAgent, the Desktop app of a checkout (`commits`:
+    (old, new); none for the desktop app, which was swapped whole) and the links of the skills (`before` and
+    `after`: their names). Returns a list of short steps."""
     dry = os.environ.get("PR_WATCH_APPLY_DRY") == "1" or os.environ.get("DRY_RUN") == "1"
     home = os.path.expanduser("~")
     steps = []
 
-    # LaunchAgent: re-render; reload only when the plist it would write differs from the one in use.
+    # LaunchAgent: re-render; reload only when the plist it would write differs from the one in use. One that runs
+    # another copy stays there: only Install and Run it from here move it.
     plist = os.path.join(home, "Library", "LaunchAgents", config["label"] + ".plist")
+    away = prwatch.watcher_elsewhere(config)
     if not os.path.exists(plist):
         steps.append("watcher not installed here, skipped")
+    elif away:
+        steps.append(prwatch.left_there(away))
     else:
         rendered = prwatch.render_plist(config)
         with open(plist) as current:
@@ -506,33 +813,23 @@ def reapply(config, old, new):
             steps.append("watcher reloaded" if loaded.returncode == 0
                          else "watcher reload FAILED: " + loaded.stderr.strip()[:120])
 
-    # Desktop app: rebuilt only where one is installed (install.sh --no-app leaves none).
+    # Desktop app of a checkout: rebuilt where one is installed (install.sh --no-app leaves none) when its code
+    # changed, or when it is still the older AppleScript app.
     app = os.path.join(home, "Desktop", config["title"] + ".app")
-    if not os.path.isdir(app):
+    if commits and not os.path.isdir(app):
         steps.append("Desktop app not installed here, skipped")
-    elif dry:
-        steps.append(f"would recompile {os.path.basename(app)}")
-    else:
-        with open(os.path.join(REPO_DIR, "dashboard", "launch.applescript")) as source:
-            script = (source.read().replace("__REPO_DIR__", REPO_DIR).replace("__STATE_DIR__", config["state_dir"])
-                      .replace("__CONFIG__", prwatch.config_path()))
-        temp = os.path.join(config["state_dir"], ".launch.applescript")
-        with open(temp, "w") as out:
-            out.write(script)
-        # osacompile picks the format from the extension: build a hidden .app next to the real one, then swap.
-        fresh = os.path.join(os.path.dirname(app), "." + os.path.basename(app)[:-4] + ".updating.app")
-        subprocess.run(["rm", "-rf", fresh])
-        built = subprocess.run(["osacompile", "-o", fresh, temp], capture_output=True, text=True)
-        os.remove(temp)
-        if built.returncode == 0 and os.path.isdir(os.path.join(fresh, "Contents")):
-            subprocess.run(["rm", "-rf", app])
-            os.replace(fresh, app)
-            steps.append("Desktop app recompiled")
-        else:
-            steps.append("Desktop app recompile FAILED: " + built.stderr.strip()[:120])
+    elif commits and os.path.exists(os.path.join(app, "Contents", "MacOS", "PR Watch")) \
+            and not changed(*commits, "app", "bin/build-app.sh"):
+        steps.append("Desktop app unchanged")
+    elif commits and dry:
+        steps.append(f"would rebuild {os.path.basename(app)}")
+    elif commits:
+        built = subprocess.run([os.path.join(REPO_DIR, "bin", "build-app.sh"), "--link", app], capture_output=True,
+                               text=True, timeout=600)
+        steps.append("Desktop app rebuilt" if built.returncode == 0 else
+                     "Desktop app rebuild FAILED: " + prwatch.one_line(built.stderr or built.stdout, 120))
 
     # Skills: only when the set of skills changed, and only links that point into this repo.
-    before, after = skill_names(old), skill_names(new)
     skills_dir = os.path.join(home, ".claude", "skills")
     ours = os.path.join(REPO_DIR, "skills")
     linked = [name for name in before | after
@@ -587,6 +884,12 @@ def main():
                 out.write(text)
         print(notes, end="")
         return
+    if action == "place":                              # bin/release.sh and bin/build-app.sh, also with no config
+        found = place(sys.argv[2] if len(sys.argv) > 2 else "")
+        if not found:
+            sys.exit(1)
+        print("/".join(found))
+        return
     config = prwatch.load()
     if action == "status":
         print(json.dumps(status(config), indent=1))
@@ -597,7 +900,11 @@ def main():
         print(json.dumps(result, indent=1))
         sys.exit(0 if result.get("ok") else 1)
     elif action == "reapply":
-        print(json.dumps({"steps": reapply(config, sys.argv[2], sys.argv[3])}))
+        old, new = sys.argv[2], sys.argv[3]
+        print(json.dumps({"steps": reapply(config, skill_names(old), skill_names(new), commits=(old, new))}))
+    elif action == "reapply-app":
+        print(json.dumps({"steps": reapply(config, skill_folders(os.path.join(sys.argv[2], prwatch.APP_PART)),
+                                           skill_folders(REPO_DIR))}))
     elif action == "auto":
         print(json.dumps(auto(config)))
     elif action == "summary":                          # one line for `pr-watch-ctl.sh status`

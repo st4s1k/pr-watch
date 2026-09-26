@@ -55,6 +55,7 @@ import re
 import sys
 from datetime import datetime, timezone
 
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 

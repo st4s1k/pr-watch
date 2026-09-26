@@ -22,6 +22,7 @@ import getpass
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -33,21 +34,27 @@ from base64 import b64encode
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
+import update  # noqa: E402
 
 REPO_DIR = prwatch.REPO_DIR
 HOME = os.path.expanduser("~")
 JIRA_FILE = os.path.join(HOME, ".config", "jira", "credentials")
 BREW_PATHS = ("/opt/homebrew/bin", "/usr/local/bin")
+GH_DOWNLOAD = "https://cli.github.com"
+CLAUDE_DOWNLOAD = "https://docs.claude.com/en/docs/claude-code/setup"
 
 
 def which(name):
     """A tool on PATH, or in Homebrew's usual places (a double-clicked .command may lack them)."""
-    found = shutil.which(name)
-    if found:
-        return found
-    for folder in BREW_PATHS:
+    return shutil.which(name) or which_in(name, *BREW_PATHS)
+
+
+def which_in(name, *folders):
+    """A tool in one of these folders, or None."""
+    for folder in folders:
         path = os.path.join(folder, name)
         if os.access(path, os.X_OK):
             return path
@@ -160,7 +167,8 @@ def item(group, state, text, fix=None, action=None, key=None):
 
 def checks(raw=None):
     """Every dependency as a list of items: {group, state (ok|missing|optional|skipped), text, fix, action}.
-    `action` names a fix the wizard may run itself (brew install, gh login)."""
+    `action` names a fix the wizard may run itself (brew install, gh login); a fix that is a web address is a
+    download page (the desktop app ships without them: gh, Claude Code)."""
     items = []
     brew = which("brew")
     import platform
@@ -169,22 +177,23 @@ def checks(raw=None):
     else:
         items.append(item("required", "missing", "macOS", "runs on macOS only", key="macos"))
     if which("osascript"):
-        items.append(item("required", "ok", "osascript (notifications, Desktop app)", key="osascript"))
+        items.append(item("required", "ok", "osascript (notifications)", key="osascript"))
     else:
         items.append(item("required", "missing", "osascript", "part of macOS; check your PATH", key="osascript"))
     if os.access("/usr/bin/python3", os.X_OK):
-        items.append(item("required", "ok", f"Python {sys.version.split()[0]} at /usr/bin/python3", key="python"))
+        items.append(item("required", "ok", f"Python {sys.version.split()[0]} at /usr/bin/python3 (Apple's Command "
+                          "Line Tools)", key="python"))
     else:
-        items.append(item("required", "missing", "Python 3 at /usr/bin/python3", "xcode-select --install",
-                          "xcode", key="python"))
+        items.append(item("required", "missing", "Python 3 at /usr/bin/python3 (Apple's Command Line Tools)",
+                          "xcode-select --install", "xcode", key="python"))
     gh = which("gh")
     if gh:
         _, version = run([gh, "--version"])
         words = version.split()
         items.append(item("required", "ok", f"GitHub CLI {words[2] if len(words) > 2 else ''} at {gh}", key="gh"))
     else:
-        items.append(item("required", "missing", "GitHub CLI (gh)", "brew install gh", "brew-gh" if brew else None,
-                          key="gh"))
+        items.append(item("required", "missing", "GitHub CLI (gh)", "brew install gh" if brew else GH_DOWNLOAD,
+                          "brew-gh" if brew else None, key="gh"))
     path = prwatch.config_path()
     if raw is None:
         try:
@@ -192,8 +201,7 @@ def checks(raw=None):
         except (OSError, ValueError):
             raw = None
     if raw is None:
-        items.append(item("required", "missing", "config.json", "double-click Install PR Watch.command, "
-                          "or ./install.sh in a terminal", "setup", key="config"))
+        items.append(item("required", "missing", "config.json", prwatch.SETUP_HINT, "setup", key="config"))
         if gh:                                            # no config yet: at least one gh login to start from
             known = gh_hosts()
             for entry in known:
@@ -205,8 +213,21 @@ def checks(raw=None):
     else:
         items.append(item("required", "ok", f"config at {path}", key="config"))
         items += config_checks(raw, gh)
+    items += update_checks(items, gh)
     items += optional_checks(raw, brew)
     return items
+
+
+def update_checks(items, gh):
+    """The desktop app reads its releases with gh on an Enterprise host (github.com answers without a login)."""
+    found = update.app_upstream() if prwatch.APP else None
+    if not found or found[0] == "github.com" or not gh or any(i["key"] == f"login:{found[0]}" for i in items):
+        return []
+    host = found[0]
+    if auth_state(host)[0]:
+        return [item("optional", "ok", f"gh logged in to {host}, where the app's updates are", key=f"login:{host}")]
+    return [item("optional", "missing", f"gh login for {host}, where the app's updates are",
+                 f"gh auth login --hostname {host}", f"login:{host}", key=f"login:{host}")]
 
 
 def config_checks(raw, gh):
@@ -267,8 +288,12 @@ def config_checks(raw, gh):
         else:
             items.append(item("required", "missing", f"read access to {repo['host']}/{repo['repo']}",
                               "check the repo name (owner/name), or ask for access", key=f"repo:{repo['name']}"))
-    held = prwatch.pause_state(config)
-    if held:
+    held, away = prwatch.pause_state(config), prwatch.watcher_elsewhere(config)
+    if away:                                              # installed from another copy: Install moves it here
+        items.append(item("required", "missing", f"watcher runs {away['where']}, not this copy ({config['label']})",
+                          "the Install step of the setup" if prwatch.APP else "./install.sh", "install",
+                          key="watcher"))
+    elif held:
         items.append(item("required", "ok", f"watcher paused ({config['label']}): Resume on the dashboard",
                           key="watcher"))
     elif prwatch.agent_loaded(config["label"]):
@@ -281,12 +306,14 @@ def config_checks(raw, gh):
 
 def optional_checks(raw, brew):
     items = []
-    if prwatch.notifier():
-        items.append(item("optional", "ok", "terminal-notifier: a click on a notification opens the PR",
-                          key="notifier"))
-    else:
-        items.append(item("optional", "optional", "terminal-notifier (a click on a notification opens the PR)",
-                          "brew install terminal-notifier", "brew-notifier" if brew else None, key="notifier"))
+    extras = "the Extras step of the setup"               # the app's copy of install.sh is no place to type in
+    if not prwatch.APP:                                   # the app's own notifications open the PR on a click
+        if prwatch.notifier():
+            items.append(item("optional", "ok", "terminal-notifier: a click on a notification opens the PR",
+                              key="notifier"))
+        else:
+            items.append(item("optional", "optional", "terminal-notifier (a click on a notification opens the PR)",
+                              "brew install terminal-notifier", "brew-notifier" if brew else None, key="notifier"))
     site = (raw or {}).get("jira_site") or ""
     email, token, mode = jira_saved()
     old_site = jira_saved(key="JIRA_SITE")[0]
@@ -300,23 +327,27 @@ def optional_checks(raw, brew):
         missing = [what for what, have in (("jira_site in config", site), ("JIRA_EMAIL", email),
                                            ("JIRA_TOKEN", token), ("mode 600", mode == "600")) if not have]
         items.append(item("optional", "missing", "Jira incomplete: " + ", ".join(missing),
-                          "./install.sh --jira (or the Extras step of the setup)", key="jira"))
+                          extras if prwatch.APP else f"./install.sh --jira (or {extras})",
+                          "setup" if prwatch.APP else None, key="jira"))
     else:
         items.append(item("optional", "optional", "Jira token for the jira-ticket skill",
-                          "./install.sh --jira (or the Extras step of the setup)", key="jira"))
-    claude = which("claude")
+                          extras if prwatch.APP else f"./install.sh --jira (or {extras})",
+                          "setup" if prwatch.APP else None, key="jira"))
+    claude = which("claude") or which_in("claude", os.path.join(HOME, ".local", "bin"))
     if claude:
         _, version = run([claude, "--version"], timeout=15)
         items.append(item("optional", "ok", f"Claude Code {version.strip().splitlines()[0] if version.strip() else ''}",
                           key="claude"))
     else:
         items.append(item("optional", "optional", "Claude Code (automatic reviews)",
-                          "https://docs.claude.com/en/docs/claude-code", key="claude"))
+                          "brew install --cask claude-code" if brew else CLAUDE_DOWNLOAD,
+                          "brew-claude" if brew else None, key="claude"))
     for name, linked in skills_state().items():
         if linked:
             items.append(item("optional", "ok", f"skill {name} linked", key=f"skill:{name}"))
         else:
-            items.append(item("optional", "optional", f"skill {name} not linked", "./install.sh --skills",
+            items.append(item("optional", "optional", f"skill {name} not linked",
+                              extras if prwatch.APP else "./install.sh --skills", "setup" if prwatch.APP else None,
                               key=f"skill:{name}"))
     if which("docker"):
         items.append(item("optional", "ok", "Docker (some reviews run extra checks in it)", key="docker"))
@@ -488,7 +519,8 @@ def readable_all():
 # ---------- coding agent: hook and rules ----------
 
 def hook_command():
-    return f"PR_WATCH_CONFIG={prwatch.config_path()} {REPO_DIR}/bin/session-start.sh"
+    """The hook's command line; the app's paths have a space in them."""
+    return f"PR_WATCH_CONFIG={shlex.quote(prwatch.config_path())} {shlex.quote(REPO_DIR + '/bin/session-start.sh')}"
 
 
 def merge_hook(folder, dry=False):

@@ -19,6 +19,7 @@
 #                                     with one line once the owner has been silent 3 minutes: arm the Monitor.
 # PR_WATCH_BEAT: seconds between two checks (default 60; the tests use less).
 HERE=$(cd "$(dirname "$0")" && pwd)
+SHOWN=$(printf '%q' "$HERE")                           # as a command to copy: a space in the path escaped
 PY=/usr/bin/python3
 BEAT=${PR_WATCH_BEAT:-60}
 WAIT=
@@ -34,7 +35,7 @@ if [ -n "$WAIT" ]; then
     nap
   done
   [ $rc = 0 ] || { echo "could not check the watch: $out"; exit 1; }
-  echo "the watch is free: arm the Monitor now: $HERE/watch-events.sh $SESSION"
+  echo "the watch is free: arm the Monitor now: $SHOWN/watch-events.sh $SESSION"
   exit 0
 fi
 
@@ -49,7 +50,7 @@ armed() { [ -z "$AGENT" ] || ps -p "$AGENT" > /dev/null; }   # that session stil
 EV0=$(size "$STATE/events.log"); AC0=$(size "$STATE/actions.log")   # before taking the watch: nothing is missed
 out=$("$PY" "$HERE/watch-prs.py" heartbeat "$SESSION" $$ 2>&1); rc=$?
 if [ $rc = 3 ]; then
-  echo "$out: this Monitor stopped; wait in the background instead: $HERE/watch-events.sh --wait $SESSION"
+  echo "$out: this Monitor stopped; wait in the background instead: $SHOWN/watch-events.sh --wait $SESSION"
   exit 0
 elif [ $rc != 0 ]; then
   echo "could not take the watch: $out"; exit 1
@@ -76,10 +77,10 @@ while nap; do
 done
 if [ $rc = ended ]; then
   echo "the session that armed this Monitor has ended: this Monitor stopped (a session that still runs arms it" \
-    "again: $HERE/watch-events.sh $SESSION)"
+    "again: $SHOWN/watch-events.sh $SESSION)"
 elif [ $rc = 3 ]; then
   echo "another session took over the watch: this Monitor stopped; wait in the background instead:" \
-    "$HERE/watch-events.sh --wait $SESSION"
+    "$SHOWN/watch-events.sh --wait $SESSION"
 else
   echo "could not keep the watch: $out"
 fi

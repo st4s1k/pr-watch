@@ -1,5 +1,6 @@
 #!/bin/bash
 # Installs the PR watcher for the current macOS user. The guided way: double-click "Install PR Watch.command".
+# (The desktop app runs this from inside itself, from its setup page: then there is no Desktop app to build.)
 #   ./install.sh                     install or update: LaunchAgent + Desktop app (the first run asks 3 questions)
 #   ./install.sh --check             check every dependency, print OK / MISSING with the fix, change nothing
 #   ./install.sh --dry-run           print every action, change nothing
@@ -10,7 +11,7 @@
 #   ./install.sh --force-skills      like --skills, and replace existing skill folders (moved to a backup)
 #   ./install.sh --rules             print the permission rules a coding agent needs for this install
 #   ./install.sh --jira              ask for your Jira email and API token and save them (mode 600)
-#   ./install.sh --no-app            skip the Desktop app
+#   ./install.sh --no-app            skip the Desktop app (bin/build-app.sh --link: it needs swiftc)
 #   ./install.sh --no-wait           do not wait for the first check at the end
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 set -euo pipefail
@@ -40,7 +41,8 @@ LAUNCHCTL=${PR_WATCH_LAUNCHCTL:-launchctl}
 say()  { echo "• $*"; }
 run()  { if [ $DRY = 1 ]; then echo "  would run: $*"; else "$@"; fi; }
 fail() { echo "✗ $*" >&2; exit 1; }
-export PR_WATCH_CONFIG=${PR_WATCH_CONFIG:-$REPO_DIR/config.json}
+export PR_WATCH_CONFIG=${PR_WATCH_CONFIG:-$("$PY" "$REPO_DIR/bin/prwatch.py" config-path)}
+IN_APP=0; case "$REPO_DIR" in *.app/Contents/Resources/pr-watch) IN_APP=1; APP=0 ;; esac   # inside the app: none to build
 setup_py() { "$PY" "$REPO_DIR/bin/setup.py" "$@"; }
 
 # --check: every dependency, one line each (bin/setup.py; the setup wizard shows the same list).
@@ -129,6 +131,8 @@ render_plist() {
       -e "s|__CONFIG__|$PR_WATCH_CONFIG|g" -e "s|__STATE_DIR__|$STATE|g" \
       "$REPO_DIR/launchd/pr-watch.plist.template"
 }
+ELSEWHERE=$("$PY" "$REPO_DIR/bin/prwatch.py" watcher-elsewhere)   # installed from another copy (checkout or app)
+[ -z "$ELSEWHERE" ] || say "the watcher runs $ELSEWHERE now: this install moves it here, and that copy stops checking"
 say "LaunchAgent: $PLIST"
 if [ $DRY = 1 ]; then
   echo "  would write:"; render_plist | sed 's/^/    /'
@@ -150,16 +154,12 @@ else
   if [ "$INTERVAL" = 0 ]; then say "manual checking: no check until you press Check now on the dashboard"; fi
 fi
 
-# 6. Desktop app that opens the dashboard
+# 6. Desktop app: the dashboard in a window, the "your turn" count in the menu bar (this checkout's files and config)
 if [ $APP = 1 ]; then
   APP_PATH="$HOME/Desktop/$TITLE.app"
-  say "Desktop app: $APP_PATH"
-  TMP=$(mktemp -d -t pr-watch)
-  SCRIPT=$TMP/launch.applescript
-  sed -e "s|__REPO_DIR__|$REPO_DIR|g" -e "s|__STATE_DIR__|$STATE|g" -e "s|__CONFIG__|$PR_WATCH_CONFIG|g" \
-      "$REPO_DIR/dashboard/launch.applescript" > "$SCRIPT"
-  if [ $DRY = 1 ]; then echo "  would run: osacompile -o \"$APP_PATH\" launch.applescript"; else rm -rf "$APP_PATH"; osacompile -o "$APP_PATH" "$SCRIPT"; fi
-  rm -rf "$TMP"
+  if [ $DRY = 1 ]; then echo "  would run: bin/build-app.sh --link \"$APP_PATH\""
+  elif out=$("$REPO_DIR/bin/build-app.sh" --link "$APP_PATH" 2>&1); then say "Desktop app: $APP_PATH"
+  else echo "$out" | tail -3 | sed 's/^/  /'; say "WARNING: Desktop app not built; the dashboard opens with: $PY dashboard/server.py --open"; fi
 fi
 
 # 7. Optional: skills for a coding agent (links, never copies)
@@ -209,4 +209,5 @@ if [ $WAIT = 1 ]; then
   say "$("$PY" "$REPO_DIR/bin/prwatch.py" notify-test)"
 fi
 [ $HOOK_FAILED = 0 ] || fail "installed and running, but the session hook was not added (the hook line above)"
-echo "Done. Open the dashboard: the \"$TITLE\" app on your Desktop, or: bin/pr-watch-ctl.sh status"
+if [ $IN_APP = 1 ]; then echo "Done. The dashboard is in the app."
+else echo "Done. Open the dashboard: the \"$TITLE\" app on your Desktop, or: bin/pr-watch-ctl.sh status"; fi

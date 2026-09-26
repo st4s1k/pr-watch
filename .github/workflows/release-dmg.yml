@@ -1,0 +1,77 @@
+# The desktop app of each release: on a pushed tag vX.Y.Z, run the tests, build the app and its DMG
+# (bin/build-app.sh), and attach the DMG and its .sha256 to that release (bin/release.sh creates it; its own DMG,
+# built on the maintainer's Mac, is replaced by this one: its two files go first, so no app meets one build's DMG
+# with the other's .sha256).
+# The runner: GitHub's macos-latest, or a self-hosted macOS runner whose label is in the repo variable
+# MACOS_RUNNER (an Enterprise host often has no GitHub-hosted macOS runners).
+# Signed and notarized only when these secrets exist: MACOS_CERTIFICATE (a Developer ID Application .p12, base64),
+# MACOS_CERTIFICATE_PASSWORD, MACOS_SIGN_IDENTITY ("Developer ID Application: <name> (<team>)"), and for
+# notarizing NOTARY_APPLE_ID, NOTARY_PASSWORD (an app-specific password), NOTARY_TEAM_ID. Without them the app is
+# signed ad hoc: macOS asks once, Open Anyway.
+name: release-dmg
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    runs-on: ${{ vars.MACOS_RUNNER || 'macos-latest' }}
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_ENTERPRISE_TOKEN: ${{ github.token }}
+      SIGNED: ${{ secrets.MACOS_CERTIFICATE != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Where the releases are
+        run: |
+          host=${GITHUB_SERVER_URL#*://}
+          echo "GH_HOST=$host" >> "$GITHUB_ENV"
+          echo "PR_WATCH_UPSTREAM=$host/$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
+
+      - name: Tests
+        run: tests/run.sh
+
+      - name: Signing key
+        if: env.SIGNED == 'true'
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$GITHUB_RUN_ID" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$GITHUB_RUN_ID" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$GITHUB_RUN_ID" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/certificate.p12"
+
+      - name: App and DMG
+        env:
+          PR_WATCH_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          PR_WATCH_NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          PR_WATCH_NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+          PR_WATCH_NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+        run: bin/build-app.sh --version "$TAG" --out dist
+
+      - name: Attach to the release
+        run: |
+          for attempt in $(seq 60); do                # bin/release.sh creates the release just after the push
+            gh release view "$TAG" > /dev/null 2>&1 && break
+            sleep 10
+          done
+          for name in "PR-Watch-$TAG.dmg.sha256" "PR-Watch-$TAG.dmg"; do
+            gh release delete-asset "$TAG" "$name" --yes 2> /dev/null || true   # none: released with --no-dmg
+          done
+          gh release upload "$TAG" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256"

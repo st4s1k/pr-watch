@@ -58,8 +58,9 @@ Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-block (no holds 
 the cycle does nothing while it stands; a timed pause that has run out is removed and the cycle runs).
 Each cycle writes its start time to .pr-watchd.last (launchd counts the interval from the start), holds
 .pr-watchd.lock while it runs, and writes health.json at the end: startedAt, finishedAt, lastGoodAt (the
-last cycle in which every GitHub call worked), badSince, per repo ok / open PRs / error / failures in a
-row, and "failing": each step that fails now ("api block") with its message and since when.
+last cycle in which every GitHub call worked), badSince, per repo ok / open PRs / the numbers of the PRs waiting for
+a review pass (a repo that failed keeps the last good list) / error / failures in a row, and "failing": each step
+that fails now ("api block") with its message and since when.
 actions.log gets each failure once per (repo, step, message): "api block failed: <message>". While the
 same failure goes on, one "api block still failing since 14:02 UTC: <message>" at most every 30 min; when
 that step works again, one "api block recovered (failing since 14:02 UTC)". Each failure also goes to
@@ -77,6 +78,7 @@ import traceback
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 import update  # noqa: E402
@@ -137,6 +139,8 @@ def watch(repo, reported):
             HEALTH["repos"][repo["name"]]["prs"] = int(line.split()[-1])
         elif line.strip():
             current.append(line)
+    # the desktop app's "your turn" count: these, less the ones a review pass claimed (/api/summary)
+    HEALTH["repos"][repo["name"]]["waiting"] = [int(line.split()[1]) for line in current if line.startswith("PR ")]
     first_time = repo["name"] not in reported
     seen = {news(line) for line in reported.get(repo["name"], [])}
     fresh = [line for line in current if news(line) not in seen]
@@ -381,12 +385,15 @@ def main():
         if blocking_off and dry_run:
             print("SKIP block in every repo (.pr-watchd.no-block)")
         for repo in CONFIG["repos"]:                   # one failing repo must not stop the others
-            HEALTH["repos"][repo["name"]] = {"ok": True, "prs": None, "error": None, "step": None, "failures": 0}
+            HEALTH["repos"][repo["name"]] = {"ok": True, "prs": None, "waiting": None, "error": None, "step": None,
+                                             "failures": 0}
             try:
                 reported[repo["name"]] = watch(repo, reported)
                 RAN_OK.add(f"{repo['name']} watch")
             except Exception as failure:
                 failed(repo, "watch", failure)
+                # the menu bar keeps its last good count, as the dashboard keeps its cards
+                HEALTH["repos"][repo["name"]]["waiting"] = (HEALTH["previous"].get(repo["name"]) or {}).get("waiting")
             if (repo["blocker"] or force_block) and not blocking_off:
                 try:
                     branch = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]

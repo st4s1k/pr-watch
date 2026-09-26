@@ -4,6 +4,10 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · A tidy header when an update is waiting
+- **Fixed** With an update waiting, the dashboard header no longer breaks into a loose, staggered second line. From 1100 px up it stays on one line, as tall as without the update. On a narrower window the right-hand buttons move together to a second row of their own, lined up on the right, and the first row stays as it was. Ocean Breeze's blue band and Steampunk's trim follow a two-row header.
+- **Changed** The right-hand buttons are shorter. **Update · 7** (the tooltip says "A new version is available: 7 changes"). The version shows only its commit, with a dot while auto-update is on; the date and "auto-update on" are in its tooltip. **Buy me a coffee** shows only its cup on a window under 1240 px and while the Update button shows; its name is in the tooltip. The theme button is round, as tall as the buttons next to it.
+
 ## 2026-09-26 · Resolved comments count as a change
 - **Added** When someone else resolves one of your review comments, the PR needs your pass again: it moves to **Your turn** with "lena resolved your comment on src/app.py" (several: "lena resolved 3 of your comments"), with a notification and a line in Recent and the events log. With automatic review on, it starts a pass like a reply does, so the pass can drop that finding, check what is left and approve. More comments resolved by the same people only update the card's count: no new notification and no new pass, as with a second reply.
 - **Changed** GitHub does not say when a comment was resolved, so marking a PR after a pass now also keeps which of your comments are resolved, and later checks compare with that. For PRs marked before this update, counting starts at the first check after it. When GitHub does not answer that question (it has its own rate limit), the other PRs and reasons still show and the pass is still marked.

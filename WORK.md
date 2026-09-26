@@ -16,8 +16,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Building side by side, each in its own folder: Fast tests (`../pr-watch-fast-tests`), Settings fields that
-block Save (`../pr-watch-settings-defaults`). The header wrap fix (`../pr-watch-header-compact`) is being fitted
-onto the header fixes. Manual checking comes after it.
+block Save (`../pr-watch-settings-defaults`), Reference repos (`../pr-watch-refs`). Manual checking comes next.
 
 **Live install state:** automatic review is off since Friday 2026-09-25 evening (weekend). The maintainer turns it back
 on from the dashboard. The watcher and the stale-main guard keep running.

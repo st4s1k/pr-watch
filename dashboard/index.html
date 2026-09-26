@@ -78,7 +78,9 @@
 .titlebox { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .owner { color: var(--muted); font-size: 12px; font-weight: 500; white-space: pre-line; }
 header { gap: 12px; }
-.hright { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+/* the right-hand group takes what the first row leaves, its buttons to the right. A window too narrow for one row
+   puts the whole group on a second row of its own, full width, and the first row stays as it was */
+.hright { flex: 1 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .bar { display: inline-flex; gap: 3px; }
 .bar i { width: 16px; height: 6px; border-radius: 3px; background: var(--grey-bg); }
 .bar i.done { background: var(--green); } .bar i.now { background: var(--blue); animation: pulse 1.4s ease-in-out infinite; }
@@ -140,7 +142,7 @@ a.item:hover { background: var(--grey-bg); }
 .version { border: 0; background: none; box-shadow: none; padding: 2px 4px; display: inline-flex; align-items: center; gap: 6px;
   color: var(--muted); font-size: 12.5px; font-weight: 550; }
 .version:hover { background: none; color: var(--text); }
-.version .auto { color: var(--green); font-weight: 650; }
+.version .auto { width: 8px; height: 8px; border-radius: 50%; flex: none; color: var(--green); background: currentColor; }
 .updbtn { display: none; align-items: center; gap: 6px; background: var(--green); border-color: var(--green); color: var(--on-green);
   padding: 6px 13px; border-radius: 999px; box-shadow: var(--shadow); }
 .updbtn:hover { background: var(--green); filter: brightness(1.08); }
@@ -173,9 +175,13 @@ a.item:hover { background: var(--grey-bg); }
   box-shadow: var(--shadow); border-radius: 999px; padding: 7px 13px; font-weight: 600; }
 .coffee:hover { background: var(--amber-bg); filter: brightness(1.05); }
 .coffee[hidden] { display: none; }
-.coffee svg { width: 15px; height: 15px; flex: none; }
+.coffee svg { width: 16px; height: 16px; flex: none; }
+/* the cup alone, round like the theme button (the name is in its tooltip), on a window under 1240 px and while the
+   Update button shows: the page is 1100 px wide at most, so a wider window gives the header no more room */
+.updbtn.show ~ .coffee { padding: 9px; } .updbtn.show ~ .coffee span { display: none; }
+@media (max-width: 1239px) { .coffee { padding: 9px; } .coffee span { display: none; } }
 .themepick { position: relative; }
-.themebtn { padding: 7px 10px; }
+.themebtn { padding: 9px; }                             /* 34 px round: as tall as its neighbours */
 .themebtn svg { width: 16px; height: 16px; }
 .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; width: 250px; padding: 6px; border-radius: 14px;
   background: var(--panel); border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(0,0,0,.28); }
@@ -230,8 +236,8 @@ a.item:hover { background: var(--grey-bg); }
       <button data-interval="60" title="Check every minute">1m</button><button data-interval="300" title="Check every 5 minutes">5m</button><button data-interval="900" title="Check every 15 minutes">15m</button><button data-interval="1800" title="Check every 30 minutes">30m</button><button data-interval="3600" title="Check every hour">1h</button>
     </div>
     <div class="hright">
-    <button class="updbtn" id="updBtn" title="A new version of this tool is available"></button>
-    <button class="version" id="versionBtn" title="What's new in this version"></button>
+    <button class="updbtn" id="updBtn"></button>
+    <button class="version" id="versionBtn"></button>
     <button class="coffee" id="coffeeBtn" hidden></button>
     <div class="themepick">
       <button class="gear themebtn" id="themeBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu"></button>
@@ -463,6 +469,7 @@ function renderCoffee() {                              // hidden when support.js
   const html = `${COFFEE_ICON}<span>${esc(s.label)}</span>`;
   if (b.innerHTML !== html) b.innerHTML = html;
   b.title = s.method ? `${s.label}: ${s.method}` : s.label;
+  b.setAttribute("aria-label", s.label);               // also when a narrow window shows the cup alone
 }
 function showCoffee() {
   const s = state && state.support;
@@ -487,17 +494,19 @@ function renderBanner() {                              // one short line, never 
   b.innerHTML = html;
 }
 
-function renderVersion() {                             // the version badge and the "Update available" button
+function renderVersion() {                             // short, so the header keeps to one line: the rest is in the tooltips
   const u = state.update || {};
   const vb = $("versionBtn");
-  if (u.localShort) {
+  if (u.localShort) {                                   // the commit, and a dot while auto-update is on
     const day = u.localDate ? new Date(u.localDate).toLocaleDateString(undefined, {day: "numeric", month: "short"}) : "";
-    vb.innerHTML = `<span class="sha">${esc(u.localShort)}</span>${esc(day)}${u.autoUpdate ? ' <span class="auto">· auto-update on</span>' : ""}`;
+    vb.innerHTML = `<span class="sha">${esc(u.localShort)}</span>${u.autoUpdate ? '<span class="auto"></span>' : ""}`;
+    vb.title = `What's new in version ${u.localShort}` + (day ? ` from ${day}` : "") + (u.autoUpdate ? " · auto-update on" : "");
     vb.style.display = "";
   } else vb.style.display = "none";
   const up = $("updBtn");
-  if (u.behind > 0) {
-    up.innerHTML = `${ICON.update}Update available · ${u.behind}`;
+  if (u.behind > 0) {                                   // a screen reader says "Update · 7", then the tooltip
+    up.innerHTML = `${ICON.update}Update · ${u.behind}`;
+    up.title = `A new version is available: ${u.behind} change${u.behind === 1 ? "" : "s"}`;
     if (!up.classList.contains("show")) up.classList.add("show");
   } else up.classList.remove("show");
 }

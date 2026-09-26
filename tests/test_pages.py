@@ -538,7 +538,7 @@ class Pages(unittest.TestCase):
                 " state.update = Object.assign({localShort: 'abc1234', localDate: new Date().toISOString()},"
                 " state.update, {behind: 3, autoUpdate: true}); plain(); }; renderVersion(); })()")
         texts, rings = self.band_is_readable(page)
-        self.assertLessEqual({"title", "owner", "versionBtn", "auto"}, texts)
+        self.assertLessEqual({"title", "owner"}, texts)   # the version is a pill and a dot (checked on its own below)
         self.assertLessEqual({"1m", "updBtn", "versionBtn", "coffeeBtn", "themeBtn", "gearBtn"}, rings)
         self.assertEqual(page.js(style.format("'.card:not(.me)'")), ["rgb(255, 255, 255)", "rgb(11, 37, 64)"])
         page.click("#themeBtn")                           # the menu inside the band stays a white panel, navy text
@@ -649,6 +649,169 @@ class Pages(unittest.TestCase):
                 self.assertEqual(setup.js("getComputedStyle(document.querySelector('.card')).backgroundColor"),
                                  setup.js(f"{colour}('--panel')"))
                 self.assertEqual(page.errors() + setup.errors(), [])
+
+    # ---------- the header with an update waiting ----------
+
+    # the watch owner under the title, as the status sends it: nobody, a live session (the widest line), and one
+    # whose heartbeat stopped yesterday: "Nobody is watching", then "(last seen <day> <time>)" on a line of its own,
+    # so the title box has three lines (the tallest)
+    OWNERS = {"nobody": "null",
+              "watched": "{session: '5e55a0b1-2c3d-4e5f-8a9b-0c1d2e3f4a5b', pid: 4242,"
+                         " heartbeat: new Date().toISOString(), live: true}",
+              "last seen": "{session: '5e55a0b1-2c3d-4e5f-8a9b-0c1d2e3f4a5b', pid: 4242,"
+                           " heartbeat: new Date(Date.now() - 86400000).toISOString(), live: false}"}
+
+    def header_page(self):
+        """The dashboard with its chip held at a long, everyday text (it changes every second otherwise), version
+        abc1234 with auto-update on and no update waiting, nobody watching, and two functions: one sets how many
+        changes the Update button offers (0: no button) and whether auto-update is on, the other the watch owner
+        (a name in OWNERS), as the status would; the 10 s refresh keeps both. The second checks the owner line."""
+        page = self.page()
+        page.js("$('chipText').textContent = 'OK · 12 min ago'; $('chipNext').textContent = 'next in 45 s';"
+                " renderChip = () => {}; window.behind = 0; window.auto = true; (plain => { renderVersion = function () {"
+                " state.update = Object.assign({}, state.update, {localShort: 'abc1234', localDate: new Date().toISOString(),"
+                " behind: window.behind, autoUpdate: window.auto}); plain(); }; })(renderVersion); renderVersion();"
+                " window.owner = null; (plain => { renderHeader = function () { state.watchOwner = window.owner; plain(); };"
+                " })(renderHeader); renderHeader();")
+
+        def watched(owner):
+            text, lines = page.js(f"window.owner = {self.OWNERS[owner]}; renderHeader();"
+                                  " (o => [o.textContent, Math.round(o.getBoundingClientRect().height"
+                                  " / parseFloat(getComputedStyle(o).lineHeight))])($('owner'))")
+            expected = {"nobody": r"Nobody is watching", "watched": r"Watched by session 5e55a0b1",
+                        "last seen": r"Nobody is watching\n\(last seen (.+ )?\d\d:\d\d.*\)"}[owner]
+            self.assertRegex(text, f"^{expected}$")
+            self.assertEqual(lines, 2 if owner == "last seen" else 1, f"lines in {text!r}")
+        return page, (lambda behind=7, auto=True: page.js(f"window.behind = {behind}; window.auto = {str(auto).lower()};"
+                                                          " renderVersion()")), watched
+
+    def header_at(self, page, width):
+        """The header in a window that wide: its height, and its rows top to bottom. A row is the visible items
+        whose middles are level within 2 px (they are centred, so their tops differ by their heights): the title box,
+        the chip, the presets, the right-hand group and each thing in it, by id or class, each with its box
+        [left, top, width, height]. Checks that none of them overlap and nothing scrolls sideways."""
+        page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1,
+                                                         "mobile": False})
+        height, rows, overlaps, scroll = page.js(
+            "(() => { const h = document.querySelector('header'), rows = [], seen = [], overlaps = [];"
+            " for (const e of h.querySelectorAll(':scope > *, .hright > *')) {"
+            " const b = e.getBoundingClientRect(), mid = b.top + b.height / 2, name = e.id || e.className;"
+            " if (!b.width) continue;"
+            " if (!e.classList.contains('hright')) { for (const [other, o] of seen) if (b.left < o.right && o.left < b.right"
+            " && b.top < o.bottom && o.top < b.bottom) overlaps.push(name + ' on ' + other); seen.push([name, b]); }"
+            " const box = [b.left, b.top, b.width, b.height].map(Math.round), row = rows.find(r => Math.abs(r.mid - mid) <= 2);"
+            " if (row) row.items[name] = box; else rows.push({mid, items: {[name]: box}}); }"
+            " return [h.getBoundingClientRect().height, rows.sort((a, b) => a.mid - b.mid).map(r => r.items), overlaps,"
+            " document.documentElement.scrollWidth - document.documentElement.clientWidth]; })()")
+        self.assertEqual(overlaps, [], f"at {width} px")
+        self.assertEqual(scroll, 0, f"sideways scroll at {width} px")
+        return height, rows
+
+    RIGHT = ["updBtn", "versionBtn", "coffeeBtn", "themepick", "gearBtn"]
+
+    def two_rows(self, page):
+        """At 1000 px with the Update button shown the header is two rows: the title box, the chip and the presets,
+        then the right-hand group alone, full width, its buttons to the right and evenly spaced. Returns the rows."""
+        height, rows = self.header_at(page, 1000)
+        self.assertEqual([list(row) for row in rows], [["titlebox", "chip", "presets"], ["hright"] + self.RIGHT])
+        header = page.js("(b => [b.left, b.width].map(Math.round))(document.querySelector('header').getBoundingClientRect())")
+        self.assertEqual(rows[1]["hright"][0::2], header, "the second row is the group's, full width")
+        boxes = [rows[1][name] for name in self.RIGHT]
+        self.assertLessEqual(abs(boxes[-1][0] + boxes[-1][2] - (header[0] + header[1])), 1, "aligned right")
+        gaps = {boxes[i + 1][0] - boxes[i][0] - boxes[i][2] for i in range(len(boxes) - 1)}
+        self.assertLessEqual(max(gaps) - min(gaps), 1, f"evenly spaced: {gaps}")
+        return rows
+
+    def accessible(self, page, selector):
+        """What a screen reader says for an element: the name and then the description (None: no description)
+        Chrome's accessibility tree gives it."""
+        root = page.call("DOM.getDocument")["root"]["nodeId"]
+        node = page.call("DOM.querySelector", {"nodeId": root, "selector": selector})["nodeId"]
+        ax = page.call("Accessibility.getPartialAXTree", {"nodeId": node, "fetchRelatives": False})["nodes"][0]
+        return ax["name"]["value"], ax.get("description", {}).get("value")
+
+    def test_the_header_keeps_to_one_line_with_an_update_waiting(self):
+        page, show_update, watched = self.header_page()
+        page.js("applyTheme('cosmic')")                   # the maintainer's theme, at his window's width and wider
+        label = "getComputedStyle(document.querySelector('#coffeeBtn span')).display !== 'none'"
+        for owner in self.OWNERS:                         # the owner line makes the title box wider, or taller
+            watched(owner)
+            show_update(0)
+            before = {}
+            for width in (1000, 1100, 1239, 1240, 1440):
+                before[width] = self.header_at(page, width)
+                with self.subTest(owner=owner, width=width):
+                    self.assertEqual(len(before[width][1]), 1, "no update: one line")
+                    self.assertEqual(page.js(label), width >= 1240, "the coffee label only on a wide window")
+            self.assertEqual(page.js("document.getElementById('updBtn').getClientRects().length"), 0)
+            show_update()
+            for width in (1100, 1440):
+                height, rows = self.header_at(page, width)
+                with self.subTest(owner=owner, width=width):
+                    self.assertEqual([list(row) for row in rows], [["titlebox", "chip", "presets", "hright"] + self.RIGHT],
+                                     "one line")
+                    self.assertEqual(height, before[width][0], "as tall as without the Update button")
+                    self.assertFalse(page.js(label), "the cup alone while the Update button shows")
+            with self.subTest(owner=owner, width=1000):  # too narrow for one line
+                rows = self.two_rows(page)
+                self.assertEqual(rows[0], {name: before[1000][1][0][name] for name in rows[0]}, "the first row as it was")
+        theme, gear = page.js("['themeBtn', 'gearBtn'].map(id => (b => [b.width, b.height])(document.getElementById(id)"
+                              ".getBoundingClientRect()))")
+        self.assertLessEqual(abs(theme[0] - theme[1]), 0.5, f"the theme button is round: {theme}")
+        self.assertLessEqual(abs(theme[1] - gear[1]), 1, f"as tall as Settings: {theme}, {gear}")
+        # short on screen, the whole sentence in the tooltip: a screen reader says the text, then the tooltip, once
+        self.assertEqual(page.js("document.getElementById('updBtn').title"), "A new version is available: 7 changes")
+        self.assertEqual(self.accessible(page, "#updBtn"), ("Update · 7", "A new version is available: 7 changes"))
+        name, tooltip = self.accessible(page, "#versionBtn")
+        self.assertEqual(name, "abc1234")
+        self.assertRegex(tooltip, r"^What's new in version abc1234 from .+ · auto-update on$")
+        self.assertEqual(page.js("document.getElementById('versionBtn').title"), tooltip)
+        self.assertEqual(self.accessible(page, "#coffeeBtn")[0], support_file()["label"], "the cup alone keeps its name")
+        show_update(1)
+        self.assertEqual(self.accessible(page, "#updBtn"), ("Update · 1", "A new version is available: 1 change"))
+        show_update(auto=False)                           # no dot and no "auto-update on" while it is off
+        self.assertIsNone(page.js("document.querySelector('#versionBtn .auto')"))
+        self.assertNotIn("auto-update", page.js("document.getElementById('versionBtn').title"))
+        self.assertEqual(page.errors(), [])
+
+    def test_the_wrapped_header_works_in_every_theme(self):
+        """At 1000 px with an update waiting, in each theme and with each owner line: the same two rows (two_rows);
+        Ocean Breeze's band grows under the second row, the title and the owner line white on it; Steampunk's trim
+        stays on the header's bottom edge."""
+        page, show_update, watched = self.header_page()
+        show_update()
+        for theme in ("light", "dark", "ocean", "cosmic", "steampunk"):
+            page.js(f"applyTheme('{theme}')")
+            for owner in self.OWNERS:
+                watched(owner)
+                with self.subTest(theme=theme, owner=owner):
+                    self.two_rows(page)
+                    bottom = page.js("Math.floor(document.querySelector('header').getBoundingClientRect().bottom)")
+                    if theme == "ocean":                  # the band's left colour down to the second row
+                        seen = pixel(page, 2, bottom - 4)
+                        self.assertLessEqual(max(abs(a - b) for a, b in zip(rgb(seen), rgb(band()[0]))), 16, seen)
+                        self.assertEqual(page.js("['title', 'owner'].map(id => getComputedStyle(document.getElementById(id))"
+                                                 ".color)"), ["rgb(255, 255, 255)"] * 2)
+                    if theme == "steampunk":              # its 1 px line ends where the header ends
+                        trim = page.js("(h => parseFloat(getComputedStyle(h, '::after').top) + 1 - h.getBoundingClientRect()"
+                                       ".height)(document.querySelector('header'))")
+                        self.assertLessEqual(abs(trim), 0.5, trim)
+        self.assertEqual(page.errors(), [])
+
+    def test_the_auto_update_dot_is_seen_in_every_theme(self):
+        """The version shows its commit and, while auto-update is on, a dot: in each theme it stands out 3:1 from
+        what it sits on (the page, or Ocean Breeze's band), read from the screen."""
+        page, show_update, _ = self.header_page()
+        show_update()
+        self.header_at(page, 1440)
+        for theme in ("light", "dark", "ocean", "cosmic", "steampunk"):
+            page.js(f"applyTheme('{theme}')")
+            x, y, top = page.js("(b => [b.left + b.width / 2, b.top + b.height / 2, b.top].map(Math.round))"
+                                "(document.querySelector('#versionBtn .auto').getBoundingClientRect())")
+            dot, under = pixel(page, x, y), pixel(page, x, top - 5)
+            with self.subTest(theme=theme, dot=dot, on=under):
+                self.assertGreaterEqual(contrast(dot, under), 3)
+        self.assertEqual(page.errors(), [])
 
 
 if __name__ == "__main__":

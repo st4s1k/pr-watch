@@ -118,7 +118,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | Let one held PR go | **Unblock** on its card. It dismisses only the guard's hold (never your review findings), and the PR stays free until the author pushes again. Unblock and release do nothing while `gh` is logged in as someone else than `me`, and never touch a hold that sits on your own change request (GitHub counts only your latest review, so dismissing that hold would lift your finding) |
 | Read the logs | **Events log** / **Actions log**, or `pr-watch-ctl.sh events` / `log` |
 | Status in a terminal | `bin/pr-watch-ctl.sh status` (also shows the version and any update) |
-| Get the newest version | **Update available · N** in the top bar — see [Updating](#updating) |
+| Get the newest version | **Update · N** in the top bar — see [Updating](#updating) |
 
 The chip next to the title is the watcher's health: green **OK · 30 s ago** (counted from the end of the last check; **checking now** alone while a check runs), amber **GitHub down since 14:02** (no network, or GitHub answers 502–504), **GitHub error in api, web**, **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since 14:02**. The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one "recovered" line when it works again. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip says **data from 12:04**. A notification link like `#api/209` opens that card on the dashboard.
 
@@ -130,11 +130,11 @@ The chip next to the title is the watcher's health: green **OK · 30 s ago** (co
 
 The watcher looks for a new version of this repo every 30 minutes (`update_check_interval`; `0` turns it off). When there is one:
 
-1. You get **one** notification, and a green **Update available · N** button appears in the dashboard.
+1. You get **one** notification, and a green **Update · N** button appears in the dashboard.
 2. Click it to read what changed — the entries from [CHANGELOG.md](CHANGELOG.md) — then **Update now** (or **Cancel**).
 3. The dashboard fast-forwards this copy, refreshes what the new version needs (Desktop app, background job, skill links — only what changed), and restarts itself. The page reloads on its own.
 
-**Or let it install itself**: ⚙ Settings → **Install updates automatically** (`auto_update`, off by default). After a check finds a new version, the watcher runs the same safe update by itself — never while a review runs on this Mac, once per new version — and sends one notification: *"PR watch updated to 1a2b3c4: …"*. When it is not safe (see below) it leaves the **Update available** button and tells you why, once. The version next to ⚙ Settings then says **auto-update on**.
+**Or let it install itself**: ⚙ Settings → **Install updates automatically** (`auto_update`, off by default). After a check finds a new version, the watcher runs the same safe update by itself — never while a review runs on this Mac, once per new version — and sends one notification: *"PR watch updated to 1a2b3c4: …"*. When it is not safe (see below) it leaves the **Update · N** button and tells you why, once. The version in the top bar then has a dot after it; its tooltip says **auto-update on**.
 
 Click the version to see **What's new** in the version you run, or **Check for updates** to look right away.
 
@@ -217,7 +217,7 @@ The watcher reads it on every check. A new `check_interval` or `label` needs **S
 **No notifications appear.**
 Check the **Notifications** switch, and allow notifications for *Script Editor* (or *terminal-notifier*) in System Settings → Notifications. `bin/pr-watch-ctl.sh notify-test` sends one.
 
-**"Update available" never shows up, or "What's new" says the last look failed.**
+**"Update · N" never shows up, or "What's new" says the last look failed.**
 `bin/update.py check` runs the same fetch and prints the error. The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt (`ssh -o BatchMode=yes -T git@<host>`); an https remote uses `gh` as its credential helper.
 
 **The update was refused.**
@@ -264,4 +264,5 @@ the same way: three shots of the fixture dashboard, cut into diagonal slices by 
 ---
 
 Like PR watch? **Buy me a coffee**: the button in the dashboard header, or the line on the setup page's last step,
-shows how (the details live in [`support.json`](support.json)).
+shows how (the details live in [`support.json`](support.json)). The header shows the cup alone on a narrower window
+or while an update waits.

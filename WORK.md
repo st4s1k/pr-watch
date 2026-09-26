@@ -16,7 +16,8 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Building side by side, each in its own folder: Fast tests (`../pr-watch-fast-tests`), Two header fixes
-(`../pr-watch-header-fixes`).
+(`../pr-watch-header-fixes`), and a fix for the header that wraps badly when an update is available
+(`../pr-watch-header-compact`). Manual checking comes after the two header builds.
 
 **Live install state:** automatic review is off since Friday 2026-09-25 evening (weekend). The maintainer turns it back
 on from the dashboard. The watcher and the stale-main guard keep running.
@@ -36,10 +37,12 @@ come at the very end: every UI item above changes them.
 2. **Two header fixes.** (1) "Watched by session X" stays after that session stopped: show "nobody is watching (last
    seen HH:MM)" once the owner's heartbeat is older than 3 min. (2) "OK · 2 min ago · checking…" is confusing while a
    check runs: show "checking now" alone during a check, and "OK · N s ago" (from the last finished check) otherwise.
-3. **Manual checking.** A **Manual** button before 1m 5m 15m 30m 1h: the watcher never checks by itself, only on
-   **Check now** (the stale-main guard too: it runs in the same check). `check_interval: 0` means manual; the LaunchAgent
-   then has no StartInterval. The chip shows "manual · last check N ago", no countdown. Pause/Resume, Settings and the
-   setup page know it. Tests with the fake launchctl.
+3. **Manual checking.** A compact **Manual** button (a small hand icon, tooltip "Manual: checks only when you
+   press Check now") as the first button INSIDE the same pill group as 1m 5m 15m 30m 1h, the same size as the others,
+   lit when on; it must not push the other header items. The watcher then never checks by itself, only on **Check
+   now** (the stale-main guard too: it runs in the same check). `check_interval: 0` means manual; the LaunchAgent
+   then has no StartInterval. The chip shows "manual · last check N ago", no countdown. Pause/Resume, Settings and
+   the setup page know it. Tests with the fake launchctl.
 4. **Reference repos at their latest main.** The review reads the reference repos (`reference_repos`: an
    architecture repo, a platform library) from whatever the local folder holds; one was 3 days behind GitHub when
    checked. Fix, in the pr-review skill and a small helper (`bin/refs.py sync|show|grep|status`):

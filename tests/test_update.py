@@ -411,7 +411,7 @@ class AutoUpdate(Copies):
 
     def test_no_look_at_the_start_when_the_interval_is_0(self):
         """What the dashboard runs when it starts, run on its own: update_check_interval 0 turns it off; Manual
-        (check_interval 0, where the watcher looks only in a Check now) does not."""
+        (check_interval 0) does not."""
         start = "import sys; sys.path.insert(0, 'dashboard'); import server; server.look_for_update()"
         for checks, every, found in ((60, 0, None), (0, 21600, "v1.1.0")):
             self.box.edit_config(lambda c: c.update(check_interval=checks, update_check_interval=every))
@@ -459,6 +459,145 @@ class AutoUpdate(Copies):
         finally:
             os.killpg(pid, signal.SIGTERM)
             self.box.wait_for(lambda: not alive(pid))
+
+
+class PausedOrManual(Copies):
+    """Pause and Manual stop the PR checks, never updates: the watcher's starts then run the update step alone, on its
+    schedule (update_check_interval 6 h, on the clock the test moves: PR_WATCH_NOW), and read or post nothing on
+    GitHub. The remote has v1.1.0; the installed copy runs v1.0.0."""
+
+    def setUp(self):
+        super().setUp()
+        self.v11 = self.commit("v2", V110, V100, tag="v1.1.0", push=True)
+        self.box.edit_config(lambda c: c.update(update_check_interval=21600))
+        self.label = f"gui/{os.getuid()}/test.pr-watch.{self.box.id}"
+        self.launchctl = self.box.env["PR_WATCH_LAUNCHCTL"]         # the fake one
+
+    def pause(self):
+        """Paused until Resume. Returns the pause file."""
+        self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "prwatch.py"), "pause-write", "0"])
+        return self.box.state_file(".pr-watchd.paused")
+
+    def at(self, hours):
+        """The clock `hours` from now (PR_WATCH_NOW)."""
+        return (datetime.now(timezone.utc) + timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def head(self):
+        return self.git(self.installed, "rev-parse", "HEAD")
+
+    def no_pr_check(self, since=0):
+        """Nothing read from GitHub or posted there (since that many gh calls), and no PR check recorded."""
+        self.assertEqual((self.box.calls()[since:], self.box.mutations()), ([], []))
+        self.assertEqual((self.box.state_file(".pr-watchd.last"), self.box.state_file("health.json")), ("", ""))
+
+    def install(self):
+        """install.sh of the installed copy, with the fake launchctl, which starts no job here."""
+        done = self.box.run([os.path.join(self.installed, "install.sh"), "--no-app", "--no-wait"],
+                            env={"FAKE_LAUNCHCTL_NO_RUN": "1"}, cwd=self.installed)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def loaded(self):
+        return self.box.run([self.launchctl, "print", self.label]).returncode == 0
+
+    def jobs_done(self):
+        """Waits until the jobs the fake launchctl started have ended."""
+        self.assertTrue(self.box.wait_for(lambda: not any(alive(pid) for pid in self.box.jobs()), timeout=150))
+
+    def test_paused_it_installs_posts_nothing_and_stays_paused(self):
+        self.box.edit_config(lambda c: c.update(auto_update=True))
+        paused = self.pause()
+        result = self.cycle()
+        self.assertEqual(self.head(), self.v11, result.stdout + result.stderr)
+        self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])
+        self.no_pr_check()
+        self.assertEqual(self.box.state_file(".pr-watchd.paused"), paused, "still paused, since the same time")
+
+    def test_paused_without_auto_update_it_only_looks(self):
+        """auto_update off: a look and one notification, nothing installed; the next look after 6 h."""
+        self.pause()
+        self.cycle()
+        self.assertEqual((self.head(), self.texts()), (self.v1, ["Update available: v1.1.0"]))
+        self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
+        self.cycle(PR_WATCH_NOW=self.at(5))
+        self.assertEqual(self.saved()["newVersion"], "v1.1.0", "no look due yet")
+        self.cycle(PR_WATCH_NOW=self.at(6.1))
+        self.assertEqual(self.saved()["newVersion"], "v1.2.0")
+        self.assertEqual((self.head(), self.texts()), (self.v1, ["Update available: v1.1.0", "Update available: v1.2.0"]))
+        self.no_pr_check()
+        self.assertNotEqual(self.box.state_file(".pr-watchd.paused"), "")
+
+    def test_manual_updates_on_their_schedule_without_a_pr_check(self):
+        """Manual: the LaunchAgent starts the watcher every 5 min (here: a kickstart that Check now did not ask for,
+        as launchd does), with no check at load; such a start runs the update step alone. Check now checks PRs."""
+        self.box.edit_config(lambda c: c.update(check_interval=0, auto_update=True))
+        self.install()
+        with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"),
+                  "rb") as source:
+            job = plistlib.load(source)
+        self.assertEqual((job["StartInterval"], job["RunAtLoad"]), (300, False))
+        installed = len(self.box.calls())                  # install.sh's own checks
+        self.box.run([self.launchctl, "kickstart", "-k", self.label])
+        self.jobs_done()
+        self.assertEqual(self.head(), self.v11, self.box.state_file("pr-watchd.out"))
+        self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])
+        self.no_pr_check(installed)
+        started = self.box.run([os.path.join(self.installed, "bin", "pr-watch-ctl.sh"), "run"], cwd=self.installed)
+        self.assertEqual(started.stdout.strip(), "Check started", started.stderr)
+        self.jobs_done()
+        self.assertTrue(self.box.calls(), "Check now checks the PRs")
+        self.assertNotEqual(self.box.state_file("health.json"), "")
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.check-now")), "its flag is taken")
+
+    def test_the_lock_keeps_the_dashboard_and_the_watcher_from_installing_twice(self):
+        """While Update on the dashboard installs (it holds the update lock), the watcher's automatic update leaves it
+        to that one: no second install, no notification, nothing recorded. The next start installs what is left."""
+        self.box.edit_config(lambda c: c.update(auto_update=True))
+        self.pause()
+        with open(os.path.join(self.box.state, ".update.lock"), "w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            self.cycle()
+        self.assertEqual((self.head(), self.texts()), (self.v1, []))
+        self.assertNotIn("auto-update", self.box.state_file("actions.log"))
+        self.assertEqual([key for key in ("autoTried", "autoRetry", "autoResult") if key in self.saved()], [])
+        self.cycle()
+        self.assertEqual(self.head(), self.v11)
+        self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])
+
+    def test_an_update_keeps_the_pause_and_the_watcher_loaded(self):
+        """Pause keeps the watcher loaded, and the pause stays through an update that reloads it (its plist changed).
+        A pause from before this, which took the watcher out of launchd and disabled it, is loaded again by the next
+        update, still paused. A watcher stopped with no pause stays stopped."""
+        quiet = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
+        self.install()
+        paused = self.box.run([os.path.join(self.installed, "bin", "pr-watch-ctl.sh"), "pause"], env=quiet)
+        self.assertEqual(paused.stdout.strip(), "Watcher paused until you resume")
+        paused = self.box.state_file(".pr-watchd.paused")
+        self.assertTrue(self.loaded(), "a pause keeps the watcher loaded")
+        self.assertNotIn("disable", [call[0] for call in self.box.launchctl()])
+
+        def apply():
+            done = self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "apply"], env=quiet,
+                                cwd=self.installed)
+            return json.loads(done.stdout)["steps"]
+        with open(os.path.join(self.src, "launchd", "pr-watch.plist.template"), "a") as out:
+            out.write("<!-- v1.2.0 -->\n")                # the release changes the LaunchAgent
+        self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
+        before = len(self.box.launchctl())
+        self.assertIn("watcher reloaded", apply())
+        self.assertEqual([call[0] for call in self.box.launchctl()[before:] if call[0] != "print"], ["bootout", "bootstrap"])
+        self.assertEqual((self.loaded(), self.box.state_file(".pr-watchd.paused")), (True, paused))
+        self.box.run([self.launchctl, "bootout", self.label])   # a pause from before
+        self.box.run([self.launchctl, "disable", self.label])
+        v130 = section("v1.3.0", "2030-01-04", ("A fourth change", "Even more."))
+        self.commit("v4", v130, V120, V110, V100, tag="v1.3.0", push=True)
+        self.assertIn("watcher reloaded", apply())
+        self.assertEqual((self.loaded(), self.box.state_file(".pr-watchd.paused")), (True, paused))
+        self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "prwatch.py"), "pause-clear"])
+        self.box.run([self.launchctl, "bootout", self.label])   # stopped by hand, not paused
+        self.commit("v5", section("v1.4.0", "2030-01-05", ("A fifth change", "Still more.")), v130, V120, V110, V100,
+                    tag="v1.4.0", push=True)
+        self.assertIn("watcher unchanged", apply())
+        self.assertFalse(self.loaded(), "an update does not start a watcher someone stopped")
 
 
 class Release(Copies):

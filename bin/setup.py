@@ -294,14 +294,14 @@ def config_checks(raw, gh):
         items.append(item("required", "missing", f"watcher runs {away['where']}, not this copy ({config['label']})",
                           "the Install step of the setup" if prwatch.APP else "./install.sh", "install",
                           key="watcher"))
+    elif not prwatch.agent_loaded(config["label"]):      # paused too: a pause of an older version took it out
+        items.append(item("required", "missing", f"watcher not loaded ({config['label']})" + (", paused" if held else ""),
+                          "./install.sh", "install", key="watcher"))
     elif held:
         items.append(item("required", "ok", f"watcher paused ({config['label']}): Resume on the dashboard",
                           key="watcher"))
-    elif prwatch.agent_loaded(config["label"]):
-        items.append(item("required", "ok", f"watcher loaded ({config['label']})", key="watcher"))
     else:
-        items.append(item("required", "missing", f"watcher not loaded ({config['label']})", "./install.sh",
-                          "install", key="watcher"))
+        items.append(item("required", "ok", f"watcher loaded ({config['label']})", key="watcher"))
     return items
 
 

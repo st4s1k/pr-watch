@@ -186,16 +186,34 @@ class Installer(unittest.TestCase):
             self.assertTrue(os.path.exists(plist(box)))
 
     def test_install_keeps_a_pause(self):
+        """... and loads the watcher: paused, it checks no PR, but updates go on (when the watcher looks for them:
+        update_check_interval is 0 in the sandbox). No first check to wait for. A timed pause is named by its end."""
+        utc = {"FAKE_LAUNCHCTL_NO_RUN": "1", "TZ": "UTC"}
         with Sandbox() as box:
             box.run([os.path.join(REPO, "bin", "prwatch.py"), "pause-write", "0"])
-            result = box.run(["./install.sh", "--no-app"])
-            self.assertIn("watcher paused: not started", result.stdout)
-            self.assertNotIn("bootstrap", [args[0] for args in box.launchctl()])
+            paused = box.state_file(".pr-watchd.paused")
+            result = box.run(["./install.sh", "--no-app"], env=utc)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("watcher paused: no PR checks until you press Resume on the dashboard\n", result.stdout)
+            self.assertNotIn("waiting for the first check", result.stdout)
+            self.assertIn(["bootstrap", f"gui/{os.getuid()}", plist(box)], box.launchctl())
+            self.assertEqual(box.state_file(".pr-watchd.paused"), paused)
+            box.edit_config(lambda c: c.update(update_check_interval=21600))
+            box.run([os.path.join(REPO, "bin", "prwatch.py"), "pause-write", "3600"])
+            end = json.loads(box.state_file(".pr-watchd.paused"))["until"][11:16]
+            result = box.run(["./install.sh", "--no-app"], env=utc)
+            self.assertIn(f"watcher paused: no PR checks until {end}, or Resume on the dashboard; updates still run\n",
+                          result.stdout)
+            status = box.run(["bin/pr-watch-ctl.sh", "status"], env=utc).stdout
+            self.assertIn(f", until {end} (updates still run)\n", status)
+            box.run([box.env["PR_WATCH_LAUNCHCTL"], "bootout", f"gui/{os.getuid()}/test.pr-watch.{box.id}"])
+            status = box.run(["bin/pr-watch-ctl.sh", "status"], env=utc).stdout
+            self.assertIn(f", until {end} (not loaded, so no update runs either: ", status, "a pause of an older version")
 
     def test_manual_install_loads_the_watcher_with_no_schedule_and_no_first_check(self):
-        """check_interval 0: the LaunchAgent has no StartInterval and no RunAtLoad, so nothing checks until Check
-        now (pr-watch-ctl.sh run), which still starts one; Resume starts none either. The test notification still
-        comes: it reads nothing from GitHub."""
+        """check_interval 0: the LaunchAgent has no RunAtLoad, and its StartInterval (5 min) starts only look for
+        updates, so nothing checks PRs until Check now (pr-watch-ctl.sh run), which still starts one; Resume starts
+        none either. The test notification still comes: it reads nothing from GitHub."""
         with Sandbox() as box:
             box.edit_config(lambda c: c.update(check_interval=0))
             result = box.run(["./install.sh", "--no-app"])
@@ -206,12 +224,12 @@ class Installer(unittest.TestCase):
             self.assertEqual(len(box.notifications()), 1)
             with open(plist(box), "rb") as source:
                 job = plistlib.load(source)
-            self.assertNotIn("StartInterval", job)
-            self.assertFalse(job["RunAtLoad"])
+            self.assertEqual((job["StartInterval"], job["RunAtLoad"]), (300, False))
             self.assertIn(["bootstrap", f"gui/{os.getuid()}", plist(box)], box.launchctl())
             self.assertEqual(box.jobs(), [], "loaded, and no check started")
             status = box.run(["bin/pr-watch-ctl.sh", "status"]).stdout
             self.assertIn("Watcher: on, manual (checks only when you press Check now", status)
+            self.assertNotIn("updates still run", status, "update_check_interval 0: no update look by itself either")
             box.run(["bin/pr-watch-ctl.sh", "pause", "3600"])   # a timed pause keeps it loaded
             self.assertEqual(box.run(["bin/pr-watch-ctl.sh", "run"]).stdout.strip(), "Resume first")
             before = len(box.launchctl())

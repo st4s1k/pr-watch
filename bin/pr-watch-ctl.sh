@@ -2,7 +2,8 @@
 # Controls the PR watcher (the LaunchAgent named by "label" in config.json).
 #   pr-watch-ctl.sh status | run | events | log | notify-test
 #                   pause [seconds]      no seconds: until you resume (also after a restart); seconds: a timed
-#                                        pause, the watcher starts again by itself when it ends
+#                                        pause, the watcher starts again by itself when it ends. Either way it
+#                                        stays loaded: a pause stops the PR checks, never updates
 #                   resume
 #                   blocker-on [repo] | blocker-off [repo]   the Stale-main guard ("Holds a PR until its checks
 #                                        have run on the latest main."): no repo = the top switch, repo = its short name
@@ -27,14 +28,17 @@ on_off() { [ -e "$STATE/$1" ] && echo off || echo on; }
 paused() { "$PY" "$HERE/prwatch.py" pause-state; }
 manual() { [ "$(cfg check_interval)" = 0 ]; }                   # check_interval 0: only Check now checks
 hhmm() { date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$1" +%s 2>/dev/null | xargs -I{} date -r {} "+%H:%M"; }
+looks() { [ "$(cfg update_check_interval)" != 0 ]; }            # update_check_interval 0: no update look by itself
 
 status() {
   held=$(paused)
   if [ -n "$held" ]; then
     set -- $held
-    if [ "$4" = resume ]; then echo "Watcher: paused since $(hhmm "$2"), until you resume"
-    else echo "Watcher: paused since $(hhmm "$2"), until $(hhmm "$4")"; fi
-  elif loaded && manual; then echo "Watcher: on, manual (checks only when you press Check now, or: $0 run)"
+    if [ "$4" = resume ]; then end="until you resume"; else end="until $(hhmm "$4")"; fi
+    if ! loaded; then end="$end (not loaded, so no update runs either: $0 resume)"   # a pause of an older version
+    elif looks; then end="$end (updates still run)"; fi
+    echo "Watcher: paused since $(hhmm "$2"), $end"
+  elif loaded && manual; then echo "Watcher: on, manual (checks only when you press Check now, or: $0 run$(looks && echo "; updates still run"))"
   elif loaded; then echo "Watcher: running (checks every $(cfg check_interval) s)"
   else echo "Watcher: stopped (./install.sh or: $0 resume)"; fi
   if [ -s "$STATE/.pr-watchd.last" ]; then
@@ -70,17 +74,16 @@ open_log() {
 }
 
 pause() {
+  # the pause file stops the PR checks, also after a restart; the watcher stays loaded, so updates go on
+  # (pr-watchd.py runs only its update step while paused), and a timed pause ends by itself
   if [ -n "${1:-}" ] && [ "$1" -gt 0 ] 2>/dev/null; then
     until=$("$PY" "$HERE/prwatch.py" pause-write "$1") || exit 1
-    "$LAUNCHCTL" enable "$DOMAIN/$LABEL"                       # stays loaded: it starts again by itself
-    if ! loaded && [ -f "$PLIST" ]; then "$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST" > /dev/null 2>&1; fi
-    echo "Watcher paused until $(hhmm "$until")"
   else
     "$PY" "$HERE/prwatch.py" pause-write 0 > /dev/null || exit 1
-    if loaded; then "$LAUNCHCTL" bootout "$DOMAIN/$LABEL" > /dev/null 2>&1; fi
-    "$LAUNCHCTL" disable "$DOMAIN/$LABEL"                      # stays off after a restart too
-    echo "Watcher paused until you resume"
   fi
+  "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
+  if ! loaded && [ -f "$PLIST" ]; then "$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST" > /dev/null 2>&1; fi
+  if [ -n "${until:-}" ]; then echo "Watcher paused until $(hhmm "$until")"; else echo "Watcher paused until you resume"; fi
 }
 
 resume() {
@@ -97,7 +100,9 @@ resume() {
 
 run_now() {
   if [ -n "$(paused)" ] || ! loaded; then echo "Resume first"; exit 1; fi
-  out=$("$LAUNCHCTL" kickstart -k "$DOMAIN/$LABEL" 2>&1) && echo "Check started" || { echo "Could not start a check: $out"; exit 1; }
+  mkdir -p "$STATE" && : > "$STATE/.pr-watchd.check-now"       # this start checks PRs (Manual: the others do not)
+  out=$("$LAUNCHCTL" kickstart -k "$DOMAIN/$LABEL" 2>&1) && echo "Check started" \
+    || { rm -f "$STATE/.pr-watchd.check-now"; echo "Could not start a check: $out"; exit 1; }
 }
 
 case "$1" in

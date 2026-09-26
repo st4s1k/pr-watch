@@ -120,13 +120,30 @@ class Watcher(unittest.TestCase):
             dry = box.run(CYCLE, env={"DRY_RUN": "1"})
             self.assertIn("BACKGROUND on: 0 session(s), 0 queued, 0 new; a dry run starts and stops none", dry.stdout)
 
-    def test_paused_cycle_does_nothing(self):
+    def test_a_paused_cycle_checks_no_pr(self):
+        """Only its update step runs (test_update.PausedOrManual)."""
         with Sandbox() as box:
             box.run([os.path.join(REPO, "bin", "prwatch.py"), "pause-write", "0"])
             calls = len(box.calls())
             box.run(CYCLE)
             self.assertEqual(len(box.calls()), calls)
             self.assertEqual(box.state_file(".pr-watchd.last"), "")
+
+    def test_manual_checks_prs_only_when_check_now_asked(self):
+        """Manual (check_interval 0): a start of the LaunchAgent (every 5 min, for updates) checks no PR; a start Check
+        now asked for does (it takes the flag pr-watch-ctl.sh run left), and so does a dry run by hand."""
+        with Sandbox() as box:
+            box.edit_config(lambda c: c.update(check_interval=0))
+            box.run(CYCLE)
+            self.assertEqual((box.calls(), box.state_file(".pr-watchd.last")), ([], ""))
+            flag = os.path.join(box.state, ".pr-watchd.check-now")
+            open(flag, "w").close()
+            dry = box.run(CYCLE, env={"DRY_RUN": "1"})
+            self.assertIn("HEALTH ", dry.stdout, "a dry run by hand checks")
+            self.assertTrue(os.path.exists(flag), "and leaves Check now's flag alone")
+            box.run(CYCLE)
+            self.assertNotEqual(box.state_file(".pr-watchd.last"), "")
+            self.assertFalse(os.path.exists(flag), "taken")
 
     def test_timed_pause_ends_by_itself(self):
         with Sandbox() as box:

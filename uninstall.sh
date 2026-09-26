@@ -52,7 +52,7 @@ if [ -s "$STATE/background/sessions.json" ]; then
   run /usr/bin/python3 "$REPO_DIR/bin/background.py" end-all | sed 's/^/  /' || echo "  closing the review sessions failed"
 fi
 if [ -e "$STATE/.pr-watchd.paused" ]; then
-  run "$LAUNCHCTL" enable "$DOMAIN/$LABEL"                # a pause disabled the job: leave launchd clean
+  run "$LAUNCHCTL" enable "$DOMAIN/$LABEL"                # a pause of an older version disabled the job
   run rm -f "$STATE/.pr-watchd.paused"
 fi
 if [ $RELEASE = 1 ]; then                                  # after the bootout, so the watcher cannot hold them again

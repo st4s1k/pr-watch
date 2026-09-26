@@ -440,6 +440,17 @@ class Health(unittest.TestCase):
         late = server.health_of(dict(self.W, secondsAgo=900), {})
         self.assertEqual((late["level"], late["text"]), ("red", "Stopped"))
 
+    def test_paused_says_whether_updates_go_on(self):
+        """Pause stops the PR checks, never updates: only when the watcher looks by itself (update_check_interval > 0)
+        and is loaded (a pause of an older version took it out of launchd)."""
+        stops = "No PR checks, no holds, no PR notifications until you resume."
+        paused = dict(self.W, paused={"since": stamp(40), "until": None})
+        said = [(chip["level"], chip["detail"]) for chip in (server.health_of(paused, {}, looks=True),
+                                                            server.health_of(paused, {}, looks=False),
+                                                            server.health_of(dict(paused, running=False), {}, looks=True))]
+        self.assertEqual(said, [("grey", stops + " Updates go on."), ("grey", stops),
+                                ("amber", stops + " The watcher is not loaded, so no update runs either: press Resume.")])
+
     def test_manual_is_never_late(self):
         """Manual (interval 0): only Check now checks, so the last check may be hours old and still be fine."""
         for ago in (200, 900, 86400):

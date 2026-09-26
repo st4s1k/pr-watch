@@ -267,7 +267,8 @@ class Pages(unittest.TestCase):
     def test_manual_is_a_hand_in_the_presets_and_in_the_chip(self):
         """Manual: the first button of the presets, a hand as tall as the others, lit when on. Where the guard holds
         PRs it asks first: they stay blocked until Check now (a Settings save to 0 and the setup page say so too).
-        The watcher gets no schedule; the chip shows a still hand and the age of the last check, no countdown; Pause
+        The watcher checks on no schedule (its starts every 5 min only look for updates, which the chip's tooltip says
+        when a look is on); the chip shows a still hand and the age of the last check, no countdown; Pause
         says Check now stays off; the guard's list says it blocks at the next Check now. The setup page opened in
         Manual keeps it, and ends its install without waiting for a first check. 1m brings the schedule back."""
         page = self.page()
@@ -305,8 +306,7 @@ class Pages(unittest.TestCase):
                                    " && document.getElementById('toastText').textContent"), "manual checking")
         page.wait(f"document.querySelector('{hand}').getAttribute('aria-pressed') === 'true'")
         self.assertEqual(page.js("document.querySelectorAll('#presets .on').length"), 1)
-        self.assertNotIn("StartInterval", self.plist())
-        self.assertFalse(self.plist()["RunAtLoad"])
+        self.assertEqual((self.plist()["StartInterval"], self.plist()["RunAtLoad"]), (300, False), "starts for updates only")
         chip = page.js("[$('chip').classList.contains('manual'), getComputedStyle(document.querySelector('#chip .hand')).display,"
                        " getComputedStyle($('ring')).display, $('chipText').textContent, $('chipNext').textContent,"
                        " (s => s ? s.getBoundingClientRect().width : 0)(document.querySelector('#chip .hand svg'))]")
@@ -314,6 +314,19 @@ class Pages(unittest.TestCase):
         self.assertGreater(chip[5], 0, "the hand is drawn")
         self.assertRegex(chip[3], r"^manual · (no check yet|last check .+)$")
         self.assertEqual(chip[4], "", "no countdown")
+        said = ("Object.assign(state.update, {autoUpdate: %s, checkInterval: %d}); renderChip();"
+                " $('chip').title.split('\\n').pop()")
+        self.assertEqual([page.js(said % case) for case in (("true", 21600), ("false", 21600), ("true", 0))],
+                         ["Manual: checks only when you press Check now; updates still install",
+                          "Manual: checks only when you press Check now; updates are still looked for",
+                          "Manual: checks only when you press Check now"], "update_check_interval 0: no look by itself")
+        strip = ("(w => { const was = [w.paused, w.running]; w.paused = {since: new Date().toISOString(), until: null};"
+                 " w.running = %s; Object.assign(state.update, {autoUpdate: true, checkInterval: 21600}); renderHeader();"
+                 " const said = $('pausedText').textContent; [w.paused, w.running] = was; renderHeader(); return said; })"
+                 "(state.watcher)")
+        self.assertRegex(page.js(strip % "true"), r"^Paused \d+ s(, \d+ PRs? still blocked by you)?; updates still install$")
+        self.assertRegex(page.js(strip % "false"), r"^Paused \d+ s(, \d+ PRs? still blocked by you)?$",
+                         "a watcher that is not loaded runs no update either")
         page.click("#pauseBtn")
         page.wait("document.getElementById('dialog').classList.contains('open')")
         self.assertIn("Check now stays off while paused", page.js("document.getElementById('dlgSub').textContent"))

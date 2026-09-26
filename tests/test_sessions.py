@@ -499,6 +499,27 @@ class Background(unittest.TestCase):
                       "(tmux attach -t pr-watch-api-220)\n  api#221: ", listed)
         self.assertEqual(self.box.unhandled(), [])
 
+    def test_pause_during_a_check_starts_no_pass_and_posts_no_hold(self):
+        """A pause leaves the watcher loaded (updates go on), so it no longer ends a check that runs: the pause file
+        is read again before each repo's guard and before a pass starts. Here Pause comes at the check's first gh
+        call. What waits stays in line and starts once you resume."""
+        self.box.edit_config(lambda c: c["repos"][1].update(blocker=True))      # web: the guard would hold #77, #81
+        pause = os.path.join(self.box.state, ".pr-watchd.paused")
+        pausing = os.path.join(self.box.tmp, "pausing")
+        os.makedirs(pausing)
+        with open(os.path.join(pausing, "gh"), "w") as out:
+            out.write(f"#!/bin/sh\n[ -e '{pause}' ] || echo '{{\"since\": \"2030-01-01T10:00:00Z\", \"until\": null}}'"
+                      f" > '{pause}'\nexec '{os.path.join(TESTS, 'fake-gh', 'gh')}' \"$@\"\n")
+        os.chmod(os.path.join(pausing, "gh"), 0o755)
+        self.cycle(PATH=pausing + ":" + self.box.env["PATH"])
+        self.assertTrue(os.path.exists(pause))
+        self.assertEqual((self.started(), self.queued(), self.box.mutations()), ([], [215], []))
+        self.assertNotEqual(self.box.state_file("health.json"), "", "the check itself finishes")
+        os.remove(pause)                                                         # Resume
+        self.cycle()
+        self.assertEqual(self.started(), ["pr-watch-api-215"])
+        self.assertTrue(self.pass_over("pr-watch-api-215"))
+
     def test_a_pass_over_its_time_limit_is_stopped_and_leaves_no_lock_or_claim(self):
         self.box.edit_config(lambda c: c["auto_review"].update(session_minutes=10))
         self.cycle(FAKE_CLAUDE="hang")

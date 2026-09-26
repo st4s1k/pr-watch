@@ -39,7 +39,11 @@ come at the very end: every UI item above changes them.
    follows to review a PR; needed for automatic reviews and "review PR N"), the session hook (only if you open Claude
    yourself in that repo; not needed with background reviews). One local-folder field per repo, used by the hook and by
    background reviews (the background change added its own).
-3. **Uninstall leaves nothing behind, from the UI.** "Uninstall PR Watch…" in the app's menu-bar menu and in ⚙ Settings
+3. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
+   words: "all I care is that those agents and other apps and processes are stopped"): the watcher's launchd job
+   (booted out, plist deleted), the tmux review sessions (a running pass stopped, its lock off the PR), every dashboard
+   server of this install, the login item, and the app itself; at the end it checks and shows "Nothing of PR Watch is
+   running any more" or what is left and why; tests assert no pr-watch process remains. "Uninstall PR Watch…" in the app's menu-bar menu and in ⚙ Settings
    (not only on the setup page). One dialog: the guard's holds listed with Release them; a checkbox **Keep my settings**,
    on by default (settings, your own presets and review marks stay, so a reinstall picks up where it left off); unticked,
    everything pr-watch wrote goes (Application Support, the state folder, the app's logs). Either way it removes the

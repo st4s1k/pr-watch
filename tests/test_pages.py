@@ -179,14 +179,17 @@ class Colours(unittest.TestCase):
         self.page_is_readable("ocean")
 
     def test_steampunk_page_keeps_the_headings_readable(self):
-        """The dark workshop, also under the lamp's glow and the verdigris."""
+        """Gunmetal, also under the brass and verdigris glows."""
         self.page_is_readable("steampunk")
 
     def test_steampunk_buttons_stay_off_white_under_the_mouse(self):
-        """The plain hover brightens a filled button: Steampunk's cream text would turn white. Its own hover must
-        not make the cream any lighter."""
-        cream = themes()["steampunk"]["--on-primary"]
-        self.assertLessEqual(luminance(brightened(cream, hover_brightness("steampunk"))), luminance(cream))
+        """Under the mouse the filter scales a filled button's text and fill: Steampunk's own hover darkens, so
+        neither gets any lighter, and none of it passes its text, the theme's lightest colour."""
+        tokens, hover = themes()["steampunk"], hover_brightness("steampunk")
+        self.assertLessEqual(hover, 1)
+        for colour in [tokens["--on-primary"]] + re.findall(r"#[0-9a-fA-F]{6}", tokens["--primary-bg"]):
+            with self.subTest(colour=colour):
+                self.assertLessEqual(luminance(brightened(colour, hover)), luminance(tokens["--text"]))
 
     def test_ocean_header_band_keeps_its_text_readable(self):
         """Ocean Breeze's header is a blue band: every text colour its rules set passes 4.5 on each colour of the
@@ -344,10 +347,20 @@ class Pages(unittest.TestCase):
         page.click("#themeBtn")                           # the header menu: two headings, each group's themes under it
         self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu .menuhead, #themeMenu [role=menuitemradio] b')].map(e => e.textContent)"),
                          ["Default", "Auto", "Light", "Dark", "Colour themes", "Ocean Breeze", "Cosmic Purple", "Steampunk"])
-        page.click('#themeMenu [data-theme-pick="cosmic"]')
-        self.assertEqual(page.js("document.documentElement.dataset.theme"), "cosmic")
+        picked = "[document.getElementById('themeMenu').hidden, document.documentElement.dataset.theme," \
+                 " [...document.querySelectorAll('#themeMenu [aria-checked=true]')].map(b => b.dataset.themePick)," \
+                 " document.activeElement.dataset.themePick]"
+        page.click('#themeMenu [data-theme-pick="cosmic"]')   # the menu stays open, the picked theme keeps the focus
+        self.assertEqual(page.js(picked), [False, "cosmic", ["cosmic"], "cosmic"])
         self.assertEqual(page.js(bg), "rgb(14, 10, 36)")
         self.assertIn("radial-gradient", page.js("getComputedStyle(document.body).backgroundImage"), "the starfield")
+        page.key("ArrowUp", 38)                           # the keys too: Enter and Space pick, the menu stays
+        page.key("Enter", 13)
+        self.assertEqual(page.js(picked), [False, "ocean", ["ocean"], "ocean"])
+        page.key("ArrowDown", 40)
+        page.key(" ", 32)
+        self.assertEqual(page.js(picked), [False, "cosmic", ["cosmic"], "cosmic"])
+        page.key("Escape", 27)                            # Escape closes it and gives the focus back to the button
         self.assertTrue(page.js("document.getElementById('themeMenu').hidden"))
         self.assertEqual(page.js("document.activeElement.id"), "themeBtn")
         page.click("#gearBtn")                            # the same choice in Settings
@@ -487,9 +500,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors() + setup.errors(), [])
 
     def whites(self, page):
-        """What is brighter than Steampunk's brightest cream (#f4ece0, the text on its buttons) on the page: the text
-        colour or the fill of every visible element (a switch's own input is see-through: skipped), and the knob of
-        every switch. Returns "<element> <what> <colour>" lines."""
+        """What is brighter than Steampunk's text (#e6ecef, its lightest colour) on the page: the text colour or
+        the fill of every visible element (a switch's own input is see-through: skipped), and the knob of every
+        switch. Returns "<element> <what> <colour>" lines."""
         return page.js("(limit => { const lum = c => { const p = (c.match(/[\\d.]+/g) || []).map(Number);"
                        " if (p.length < 3 || p[3] === 0) return 0;"
                        " const ch = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;"
@@ -500,18 +513,18 @@ class Pages(unittest.TestCase):
                        " const knob = e.classList.contains('track') && getComputedStyle(e, '::after').backgroundColor;"
                        " for (const [what, c] of [['color', s.color], ['fill', s.backgroundColor], ['knob', knob]])"
                        " if (c && lum(c) > limit) out.push(`${e.id || e.className || e.tagName} ${what} ${c}`); }"
-                       f" return out; }})({luminance('#f4ece0') + 1e-6})")
+                       f" return out; }})({luminance(themes()['steampunk']['--text']) + 1e-6})")
 
     def test_steampunk_keeps_its_colours_on_any_mac_with_no_white(self):
         page = self.page(f"{self.url}&theme=steampunk")
         for dark in (False, True):                        # neither Light nor Auto's dark takes over
             page.dark(dark)
-            self.assertEqual(page.js("getComputedStyle(document.body).backgroundColor"), "rgb(31, 26, 23)", dark)
-        self.assertIn("radial-gradient", page.js("getComputedStyle(document.body).backgroundImage"), "the lamp's glow")
+            self.assertEqual(page.js("getComputedStyle(document.body).backgroundColor"), "rgb(30, 35, 38)", dark)
+        self.assertIn("radial-gradient", page.js("getComputedStyle(document.body).backgroundImage"), "the brass glow")
         self.assertEqual(page.js("getComputedStyle(document.querySelector('header')).borderImageSource"), "none", "no band")
         self.assertIn("linear-gradient", page.js("getComputedStyle(document.querySelector('header'), '::after').backgroundImage"),
                       "the trim under the header")
-        self.assertEqual(page.js("getComputedStyle(document.getElementById('title')).color"), "rgb(235, 228, 218)")
+        self.assertEqual(page.js("getComputedStyle(document.getElementById('title')).color"), "rgb(230, 236, 239)")
         room = "(h => [h.getBoundingClientRect().top, h.offsetHeight, h.nextElementSibling.getBoundingClientRect().top])" \
                "(document.querySelector('header'))"
         trimmed = page.js(room)

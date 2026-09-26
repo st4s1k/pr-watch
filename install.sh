@@ -120,10 +120,11 @@ say "state folder: $STATE"
 run mkdir -p "$STATE"
 
 # 5. LaunchAgent: runs bin/pr-watchd.py every check_interval seconds, also after a restart or reboot. Manual
-#    (check_interval 0): no StartInterval line and no check at load, so only Check now starts one.
+#    (check_interval 0): no check at load, and a start every 5 min (prwatch.UPDATE_TICK) that only looks for
+#    updates, so only Check now checks PRs.
 PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 PATH_FOR_AGENT="$(dirname "$GH"):/usr/bin:/bin:/usr/sbin:/sbin"
-if [ "$INTERVAL" = 0 ]; then SCHEDULE='/__INTERVAL__/d'; RUN_AT_LOAD=false
+if [ "$INTERVAL" = 0 ]; then SCHEDULE="s|__INTERVAL__|300|g"; RUN_AT_LOAD=false
 else SCHEDULE="s|__INTERVAL__|$INTERVAL|g"; RUN_AT_LOAD=true; fi
 render_plist() {
   sed -e "s|__LABEL__|$LABEL|g" -e "s|__REPO_DIR__|$REPO_DIR|g" -e "$SCHEDULE" -e "s|__RUN_AT_LOAD__|$RUN_AT_LOAD|g" \
@@ -143,16 +144,18 @@ else
 fi
 DOMAIN=gui/$(id -u)
 START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-PAUSED=$("$PY" "$REPO_DIR/bin/prwatch.py" pause-state)
-if [ -n "$PAUSED" ] && [ "${PAUSED##* until }" = resume ]; then
-  say "watcher paused: not started. Press Resume on the dashboard."
+if "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; then run "$LAUNCHCTL" bootout "$DOMAIN/$LABEL"; fi
+run "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
+run "$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST"
+PAUSED=$("$PY" "$REPO_DIR/bin/prwatch.py" pause-state)           # "since <iso> until <iso|resume>"
+if [ -n "$PAUSED" ]; then                                         # the pause stays: it stops the PR checks only
+  END=${PAUSED##* until }
+  if [ "$END" = resume ]; then END="until you press Resume on the dashboard"
+  else END="until $(date -r "$(date -j -u -f %Y-%m-%dT%H:%M:%SZ "$END" +%s)" +%H:%M), or Resume on the dashboard"; fi
+  [ "$(cfg update_check_interval)" = 0 ] || END="$END; updates still run"
+  say "watcher paused: no PR checks $END"
   WAIT=0
-else
-  if "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; then run "$LAUNCHCTL" bootout "$DOMAIN/$LABEL"; fi
-  run "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
-  run "$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST"
-  if [ "$INTERVAL" = 0 ]; then say "manual checking: no check until you press Check now on the dashboard"; fi
-fi
+elif [ "$INTERVAL" = 0 ]; then say "manual checking: no check until you press Check now on the dashboard"; fi
 
 # 6. Desktop app: the dashboard in a window, the "your turn" count in the menu bar (this checkout's files and config)
 if [ $APP = 1 ]; then

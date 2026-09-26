@@ -496,6 +496,12 @@ function dataStale() {
   if (!state || !state.fetchedAt) return false;
   return secondsSince(state.fetchedAt) > limits().stale;
 }
+function updatesGoOn() {                               // Pause and Manual stop the PR checks, never updates
+  const u = (state && state.update) || {};
+  if (!(u.checkInterval > 0)) return "";               // 0: the watcher never looks by itself
+  if (!(state.watcher || {}).running) return "";       // not loaded: nothing runs (the chip says so)
+  return u.autoUpdate ? "updates still install" : "updates are still looked for";
+}
 function renderChip() {
   if (!state) return;
   const h = state.health || {level: "grey", kind: "plain", text: "…"}, w = state.watcher;
@@ -525,7 +531,7 @@ function renderChip() {
   chip.className = "chip " + level + (manual && !checking ? " manual" : "");
   $("chipText").textContent = text; $("chipNext").textContent = next;
   chip.title = (h.detail || "") + (checking ? "\nChecking now" : next ? `\nNext check: ${next}` : "")
-    + (manual ? "\nManual: checks only when you press Check now" : "");
+    + (manual ? "\nManual: checks only when you press Check now" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
 }
 
@@ -573,7 +579,7 @@ function renderHeader() {
   if (paused) {
     const held = state.held || 0;
     $("pausedText").textContent = `Paused ${span(secondsSince(w.paused.since) || 0)}` + (w.paused.until ? ` (until ${hhmm(w.paused.until)})` : "")
-      + (held ? `, ${held} PR${held === 1 ? "" : "s"} still blocked by you` : "");
+      + (held ? `, ${held} PR${held === 1 ? "" : "s"} still blocked by you` : "") + (updatesGoOn() ? `; ${updatesGoOn()}` : "");
     strip.classList.add("show");
   } else strip.classList.remove("show");
   renderPresets();
@@ -985,7 +991,7 @@ async function pauseOrResume() {
   if (w.paused || !w.running) { act("resume", $("pauseBtn")); return; }
   const held = state.held || 0;
   const choice = await ask({title: "Pause the watcher?", sub: Number(w.interval) === 0
-    ? "Manual: Check now stays off while paused. No holds, no notifications." : "No checks, no holds, no notifications while paused.",
+    ? "Manual: Check now stays off while paused. No holds, no PR notifications." : "No PR checks, no holds, no PR notifications while paused.",
     body: held ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you resume.</div>` : "",
     buttons: [{label: "Cancel", value: "cancel"}, {label: "1 hour", value: "hour"}, {label: "Until I resume", value: "until", primary: true}],
     focus: "cancel"});
@@ -1001,7 +1007,7 @@ function staysHeld(seconds) {                           // going Manual: only Ch
 async function setEvery(seconds) {                     // a preset: rewrites and reloads the LaunchAgent
   const body = staysHeld(seconds);
   if (body) {
-    const choice = await ask({title: "Check only when you press Check now?", sub: "Manual: the watcher never checks by itself.",
+    const choice = await ask({title: "Check only when you press Check now?", sub: "Manual: the watcher never checks PRs by itself.",
       body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Manual", value: "manual", primary: true}], focus: "cancel"});
     if (choice !== "manual") return;
   }
@@ -1296,7 +1302,7 @@ const FIELDS = [
   ["auto_review.session_minutes", "Time limit per pass (min)", "number", "A background review still running after this is stopped: its claim and its lock come off."],
   ["auto_review.stay_open_minutes", "Open for questions (min)", "number", "After its pass a background session stays open this long for your questions (e.g. tmux attach -t pr-watch-web-77), then closes. 0: it closes at once."],
   ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe; you get a notification with what changed."],
-  ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new release of this tool (in Manual: only in a Check now); the dashboard also looks once when it starts. 0 turns both off (Check for updates still works). Default 21600 (6 h); a value saved in config.json stays until you change it."],
+  ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new release of this tool (also while paused and in Manual); the dashboard also looks once when it starts. 0 turns both off (Check for updates still works). Default 21600 (6 h); a value saved in config.json stays until you change it."],
   ["update_branch", "Update from branch", "text", "The branch whose releases (tags like v1.2.0) this copy installs, e.g. main or origin/main. Empty: the branch this copy tracks."],
 ];
 let cfgLoaded = null, cfgDefaults = {}, cfgDrawn = "", saving = false, settingsReturn = null;

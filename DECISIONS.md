@@ -40,10 +40,14 @@ shipped is in `CHANGELOG.md`.
   Never approve over a standing stale-main hold.
   Why: a red required job blocks the merge anyway; waiting for it only delays the approval. Job names differ per
   team, so they live in the config, not in the skill.
-- **Manual means no check by itself.** With Manual (`check_interval: 0`) only Check now starts a check: none at
-  login, at install or on Resume. Pause turns Check now off too.
+- **Manual means no PR check by itself.** With Manual (`check_interval: 0`) only Check now checks PRs: none at
+  login, at install or on Resume. Pause turns Check now off too. Updates still run on their own schedule.
   Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Resume would post
   holds and send notifications nobody asked for.
+- **Pause and Manual stop the PR checks, never updates.** While paused or in Manual the watcher still looks for a
+  new release every `update_check_interval` (a failed look again after 30 min) and, with auto-update on, installs
+  it. The pause stays through the update.
+  Why: an update posts nothing on GitHub; an install paused with auto-update on stayed 17 commits behind.
 - **Automatic review keeps working hours; the Stale-main guard does not.** Default 08:00–19:00 local time; outside,
   events only notify. The same time twice means all day.
   Why: a pass nobody reads until morning only uses usage; the stale-main check is cheap and must hold a PR at any hour.

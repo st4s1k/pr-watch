@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The watcher: one cycle per call, started every check_interval seconds by a LaunchAgent (0 = manual: only
-Check now starts one, `pr-watch-ctl.sh run`).
+Check now starts one, `pr-watch-ctl.sh run`; the other starts only look for updates, step 3).
 
 Usage:
     pr-watchd.py                              one cycle over every repo in config.json
@@ -46,9 +46,10 @@ it is not blocked again until a new push, which clears the entry.
    auto_update, `update.py auto` installs it and sends the one notification; otherwise, or while that waits
    for a review to end (it tries again each cycle), one notification ("Update available: v1.2.0") and one
    line in events.log. A failing fetch is recorded in update.json and errors.log (the Errors panel, as is a
-   refused automatic update), is tried again after 30 min at most, and never stops the PR checks. In Manual
-   (check_interval 0) a cycle runs only on Check now, so the watcher's look and the announcement wait for
-   one; the dashboard's look at its start does not.
+   refused automatic update), is tried again after 30 min at most, and never stops the PR checks. Pause and
+   Manual stop the PR checks, never this step: while paused, and in Manual (check_interval 0) on each start
+   Check now did not ask for (the LaunchAgent starts one every 5 min, prwatch.UPDATE_TICK), the watcher runs
+   step 3 alone. An update posts nothing on GitHub. The pause stays through an update and its reload.
 
 4. Background reviews (bin/background.py), while automatic review is on with auto_review.background (the
    default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
@@ -63,7 +64,9 @@ the same PR replaces the older), else osascript. Text: "api #209: reply from jam
 
 Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-block (no holds in any repo),
 .pr-watchd.no-notify (no notifications; events are still logged), .pr-watchd.paused ({"since", "until"}:
-the cycle does nothing while it stands; a timed pause that has run out is removed and the cycle runs).
+only step 3 runs while it stands; a timed pause that has run out is removed and the cycle runs; set while a cycle
+runs, it skips the guard of the repos still to come and the start of a background pass),
+.pr-watchd.check-now (Check now started this run; taken at the start: in Manual only such a run checks PRs).
 Each cycle writes its start time to .pr-watchd.last (launchd counts the interval from the start), holds
 .pr-watchd.lock while it runs, and writes health.json at the end: startedAt, finishedAt, lastGoodAt (the
 last cycle in which every GitHub call worked), badSince, per repo ok / open PRs / the numbers of the PRs waiting for
@@ -371,12 +374,32 @@ def pause_check():
     return False
 
 
+def paused_meanwhile():
+    """True when Pause was pressed while this cycle runs. A pause leaves the watcher loaded (updates go on), so it
+    no longer ends a check that runs: the guard of each repo still to come and the start of a background pass are
+    skipped instead (what waits stays queued until you resume)."""
+    return bool(prwatch.pause_state(CONFIG))
+
+
+def check_now():
+    """True when Check now started this run (pr-watch-ctl.sh run leaves a flag for it, taken here)."""
+    try:
+        os.remove(os.path.join(STATE, prwatch.CHECK_NOW_FILE))
+        return True
+    except OSError:
+        return False
+
+
 def main():
     global CONFIG, STATE
     CONFIG = prwatch.load()
     STATE = CONFIG["state_dir"]
     os.makedirs(STATE, exist_ok=True)
-    if pause_check():
+    asked = not dry_run and check_now()                # a dry run is by hand: it leaves Check now's flag alone
+    if pause_check() or not (int(CONFIG["check_interval"]) or asked or dry_run):
+        # Paused, or a start in Manual that Check now did not ask for: step 3 alone. An update posts nothing on
+        # GitHub, and a copy left paused or in Manual would stay on an old version for good.
+        check_for_update()
         return
     with open(os.path.join(STATE, ".pr-watchd.lock"), "w") as lock:
         try:
@@ -412,7 +435,7 @@ def main():
                 failed(repo, "watch", failure)
                 # the menu bar keeps its last good count, as the dashboard keeps its cards
                 HEALTH["repos"][repo["name"]]["waiting"] = (HEALTH["previous"].get(repo["name"]) or {}).get("waiting")
-            if (repo["blocker"] or force_block) and not blocking_off:
+            if (repo["blocker"] or force_block) and not blocking_off and not paused_meanwhile():
                 try:
                     branch = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
                     block(repo, branch)
@@ -452,6 +475,8 @@ def run_background(current):
     try:
         for repo, number, lines, why in WAITS:
             background.queue(CONFIG, repo, number, lines, why)
+        if paused_meanwhile():                         # no pass starts; the time keeper watches the running ones
+            return
         said = background.tick(CONFIG, needs)
         RAN_OK.add("background")
     except Exception as failure:
@@ -488,8 +513,9 @@ def check_for_update():
         release = info["newVersion"]
         if CONFIG.get("auto_update") and info.get("autoTried") != release:
             automatic = run_auto_update()
-            if automatic and automatic.get("action") in ("updated", "refused"):
-                return                                 # update.py auto sent the one notification
+            if automatic and automatic.get("action") in ("updated", "refused", "busy"):
+                return                                 # update.py auto sent the one notification, or another
+                                                       # install (Update on the dashboard) runs and says it
         if info.get("notified") != release:
             line = f"pr-watch update available: {release}"
             if dry_run:

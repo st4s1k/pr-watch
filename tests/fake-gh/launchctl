@@ -4,7 +4,8 @@ never talks to launchd. bootstrap (RunAtLoad) and kickstart run the plist's prog
 with the plist's environment, like launchd would; its pid goes to launchd/pids (the sandbox stops it before it
 deletes its folder). FAKE_LAUNCHCTL_NO_RUN=1 skips running it.
 A plist whose PATH would find any gh but the fake one is refused (exit 78): a job started from it would call
-the real gh. Every call is logged to $HOME/.fake-gh/launchctl.log."""
+the real gh. A label with a <label>.refused file in launchd/ is refused at bootstrap (exit 5) even when enabled,
+as launchd refuses a job it cannot load. Every call is logged to $HOME/.fake-gh/launchctl.log."""
 import json
 import os
 import plistlib
@@ -80,7 +81,7 @@ def main():
             plist = plistlib.load(source)
         label = plist["Label"]
         refuse_real_gh(plist)
-        if os.path.exists(mark("disabled", label)):
+        if os.path.exists(mark("disabled", label)) or os.path.exists(mark("refused", label)):
             sys.stderr.write("Bootstrap failed: 5: Input/output error\n")
             sys.exit(5)
         if os.path.exists(mark("loaded", label)):

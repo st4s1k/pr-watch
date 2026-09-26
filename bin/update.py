@@ -21,7 +21,7 @@ Usage:
                                      the NEW code
     update.py reapply <old> <new>    re-apply what install.sh would change between two commits:
                                      Desktop app (rebuilt when it changed), LaunchAgent (only if its plist
-                                     changed), skill links
+                                     changed, or a pause from before took it out of launchd), skill links
     update.py reapply-app <old app>  the same after the desktop app was swapped (run by the new app's code;
                                      <old app> is the one it replaced): LaunchAgent, skill links
     update.py changelog [<commit>]   the CHANGELOG.md sections of a commit (default HEAD), as JSON
@@ -504,9 +504,9 @@ def remember(config, **fields):
 
 
 def age(stamp):
-    """Seconds since a now() stamp."""
+    """Seconds since a now() stamp, on the clock the tests can move (PR_WATCH_NOW)."""
     then = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-    return (datetime.now(timezone.utc) - then).total_seconds()
+    return (prwatch.clock() - then).total_seconds()
 
 
 def due(config):
@@ -609,7 +609,7 @@ def apply(config, how="updated"):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return {"ok": False, "retry": True, "message": "an update is already running"}
+            return {"ok": False, "retry": True, "busy": True, "message": "an update is already running"}
         try:
             info = local_state(config, fetch(config))
         except Exception as failure:
@@ -679,10 +679,11 @@ def first_change(commit="HEAD"):
 
 
 def auto(config):
-    """One automatic update attempt. Returns {"action": "none"|"deferred"|"updated"|"refused", "message"}.
+    """One automatic update attempt. Returns {"action": "none"|"deferred"|"busy"|"updated"|"refused", "message"}.
     Tries each release once: a refusal (local changes, diverged) is not retried until a newer release, and the
     Update button stays, with the reason. A failure that may pass by itself (a fetch, the app's download or its
-    checks) sends no notification and is tried again after RETRY."""
+    checks) sends no notification and is tried again after RETRY. "busy": another update (Update on the
+    dashboard) holds the lock: it installs, and says how it went; nothing is recorded or sent here."""
     if not config.get("auto_update"):
         return {"action": "none", "message": "auto_update is off"}
     try:
@@ -700,6 +701,8 @@ def auto(config):
     if review_running():
         return {"action": "deferred", "message": "a review is running; trying again at the next check"}
     result = apply(config, how="auto-updated")
+    if result.get("busy"):
+        return {"action": "busy", "message": result["message"]}
     done = bool(result.get("ok") and result.get("updated"))
     title = config.get("title") or "PR watch"
     if done:
@@ -794,21 +797,21 @@ def reapply(config, before, after, commits=None):
         rendered = prwatch.render_plist(config)
         with open(plist) as current:
             same = current.read() == rendered
-        if same:
+        # A pause until Resume from before took the watcher out of launchd (and disabled it), so no update came
+        # while it stood: it is loaded again, and the pause file, which stays, keeps it to the update step.
+        unloaded = bool(prwatch.pause_state(config)) and not prwatch.agent_loaded(config["label"])
+        if same and not unloaded:
             steps.append("watcher unchanged")
         elif dry:
             steps.append(f"would rewrite {os.path.basename(plist)} and reload the watcher")
-        elif (prwatch.pause_state(config) or {"until": 1})["until"] is None:   # paused until Resume: load it then
-            with open(plist + ".tmp", "w") as out:
-                out.write(rendered)
-            os.replace(plist + ".tmp", plist)
-            steps.append("watcher paused: its new settings load on Resume")
         else:
             domain = f"gui/{os.getuid()}"
             prwatch.launchctl("bootout", f"{domain}/{config['label']}")
             with open(plist + ".tmp", "w") as out:
                 out.write(rendered)
             os.replace(plist + ".tmp", plist)
+            if unloaded:
+                prwatch.launchctl("enable", f"{domain}/{config['label']}")
             loaded = prwatch.launchctl("bootstrap", domain, plist)
             steps.append("watcher reloaded" if loaded.returncode == 0
                          else "watcher reload FAILED: " + loaded.stderr.strip()[:120])

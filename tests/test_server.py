@@ -532,12 +532,15 @@ class Changes(unittest.TestCase):
         self.assertEqual(code, 200, answer)
 
     def test_pause_until_resume_blocks_check_now(self):
+        """... and keeps the watcher loaded: updates go on while paused (test_update.PausedOrManual)."""
         self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         code, answer = self.api.call("/api/action", {"action": "pause"})
         self.assertEqual(code, 200, answer)
-        self.assertIn(["disable", f"gui/{os.getuid()}/test.pr-watch.{self.box.id}"], self.box.launchctl())
+        self.assertEqual([call for call in self.box.launchctl() if call[0] in ("bootout", "disable")], [])
         d = self.api.status()
-        self.assertEqual(d["health"]["kind"], "paused")
+        self.assertEqual((d["health"]["kind"], d["watcher"]["running"]), ("paused", True))
+        self.assertEqual(d["health"]["detail"], "No PR checks, no holds, no PR notifications until you resume.",
+                         "update_check_interval 0 here: no update look by itself either (test_decisions.Health)")
         self.assertIsNone(d["watcher"]["paused"]["until"])
         code, answer = self.api.call("/api/action", {"action": "run"})
         self.assertEqual((code, answer["message"]), (409, "Resume first"))
@@ -750,8 +753,8 @@ class IntervalPresets(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (200, "manual checking"), answer)
         self.assertEqual(self.reloads(before), ["bootout", "bootstrap"])
         job = self.job()
-        self.assertEqual((job.get("StartInterval"), job["RunAtLoad"], self.saved()), (None, False, 0),
-                         "no schedule and no check at load: only Check now starts one")
+        self.assertEqual((job["StartInterval"], job["RunAtLoad"], self.saved()), (300, False, 0),
+                         "no check at load, and starts every 5 min that only look for updates: only Check now checks")
         w = answer["status"]["watcher"]
         self.assertEqual((w["interval"], w["running"]), (0, True), "loaded, the hand lit, no countdown")
         before = len(self.box.launchctl())                # Manual again: nothing to reload
@@ -768,20 +771,42 @@ class IntervalPresets(unittest.TestCase):
         code, answer = self.api.call("/api/config", {"config": dict(saved["config"], check_interval=0)})
         self.assertEqual(code, 200, answer)
         self.assertIn(f"watcher reloaded (test.pr-watch.{self.box.id}, manual)", answer["applied"])
-        self.assertEqual((self.reloads(before), self.job().get("StartInterval"), self.saved()), (["bootout", "bootstrap"], None, 0))
+        self.assertEqual((self.reloads(before), self.job()["RunAtLoad"], self.saved()), (["bootout", "bootstrap"], False, 0))
 
-    def test_paused_until_resume_loads_the_new_interval_on_resume(self):
+    def test_paused_until_resume_reloads_at_once_and_checks_once_you_resume(self):
+        """A paused watcher stays loaded (updates go on), so a new interval reloads it at once; the pause stays."""
         code, answer = self.api.call("/api/action", {"action": "pause"})
         self.assertEqual(code, 200, answer)
         before = len(self.box.launchctl())
         code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 900})
         self.assertEqual((code, answer["message"]), (200, "checking every 15 min once you resume"), answer)
-        self.assertEqual(self.job()["StartInterval"], 900)
-        self.assertNotIn("bootstrap", self.reloads(before), "a paused watcher stays unloaded")
+        self.assertEqual((self.job()["StartInterval"], self.reloads(before)), (900, ["bootout", "bootstrap"]))
         self.assertIsNotNone(self.api.status()["watcher"]["paused"])
 
+    def test_a_pause_from_before_is_named_and_a_preset_loads_it_again(self):
+        """The pause of an older version took the watcher out of launchd and disabled it, and an update by hand (git
+        pull, a new app) leaves it so: nothing runs, not even an update. The chip and the setup say it is not loaded;
+        a preset (or a Settings save) enables and loads it again, still paused."""
+        self.assertEqual(self.api.call("/api/action", {"action": "pause"})[0], 200)
+        for step in ("bootout", "disable"):
+            self.box.run([self.box.env["PR_WATCH_LAUNCHCTL"], step, f"gui/{os.getuid()}/test.pr-watch.{self.box.id}"])
+        health = self.api.status()["health"]
+        self.assertEqual((health["kind"], health["level"]), ("paused", "amber"))
+        self.assertTrue(health["detail"].endswith("The watcher is not loaded, so no update runs either: press Resume."),
+                        health)
+        _, state = self.api.call("/api/setup/state")
+        [watcher] = [entry for entry in state["checks"] if entry["key"] == "watcher"]
+        self.assertEqual((watcher["state"], watcher["text"], watcher["action"]),
+                         ("missing", f"watcher not loaded (test.pr-watch.{self.box.id}), paused", "install"))
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 900})
+        self.assertEqual((code, answer["message"]), (200, "checking every 15 min once you resume"), answer)
+        w = answer["status"]["watcher"]
+        self.assertEqual((w["running"], answer["status"]["health"]["level"]), (True, "grey"))
+        self.assertIsNotNone(w["paused"])
+
     def test_a_watcher_that_does_not_load_is_a_critical_error(self):
-        open(os.path.join(self.box.fake, "launchd", f"test.pr-watch.{self.box.id}.disabled"), "w").close()
+        refused = os.path.join(self.box.fake, "launchd", f"test.pr-watch.{self.box.id}.refused")
+        open(refused, "w").close()
         code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 300})
         self.assertEqual((code, answer["message"]), (400, "watcher not reloaded: launchctl bootstrap failed: Bootstrap "
                                                           "failed: 5: Input/output error"), answer)
@@ -795,7 +820,8 @@ class IntervalPresets(unittest.TestCase):
         self.assertEqual(code, 400, answer)
         [record] = errors(self.box).values()
         self.assertEqual((record["source"], record["count"]), ("background job", 2), "one record, not a second one")
-        code, answer = self.api.call("/api/action", {"action": "resume"})   # Resume enables and loads it again
+        os.remove(refused)
+        code, answer = self.api.call("/api/action", {"action": "resume"})   # launchd takes it again: Resume loads it
         self.assertEqual(code, 200, answer)
         self.assertEqual(answer["status"]["errors"], {"open": 1, "worst": "critical"}, "the badge stays until acknowledged")
 
@@ -806,8 +832,11 @@ class IntervalPresets(unittest.TestCase):
             plistlib.dump(job, out)
         code, answer = self.api.call("/api/action", {"action": "run"})
         self.assertEqual(code, 409, answer)
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.check-now")),
+                         "no flag left behind: in Manual the next start would check PRs by itself")
         self.assertEqual(self.api.call("/api/action", {"action": "pause"})[0], 200)
-        code, answer = self.api.call("/api/action", {"action": "resume"})
+        self.box.run([self.box.env["PR_WATCH_LAUNCHCTL"], "bootout", f"gui/{os.getuid()}/test.pr-watch.{self.box.id}"])
+        code, answer = self.api.call("/api/action", {"action": "resume"})   # not loaded: Resume loads it, refused
         self.assertEqual(code, 500, answer)
         self.assertEqual(sorted((r["source"], r["message"].split(": fake launchctl: ")[0]) for r in errors(self.box).values()),
                          [("background job", "Check now failed: Could not start a check"),
@@ -863,7 +892,7 @@ class IntervalPresets(unittest.TestCase):
         self.assertIn("Press Run it from here again", record["fixHint"])
         os.chmod(agents, 0o755)
         self.elsewhere()
-        open(os.path.join(self.box.fake, "launchd", f"test.pr-watch.{self.box.id}.disabled"), "w").close()
+        open(os.path.join(self.box.fake, "launchd", f"test.pr-watch.{self.box.id}.refused"), "w").close()
         code, answer = self.api.call("/api/action", {"action": "take-watcher"})
         self.assertEqual(code, 500, answer)
         self.assertEqual(sorted((r["source"], r["severity"]) for r in errors(self.box).values()),

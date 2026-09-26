@@ -50,8 +50,8 @@ repos[].folder is the local clone it runs in (optional).
 Environment: PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one); PR_WATCH_NOTIFIER_LOG writes
 notifications to that file instead of showing them; PR_WATCH_NO_SYSTEM_NOTIFIER=1 ignores a
 terminal-notifier outside PATH, and the desktop app's own notifications; PR_WATCH_NOW (a stamp, or a file
-holding one) fixes the clock of claims, the watch owner and the working hours (tests; the hours read it in
-the local time zone, TZ).
+holding one) fixes the clock of claims, the watch owner, the working hours and when an update look or retry is due
+(tests; the hours read it in the local time zone, TZ).
 """
 import fcntl
 import hashlib
@@ -107,6 +107,10 @@ GUARD_HINT = "Holds a PR until its checks have run on the latest main."
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 LAUNCHCTL = os.environ.get("PR_WATCH_LAUNCHCTL") or "launchctl"
 PAUSE_FILE = ".pr-watchd.paused"
+CHECK_NOW_FILE = ".pr-watchd.check-now"                # Check now started this run: in Manual only such a run checks
+UPDATE_TICK = 300                                      # Manual: the watcher starts this often, for the update step
+                                                       # alone (the shortest update_check_interval: no look, and no
+                                                       # retry 30 min after a failed one, comes more than 5 min late)
 HEALTH_FILE = "health.json"
 PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
 # The guard's own requests, word for word up to the first full stop (guard_plan writes them). A person's
@@ -1355,11 +1359,15 @@ def gh_path():
 
 def render_plist(config, repo_dir=REPO_DIR):
     """The LaunchAgent plist for this config (same template install.sh uses; same gh as install.sh). Manual
-    (check_interval 0): no StartInterval line and no check at load, so only Check now starts one."""
+    (check_interval 0): no check at load, and a StartInterval of UPDATE_TICK whose starts only do the update step
+    (pr-watchd.py checks PRs only in a start Check now asked for), so only Check now checks. The dashboard tells
+    Manual by its RunAtLoad false.
+    Why a tick in the one LaunchAgent, not a second agent or a timer in the dashboard: install, update, a move to
+    another copy and uninstall already handle this job, and the dashboard and the app do not always run."""
     gh_found = gh_path()
     every = int(config["check_interval"])
     values = {
-        "__LABEL__": config["label"], "__REPO_DIR__": repo_dir, "__INTERVAL__": str(every),
+        "__LABEL__": config["label"], "__REPO_DIR__": repo_dir, "__INTERVAL__": str(every or UPDATE_TICK),
         "__RUN_AT_LOAD__": "true" if every else "false",
         "__PATH__": f"{os.path.dirname(gh_found)}:/usr/bin:/bin:/usr/sbin:/sbin", "__HOME__": os.path.expanduser("~"),
         "__USER__": os.environ.get("USER") or os.getlogin(), "__CONFIG__": config_path(),
@@ -1367,8 +1375,6 @@ def render_plist(config, repo_dir=REPO_DIR):
     }
     with open(os.path.join(repo_dir, "launchd", "pr-watch.plist.template")) as template:
         text = template.read()
-    if not every:
-        text = "".join(line for line in text.splitlines(True) if "__INTERVAL__" not in line)
     for key, value in values.items():
         text = text.replace(key, value)
     return text

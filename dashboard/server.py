@@ -35,8 +35,8 @@ while someone looks at it.
                            {"action": "interval", "seconds": 0|60|300|900|1800|3600}: a header preset; sets
                            check_interval in config.json, then rewrites and reloads the LaunchAgent like a
                            Settings save ("checking every 5 min"; one that runs another copy is left there).
-                           0 is Manual: the LaunchAgent gets no StartInterval and no check at load, so only
-                           Check now starts a check, or
+                           0 is Manual: the LaunchAgent gets no check at load, and its starts every 5 min only
+                           look for updates, so only Check now starts a check, or
                            {"action": "take-watcher"}: the LaunchAgent ran another copy of pr-watch (watcher
                            "elsewhere" in the status); its plist is rewritten for this copy and reloaded
                            (only this and Install move the watcher between copies).
@@ -89,8 +89,8 @@ while someone looks at it.
     POST /api/update/check fetches the upstream branch and its release tags now (bin/update.py check) and returns
                            the update info; a new release found this way needs no notification (the person saw
                            it). The server also looks once when it starts, unless update_check_interval is 0 (in
-                           Manual too); the watcher announces what that finds, at its next check (in Manual: the
-                           next Check now).
+                           Manual too); the watcher announces what that finds, at its next start (also while
+                           paused, and in Manual).
     POST /api/update       fast-forwards this repo to the newest release (bin/update.py apply; the desktop app:
                            swaps in the release's app), then restarts on the same port and token
     GET  /api/setup/state  what the wizard needs: checks, gh hosts, current config, paths, the guard's holds,
@@ -256,10 +256,11 @@ def repos_config():
 
 def interval():
     """The watcher's StartInterval from its plist, so the page can count down to the next check. 0: manual (a plist
-    without one: only Check now starts a check)."""
+    with no check at load: only Check now starts a check; its StartInterval, if any, starts only the update step)."""
     try:  # the plist is what launchd really uses; config.json is the fallback
         with open(PLIST, "rb") as plist:
-            return int(plistlib.load(plist).get("StartInterval", 0))
+            job = plistlib.load(plist)
+        return int(job.get("StartInterval", 0)) if job.get("RunAtLoad") else 0
     except (OSError, ValueError, plistlib.InvalidFileException):
         return int(SETTINGS.get("check_interval", 60))
 
@@ -302,16 +303,22 @@ def failing_text(names, kinds):
     return ("GitHub down for " if kinds == {"down"} else "GitHub error in ") + ", ".join(names)
 
 
-def health_of(w, health, now=None, fetch=None):
+def health_of(w, health, now=None, fetch=None, looks=False):
     """One chip for the header: {"level": green|amber|red|grey, "kind": ok|down|paused|plain, "text",
     "since", "detail"}. The page adds the times: "GitHub down since 14:02", and "OK · 30 s ago" from the
     watcher's last finished check (lastFinished), or "checking now" alone while a check runs.
     `fetch` is the dashboard's own GitHub error ({"repos", "kind", "detail"}, the banner): the chip is
-    never green while a repo failed, in the watcher's last check or in the dashboard's own read."""
+    never green while a repo failed, in the watcher's last check or in the dashboard's own read.
+    `looks`: the watcher looks for updates by itself (update_check_interval > 0), also while paused."""
     now = now or datetime.now(timezone.utc)
     if w.get("paused"):
+        stops = "No PR checks, no holds, no PR notifications until you resume."
+        if not w.get("running"):                          # a pause of an older version took it out of launchd
+            return {"level": "amber", "kind": "paused", "text": "Paused", "since": w["paused"]["since"],
+                    "until": w["paused"]["until"],
+                    "detail": stops + " The watcher is not loaded, so no update runs either: press Resume."}
         return {"level": "grey", "kind": "paused", "text": "Paused", "since": w["paused"]["since"],
-                "until": w["paused"]["until"], "detail": "No checks, no holds, no notifications until you resume."}
+                "until": w["paused"]["until"], "detail": stops + (" Updates go on." if looks else "")}
     if not w.get("installed"):
         return {"level": "red", "kind": "plain", "text": "Not installed", "detail": "Run the setup to install the watcher."}
     if not w.get("running"):
@@ -800,7 +807,9 @@ def status(fresh=False):
     kinds = {repo.get("errorKind") for repo in broken}
     fetch = {"repos": [repo["name"] for repo in broken], "kind": kinds.pop() if len(kinds) == 1 else "error",
              "detail": "; ".join(f"{repo['name']}: {repo['error']}" for repo in broken)[:400]}
-    data.update({"title": config["title"], "watcher": w, "health": health_of(w, prwatch.read_health(config), fetch=fetch),
+    data.update({"title": config["title"], "watcher": w,
+                 "health": health_of(w, prwatch.read_health(config), fetch=fetch,
+                                     looks=int(config.get("update_check_interval") or 0) > 0),
                  "timeline": timeline[:80], "now": stamp(), "update": new_code_check(update_info()),
                  "configured": config_exists(),
                  "held": held_in(repos),
@@ -880,9 +889,9 @@ def update_info():
 
 def look_for_update():
     """One look for a new release when the server starts, as apps do at launch (the watcher looks every
-    update_check_interval; 0 turns both off). Also in Manual (check_interval 0), where the watcher looks only in a
-    Check now. The watcher announces what it finds, at its next cycle. A look that breaks goes to the Errors panel
-    (a failed fetch is recorded there by the check itself)."""
+    update_check_interval, also while paused and in Manual; 0 turns both off). The watcher announces what it finds,
+    at its next start. A look that breaks goes to the Errors panel (a failed fetch is recorded there by the check
+    itself)."""
     try:
         config = prwatch.load()
     except Exception:                                     # e.g. a config.json that does not parse: no look
@@ -1102,8 +1111,8 @@ def every_text(seconds):
 
 def set_interval(seconds):
     """A header preset: check_interval in config.json, then the LaunchAgent rewritten and reloaded the way a
-    Settings save does it (reload_agent; paused until you resume: it loads on Resume; not installed: only the
-    config; running another copy: left there). 0 is Manual. Returns (ok, message)."""
+    Settings save does it (reload_agent; paused: it checks at the new interval once you resume; not installed: only
+    the config; running another copy: left there). 0 is Manual. Returns (ok, message)."""
     if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in INTERVAL_PRESETS:
         return False, "not a preset: " + ", ".join(every_text(s) for s in INTERVAL_PRESETS)
     if not config_exists():
@@ -1124,7 +1133,8 @@ def set_interval(seconds):
     done = reload_agent(old["label"], SETTINGS)
     if any("left there" in line for line in done):
         return True, f"{every} saved here; {done[0]}"
-    return True, every + (" once you resume" if any("paused" in line for line in done) else "")
+    held = prwatch.pause_state(SETTINGS)
+    return True, every + (" once you resume" if held and held["until"] is None else "")
 
 
 def set_hours(start, end):
@@ -1410,7 +1420,6 @@ def reload_agent(old_label, config, move=False):
     plist = os.path.join(agents, config["label"] + ".plist")
     if DRY_RUN:
         return [f"would rewrite {plist} and reload {config['label']}"]
-    held = prwatch.pause_state(config)
     prwatch.launchctl("bootout", f"{domain}/{old_label}")
     if old_label != config["label"]:
         try:
@@ -1421,9 +1430,8 @@ def reload_agent(old_label, config, move=False):
     with open(plist + ".tmp", "w") as out:
         out.write(prwatch.render_plist(config))
     os.replace(plist + ".tmp", plist)
-    if held and held["until"] is None:
-        return ["watcher paused: the new settings load on Resume"]
-    loaded = prwatch.launchctl("bootstrap", domain, plist)
+    prwatch.launchctl("enable", f"{domain}/{config['label']}")          # a pause of an older version disabled it
+    loaded = prwatch.launchctl("bootstrap", domain, plist)             # also while paused: updates go on
     if loaded.returncode != 0:
         problem = "launchctl bootstrap failed: " + loaded.stderr.strip()[:160]
         report("background job", "critical", f"The watcher is not loaded: {problem}", loaded.stderr,

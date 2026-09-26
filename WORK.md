@@ -17,8 +17,8 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Building: updates keep running while the watcher is paused or in Manual (`../pr-watch-updates`). Errors part 2 is
-built and waits for its merge (`../pr-watch-dev`). One build and one full test suite at a time (`TEST_JOBS=4`).
+Next: Errors part 2 (built, waits for its merge in `../pr-watch-dev`), then the queue from the top. One build and one
+full test suite at a time (`TEST_JOBS=4`).
 
 **Live install state:** automatic review is off since Friday 2026-09-25 evening (weekend). The maintainer turns it back
 on from the dashboard. The watcher and the stale-main guard keep running.

@@ -4,6 +4,11 @@ Newest first. Every change adds a section here: the date, the short commit, a ti
 bullets that start with **Added**, **Changed** or **Fixed**. The dashboard shows these sections before an
 update, and "What's new" for the version you run.
 
+## 2026-09-26 · Settings: empty fields take their default
+- **Fixed** ⚙ Settings no longer blocks Save on a `config.json` from an older version. A key it lacks, such as "Update check every (s)", shows its default (1800) instead of an empty field you had to fill in first, and the first Save no longer asks "Reload the watcher?" when nothing changes.
+- **Changed** A field you empty goes back to its default: the default shows in grey, and Save stores it. This covers Title, GitHub host, Check every, State folder, LaunchAgent name, Tickets folder and Update check every; the setup page's Name and Check every work the same. Only a wrong value (text in a number, out of range) or an empty login stops a save.
+- **Fixed** A `null` written by hand in `config.json` counts as the default for the watcher too, so Save no longer ends in a Python error.
+
 ## 2026-09-26 · Fast tests
 - **Changed** `tests/run.sh` runs the tests side by side: each test class in parts of a few tests, as many parts at once as the Mac has CPU cores minus one. The full run takes about 2 minutes instead of about 7; `TEST_JOBS=1 tests/run.sh` runs one part at a time. `tests/run.sh test_server` and `tests/run.sh test_server.Changes` still run one module or class.
 - **Changed** Each part's output comes whole and in a fixed order; a failed part's output comes at the end, with the command to run just that part. The last line reads as before: `ALL CHECKS PASSED (Ran N tests in Xs OK )`, with N counted over all parts.

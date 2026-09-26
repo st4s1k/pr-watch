@@ -576,6 +576,12 @@ class Config(unittest.TestCase):
         self.assertTrue(prwatch.repo_entry(config, {"repo": "a/b"})["blocker"])
         self.assertFalse(prwatch.repo_entry(config, {"repo": "a/b", "blocker": False, "stale_main_guard": True})["blocker"])
 
+    def test_a_null_or_empty_key_takes_its_default(self):   # config.json edited by hand
+        config = prwatch.expand({"check_interval": None, "label": "", "reference_repos": None,
+                                 "auto_review": {"enabled": None, "max_lines": 400}})
+        self.assertEqual((config["check_interval"], config["label"], config["reference_repos"]), (60, "local.pr-watch", []))
+        self.assertEqual(config["auto_review"], {"enabled": True, "max_lines": 400, "max_per_day": None})
+
     def test_example_values_are_found(self):
         with open(os.path.join(REPO, "config.example.json")) as source:
             example = json.load(source)

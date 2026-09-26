@@ -1,7 +1,7 @@
 """The pages themselves. Every theme's colours are checked from common.css (no browser). The rest runs the dashboard
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
-fake launchctl), the header's chip and watch owner, Buy me a coffee, Recent's pages, the themes, and the page with
-browser storage off. Without Google Chrome those are skipped."""
+fake launchctl), the header's chip and watch owner, Buy me a coffee, Recent's pages, Settings with an older config,
+the themes, and the page with browser storage off. Without Google Chrome those are skipped."""
 import base64
 import json
 import os
@@ -396,6 +396,47 @@ class Pages(unittest.TestCase):
                 self.assertEqual(page.errors() + setup.errors(), [])
                 page.close(); setup.close()
                 box.stop(proc)
+
+    def test_settings_show_a_missing_key_as_its_default_and_save(self):
+        box = Sandbox()                                   # its own config: an older version wrote it
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: [c.pop(key) for key in ("update_check_interval", "check_interval", "label")])
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        field = "document.getElementById('f_update_check_interval')"
+        closed = "!document.getElementById('settings').classList.contains('open')"
+
+        def saved(*keys):
+            with open(box.config) as source:
+                config = json.load(source)
+            return tuple(config[key] for key in keys)
+        page.click("#gearBtn")
+        page.wait(f"cfgLoaded && !!{field}")
+        self.assertEqual(page.js(f"[{field}.value, {field}.placeholder]"), ["1800", "1800"], "the value in force")
+        page.click("#f_auto_update")
+        page.click("#cfgSave")
+        page.wait(closed)                                 # the interval and label in force: no "Reload the watcher?"
+        self.assertEqual(saved("auto_update", "update_check_interval", "check_interval", "label"),
+                         (True, 1800, 60, "local.pr-watch"))
+        page.click("#gearBtn")                            # a typo in a number is an error
+        page.wait(f"cfgLoaded.auto_update === true && !!{field}")
+        page.js(f"{field}.focus(); {field}.select()")
+        page.call("Input.insertText", {"text": "90e"})
+        page.click("#cfgSave")
+        self.assertEqual(page.wait("document.querySelector('#cfgForm .bad .err') && document.querySelector('#cfgForm .bad .err').textContent"),
+                         "a number of seconds")
+        page.js(f"{field}.value = ''; ['f_title', 'f_label'].forEach(id => document.getElementById(id).value = '')")
+        self.assertEqual(page.js("document.getElementById('f_title').placeholder"), "PR watch")
+        page.click("#cfgSave")                            # an emptied field goes back to its default
+        page.wait(closed)
+        self.assertEqual(saved("update_check_interval", "title", "label"), (1800, "PR watch", "local.pr-watch"))
+        setup = self.page(f"{base}/setup?t={token}", box=box,     # the setup page's Options shows them the same way
+                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        setup.js("step = 2; render()")
+        self.assertEqual(setup.js("['title', 'interval'].map(id => document.getElementById(id).placeholder)"), ["PR watch", "60"])
+        setup.js("(f => { f.value = ''; f.dispatchEvent(new Event('input')); step = 4; render(); })(document.getElementById('interval'))")
+        self.assertIn("every 60 s", setup.js("document.querySelector('.summary').textContent"))
+        self.assertEqual(page.errors() + setup.errors(), [])
 
     def test_themes_auto_follows_macos_and_the_choice_is_kept(self):
         page = self.page()

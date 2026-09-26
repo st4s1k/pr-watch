@@ -176,13 +176,13 @@ function initialAnswers() {
   return {
     host, me: c.me && c.me !== "your-github-login" ? c.me : (known && known.login) || "",
     repos: (c.repos || []).filter(r => !/^(team-rocket|rocket-labs)\//.test(r.repo)).map(r => Object.assign({}, r)),
-    title: c.title && c.title !== "Team Rocket PR watch" ? c.title : "PR watch",
+    title: c.title && c.title !== "Team Rocket PR watch" ? c.title : d.title,
     // the guard: a re-run keeps each repo's own switch unless this one is changed (then it sets them all)
     guard: (c.repos || []).length ? (c.repos || []).some(guardOf) : true, guardTouched: false, guardOff: [],
     guardSaved: Object.fromEntries((c.repos || []).map(r => [r.repo, guardOf(r)])),
     notifications: c.notifications !== false, autoReview: (c.auto_review || {}).enabled !== false,
     maxLines: (c.auto_review || {}).max_lines || "", maxPerDay: (c.auto_review || {}).max_per_day || "",
-    interval: c.check_interval || d.check_interval || 60, autoUpdate: c.auto_update === true,
+    interval: c.check_interval || d.check_interval, autoUpdate: c.auto_update === true,
     jira: {site: c.jira_site || "", email: (S.jira || {}).email || "", token: ""},
     skills: Object.values(S.skills || {}).some(Boolean), hooks: {},
   };
@@ -198,7 +198,7 @@ function buildConfig() {
   const c = Object.assign({}, S.config || {}), a = answers, d = S.defaults || {};
   for (const k of Object.keys(c)) if (k.startsWith("_")) delete c[k];
   Object.assign(c, {
-    title: a.title || "PR watch", github_host: a.host, me: a.me, check_interval: Number(a.interval) || 60,
+    title: a.title || d.title, github_host: a.host, me: a.me, check_interval: Number(a.interval) || d.check_interval,
     notifications: a.notifications, auto_update: a.autoUpdate, jira_site: (a.jira.site || "").replace(/\/$/, ""),
     auto_review: {enabled: a.autoReview, max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null},
     repos: a.repos.map(r => { const e = Object.assign({}, r, {blocker: guardFor(r)}); delete e.stale_main_guard; return e; }),
@@ -362,13 +362,13 @@ function sw(id, on, label, hint) {
 function stepOptions() {
   const a = answers;
   $("step").innerHTML = `<h2>3 · Options</h2><p class="lead">You can change all of these later in ⚙ Settings.</p>
-    <div class="form"><label for="title">Name</label><input id="title" type="text" value="${esc(a.title)}">
+    <div class="form"><label for="title">Name</label><input id="title" type="text" placeholder="${esc(S.defaults.title)}" value="${esc(a.title)}">
       <div class="help">On the dashboard, the notifications and the Desktop app.</div></div>
     ${sw("oGuard", a.guard, S.guardName || "Stale-main guard", S.guardHint || "")}
     ${sw("oNotify", a.notifications, "Notifications", "A macOS notification for each new PR event.")}
     ${sw("oAuto", a.autoReview, "Automatic review", "A coding-agent session reviews new events by itself. Off: you only get notified.")}
     ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}
-    <div class="form"><label for="interval">Check every (s)</label><input id="interval" type="number" min="30" value="${esc(a.interval)}">
+    <div class="form"><label for="interval">Check every (s)</label><input id="interval" type="number" min="30" placeholder="${esc(S.defaults.check_interval)}" value="${esc(a.interval)}">
       <div class="help">At least 30.</div></div>`;
   const saved = a.repos.filter(r => r.repo in a.guardSaved);
   const on = saved.filter(r => a.guardSaved[r.repo]).map(r => r.name), off = saved.filter(r => !a.guardSaved[r.repo]).map(r => r.name);
@@ -466,7 +466,7 @@ function stepInstall(job) {
   const summary = `<ul class="summary">
     <li><b>GitHub</b><span>${esc(a.me || "?")} on ${esc(a.host)}</span></li>
     <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : '<span class="err">none chosen (step 2)</span>'}</span></li>
-    <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? "automatic review" : "no automatic review", a.autoUpdate ? "auto-update" : "", `every ${a.interval} s`].filter(Boolean).join(" · "))}</span></li>
+    <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? "automatic review" : "no automatic review", a.autoUpdate ? "auto-update" : "", `every ${Number(a.interval) || S.defaults.check_interval} s`].filter(Boolean).join(" · "))}</span></li>
     <li><b>Extras</b><span>${esc([a.jira.site ? "Jira" : "", a.skills ? "skills" : "", hookDirs.length ? `hook in ${hookDirs.length} repo${hookDirs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
   $("step").innerHTML = `<h2>5 · Install</h2><p class="lead">Writes config.json, starts the background watcher, builds the Desktop app, runs a first check.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
     ${summary}<div id="errors"></div><div id="progress"></div>

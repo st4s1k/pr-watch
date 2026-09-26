@@ -14,6 +14,7 @@
 ## Quick start
 
 **The app:** download `PR-Watch-vX.Y.Z.dmg` from the newest release, drag **PR Watch** onto **Applications**, open it: the setup below opens in its window. See [Desktop app](#desktop-app).
+The app has no Apple certificate yet, so macOS blocks its first launch: see [The app is not signed](#the-app-is-not-signed) (one click, once).
 
 **From a git checkout** (to change the code):
 
@@ -48,12 +49,34 @@ A small native Mac app: the dashboard in its own window, and the number of PRs w
 
 1. Download **`PR-Watch-vX.Y.Z.dmg`** from the newest release (its SHA-256 is next to it: `shasum -a 256 PR-Watch-*.dmg`).
 2. Open it, drag **PR Watch** onto **Applications**, and open it from Applications (not from the disk image).
-3. A release that is not signed: macOS says it cannot check the app. Open System Settings → Privacy & Security → **Open Anyway**, once. A signed release opens straight away.
+3. The first launch is blocked once, because the app is not signed: see [The app is not signed](#the-app-is-not-signed).
 4. The first launch opens the setup; later ones the dashboard. The setup checks what a DMG cannot hold, each with a **Fix** button: `gh` and its login, Python 3 (Apple's Command Line Tools; when they are missing the app offers to install them before anything else), and Claude Code (optional, for automatic reviews).
 
 The menu-bar icon shows the count (the PRs waiting for your review pass at the watcher's last check, less the ones being reviewed now) and has **Open Dashboard**, **Check Now**, **Pause** / **Resume**, **Settings…** and **Open at Login** (on from the first launch). Notifications come in the app's name; a click opens the PR. Turned off for PR Watch in System Settings, they are off: nothing else sends them. Closing the window keeps the app in the menu bar; quitting it leaves the watcher running, as it is a background job.
 
 Settings and state live in `~/Library/Application Support/PR Watch` (`config.json`, and `state/`); the app's own log is in `~/Library/Logs/PR Watch` (a dashboard that does not start: the app shows its error and **Open the Log**). **Update** downloads the release's DMG, checks its SHA-256 and signature, swaps the app in Applications and restarts it in the background (its window comes back only if it was open); the watcher's next check runs the new version. A release is offered to the app only once its DMG and `.sha256` are attached. On an Enterprise host `gh` must be logged in there to see the releases: the setup page has its **Log in**.
+
+### The app is not signed
+
+PR Watch has no Apple Developer ID certificate (it costs a paid Apple account), so its releases are not signed or
+notarized by Apple. The first time you open it, macOS says:
+
+> *Apple could not verify "PR Watch" is free of malware that may harm your Mac or compromise your privacy.*
+
+That is what macOS says about every app from outside the App Store without Apple's certificate; it does not mean
+anything was found. To open it, once:
+
+1. Click **Done** (not *Move to Trash*).
+2. Open **System Settings → Privacy & Security** and scroll down to **Security**: "PR Watch was blocked to protect your
+   Mac". Click **Open Anyway** and confirm with your password or Touch ID.
+3. Open PR Watch again from Applications and click **Open Anyway** in the dialog.
+
+From then on it opens normally, and its updates too (the app installs them itself, after checking each DMG's SHA-256).
+In a terminal instead of steps 1-3: `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"`.
+
+To check you have the real file first: `shasum -a 256 PR-Watch-*.dmg` must print the value in the `.sha256` file next to
+the DMG on the release page. Would you rather not do any of this: install from a git checkout (see
+[Quick start](#quick-start)); an app built on your own Mac is never blocked.
 
 A git checkout gets the same window and menu bar, built on your Mac: `./install.sh` puts it on the Desktop, running the checkout's own files and `config.json` (it needs `swiftc`, from the Command Line Tools). Its notifications still come from Script Editor or terminal-notifier, and it opens at login only once you tick **Open at Login**.
 

@@ -21,7 +21,8 @@ writes; comments paged by per_page and page) with --jq for the simple forms the 
 reviewThreads query (paged by first and after), and any mutation recorded as a write; pr list; pr view;
 release create (recorded with the folder it ran in and its notes), release upload (recorded with each file's
 name and SHA-256), release edit (recorded), release download -p <name> -D <folder>; api
-repos/<owner>/<name>/releases.
+repos/<owner>/<name>/releases; repo clone (a git clone of the local bare "remote" $HOME/remotes/<owner>/<name>.git,
+made empty the first time; Sandbox.push_to pushes to it).
 Anything else fails loudly and is logged as "unhandled".
 """
 import fcntl
@@ -30,6 +31,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -412,6 +414,20 @@ def release():
     print(f"https://{HOST}/acme/pr-watch/releases/tag/{tag}")
 
 
+# ---------- repo clone ----------
+
+def clone():
+    """gh repo clone <owner/name> <folder> [-- <git flags>]: a clone of the local bare remote of that repo."""
+    if ARGS[1:2] != ["clone"] or len(ARGS) < 4:
+        die(f"fake gh: unsupported repo call: {' '.join(ARGS)}", kind="repo")
+    need_login()
+    repo(ARGS[2])                                       # an unknown repo fails as on GitHub
+    remote = os.path.join(os.path.expanduser("~"), "remotes", ARGS[2] + ".git")
+    if not os.path.isdir(remote):
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", remote], check=True)
+    subprocess.run(["git", "clone", "-q", remote, ARGS[3]], check=True)
+
+
 def main():
     if not os.path.isdir(ROOT):
         die(f"fake gh: no {ROOT}: run it through tests/sandbox.sh or tests/run.sh", 2)
@@ -427,6 +443,8 @@ def main():
         return pr()
     if ARGS[0] == "release":
         return release()
+    if ARGS[0] == "repo":
+        return clone()
     die(f"fake gh: unsupported call: {' '.join(ARGS)}", kind="other")
 
 

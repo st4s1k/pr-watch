@@ -61,6 +61,20 @@ class Installer(unittest.TestCase):
             self.assertIn("MISSING   watcher not loaded", out)
             self.assertEqual(result.returncode, 1)
 
+    def test_check_lists_tmux_and_the_claude_login_for_background_reviews(self):
+        with Sandbox() as box:
+            out = box.run(["./install.sh", "--check"]).stdout
+            self.assertIn("OK        tmux 3.5a: reviews run in the background\n", out)
+            self.assertIn("OPTIONAL  skill pr-review not linked (reviews in the background need it)\n"
+                          "            to enable: ./install.sh --skills (or the Extras step of the setup)\n", out)
+            self.assertIn("OK        Claude Code 2.9.0 (Claude Code, fake), logged in\n", out)
+            out = box.run(["./install.sh", "--check"], env={"FAKE_CLAUDE": "logged-out"}).stdout
+            self.assertIn("MISSING   Claude Code 2.9.0 (Claude Code, fake) is not logged in (automatic reviews)\n"
+                          "            fix: claude auth login\n", out)
+            out = box.run(["./install.sh", "--check"], env={"PR_WATCH_TMUX": os.path.join(box.home, "no-tmux")}).stdout
+            self.assertIn("OPTIONAL  tmux (automatic reviews run in the background, in a session you can open)\n"
+                          "            to enable: brew install tmux\n", out)
+
     def test_check_skips_repos_when_gh_is_not_logged_in(self):
         with Sandbox() as box:
             box.hosts(lambda h: h["github.com"].update(state="logged-out"))

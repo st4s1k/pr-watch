@@ -167,6 +167,13 @@ class Turns(unittest.TestCase):
         self.assertEqual(server.turn_of(self.pr(rebaseBlock=True)), "author")
         self.assertEqual(server.turn_of(self.pr()), "author")
 
+    def test_a_background_pass_is_reviewing_before_its_lock(self):
+        running, done = {"phase": "reviewing", "startedAt": stamp(1)}, {"phase": "open"}
+        self.assertEqual(server.turn_of(self.pr(background=running, waitingForReview="new PR by x: t")), "reviewing")
+        self.assertEqual(server.reason_of(self.pr(background=running), "reviewing"), "Starting in the background")
+        self.assertEqual(server.since_of(self.pr(background=running), "reviewing", []), running["startedAt"])
+        self.assertEqual(server.turn_of(self.pr(background=done)), "author", "a finished pass: the PR's own turn")
+
     def test_reasons_are_one_plain_sentence(self):
         said = lambda **kw: server.reason_of(self.pr(**kw), server.turn_of(self.pr(**kw)))
         self.assertEqual(said(waitingForReview="new replies or reviews from james"), "james replied")
@@ -511,6 +518,25 @@ class Words(unittest.TestCase):
                 said = prwatch.describe(f"web PR 80: released from {by} ({why})", "action")
                 self.assertEqual((said["short"], said["kind"]), (f"web #80 released: {why}", "released"))
 
+    def test_background_review_lines_in_recent(self):
+        for line, short, kind in (
+                ("started (tmux pr-watch-web-77)", "web #77: review started in the background", "other"),
+                ("finished; tmux pr-watch-web-77 stays open 30 min for questions", "web #77: review finished", "other"),
+                ("stopped: over its 30 min limit (tmux pr-watch-web-77)", "web #77: review stopped: over its 30 min limit",
+                 "failed"),
+                ("stopped from the dashboard", "web #77: review stopped from the dashboard", "other"),
+                ("failed: the session ended before its pass did (tmux pr-watch-web-77)",
+                 "web #77: review failed: the session ended before its pass did", "failed"),
+                ("not started: folder /x not found", "web #77: review not started: folder /x not found", "failed"),
+                ("not started: Claude Code is not logged in (claude auth login); it waits, tried again at each check",
+                 "web #77: review not started: Claude Code is not logged in (claude auth login)", "failed"),
+                ("closed while a recheck ran (tmux pr-watch-web-77)", "web #77: review closed while a recheck ran", "other"),
+                ("may be waiting for your answer; no claim 3 min after its start (tmux pr-watch-web-77)",
+                 "web #77: review may be waiting for your answer", "failed")):
+            said = prwatch.describe(f"web PR 77: background review {line}", "action")
+            self.assertEqual((said["short"], said["kind"], said["number"]), (short, kind, 77), line)
+        self.assertEqual(prwatch.describe("background failed: bad JSON", "action")["short"], "background failed")
+
     def test_failure_log_lines_in_recent(self):
         still = prwatch.describe("api block still failing since 14:02 UTC: gh api: error connecting", "action")
         self.assertEqual((still["short"], still["kind"]), ("api: block still failing", "failed"))
@@ -671,7 +697,8 @@ class Config(unittest.TestCase):
                                  "auto_review": {"enabled": None, "max_lines": 400}})
         self.assertEqual((config["check_interval"], config["label"], config["reference_repos"]), (60, "local.pr-watch", []))
         self.assertEqual(config["auto_review"], {"enabled": True, "max_lines": 400, "max_per_day": None,
-                                                 "hours": {"from": "08:00", "to": "19:00"}})
+                                                 "hours": {"from": "08:00", "to": "19:00"}, "background": True,
+                                                 "session_minutes": 30, "stay_open_minutes": 30})
 
     def test_example_values_are_found(self):
         with open(os.path.join(REPO, "config.example.json")) as source:

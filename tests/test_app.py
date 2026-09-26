@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import plistlib
+import shlex
 import shutil
 import signal
 import subprocess
@@ -540,6 +541,36 @@ class Unbuilt(unittest.TestCase, App):
                                stdin="")
         self.assertIn(f"runs as LaunchAgent test.pr-watch.{self.box.id} over the repos in {self.config}.", started.stdout)
         self.assertIn(os.path.join(self.app, PART, "bin").replace(" ", "\\ ") + "/watch-prs.py claim", started.stdout)
+
+    def test_a_background_review_runs_from_inside_the_app(self):
+        """The app's paths have spaces (the scripts in the bundle, the state in Application Support): the session
+        runs in its clone there, and the commands its prompt gives (claim, mark, release) run as given."""
+        state = os.path.join(self.support, "state")
+        shutil.copytree(self.box.state, state, dirs_exist_ok=True)   # the seeded state: api #215 is new since then
+        self.box.background_on()
+        self.configure()
+        cycle = self.py("pr-watchd.py", env={"PR_WATCH_NOW": "2026-09-25T10:00:00Z", "PR_WATCH_BEAT": "3600"})
+        self.assertEqual(cycle.returncode, 0, cycle.stderr)
+        sessions = os.path.join(state, "background", "sessions.json")
+
+        def pass_over():
+            with open(sessions) as source:
+                return json.load(source)["pr-watch-api-215"].get("passEndedAt")
+        self.assertTrue(self.box.wait_for(pass_over, timeout=20, step=0.1), self.box.lines("claude.log"))
+        [start] = [args for args in self.box.tmux() if args[0] == "new-session" and "pr-watch-api-215" in args]
+        self.assertEqual(start[start.index("-c") + 1], os.path.join(state, "checkouts", "api"))
+        [run] = [entry for entry in self.box.lines("claude.log") if "args" in entry]
+        watch = os.path.join(self.app, PART, "bin", "watch-prs.py")
+        self.assertEqual((run["cwd"], run["env"]["PR_WATCH_CONFIG"]), (os.path.join(state, "checkouts", "api"), self.config))
+        self.assertIn(f"{shlex.quote(watch)} claim api 215 <head> ", run["args"][0])
+        self.assertIn(f"Bash({shlex.quote(watch)} *)", run["args"])
+
+        def steps():                                      # the release is logged once its command has returned
+            return [(entry["step"], entry["rc"]) for entry in self.box.lines("claude.log") if "step" in entry]
+        self.box.wait_for(lambda: len(steps()) >= 6, step=0.1)
+        self.assertEqual(steps(), [("head", 0), ("claim", 0), ("lock", 0), ("dismiss", 0), ("mark", 0), ("release", 0)])
+        with open(os.path.join(state, "actions.log")) as log:
+            self.assertIn("api PR 215: background review started (tmux pr-watch-api-215)", log.read())
 
     def test_notifications_come_from_the_app(self):
         env = {"PR_WATCH_NO_SYSTEM_NOTIFIER": ""}

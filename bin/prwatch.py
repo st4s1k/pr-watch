@@ -44,6 +44,8 @@ for each new event whether a coding-agent session should start a review pass ("a
 you ("notify only (<reason>)"): off, repo off, outside its working hours (auto_review.hours, local time,
 08:00-19:00 by default), over max_lines, or max_per_day reached. The "auto" decisions are counted per local
 day in <state_dir>/review-count.json. The Stale-main guard does not look at the hours: it runs around the clock.
+With auto_review.background (on by default) the watcher starts that session itself, in tmux (bin/background.py);
+repos[].folder is the local clone it runs in (optional).
 
 Environment: PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one); PR_WATCH_NOTIFIER_LOG writes
 notifications to that file instead of showing them; PR_WATCH_NO_SYSTEM_NOTIFIER=1 ignores a
@@ -94,7 +96,8 @@ DEFAULTS = {
     "auto_review": {},
     "repos": [],
 }
-AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "hours": {"from": "08:00", "to": "19:00"}}
+AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "hours": {"from": "08:00", "to": "19:00"},
+                 "background": True, "session_minutes": 30, "stay_open_minutes": 30}
 HHMM = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])$")
 HOURS_RULE = "a time of day, 24 h (HH:MM, e.g. 08:00)"
 LINES = re.compile(r"\((\d+) lines?\)")
@@ -120,6 +123,7 @@ NOTE_MARK = "<!-- pr-watch:stale-main {head} -->"
 NOTE_SEEN = re.compile(r"<!-- pr-watch:stale-main ([0-9a-f]{40}) -->")
 NO_BLOCK_FILE = ".pr-watchd.no-block"
 FIRST_LOOK = "notify only (first look)"                # the first cycle over a repo: nothing is auto-reviewed
+OUTSIDE = "notify only (outside "                      # outside the working hours: a background pass waits for them
 
 
 def now():
@@ -189,6 +193,7 @@ def repo_entry(config, entry):
         "me": entry.get("me") or config["me"],
         "blocker": guard_of(entry),
         "auto_review": entry.get("auto_review", True),
+        "folder": os.path.expanduser(entry["folder"]) if entry.get("folder") else None,   # the local clone, optional
     }
 
 
@@ -503,7 +508,8 @@ def report(source, severity, message, detail=None, fix_hint=None, link=None, sta
     One record per distinct error (error_key: the source, the repo, and the message without its numbers, ids and
     times): a repeat counts up, moves lastSeen and keeps the newest message, detail, fix hint and link. source: the
     part that failed ("watcher", "dashboard", "updates", "reference repos", "settings", "background job", "setup",
-    "team presets"); severity: info, warning, error or critical; repo: the name of the repo it is about, if any.
+    "team presets", "background reviews"); severity: info, warning, error or critical; repo: the name of the repo it
+    is about, if any.
     Tokens and passwords are blanked out first. The record returned has "new": True for an error not seen before,
     or one that happens again after it stopped: what a notification would announce. Such a comeback is no longer
     acknowledged. It stopped when recovered() was called for it; or, when the caller never calls recovered()
@@ -969,6 +975,12 @@ def describe(text, source="event"):
             step = text.split(" failed: ")[0]
             return {"short": step.replace(" ", ": ", 1) + " failed", "kind": "failed", "name": step.split()[0],
                     "number": None}
+        if found and body.startswith("background review "):   # bin/background.py: started, finished, stopped, failed
+            what = re.split(r" \(tmux |; ", body[len("background review "):])[0]
+            return {"short": f"{tag}: review {what}" + (" in the background" if what == "started" else ""),
+                    "kind": "failed" if what.startswith(("failed", "not started", "stopped: over", "may be waiting"))
+                    else "other",
+                    "name": name, "number": number}
         if body.startswith("request changes"):
             why = "conflicts with main" if "conflicts with" in body else "checks ran on old main"
             return {"short": f"{tag} held: {why}", "kind": "held", "name": name, "number": number}
@@ -1193,7 +1205,7 @@ def review_decision(config, repo, lines, done_today=None, now=None):
         return False, "notify only (repo off)"
     hours = working_hours(config, now)
     if not hours["active"]:
-        return False, f"notify only (outside {hours['window']})"
+        return False, f"{OUTSIDE}{hours['window']})"
     max_lines = settings.get("max_lines")
     if max_lines and lines is not None and lines > int(max_lines):
         return False, f"notify only (over {int(max_lines)} lines)"

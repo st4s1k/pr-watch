@@ -186,7 +186,9 @@ function initialAnswers() {
     hoursTo: ((c.auto_review || {}).hours || {}).to || d.auto_review.hours.to,
     interval: c.check_interval ?? d.check_interval, autoUpdate: c.auto_update === true,   // 0: manual
     jira: {site: c.jira_site || "", email: (S.jira || {}).email || "", token: ""}, jiraTeam: c.jira_team || "",
-    skills: Object.values(S.skills || {}).some(Boolean), hooks: {},
+    skills: Object.values(S.skills || {}).some(Boolean),
+    // each repo's local folder (repos[].folder: where its background reviews run), and the session hook there
+    hooks: Object.fromEntries((c.repos || []).filter(r => r.folder).map(r => [r.name || r.repo.split("/")[1], {on: false, dir: r.folder}])),
   };
 }
 function guardOf(r) { return r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false; }
@@ -202,9 +204,15 @@ function buildConfig() {
   Object.assign(c, {
     title: a.title || d.title, github_host: a.host, me: a.me, check_interval: a.interval === "" ? d.check_interval : Number(a.interval),
     notifications: a.notifications, auto_update: a.autoUpdate, jira_site: (a.jira.site || "").replace(/\/$/, ""), jira_team: a.jiraTeam,
-    auto_review: {enabled: a.autoReview, max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null,
-                  hours: {from: a.hoursFrom.trim(), to: a.hoursTo.trim()}},
-    repos: a.repos.map(r => { const e = Object.assign({}, r, {blocker: guardFor(r)}); delete e.stale_main_guard; return e; }),
+    auto_review: Object.assign({}, c.auto_review, {enabled: a.autoReview,   // keys this page does not ask (background, ...) stay
+                  max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null,
+                  hours: {from: a.hoursFrom.trim(), to: a.hoursTo.trim()}}),
+    repos: a.repos.map(r => {
+      const e = Object.assign({}, r, {blocker: guardFor(r)}), dir = ((a.hooks[r.name] || {}).dir || "").trim();
+      delete e.stale_main_guard;
+      if (dir) e.folder = dir; else delete e.folder;
+      return e;
+    }),
   });
   for (const k of ["state_dir", "label", "tickets_dir", "update_check_interval", "update_branch"]) if (c[k] === undefined) c[k] = d[k];
   if (c.reference_repos === undefined) c.reference_repos = [];
@@ -429,7 +437,7 @@ function stepOptions() {
       <div class="help">On the dashboard, the notifications and the Desktop app.</div></div>
     ${sw("oGuard", a.guard, S.guardName || "Stale-main guard", S.guardHint || "")}
     ${sw("oNotify", a.notifications, "Notifications", "A macOS notification for each new PR event.")}
-    ${sw("oAuto", a.autoReview, "Automatic review", "A coding-agent session reviews new events by itself. Off: you only get notified.")}
+    ${sw("oAuto", a.autoReview, "Automatic review", "Claude Code reviews new events by itself, one PR at a time, in the background (tmux). Off: you only get notified.")}
     ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}
     <div class="form"><label for="interval">Check every (s)</label><input id="interval" type="number" min="0" placeholder="${esc(S.defaults.check_interval)}" value="${esc(a.interval)}">
       <div class="help">At least 30. 0 is Manual: checks only when you press Check now on the dashboard.</div></div>`;
@@ -480,7 +488,7 @@ function stepExtras() {
     <div class="section">Coding agent (Claude Code)</div>
     <div class="opt"><label class="switch"><input type="checkbox" id="oSkills" ${a.skills ? "checked" : ""}><span class="track"></span></label>
       <div class="text"><b>Install the review skills</b><span class="hint">Links pr-review, jira-ticket, simple-message and check-reference into ~/.claude/skills. Never overwrites your own folders.</span></div></div>
-    <p class="hint" style="margin:10px 0 4px">Session hook per repo: new sessions in that folder list the PRs waiting. Added to its .claude/settings.local.json, with a backup.</p>
+    <p class="hint" style="margin:10px 0 4px">Local folder per repo: your clone of it, where its background reviews run (without one, in a copy pr-watch keeps). Tick it to also add the session hook there, for sessions you open yourself: they list the PRs waiting. Added to its .claude/settings.local.json, with a backup.</p>
     ${hooks}
     <p class="hint" style="margin:12px 0 4px">In auto mode the agent needs these permission rules (add them to permissions.allow in ~/.claude/settings.json):</p>
     <div class="rules" id="rules">${rules.map(esc).join(",\n")}</div><button class="linkbtn" data-copy="${esc(rules.join(",\n"))}">Copy rules</button>`;
@@ -495,7 +503,7 @@ function stepExtras() {
   };
   $("oSkills").onchange = e => a.skills = e.target.checked;
   document.querySelectorAll("[data-hook]").forEach(b => b.onchange = () => { const n = b.dataset.hook; a.hooks[n] = Object.assign(a.hooks[n] || {dir: ""}, {on: b.checked}); delete hookState[a.hooks[n].dir]; render(); });
-  document.querySelectorAll("[data-hookdir]").forEach(i => i.onchange = () => { const n = i.dataset.hookdir, dir = i.value.trim(); a.hooks[n] = Object.assign(a.hooks[n] || {on: true}, {dir}); delete hookState[dir]; render(); });
+  document.querySelectorAll("[data-hookdir]").forEach(i => i.onchange = () => { const n = i.dataset.hookdir, dir = i.value.trim(); a.hooks[n] = Object.assign(a.hooks[n] || {on: false}, {dir}); delete hookState[dir]; render(); });
   checkHooks();
   wireCommon();
   const unknown = a.repos.filter(r => !(a.hooks[r.name] && a.hooks[r.name].dir)).map(r => r.name);
@@ -583,12 +591,13 @@ async function install() {
   if (!r.ok) {
     installing = false; $("installBtn").disabled = false; $("progress").innerHTML = ""; $("back").style.visibility = "visible";
     const errs = r.errors || {};
-    const where = k => at(k === "me" || k === "github_host" || k.startsWith("repos") ? stepRepos : k.startsWith("hooks.") ? stepExtras : stepOptions);
+    const where = (k, v) => at(k.startsWith("hooks.") || /^local folder/.test(v) ? stepExtras
+      : k === "me" || k === "github_host" || k.startsWith("repos") ? stepRepos : stepOptions);
     const label = k => k.startsWith("repos.") ? (a.repos[Number(k.split(".")[1])] || {}).repo || k
       : k.startsWith("hooks.") ? `Session hook for ${(hookList[Number(k.split(".")[1])] || [k])[0]}` : k;
     for (const [k, v] of Object.entries(errs)) if (k.startsWith("hooks.") && hookDirs[Number(k.split(".")[1])]) hookState[hookDirs[Number(k.split(".")[1])]] = {ok: false, text: v};
     $("errors").innerHTML = `<div class="warnbox bad">${esc(r.message || "Not installed.")}<ul class="plain">${Object.entries(errs).map(([k, v]) =>
-      `<li><b>${esc(label(k))}</b> ${esc(v)} <button class="linkbtn" data-goto="${where(k)}">Fix in step ${where(k) + 1}</button></li>`).join("")}</ul></div>`;
+      `<li><b>${esc(label(k))}</b> ${esc(v)} <button class="linkbtn" data-goto="${where(k, v)}">Fix in step ${where(k, v) + 1}</button></li>`).join("")}</ul></div>`;
     document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { step = Number(b.dataset.goto); render(); });
     return;
   }

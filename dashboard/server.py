@@ -28,6 +28,10 @@ while someone looks at it.
                                       auto-review-off|open-events|open-log}, or
                            {"action": "repo-blocker-on|repo-blocker-off|repo-auto-review-on|repo-auto-review-off",
                             "repo": "<short name>" [, "release": ["web#80", ...]]}  -> pr-watch-ctl.sh, or
+                           {"action": "review-stop|review-close", "repo": "<short name>", "pr": <number>}: a
+                           background review session (bin/background.py): Stop ends a running pass (its claim
+                           released, its lock dismissed), Close closes a finished pass's window now (DRY_RUN=1:
+                           says it would), or
                            {"action": "interval", "seconds": 0|60|300|900|1800|3600}: a header preset; sets
                            check_interval in config.json, then rewrites and reloads the LaunchAgent like a
                            Settings save ("checking every 5 min"; one that runs another copy is left there).
@@ -99,10 +103,13 @@ while someone looks at it.
                            before it saves anything. uninstall {"preview": true} lists the guard's standing holds;
                            {"release": ["web#77", ...]} dismisses those after the watcher is removed.
 
-/api/status also carries "version" and "update" (see bin/update.py), "errors" ({open, worst}: the Errors button's
-badge), and "support": the maintainer's details from the tracked support.json for "Buy me a coffee" ({label, method,
-phone, note}; null when the file is missing or empty, and the button is hidden). /api/setup/state carries "support"
-too. Nothing is sent anywhere.
+/api/status also carries "background" ({"active", "why", "failing", "wanted"}: whether the watcher starts the review
+sessions itself, and {why, since} while no PR can start (not logged in); each PR has its "background" session {name,
+phase reviewing|open, startedAt, endsAt, closesAt, asking, attach} (asking: since when a pass with no claim may wait
+for an answer) and its "queued" entry {why auto|hours, at}), "version" and "update" (see bin/update.py), "errors"
+({open, worst}: the Errors button's badge), and "support": the maintainer's details from the tracked support.json for
+"Buy me a coffee" ({label, method, phone, note}; null when the file is missing or empty, and the button is hidden).
+/api/setup/state carries "support" too. Nothing is sent anywhere.
 
 What fails here goes to errors.log too (prwatch.report): a repo GitHub does not answer, a Settings save, launchctl
 (Pause, Resume, Check now, a reloaded watcher), the setup's install and uninstall, updates, and a setup request
@@ -134,6 +141,7 @@ REPO_DIR = os.path.dirname(HERE)
 BIN = os.path.join(REPO_DIR, "bin")
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, BIN)
+import background  # noqa: E402
 import prwatch  # noqa: E402
 import refs  # noqa: E402
 import setup  # noqa: E402
@@ -597,9 +605,10 @@ def unblocked():
 # ---------- what each card says ----------
 
 def turn_of(pr):
-    """Whose turn it is: "reviewing" (a review runs), "me", "author", or "done" (approved or draft)."""
+    """Whose turn it is: "reviewing" (a review runs: its lock, or a background pass that has not posted it yet),
+    "me", "author", or "done" (approved or draft)."""
     ci = pr.get("ci") or {}
-    if pr.get("liveLock"):
+    if pr.get("liveLock") or (pr.get("background") or {}).get("phase") == "reviewing":
         return "reviewing"
     if pr.get("waitingForReview"):
         return "me"
@@ -618,7 +627,12 @@ def reason_of(pr, turn):
     ci = pr.get("ci") or {}
     if turn == "reviewing":
         lock = pr.get("lock") or {}
-        return f"Reviewing · step {lock['step']} of {lock['of']} · {lock['name']}" if lock.get("step") else "Reviewing now"
+        if lock.get("step"):
+            return f"Reviewing · step {lock['step']} of {lock['of']} · {lock['name']}"
+        if pr.get("liveLock"):
+            return "Reviewing now"
+        # a background pass with no claim after 3 min: Claude Code may be asking something (trust a new folder?)
+        return "May be waiting for your answer" if (pr.get("background") or {}).get("asking") else "Starting in the background"
     if turn == "me":
         why = pr.get("waitingForReview") or ""
         if why.startswith("new PR by "):
@@ -681,7 +695,7 @@ def since_of(pr, turn, events, marked=None):
     events = events or []
     newest_event = events[-1][0] if events else None
     if turn == "reviewing":
-        return (pr.get("lock") or {}).get("changedAt")
+        return (pr.get("lock") or {}).get("changedAt") or (pr.get("background") or {}).get("startedAt")
     if turn == "me":
         why = pr.get("waitingForReview") or ""
         # the watcher logs each new reason once, after your last review pass: a line with the same words
@@ -755,12 +769,15 @@ def status(fresh=False):
     done_today = prwatch.auto_today(config)
     events = event_lines()
     claims = prwatch.live_claims(config)                 # who holds each running review pass
+    sessions = background.listing(config)                # the review sessions the watcher started (tmux)
     repos = []
     for repo in data["repos"]:
         entry = by_name.get(repo["name"], {})
         marks = marks_of(repo["name"])
         prs = []
         for pr in repo.get("prs", []):
+            key = f"{repo['name']}#{pr['number']}"
+            pr = dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key))
             turn = turn_of(pr)
             since = since_of(pr, turn, events.get((repo["name"], pr["number"])), marks.get(str(pr["number"])))
             prs.append(dict(pr, review=decision(config, entry, pr, done_today), turn=turn,
@@ -773,6 +790,8 @@ def status(fresh=False):
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
                           "hours": prwatch.working_hours(config)}
+    data["background"] = {"active": sessions["active"], "why": sessions["why"], "failing": sessions["failing"],
+                          "wanted": bool(settings.get("enabled", True) and settings.get("background", True))}
     urls = {repo["name"]: f"https://{repo['host']}/{repo['repo']}" for repo in config["repos"]}
     timeline = tail("events.log", "event", urls) + tail("actions.log", "action", urls)
     timeline.sort(key=lambda item: item["at"], reverse=True)
@@ -1201,7 +1220,14 @@ def validate(raw):
     else:
         errors["approval_skip_checks"] = "check names, one per line"
     review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
-    cleaned_review = {"enabled": bool(given("enabled", review, prwatch.AUTO_DEFAULTS))}
+    cleaned_review = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background")}
+    for key, least in (("session_minutes", 1), ("stay_open_minutes", 0)):
+        try:
+            cleaned_review[key] = int(given(key, review, prwatch.AUTO_DEFAULTS))
+            if cleaned_review[key] < least:
+                raise ValueError
+        except (TypeError, ValueError):
+            errors[f"auto_review.{key}"] = f"a whole number of minutes, {least} or more"
     for key in ("max_lines", "max_per_day"):
         value = review.get(key)
         if value in (None, "", 0):
@@ -1249,6 +1275,11 @@ def validate(raw):
         cleaned = {"repo": repo, "name": name, "blocker": prwatch.guard_of(entry)}
         if entry.get("auto_review") is False:                 # on is the default and is not written
             cleaned["auto_review"] = False
+        folder = str(entry.get("folder", "") or "").strip()
+        if folder:                                            # where its background reviews run; optional
+            cleaned["folder"] = folder
+            if not os.path.exists(os.path.join(os.path.expanduser(folder), ".git")) and field not in errors:
+                errors[field] = f"local folder: {folder} is not a git folder"
         if repo_host and repo_host != host:
             cleaned["host"] = repo_host
         if str(entry.get("me", "") or "").strip() and entry["me"].strip() != clean.get("me"):
@@ -1876,7 +1907,8 @@ PRESET_CHANGES = {"/api/presets/save": save_preset, "/api/presets/delete": delet
 # ---------- setup wizard ----------
 
 SETUP = {"logins": {}, "job": None}
-BREW = {"brew-gh": ["gh"], "brew-notifier": ["terminal-notifier"], "brew-claude": ["--cask", "claude-code"]}
+BREW = {"brew-gh": ["gh"], "brew-notifier": ["terminal-notifier"], "brew-claude": ["--cask", "claude-code"],
+        "brew-tmux": ["tmux"]}                          # the setup's Fix buttons
 
 
 def setup_state():
@@ -2296,6 +2328,16 @@ class Handler(BaseHTTPRequestHandler):
                     report("background job", "error", f"Run it from here failed: {failure}", traceback.format_exc(),
                            "Press Run it from here again. If it fails again: ⚙ Settings → Re-run setup → Install.")
             self.send(200 if ok else 500, {"ok": ok, "message": message, "status": status()})
+            return
+        if action in ("review-stop", "review-close"):
+            try:
+                number = int(request.get("pr"))
+                ok, message = (True, f"{repo} #{number}: would {action[len('review-'):]} its session (dry run)") if DRY_RUN \
+                    else background.end(prwatch.load(), str(repo or ""), number)
+            except (TypeError, ValueError):
+                ok, message = False, "which PR?"
+            cache["at"] = 0.0
+            self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action == "interval":
             try:

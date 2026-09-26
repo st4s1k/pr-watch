@@ -1,0 +1,82 @@
+#!/usr/bin/python3
+"""A stub claude for the tests. `claude --version` prints a version; `claude auth status` says logged in (exit 0),
+or not (exit 1) with FAKE_CLAUDE=logged-out. Otherwise it plays the interactive session a background review starts:
+it logs its arguments, its folder and its PR_WATCH_* environment to $HOME/.fake-gh/claude.log, then does the pass
+FAKE_CLAUDE names, with the commands its prompt gives (read as a shell reads them: a path with a space is quoted):
+    pass (default)  claim, post the "reviewing" lock, mark, dismiss the lock, release; then it waits, open for questions
+    hang            claim and post the lock, then it waits: a pass that runs past its time limit
+    ask             it waits before it does anything: a question on the screen (trust this folder?)
+    fail            exits at once with an error, as a Claude Code that cannot start
+Each step is logged too ({"step", "rc"}). It waits until it is stopped, or until its sandbox is gone."""
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+
+ROOT = os.environ.get("FAKE_GH_DIR") or os.path.join(os.path.expanduser("~"), ".fake-gh")
+ARGS = sys.argv[1:]
+
+
+def log(entry):
+    with open(os.path.join(ROOT, "claude.log"), "a") as out:
+        out.write(json.dumps(entry) + "\n")
+
+
+def run(step, command, stdin=None):
+    done = subprocess.run(command, capture_output=True, text=True, input=stdin)
+    log({"step": step, "rc": done.returncode, "out": (done.stdout + done.stderr).strip()[:300]})
+    return done
+
+
+def found(pattern, text):
+    match = re.search(pattern, text)
+    if not match:
+        log({"step": "prompt", "error": f"no match for {pattern}"})
+        sys.exit(2)
+    return match.groups()
+
+
+def wait():
+    while os.path.isdir(ROOT):
+        time.sleep(0.2)
+
+
+def main():
+    if not os.path.isdir(ROOT):
+        sys.exit(f"fake claude: no {ROOT}: run it through tests/sandbox.py or tests/run.sh")
+    if ARGS[:1] == ["--version"]:
+        print("2.9.0 (Claude Code, fake)")
+        return
+    if ARGS[:2] == ["auth", "status"]:
+        logged_in = os.environ.get("FAKE_CLAUDE") != "logged-out"
+        print(json.dumps({"loggedIn": logged_in, "authMethod": "claude.ai" if logged_in else "none"}))
+        sys.exit(0 if logged_in else 1)
+    log({"args": ARGS, "cwd": os.getcwd(),
+         "env": {key: value for key, value in os.environ.items() if key.startswith("PR_WATCH_")}})
+    mode = os.environ.get("FAKE_CLAUDE", "pass")
+    if mode == "fail":
+        sys.exit("error: Claude Code could not start")
+    if mode == "ask":
+        return wait()
+    prompt = ARGS[0]
+    number, full = found(r"Review PR (\d+) of (\S+) \(", prompt)
+    watch, _, name, _, _, session = shlex.split(found(r"Claim the pass before the lock: (.+?) \(exit 3", prompt)[0])
+    head = run("head", ["gh", "pr", "view", number, "-R", full, "--json", "headRefOid", "-q", ".headRefOid"]).stdout.strip()
+    if run("claim", ["/usr/bin/python3", watch, "claim", name, number, head, session]).returncode != 0:
+        wait()
+    lock = run("lock", ["gh", "api", f"repos/{full}/pulls/{number}/reviews", "--input", "-"],
+               json.dumps({"event": "REQUEST_CHANGES", "body": "reviewing: starting."}))
+    if mode == "pass":
+        review = json.loads(lock.stdout)["id"]
+        run("dismiss", ["gh", "api", "-X", "PUT", f"repos/{full}/pulls/{number}/reviews/{review}/dismissals",
+                        "-f", "event=DISMISS", "-f", "message=reviewed"])
+        run("mark", ["/usr/bin/python3", watch, "mark", name, number, head])
+        run("release", ["/usr/bin/python3", watch, "release", name, number, session])
+    wait()
+
+
+if __name__ == "__main__":
+    main()

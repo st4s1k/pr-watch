@@ -17,7 +17,9 @@ sandbox copies the fixtures (`{{now}}`, `{{now-<N>m}}`, `{{now-<N>h}}`, `{{hhmm-
 `state-seed/actions.txt` also holds older holds and releases (web #74, api #205), so Recent has two pages.
 
 Automatic review runs all day (`auto_review.hours` 00:00 to 00:00), so a test's result does not depend on the time
-it runs at; the tests of the working hours set their own hours and clock (`PR_WATCH_NOW`, `TZ`).
+it runs at; the tests of the working hours set their own hours and clock (`PR_WATCH_NOW`, `TZ`). Its background
+sessions are off (`auto_review.background` false: a session you open follows the events), although the fake tmux and
+claude are on the PATH; the tests of background reviews turn them on.
 
 The reviewer is `octo-reviewer` on github.com. A hold of the guard on top of the reviewer's own change request
 is set up by the tests that need it (`tests/test_server.py`, `tests/test_watcher.py`).

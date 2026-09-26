@@ -1314,6 +1314,107 @@ class Pages(unittest.TestCase):
                     self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
         self.assertEqual(page.errors(), [])
 
+    def test_a_background_session_shows_on_its_card_with_stop_and_close(self):
+        box = Sandbox()                                   # its own server: api #209 in its pass, web #77 open for questions
+        self.addCleanup(box.close)
+        box.background_on()
+        os.remove(os.path.join(box.state, "watch-owner.json"))
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        at = lambda minutes: (now - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")   # noqa: E731
+        record = {"session": "b1b2b3b4-0000-4000-8000-000000000209", "limit": 30, "stay": 30, "startedAt": at(3)}
+        os.makedirs(os.path.join(box.state, "background"))
+        with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-209": dict(record, name="pr-watch-api-209", repo="api", pr=209),
+                       "pr-watch-web-77": dict(record, name="pr-watch-web-77", repo="web", pr=77, session="s-77",
+                                               passEndedAt=at(2))}, out)
+        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
+            json.dump([{"repo": "api", "pr": 215, "lines": 2, "why": "auto", "at": at(1)},
+                       {"repo": "web", "pr": 80, "lines": 52, "why": "hours", "at": at(1)}], out)
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
+
+        def line(number):
+            return page.js(f"[...document.querySelectorAll('#pr-{number} .bgline > *')].map(e => [e.textContent, e.title])")
+        self.assertEqual(page.js("document.getElementById('owner').textContent"), "Reviews run in the background")
+        self.assertEqual(page.js("document.querySelector('#pr-api-209 .lockbox .what').textContent"), "Starting in the background")
+        [what, stop] = line("api-209")
+        self.assertEqual(what[0], "running in background (tmux pr-watch-api-209)")
+        self.assertTrue(what[1].startswith("tmux attach -t pr-watch-api-209 in a terminal opens it; stopped at "), what)
+        self.assertEqual(stop[0], "Stop")
+        closes = page.js(f"hhmm('{(now + timedelta(minutes=28)).strftime('%Y-%m-%dT%H:%M:%SZ')}')")
+        self.assertEqual([text for text, _ in line("web-77")],
+                         [f"review done · open for questions until {closes} (tmux pr-watch-web-77)", "Close"])
+        self.assertIn("review: next in the background", page.js("document.querySelector('#pr-api-215 .pills').textContent"))
+        self.assertIn("review: at 00:00, in the background", page.js("document.querySelector('#pr-web-80 .pills').textContent"))
+        path = os.path.join(box.state, "background", "sessions.json")
+        with open(path) as source:
+            sessions = json.load(source)
+        sessions["pr-watch-api-209"]["asking"] = at(0)                      # no claim 3 min after its start
+        with open(path, "w") as out:
+            json.dump(sessions, out)
+        page.js("load()")
+        self.assertEqual(page.wait("document.querySelector('#pr-api-209 .lockbox.slow .what') && "
+                                   "document.querySelector('#pr-api-209 .lockbox .what').textContent"),
+                         "May be waiting for your answer")
+        self.assertEqual(line("api-209")[0][0], "open it to answer: tmux attach -t pr-watch-api-209")
+
+        page.click("#pr-api-209 [data-bg]")               # Stop asks first
+        self.assertEqual(page.wait("document.getElementById('dialog').classList.contains('open') && "
+                                   "document.getElementById('dlgTitle').textContent"), "Stop the review of api #209?")
+        page.click("#dlgB0")                              # Cancel
+        self.assertIn("pr-watch-api-209", box.state_file("background/sessions.json"))
+        page.click("#pr-api-209 [data-bg]")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        page.click("#dlgB1")
+        self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
+                         "api #209: review stopped")
+        page.wait("!document.querySelector('#pr-api-209 .bgline')")
+        page.click("#pr-web-77 [data-bg]")                # Close: no question
+        self.assertEqual(page.wait("document.getElementById('toastText').textContent === 'web #77: session closed' && "
+                                   "!document.querySelector('#pr-web-77 .bgline')"), True)
+        self.assertEqual(json.loads(box.state_file("background/sessions.json")), {})
+
+        os.makedirs(os.path.join(box.home, "code", "api", ".git"))   # Settings: the repo's folder and the time limit
+        page.click("#gearBtn")
+        page.wait("cfgLoaded && !!document.getElementById('f_auto_review_session_minutes')")
+        self.assertEqual(page.js("['background', 'session_minutes', 'stay_open_minutes'].map(k => { const f = "
+                                 "document.getElementById('f_auto_review_' + k); return f.type === 'checkbox' ? f.checked : f.value; })"),
+                         [True, "30", "30"])
+        page.js("document.getElementById('f_auto_review_session_minutes').value = '20';"
+                "document.querySelector('#repoRows [data-r=\"folder\"]').value = '~/code/api'")
+        page.click("#cfgSave")
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        with open(box.config) as source:
+            saved = json.load(source)
+        self.assertEqual((saved["auto_review"]["session_minutes"], saved["repos"][0]["folder"]), (20, "~/code/api"))
+        self.assertNotIn("folder", saved["repos"][1])
+        with open(os.path.join(box.state, "background", "failing.json"), "w") as out:   # e.g. Claude Code logged out
+            json.dump({"": {"why": "Claude Code is not logged in (claude auth login)", "since": at(0)}}, out)
+        page.js("load()")                                 # link and title read at once: an older answer may land late
+        link, title = page.wait("(a => a && [a.textContent, document.getElementById('owner').title])"
+                                "(document.querySelector('#owner a'))")
+        self.assertEqual(link, "Background reviews not starting")
+        self.assertTrue(title.startswith("Claude Code is not logged in (claude auth login) (since "), title)
+        self.assertEqual(page.errors(), [])
+
+        box.stop(proc)                                    # a Mac without tmux: the header sends you to the setup
+        proc, base, token = box.start_server(env={"PR_WATCH_TMUX": os.path.join(box.home, "no-tmux")})
+        page = self.page(f"{base}/?t={token}", box=box)
+        self.assertEqual(page.js("[document.querySelector('#owner a').textContent, "
+                                 "new URL(document.querySelector('#owner a').href).pathname]"),
+                         ["Background reviews need tmux", "/setup"])
+        self.assertEqual(page.errors(), [])
+
+    def test_the_setup_saves_each_repos_local_folder(self):
+        setup = self.page(f"{self.base}/setup?t={self.token}",
+                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        setup.js("step = at(stepExtras); render()")
+        setup.js("(i => { i.value = '~/code/api'; i.dispatchEvent(new Event('change')); })"
+                 "(document.querySelector('[data-hookdir=\"api\"]'))")
+        self.assertEqual(setup.js("[buildConfig().repos.map(r => r.folder || null), hooksOn()]"), [["~/code/api", None], []],
+                         "saved as the repo's folder; a folder alone adds no session hook")
+        self.assertEqual(setup.errors(), [])
+
     def test_the_pages_work_with_browser_storage_off(self):
         page = self.page(before=STORAGE_OFF)
         self.assertEqual(page.js("(() => { try { localStorage; return 'reachable'; } catch (e) { return 'throws'; } })()"), "throws")

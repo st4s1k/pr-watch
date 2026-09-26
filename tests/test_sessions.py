@@ -1,6 +1,7 @@
 """One session per review pass: the claim file (watch-prs.py claim|release) and the watch owner
-(session-start.sh, watch-events.sh, watch-prs.py heartbeat|owner). A sandbox with the fake gh; PR_WATCH_NOW is
-the clock (a stamp, or a file the running loops read), PR_WATCH_BEAT their short beat."""
+(session-start.sh, watch-events.sh, watch-prs.py heartbeat|owner), and the review sessions the watcher starts
+itself (bin/background.py, with the fake tmux and claude). A sandbox with the fake gh; PR_WATCH_NOW is the clock (a
+stamp, or a file the running loops read), PR_WATCH_BEAT their short beat."""
 import json
 import os
 import signal
@@ -13,13 +14,17 @@ from datetime import datetime, timedelta, timezone
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+import prwatch  # noqa: E402
 from sandbox import Sandbox, alive  # noqa: E402
 
 WATCH = ["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py")]
 START = [os.path.join(REPO, "bin", "session-start.sh")]
 CTL = os.path.join(REPO, "bin", "pr-watch-ctl.sh")
 EVENTS = os.path.join(REPO, "bin", "watch-events.sh")
+CYCLE = ["/usr/bin/python3", os.path.join(REPO, "bin", "pr-watchd.py")]
 HEAD = "2150000000000000000000000000000000000215"
+TIMER = "pr-watch-timer"                                # bin/background.py's time keeper
 T0 = datetime(2026, 9, 25, 10, 0, tzinfo=timezone.utc)
 # what the pr-review skill does on a watch event: claim, skip when refused (exit 3), then post the lock
 ON_EVENT = f"""
@@ -360,6 +365,554 @@ class WatchOwner(unittest.TestCase):
         self.assertNotIn("watch-events.sh", out)
         self.assertEqual(self.box.state_file("watch-owner.json"), "")
 
+
+class Background(unittest.TestCase):
+    """The watcher starts the review sessions itself, in tmux: FAKE_CLAUDE says how the fake session's pass goes
+    (pass, hang, fail). In the fixture, api #215 (2 lines) is new since the last check: its event is "review: auto"."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.box.background_on()
+        self.clock = os.path.join(self.box.tmp, "now")          # the watcher's clock, and its sessions'
+        self.set_clock()
+
+    def set_clock(self, **when):
+        with open(self.clock, "w") as out:
+            out.write(at(**when)["PR_WATCH_NOW"])
+
+    def cycle(self, **env):
+        # the time keeper a cycle starts sleeps an hour between turns, unless a test says otherwise
+        result = self.box.run(CYCLE, env=dict({"PR_WATCH_NOW": self.clock, "PR_WATCH_BEAT": "3600"}, **env))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result
+
+    def new_pr(self, number, lines):
+        self.box.repo("acme/api", lambda data: data["prs"].append({
+            "number": number, "title": f"Change {number}", "author": {"login": "mia"}, "additions": lines,
+            "deletions": 0, "headRefOid": f"{number:0>40}"}))
+
+    def push(self, number, head, lines=None):
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid=head, **({"additions": lines} if lines else {}))
+                                                for pr in data["prs"] if pr["number"] == number])
+
+    def sessions(self):
+        return json.loads(self.box.state_file("background/sessions.json") or "{}")
+
+    def queued(self):
+        return sorted(entry["pr"] for entry in json.loads(self.box.state_file("background/queue.json") or "[]"))
+
+    def started(self):
+        names = [args[args.index("-s") + 1] for args in self.box.tmux() if args[0] == "new-session"]
+        return [name for name in names if name != TIMER]
+
+    def closed(self):
+        return [args[-1].lstrip("=") for args in self.box.tmux() if args[0] == "kill-session" and args[-1] != "=" + TIMER]
+
+    def stop(self, number):
+        stopped = self.box.run([CTL, "review-stop", "api", str(number)], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
+
+    def mark(self, number, head):
+        marked = self.box.run(WATCH + ["mark", "api", str(number), head], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(marked.returncode, 0, marked.stderr)
+
+    def claim_by_hand(self, number, head):
+        claimed = self.box.run(WATCH + ["claim", "api", str(number), head, "session-x"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(claimed.returncode, 0, claimed.stdout + claimed.stderr)
+
+    def dismissals(self, number=215):
+        return [m for m in self.box.mutations() if m["path"].startswith(f"repos/acme/api/pulls/{number}/reviews/")
+                and m["path"].endswith("/dismissals")]
+
+    def said(self):
+        return [line.split(" ", 1)[1] for line in self.box.state_file("actions.log").splitlines() if "background review" in line]
+
+    def pass_over(self, name):
+        return self.box.wait_for(lambda: (self.sessions().get(name) or {}).get("passEndedAt"), timeout=20, step=0.1)
+
+    def claims(self, number=215):
+        folder = os.path.join(self.box.state, "claims")
+        return sorted(name for name in os.listdir(folder) if name.startswith(f"api.{number}.")) if os.path.isdir(folder) else []
+
+    def locks(self, number=215):
+        return [m for m in self.box.mutations() if m["path"] == f"repos/acme/api/pulls/{number}/reviews"]
+
+    def notes(self, text):
+        """The notifications whose message holds `text`."""
+        messages = [args[args.index("-message") + 1] for args in self.box.notifications()]
+        return [message for message in messages if text in message]
+
+    def errors(self):
+        """errors.log (the dashboard's Errors panel): {message: record}."""
+        return {record["message"]: record for record in prwatch.read_errors(self.box.state)}
+
+    def test_one_pass_at_a_time_smallest_first_then_open_for_questions_then_closed(self):
+        self.new_pr(221, 50)
+        self.new_pr(220, 5)
+        self.cycle()
+        self.assertEqual(self.started(), ["pr-watch-api-215"], "the smallest first, one at a time")
+        [start] = [args for args in self.box.tmux() if args[0] == "new-session" and TIMER not in args]
+        [run] = self.box.wait_for(lambda: [entry for entry in self.box.lines("claude.log") if "args" in entry], step=0.1)
+        self.assertEqual(start[start.index("-c") + 1], os.path.join(self.box.state, "checkouts", "api"),
+                         "no folder in the config: a clone pr-watch keeps")
+        self.assertTrue(os.path.isdir(os.path.join(self.box.state, "checkouts", "api", ".git")))
+        self.assertEqual(run["cwd"], os.path.join(self.box.state, "checkouts", "api"))
+        self.assertEqual((run["env"]["PR_WATCH_BACKGROUND"], run["env"]["PR_WATCH_CONFIG"]), ("pr-watch-api-215", self.box.config))
+        prompt, session = run["args"][0], run["args"][run["args"].index("--session-id") + 1]
+        self.assertTrue(prompt.startswith("Review PR 215 of acme/api (https://github.com/acme/api/pull/215) with the "
+                                          "pr-review skill: one pass, then stop."), prompt)
+        self.assertIn(f"{REPO}/bin/watch-prs.py claim api 215 <head> {session} (exit 3", prompt)
+        self.assertIn(f"{REPO}/bin/watch-prs.py release api 215 {session}.", prompt)
+        self.assertIn(f"Write files only in {self.box.home}/tickets (the review record) and "
+                      f"{self.box.state}/background/pr-watch-api-215 (the status file", prompt)
+        self.assertEqual(run["args"][run["args"].index("--permission-mode") + 1], "dontAsk", "off the list: refused")
+        tools = run["args"][run["args"].index("--allowedTools") + 1:]
+        self.assertEqual(tools[:7], ["Skill", "Read", "Grep", "Glob", "TaskStop", "Bash(gh *)", "Bash(git *)"])
+        self.assertEqual([tool for tool in tools if tool.startswith(("Edit", "Write"))],
+                         [f"Edit(/{self.box.home}/tickets/**)", f"Edit(/{self.box.state}/background/pr-watch-api-215/**)"],
+                         "writing only in the review record and the session's own folder")
+        self.assertFalse([tool for tool in tools if tool.startswith("Bash(") and not tool.startswith(
+            ("Bash(gh ", "Bash(git ", f"Bash({REPO}/bin/", f"Bash({self.box.home}/.claude/skills/"))], tools)
+
+        self.assertTrue(self.pass_over("pr-watch-api-215"), self.box.lines("claude.log"))   # claim, lock, mark, release
+        self.assertEqual(self.claims(), [])
+        self.assertEqual([m["method"] for m in self.box.mutations() if "/pulls/215/" in m["path"]], ["POST", "PUT"])
+        main = self.box.push_to("acme/api", {"other.txt": "someone else's change on main"})
+        self.set_clock(minutes=1)
+        self.cycle()
+        self.assertEqual(self.started(), ["pr-watch-api-215", "pr-watch-api-220"], "the next one once the pass is over")
+        self.assertEqual(self.box.git(os.path.join(self.box.state, "checkouts", "api"), "rev-parse", "origin/main"), main,
+                         "fetched before the start: the pass compares with today's main")
+        self.assertEqual(self.closed(), [], "a finished session stays open for questions")
+        self.assertEqual(self.said(), ["api PR 215: background review started (tmux pr-watch-api-215)",
+                                       "api PR 215: background review finished; tmux pr-watch-api-215 stays open 30 min for questions",
+                                       "api PR 220: background review started (tmux pr-watch-api-220)"])
+        self.assertTrue(self.pass_over("pr-watch-api-220"))
+        self.set_clock(minutes=30)                                          # 30 min after 215's release
+        self.cycle()
+        self.assertEqual(self.closed(), ["pr-watch-api-215"])
+        self.assertEqual(self.started()[-1], "pr-watch-api-221")
+        self.assertEqual(sorted(self.sessions()), ["pr-watch-api-220", "pr-watch-api-221"])
+        listed = self.box.run([CTL, "status"], env={"PR_WATCH_NOW": self.clock, "TZ": "UTC"}).stdout
+        self.assertIn("Background review sessions: on (tmux)\n  api#220: done, open for questions until 10:31 "
+                      "(tmux attach -t pr-watch-api-220)\n  api#221: ", listed)
+        self.assertEqual(self.box.unhandled(), [])
+
+    def test_a_pass_over_its_time_limit_is_stopped_and_leaves_no_lock_or_claim(self):
+        self.box.edit_config(lambda c: c["auto_review"].update(session_minutes=10))
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1), "the pass took its claim and lock")
+        self.set_clock(minutes=9, seconds=59)
+        self.cycle()
+        self.assertEqual(self.closed(), [])
+        self.set_clock(minutes=10)
+        self.cycle()
+        self.assertEqual(self.closed(), ["pr-watch-api-215"])
+        self.assertEqual((self.sessions(), self.claims()), ({}, []))
+        [lock] = [json.loads(entry["out"])["id"] for entry in self.box.lines("claude.log") if entry.get("step") == "lock"]
+        dismissed = [m for m in self.box.mutations() if m["path"] == f"repos/acme/api/pulls/215/reviews/{lock}/dismissals"]
+        self.assertEqual(len(dismissed), 1, self.box.mutations())
+        self.assertTrue(dismissed[0]["fields"]["message"].startswith("review pass stopped 2026-09-25T10:10:00Z"), dismissed)
+        self.assertEqual(self.said()[-1], "api PR 215: background review stopped: over its 10 min limit (tmux pr-watch-api-215)")
+        self.assertTrue([n for n in self.box.notifications() if "api #215: review stopped after 10 min" in n])
+        self.set_clock(minutes=11)
+        self.cycle()
+        self.assertEqual(self.started(), ["pr-watch-api-215"], "not started again: it waits for its next event")
+
+    def test_a_session_that_fails_is_cleaned_up_and_the_next_pr_starts(self):
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="fail")
+        self.assertTrue(self.box.wait_for(lambda: self.box.run(["tmux", "has-session", "-t", "=pr-watch-api-215"]).returncode,
+                                          step=0.1), "Claude Code exited")
+        self.set_clock(minutes=1)
+        self.cycle()
+        self.assertEqual(self.said()[1:], ["api PR 215: background review failed: the session ended before its pass did "
+                                           "(tmux pr-watch-api-215)", "api PR 220: background review started (tmux pr-watch-api-220)"])
+        self.assertTrue([n for n in self.box.notifications() if "api #215: review failed in the background" in n])
+        self.assertEqual(list(self.sessions()), ["pr-watch-api-220"])
+
+    def test_a_pr_that_came_outside_the_hours_gets_its_pass_when_they_start(self):
+        self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "19:00"}))
+        self.set_clock(minutes=11 * 60)                                     # 21:00 UTC
+        self.cycle(TZ="UTC")
+        self.assertIn("api PR 215 (2 lines): new PR by lena: Fix a typo in the README · review: notify only (outside "
+                      "08:00–19:00)", self.box.state_file("events.log"))
+        self.assertEqual(self.started(), [])
+        self.assertEqual([entry["why"] for entry in json.loads(self.box.state_file("background/queue.json"))], ["hours"])
+        self.set_clock(minutes=21 * 60 + 59)                                # 07:59 the next morning
+        self.cycle(TZ="UTC")
+        self.assertEqual(self.started(), [])
+        self.set_clock(minutes=22 * 60)                                     # 08:00
+        self.cycle(TZ="UTC")
+        self.assertEqual(self.started(), ["pr-watch-api-215"])
+        self.assertIn(": 1", self.box.state_file("review-count.json"), "counted when it starts")
+
+    def test_automatic_review_off_drops_what_waits(self):
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.box.run([CTL, "auto-review-off"])
+        self.box.run([CTL, "review-stop", "api", "215"])
+        self.set_clock(minutes=1)
+        self.cycle()
+        self.assertEqual(self.started(), ["pr-watch-api-215"])
+        self.assertEqual(self.box.state_file("background/queue.json").strip(), "[]")
+
+    def test_stop_ends_a_running_pass_and_close_a_finished_one(self):
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
+        stopped = self.box.run([CTL, "review-stop", "api", "215"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual((stopped.returncode, stopped.stdout), (0, "api #215: review stopped\n"))
+        self.assertEqual((self.closed(), self.sessions(), self.claims()), (["pr-watch-api-215"], {}, []))
+        self.assertTrue([m for m in self.box.mutations() if m["path"].endswith("/dismissals")
+                         and m["fields"]["message"].startswith("review pass stopped")])
+        self.assertIn("api PR 215: background review stopped from the terminal", self.said())
+        self.cycle()                                                        # the next one
+        self.assertTrue(self.pass_over("pr-watch-api-220"))
+        closed = self.box.run([CTL, "review-stop", "api", "220"])
+        self.assertEqual((closed.returncode, closed.stdout), (0, "api #220: session closed\n"))
+        self.assertEqual(self.closed(), ["pr-watch-api-215", "pr-watch-api-220"])
+        self.assertEqual(self.box.run([CTL, "review-stop", "api", "220"]).stderr, "api #220: no background session\n")
+
+    def test_uninstall_stops_the_sessions_nothing_would_close_later(self):
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
+        out = self.box.run([os.path.join(REPO, "uninstall.sh"), "--keep-holds"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("  api #215: review stopped\n", out.stdout)
+        self.assertEqual((self.closed(), self.claims(), self.sessions()), (["pr-watch-api-215"], [], {}))
+        self.assertIn("api PR 215: background review stopped from the uninstall", self.said())
+
+    def test_the_repo_folder_is_used_when_given_and_only_fetched(self):
+        folder = os.path.join(self.box.home, "code", "api")
+        os.makedirs(os.path.join(self.box.home, "remotes", "acme"))
+        self.box.git(self.box.home, "init", "-q", "--bare", "-b", "main", "remotes/acme/api.git")
+        first = self.box.push_to("acme/api", {"README.md": "api"}, "first")
+        self.box.git(self.box.home, "clone", "-q", "remotes/acme/api.git", folder)
+        with open(os.path.join(folder, "mine.txt"), "w") as out:
+            out.write("work in progress")
+        newer = self.box.push_to("acme/api", {"other.txt": "someone else's change"})
+        self.box.edit_config(lambda c: c["repos"][0].update(folder="~/code/api"))
+        self.cycle()
+        [start] = [args for args in self.box.tmux() if args[0] == "new-session" and TIMER not in args]
+        self.assertEqual(start[start.index("-c") + 1], folder)
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, "checkouts")), "no clone of its own")
+        self.assertEqual((self.box.git(folder, "rev-parse", "origin/main"), self.box.git(folder, "rev-parse", "HEAD")),
+                         (newer, first), "fetched; your branch stays where it was")
+        self.assertEqual(self.box.git(folder, "status", "--porcelain"), "?? mine.txt")
+
+    def test_the_hook_asks_no_session_to_watch(self):
+        hook = self.box.run(START, stdin=json.dumps({"session_id": "session-a"}))
+        self.assertIn("Automatic review runs in background sessions: the watcher starts one per PR, in tmux", hook.stdout)
+        self.assertIn("Do NOT arm the monitor.", hook.stdout)
+        self.assertNotIn("watch-events.sh", hook.stdout)
+        inside = self.box.run(START, stdin=json.dumps({"session_id": "5e55"}), env={"PR_WATCH_BACKGROUND": "pr-watch-api-215"})
+        self.assertIn("This is a background review session that Test PR watch started (tmux session pr-watch-api-215)",
+                      inside.stdout)
+        self.assertNotIn("PRs waiting", inside.stdout)
+
+    def test_without_tmux_nothing_starts_and_a_session_follows_the_events(self):
+        os.remove(os.path.join(self.box.state, "watch-owner.json"))        # nobody watches yet
+        missing = {"PR_WATCH_TMUX": os.path.join(self.box.home, "no-tmux")}
+        self.cycle(**missing)
+        self.assertEqual((self.box.tmux(), self.box.state_file("background/queue.json")), ([], ""))
+        hook = self.box.run(START, stdin=json.dumps({"session_id": "session-a"}), env=missing).stdout
+        self.assertIn("No background review sessions (tmux is not installed), so this session follows the events.", hook)
+        self.assertIn(f"arm a Monitor (30 min, re-arm it when it expires) on\n  {EVENTS} session-a", hook)
+        record = self.errors()["Background reviews cannot start: tmux is not installed"]   # the Errors panel says it
+        self.assertEqual((record["source"], record["severity"], record["recoveredAt"]), ("background reviews", "warning", None))
+        self.assertIn("Fix next to tmux (brew install tmux)", record["fixHint"])
+        self.set_clock(minutes=1)
+        self.cycle(**missing)
+        self.assertEqual(self.errors()["Background reviews cannot start: tmux is not installed"]["count"], 2)
+        self.set_clock(minutes=2)
+        self.cycle()                                                        # installed now
+        self.assertEqual(self.errors()["Background reviews cannot start: tmux is not installed"]["recoveredAt"],
+                         "2026-09-25T10:02:00Z")
+
+    def test_one_pass_at_a_time_and_each_waiting_pr_checked_again_when_its_turn_comes(self):
+        for number, lines in ((220, 5), (221, 6), (222, 7), (223, 8)):
+            self.new_pr(number, lines)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
+        self.push(222, f"{2221:0>40}", lines=900)                       # grew over max_lines (400): notify only
+        self.set_clock(minutes=1)
+        self.cycle()
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], [220, 221, 223]),
+                         "one pass at a time; a newer event that gets no pass takes the PR off the queue")
+        self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 220]))
+        self.claim_by_hand(221, f"{221:0>40}")                          # merged; reviewed in a session you opened
+        self.stop(215)
+        self.set_clock(minutes=2)
+        self.cycle()
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215", "pr-watch-api-223"], [221]))
+
+    def test_a_repo_switched_off_drops_its_waiting_prs(self):
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.box.edit_config(lambda c: c["repos"][0].update(auto_review=False))
+        self.stop(215)
+        self.set_clock(minutes=1)
+        self.cycle()
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []))
+
+    def test_what_waits_starts_only_in_the_hours_and_is_counted_once(self):
+        self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "19:00"}))
+        for number, lines in ((220, 5), (221, 500)):                        # reviewed, then pushed: an event per push
+            self.new_pr(number, lines)
+            self.mark(number, f"{number:0>40}")
+            self.push(number, f"{number}1".ljust(40, "0"))
+        self.set_clock(minutes=8 * 60 + 50)                                 # 18:50: 215 starts, 220 waits
+        self.cycle(FAKE_CLAUDE="hang", TZ="UTC")
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], [220]), "221: over 400 lines")
+        counted = sum(json.loads(self.box.state_file("review-count.json")).values())
+        self.push(220, "2202".ljust(40, "0"))
+        self.push(221, "2212".ljust(40, "0"))
+        self.set_clock(minutes=9 * 60 + 5)                                  # 19:05: pushes outside the hours
+        self.cycle(TZ="UTC")
+        self.assertEqual(self.queued(), [220, 221])
+        self.stop(215)
+        self.set_clock(minutes=9 * 60 + 6)
+        self.cycle(TZ="UTC")
+        self.assertEqual(self.started(), ["pr-watch-api-215"], "no start outside the hours, also for a PR decided in them")
+        self.set_clock(minutes=22 * 60)                                     # 08:00
+        self.cycle(TZ="UTC")
+        self.assertEqual(self.started(), ["pr-watch-api-215", "pr-watch-api-220"])
+        self.assertEqual(sum(json.loads(self.box.state_file("review-count.json")).values()), counted,
+                         "220 was counted at 18:50, not again")
+        self.assertTrue(self.pass_over("pr-watch-api-220"))
+        self.set_clock(minutes=22 * 60 + 1)
+        self.cycle(TZ="UTC")
+        self.assertEqual((self.started()[-1], self.queued()), ("pr-watch-api-220", []), "221: over 400 lines now")
+
+    def test_a_release_that_is_refused_still_ends_the_pass(self):
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
+        mine = self.sessions()["pr-watch-api-215"]["session"]
+        for name in self.claims():
+            os.remove(os.path.join(self.box.state, "claims", name))
+        self.claim_by_hand(215, HEAD)
+        refused = self.box.run(WATCH + ["release", "api", "215", mine], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(refused.returncode, 3, refused.stdout + refused.stderr)
+        self.assertTrue(self.sessions()["pr-watch-api-215"].get("passEndedAt"))
+
+    def test_a_session_that_dies_mid_pass_leaves_no_claim_or_lock(self):
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
+        self.box.run(["tmux", "kill-session", "-t", "=pr-watch-api-215"])
+        self.set_clock(minutes=1)
+        self.cycle()
+        self.assertEqual((self.claims(), len(self.dismissals()), self.sessions()), ([], 1, {}))
+        self.assertIn("api PR 215: background review failed: the session ended before its pass did (tmux pr-watch-api-215)",
+                      self.said())
+        record = self.errors()["api PR 215: background review failed: the session ended before its pass did"]
+        self.assertEqual((record["source"], record["severity"], record["link"], record["detail"]),
+                         ("background reviews", "error", "https://github.com/acme/api/pull/215", "tmux pr-watch-api-215"))
+        self.assertIn("run claude in the repo's folder", record["fixHint"])
+
+    def test_a_failed_session_leaves_the_lock_of_a_session_that_claimed_since(self):
+        self.cycle(FAKE_CLAUDE="fail")                                      # it dies before its claim
+        self.assertTrue(self.box.wait_for(lambda: self.box.run(["tmux", "has-session", "-t", "=pr-watch-api-215"]).returncode,
+                                          step=0.1))
+        hand = self.box.run(["bash", "-c", ON_EVENT, "on-event", "hand-session"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual((hand.returncode, len(self.locks())), (0, 1), hand.stderr)
+        self.set_clock(minutes=1)
+        self.cycle()
+        self.assertEqual((self.claims(), self.dismissals()), (["api.215.2150000.json"], []))
+        self.assertEqual(self.said()[-1], "api PR 215: background review failed: the session ended before its pass did "
+                                          "(tmux pr-watch-api-215) (lock kept: session hand-ses reviews it)")
+
+    def test_a_new_push_closes_the_window_still_open_and_starts_a_new_pass(self):
+        self.cycle()
+        self.assertTrue(self.pass_over("pr-watch-api-215"))
+        first = self.sessions()["pr-watch-api-215"]["session"]
+        self.push(215, f"{2151:0>40}")
+        self.set_clock(minutes=1)
+        self.cycle()
+        self.assertEqual((self.closed(), self.started()), (["pr-watch-api-215"], ["pr-watch-api-215"] * 2), self.said())
+        self.assertNotEqual(self.sessions()["pr-watch-api-215"]["session"], first, "a new pass")
+
+    def test_the_time_keeper_stops_a_pass_over_its_limit_between_checks(self):
+        self.box.edit_config(lambda c: c["auto_review"].update(session_minutes=10))
+        self.cycle(FAKE_CLAUDE="hang", PR_WATCH_BEAT="0.2")                 # Manual or a pause: no cycle after this one
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
+        self.assertEqual(self.box.run(["tmux", "has-session", "-t", "=" + TIMER]).returncode, 0)
+        self.set_clock(minutes=10)
+        self.assertTrue(self.box.wait_for(lambda: not self.sessions(), step=0.1))
+        self.assertEqual((self.closed(), self.claims(), len(self.dismissals())), (["pr-watch-api-215"], [], 1))
+        self.assertEqual(self.said()[-1], "api PR 215: background review stopped: over its 10 min limit (tmux pr-watch-api-215)")
+        self.assertTrue(self.box.wait_for(lambda: [n for n in self.box.notifications()
+                                                   if "api #215: review stopped after 10 min" in n], step=0.1))
+        self.assertTrue(self.box.wait_for(lambda: self.box.run(["tmux", "has-session", "-t", "=" + TIMER]).returncode,
+                                          step=0.1), "no session left: it ends")
+
+    def test_a_pass_with_no_claim_after_3_min_may_be_waiting_for_an_answer(self):
+        self.cycle(FAKE_CLAUDE="ask")                                       # a question on its screen: trust this folder?
+        self.set_clock(minutes=2, seconds=59)
+        self.cycle()
+        self.assertEqual(len(self.said()), 1)
+        self.set_clock(minutes=3)
+        self.cycle()
+        self.assertEqual(self.said()[-1], "api PR 215: background review may be waiting for your answer; no claim 3 min "
+                                          "after its start (tmux pr-watch-api-215)")
+        self.assertTrue([n for n in self.box.notifications() if "api #215: the review may be waiting for your answer" in n])
+        self.assertEqual(self.sessions()["pr-watch-api-215"]["asking"], "2026-09-25T10:03:00Z")
+        self.set_clock(minutes=4)
+        self.cycle()
+        self.assertEqual(len(self.said()), 2, "said once")
+        answered = self.box.run(WATCH + ["claim", "api", "215", HEAD, self.sessions()["pr-watch-api-215"]["session"]],
+                                env={"PR_WATCH_NOW": self.clock})           # answered: the pass claims
+        self.assertEqual(answered.returncode, 0, answered.stdout + answered.stderr)
+        self.set_clock(minutes=5)
+        self.cycle()
+        self.assertNotIn("asking", self.sessions()["pr-watch-api-215"], "the card no longer says it may be waiting")
+
+    def test_a_start_that_fails_for_every_pr_keeps_the_line_and_says_why_once(self):
+        self.new_pr(220, 5)
+        for minute in (0, 1):
+            self.set_clock(minutes=minute)
+            self.cycle(FAKE_CLAUDE="logged-out")
+        self.assertEqual((self.started(), self.queued()), ([], [215, 220]), "the line stays")
+        self.assertEqual(self.said(), ["api PR 215: background review not started: Claude Code is not logged in (claude "
+                                       "auth login); it waits, tried again at each check"], "said once; 220 not tried")
+        self.assertEqual(self.notes("review not started"),
+                         ["api #215: review not started: Claude Code is not logged in (claude auth login)"])
+        self.assertEqual(json.loads(self.box.state_file("background/failing.json"))[""]["why"],
+                         "Claude Code is not logged in (claude auth login)")
+        self.set_clock(minutes=2)
+        self.cycle(FAKE_TMUX_FAILS="1")                                     # logged in now; tmux cannot start one
+        self.assertEqual((self.sessions(), self.queued()), ({}, [215, 220]))
+        self.assertEqual(self.said()[-1], "api PR 215: background review not started: tmux: server exited unexpectedly; "
+                                          "it waits, tried again at each check")
+        self.set_clock(minutes=3)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((list(self.sessions()), self.queued()), (["pr-watch-api-215"], [220]), "tried again: it starts")
+        self.assertEqual(json.loads(self.box.state_file("background/failing.json")), {})
+
+    def test_a_repo_whose_fetch_fails_waits_and_another_repo_goes_first(self):
+        folder = os.path.join(self.box.home, "code", "api")                 # its origin is not there
+        self.box.git(self.box.home, "init", "-q", "-b", "main", folder)
+        self.box.git(folder, "remote", "add", "origin", os.path.join(self.box.home, "remotes", "acme", "api.git"))
+        self.box.edit_config(lambda c: c["repos"][0].update(folder="~/code/api"))
+        self.box.repo("acme/web", lambda data: data["prs"].append({
+            "number": 90, "title": "Change 90", "author": {"login": "mia"}, "additions": 9, "deletions": 0,
+            "headRefOid": f"{90:0>40}"}))
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-web-90"], "api #215 (2 lines) could not start: web #90 went on")
+        self.assertTrue(self.said()[0].startswith("api PR 215: background review not started: fetch failed: "), self.said())
+        self.assertEqual(self.queued(), [215])
+        [(message, record)] = self.errors().items()
+        self.assertTrue(message.startswith("api: background reviews not started: fetch failed: "), message)
+        self.assertEqual((record["source"], record["severity"], record["recoveredAt"]), ("background reviews", "warning", None))
+        self.assertIn(f"git fetch origin works in {folder}", record["fixHint"])
+        self.box.git(self.box.home, "init", "-q", "--bare", "-b", "main", "remotes/acme/api.git")
+        self.box.push_to("acme/api", {"README.md": "api"})
+        stopped = self.box.run([CTL, "review-stop", "web", "90"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
+        self.set_clock(minutes=1)
+        self.cycle()
+        self.assertEqual(self.started(), ["pr-watch-web-90", "pr-watch-api-215"], "tried again: it starts")
+        self.assertEqual(self.errors()[message]["recoveredAt"], "2026-09-25T10:01:00Z")
+
+    def test_what_fails_is_in_the_errors_panel_until_it_works_again(self):
+        self.box.edit_config(lambda c: c["auto_review"].update(session_minutes=10))
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="logged-out")
+        login = "Background reviews not started: Claude Code is not logged in (claude auth login)"
+        record = self.errors()[login]
+        self.assertEqual((record["source"], record["severity"], record["link"], record["recoveredAt"]),
+                         ("background reviews", "error", "https://github.com/acme/api/pull/215", None))
+        self.assertIn("claude auth login in a terminal", record["fixHint"])
+        self.set_clock(minutes=1)
+        self.cycle(FAKE_CLAUDE="hang")                                      # logged in now: it starts
+        self.assertEqual(self.errors()[login]["recoveredAt"], "2026-09-25T10:01:00Z")
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
+        self.set_clock(minutes=11)
+        self.cycle()                                                        # stopped at its limit; 220 starts
+        over = "api PR 215: background review stopped: over its 10 min limit"
+        record = self.errors()[over]
+        self.assertEqual((record["severity"], record["link"], record["recoveredAt"]),
+                         ("warning", "https://github.com/acme/api/pull/215", None))
+        self.assertIn("Time limit per pass", record["fixHint"])
+        self.assertTrue(self.pass_over("pr-watch-api-220"))
+        self.set_clock(minutes=12)
+        self.cycle()                                                        # a pass of api finished: they work again
+        self.assertEqual(self.errors()[over]["recoveredAt"], "2026-09-25T10:12:00Z")
+        self.assertEqual(sorted(self.errors()), [login, over], "nothing else")
+
+    def test_stop_while_gh_posts_as_someone_else_dismisses_nothing(self):
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
+        self.box.hosts(lambda h: h["github.com"].update(login="someone-else"))
+        self.stop(215)
+        self.assertEqual((self.claims(), self.dismissals()), ([], []), "its claim released, nothing dismissed")
+        self.assertEqual(self.said()[-1], "api PR 215: background review stopped from the terminal (lock not dismissed: "
+                                          "gh is logged in as someone-else, not octo-reviewer: nothing dismissed on "
+                                          "github.com)")
+        [record] = self.errors().values()                                   # it blocks the merge: in the Errors panel
+        self.assertEqual((record["source"], record["severity"], record["message"], record["link"]),
+                         ("background reviews", "error", "api PR 215: reviewing lock not dismissed: gh is logged in as "
+                          "someone-else, not octo-reviewer: nothing dismissed on github.com",
+                          "https://github.com/acme/api/pull/215"))
+        self.assertIn("dismiss that review on the PR", record["fixHint"])
+
+    def test_a_recheck_in_the_open_window_is_ended_when_the_window_closes(self):
+        self.new_pr(220, 5)
+        self.cycle()
+        self.assertTrue(self.pass_over("pr-watch-api-215"))
+        recheck = self.box.run(["bash", "-c", ON_EVENT, "on-event", self.sessions()["pr-watch-api-215"]["session"]],
+                               env={"PR_WATCH_NOW": self.clock})            # "recheck", asked in the open window
+        self.assertEqual((recheck.returncode, len(self.locks()), len(self.dismissals())), (0, 2, 1), recheck.stderr)
+        self.set_clock(minutes=30)
+        self.cycle()
+        self.assertIn("pr-watch-api-215", self.closed())
+        self.assertEqual((self.claims(), len(self.dismissals())), ([], 2), "the recheck's claim and lock are gone too")
+        self.assertIn("api PR 215: background review closed while a recheck ran (tmux pr-watch-api-215)", self.said())
+        self.assertTrue(self.pass_over("pr-watch-api-220"))                # Close does the same
+        recheck = self.box.run(["bash", "-c", ON_EVENT.replace("215", "220"), "on-event",
+                                self.sessions()["pr-watch-api-220"]["session"]], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual((recheck.returncode, self.claims(220) != []), (0, True), recheck.stderr)
+        closed = self.box.run([CTL, "review-stop", "api", "220"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual((closed.returncode, closed.stdout), (0, "api #220: session closed, its recheck stopped\n"))
+        self.assertEqual((self.claims(220), len(self.dismissals(220))), ([], 2))
+
+    def test_a_window_closed_by_hand_is_dropped(self):
+        self.cycle()
+        self.assertTrue(self.pass_over("pr-watch-api-215"))
+        self.box.run(["tmux", "kill-session", "-t", "=pr-watch-api-215"])
+        self.set_clock(minutes=1)
+        self.cycle()
+        self.assertEqual(self.sessions(), {}, "not left on the card as open for questions")
+
+    def test_notifications_off_silences_a_stopped_pass(self):
+        self.box.edit_config(lambda c: c["auto_review"].update(session_minutes=10))
+        self.box.run([CTL, "notify-off"])
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
+        self.set_clock(minutes=10)
+        self.cycle()
+        self.assertEqual(self.said()[-1], "api PR 215: background review stopped: over its 10 min limit (tmux pr-watch-api-215)")
+        self.assertEqual(self.notes("review stopped"), [])
+
+    def test_a_record_that_cannot_be_read_is_dropped(self):
+        os.makedirs(os.path.join(self.box.state, "background"))
+        with open(os.path.join(self.box.state, "background", "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-1": {"repo": "api", "pr": 1}}, out)
+        self.cycle()
+        self.assertIn("background session pr-watch-api-1: record dropped, it cannot be read",
+                      self.box.state_file("actions.log"))
+        self.assertEqual((list(self.sessions()), self.started()), (["pr-watch-api-215"], ["pr-watch-api-215"]))
+
+    def test_without_the_review_skill_nothing_starts_and_a_session_follows_the_events(self):
+        os.remove(os.path.join(self.box.home, ".claude", "skills", "pr-review", "SKILL.md"))
+        os.remove(os.path.join(self.box.state, "watch-owner.json"))        # nobody watches yet
+        self.cycle()
+        self.assertEqual(self.box.tmux(), [])
+        hook = self.box.run(START, stdin=json.dumps({"session_id": "session-a"})).stdout
+        self.assertIn("No background review sessions (the pr-review skill is not installed), so this session follows "
+                      "the events.", hook)
+        self.assertIn(f"arm a Monitor (30 min, re-arm it when it expires) on\n  {EVENTS} session-a", hook)
 
 if __name__ == "__main__":
     unittest.main()

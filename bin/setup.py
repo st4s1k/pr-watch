@@ -36,6 +36,7 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import background  # noqa: E402
 import prwatch  # noqa: E402
 import update  # noqa: E402
 
@@ -333,22 +334,35 @@ def optional_checks(raw, brew):
         items.append(item("optional", "optional", "Jira token for the jira-ticket skill",
                           extras if prwatch.APP else f"./install.sh --jira (or {extras})",
                           "setup" if prwatch.APP else None, key="jira"))
-    claude = which("claude") or which_in("claude", os.path.join(HOME, ".local", "bin"))
+    claude = background.tool("claude")                   # also ~/.local/bin, where Claude Code's installer puts it
     if claude:
         _, version = run([claude, "--version"], timeout=15)
-        items.append(item("optional", "ok", f"Claude Code {version.strip().splitlines()[0] if version.strip() else ''}",
-                          key="claude"))
+        version = version.strip().splitlines()[0] if version.strip() else ""
+        if run([claude, "auth", "status"], timeout=30)[0] == 0:
+            items.append(item("optional", "ok", f"Claude Code {version}, logged in", key="claude"))
+        else:                                             # a background review would wait at its login screen
+            items.append(item("optional", "missing", f"Claude Code {version} is not logged in (automatic reviews)",
+                              "claude auth login", key="claude"))
     else:
         items.append(item("optional", "optional", "Claude Code (automatic reviews)",
                           "brew install --cask claude-code" if brew else CLAUDE_DOWNLOAD,
                           "brew-claude" if brew else None, key="claude"))
+    tmux = background.tool("tmux")
+    if tmux:
+        _, version = run([tmux, "-V"], timeout=15)
+        items.append(item("optional", "ok", f"{version.strip() or 'tmux'}: reviews run in the background", key="tmux"))
+    else:
+        items.append(item("optional", "optional", "tmux (automatic reviews run in the background, in a session "
+                          "you can open)", "brew install tmux", "brew-tmux" if brew else None, key="tmux"))
     for name, linked in skills_state().items():
         if linked:
             items.append(item("optional", "ok", f"skill {name} linked", key=f"skill:{name}"))
         else:
-            items.append(item("optional", "optional", f"skill {name} not linked",
-                              extras if prwatch.APP else "./install.sh --skills", "setup" if prwatch.APP else None,
-                              key=f"skill:{name}"))
+            need = (" (reviews in the background need it)" if name == "pr-review"
+                    and not os.path.isfile(background.skill_file()) else "")
+            items.append(item("optional", "optional", f"skill {name} not linked{need}",
+                              extras if prwatch.APP else f"./install.sh --skills (or {extras})",
+                              "setup" if prwatch.APP else None, key=f"skill:{name}"))
     if which("docker"):
         items.append(item("optional", "ok", "Docker (some reviews run extra checks in it)", key="docker"))
     else:

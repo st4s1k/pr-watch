@@ -8,7 +8,8 @@
 #               the team presets, their preview and the manager (yours, the built-in ones hidden and restored)
 #   install     install.sh --help / --check / --dry-run / a real install / uninstall.sh, the three questions
 #   watcher     one cycle: holds, a wrong login, notifications, pause, GitHub down
-#   sessions    claims and the watch owner: one session per review pass, the hook, the event monitor
+#   sessions    claims and the watch owner: one session per review pass, the hook, the event monitor; the
+#               background review sessions (fake tmux and claude): start, limit, stay open, Stop, the queue
 #   update      updates and releases against a local bare remote: the watcher, the dashboard's look at its
 #               start, the automatic update, bin/release.sh (the fake gh records gh release create and upload)
 #   refs        bin/refs.py: the reference repos fetched and read at origin's main (local bare remotes), never the
@@ -21,7 +22,8 @@
 #   harness     the harness itself: nothing left behind, the parallel runner, each sandbox's own ports
 # Nothing reaches GitHub or launchd: tests/fake-gh holds a fake gh (answers from tests/fixtures, records every
 # change in the sandbox's ~/.fake-gh/mutations.log instead of sending it) and fake launchctl, osascript,
-# swiftc, lipo, terminal-notifier, open and brew (and codesign: the real one, able to name a team).
+# swiftc, lipo, terminal-notifier, open, brew, tmux and claude (a background review session that plays a pass), and
+# codesign (the real one, able to name a team).
 #   tests/run.sh                 everything (about 2 min; one at a time it takes about 7)
 #   tests/run.sh test_server     one module (or any unittest name, e.g. test_server.Changes)
 #   TEST_JOBS=1 tests/run.sh     one job at a time
@@ -53,7 +55,7 @@ fi
 
 echo "== syntax"
 for file in bin/*.py dashboard/server.py tests/*.py tests/fake-gh/gh tests/fake-gh/launchctl tests/fake-gh/swiftc \
-            tests/fake-gh/codesign; do
+            tests/fake-gh/codesign tests/fake-gh/tmux tests/fake-gh/claude; do
   "$PY" -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$file" || { echo "FAIL $file"; FAIL=1; }
 done
 for file in install.sh uninstall.sh "Install PR Watch.command" bin/*.sh tests/run.sh tests/fake-gh/lipo skills/*/*.sh; do

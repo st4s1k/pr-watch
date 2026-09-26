@@ -101,6 +101,25 @@ class Watcher(unittest.TestCase):
             box.run(CYCLE, env=dict(night, PR_WATCH_NOW="2026-09-26T00:30:00Z"))      # 09:30 the next morning
             self.assertTrue(box.state_file("events.log").rstrip().endswith("api PR 220 (6 lines): new PR by mia: Later · review: auto"))
 
+    def test_a_broken_background_folder_never_stops_the_cycle(self):
+        with Sandbox() as box:
+            box.background_on()
+            with open(os.path.join(box.state, "background"), "w") as out:      # a file where its folder should be
+                out.write("x")
+            for _ in range(2):
+                result = box.run(CYCLE)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(health(box)["lastGoodAt"], health(box)["finishedAt"], "every repo was read")
+            failures = [line for line in box.state_file("actions.log").splitlines() if " background failed: " in line]
+            self.assertEqual(len(failures), 1, "logged once, like a failing step")
+            self.assertIn("api PR 215 (2 lines): new PR by lena", box.state_file("events.log"), "the event is logged")
+            self.assertEqual(box.tmux(), [])
+            os.remove(os.path.join(box.state, "background"))
+            box.run(CYCLE)
+            self.assertIn("background recovered (failing since ", box.state_file("actions.log"))
+            dry = box.run(CYCLE, env={"DRY_RUN": "1"})
+            self.assertIn("BACKGROUND on: 0 session(s), 0 queued, 0 new; a dry run starts and stops none", dry.stdout)
+
     def test_paused_cycle_does_nothing(self):
         with Sandbox() as box:
             box.run([os.path.join(REPO, "bin", "prwatch.py"), "pause-write", "0"])

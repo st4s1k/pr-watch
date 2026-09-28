@@ -31,7 +31,8 @@ Why one per call: a background session runs in don't-ask mode, and a compound co
 `&&`) is refused there (§2, "In a background session").
 
 Ticket folders follow the `jira-ticket` skill: `$TICKETS/<service>/<ROOT-KEY>/`, and a
-story under an epic sits at `<service>/<EPIC>/<STORY>/`. `ls` before writing a `WORK.md`.
+story under an epic sits at `<service>/<EPIC>/<STORY>/`. Before writing a `WORK.md`, look for it with the Glob
+tool (`<tickets_dir>/<service>/*/*/WORK.md`, `<tickets_dir>/<service>/*/WORK.md`), never `ls` or `find`.
 
 ## The review advises; it never has the last word
 
@@ -229,10 +230,13 @@ pr-watch's scripts, written exactly as it spells them (quoted when they have a s
 folder: the list does not match it), and what an earlier call printed (`<head>`, `<marker-id>`, `<finished-at>`).
 Its exit code shows in the result: no `echo $?`. Write files with the Write tool, only in the two folders the
 prompt names: the status file is the one it names, and a review, a reply or a note to post is a file you write
-there first. Search with the Grep tool. The pass, step by step (§1 to §7 say why):
+there first. Search with the Grep tool; look for files and folders with the Glob tool (a pattern like
+`<tickets_dir>/<service>/*/*/WORK.md`), never `ls` or `find`: they are not on the list. The pass, step by step
+(§1 to §7 say why):
 
 Gates, claim, and the second guard: a live `reviewing` lock of `$ME` on the PR (the same list shows your stale
-change requests, §7). The re-check before every post is a call of its own; post only after it printed `OPEN`.
+change requests, §7), and a record of this head: the Grep tool, pattern `PR <pr>`, path `<tickets_dir>`, glob
+`**/WORK.md` (not the shell `grep` of §1). The re-check before every post is a call of its own; post only after it printed `OPEN`.
 <!-- one plain command per Bash call -->
 ```bash
 gh pr view <pr> -R <owner/repo> --json number,state,mergedAt,isDraft,author,headRefOid
@@ -1002,7 +1006,7 @@ zero and does not re-chase a ghost.
 - [ ] Status loop stopped first; finished body pushed (`--final`); marker dismissed with
       `reviewed <UTC timestamp>` and folded away (`watch-prs.py hide`), not blanked; then the real verdict
 - [ ] A background session: one plain command per Bash call, the values written in, pr-watch's scripts as the
-      prompt spells them
+      prompt spells them; files and folders found with the Glob tool, never `ls` or `find`
 - [ ] `WORK.md` updated
 
 ## This skill is unfinished on purpose

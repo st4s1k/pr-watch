@@ -1371,6 +1371,7 @@ class SessionSteps(unittest.TestCase):
                 tokens = list(shlex.shlex(shaped, posix=True, punctuation_chars=True))
                 self.assertFalse({";", "&&", "||", "|", "&", ">", ">>", "<", "("} & set(tokens), tokens)
                 self.assertNotRegex(tokens[0], r"^\w+=", "no VAR=value in front")
+                self.assertNotIn(tokens[0], ("ls", "find"), "not on the list: the Glob tool finds files")
         steps = "\n".join(commands)
         for step in ("config.sh me", "<watch-prs.py> claim", "<review-status.py> --final", "<watch-prs.py> hide",
                      "<watch-prs.py> resolve", "<watch-prs.py> threads", "<watch-prs.py> mark", "<watch-prs.py> release",
@@ -1378,6 +1379,16 @@ class SessionSteps(unittest.TestCase):
             self.assertIn(step, steps)
         for gone in ("gh api graphql", "FINAL=1", "claim exit", "<bin>"):
             self.assertNotIn(gone, text, "the skill no longer tells a session to run it")
+
+    def test_the_skill_finds_files_with_glob_never_ls_or_find(self):
+        """Seen live: a pass ran `ls <tickets_dir>/<service>` to find its review record, and the list refused it."""
+        text = self.steps()[0]
+        background_part = text[text.index("**In a background session: one plain command per Bash call.**"):]
+        self.assertIn("look for files and folders with the Glob tool", background_part[:2000])
+        self.assertIn("never `ls` or `find`", background_part[:2000])
+        self.assertNotRegex(text, r"`(ls|find)` before", "no step tells a session to list a folder with ls")
+        self.assertIn("a record of this head: the Grep tool", background_part[:3000], "not the shell grep of a glob")
+        self.assertNotIn("Bash(ls", " ".join(background.allowed_tools({"tickets_dir": "/t"}, "/state/b")))
 
     def test_each_step_is_on_the_list_as_the_prompt_spells_its_paths(self):
         """The desktop app's paths have a space: a script path a session builds from a folder ('<bin>'/refs.py)

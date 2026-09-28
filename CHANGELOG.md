@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.4.0 · 2026-09-28
 
 ### Cancel a setup run again
 - **Added** A setup run again (⚙ Settings → **Re-run setup**) has **✕ Cancel** at the top, in place of the old "Back to the dashboard" link. It goes back to the dashboard and saves nothing: `config.json` stays as it was and the watcher is not reloaded. With nothing changed it goes straight back; after a change it asks **Discard your changes? Nothing is saved.** (**Keep editing** / **Discard**). Escape asks the same. While an install or an uninstall runs, Cancel waits for it (greyed out).

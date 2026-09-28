@@ -807,7 +807,7 @@ class Health(unittest.TestCase):
             json.dump({"checkedAt": stamp(now), "error": "git fetch: could not read from remote"}, out)
         box.hosts(lambda h: h["github.com"].update(login="other-user"))
         lines = self.lines(fresh=True)
-        since = (now - timedelta(hours=1)).astimezone().strftime("%H:%M")
+        since = prwatch.when(stamp(now - timedelta(hours=1)))   # "yesterday 23:30" just after midnight
         self.assertEqual({part: lines[part] for part in ("repo:api", "repo:web", "login:github.com", "updates")}, {
             "repo:api": ("amber", "last good check 10 min ago"),
             "repo:web": ("red", f"watch failing since {since} (last good check 2 h ago): gh: Server Error (HTTP 500)"),
@@ -849,7 +849,7 @@ class Health(unittest.TestCase):
         with open(os.path.join(box.state, prwatch.PAUSE_FILE), "w") as out:
             json.dump({"since": stamp(ten), "until": None}, out)
         lines = self.lines()
-        paused = f"paused since {ten.astimezone().strftime('%H:%M')}, until you resume"
+        paused = f"paused since {prwatch.when(stamp(ten))}, until you resume"
         self.assertEqual((lines["watcher"], lines["repo:api"]), (("amber", paused + ": updates go on"),
                                                                  ("green", "last good check 10 min ago")),
                          "a pause leaves the watcher loaded: it still looks for updates")
@@ -857,6 +857,28 @@ class Health(unittest.TestCase):
         self.assertEqual(self.lines()["watcher"], ("amber", paused + "; not loaded, so no update runs either"),
                          "a pause of an older version took it out of launchd: Resume loads it")
         self.assertEqual(errors(box), {})
+
+    def test_its_times_name_their_day_as_the_pages_do(self):
+        """On a fixed clock in Tokyo (Monday 28 Sept, 12:00; no summer time there): a pause since Saturday until
+        tomorrow morning, a repo failing since yesterday, background reviews none started since Friday."""
+        box = self.box
+        load_plist(box, install_plist(box))
+        box.background_on()
+        checks(box, finished=utc("2026-09-28T02:50:00Z"), repos={
+            "api": {"ok": True, "lastGoodAt": "2026-09-28T02:50:00Z"},
+            "web": {"ok": False, "step": "watch", "error": "gh: Server Error (HTTP 500)", "since": "2026-09-27T05:41:00Z",
+                    "lastGoodAt": "2026-09-27T05:30:00Z"}})
+        with open(os.path.join(box.state, prwatch.PAUSE_FILE), "w") as out:
+            json.dump({"since": "2026-09-25T18:11:00Z", "until": "2026-09-28T23:00:00Z"}, out)
+        os.makedirs(os.path.join(box.state, "background"), exist_ok=True)
+        with open(os.path.join(box.state, "background", "failing.json"), "w") as out:
+            json.dump({"": {"why": "Claude Code is not logged in (claude auth login)", "since": "2026-09-25T00:30:00Z"}}, out)
+        result = box.run(["bin/prwatch.py", "health"], env={"PR_WATCH_NOW": "2026-09-28T03:00:00Z", "TZ": "Asia/Tokyo"})
+        lines = result.stdout.splitlines()
+        for line in ("warn  Watcher: paused since Sat 03:11, until tomorrow 08:00",
+                     "FAIL  web: watch failing since yesterday 14:41 (last good check 21 h ago): gh: Server Error (HTTP 500)",
+                     "FAIL  Background reviews: none started since Fri 09:30: Claude Code is not logged in (claude auth login)"):
+            self.assertIn(line, lines, result.stdout)
 
     def test_in_manual_only_a_check_now_that_started_no_check_is_late(self):
         box = self.box
@@ -895,7 +917,7 @@ class Health(unittest.TestCase):
             json.dump({"": {"why": "Claude Code is not logged in (claude auth login)", "since": stamp(hour)}}, out)
         code, answer = self.api.call("/api/health")
         [line] = [line for line in answer["checks"] if line["id"] == "background"]
-        self.assertEqual((line["level"], line["text"]), ("red", f"none started since {hour.astimezone().strftime('%H:%M')}: "
+        self.assertEqual((line["level"], line["text"]), ("red", f"none started since {prwatch.when(stamp(hour))}: "
                                                                 "Claude Code is not logged in (claude auth login)"))
         self.assertTrue(line["fix"].startswith("Log Claude Code in: claude auth login"), line["fix"])
         os.remove(os.path.join(box.home, ".claude", "skills", "pr-review", "SKILL.md"))
@@ -1334,7 +1356,7 @@ class WorkingHours(unittest.TestCase):
     def test_the_status_says_active_or_paused_and_each_card_why(self):
         data = self.api.status()
         self.assertEqual(data["autoReview"]["hours"], {"from": "08:00", "to": "19:00", "window": "08:00–19:00",
-                                                       "active": False, "text": "paused until 08:00 tomorrow"})
+                                                       "active": False, "text": "paused until tomorrow 08:00"})
         self.assertEqual(pr(data, "api", 215)["review"], {"auto": False, "text": "notify only (outside 08:00–19:00)"})
         self.now("2026-09-25T22:59:00Z")                  # 07:59 the next day
         data = self.api.call("/api/status")[1]
@@ -1357,7 +1379,7 @@ class WorkingHours(unittest.TestCase):
             self.assertRegex(answer["message"], r"^Not saved: \S+ is not a time of day, 24 h \(HH:MM, e\.g\. 08:00\)$")
         self.assertEqual(self.saved()["hours"], {"from": "20:00", "to": "07:00"}, "nothing written")
         code, answer = self.api.call("/api/action", {"action": "hours", "from": "", "to": " "})
-        self.assertEqual((code, answer["message"]), (200, "Automatic review hours: 08:00–19:00 (paused until 08:00 tomorrow)"),
+        self.assertEqual((code, answer["message"]), (200, "Automatic review hours: 08:00–19:00 (paused until tomorrow 08:00)"),
                          "an empty field takes its default, as in Settings")
         self.assertEqual(self.saved()["hours"], {"from": "08:00", "to": "19:00"})
         self.assertEqual(self.api.call("/api/action", {"action": "auto-review-off"})[0], 200)

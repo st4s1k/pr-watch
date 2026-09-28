@@ -16,6 +16,7 @@ from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
+sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 UNIT_HOME = tempfile.mkdtemp(prefix="pr-watch-unit-")
@@ -28,6 +29,7 @@ os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED     # an error's notification is 
 import prwatch  # noqa: E402
 import server  # noqa: E402
 import setup  # noqa: E402
+from sandbox import local_zone  # noqa: E402
 
 ME = {"name": "web", "repo": "acme/web", "host": "github.com", "me": "octo"}
 
@@ -750,14 +752,19 @@ class FailureLog(unittest.TestCase):
         with open(NOTIFIED) as log:
             return [(note["text"], note["subtitle"]) for note in map(json.loads, log)]
 
+    @staticmethod
+    def since(sent):
+        """14:00 UTC as a reminder sent at that time (UTC) says it: "yesterday 23:00" where midnight lies between."""
+        return prwatch.when("2026-09-25T14:00:00Z", prwatch.parse_stamp(f"2026-09-25T{sent}:00Z"))
+
     def test_an_error_notifies_the_first_time_every_30_min_and_once_when_it_works_again(self):
         os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED  # another test module imported in this process may have set it
         open(NOTIFIED, "w").close()
         failure = "web block failed: gh: Server Error (HTTP 500)"
         self.run_cycles(81, lambda m: {"web block": "gh: Server Error (HTTP 500)"} if m < 70 else {})
-        since = datetime(2026, 9, 25, 14, 0, tzinfo=timezone.utc).astimezone().strftime("%H:%M")
-        self.assertEqual(self.sent(), [(failure, "Error · watcher"), (f"Still failing since {since}: {failure}", "Error · watcher"),
-                                       (f"Still failing since {since}: {failure}", "Error · watcher"),
+        self.assertEqual(self.sent(), [(failure, "Error · watcher"),
+                                       (f"Still failing since {self.since('14:30')}: {failure}", "Error · watcher"),
+                                       (f"Still failing since {self.since('15:00')}: {failure}", "Error · watcher"),
                                        ("web block works again", "Recovered · watcher")],
                          "at 14:00, 14:30, 15:00; 15:20, once it worked for 10 min")
 
@@ -767,8 +774,8 @@ class FailureLog(unittest.TestCase):
         open(NOTIFIED, "w").close()
         failure = "web watch failed: gh: Server Error (HTTP 500)"
         self.run_cycles(72, lambda m: {"web watch": "gh: Server Error (HTTP 500)"} if m < 60 and m % 2 == 0 else {})
-        since = datetime(2026, 9, 25, 14, 0, tzinfo=timezone.utc).astimezone().strftime("%H:%M")
-        self.assertEqual(self.sent(), [(failure, "Error · watcher"), (f"Still failing since {since}: {failure}", "Error · watcher"),
+        self.assertEqual(self.sent(), [(failure, "Error · watcher"),
+                                       (f"Still failing since {self.since('14:30')}: {failure}", "Error · watcher"),
                                        ("web watch works again", "Recovered · watcher")],
                          "at 14:00 and 14:30 while it comes and goes; 15:09, 10 min after it last worked again")
 
@@ -880,8 +887,8 @@ class WorkingHours(unittest.TestCase):
         self.assertEqual(self.at(config, "07:59"), ("paused until 08:00", outside))
         self.assertEqual(self.at(config, "08:00"), ("active now", (True, "auto")))
         self.assertEqual(self.at(config, "18:59"), ("active now", (True, "auto")))
-        self.assertEqual(self.at(config, "19:00"), ("paused until 08:00 tomorrow", outside), "the next start is tomorrow")
-        self.assertEqual(self.at(config, "23:30"), ("paused until 08:00 tomorrow", outside))
+        self.assertEqual(self.at(config, "19:00"), ("paused until tomorrow 08:00", outside), "the next start is tomorrow")
+        self.assertEqual(self.at(config, "23:30"), ("paused until tomorrow 08:00", outside))
 
     def test_a_window_across_midnight(self):
         config = self.hours(**{"from": "22:00", "to": "6:30"})
@@ -915,6 +922,34 @@ class WorkingHours(unittest.TestCase):
         self.assertEqual(config["auto_review"]["hours"], {"from": "08:00", "to": "19:00"})
         self.assertEqual([prwatch.hhmm(text) for text in ("8:05", "08:05", "23:59", " 07:30 ", "24:00", "8:5", "0800", 8, None)],
                          ["08:05", "08:05", "23:59", "07:30", None, None, None, None, None])
+
+
+class Times(unittest.TestCase):
+    """prwatch.when(): a time as every page says it, in the local time zone (here Tokyo: no summer time); the
+    dashboard's when() says the same (test_pages)."""
+    def setUp(self):
+        local_zone(self, "Asia/Tokyo")
+
+    def test_today_the_time_then_yesterday_the_weekday_and_the_date(self):
+        now = prwatch.parse_stamp("2026-09-28T03:00:00Z")          # Monday 28 Sept, 12:00 in Tokyo
+        said = {stamp: prwatch.when(stamp, now) for stamp in (
+            "2026-09-28T00:30:00Z", "2026-09-27T15:00:00Z", "2026-09-27T14:59:00Z", "2026-09-26T05:41:00Z",
+            "2026-09-22T05:41:00Z", "2026-09-21T05:41:00Z", "2026-09-29T00:00:00Z", "2026-10-02T00:00:00Z",
+            "2025-12-31T05:41:00Z")}
+        self.assertEqual(list(said.values()), [
+            "09:30", "00:00",                                  # today, also its first minute (the day before in UTC)
+            "yesterday 23:59", "Sat 14:41", "Tue 14:41",       # the weekday up to 6 days back
+            "21 Sept 14:41",                                   # 7 days back: the date, not today's weekday
+            "tomorrow 09:00", "Fri 09:00",                     # ahead (the end of a timed pause)
+            "31 Dec 2025 14:41"])                              # another year: with it
+        with mock.patch.dict(os.environ, {"PR_WATCH_NOW": "2026-09-28T03:00:00Z"}):
+            self.assertEqual(prwatch.when("2026-09-26T05:41:00Z"), "Sat 14:41", "no now: the clock")
+
+    def test_a_still_failing_notification_says_its_time_as_of_when_it_is_sent(self):
+        record = {"message": "web watch failed: HTTP 500", "source": "watcher", "severity": "error", "notice": "still",
+                  "firstSeen": "2026-09-20T14:30:00Z", "noticeAt": "2026-09-20T15:10:00Z"}   # 23:30 and 00:10 in Tokyo
+        self.assertEqual(prwatch.notice_text(record),
+                         ("Still failing since yesterday 23:30: web watch failed: HTTP 500", "Error · watcher"))
 
 
 class Hook(unittest.TestCase):

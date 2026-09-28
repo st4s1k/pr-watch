@@ -63,6 +63,21 @@ def fill(text, values):
     return text
 
 
+def local_zone(test, zone):
+    """This process's local time zone (TZ) is `zone` until the test ends, e.g. Asia/Tokyo: no summer time there."""
+    was = os.environ.get("TZ")
+
+    def back():
+        if was is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = was
+        time.tzset()
+    test.addCleanup(back)
+    os.environ["TZ"] = zone
+    time.tzset()
+
+
 def port_block():
     """A socket on the first port of a block of ten that are all free. While it is open, no other sandbox, in any
     process, takes that block: its other nine ports are this sandbox's own."""

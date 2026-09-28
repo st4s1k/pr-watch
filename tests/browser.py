@@ -118,6 +118,11 @@ class Browser:
         self.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme",
                                                                "value": "dark" if on else "light"}]})
 
+    def local(self, zone, locale="en-GB"):
+        """The time zone and the language the page runs in, as if macOS were set so."""
+        self.call("Emulation.setTimezoneOverride", {"timezoneId": zone})
+        self.call("Emulation.setLocaleOverride", {"locale": locale})
+
     def key(self, name, code, shift=False):
         """A real key press (Tab: key "Tab", code 9), so the page sees keyboard focus (:focus-visible)."""
         for kind in ("keyDown", "keyUp"):

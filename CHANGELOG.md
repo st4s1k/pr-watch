@@ -8,6 +8,19 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The chip tells the real time in Manual and paused
+
+- **Fixed** In Manual the chip says **manual · last check Sat 14:41**, and paused **Paused since Sat 03:11**, also
+  when the page's data is old. Before, an old page replaced them with **data from 09:53**, so a check two days old
+  looked like one from this morning. Now an old page adds **data from 09:53** next to the state, and a page whose
+  dashboard server stopped adds **page not updated since 09:53**.
+- **Changed** Every time on the dashboard and the setup page reads the same way, 24 h: **14:41** today, **yesterday
+  14:41**, **Sat 14:41** within a week, then **26 Sept 14:41**; also the Errors and Health lines and the **Still
+  failing since** notifications. The working hours say **paused until tomorrow 08:00**. **Recent** rows show the
+  time next to the age (**14:41 · 5 min ago**); **What's new** shows a release's day without a made-up time.
+- **Changed** In Manual the **Buy me a coffee** button shows its cup alone (its name stays in the tooltip), so the
+  header keeps to one line next to the longer chip.
+
 ### Cosmic: a milder night sky, and a name without a colour
 
 - **Changed** Cosmic Purple is now **Cosmic**: a calm night blue with a hint of violet, fainter glows and the same

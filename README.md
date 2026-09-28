@@ -189,7 +189,7 @@ A team preset is a team's repos with their switches (Stale-main guard, automatic
 | Status in a terminal | `bin/pr-watch-ctl.sh status` (also shows the version and any update) |
 | Get the newest version | **Update** in the top bar — see [Updating](#updating) |
 
-The chip next to the title is the watcher's health: green **OK · 30 s ago** (counted from the end of the last check; **checking now** alone while a check runs; in Manual **manual · last check 12 min ago**, with a still hand instead of the countdown), amber **GitHub down since 14:02** (no network, or GitHub answers 502–504), **GitHub error in api, web**, **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since 14:02**. The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one "recovered" line when it works again; **Errors** counts it every time. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip says **data from 12:04**. A notification link like `#api/209` opens that card on the dashboard.
+The chip next to the title is the watcher's health: green **OK · 30 s ago** (counted from the end of the last check; **checking now** alone while a check runs; in Manual **manual · last check Sat 14:41**, with a still hand instead of the countdown), amber **GitHub down since 14:02** (no network, or GitHub answers 502–504), **GitHub error in api, web**, **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since Sat 03:11**. The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one "recovered" line when it works again; **Errors** counts it every time. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip keeps its state and adds **data from 12:04**, or **page not updated since 12:04** when the dashboard server stopped. Every time on the page and the setup page reads the same way: **14:41** today, **yesterday 14:41**, **Sat 14:41** within a week, then **26 Sept 14:41**. A notification link like `#api/209` opens that card on the dashboard.
 
 ![One repo's tab](docs/dashboard-tab.png)
 
@@ -286,7 +286,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 |---|---|
 | **Automatic review** switch (top bar) | Off: every event only notifies you. No session starts or is woken — zero usage. A background pass already running finishes; **Stop** on its card ends it. |
 | **Auto review** switch per repo | The same, for one repo |
-| Working hours (`auto_review.hours`), the two fields next to the switch | Local time, 24 h, 08:00–19:00 by default. Outside them, events only notify you, and the list of PRs waiting that a session reads says it is for reference only; next to the fields: **active now** or **paused until 08:00** (**tomorrow** when it is the next day). A window across midnight works (22:00–06:00); the same time twice means all day. The Stale-main guard does not look at them: it runs around the clock |
+| Working hours (`auto_review.hours`), the two fields next to the switch | Local time, 24 h, 08:00–19:00 by default. Outside them, events only notify you, and the list of PRs waiting that a session reads says it is for reference only; next to the fields: **active now**, **paused until 08:00** or **paused until tomorrow 08:00**. A window across midnight works (22:00–06:00); the same time twice means all day. The Stale-main guard does not look at them: it runs around the clock |
 | Auto review up to *N* lines (`auto_review.max_lines`) | Bigger PRs only notify you |
 | Auto reviews per day (`auto_review.max_per_day`) | After *N* in a day, events only notify you until tomorrow. Under the **Automatic review** switch: "3 / 5 today" |
 
@@ -367,5 +367,5 @@ the same way: three shots of the fixture dashboard, cut into diagonal slices by 
 ---
 
 Like PR watch? **Buy me a coffee**: the button in the dashboard header, or the line on the setup page's last step,
-shows how (the details live in [`support.json`](support.json)). The header shows the cup alone on a narrower window
-or while an update waits.
+shows how (the details live in [`support.json`](support.json)). The header shows the cup alone on a narrower window,
+while an update waits, or in Manual.

@@ -133,6 +133,8 @@ NOTE_SEEN = re.compile(r"<!-- pr-watch:stale-main ([0-9a-f]{40}) -->")
 NO_BLOCK_FILE = ".pr-watchd.no-block"
 FIRST_LOOK = "notify only (first look)"                # the first cycle over a repo: nothing is auto-reviewed
 OUTSIDE = "notify only (outside "                      # outside the working hours: a background pass waits for them
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sept Oct Nov Dec".split()   # as the pages write them, in any language
+WEEKDAYS = "Mon Tue Wed Thu Fri Sat Sun".split()
 
 
 def now():
@@ -144,6 +146,21 @@ def parse_stamp(text):
 
 
 now_iso, parse_iso = now, parse_stamp
+
+
+def when(stamp, now=None):
+    """A time as every page says it, in local time: "14:41" today, "yesterday 14:41" ("tomorrow 08:00"), "Sat 14:41"
+    within a week, then "26 Sept 14:41" (with the year when it is another). The dashboard's when() is the same rule."""
+    moment, today = parse_stamp(stamp).astimezone(), (now or clock()).astimezone()
+    days, at = (today.date() - moment.date()).days, moment.strftime("%H:%M")
+    if not days:
+        return at
+    if abs(days) == 1:
+        return ("yesterday " if days > 0 else "tomorrow ") + at
+    if abs(days) < 7:
+        return f"{WEEKDAYS[moment.weekday()]} {at}"
+    year = f" {moment.year}" if moment.year != today.year else ""
+    return f"{moment.day} {MONTHS[moment.month - 1]}{year} {at}"
 
 
 def config_path():
@@ -726,8 +743,8 @@ def notice_text(record):
     if record.get("notice") == "recovered":                 # "web watch failed: HTTP 500" -> "web watch works again"
         failed = message.split(" failed", 1)[0] if " failed" in message else None
         return (f"{failed} works again" if failed else f"Fixed: {message}"), f"Recovered · {record['source']}"
-    if record.get("notice") == "still":
-        since = parse_stamp(record.get("failingSince") or record["firstSeen"]).astimezone().strftime("%H:%M")
+    if record.get("notice") == "still":                     # its time as said when it is sent (noticeAt)
+        since = when(record.get("failingSince") or record["firstSeen"], parse_stamp(record["noticeAt"]))
         return f"Still failing since {since}: {message}", f"{name} · {record['source']}"
     return message, f"{name} · {record['source']}"
 
@@ -1462,7 +1479,7 @@ def count_auto(config):
 def working_hours(config, now=None):
     """Automatic review's working hours at `now` (local time; default: the clock in the local time zone):
     {"from", "to", "window" ("08:00–19:00", or "all day" when both ends are the same), "active", "text" ("active
-    now", "paused until 08:00", "paused until 08:00 tomorrow", "all day")}. A window may run across midnight
+    now", "paused until 08:00", "paused until tomorrow 08:00", "all day")}. A window may run across midnight
     (22:00–06:00)."""
     hours = config["auto_review"]["hours"]
     start, end = hours["from"], hours["to"]
@@ -1474,7 +1491,7 @@ def working_hours(config, now=None):
     else:
         active = at >= start or at < end
     text = ("all day" if start == end else "active now" if active
-            else f"paused until {start}" + (" tomorrow" if at >= start else ""))    # the next start is tomorrow
+            else "paused until " + ("tomorrow " if at >= start else "") + start)    # the next start is tomorrow
     return {"from": start, "to": end, "window": "all day" if start == end else f"{start}–{end}", "active": active,
             "text": text}
 

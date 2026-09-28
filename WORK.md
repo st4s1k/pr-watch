@@ -17,7 +17,8 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: the setup's skills and rules, then the guided tour. One build and one full test suite at a time (`TEST_JOBS=4`).
+Next: the chip's real times, then a new release within 5 minutes. One build and one full test suite at a time
+(`TEST_JOBS=4`).
 
 **Live install state:** automatic review is off since Friday 2026-09-25 evening (weekend). The maintainer turns it back
 on from the dashboard. The watcher and the stale-main guard keep running.
@@ -32,16 +33,16 @@ One feature per commit, pushed to `main` as soon as its tests pass.
 By use: faster builds, reviews that are right, reviews that run by themselves, errors, teams. The README pictures
 come at the very end: every UI item above changes them.
 
-1. **Setup: the skills with automatic review, the rules with a button.** The review-skills switch starts on when
-   automatic review is on (it needs them; today a first setup can install automatic review without its skill). The
-   permission rules get an "Add them for me" button that writes them into ~/.claude/settings.json (with a backup),
-   instead of copying by hand (everything from the dashboard). Quit (Cmd-Q) and the app menu's Settings… / Update…
-   ask before leaving a changed setup, like closing the window does.
-2. **The chip tells the real time in Manual and paused.** In Manual the chip showed "data from 09:53" (the page's own
+1. **The chip tells the real time in Manual and paused.** In Manual the chip showed "data from 09:53" (the page's own
    refresh) while the last check was two days old. Paused or Manual, the chip always shows the state with its real time
    ("manual · last check Sat 14:41", "Paused since Sat 03:11"); a page that lost its server adds "page not updated since
    …" instead of replacing it. One date rule for every time on the page: today the time only, then "yesterday 14:41",
    "Sat 14:41" within a week, then "26 Sept 14:41" (Paused since, GitHub down since, last seen, data from, Recent).
+2. **Settings: Save only after a change, errors you cannot miss.** Save shows once a field changed after Settings
+   opened, and goes away when the change is undone; Close is always there. A value out of range turns its field red
+   with its rule as you type (the maintainer set the update check to 30 s and missed the small red "at least 300"
+   line far down the sheet). A Save with a problem scrolls to the first bad field, puts the cursor in it, and says at
+   the top "Not saved: 1 field needs fixing" with its name; nothing is half-saved.
 3. **A new release arrives within 5 minutes.** The maintainer asked for a push from GitHub; a push needs a public
    address or Apple's push service, so instead: a conditional request (ETag / If-None-Match) to the releases API every
    5 minutes and on wake from sleep. An unchanged answer is a 304: tiny, and it does not count against the API limit.
@@ -52,6 +53,8 @@ come at the very end: every UI item above changes them.
 4. **Jira team and tickets folder in the setup.** The setup's Jira block also asks for the Jira team (your team's value
    in the Team field, e.g. to tell your team's tickets from others') and the tickets folder (where Claude keeps ticket
    notes, default ~/tickets), each with its one-line why; today only Settings or a team preset set them.
+   Also: each repo's optional local folder (Settings and the setup) shows its default when empty, in grey: "a copy
+   pr-watch keeps in <state folder>/checkouts/<repo>", where background reviews run without one.
 5. **Whose PRs get reviewed: Allow list or Deny list.** One switch in Settings between two modes (the maintainer's
    words: "a whitelist and a blacklist, two switchable modes, for whose PRs to review"): Deny list (default; review
    everyone but these people; empty = everyone, as today) or Allow list (review only these people). A PR left out gets
@@ -66,7 +69,8 @@ come at the very end: every UI item above changes them.
    git, reading files) and writes only its findings into <state_dir>/self-review/. The page shows the findings per
    file (what is wrong, a small fix snippet, a link to the line on GitHub), each marked done or not relevant; after a
    push it says which are fixed and which are new. The pr-review skill gets a private mode (same method, local record).
-   Each finding has **Copy as prompt** on the right of its row, and the panel **Copy all as prompt**: a prompt ready
+   Each finding has **Copy as prompt** on the right of its row, and the panel **Copy all as prompt**, each with a small
+   robot icon (AI) after the text: a prompt ready
    to paste into a coding assistant session already open in that repo, so no repo, PR or branch line: it starts with
    "Fix this review finding:", then file and line, the problem in plain words, the fix snippet; change only what this
    needs, add or fix the test, run the tests, do not push.

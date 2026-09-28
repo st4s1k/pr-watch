@@ -2286,7 +2286,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, menu_summary())
         elif path == "/api/config":
             raw = prwatch.read_raw() if config_exists() else None
-            self.send(200, {"config": raw, "path": prwatch.config_path(),
+            self.send(200, {"config": raw, "path": prwatch.config_path(), "home": HOME,
                             "hasBackup": os.path.exists(prwatch.config_path() + ".bak"),
                             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS,
                                              errors=prwatch.ERRORS_DEFAULTS), "rules": setup.RULES,

@@ -708,7 +708,8 @@ class Pages(unittest.TestCase):
     def test_settings_show_a_missing_key_as_its_default_and_save(self):
         box = Sandbox()                                   # its own config: an older version wrote it
         self.addCleanup(box.close)
-        box.edit_config(lambda c: [c.pop(key) for key in ("update_check_interval", "check_interval", "label")])
+        box.edit_config(lambda c: [c.pop(key) for key in ("update_check_interval", "check_interval", "label")]
+                        + [c.update(approval_skip_checks=["Deploy"])])
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box)
         field = "document.getElementById('f_update_check_interval')"
@@ -721,14 +722,12 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait(f"cfgLoaded && !!{field}")
         self.assertEqual(page.js(f"[{field}.value, {field}.placeholder]"), ["21600", "21600"], "the value in force")
-        self.assertEqual(page.js("document.getElementById('f_approval_skip_checks').value"), "", "empty: no check names")
+        self.assertFalse(page.js("!!document.getElementById('f_approval_skip_checks')"), "the review waits for no check")
         page.click("#f_auto_update")
-        page.js("document.getElementById('f_approval_skip_checks').value = 'Deploy\\n\\n Lint '")
-        self.assertEqual(page.js("readForm().approval_skip_checks"), ["Deploy", "Lint"], "sent as a list, one per line")
         page.click("#cfgSave")
         page.wait(closed)                                 # the interval and label in force: no "Reload the watcher?"
         self.assertEqual(saved("auto_update", "update_check_interval", "check_interval", "label", "approval_skip_checks"),
-                         (True, 21600, 60, "local.pr-watch", ["Deploy", "Lint"]))
+                         (True, 21600, 60, "local.pr-watch", ["Deploy"]), "a key with no field stays as it was")
         page.click("#gearBtn")                            # a typo in a number is an error
         page.wait(f"cfgLoaded.auto_update === true && !!{field}")
         page.js(f"{field}.focus(); {field}.select()")
@@ -748,6 +747,50 @@ class Pages(unittest.TestCase):
         setup.js("(f => { f.value = ''; f.dispatchEvent(new Event('input')); step = 4; render(); })(document.getElementById('interval'))")
         self.assertIn("every 60 s", setup.js("document.querySelector('.summary').textContent"))
         self.assertEqual(page.errors() + setup.errors(), [])
+
+    def test_settings_keep_the_technical_fields_under_advanced(self):
+        """State folder, LaunchAgent name and Update from branch sit in a closed Advanced part at the end of Settings;
+        one not at its default says what the default is. A Save with a problem there opens it and puts the cursor in
+        the field, and a value already wrong when Settings opens shows it open."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c.update(label="local.web-watch"))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        part = "document.getElementById('cfgAdvanced')"
+        page.click("#gearBtn")
+        page.wait(f"cfgLoaded && !!{part}")
+        self.assertEqual(page.js(f"[{part}.open, {part} === document.getElementById('cfgForm').lastElementChild]"), [False, True])
+        self.assertEqual(page.js(f"[...{part}.querySelectorAll('[data-key]')].map(el => el.dataset.key)"),
+                         ["state_dir", "label", "update_branch"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm [data-key]')].filter(el => !el.closest('details')).map(el => el.dataset.key)"
+                                 ".filter(k => ['state_dir', 'label', 'update_branch'].includes(k))"), [], "only there")
+        note = "(n => n.hidden ? '' : n.textContent)(document.getElementById('d_f_label'))"
+        self.assertEqual(page.js(note), "Default: local.pr-watch", "a name not the default says what it is")
+        self.assertEqual(page.js("document.getElementById('d_f_update_branch').hidden"), True, "no default: nothing")
+        self.assertEqual(page.js("['~/.pr-watch', cfgHome + '/.pr-watch', '/tmp/x/.pr-watch'].map(v => otherThan('state_dir', v))"),
+                         ["", "", "Default: ~/.pr-watch"], "~ written out is the default")
+        page.js(f"{part}.open = true")
+        self.type_in(page, "f_label", "local.pr-watch")
+        self.assertEqual(page.js(note), "", "typed back to the default")
+        self.type_in(page, "f_label", "web watch!")
+        page.js(f"{part}.open = false")
+        page.click("#cfgSave")                            # nothing saved: Advanced opens on the field to fix
+        page.wait(f"{part}.open")
+        self.assertEqual(page.js("document.activeElement.id"), "f_label")
+        self.assertIn("LaunchAgent name", page.js("document.getElementById('cfgProblems').textContent"))
+        self.type_in(page, "f_label", "local.web-watch")  # as saved: no "Reload the watcher?"
+        self.type_in(page, "f_update_branch", "no-such-branch")   # only the server knows: its answer opens it too
+        page.js(f"{part}.open = false")
+        page.click("#cfgSave")
+        page.wait(f"{part}.open && document.activeElement.id === 'f_update_branch'")
+        self.assertIn("no such branch", page.js("document.getElementById('e_f_update_branch').textContent"))
+        page.js("closeSettings()")
+        box.edit_config(lambda c: c.update(label="web watch!"))   # already wrong in config.json: open from the start
+        page.click("#gearBtn")
+        page.wait(f"cfgLoaded && cfgLoaded.label === 'web watch!' && !!{part}")
+        self.assertTrue(page.js(f"{part}.open"))
+        self.assertEqual(page.errors(), [])
 
     def type_in(self, page, field, text):
         """What a person does: select the field's text and type over it; no text deletes it."""
@@ -1098,7 +1141,7 @@ class Pages(unittest.TestCase):
                            + json.dumps(runs) + ", " + json.dumps(state) + ")")
         deploy = {"name": "Deploy", "state": "running", "waited": False, "url": "https://x/runs/2"}
         self.assertEqual(pills([deploy, {"name": "Lint", "state": "green", "waited": True}]),
-                         [["Deploy running", "The review's approval does not wait for it (⚙ Settings: Approval does not wait for)"]])
+                         [["Deploy running", "The review does not wait for it"]])
         self.assertEqual(pills([deploy, {"name": "Lint", "state": "running", "waited": True}]), [["CI running", "The run"]])
         self.assertEqual(pills([deploy, {"name": "Lint", "state": "red", "waited": True}], "red"),
                          [["CI red", "The failing run"]], "a red check is never hidden behind the skipped one")

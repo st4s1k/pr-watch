@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Settings: the technical fields under Advanced
+
+- **Changed** ⚙ Settings keeps **State folder**, **LaunchAgent name** and **Update from branch** in a closed
+  **Advanced** part at the end, each with when you would change it. One that is not its default says what the
+  default is ("Default: local.pr-watch"). A problem there opens it and puts the cursor in the field.
+- **Changed** **Approval does not wait for** is gone from ⚙ Settings: the review waits for no check.
+
 ## v1.9.3 · 2026-09-28
 
 ### Settings: the repos, one line each

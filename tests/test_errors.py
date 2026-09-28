@@ -236,8 +236,8 @@ class Notices(unittest.TestCase):
                                  "group": f"pr-watch-error-{record['id']}", "subtitle": "Error · watcher"})
         for minute in range(1, 70):
             self.report(minute)
-        since = prwatch.parse_stamp(at(0)).astimezone().strftime("%H:%M")
-        self.assertEqual([n["text"] for n in self.sent()], [self.FAILING] + [f"Still failing since {since}: {self.FAILING}"] * 2,
+        since = [prwatch.when(at(0), prwatch.parse_stamp(at(minute))) for minute in (30, 60)]   # as said when sent
+        self.assertEqual([n["text"] for n in self.sent()], [self.FAILING] + [f"Still failing since {s}: {self.FAILING}" for s in since],
                          "at 30 and at 60 min, not in between")
         prwatch.recovered("watcher", self.FAILING, state_dir=self.state, at=at(70))
         prwatch.recovered("watcher", self.FAILING, state_dir=self.state, at=at(71))
@@ -249,7 +249,7 @@ class Notices(unittest.TestCase):
         self.assertEqual((len(self.sent()), self.sent()[-1]["subtitle"]), (4, "Recovered · watcher"), "once")
         for minute in range(90, 121):
             self.report(minute)
-        back = prwatch.parse_stamp(at(90)).astimezone().strftime("%H:%M")
+        back = prwatch.when(at(90), prwatch.parse_stamp(at(120)))
         self.assertEqual([n["text"] for n in self.sent()[4:]], [self.FAILING, f"Still failing since {back}: {self.FAILING}"],
                          "back: announced as new again, and its reminder names when it came back")
         self.assertEqual([(n["notice"], n["at"]) for n in prwatch.notices(self.state, at(115))], [("still", at(120))],

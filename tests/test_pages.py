@@ -30,7 +30,7 @@ atexit.register(shutil.rmtree, NOTICES, True)
 os.environ["PR_WATCH_NOTIFIER_LOG"] = os.path.join(NOTICES, "notifications.log")
 import browser  # noqa: E402
 import prwatch  # noqa: E402
-from sandbox import Sandbox  # noqa: E402
+from sandbox import Sandbox, local_zone  # noqa: E402
 
 CSS = os.path.join(REPO, "dashboard", "common.css")
 STORAGE_OFF = ("Object.defineProperty(window, 'localStorage', {configurable: true,"
@@ -388,17 +388,20 @@ class Pages(unittest.TestCase):
                          ["checking now", "", "ring checking"], "before the first check")
         down = "{level: 'amber', kind: 'down', text: 'GitHub down', since: '2026-09-25T14:02:00Z'}"
         self.assertEqual(chip(down, "{checking: true, lastCheck: at(5), lastFinished: at(65)}")[:2],
-                         ["GitHub down since " + page.js("hhmm('2026-09-25T14:02:00Z')"), "checking now"], "kept")
+                         ["GitHub down since " + page.js("when('2026-09-25T14:02:00Z')"), "checking now"], "kept")
         stopped = "{level: 'red', kind: 'plain', text: 'Stopped'}"
         self.assertEqual(chip(stopped, "{checking: false, lastCheck: at(420), lastFinished: at(415)}"),
                          ["Stopped", "", "ring"], "no check for 7 min and none running: not \"checking now\"")
-        manual = "$('chip').classList.contains('manual')"
-        self.assertEqual(chip(ok, "{interval: 0, checking: false, lastCheck: at(720), lastFinished: at(715)}") + [page.js(manual)],
-                         ["manual · last check 12 min ago", "", "ring", True], "Manual: the age, a still hand, no countdown")
-        self.assertEqual(chip(ok, "{interval: 0, checking: false, lastCheck: null, lastFinished: null}") + [page.js(manual)],
-                         ["manual · no check yet", "", "ring", True], "never due: nothing starts by itself")
-        self.assertEqual(chip(ok, "{interval: 0, checking: true, lastCheck: at(3), lastFinished: at(715)}") + [page.js(manual)],
-                         ["checking now", "", "ring checking", False], "Check now runs")
+        manual = "[$('chip'), document.querySelector('header')].map(e => e.classList.contains('manual'))"
+        self.assertEqual(chip(ok, "{interval: 0, checking: false, lastCheck: at(720), lastFinished: '2026-09-25T14:02:00Z'}")
+                         + page.js(manual), ["manual · last check " + page.js("when('2026-09-25T14:02:00Z')"), "", "ring", True, True],
+                         "Manual: the time of the last check, a still hand, no countdown")
+        self.assertEqual(chip(ok, "{interval: 0, checking: false, lastCheck: null, lastFinished: null}") + page.js(manual),
+                         ["manual · no check yet", "", "ring", True, True], "never due: nothing starts by itself")
+        self.assertEqual(chip(ok, "{interval: 0, checking: true, lastCheck: at(3), lastFinished: at(715)}") + page.js(manual),
+                         ["checking now", "", "ring checking", False, True],
+                         "Check now runs: the ring turns; the header stays in Manual (the cup alone), so nothing in it moves")
+        self.assertEqual(page.js(f"(() => {{ state.watcher.interval = 60; renderChip(); return {manual}; }})()"), [False, False])
 
         def due(watcher):                                 # does the page refresh in 5 s, not 10?
             return page.js("(at => refreshDue(Object.assign({running: true, interval: 60}, " + watcher + ")))"
@@ -409,6 +412,71 @@ class Pages(unittest.TestCase):
         self.assertFalse(due("{running: false, checking: true, lastCheck: at(5)}"), "the watcher is not loaded")
         self.assertFalse(due("{interval: 0, checking: false, lastCheck: at(3600)}"), "Manual: nothing lands by itself")
         self.assertTrue(due("{interval: 0, checking: true, lastCheck: at(5)}"), "Check now runs")
+        self.assertEqual(page.errors(), [])
+
+    # stamps around Monday 28 Sept 2026, 12:00 in Tokyo: today, its midnight (the day before in UTC), yesterday, the
+    # weekday up to 6 days back, the date from 7, tomorrow, a weekday ahead, another year
+    TIMES_NOW = "2026-09-28T03:00:00Z"
+    TIMES = ["2026-09-28T00:30:00Z", "2026-09-27T15:00:00Z", "2026-09-27T14:59:00Z", "2026-09-26T05:41:00Z",
+             "2026-09-22T05:41:00Z", "2026-09-21T05:41:00Z", "2026-09-29T00:00:00Z", "2026-10-02T00:00:00Z",
+             "2025-12-31T05:41:00Z"]
+
+    def test_every_time_on_the_page_follows_one_rule(self):
+        """Today the time alone, then "yesterday 14:41" ("tomorrow 09:00"), the weekday within a week ("Sat 14:41"),
+        then the date ("21 Sept 14:41", with the year when it is another). The dashboard's when() says each time as
+        prwatch.when() does for the setup page and the Health lines (its own table is in test_decisions), also where
+        the Mac's language writes "Sep" and "02:41 PM" (US English). Recent's rows say the time and the age, also once
+        the page's second tick redrew them."""
+        page = self.page()
+        page.local("Asia/Tokyo", "en-US")                 # no summer time in Tokyo
+        local_zone(self, "Asia/Tokyo")                    # prwatch.when() in this process
+        now = prwatch.parse_stamp(self.TIMES_NOW)
+        said = page.js(f"{json.dumps(self.TIMES)}.map(t => when(t, '{self.TIMES_NOW}'))")
+        self.assertEqual(said, [prwatch.when(stamp, now) for stamp in self.TIMES])
+        self.assertEqual(said[3:6], ["Sat 14:41", "Tue 14:41", "21 Sept 14:41"])
+        page.js("renderTimeline(); document.querySelector('#timeline [data-at]').textContent = ''")
+        page.wait("document.querySelector('#timeline [data-at]').textContent")   # the tick wrote the rows again
+        rows = page.js("[...document.querySelectorAll('#timeline [data-at]')].map(e => [e.textContent,"
+                       " when(e.dataset.at) + ' · ' + ago(e.dataset.at)])")
+        self.assertTrue(rows)
+        for shown, expected in rows:
+            self.assertEqual(shown, expected)
+            self.assertRegex(shown, r"^(yesterday |[A-Z][a-z]{2} |\d{1,2} [A-Z][a-z]{2,3} )?\d\d:\d\d · (just now|\d+ (s|min|h|d) ago)$")
+        self.assertEqual(page.errors(), [])
+
+    def test_manual_and_paused_keep_their_real_time_in_the_chip_also_on_an_old_page(self):
+        """Finding: in Manual the chip said "data from 09:53" (when the page last read GitHub) while the last check was
+        two days old. Manual and Paused always say their state with its real time ("manual · last check Sat 14:41",
+        "Paused since Sat 09:11"); a page whose data is old adds "data from …" next to it, and one that lost its
+        server "page not updated since …", grey, with no countdown."""
+        page = self.page()
+        page.local("Asia/Tokyo")
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        at = {"checked": now - timedelta(days=2), "paused": now - timedelta(days=2, hours=5),
+              "read": now - timedelta(days=3), "until": now + timedelta(days=3)}   # weekdays: no midnight in between
+        iso = {name: moment.strftime("%Y-%m-%dT%H:%M:%SZ") for name, moment in at.items()}
+        day = {name: moment.astimezone(timezone(timedelta(hours=9))).strftime("%a %H:%M") for name, moment in at.items()}
+
+        def chip(health, watcher, read=None, down=False):   # read: when the page's data was read (None: now)
+            return page.js(f"(() => {{ state.health = {health}; Object.assign(state.watcher, {{running: true, checking: false,"
+                           f" lastCheck: null, paused: null}}, {watcher}); state.fetchedAt = {json.dumps(read)} || new Date().toISOString();"
+                           f" serverDown = {json.dumps(down)}; lastOk = Date.parse('{iso['read']}'); renderChip();"
+                           " const said = [$('chipText').textContent, $('chipNext').textContent, $('chip').className];"
+                           " serverDown = false; state.fetchedAt = new Date().toISOString(); return said; })()")
+        ok = "{level: 'green', kind: 'ok', text: 'OK'}"
+        manual = f"{{interval: 0, lastFinished: '{iso['checked']}'}}"
+        checked = "manual · last check " + day["checked"]
+        self.assertEqual(chip(ok, manual), [checked, "", "chip green manual"])
+        self.assertEqual(chip(ok, manual, read=iso["read"]), [checked, "data from " + day["read"], "chip stale manual"],
+                         "the data is old: the state stays, the age of the data next to it")
+        self.assertEqual(chip(ok, manual, down=True), [checked, "page not updated since " + day["read"], "chip stale manual"],
+                         "the server stopped: the state stays, since when the page stands still next to it")
+        for until in (None, iso["until"]):
+            paused = (f"{{level: 'grey', kind: 'paused', text: 'Paused', since: '{iso['paused']}', until: {json.dumps(until)}}}",
+                      f"{{interval: 60, lastFinished: '{iso['checked']}', paused: {{since: '{iso['paused']}', until: {json.dumps(until)}}}}}")
+            text = "Paused since " + day["paused"] + (" · until " + day["until"] if until else "")
+            self.assertEqual(chip(*paused), [text, "", "chip grey"])
+            self.assertEqual(chip(*paused, down=True), [text, "page not updated since " + day["read"], "chip stale"])
         self.assertEqual(page.errors(), [])
 
     def test_the_header_names_the_watch_owner_only_while_its_heartbeat_is_fresh(self):
@@ -427,7 +495,7 @@ class Pages(unittest.TestCase):
         proc, base, token = box.start_server(env={"PR_WATCH_NOW": clock})
         page = self.page(f"{base}/?t={token}", box=box)
         line = "[document.getElementById('owner').textContent, document.getElementById('owner').title]"
-        seen = page.js(f"hhmm('{heartbeat}')")
+        seen = page.js(f"when('{heartbeat}')")
         detail = f"Session {session}, pid 4242, last heartbeat {seen}"
         self.assertEqual(page.js(line), ["Watched by session 5e55a0b1", detail])
         now(timedelta(minutes=3, seconds=1))
@@ -466,7 +534,7 @@ class Pages(unittest.TestCase):
                 page.key("Enter", 13)
             else:
                 page.js(f"document.getElementById('{field}').blur()")
-        self.assertEqual(page.js(shown), ["08:00", "19:00", "paused until 08:00 tomorrow"])
+        self.assertEqual(page.js(shown), ["08:00", "19:00", "paused until tomorrow 08:00"])
         card = page.js("[...document.querySelectorAll('.card')].find(c => c.textContent.includes('#215')).textContent")
         self.assertIn("notify only (outside 08:00–19:00)", card)
         type_in("hoursTo", "22:00", "Enter")
@@ -501,7 +569,7 @@ class Pages(unittest.TestCase):
         page.wait("!document.getElementById('settings').classList.contains('open')")
         self.assertEqual(saved(), {"from": "08:00", "to": "19:00"})
         page.wait("document.getElementById('hoursTo').value === '19:00'")
-        self.assertEqual(page.js(shown), ["08:00", "19:00", "paused until 08:00 tomorrow"])
+        self.assertEqual(page.js(shown), ["08:00", "19:00", "paused until tomorrow 08:00"])
         setup = self.page(f"{base}/setup?t={token}", box=box,     # the setup page's Options step shows them too
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         setup.js("step = 2; render()")
@@ -1232,8 +1300,10 @@ class Pages(unittest.TestCase):
             ["Warning", "watcher", "api watch failed: error connecting to api.github.com"],
             ["Critical", "watcher", "web block failed: gh is logged in as other-user, not octo-reviewer"],
             ["Error", "reference repos", "architecture: fetch failed: no answer in 60 s"]], "newest first, open ones")
-        first = "document.querySelector('#errList .eitem')"
-        self.assertRegex(page.js(f"{first}.querySelector('.etimes').textContent"), r"^2 times · first .+ · last .+$")
+        first, record = "document.querySelector('#errList .eitem')", page.js("errorsData.errors[0]")
+        self.assertEqual(page.js(f"{first}.querySelector('.etimes').textContent"),
+                         f"2 times · first {prwatch.when(record['firstSeen'])} · last {prwatch.when(record['lastSeen'])}",
+                         "each time as every page says it")
         self.assertEqual(page.js(f"[{first}.querySelector('.efix').textContent, {first}.querySelector('.eacts a').href]"),
                          ["Fix: Nothing to do.", "https://www.githubstatus.com/"])
         self.assertEqual(page.js("$('errPath').textContent"), os.path.join(box.state, "errors.log"))
@@ -1251,8 +1321,9 @@ class Pages(unittest.TestCase):
         choose("errSource", "")
         page.click("#errAcked")                             # acknowledged too: greyed, with when
         self.assertEqual(page.js(self.ROWS)[-1], ["Warning", "updates", "Update check failed: no network"])
-        self.assertRegex(page.js("document.querySelector('#errList .eitem.acked .etimes').textContent"),
-                         r"^once · .+ · acknowledged .+$")
+        record = page.js("errorsData.errors.find(r => r.acknowledged)")
+        self.assertEqual(page.js("document.querySelector('#errList .eitem.acked .etimes').textContent"),
+                         f"once · {prwatch.when(record['lastSeen'])} · acknowledged {prwatch.when(record['acknowledgedAt'])}")
         self.assertFalse(page.js("!!document.querySelector('#errList .eitem.acked [data-err-ack]')"))
         page.click("#errAcked")
         page.call("Browser.grantPermissions", {"permissions": ["clipboardReadWrite", "clipboardSanitizedWrite"],
@@ -1357,7 +1428,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(what[0], "running in background (tmux pr-watch-api-209)")
         self.assertTrue(what[1].startswith("tmux attach -t pr-watch-api-209 in a terminal opens it; stopped at "), what)
         self.assertEqual(stop[0], "Stop")
-        closes = page.js(f"hhmm('{(now + timedelta(minutes=28)).strftime('%Y-%m-%dT%H:%M:%SZ')}')")
+        closes = page.js(f"when('{(now + timedelta(minutes=28)).strftime('%Y-%m-%dT%H:%M:%SZ')}')")
         self.assertEqual([text for text, _ in line("web-77")],
                          [f"review done · open for questions until {closes} (tmux pr-watch-web-77)", "Close"])
         self.assertIn("review: next in the background", page.js("document.querySelector('#pr-api-215 .pills').textContent"))
@@ -2032,9 +2103,9 @@ class Pages(unittest.TestCase):
         self.assertNotIn("auto-update", page.js("document.getElementById('versionBtn').title"))
         self.assertEqual(page.errors(), [])
 
-    # the chip's longest everyday texts: 30m and 1h count down in minutes; Manual has its hand and the age alone
+    # the chip's longest everyday texts: 30m and 1h count down in minutes; Manual has its hand and the time alone
     LONG_CHIPS = {"30m": ("OK · 12 min ago", "next in 18 min", ""),
-                  "manual": ("manual · last check 12 min ago", "", " manual")}
+                  "manual": ("manual · last check yesterday 14:41", "", " manual")}
 
     def test_the_header_keeps_to_one_line_with_the_longest_chips(self):
         """Next to the widest owner line and the widest version (v1.10.0+12), with and without an update waiting:
@@ -2044,7 +2115,8 @@ class Pages(unittest.TestCase):
         watched("watched")
         for chip, (text, left, manual) in self.LONG_CHIPS.items():
             page.js(f"$('chipText').textContent = '{text}'; $('chipNext').textContent = '{left}';"
-                    f" $('chip').className = 'chip green{manual}'")
+                    f" $('chip').className = 'chip green{manual}';"
+                    f" document.querySelector('header').classList.toggle('manual', {str(bool(manual)).lower()})")
             for offer in (None, "v1.11.0"):
                 show_update(offer)
                 for width in (1100, 1240, 1440):
@@ -2098,7 +2170,7 @@ class Pages(unittest.TestCase):
     # its hours; as [on, the hours' state]
     AUTO_STATES = {"off": "[false, '']", "all day": "[true, 'all day']", "active now": "[true, 'active now']",
                    "paused until 08:00": "[true, 'paused until 08:00']",
-                   "paused until 08:00 tomorrow": "[true, 'paused until 08:00 tomorrow']"}
+                   "paused until tomorrow 08:00": "[true, 'paused until tomorrow 08:00']"}
 
     def rows_at(self, page, width):
         """The controls row and the tabs row in a window that wide, each as its lines top to bottom: a line is the
@@ -2194,7 +2266,7 @@ class Pages(unittest.TestCase):
         updates failed."""
         page = self.page()
         page.js("(plain => { renderVersion = function () { state.update = Object.assign({}, state.update, {"
-                " version: 'v1.0.0', release: 'v1.0.0', localShort: 'abc1234', localDate: new Date().toISOString(),"
+                " version: 'v1.0.0', release: 'v1.0.0', localShort: 'abc1234', localDate: window.localDate || new Date().toISOString(),"
                 " newVersion: 'v1.2.0', behind: 5, ahead: 0, dirty: [], ref: 'origin/main', autoResult: null,"
                 " error: window.lookError || null,"
                 " commits: [{sha: 'def5678', title: 'Release v1.2.0'}], changes: ["
@@ -2220,6 +2292,8 @@ class Pages(unittest.TestCase):
         page.key("Escape", 27)
         page.click("#versionBtn")
         page.wait(opened)
+        self.assertRegex(page.js("document.getElementById('dlgSub').textContent"), r"^Version v1\.0\.0 · \d\d:\d\d$",
+                         "a copy of main: its commit's time, today the time alone")
         self.assertEqual(page.js(f"{texts}('#dlgBody .etitle')"), ["Before releases"])
         self.assertEqual(page.js(f"{texts}('#dlgBody .emeta')"), ["2029-12-31 1a2b3c4"])
         self.assertEqual(page.js(f"{texts}('#dlgBody .entry li')"), ["FixedA change from before releases."])
@@ -2231,6 +2305,12 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"{texts}('#dlgBody .etitle, #dlgBody .emeta, #dlgBody .ptitle')"),
                          ["Unreleased", "not in a release yet", "Not released yet"])
         self.assertEqual(page.js(f"{texts}('#dlgBody .warnbox')"), [])
+        page.key("Escape", 27)
+        page.js("window.localDate = '2026-09-28'; renderVersion()")   # an app install: its release's day, no made-up time
+        page.click("#versionBtn")
+        page.wait(opened)
+        self.assertEqual(page.js("[document.getElementById('dlgSub').textContent, $('versionBtn').title]"),
+                         ["Version v1.0.0 · 28 Sept 2026", "What's new in version v1.0.0 from 28 Sept 2026"])
         page.key("Escape", 27)
         page.js("window.lookError = 'fetch failed: could not resolve host'; renderVersion()")
         page.click("#versionBtn")

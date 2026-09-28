@@ -59,6 +59,14 @@ shipped is in `CHANGELOG.md`.
   new release every `update_check_interval` (a failed look again after 30 min) and, with auto-update on, installs
   it. The pause stays through the update.
   Why: an update posts nothing on GitHub; an install paused with auto-update on stayed 17 commits behind.
+- **Every time on the pages reads the same way: "14:41" today, "yesterday 14:41", "Sat 14:41" within a week, then
+  "26 Sept 14:41".** 24 h, whatever the Mac's language. The dashboard's `when()` and `prwatch.when()` (the setup page,
+  the Health lines, notifications) keep the same rule.
+  Why: a bare "09:53" hides its day; the maintainer read a time two days old as one from this morning.
+- **The chip never hides its state.** Manual and Paused always say it with its real time ("manual · last check Sat
+  14:41", "Paused since Sat 03:11"); a page with old data adds "data from …" next to it, one that lost its server
+  "page not updated since …".
+  Why: in Manual the chip said "data from 09:53" (the page's own last read) while the last check was two days old.
 - **Automatic review keeps working hours; the Stale-main guard does not.** Default 08:00–19:00 local time; outside,
   events only notify. The same time twice means all day.
   Why: a pass nobody reads until morning only uses usage; the stale-main check is cheap and must hold a PR at any hour.

@@ -628,10 +628,6 @@ def span(seconds):
     return f"{seconds} s"
 
 
-def local_time(stamp):
-    return prwatch.parse_stamp(stamp).astimezone().strftime("%H:%M")
-
-
 def health_line(part, name, level, text, fix=None, problem=None):
     """One line of the health check. problem: (severity, message) for errors.log; None when there is nothing to
     report: all fine, a state you chose (paused), or a failure its own part reports already (a repo's check, a
@@ -673,8 +669,8 @@ def watcher_line(config, now):
                            "Press Run it from here, on top of the dashboard.")
     loaded = prwatch.agent_loaded(config["label"])
     if held:
-        paused = f"paused since {local_time(held['since'])}, " + (f"until {local_time(held['until'])}"
-                                                                  if held["until"] else "until you resume")
+        until = f"until {prwatch.when(held['until'], now)}" if held["until"] else "until you resume"
+        paused = f"paused since {prwatch.when(held['since'], now)}, {until}"
         if not loaded:                                  # a pause of an older version took it out of launchd
             return health_line("watcher", "Watcher", "amber", f"{paused}; not loaded, so no update runs either",
                                "Press Resume.")
@@ -750,7 +746,7 @@ def background_lines(config):
                             background.MISSING.get(found["why"]))]
     if found["failing"]:
         why = found["failing"].get("why") or ""
-        since = f" since {local_time(found['failing']['since'])}" if found["failing"].get("since") else ""
+        since = f" since {prwatch.when(found['failing']['since'])}" if found["failing"].get("since") else ""
         return [health_line("background", name, "red", f"none started{since}: {why}",
                             background.start_hint(config, None, why, True))]
     running = [key.replace("#", " #") for key, session in sorted(found["sessions"].items())
@@ -811,7 +807,7 @@ def repo_lines(config, now):
                                      "No check has finished since: the Watcher line says why." if stale else None))
             continue
         severity, hint, _ = prwatch.failure_advice(entry.get("error") or "", repo["host"])
-        since = f" since {local_time(entry['since'])}" if entry.get("since") else ""
+        since = f" since {prwatch.when(entry['since'], now)}" if entry.get("since") else ""
         lines.append(health_line(part, repo["name"], "amber" if severity == "warning" else "red",
                                  f"{entry.get('step') or 'check'} failing{since} ({good}): {entry.get('error')}", hint))
     return lines

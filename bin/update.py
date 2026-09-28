@@ -23,7 +23,9 @@ Usage:
                                      Desktop app (rebuilt when it changed), LaunchAgent (only if its plist
                                      changed, or a pause from before took it out of launchd), skill links
     update.py reapply-app <old app>  the same after the desktop app was swapped (run by the new app's code;
-                                     <old app> is the one it replaced): LaunchAgent, skill links
+                                     <old app> is the one it replaced): the skill files changed in the old app
+                                     (not as its skills.sha256 says) kept in <state_dir>/skill-edits/<time>/,
+                                     LaunchAgent, skill links
     update.py changelog [<commit>]   the CHANGELOG.md sections of a commit (default HEAD), as JSON
     update.py cut <vX.Y.Z> [--dry-run]   bin/release.sh's changelog step: checks that the version is newer
                                      than every release tag here and that CHANGELOG.md starts with a
@@ -62,7 +64,9 @@ are none, the commit titles stand in.
 
 The upstream branch is config "update_branch" ("main" = <remote>/main, or "origin/main"); empty means the
 current branch's upstream. Only a fast-forward is ever done: local changes to tracked files, or local
-commits that are not in the new release, make `apply` refuse with the reason.
+commits that are not in the new release, make `apply` refuse with the reason. Changes to skill files are the
+exception: the ones the release changes are kept in <state_dir>/skill-edits/<time>/ and undone first; the others
+stay as they are.
 """
 import fcntl
 import hashlib
@@ -84,6 +88,7 @@ import prwatch  # noqa: E402
 REPO_DIR = prwatch.REPO_DIR
 APP = prwatch.APP                                      # the desktop app this copy sits in, or None
 MAX_TITLES = 10
+SKILL_MANIFEST = "skills.sha256"                       # what an app shipped in skills/ (bin/build-app.sh)
 RETRY = 1800                                           # a look that failed is tried again after this long at most
 RELEASE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 # CHANGELOG.md headings: a release, the changes not released yet, a section from before releases, one change
@@ -456,8 +461,7 @@ def local_state(config, found=None):
     info = {"local": git("rev-parse", "HEAD"), "localDate": git("log", "-1", "--format=%cI", "HEAD")}
     info["localShort"] = info["local"][:7]
     info["version"], info["release"] = version("HEAD")
-    info["dirty"] = [line[3:] for line in git("status", "--porcelain", "--untracked-files=no", strip=False).splitlines()
-                     if line.strip()]
+    info["dirty"] = [path for path in changed_files() if not path.startswith("skills/")]  # skills: kept, not refused
     current = changelog("HEAD")
     info["current"] = current[0] if current else None     # "What's new" for the running version
     try:
@@ -642,14 +646,23 @@ def apply(config, how="updated"):
                     "steps": [], "old": old, "new": old, "updated": False}
         if APP:
             return install_app(config, info, how)
-        git("merge", "--ff-only", "--quiet", new)
+        try:
+            kept = keep_skill_edits(config, REPO_DIR, sorted(set(changed_files("skills"))
+                                                             & set(git("diff", "--name-only", old, new, "--", "skills")
+                                                                   .splitlines())), revert=True)
+        except (OSError, RuntimeError) as failure:
+            return {"ok": False, "message": f"not updated: your edits to the skills could not be kept ({failure})"}
+        try:
+            git("merge", "--ff-only", "--quiet", new)
+        except RuntimeError as failure:
+            return {"ok": False, "message": f"not updated: {prwatch.one_line(failure, 240)}"}
         # Re-apply with the code that just arrived: the new update.py knows what the new version needs.
         result = subprocess.run([sys.executable, os.path.join(HERE, "update.py"), "reapply", old, new],
                                 capture_output=True, text=True, timeout=180, env=dict(os.environ))
         try:
-            steps = json.loads(result.stdout.strip().splitlines()[-1])["steps"]
+            steps = kept + json.loads(result.stdout.strip().splitlines()[-1])["steps"]
         except (ValueError, IndexError, KeyError):
-            steps = [f"re-apply failed: {(result.stderr or result.stdout).strip()[:200]}"]
+            steps = kept + [f"re-apply failed: {(result.stderr or result.stdout).strip()[:200]}"]
         ok = result.returncode == 0
         log_action(config, f"{how} {span} ({old[:7]} -> {new[:7]}): " + "; ".join(steps))
         if not ok:
@@ -796,6 +809,79 @@ def skill_folders(folder):
         if os.path.isdir(skills) else set()
 
 
+def changed_files(*paths):
+    """The tracked files of this checkout with local changes (under `paths`, when given)."""
+    listing = git("status", "--porcelain", "--untracked-files=no", *(["--", *paths] if paths else []), strip=False)
+    return [path for line in listing.splitlines() if line.strip() for path in line[3:].split(" -> ")]  # a rename: both
+
+
+def sha256(path):
+    with open(path, "rb") as source:
+        return hashlib.sha256(source.read()).hexdigest()
+
+
+def edited_skills(folder):
+    """The files under <folder>/skills (a copy of pr-watch in an app) that are not as that copy shipped them:
+    changed, or added. What it shipped is its skills.sha256 (bin/build-app.sh writes it); an app from before that
+    file has only its times: a file changed after the app's VERSION file was written."""
+    try:
+        with open(os.path.join(folder, SKILL_MANIFEST)) as source:
+            shipped = dict(reversed(line.rstrip("\n").split("  ", 1)) for line in source if "  " in line)
+        since = None
+    except OSError:
+        shipped = None
+        try:
+            since = os.stat(os.path.join(folder, "VERSION")).st_mtime + 2
+        except OSError:
+            return []
+    found = []
+    for where, _, names in os.walk(os.path.join(folder, "skills")):
+        for name in names:
+            path = os.path.join(where, name)
+            rel = os.path.relpath(path, folder)
+            if name == ".DS_Store" or not os.path.isfile(path):
+                continue
+            edited = os.stat(path).st_mtime > since if shipped is None else shipped.get(rel) != sha256(path)
+            if edited:
+                found.append(rel)
+    return sorted(found)
+
+
+def keep_skill_edits(config, folder, files, revert=False):
+    """Keeps the edited skill files `files` (paths under <folder>, "skills/<name>/...") that an update is about to
+    replace in <state_dir>/skill-edits/<time>/<name>/..., says so in the Errors panel and in one notification
+    (unless paused or with Notifications off), and with revert=True undoes them in this checkout, so the
+    fast-forward can go on. Returns the steps: one line, or none when nothing was edited. Raises OSError when a
+    copy fails; then nothing was reverted."""
+    if not files:
+        return []
+    kept = os.path.join(config["state_dir"], "skill-edits", datetime.now().strftime("%Y%m%d-%H%M%S"))
+    copied = []
+    try:
+        for rel in files:
+            source = os.path.join(folder, rel)
+            if os.path.isfile(source):                 # an edit that deleted the file has nothing to keep
+                target = os.path.join(kept, os.path.relpath(rel, "skills"))
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                shutil.copy2(source, target)
+                copied.append(rel)
+    except OSError:
+        shutil.rmtree(kept, ignore_errors=True)         # no half-kept folder
+        raise
+    if revert:
+        git("checkout", "HEAD", "--", *files)            # the index too: a staged edit also goes
+    names = sorted({rel.split("/")[1] for rel in files})
+    which = f"skill{'s' if len(names) > 1 else ''} {', '.join(names)}"
+    where = f"kept in {kept}" if copied else "nothing to keep: you had deleted the files"
+    prwatch.report("updates", "warning", f"The update replaced your edits to the {which}; {where}",
+                   detail="\n".join(files), state_dir=config["state_dir"],
+                   fix_hint="Copy back what you still need. To change a skill for good, copy its folder to a skill "
+                            "of your own under another name: an update replaces pr-watch's skills.")
+    if not prwatch.pause_state(config) and prwatch.notifications_on(config):
+        prwatch.notify(config, f"The update replaced your edits to the {which}; {where}.", group="pr-watch-skill-edits")
+    return [f"your edits to the {which} {where}"]
+
+
 def reapply(config, before, after, commits=None):
     """What install.sh would change after an update: the LaunchAgent, the Desktop app of a checkout (`commits`:
     (old, new); none for the desktop app, which was swapped whole) and the links of the skills (`before` and
@@ -925,8 +1011,14 @@ def main():
         old, new = sys.argv[2], sys.argv[3]
         print(json.dumps({"steps": reapply(config, skill_names(old), skill_names(new), commits=(old, new))}))
     elif action == "reapply-app":
-        print(json.dumps({"steps": reapply(config, skill_folders(os.path.join(sys.argv[2], prwatch.APP_PART)),
-                                           skill_folders(REPO_DIR))}))
+        old = os.path.join(sys.argv[2], prwatch.APP_PART)
+        try:
+            kept = keep_skill_edits(config, old, edited_skills(old))
+        except OSError as failure:
+            kept = [f"your edits to the skills could NOT be kept: {failure}"]
+            prwatch.report("updates", "error", "The update replaced your edits to the skills and could not keep them",
+                           detail=str(failure), state_dir=config["state_dir"])
+        print(json.dumps({"steps": kept + reapply(config, skill_folders(old), skill_folders(REPO_DIR))}))
     elif action == "auto":
         print(json.dumps(auto(config)))
     elif action == "summary":                          # one line for `pr-watch-ctl.sh status`

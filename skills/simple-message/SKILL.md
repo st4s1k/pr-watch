@@ -7,6 +7,10 @@ metadata:
   skill-docs-version: "1"
 ---
 
+<!-- From PR Watch. An update replaces this folder: your edits are kept in pr-watch's state folder
+     (skill-edits/) and named in the dashboard's Errors panel. To change it for good, copy this folder to a
+     skill of your own under another name, or change skills/simple-message/ in the pr-watch repository. -->
+
 # Stupid-simple messages
 
 The reader is a non-native English speaker who has not seen our code, our notes, or this chat.

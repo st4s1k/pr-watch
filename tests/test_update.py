@@ -489,6 +489,116 @@ class AutoUpdate(Copies):
             self.box.wait_for(lambda: not alive(pid))
 
 
+class EditedSkills(unittest.TestCase):
+    """Which files of an app's skills are not as the app shipped them: its skills.sha256, or without one (an app
+    from before it) a time after its VERSION file."""
+
+    def setUp(self):
+        import tempfile
+        self.folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.folder)
+        os.makedirs(os.path.join(self.folder, "skills", "a"))
+        for name, text in (("VERSION", "v1.0.0\n"), ("skills/a/SKILL.md", "the skill\n"), ("skills/a/x.sh", "echo\n")):
+            with open(os.path.join(self.folder, name), "w") as out:
+                out.write(text)
+
+    def write(self, name, text, at=None):
+        with open(os.path.join(self.folder, name), "w") as out:
+            out.write(text)
+        if at:
+            os.utime(os.path.join(self.folder, name), (at, at))
+
+    def test_a_file_changed_or_added_after_the_build_counts(self):
+        import update
+        with open(os.path.join(self.folder, "skills.sha256"), "w") as out:
+            for name in ("skills/a/SKILL.md", "skills/a/x.sh"):
+                out.write(f"{update.sha256(os.path.join(self.folder, name))}  {name}\n")
+        self.assertEqual(update.edited_skills(self.folder), [])
+        self.write("skills/a/x.sh", "echo mine\n")
+        self.write("skills/a/notes.md", "my notes\n")
+        self.write("skills/a/.DS_Store", "finder\n")
+        self.assertEqual(update.edited_skills(self.folder), ["skills/a/notes.md", "skills/a/x.sh"])
+
+    def test_an_app_without_its_list_goes_by_the_times(self):
+        import update
+        built = os.stat(os.path.join(self.folder, "VERSION")).st_mtime
+        self.write("skills/a/SKILL.md", "the skill\n", at=built - 3600)
+        self.write("skills/a/x.sh", "echo mine\n", at=built + 3600)
+        self.assertEqual(update.edited_skills(self.folder), ["skills/a/x.sh"])
+        os.remove(os.path.join(self.folder, "VERSION"))
+        self.assertEqual(update.edited_skills(self.folder), [], "no VERSION: nothing to tell by")
+
+
+class SkillEdits(Copies):
+    """The installed copy runs v1.0.0 and has edits to two skills; v1.1.0 changes one of them (pr-review)."""
+
+    def setUp(self):
+        super().setUp()
+        with open(os.path.join(self.src, "skills", "pr-review", "SKILL.md"), "a") as out:
+            out.write("\nA line from v1.1.0.\n")
+        self.v11 = self.commit("v2", V110, V100, tag="v1.1.0", push=True)
+        self.review, self.message = (os.path.join(self.installed, "skills", name, "SKILL.md")
+                                     for name in ("pr-review", "simple-message"))
+        for path in (self.review, self.message):
+            with open(path, "a") as out:
+                out.write("\nmy edit\n")
+
+    def test_an_edit_the_update_replaces_is_kept_and_named(self):
+        self.box.edit_config(lambda c: c.update(auto_update=True, update_check_interval=300))
+        self.assertEqual(self.update_py("status")["dirty"], [], "an edited skill does not hold the update back")
+        result = self.cycle()
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v11, result.stdout + result.stderr)
+        with open(self.review) as source:
+            now = source.read()
+        self.assertIn("A line from v1.1.0.", now)
+        self.assertNotIn("my edit", now)
+        with open(self.message) as source:
+            self.assertTrue(source.read().endswith("\nmy edit\n"), "an edit the update does not touch stays")
+        edits = os.path.join(self.box.state, "skill-edits")
+        [stamp] = os.listdir(edits)
+        self.assertEqual(os.listdir(os.path.join(edits, stamp)), ["pr-review"])
+        with open(os.path.join(edits, stamp, "pr-review", "SKILL.md")) as source:
+            self.assertTrue(source.read().endswith("\nmy edit\n"))
+        where = os.path.join(edits, stamp)
+        records = [json.loads(line) for line in self.box.state_file("errors.log").splitlines()]
+        [record] = [record for record in records if "skill" in record["message"]]
+        self.assertEqual((record["source"], record["severity"], record["message"], record["detail"]),
+                         ("updates", "warning", f"The update replaced your edits to the skill pr-review; kept in {where}",
+                          "skills/pr-review/SKILL.md"))
+        notes = [n[n.index("-message") + 1] for n in self.box.notifications() if "pr-watch-skill-edits" in n]
+        self.assertEqual(notes, [f"The update replaced your edits to the skill pr-review; kept in {where}."])
+        self.assertIn(f"your edits to the skill pr-review kept in {where}", self.box.state_file("actions.log"))
+
+    def test_with_notifications_off_it_says_so_only_in_the_errors_panel(self):
+        self.box.edit_config(lambda c: c.update(notifications=False))
+        applied = self.update_py("apply")
+        self.assertTrue(applied["ok"], applied)
+        self.assertEqual([n for n in self.box.notifications() if "pr-watch-skill-edits" in n], [])
+        self.assertIn("The update replaced your edits to the skill pr-review", self.box.state_file("errors.log"))
+
+    def test_a_deleted_or_renamed_skill_file_comes_back(self):
+        self.git(self.installed, "checkout", "-q", "--", "skills")
+        self.git(self.installed, "mv", "skills/pr-review/SKILL.md", "skills/pr-review/MINE.md")
+        applied = self.update_py("apply")
+        self.assertTrue(applied["ok"], applied)
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v11)
+        with open(self.review) as source:
+            self.assertIn("A line from v1.1.0.", source.read())
+        self.assertIn("The update replaced your edits to the skill pr-review; nothing to keep: you had deleted the "
+                      "files", self.box.state_file("errors.log"))
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, "skill-edits")))
+
+    def test_another_local_change_still_refuses_and_keeps_nothing(self):
+        with open(os.path.join(self.installed, "README.md"), "a") as out:
+            out.write("\nlocal edit\n")
+        applied = self.update_py("apply")
+        self.assertIn("local changes to tracked files (README.md)", applied["message"])
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v1)
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, "skill-edits")))
+        with open(self.review) as source:
+            self.assertTrue(source.read().endswith("\nmy edit\n"))
+
+
 class PausedOrManual(Copies):
     """Pause and Manual stop the PR checks, never updates: the watcher's starts then run the update step alone, on its
     schedule (update_check_interval 6 h, on the clock the test moves: PR_WATCH_NOW), and read or post nothing on

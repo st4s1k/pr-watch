@@ -7,6 +7,10 @@ metadata:
   skill-docs-version: "1"
 ---
 
+<!-- From PR Watch. An update replaces this folder: your edits are kept in pr-watch's state folder
+     (skill-edits/) and named in the dashboard's Errors panel. To change it for good, copy this folder to a
+     skill of your own under another name, or change skills/jira-ticket/ in the pr-watch repository. -->
+
 Never describe what a ticket says from its key, its title, or a branch name. Fetch it.
 
 The team's values come from the pr-watch `config.json` (README there; also editable in the dashboard's

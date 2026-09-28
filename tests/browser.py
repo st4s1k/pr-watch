@@ -27,7 +27,8 @@ class BrowserError(RuntimeError):
 
 
 class Browser:
-    def __init__(self, box, width=1240, height=900):
+    def __init__(self, box, width=1240, height=900, gpu=True):
+        """gpu=False draws without the GPU: the same pixels every time (the README pictures)."""
         self.box, self.next_id, self.buffer, self.session = box, 0, b"", None
         to_chrome, self.writer = os.pipe()                # Chrome reads commands on its fd 3 ...
         self.reader, from_chrome = os.pipe()              # ... and answers on its fd 4
@@ -36,7 +37,7 @@ class Browser:
                 "--no-default-browser-check", "--disable-default-apps", "--disable-extensions", "--disable-sync",
                 "--disable-background-networking", "--disable-component-update", "--metrics-recording-only",
                 "--force-prefers-reduced-motion", "--force-device-scale-factor=1", "--hide-scrollbars",
-                f"--window-size={width},{height}",
+                f"--window-size={width},{height}", *([] if gpu else ["--disable-gpu"]),
                 "about:blank"]
         # the shell puts the two pipe ends on fd 3 and 4, then becomes Chrome
         self.proc = subprocess.Popen(["/bin/sh", "-c", f'exec "$@" 3<&{to_chrome} 4>&{from_chrome}', "chrome", *args],

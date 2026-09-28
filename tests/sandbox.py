@@ -12,6 +12,7 @@ As a command, to try the dashboard or the wizard by hand:
 The server prints its URL; open it in a browser. --keep leaves the folder (its path is printed first).
 
 In tests:  with Sandbox() as box: box.run(["./install.sh", "--check"]); box.mutations()
+The fixtures' times ({{now-5m}}) count back from now, or from Sandbox(at=<an aware datetime>) (the README pictures).
 Reference repos (config "reference_repos"): box.reference_repo(name, files) makes a local bare "remote" and a clone
 of it; box.push_to(name, files) is someone else's push to that remote.
 Team presets: PR_WATCH_PRESETS is <home>/presets.json, missing until a test copies tests/fixtures/presets.json there
@@ -50,9 +51,9 @@ AUTHOR = {"GIT_AUTHOR_NAME": "Test Author", "GIT_AUTHOR_EMAIL": "author@example.
           "GIT_COMMITTER_NAME": "Test Author", "GIT_COMMITTER_EMAIL": "author@example.com"}   # git config
 
 
-def fill(text, values):
+def fill(text, values, at=None):
     def when(found):
-        moment = datetime.now(timezone.utc)
+        moment = at or datetime.now(timezone.utc)
         if found.group(2):
             unit = {"s": "seconds", "m": "minutes", "h": "hours"}[found.group(3)]
             moment -= timedelta(**{unit: int(found.group(2))})
@@ -96,7 +97,8 @@ def port_block():
 
 
 class Sandbox:
-    def __init__(self, scenario="default", config=True, seed=True):
+    def __init__(self, scenario="default", config=True, seed=True, at=None):
+        self.at = at
         self.home = os.path.realpath(tempfile.mkdtemp(prefix="pr-watch-sandbox-"))
         self.processes = []
         self.ports = None
@@ -150,7 +152,7 @@ class Sandbox:
             return
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(source) as src, open(target, "w") as out:
-            out.write(fill(src.read(), self.values))
+            out.write(fill(src.read(), self.values, self.at))
 
     # ---------- running things ----------
     def run(self, command, timeout=120, env=None, cwd=REPO, stdin=None):

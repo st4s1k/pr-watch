@@ -17,8 +17,8 @@
 #   app         the desktop app: built with the real swiftc (skipped without it), its DMG, the dashboard run from
 #               inside it, its update (download, SHA-256, signature, swap), its install and notifications, the
 #               release workflow
-#   pages       the pages themselves: the dashboard and the setup page in headless Chrome (tests/browser.py; that
-#               part is skipped without Google Chrome)
+#   pages       the pages themselves: the dashboard and the setup page in headless Chrome (tests/browser.py), and
+#               the README pictures (docs/make-screenshots.sh); that part is skipped without Google Chrome
 #   harness     the harness itself: nothing left behind, the parallel runner, each sandbox's own ports
 # Nothing reaches GitHub or launchd: tests/fake-gh holds a fake gh (answers from tests/fixtures, records every
 # change in the sandbox's ~/.fake-gh/mutations.log instead of sending it) and fake launchctl, osascript,
@@ -58,7 +58,8 @@ for file in bin/*.py dashboard/server.py tests/*.py tests/fake-gh/gh tests/fake-
             tests/fake-gh/codesign tests/fake-gh/tmux tests/fake-gh/claude; do
   "$PY" -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$file" || { echo "FAIL $file"; FAIL=1; }
 done
-for file in install.sh uninstall.sh "Install PR Watch.command" bin/*.sh tests/run.sh tests/fake-gh/lipo skills/*/*.sh; do
+for file in install.sh uninstall.sh "Install PR Watch.command" bin/*.sh docs/*.sh tests/run.sh tests/fake-gh/lipo \
+            skills/*/*.sh; do
   bash -n "$file" || { echo "FAIL $file"; FAIL=1; }
 done
 if command -v node > /dev/null; then

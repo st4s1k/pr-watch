@@ -4,9 +4,9 @@ fake launchctl), the header's chip and watch owner, the automatic-review hours, 
 Settings with an older config, its Save after a change and its fields that break a rule, the team presets (the
 setup page's Your team step, Settings' Apply a team preset… and Team presets…), the setup page's Cancel, the Errors
 panel with its Health section and toasts, the Activity panel, the themes, the header and the controls row on one
-line (the links in the tabs row), the update dialog and What's new, and the page with browser storage off. Without
-Google Chrome those are skipped. An error this process reports itself is announced to a file in its own temp
-folder, never on the screen."""
+line (the links in the tabs row), the update dialog and What's new, the page with browser storage off, and the README
+pictures (docs/make-screenshots.sh, once for real). Without Google Chrome those are skipped. An error this process
+reports itself is announced to a file in its own temp folder, never on the screen."""
 import atexit
 import base64
 import json
@@ -15,6 +15,7 @@ import plistlib
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import time
@@ -2605,6 +2606,42 @@ class Pages(unittest.TestCase):
         lead = setup.js("step = 4; render(); document.querySelector('#step .lead').textContent")
         self.assertNotIn("Desktop app", lead)
         self.assertEqual(page.errors() + setup.errors(), [])
+
+
+@unittest.skipUnless(browser.available(), "Google Chrome is not installed")
+class Pictures(unittest.TestCase):
+    def test_the_readme_pictures_are_taken_each_at_its_size(self):
+        """docs/make-screenshots.sh and docs/make-theme-preview.sh, as bin/release.sh runs them: the five pictures
+        (the whole dashboard as tall as it is, the others as the README had them), and themes.png with its shots,
+        each with v9.8.7 in its header (the setup page has none). A second run gives the same picture again."""
+        out = tempfile.mkdtemp(prefix="pictures-")
+        self.addCleanup(shutil.rmtree, out, True)
+        shots, again = os.path.join(out, "shots"), os.path.join(out, "again")
+        for script, args, headers in (("make-screenshots.sh", [out], 4),
+                                      ("make-theme-preview.sh", [os.path.join(out, "themes.png"), shots], 5),
+                                      ("make-screenshots.sh", ["--themes", "dark", again], 1)):
+            taken = subprocess.run([os.path.join(REPO, "docs", script), "--version", "v9.8.7", *args],
+                                   cwd=REPO, capture_output=True, text=True, timeout=300)
+            self.assertEqual(taken.returncode, 0, taken.stdout + taken.stderr)
+            self.assertEqual(taken.stdout.count(".png (header v9.8.7)\n"), headers, taken.stdout)
+        with open(os.path.join(shots, "dark.png"), "rb") as first, open(os.path.join(again, "dark.png"), "rb") as second:
+            self.assertTrue(first.read() == second.read(), "a second run: the same picture, byte for byte")
+
+        def sizes(folder):
+            found = {}
+            for name in os.listdir(folder):
+                if name.endswith(".png"):
+                    with open(os.path.join(folder, name), "rb") as png:
+                        found[name] = struct.unpack(">II", png.read(24)[16:24])   # the width and height in its IHDR
+            return found
+        taken = sizes(out)
+        width, height = taken.pop("dashboard-all.png")
+        self.assertEqual((width, height >= 1000), (1240, True), height)
+        self.assertEqual(taken, {"dashboard-tab.png": (1240, 760), "dashboard-settings.png": (1240, 1000),
+                                 "dashboard-update.png": (1240, 1000), "setup-wizard.png": (1100, 760),
+                                 "themes.png": (1240, 900)})
+        self.assertEqual(sizes(shots), {f"{theme}.png": (1240, 900)
+                                        for theme in ("light", "ocean", "steampunk", "dark", "cosmic")})
 
 
 if __name__ == "__main__":

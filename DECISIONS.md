@@ -127,6 +127,11 @@ shipped is in `CHANGELOG.md`.
   the release from them.** The release section is the GitHub release notes and what the update dialog shows.
   Sections from before releases stay as they are.
   Why: installs update per release, so people read what changed per release, not per commit.
+- **README pictures are retaken at every release, by `bin/release.sh`** (`docs/make-theme-preview.sh` and
+  `docs/make-screenshots.sh`, from the test fixtures, with the version being released in the header); the ones that
+  changed go into the release commit. Not per commit. The five with the header change every release (about 1 MB).
+  Why: the maintainer: "every release should have updates, no need to do it every commit"; the pictures taken by
+  hand fell behind the UI (old controls row, "Settings" as a word, a commit hash in the header).
 - **Every failure goes through one error model: `prwatch.report()`.** One record per distinct error in
   `<state_dir>/errors.log` (count, first and last seen, severity, fix hint, link), shown in the dashboard's Errors
   panel; the chip, the banners and actions.log keep working beside it. A new failure path reports there too.

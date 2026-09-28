@@ -1,36 +1,41 @@
 #!/bin/bash
 # Cuts a release of this repo. Installs update to releases only (bin/update.py), never to a branch head.
-#   bin/release.sh vX.Y.Z             check, then release
-#   bin/release.sh vX.Y.Z --dry-run   every check (the tests and the DMG build too), then what it would do; changes
-#                                     nothing
-#   bin/release.sh vX.Y.Z --no-dmg    no desktop app: the release gets no DMG from this Mac
+#   bin/release.sh vX.Y.Z                 check, then release
+#   bin/release.sh vX.Y.Z --dry-run       every check (the tests, the pictures and the DMG build too), then what
+#                                         it would do; changes nothing
+#   bin/release.sh vX.Y.Z --no-dmg        no desktop app: the release gets no DMG from this Mac
+#   bin/release.sh vX.Y.Z --no-pictures   the README pictures stay as they are
 # It stops at the first check that fails: the working tree is clean; this copy is level with its upstream branch
 # (fetched first, with the release tags); the version is vX.Y.Z and newer than every release tag; CHANGELOG.md
 # starts with a "## Unreleased" section that says something; gh is logged in to the remote's host; the tests pass
-# (tests/run.sh, or the command in RELEASE_TESTS); the upstream branch did not move while they ran. Then that
-# heading becomes "## vX.Y.Z · <today>" (its ### changes stay) in a commit "Release vX.Y.Z", the tag vX.Y.Z goes
+# (tests/run.sh, or the command in RELEASE_TESTS); the README pictures are taken again, with vX.Y.Z in their
+# header (docs/make-theme-preview.sh and docs/make-screenshots.sh, or the command in RELEASE_PICTURES, into the
+# temp folder $PICTURES; without Chrome they stay as they are, and a picture script that fails stops the release,
+# with its log); the upstream branch did not move meanwhile. Then that heading becomes "## vX.Y.Z · <today>" (its ###
+# changes stay) in a commit "Release vX.Y.Z", with the pictures that changed (docs/*.png), the tag vX.Y.Z goes
 # on that commit, the desktop app is built from it (bin/build-app.sh: the DMG and its .sha256), the commit and the
 # tag are pushed together, `gh release create` makes the release with that section as its notes, a draft until
 # `gh release upload` has attached the DMG and its .sha256 (no app sees a release without them), and then
 # publishes it. So a release always has its DMG, also where GitHub Actions has no macOS runner
 # (.github/workflows/release-dmg.yml replaces it with its own build, signed when it can). A build or a push that
-# fails takes the commit and the tag back here: nothing is released, run it again. A DMG that does not build, attach
-# or publish also goes to the dashboard's Errors panel (errors.log), with what to do.
+# fails takes the commit and the tag back here, the pictures too: nothing is released, run it again. A DMG that
+# does not build, attach or publish also goes to the dashboard's Errors panel (errors.log), with what to do.
 # PR_WATCH_LOCAL_REMOTES_ONLY=1 refuses a remote that is not a local folder (the test sandbox).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=/usr/bin/python3
-VERSION=""; DRY=0; DMG=1
+VERSION=""; DRY=0; DMG=1; PICS=1
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
     --no-dmg) DMG=0 ;;
+    --no-pictures) PICS=0 ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
     -*) echo "unknown option $arg (see bin/release.sh --help)"; exit 2 ;;
     *) VERSION=$arg ;;
   esac
 done
-[ -n "$VERSION" ] || { echo "usage: bin/release.sh vX.Y.Z [--dry-run] [--no-dmg]"; exit 2; }
+[ -n "$VERSION" ] || { echo "usage: bin/release.sh vX.Y.Z [--dry-run] [--no-dmg] [--no-pictures]"; exit 2; }
 say()  { echo "• $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
 report() {   # a DMG step that failed also goes to the dashboard's Errors panel: <what failed> <fix> [<log file>]
@@ -87,6 +92,28 @@ then run bin/release.sh again; or release with --no-dmg." "$DIST/build.log"
 tests=${RELEASE_TESTS:-tests/run.sh}
 say "running the tests: $tests"
 bash -c "$tests" || fail "the tests failed: no release"
+PICTURES="$DIST/pictures"; changed=()       # the README pictures this release changes: docs/<name>.png
+chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
+if [ $PICS = 0 ]; then
+  say "the README pictures stay as they are (--no-pictures)"
+elif [ ! -x "$chrome" ]; then
+  say "no Chrome at $chrome, so the README pictures stay as they are (CHROME=/path/to/chrome for another one)"
+else
+  pictures=${RELEASE_PICTURES:-'docs/make-theme-preview.sh --version "$VERSION" "$PICTURES/themes.png" && docs/make-screenshots.sh --version "$VERSION" "$PICTURES"'}
+  say "taking the README pictures: $pictures"
+  mkdir "$PICTURES"
+  log=$(mktemp "${TMPDIR:-/tmp}/pr-watch-pictures.XXXXXX")
+  PICTURES=$PICTURES VERSION=$VERSION bash -c "$pictures" > "$log" 2>&1 || {
+    tail -5 "$log" >&2
+    fail "the README pictures failed: no release. Fix what their log says ($log), or release with --no-pictures"
+  }
+  rm -f "$log"
+  for png in "$PICTURES"/*.png; do
+    [ -e "$png" ] || continue
+    cmp -s "$png" "docs/${png##*/}" || changed+=("docs/${png##*/}")
+  done
+  say "README pictures: ${#changed[@]} changed${changed[*]:+ (${changed[*]})}"
+fi
 level || fail "$upstream moved while the tests ran: git pull --ff-only, then run it again"
 
 if [ $DRY = 1 ]; then
@@ -96,6 +123,7 @@ if [ $DRY = 1 ]; then
   fi
   say "dry run, every check passed. A release would now:"
   echo "  turn \"## Unreleased\" in CHANGELOG.md into \"## $VERSION · $(date +%Y-%m-%d)\""
+  [ ${#changed[@]} = 0 ] || echo "  put in the README pictures that changed: ${changed[*]}"
   echo "  commit that as \"Release $VERSION\", tag it $VERSION$([ $DMG = 1 ] && echo ", build the DMG from it"), push the commit and the tag to $upstream"
   echo "  run gh release create $VERSION$([ $DMG = 1 ] && echo " as a draft") with these notes:"
   sed 's/^/    /' "$NOTES"
@@ -103,7 +131,9 @@ if [ $DRY = 1 ]; then
   exit 0
 fi
 "$PY" bin/update.py cut "$VERSION" > "$NOTES"
-git commit --quiet -m "Release $VERSION" -- CHANGELOG.md
+for picture in ${changed[@]+"${changed[@]}"}; do cp "$PICTURES/${picture#docs/}" "$picture"; done
+git add -- CHANGELOG.md ${changed[@]+"${changed[@]}"}
+git commit --quiet -m "Release $VERSION" -- CHANGELOG.md ${changed[@]+"${changed[@]}"}
 git tag -a "$VERSION" -m "Release $VERSION"
 take_back() {
   git tag -d "$VERSION" >/dev/null

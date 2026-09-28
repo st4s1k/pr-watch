@@ -632,9 +632,12 @@ class PausedOrManual(Copies):
 
 
 class Release(Copies):
-    """bin/release.sh in src, with two changes under "## Unreleased": its checks, a dry run, a release."""
+    """bin/release.sh in src, with two changes under "## Unreleased": its checks, a dry run, a release. The README
+    pictures come from a stub (RELEASE_PICTURES, or stubs of the picture scripts): themes.png with the version in it,
+    and dashboard-all.png."""
 
     CHANGES = section(None, None, ("Two things", "The first of them."), ("And more", "The second of them."))
+    PICTURES = 'printf "themes $VERSION" > "$PICTURES/themes.png" && printf all > "$PICTURES/dashboard-all.png"'
 
     def setUp(self):
         super().setUp()
@@ -645,8 +648,17 @@ class Release(Copies):
         self.ran = os.path.join(self.box.home, "tests-ran")
 
     def release(self, *args, tests=None, **env):
+        env = dict({"RELEASE_PICTURES": self.PICTURES, "CHROME": "/usr/bin/true"}, **env)   # any Chrome will do
         return self.box.run([os.path.join(self.src, "bin", "release.sh"), *args], cwd=self.src,
                             env=dict(env, RELEASE_TESTS=tests or f"touch {self.ran}"), timeout=300)
+
+    def pictures(self):
+        """The pictures in src's docs/ (the copy of this repo has none)."""
+        return sorted(name for name in os.listdir(os.path.join(self.src, "docs")) if name.endswith(".png"))
+
+    def released_files(self):
+        """The files the release commit on the remote's main changed."""
+        return self.git(self.remote, "show", "--name-only", "--format=", "main").split()
 
     def created(self):
         return [entry for entry in self.box.mutations() if entry["path"].startswith("release create")]
@@ -666,6 +678,7 @@ class Release(Copies):
         self.assertEqual(self.git(self.remote, "rev-parse", "v1.1.0^{commit}"), main, "the tag is on the pushed commit")
         self.assertEqual(self.git(self.remote, "log", "-2", "--format=%s", "main").splitlines(),
                          ["Release v1.1.0", "two changes"])
+        self.assertEqual(self.released_files(), ["CHANGELOG.md", "docs/dashboard-all.png", "docs/themes.png"])
         text = self.git(self.remote, "show", "main:CHANGELOG.md")
         self.assertEqual(text, (HEADER + self.CHANGES + V100 + OLD).replace(
             "## Unreleased", f"## v1.1.0 · {date.today().isoformat()}").rstrip("\n"), "only the heading changed")
@@ -693,10 +706,78 @@ class Release(Copies):
         self.assertTrue(os.path.exists(self.ran), "the tests ran")
         self.assertIn("run gh release create v1.1.0 as a draft with these notes:\n    ### Two things\n", result.stdout)
         self.assertIn("the desktop app builds: PR-Watch-v1.1.0.dmg", result.stdout)
+        self.assertIn("  put in the README pictures that changed: docs/dashboard-all.png docs/themes.png\n",
+                      result.stdout)
         self.assertEqual((self.git(self.src, "rev-parse", "HEAD"), self.git(self.src, "status", "--porcelain")),
                          (self.head, ""))
+        self.assertEqual(self.pictures(), [], "taken into a temp folder")
         self.assertEqual((self.tags(self.src), self.tags(self.remote)), (["v1.0.0"], ["v1.0.0"]))
         self.assertEqual((self.created(), self.uploaded()), ([], []))
+
+    def test_the_release_commit_carries_the_readme_pictures_that_changed(self):
+        with open(os.path.join(self.src, "docs", "dashboard-all.png"), "w") as out:
+            out.write("all")                              # the same picture as the one the stub takes
+        self.commit("a picture", self.CHANGES, V100, push=True)
+        result = self.release("v1.1.0")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("README pictures: 1 changed (docs/themes.png)", result.stdout)
+        self.assertEqual(self.released_files(), ["CHANGELOG.md", "docs/themes.png"])
+        self.assertEqual(self.git(self.remote, "show", "main:docs/themes.png"), "themes v1.1.0",
+                         "taken with the version it releases")
+        self.assertEqual(self.git(self.src, "status", "--porcelain"), "")
+
+    def test_the_picture_scripts_get_the_version_and_a_temp_folder(self):
+        """The command a release runs with no RELEASE_PICTURES: both picture scripts (stubs here, that say how they
+        were called), with the version it releases, into a temp folder, never into docs/."""
+        called = os.path.join(self.box.home, "pictures-called")
+        for name, takes in (("make-theme-preview.sh", 'printf "themes $2" > "$3"'),
+                            ("make-screenshots.sh", 'printf "all $2" > "$3/dashboard-all.png"')):
+            with open(os.path.join(self.src, "docs", name), "w") as stub:
+                stub.write(f'#!/bin/bash\necho "{name} $*" >> {called}\n{takes}\n')
+        head = self.commit("picture stubs", self.CHANGES, V100, push=True)
+        result = self.release("v1.1.0", "--dry-run", "--no-dmg", RELEASE_PICTURES="")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        with open(called) as log:
+            theme, shots = log.read().splitlines()
+        folder = theme.rpartition(" ")[2].removesuffix("/themes.png")
+        self.assertEqual((theme, shots), (f"make-theme-preview.sh --version v1.1.0 {folder}/themes.png",
+                                          f"make-screenshots.sh --version v1.1.0 {folder}"))
+        self.assertTrue(folder.startswith(self.box.tmp + "/"), folder)
+        self.assertIn("  put in the README pictures that changed: docs/dashboard-all.png docs/themes.png\n",
+                      result.stdout)
+        self.assertEqual((self.git(self.src, "rev-parse", "HEAD"), self.git(self.src, "status", "--porcelain")),
+                         (head, ""))
+        self.assertEqual(self.pictures(), [], "docs/ as it was")
+        result = self.release("v1.1.0", "--no-dmg", RELEASE_PICTURES="")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.released_files(), ["CHANGELOG.md", "docs/dashboard-all.png", "docs/themes.png"])
+        self.assertEqual(self.git(self.remote, "show", "main:docs/themes.png"), "themes v1.1.0")
+        self.assertEqual(self.git(self.src, "status", "--porcelain"), "")
+
+    def test_the_pictures_stay_with_no_pictures_or_without_chrome(self):
+        taken = os.path.join(self.box.home, "pictures-taken")
+        pictures = f"touch {taken} && {self.PICTURES}"
+        result = self.release("v1.1.0", "--no-pictures", "--no-dmg", RELEASE_PICTURES=pictures)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("the README pictures stay as they are (--no-pictures)", result.stdout)
+        self.assertEqual(self.released_files(), ["CHANGELOG.md"])
+        self.commit("more changes", self.CHANGES, section("v1.1.0", "2030-01-02", ("Two things", "The first.")),
+                    V100, push=True)
+        result = self.release("v1.2.0", "--no-dmg", RELEASE_PICTURES=pictures, CHROME="/no/chrome")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("no Chrome at /no/chrome, so the README pictures stay as they are", result.stdout)
+        self.assertEqual(self.released_files(), ["CHANGELOG.md"])
+        self.assertEqual(self.tags(self.remote), ["v1.0.0", "v1.1.0", "v1.2.0"])
+        self.assertFalse(os.path.exists(taken), "no picture script ran")
+
+    def test_a_picture_script_that_fails_stops_the_release(self):
+        broken = f'{self.PICTURES} && echo "Chrome did not start" >&2 && exit 3'
+        result = self.release("v1.1.0", RELEASE_PICTURES=broken)
+        self.nothing_released(result, "the README pictures failed: no release. Fix what their log says (")
+        self.assertIn("), or release with --no-pictures", result.stderr, "the way out")
+        self.assertIn("Chrome did not start", result.stderr, "the end of the log")
+        self.assertEqual(self.pictures(), [], "no picture taken lands in docs/")
+        self.assertEqual(self.uploaded(), [])
 
     def test_the_app_takes_its_updates_from_the_github_remote(self):
         """The app's UPSTREAM file (bin/build-app.sh reads the origin; bin/release.sh passes its own remote the same

@@ -31,24 +31,54 @@ Nothing.
 
 One feature per commit, pushed to `main` as soon as its tests pass.
 By use: faster builds, reviews that are right, reviews that run by themselves, errors, teams. The README pictures
-come at the very end: every UI item above changes them.
+are retaken at every release (item 2).
 
 1. **Settings: Save only after a change, errors you cannot miss.** Save shows once a field changed after Settings
    opened, and goes away when the change is undone; Close is always there. A value out of range turns its field red
    with its rule as you type (the maintainer set the update check to 30 s and missed the small red "at least 300"
    line far down the sheet). A Save with a problem scrolls to the first bad field, puts the cursor in it, and says at
    the top "Not saved: 1 field needs fixing" with its name; nothing is half-saved.
-2. **Times in minutes and hours, with presets.** The maintainer: "not very user friendly to make the user calculate
+2. **README pictures, retaken at every release.** `docs/make-screenshots.sh` takes the five README pictures (Dark
+   theme, fixture data, the version being released in the header) the way `make-theme-preview.sh` takes
+   `themes.png`; `bin/release.sh` runs both before the release commit, so each release carries pictures of its own
+   UI (the maintainer: "every release should have updates, no need to do it every commit"). Without Chrome it says
+   so and releases without new pictures.
+3. **Nothing written into your repos, and a simpler Extras step.** The maintainer: "I noticed the app generates
+   .claude folder in each repo, I don't want that ... I don't want the user to accidentally commit .claude", and on
+   the setup's Extras: "a lot of text, a lot of options, a lot of responsibility for a first time user". Today "Also
+   tell Claude sessions you open here which PRs wait for you" writes a SessionStart hook into each repo's
+   `.claude/settings.local.json`, with `.bak-…` copies next to it (5 repos on the maintainer's Mac). Instead: one
+   switch, "Show waiting PRs when you start Claude in one of these repos": one hook in `~/.claude/settings.json`
+   that finds the repo by its GitHub address and writes nothing in the repo. Extras keeps three switches (review
+   skills, that one, Jira); the local folders move to ⚙ Settings (reviews run in pr-watch's own copies), the
+   permission rules too. An update removes pr-watch's old hooks and backups from the repos (only its own). Backups go
+   to the state folder; pr-watch's own copies exclude `.claude/` from git. Approved mockup: Extras with three switches.
+4. **Background reviews: no refused steps, the lock always folded away.** On a PR the finished lock stayed in full:
+   the background session's "hide" call (GitHub GraphQL) was refused by its permission list
+   (sessions run in "don't ask" mode: a command not on the list is refused and the session carries on). The same
+   pass had 5 more refused commands (config lookups with `~/`, `rm` of its status file, `FINAL=1 review-status.py`,
+   a claim with `; echo $?`). Fix: the session's steps fit its list (pr-watch subcommands for hide, one plain command
+   per call, `~/` spellings and its own folder allowed); at the end of every pass pr-watch folds away any of your
+   dismissed locks on that PR still shown (the safety net); a refused step goes to Errors once, with the command.
+5. **Your team inside the repos step.** The maintainer: "it's weird that I choose repos and then I choose presets,
+   after I've already chosen repos". The setup's separate "Your team" step goes; step 2 (You & repos) gets a "Your
+   team (optional)" box between the login and the repo list: pick a team, "Use it" ticks its repos (each tagged with
+   the team's name) with their switches and fills its hours and interval, with Undo; then you change the list below.
+   Every change is still shown before anything is saved (DECISIONS: a preset adds, never removes). ⚙ Settings keeps
+   "Apply a team preset…". Approved mockup: the box above "Repos · 3 chosen".
+6. **Times in minutes and hours, with presets.** The maintainer: "not very user friendly to make the user calculate
    minutes/hours to seconds in their head". Every time field (Settings' Check every and Update check every, the
    setup's interval, the preset editor's) shows presets like the header's (Manual, 1m, 5m, 15m, 30m, 1h; for updates
    Off, 5m, 30m, 1h, 6h, 1 day) and "or" a number with a min / h unit. A value under its minimum says so in minutes
-   ("At least 5 min"). config.json keeps seconds, as today.
-3. **Events log and Actions log open in a window, not as a file.** Today they open the file in another app. A Logs
+   ("At least 5 min"). config.json keeps seconds, as today. The setup's "Check every" is named "Check PRs every" and
+   moves to the top of Options, away from "Install updates automatically" (the maintainer read it as the update
+   check).
+7. **Events log and Actions log open in a window, not as a file.** Today they open the file in another app. A Logs
    window instead: Events / Actions tabs, a filter, lines grouped by day with the page's date rule, the repo tag and
    the PR number as a link, holds amber and errors red, newest at the bottom, new lines appear live (Follow new
    lines). In the desktop app it is its own app window (the app opens its own 127.0.0.1 pages in a new window
    instead of the browser); in a browser a popup window. "Show the file in Finder" stays as the second way.
-4. **A panel from the menu-bar icon.** The maintainer asked for "a tray app with a view and some controls". Today
+8. **A panel from the menu-bar icon.** The maintainer asked for "a tray app with a view and some controls". Today
    the icon opens a plain menu. Click it: a small panel in the page's theme with the chip's state and time, Check now,
    Pause / Resume, Manual and 1m to 1h, the switches (Stale-main guard, Automatic review, Notifications), then Your
    turn, Reviewing now (step and progress) and Held by the guard, up to 5 rows each ("and 3 more" opens the
@@ -56,49 +86,49 @@ come at the very end: every UI item above changes them.
    at the foot Dashboard, Logs, Errors (with its count), Settings, Quit. The icon keeps its count, greys when paused
    or Manual, and gets a red dot on a critical error. The panel is a page of the local server in the app's popover,
    so it reuses the themes; the plain menu stays on right-click.
-5. **A new release arrives within 5 minutes.** The maintainer asked for a push from GitHub; a push needs a public
+9. **A new release arrives within 5 minutes.** The maintainer asked for a push from GitHub; a push needs a public
    address or Apple's push service, so instead: a conditional request (ETag / If-None-Match) to the releases API every
    5 minutes and on wake from sleep. An unchanged answer is a 304: tiny, and it does not count against the API limit.
    A new tag then goes through the normal look (notification once, auto-install when on). The full look's 6 h timer
    and the 30-min retry stay. Works for app installs and checkouts, on the Enterprise host too; tests with the fake gh
    answering 304 and a new tag, on the injectable clock. Also: with auto-update on, **Check for updates** installs a
    release it finds right away (the same safe update); when that is not safe now it says why and leaves the Update button.
-6. **Jira team and tickets folder in the setup.** The setup's Jira block also asks for the Jira team (your team's value
-   in the Team field, e.g. to tell your team's tickets from others') and the tickets folder (where Claude keeps ticket
-   notes, default ~/tickets), each with its one-line why; today only Settings or a team preset set them.
-   Also: each repo's optional local folder (Settings and the setup) shows its default when empty, in grey: "a copy
-   pr-watch keeps in <state folder>/checkouts/<repo>", where background reviews run without one.
-7. **Whose PRs get reviewed: Allow list or Deny list.** One switch in Settings between two modes (the maintainer's
-   words: "a whitelist and a blacklist, two switchable modes, for whose PRs to review"): Deny list (default; review
-   everyone but these people; empty = everyone, as today) or Allow list (review only these people). A PR left out gets
-   no Your turn card, no automatic review, no review notifications, but is not invisible: a collapsed "Not reviewed
-   (Deny list): 3" line. The stale-main guard ignores the lists (merge safety, not reviews). Setup page and Settings;
-   the watcher, the dashboard and the background sessions read the same rule.
-8. **My PRs: a private review of your own PRs.** A separate My PRs view (the maintainer: "a separate review page for
-   the user itself, that won't display comments or status in the GitHub PR, all will happen in that separate view,
-   otherwise it would look like the user is leaving themselves comments"). It lists your open PRs with Review now;
-   with automatic review on, a new push is reviewed again (in the working hours). Nothing goes to GitHub: no lock, no
-   comments, no approval, no status; the Claude session gets read-only GitHub commands only (gh pr view/diff/checks,
-   git, reading files) and writes only its findings into <state_dir>/self-review/. The page shows the findings per
-   file (what is wrong, a small fix snippet, a link to the line on GitHub), each marked done or not relevant; after a
-   push it says which are fixed and which are new. The pr-review skill gets a private mode (same method, local record).
-   Each finding has **Copy as prompt** on the right of its row, and the panel **Copy all as prompt**, each with a small
-   robot icon (AI) after the text: a prompt ready
-   to paste into a coding assistant session already open in that repo, so no repo, PR or branch line: it starts with
-   "Fix this review finding:", then file and line, the problem in plain words, the fix snippet; change only what this
-   needs, add or fix the test, run the tests, do not push.
-9. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
-   explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
-   "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
-   moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
-   (chip, interval and Manual, Check now, the guard, Automatic review, the bands, a card, Settings); the rest an optional
-   "More" part at the end. Next / Back / Skip tour, arrow keys and Escape,
-   "4 of 12". Stops: the health chip, Manual and the interval presets, Check now and Pause, the Stale-main guard,
-   Notifications, Automatic review and its hours, the repo tabs, the bands (Your turn, Reviewing now, Author's turn),
-   a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
-   is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
-   Readable in every theme and at phone width. A test checks every step points at an element that exists.
-10. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
+10. **Jira team and tickets folder in the setup.** The setup's Jira block also asks for the Jira team (your team's value
+    in the Team field, e.g. to tell your team's tickets from others') and the tickets folder (where Claude keeps ticket
+    notes, default ~/tickets), each with its one-line why; today only Settings or a team preset set them.
+    Also: each repo's optional local folder (Settings and the setup) shows its default when empty, in grey: "a copy
+    pr-watch keeps in <state folder>/checkouts/<repo>", where background reviews run without one.
+11. **Whose PRs get reviewed: Allow list or Deny list.** One switch in Settings between two modes (the maintainer's
+    words: "a whitelist and a blacklist, two switchable modes, for whose PRs to review"): Deny list (default; review
+    everyone but these people; empty = everyone, as today) or Allow list (review only these people). A PR left out gets
+    no Your turn card, no automatic review, no review notifications, but is not invisible: a collapsed "Not reviewed
+    (Deny list): 3" line. The stale-main guard ignores the lists (merge safety, not reviews). Setup page and Settings;
+    the watcher, the dashboard and the background sessions read the same rule.
+12. **My PRs: a private review of your own PRs.** A separate My PRs view (the maintainer: "a separate review page for
+    the user itself, that won't display comments or status in the GitHub PR, all will happen in that separate view,
+    otherwise it would look like the user is leaving themselves comments"). It lists your open PRs with Review now;
+    with automatic review on, a new push is reviewed again (in the working hours). Nothing goes to GitHub: no lock, no
+    comments, no approval, no status; the Claude session gets read-only GitHub commands only (gh pr view/diff/checks,
+    git, reading files) and writes only its findings into <state_dir>/self-review/. The page shows the findings per
+    file (what is wrong, a small fix snippet, a link to the line on GitHub), each marked done or not relevant; after a
+    push it says which are fixed and which are new. The pr-review skill gets a private mode (same method, local record).
+    Each finding has **Copy as prompt** on the right of its row, and the panel **Copy all as prompt**, each with a small
+    robot icon (AI) after the text: a prompt ready
+    to paste into a coding assistant session already open in that repo, so no repo, PR or branch line: it starts with
+    "Fix this review finding:", then file and line, the problem in plain words, the fix snippet; change only what this
+    needs, add or fix the test, run the tests, do not push.
+13. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
+    explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
+    "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
+    moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
+    (chip, interval and Manual, Check now, the guard, Automatic review, the bands, a card, Settings); the rest an optional
+    "More" part at the end. Next / Back / Skip tour, arrow keys and Escape,
+    "4 of 12". Stops: the health chip, Manual and the interval presets, Check now and Pause, the Stale-main guard,
+    Notifications, Automatic review and its hours, the repo tabs, the bands (Your turn, Reviewing now, Author's turn),
+    a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
+    is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
+    Readable in every theme and at phone width. A test checks every step points at an element that exists.
+14. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
     words: "all I care is that those agents and other apps and processes are stopped"): the watcher's launchd job
     (booted out, plist deleted), the tmux review sessions (a running pass stopped, its lock off the PR), every dashboard
     server of this install, the login item, and the app itself; at the end it checks and shows "Nothing of PR Watch is
@@ -110,20 +140,16 @@ come at the very end: every UI item above changes them.
     touches the user's own files (ticket notes, review records in the tickets folder). The app then moves itself to the
     Trash and quits; a checkout removes its Desktop app instead. Dragging the app to the Trash without Uninstall: the
     watcher notices its scripts are gone and says so once (Errors), instead of failing every minute.
-11. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
+15. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
     page: xterm.js (vendored, MIT) talks to a PTY on the local server running `tmux attach`. Type into it and answer
     permission prompts there. Safety: localhost only, token required, Origin checked on every terminal request.
-12. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+16. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
     per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
     and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
     broken state, read-only folders, launchctl and notification failures).
-13. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
+17. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
     edge. Wrap them; no sideways scroll.
-14. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
-    `dashboard-settings`, `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add
-    `docs/make-screenshots.sh` (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they
-    can be redone after any UI change. `themes.png` keeps all the themes.
-15. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
+18. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
     light page and on a dark one). Inspiration only, not a copy: take the palette from spring.io when built and tune
     it with the contrast checks. They go under "Colour themes" in the picker and into `docs/themes.png`. Names to
     settle when built: the brand name, or a neutral one as with Ocean Breeze.

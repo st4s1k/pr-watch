@@ -12,9 +12,13 @@ As a command (used by the shell scripts):
     prwatch.py services                  the repo part of every watched repo (owner/<this>), one per line
     prwatch.py repos                     one line per repo: <name> <host> <owner/repo> <stale-main guard on|off>
     prwatch.py set-blocker <name> <true|false>   the Stale-main guard of one repo (config key "blocker")
+    prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
     prwatch.py set-auto-review-hours <from> <to>   its working hours, local time, 24 h ("08:00 19:00")
     prwatch.py auto-review               one line on automatic review: on/off, hours, limits, today's count
+    prwatch.py session-repo <folder>     the watched repo a Claude session opened in <folder> works on (its git
+                                         origin, host and owner/name, is a watched repo), with session_list on;
+                                         exit 1 and nothing printed otherwise (session-start.sh: the user-level hook)
     prwatch.py hosts                     every GitHub host the config uses, one per line
     prwatch.py watcher-elsewhere         the other copy of pr-watch (a checkout, or the app) this config's
                                          LaunchAgent runs; nothing when it runs this copy, or is not installed
@@ -97,6 +101,7 @@ DEFAULTS = {
     "update_check_interval": 21600,
     "update_branch": "",
     "auto_update": False,
+    "session_list": False,
     "auto_review": {},
     "errors": {},
     "repos": [],
@@ -237,6 +242,35 @@ def repo_entry(config, entry):
         "auto_review": entry.get("auto_review", True),
         "folder": os.path.expanduser(entry["folder"]) if entry.get("folder") else None,   # the local clone, optional
     }
+
+
+REMOTE = re.compile(r"^(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)(?::\d+)?[:/](.+?)(?:\.git)?/*$", re.I)
+
+
+def remote_address(url):
+    """(host, owner/name) of a git remote, lower case: https://host/o/n.git, git@host:o/n, ssh://git@host:22/o/n;
+    None for anything else (a local path)."""
+    found = REMOTE.match(url.strip())
+    if not found or "/" not in found.group(2) or url.strip().startswith(("/", ".", "file:")):
+        return None
+    return found.group(1).lower(), found.group(2).strip("/").lower()
+
+
+def session_repo(config, folder):
+    """The watched repo whose clone `folder` is in (any subfolder or worktree of it counts: its origin names the
+    repo), when "Show waiting PRs when you start Claude" (session_list) is on; else None. One git call, no network."""
+    if not config.get("session_list") or not folder:
+        return None
+    try:
+        url = subprocess.run(["git", "-C", folder, "remote", "get-url", "origin"], capture_output=True, text=True,
+                             timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    address = remote_address(url) if url.strip() else None
+    for repo in config["repos"] if address else []:
+        if (repo["host"].lower(), repo["repo"].lower()) == address:
+            return repo
+    return None
 
 
 def guard_of(entry):
@@ -1994,6 +2028,12 @@ def main():
     if action == "health":
         sys.exit(print_health())
     config = load()
+    if action == "session-repo":                       # every Claude session start runs it: fast, and silent when not
+        repo = session_repo(config, sys.argv[2] if len(sys.argv) > 2 else os.getcwd())
+        if not repo:
+            sys.exit(1)
+        print(repo["name"])
+        return
     if action == "get":
         key = sys.argv[2]
         value = REPO_DIR if key == "repo_dir" else config[key]
@@ -2010,6 +2050,10 @@ def main():
             print(repo["name"], repo["host"], repo["repo"], "on" if repo["blocker"] else "off")
     elif action == "auto-review":
         print(auto_review_line(config))
+    elif action == "set-session-list":
+        raw = read_raw()
+        raw["session_list"] = sys.argv[2] == "true"
+        save_config(raw)
     elif action == "set-auto-review":
         value = sys.argv[2] == "true"
         raw = read_raw()

@@ -1,9 +1,10 @@
 #!/bin/bash
-# SessionStart hook for a coding-agent session: says what the watcher found while the session was closed,
-# whether the session should review automatically, and how to follow new events. Its output goes into
-# the session's context. The hook's JSON on stdin gives the session id (PR_WATCH_SESSION when run by hand;
-# characters outside A-Za-z0-9._- become _): only one live session follows the events (the watch owner,
-# <state_dir>/watch-owner.json); an open session waits in the background and takes over when the owner stops.
+# SessionStart hook for a coding-agent session (one hook in ~/.claude/settings.json, nothing in the repo): says
+# what the watcher found while the session was closed, whether the session should review automatically, and how to
+# follow new events. Its output goes into the session's context. The hook's JSON on stdin gives the session id
+# (PR_WATCH_SESSION when run by hand; characters outside A-Za-z0-9._- become _) and its folder (cwd): only one live
+# session follows the events (the watch owner, <state_dir>/watch-owner.json); an open session waits in the
+# background and takes over when the owner stops.
 # This hook only reads the owner file: bin/watch-events.sh writes it.
 # While the watcher starts the review sessions itself (bin/background.py active), no session follows the events:
 # a session opened by hand reviews only when asked, and a background session (PR_WATCH_BACKGROUND, the tmux
@@ -12,8 +13,16 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SHOWN=$(printf '%q' "$HERE")                           # as a command to copy: a space in the path escaped
 PY=/usr/bin/python3
 export PATH="$(dirname "$(command -v gh 2>/dev/null || echo /opt/homebrew/bin/gh)"):/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-SESSION=
-[ -t 0 ] || SESSION=$("$PY" -c 'import json, sys; print(json.load(sys.stdin).get("session_id") or "")' 2>/dev/null)
+SESSION= CWD=
+[ -t 0 ] || { read -r SESSION; read -r CWD; } < <("$PY" -c 'import json, sys
+hook = json.load(sys.stdin)
+print(str(hook.get("session_id") or "").replace("\n", " ")); print(str(hook.get("cwd") or "").replace("\n", " "))' 2>/dev/null)
+# Run as the user-level hook (~/.claude/settings.json, --watched-only), it starts every Claude session: it speaks only
+# in a clone of a watched repo (its git origin; the hook's cwd, else this folder), with "Show waiting PRs when you
+# start Claude" on; anywhere else, or when that cannot be told, it prints nothing.
+if [ -z "${PR_WATCH_BACKGROUND:-}" ] && { [ "${1:-}" = --watched-only ] || [ -n "$CWD" ]; }; then
+  "$PY" -B "$HERE/prwatch.py" session-repo "${CWD:-$PWD}" >/dev/null 2>&1 || exit 0
+fi
 SESSION=${SESSION:-${PR_WATCH_SESSION:-pid-$PPID}}
 SESSION=$(printf '%s' "$SESSION" | LC_ALL=C tr -c 'A-Za-z0-9._-' '_' | cut -c 1-128)
 STATE=$("$PY" "$HERE/prwatch.py" get state_dir) || exit 0

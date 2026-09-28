@@ -69,13 +69,16 @@ for skill in "$REPO_DIR"/skills/*/; do
   target="$HOME/.claude/skills/$(basename "$skill")"
   if [ -L "$target" ] && [ "$(readlink "$target")" = "${skill%/}" ]; then run rm "$target"; fi
 done
+# the session hook in ~/.claude/settings.json, and what an older version wrote in the repos' folders
+SETUP=(/usr/bin/python3 "$REPO_DIR/bin/setup.py"); [ $DRY = 1 ] && SETUP_DRY=(--dry-run) || SETUP_DRY=()
+"${SETUP[@]}" clean-repos --no-hook ${SETUP_DRY[@]+"${SETUP_DRY[@]}"} | sed 's/^/  /' || echo "  cleaning the repos' folders failed"
+"${SETUP[@]}" unhook ${SETUP_DRY[@]+"${SETUP_DRY[@]}"} | sed 's/^/  /' || echo "  the session hook was not removed"
 [ $PURGE = 1 ] && run rm -rf "$STATE"
 if [ $DRY = 1 ]; then
   echo "Dry run: nothing was removed."
 else
-  if [ $APP = 1 ]; then what="the LaunchAgent and the skill links"
-  else what="the LaunchAgent, the Desktop app and the skill links"; fi
+  if [ $APP = 1 ]; then what="the LaunchAgent, the skill links and the session hook"
+  else what="the LaunchAgent, the Desktop app, the skill links and the session hook"; fi
   echo "Removed $what$([ $PURGE = 1 ] && echo ", and the state folder")."
   [ $APP = 0 ] || echo "To remove the app itself, drag it from Applications to the Trash."
-  echo "If you added the SessionStart hook, remove it from that repo's .claude/settings.local.json (a backup is next to it)."
 fi

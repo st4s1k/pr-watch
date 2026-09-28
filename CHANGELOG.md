@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### No more negative step counts in the review status
+
+- **Fixed** The review status on a PR could say "working, -41 steps": a new pass on the same PR read the step counts
+  the last pass had saved. The counts now belong to one session, and a new pass starts with a clean folder.
+
 ### Background reviews: no refused steps, and the lock always folded away
 
 - **Fixed** A background review ran steps its "don't ask" mode refused: folding away its finished lock, a config

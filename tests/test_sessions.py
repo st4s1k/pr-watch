@@ -475,6 +475,19 @@ class Background(unittest.TestCase):
             return []
         return sorted(folder for folder, entry in projects.items() if entry.get("hasTrustDialogAccepted") is True)
 
+    def test_a_new_pass_starts_without_the_last_pass_status(self):
+        """The pass folder is per PR: a new pass must not read the last pass's status or its step counts."""
+        own = os.path.join(self.box.state, "background", "pr-watch-api-215")
+        os.makedirs(own)
+        for name in ("status", "status.steps.json", "status.interval"):
+            with open(os.path.join(own, name), "w") as out:
+                out.write("{}")
+        with open(os.path.join(own, "notes.md"), "w") as out:
+            out.write("the session's own file")
+        self.cycle()
+        self.assertEqual(self.started(), ["pr-watch-api-215"])
+        self.assertEqual(sorted(os.listdir(own)), ["notes.md"])
+
     def test_its_own_copy_is_trusted_and_the_rest_of_claude_json_stays(self):
         path = os.path.join(self.box.home, ".claude.json")
         mine = {"numStartups": 7, "projects": {"/somewhere/else": {"allowedTools": [], "hasTrustDialogAccepted": False}}}

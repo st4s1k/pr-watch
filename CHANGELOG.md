@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Has a ticket changed? Without downloading it again
+
+- **Added** `jira-changes.py` in the jira-ticket skill: tells which tickets changed since you last looked, who
+  changed which field (text as a line diff, your own edits as "you") and new comments, with one search call and the
+  changelog only of the tickets that moved. `--mark` saves "seen up to now". Claude uses it when you ask whether a
+  ticket was edited, and before trusting an export that is days old.
+
 ## v1.6.2 · 2026-09-28
 
 ### No false "GitHub read failed" at an update

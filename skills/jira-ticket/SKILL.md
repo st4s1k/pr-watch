@@ -61,6 +61,20 @@ a login page, an empty 202, or anything that is not real issue XML. Trust their 
 `jira-root.sh` answers "which folder does this belong to" for a batch of keys without downloading
 anything else.
 
+**Has it changed since we looked? Don't re-download to find out.** `jira-changes.py` reads every issue's
+`updated` in one search call, then the changelog and comments only for the ones that moved, and prints
+who changed which field (text fields as a line diff; your own edits show as "you"):
+
+```bash
+~/.claude/skills/jira-ticket/jira-changes.py ABC-123 ABC-124        # changes since the baseline
+~/.claude/skills/jira-ticket/jira-changes.py --mark ABC-123 ABC-124 # ...then save "seen up to now"
+```
+
+Baseline: the last `--mark` (`<tickets_dir>/.jira-seen.json`), else the `<updated>` of the local XML export.
+Exit 10 means something changed. Use it whenever the user asks whether a ticket was edited ("did the architect
+change it?"), and before relying on an export that is days old. Why: a full re-sync of every ticket to spot
+edits was too heavy. Rank, priority and assignee edits show up too; say they are not content changes.
+
 **Known trap:** the Atlassian account email is the work one (`...@<your company domain>`), not a
 personal address. A wrong email gives HTTP 401 with a valid token, which looks like a broken token.
 

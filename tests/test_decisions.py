@@ -1252,5 +1252,37 @@ class TeamPresets(unittest.TestCase):
                          "not a number: kept, so the check says so")
 
 
+
+class JiraChanges(unittest.TestCase):
+    """skills/jira-ticket/jira-changes.py: what changed in a ticket since the last look, without a new download.
+    The parts that need no Jira: the baseline from the local export, the time formats, the text diff."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location(
+            "jira_changes", os.path.join(REPO, "skills", "jira-ticket", "jira-changes.py"))
+        self.jira = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.jira)
+
+    def test_the_baseline_is_the_export_of_that_issue(self):
+        tickets = temp_folder(self)
+        os.makedirs(os.path.join(tickets, "api", "ABC-1"))
+        with open(os.path.join(tickets, "api", "ABC-1", "ABC-2.xml"), "w") as out:
+            out.write("<rss><channel><updated>Mon, 1 Jan 2029 00:00:00 +0000</updated><item><key>ABC-2</key>"
+                      "<updated>Fri, 25 Sep 2026 14:02:11 +0300</updated></item></channel></rss>")
+        when, source = self.jira.export_updated(tickets, "ABC-2")
+        self.assertEqual((when.astimezone(timezone.utc).isoformat(), source),
+                         ("2026-09-25T11:02:11+00:00", "export api/ABC-1/ABC-2.xml"), "the item's date, not the feed's")
+        self.assertEqual(self.jira.export_updated(tickets, "ABC-3"), (None, "no baseline"))
+
+    def test_jira_times_and_a_text_diff(self):
+        self.assertEqual(self.jira.parse_time("2026-09-28T17:35:22.123+0300").astimezone(timezone.utc).isoformat(),
+                         "2026-09-28T14:35:22+00:00")
+        self.assertIsNone(self.jira.parse_time(""))
+        diff = self.jira.text_diff("Given a bet\nWhen it settles\n", "Given a bet\nWhen it is voided\n\n")
+        self.assertEqual(diff.splitlines(), ["      -When it settles", "      +When it is voided"])
+        long = self.jira.text_diff("", "\n".join(f"line {n}" for n in range(50)))
+        self.assertTrue(long.endswith("… 10 more lines"), long[-40:])
+
+
 if __name__ == "__main__":
     unittest.main()

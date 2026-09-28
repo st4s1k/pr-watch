@@ -24,7 +24,20 @@ Usage:
                                               Exit 3 and the holder when <session> does not hold it. For a
                                               background session (bin/background.py) it also says its pass is
                                               over, also when it held no claim: its window then stays open for
-                                              questions until it closes.
+                                              questions until it closes. Then the safety net: the reviewer's own
+                                              dismissed review locks still shown in full on <pr> (a pass whose
+                                              own fold step was refused) are folded away, while gh posts as "me";
+                                              a failure goes to the Errors panel and never stops the release.
+    watch-prs.py hide <repo> <pr> <review-id> fold one review away on GitHub (minimized as outdated, one click
+                                              opens it): the finished lock, a duplicate pass's lock, a round's
+                                              COMMENT review once its comments are gone. <review-id>: the REST id.
+    watch-prs.py resolve <repo> <thread-id>   resolve one review thread (its GraphQL id, PRRT_...).
+    watch-prs.py threads <repo> <pr>          the PR's review threads: per thread its id, open or "resolved by
+                                              <login>", outdated, path:line and its first comment's id, then each
+                                              comment ("<author>: <text>", cut to 200).
+                                              hide, resolve and threads are the pr-review skill's GraphQL steps as
+                                              one plain command each: a background session runs in don't-ask mode,
+                                              and Claude Code refused the raw `gh api graphql` calls there.
     watch-prs.py heartbeat <session> [<pid>]  take or keep the watch: exit 0 when <session> owns it (heartbeat
                                               refreshed; "took the watch: <session>" when it did not own a live
                                               watch before, else "watch owner: <session>"),
@@ -297,6 +310,58 @@ def mark(config, repo, number, head):
     print(f"marked {repo['name']} PR {number} at {head[:7]}")
 
 
+THREAD_LIST = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
+      nodes { id isResolved isOutdated resolvedBy { login } path line
+        comments(first: 50) { nodes { databaseId author { login } body } } } } } } }"""
+
+
+def thread_lines(repo, number):
+    """`threads`: every review thread of a PR, page by page, as lines a session reads."""
+    owner, name = repo["repo"].split("/")
+    lines, after = [], None
+    for _ in range(30):
+        page = prwatch.gh(repo["host"], "api", "graphql", "-f", f"query={THREAD_LIST}", "-f", f"owner={owner}",
+                          "-f", f"name={name}", "-F", f"number={number}", *(["-f", f"after={after}"] if after else []))
+        threads = page["data"]["repository"]["pullRequest"]["reviewThreads"]
+        for thread in threads["nodes"]:
+            comments = thread["comments"]["nodes"] or [{}]
+            state = (f"resolved by {(thread.get('resolvedBy') or {}).get('login') or 'someone'}"
+                     if thread["isResolved"] else "open")
+            lines.append(f"{thread['id']} {state}{' outdated' if thread.get('isOutdated') else ''} "
+                         f"{thread.get('path')}:{thread.get('line')} comment {comments[0].get('databaseId')}")
+            lines += [f"  {(comment.get('author') or {}).get('login') or 'someone'}: "
+                      f"{prwatch.one_line(comment.get('body') or '', 200)}" for comment in comments]
+        if not threads["pageInfo"]["hasNextPage"]:
+            break
+        after = threads["pageInfo"]["endCursor"]
+    return lines
+
+
+def steps_main(config, action, args):
+    """hide, resolve and threads."""
+    usage = {"hide": "hide <repo> <pr> <review-id>", "resolve": "resolve <repo> <thread-id>",
+             "threads": "threads <repo> <pr>"}[action]
+    if len(args) != len(usage.split()) - 1 or (action != "resolve" and not args[1].isdigit()) \
+            or (action == "hide" and not args[2].isdigit()):
+        sys.exit(f"usage: watch-prs.py {usage}")
+    repo = prwatch.find_repo(config, args[0])
+    try:
+        if action == "threads":
+            print("\n".join(thread_lines(repo, int(args[1]))) or f"no review threads on {repo['name']} PR {args[1]}")
+        elif action == "resolve":
+            prwatch.resolve_thread(repo, args[1])
+            print(f"resolved thread {args[1]} on {repo['name']}")
+        else:
+            node = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{args[1]}/reviews/{args[2]}",
+                              "--jq", "{node: .node_id}", timeout=60)["node"]
+            prwatch.minimize(repo, node)
+            print(f"folded away review {args[2]} on {repo['name']} PR {args[1]}")
+    except RuntimeError as failure:
+        sys.exit(f"{action} failed: {prwatch.one_line(failure)}")
+
+
 REFUSED = 3                                           # exit code: another session holds it
 SESSION_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
@@ -402,6 +467,10 @@ def claims_main(config, action, args):
             print(f"refused: {repo['name']} PR {number} is claimed by {found.get('session')}, not {args[2]}")
             sys.exit(REFUSED)
         print(f"released {repo['name']} PR {number}" if found else f"nothing to release on {repo['name']} PR {number}")
+        folded, problem = prwatch.fold_finished(repo, number, "review passes")
+        if folded or problem:
+            locks = f"{folded} finished lock{'s' if folded > 1 else ''}"
+            print(problem or f"folded away {locks} on {repo['name']} PR {number}")
     else:                                                 # heartbeat takes the watch, owner only asks
         if not (len(args) == 1 or (action == "heartbeat" and len(args) == 2 and args[1].isdigit())):
             sys.exit("usage: watch-prs.py heartbeat <session> [<pid>] | owner <session>")
@@ -422,11 +491,14 @@ def claims_main(config, action, args):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("check", "waiting", "mark", "claim", "release", "heartbeat", "owner"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("check", "waiting", "mark", "claim", "release", "heartbeat", "owner",
+                                                "hide", "resolve", "threads"):
         sys.exit(__doc__)
     config = prwatch.load()
     if sys.argv[1] in ("claim", "release", "heartbeat", "owner"):
         claims_main(config, sys.argv[1], sys.argv[2:])
+    elif sys.argv[1] in ("hide", "resolve", "threads"):
+        steps_main(config, sys.argv[1], sys.argv[2:])
     elif sys.argv[1] == "check":
         if len(sys.argv) > 2:
             lines, count = check_with_count(config, prwatch.find_repo(config, sys.argv[2]))

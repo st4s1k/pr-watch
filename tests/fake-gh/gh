@@ -3,8 +3,9 @@
 
 State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a temporary HOME):
     fixtures/hosts.json              {"<host>": {"login", "scopes": [...], "state": "ok|logged-out|down"}}
-    fixtures/repos/<owner>__<name>.json   one repo: default_branch, main_sha, permissions, prs, reviews, runs,
-                                     issue_comments, review_comments, "error" (makes every call on it fail),
+    fixtures/repos/<owner>__<name>.json   one repo: default_branch, main_sha, permissions, prs, reviews (each may
+                                     have "node_id", else PRR_<id>, and "minimized"), runs, issue_comments,
+                                     review_comments, "error" (makes every call on it fail),
                                      review_threads {"<pr>": [GraphQL thread nodes: id, isResolved,
                                      resolvedBy {login} or null, path, comments {nodes [{author {login}}]}]},
                                      "graphql_error" (makes only its GraphQL queries fail)
@@ -18,8 +19,10 @@ State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a
 
 Supported: --version; auth status [--hostname] (a host "down" fails it as a revoked token would, as real gh does);
 auth login --web; auth refresh; api (GET, and -X/-f/--input writes, answered with the review or comment and its
-html_url; comments paged by per_page and page) with --jq for the simple forms the code uses; api graphql: the
-reviewThreads query (paged by first and after), and any mutation recorded as a write; pr list; pr view; release
+html_url; comments paged by per_page and page; one review by its id, with its node_id) with --jq for the simple forms
+the code uses; api graphql: the reviewThreads query (paged by first and after), the reviews(last: N) query (node id,
+databaseId, state, isMinimized, body, author), and any mutation recorded as a write, minimizeComment (the review's
+"minimized") and resolveReviewThread (the thread's isResolved) also applied; pr list; pr view; release
 create (recorded with the folder it ran in and its notes), release upload (recorded with each file's name and
 SHA-256), release edit (recorded), release download -p <name> -D <folder>; api repos/<owner>/<name>/releases; repo
 clone (a git clone of the local bare "remote" $HOME/remotes/<owner>/<name>.git, made empty the first time;
@@ -258,6 +261,12 @@ def api():
     reviews = re.match(r"^/pulls/(\d+)/reviews$", rest)
     if reviews:
         return emit(data.get("reviews", {}).get(reviews.group(1), []), expr)
+    review = re.match(r"^/pulls/(\d+)/reviews/(\d+)$", rest)
+    if review:
+        found = [r for r in data.get("reviews", {}).get(review.group(1), []) if str(r["id"]) == review.group(2)]
+        if not found:
+            die("gh: Not Found (HTTP 404)")
+        return emit(dict(found[0], node_id=node_of(found[0])), expr)
     if rest == "/actions/runs":
         return emit({"workflow_runs": data.get("runs", {}).get(params.get("head_sha", ""), [])}, expr)
     comments = re.match(r"^/(issues|pulls)/(\d+)/comments$", rest)
@@ -275,18 +284,29 @@ def api():
     die(f"fake gh: no fixture for GET {target}", kind="api")
 
 
+def node_of(review):
+    """A review's GraphQL id: its "node_id" in the fixture, else PRR_<id>."""
+    return review.get("node_id") or f"PRR_{review['id']}"
+
+
 def graphql(fields, expr):
     """A PR's review threads, as GitHub pages them: reviewThreads(first:N, after:<cursor>); the cursor is the
-    index of the next thread. Any other query fails loudly."""
+    index of the next thread. Or its last N reviews: reviews(last:N). Any other query fails loudly."""
     query = fields.get("query", "")
     first = re.search(r"reviewThreads\(first:\s*(\d+)", query)
-    if not first:
+    last = re.search(r"reviews\(last:\s*(\d+)", query)
+    if not first and not last:
         die(f"fake gh: no fixture for graphql {' '.join(query.split())[:80]}", kind="graphql")
     full = f"{fields.get('owner')}/{fields.get('name')}"
     data = repo(full)
     if data.get("graphql_error"):
         die(data["graphql_error"])
     pr_object(data, full, int(fields.get("number", "0")))
+    if last:
+        nodes = [{"id": node_of(r), "databaseId": r["id"], "state": r["state"], "isMinimized": bool(r.get("minimized")),
+                  "body": r.get("body", ""), "author": {"login": r["user"]["login"]}}
+                 for r in data.get("reviews", {}).get(fields["number"], [])[-int(last.group(1)):]]
+        return emit({"data": {"repository": {"pullRequest": {"reviews": {"nodes": nodes}}}}}, expr)
     threads = data.get("review_threads", {}).get(fields["number"], [])
     start, size = int(fields.get("after") or 0), int(first.group(1))
     more = start + size < len(threads)
@@ -304,6 +324,8 @@ def write(method, path, fields, stdin, expr):
         except ValueError:
             entry["input"] = stdin
     log("mutations.log", entry)
+    if path == "graphql":
+        return mutation(fields, expr)
     comment = re.match(r"^repos/([^/]+/[^/]+)/issues/(\d+)/comments$", path)
     if comment and method == "POST":                   # a new issue comment: the next GET lists it
         body = entry.get("input") if isinstance(entry.get("input"), dict) else fields
@@ -346,6 +368,37 @@ def write(method, path, fields, stdin, expr):
     if answer:                                         # as GitHub answers: the review's own page
         answer = dict(answer, html_url=f"https://{HOST}/{full}/pull/{number}#pullrequestreview-{answer['id']}")
     return emit(answer, expr)
+
+
+def mutation(fields, expr):
+    """minimizeComment on a review (its "minimized" flag) and resolveReviewThread (the thread's isResolved), applied to
+    the fixtures of this host and answered as GitHub does; an id nobody has fails as on GitHub. Any other mutation is
+    only recorded."""
+    query, node = fields.get("query", ""), fields.get("id", "")
+    kind = "minimizeComment" if "minimizeComment" in query else "resolveReviewThread" if "resolveReviewThread" in query \
+        else None
+    if kind is None:
+        return emit({}, expr)
+    folder = os.path.join(FIX, "repos")
+    with Locked():
+        for name in sorted(os.listdir(folder)):
+            data = load(os.path.join(folder, name))
+            if data.get("host", "github.com") != HOST:
+                continue
+            if kind == "minimizeComment":
+                found = [r for part in data.get("reviews", {}).values() for r in part if node_of(r) == node]
+                for review in found:
+                    review["minimized"] = True
+                answer = {"minimizedComment": {"isMinimized": True}}
+            else:
+                found = [t for part in data.get("review_threads", {}).values() for t in part if t.get("id") == node]
+                for thread in found:
+                    thread.update(isResolved=True, resolvedBy={"login": host_state(HOST).get("login")})
+                answer = {"thread": {"isResolved": True}}
+            if found:
+                save(os.path.join(folder, name), data)
+                return emit({"data": {kind: answer}}, expr)
+    die(f"GraphQL: Could not resolve to a node with the global id of '{node}'")
 
 
 # ---------- pr ----------

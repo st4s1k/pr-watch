@@ -32,6 +32,11 @@ while someone looks at it.
                            background review session (bin/background.py): Stop ends a running pass (its claim
                            released, its lock dismissed), Close closes a finished pass's window now (DRY_RUN=1:
                            says it would), or
+                           {"action": "review-now", "repo": "<short name>", "pr": <number>}: Review now, that PR in
+                           line for a background pass, decided as its event would be (outside the working hours it
+                           waits for them; with nothing new since its last pass, over the size or the daily limit
+                           it does not start: the message says so), and started at once when no pass runs or starts
+                           and the watcher is not paused, or
                            {"action": "interval", "seconds": 0|60|300|900|1800|3600}: a header preset; sets
                            check_interval in config.json, which the watcher reads at its next start ("checking
                            every 5 min"; one that runs another copy is left there). 0 is Manual, and a new plist
@@ -441,7 +446,7 @@ def parse_lock(body):
         if after and BAR.match(after[0]):
             detail = BAR.sub("", after[0]).strip()
     elif lines:
-        detail = re.sub(r"^[#\s\U0001F7E1\U0001F7E2]*reviewing:?\s*", "", lines[0]).strip().rstrip(".")
+        detail = re.sub(r"^[#\s\U0001F7E1\U0001F7E2]*review(?:ing|ed):?\s*", "", lines[0]).strip().rstrip(".")
     waiting = LOCK_WAITING.search(body)
     updated = LOCK_UPDATED.search(body)
     return {"step": int(found.group(1)) if found else None, "of": int(found.group(2)) if found else 6,
@@ -1004,6 +1009,36 @@ def unblock(name, number, ids=None, preview=False):
     if failures:
         return False, f"{name} #{number}: some dismissals failed: " + "; ".join(failures)[:200], listed
     return True, f"{name} #{number} unblocked", listed
+
+
+def review_now(name, number):
+    """Review now on a card: the PR in line for a background pass (bin/background.py review_now: nothing new since
+    its last pass, its working hours, size and daily limit say why it waits or does not start), and the start step
+    at once, in a thread of its own, when it may start now: a first clone or a fetch takes a while, and the page
+    shows the pass once it runs.
+    Returns (ok, message). DRY_RUN=1: says what it would do."""
+    config = prwatch.load()
+    repo = next((entry for entry in config["repos"] if entry["name"] == name), None)
+    if repo is None or not isinstance(number, int):
+        return False, "which PR?"
+    if DRY_RUN:
+        return True, f"{name} #{number}: would put it in line for a review (dry run)"
+    try:
+        ok, message, start = background.review_now(config, repo, number)
+    except Exception as failure:                          # gh could not read the PR, or the check failed
+        return False, f"{name} #{number}: no review: {prwatch.one_line(failure, 200)}"
+    if start:
+        threading.Thread(target=start_review, args=(config,), daemon=True).start()
+    return ok, message
+
+
+def start_review(config):
+    """background.start_now() for Review now; what fails there it reports itself, the rest goes to errors.log here."""
+    try:
+        background.start_now(config)
+    except Exception as failure:
+        report("background reviews", "error", f"Review now: the start failed: {failure}", traceback.format_exc(),
+               "The PR stays in line: the next check starts it.")
 
 
 def release(configs, only=None, why="guard turned off"):
@@ -2365,6 +2400,12 @@ class Handler(BaseHTTPRequestHandler):
                     report("background job", "error", f"Run it from here failed: {failure}", traceback.format_exc(),
                            "Press Run it from here again. If it fails again: ⚙ Settings → Re-run setup → Install.")
             self.send(200 if ok else 500, {"ok": ok, "message": message, "status": status()})
+            return
+        if action == "review-now":
+            number = str(request.get("pr"))
+            ok, message = review_now(str(repo or ""), int(number) if number.isdigit() else None)
+            cache["at"] = 0.0
+            self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action in ("review-stop", "review-close"):
             try:

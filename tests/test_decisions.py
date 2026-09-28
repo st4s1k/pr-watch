@@ -51,6 +51,8 @@ def review(id_, state, body, login="octo", minutes_ago=10):
 
 
 HOLD = "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again."
+FINISHED = ("### \U0001F7E2 reviewed: all 6 steps done\n\n\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E9\n\n"
+            "| | Step | What it does | State |\n|---|---|---|---|\n\nFinished 10:40 UTC.")   # review-status.py --final
 LOOKALIKE = "Checks ran against the old schema only. Please add a migration test."   # a person's finding
 
 
@@ -125,6 +127,19 @@ class ReviewFacts(unittest.TestCase):
             self.assertTrue(prwatch.is_lock(body), body)
             self.assertTrue(server.is_lock({"body": body}), body)
 
+    def test_the_finished_lock_is_a_lock_too_never_a_finding(self):
+        """The table review-status.py --final pushes at the end of a pass: scaffolding, which the end of every pass
+        folds away (a background session's own fold step was refused once, and it stayed on the PR in full)."""
+        for body in (FINISHED, FINISHED.replace("all 6 steps done", "4 steps done, 2 skipped")):
+            self.assertTrue(prwatch.is_lock(body), body)
+        for body in ("reviewed: looks fine to me", "### Reviewed files", "I reviewed: the footer breaks. Please fix."):
+            self.assertFalse(prwatch.is_lock(body), body)
+        finished = review(5, "CHANGES_REQUESTED", FINISHED)             # pushed, not dismissed yet
+        facts = server.review_facts(ME, 214, [finished], "https://x/pull/214")
+        self.assertEqual((facts["liveLock"], facts["changesRequested"]), (True, False))
+        self.assertEqual(facts["lock"]["detail"], "all 6 steps done")
+        self.assertIsNone(prwatch.open_finding([finished], "octo"), "never your own change request")
+
     def test_other_reviewers_change_request_is_linked(self):
         facts = server.review_facts(ME, 9, [review(7, "CHANGES_REQUESTED", "Rename this.", login="anna")], "https://x/pull/9")
         self.assertTrue(facts["changesRequested"])
@@ -144,6 +159,27 @@ class ReviewFacts(unittest.TestCase):
         self.assertEqual(parsed["detail"], "reading the code, 9 of 19 files")
         self.assertEqual(parsed["waiting"], "the build")
         self.assertRegex(parsed["updated"], r"^\d\d:\d\d$")
+
+    def test_final_is_an_argument_and_final_1_still_works(self):
+        """A background session refuses `FINAL=1 review-status.py ...` (a VAR=value in front is not one plain
+        command), so the finished table is `review-status.py --final ...`; older callers keep FINAL=1."""
+        folder = temp_folder(self)
+        status = os.path.join(folder, "status")
+        with open(status, "w") as out:
+            out.write("6 posting the verdict\n")
+        with open(status + ".steps.json", "w") as out:
+            json.dump({str(step): 0 for step in range(2, 7)}, out)
+
+        def body(*args, **env):
+            found = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), *args],
+                                   env=dict(os.environ, DRY_RUN="1", **env), capture_output=True, text=True)
+            return re.sub(r"Finished .*", "", found.stdout)               # the minute it ran
+        given = body("--final", "github.com/acme/api", "7", "1", status)
+        self.assertTrue(given.startswith("### \U0001F7E2 reviewed: all 6 steps done"), given)
+        self.assertEqual(given, body("github.com/acme/api", "7", "1", status, FINAL="1"))
+        self.assertEqual(given, body("github.com/acme/api", "7", "1", status, "--final"))
+        self.assertTrue(prwatch.is_lock(given))
+        self.assertTrue(body("github.com/acme/api", "7", "1", status).startswith("### \U0001F7E1 reviewing: step 6 of 6"))
 
     def test_the_status_says_utc_and_the_macs_time(self):
         """"Updated 08:57 UTC (11:57 GMT+3)": UTC, which the dashboard reads back, then the Mac's own clock."""
@@ -270,6 +306,9 @@ class GuardPlan(unittest.TestCase):
         lock = review(5, "CHANGES_REQUESTED", "### \U0001F7E1 reviewing: step 2 of 6, Ticket")   # the lock's real format
         self.assertEqual(self.plan([lock])["action"], "skip")
         self.assertIn("live lock", self.plan([lock])["why"])
+        finished = review(5, "CHANGES_REQUESTED", FINISHED)             # the pass is ending: not a finding to note
+        self.assertEqual((self.plan([finished])["action"], self.plan([dict(finished, state="DISMISSED")])["action"]),
+                         ("skip", "hold"))
 
     def test_a_standing_hold_is_not_listed_again(self):
         self.assertEqual(self.plan([review(1, "CHANGES_REQUESTED", HOLD)])["action"], "already")

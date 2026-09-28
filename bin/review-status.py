@@ -3,6 +3,7 @@
 
 Usage (run in the background, keep the task id):
     review-status.py <repo> <pr> <marker-review-id> <status-file> [session-dir]
+    review-status.py --final <repo> <pr> <marker-review-id> <status-file> [session-dir]
 
 <repo>                  owner/repo, host/owner/repo, or a short name from config.json.
 
@@ -31,9 +32,10 @@ When to push:
     More checks or a build means a longer step, so fewer refreshes are needed to show it moving.
 Stops by itself when the PR is no longer OPEN. DRY_RUN=1 prints the body once and exits.
 
-FINAL=1 pushes the finished body once, every step done, and exits. Run it after stopping the loop and
-right before the lock is dismissed: the lock is taken off in the last step, so the loop itself can
-never show that step done. The step counts come from <status-file>.steps.json, which the loop keeps.
+--final pushes the finished body once, every step done, prints the time it finished (UTC, for the
+dismissal's message) and exits. Run it after stopping the loop and right before the lock is dismissed:
+the lock is taken off in the last step, so the loop itself can never show that step done. The step
+counts come from <status-file>.steps.json, which the loop keeps. FINAL=1 does the same (older callers).
 """
 import glob
 import json
@@ -43,7 +45,9 @@ import sys
 import time
 from datetime import datetime, timezone
 
-repo, pr, marker, status = sys.argv[1:5]
+args = [arg for arg in sys.argv[1:] if arg != "--final"]
+final = "--final" in sys.argv[1:] or os.environ.get("FINAL") == "1"
+repo, pr, marker, status = args[0:4]
 # <owner/repo> may also be a short name from config.json, or host/owner/repo; the host goes to gh via GH_HOST.
 if repo.count("/") == 2:
     os.environ["GH_HOST"], repo = repo.split("/", 1)
@@ -58,7 +62,7 @@ else:
             os.environ["GH_HOST"], repo = _match["host"], _match["repo"]
     except SystemExit:                                  # no config: plain gh defaults
         pass
-session_dir = sys.argv[5].rstrip("/") if len(sys.argv) > 5 else None
+session_dir = args[4].rstrip("/") if len(args) > 4 else None
 if session_dir and session_dir.endswith("subagents/workflows"):
     session_dir = os.path.dirname(os.path.dirname(session_dir))
 wf_dir = os.path.join(session_dir, "subagents", "workflows") if session_dir else None
@@ -324,7 +328,7 @@ def plural(count, word):
     return f"{count} {word}" if count == 1 else f"{count} {word}s"
 
 
-def final_body():
+def final_body(moment):
     try:
         with open(status + ".steps.json") as starts:
             began = {int(step): calls for step, calls in json.load(starts).items()}
@@ -356,17 +360,18 @@ def final_body():
              else f"{len(REVIEW_STEPS) - skipped} steps done, {skipped} skipped")
     bar = "".join(BAR_WAITING if "skipped" in row else BAR_DONE for row in rows[2:])
     return (f"### {DONE} reviewed: {title}\n\n{bar}\n\n"
-            + "\n".join(rows) + f"\n\nFinished {clock()}.")
+            + "\n".join(rows) + f"\n\nFinished {clock(moment)}.")
 
 
-if os.environ.get("FINAL") == "1":
-    body = final_body()
+if final:
+    moment = datetime.now(timezone.utc)
+    body = final_body(moment)
     if dry_run:
         print(body)
     elif pr_open():
         subprocess.run(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f", f"body={body}"],
                        capture_output=True)
-        print("final status pushed")
+        print(f"final status pushed; finished {moment:%Y-%m-%dT%H:%M:%SZ}")
     sys.exit(0)
 
 session_log = SessionLog(transcript)

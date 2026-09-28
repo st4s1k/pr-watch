@@ -59,8 +59,9 @@ it is not blocked again until a new push, which clears the entry.
    default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
    hours, queues its PR (any other decision takes it off the queue); at the end of the cycle the next one starts
    in a tmux session of its own (pr-watch-<repo>-<pr>), smallest first, one pass at a time, in its working hours.
-   A pass over its time limit is stopped, and a finished one's window closes after its time open for questions;
-   between two cycles (Manual, a pause) the time keeper in tmux session pr-watch-timer does that. Lines in actions.log:
+   A pass over its time limit is stopped (and put back in line once), and a finished one's window closes after its
+   time open for questions; between two cycles (Manual, a pause) the time keeper in tmux session pr-watch-timer does
+   that. Review now on a card puts a PR first in line and starts it at once when none runs. Lines in actions.log:
    "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...".
 
 Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for

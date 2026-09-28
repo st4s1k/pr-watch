@@ -85,6 +85,19 @@ shipped is in `CHANGELOG.md`.
   time, smallest first; its size and the daily limit are checked then, and it is counted then.
   Why: outside the hours automatic review is only paused, not off; a PR opened at night still needs its review in
   the morning.
+- **A pass stopped at its time limit is tried once more by itself; a second stop there, or a Stop you press, is not
+  tried again: Review now on its card, or its next event, starts another.**
+  Why: a stopped pass left its PR with no way back but a new event; a pass that hits the limit twice will likely hit
+  it again, and each try uses usage.
+- **Review now follows the rules of an event: only a PR with something new since its last pass, in the working
+  hours, within the size limit and the daily limit (and it counts toward it). It puts the PR first in line.**
+  Why: those limits are how a person keeps automatic review within their usage plan; the button must not be a way
+  around them. A card can still show Your turn for a moment after its pass: pressed then, it would be counted and
+  then dropped without a word. The person asked for that PR, so it goes before the ones that only came in.
+- **A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact
+  spelling on the list, never a broader rule.**
+  Why: the session runs with nobody watching; a broad rule (any Bash, rm anywhere) would let a review do anything on
+  the Mac. The refused steps show in Errors, so a gap is seen and closed one command at a time.
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
   The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
   says so, and findings that rest on that repo say "as of" the last good fetch.

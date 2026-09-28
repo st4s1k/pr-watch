@@ -131,10 +131,11 @@ PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
 # finding that only starts the same way ("Checks ran against the old schema only.") is not one of them.
 GUARD_ASK = re.compile(r"^(Checks ran against \S+@[0-9a-f]{7}; \S+ is now [0-9a-f]{7}\. "
                        r"|The branch conflicts with \S+ \(now [0-9a-f]{7}\), so no checks have run on [0-9a-f]{7}\. )")
-# A review lock of the pr-review skill, by its exact format: the claim "reviewing: starting." or the heading
-# review-status.py writes ("### 🟡 reviewing: step 4 of 6, Find"). A finding that only uses the word
-# ("While reviewing the footer I found ...") is not one.
-LOCK_HEAD = re.compile(r"(?:reviewing:|###[ \t]+[^\w\s]+[ \t]+reviewing:)")
+# A review lock of the pr-review skill, by its exact format: the claim "reviewing: starting.", the heading
+# review-status.py writes while the pass runs ("### 🟡 reviewing: step 4 of 6, Find"), or the one of the finished
+# table it pushes at the end ("### 🟢 reviewed: all 6 steps done"). A finding that only uses the word ("While
+# reviewing the footer I found ...") is not one.
+LOCK_HEAD = re.compile(r"(?:reviewing:|###[ \t]+[^\w\s]+[ \t]+review(?:ing|ed):)")
 DECISIVE = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")   # the review states GitHub counts; COMMENTED is not one
 # The guard's plain comment on a PR your own change request blocks ("note"), hidden at its end: one per push.
 NOTE_MARK = "<!-- pr-watch:stale-main {head} -->"
@@ -606,12 +607,13 @@ def report(source, severity, message, detail=None, fix_hint=None, link=None, sta
     One record per distinct error (error_key: the source, the repo, and the message without its numbers, ids and
     times): a repeat counts up, moves lastSeen and keeps the newest message, detail, fix hint and link. source: the
     part that failed ("watcher", "dashboard", "updates", "reference repos", "settings", "background job", "setup",
-    "team presets", "background reviews", "health"); severity: info, warning, error or critical; repo: the name of
-    the repo it is about, if any. Tokens and passwords are blanked out first. The record returned has "new": True for
-    an error not seen before, or one that happens again after it stopped. Such a comeback is no longer acknowledged,
-    unless it was announced and is back before it stayed fixed STAYS_FIXED (fixing: the same stretch). It stopped
-    when recovered() was called for it; or, when the caller never calls recovered() (recovers=False), when an hour
-    went by without it. recovers=True: only recovered() says so, as a check every hour or a Mac asleep is not a stop.
+    "team presets", "background reviews", "review passes", "health"); severity: info, warning, error or critical;
+    repo: the name of the repo it is about, if any. Tokens and passwords are blanked out first. The record returned
+    has "new": True for an error not seen before, or one that happens again after it stopped. Such a comeback is no
+    longer acknowledged, unless it was announced and is back before it stayed fixed STAYS_FIXED (fixing: the same
+    stretch). It stopped when recovered() was called for it; or, when the caller never calls recovered()
+    (recovers=False), when an hour went by without it. recovers=True: only recovered() says so, as a check every
+    hour or a Mac asleep is not a stop.
 
     An error or critical one is also announced (next_notice): a notification the first time in each stretch, and
     "still failing" every errors.still_failing_minutes while it goes on; announce_recovered() says it works again
@@ -948,7 +950,8 @@ def is_guard_ask(review):
 
 
 def is_lock(review):
-    """True for a review (or a review body) that is a pr-review lock, by its exact format (LOCK_HEAD)."""
+    """True for a review (or a review body) that is a pr-review lock, by its exact format (LOCK_HEAD): running or
+    finished, it is scaffolding, never a finding."""
     body = review.get("body") if isinstance(review, dict) else review
     return bool(LOCK_HEAD.match((body or "").lstrip()))
 
@@ -1127,6 +1130,59 @@ def dismiss_reviews(repo, number, reviews, message):
         except RuntimeError as failure:
             failures.append(f"{review['id']}: {failure}")
     return failures
+
+
+# ---------- folding reviews away, resolving threads: a pass's GraphQL steps, as plain pr-watch commands ----------
+# (a background session runs in don't-ask mode, and Claude Code refused the raw `gh api graphql` mutation there)
+REVIEW_NODES = """query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    reviews(last: 100) { nodes { id databaseId state isMinimized body author { login } } } } } }"""
+MINIMIZE = ("mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) "
+            "{ minimizedComment { isMinimized } } }")
+RESOLVE = "mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { isResolved } } }"
+FOLD_HINT = ("It blocks nothing (it is dismissed); it only shows in full on the PR. Fold it there: its ··· menu → "
+             "Hide → Outdated. The end of the next pass on that PR tries again.")
+
+
+def minimize(repo, node):
+    """Folds one review away on GitHub (minimizeComment, as outdated): its text stays, a click opens it."""
+    gh(repo["host"], "api", "graphql", "-f", f"query={MINIMIZE}", "-f", f"id={node}", timeout=60)
+
+
+def resolve_thread(repo, thread):
+    """Resolves one review thread (its GraphQL id, PRRT_...)."""
+    gh(repo["host"], "api", "graphql", "-f", f"query={RESOLVE}", "-f", f"id={thread}", timeout=60)
+
+
+def fold_locks(repo, number):
+    """`me`'s review locks on one PR that are dismissed but still shown in full (the finished table of a pass whose
+    own fold step was refused or skipped, or a lock a stopped pass left), folded away as the pr-review skill does
+    itself. Never a lock that still blocks, a guard hold, a finding or someone else's review; nothing while gh posts
+    as someone else. Returns (the ids folded, why nothing was tried or None); raises when GitHub fails."""
+    problem = login_problem(repo["host"], repo["me"], "folded away")
+    if problem:
+        return [], problem
+    owner, name = repo["repo"].split("/")
+    found = gh(repo["host"], "api", "graphql", "-f", f"query={REVIEW_NODES}", "-f", f"owner={owner}",
+               "-f", f"name={name}", "-F", f"number={number}", timeout=60)
+    nodes = found["data"]["repository"]["pullRequest"]["reviews"]["nodes"]
+    shown = [node for node in nodes if (node.get("author") or {}).get("login") == repo["me"]
+             and node["state"] == "DISMISSED" and not node["isMinimized"] and is_lock(node)]
+    for node in shown:
+        minimize(repo, node["id"])
+    return [node["databaseId"] for node in shown], None
+
+
+def fold_finished(repo, number, source, state_dir=None):
+    """The safety net at the end of every pass (watch-prs.py release, a stopped pass): fold_locks(), never raising.
+    A failure goes to errors.log with the PR's link. Returns (how many were folded, why not or None)."""
+    try:
+        folded, problem = fold_locks(repo, number)
+    except Exception as failure:
+        report(source, "warning", f"{repo['name']} PR {number}: finished review lock not folded away: {failure}",
+               fix_hint=FOLD_HINT, link=pr_url(repo, number), state_dir=state_dir, repo=repo["name"])
+        return 0, f"lock not folded away: {one_line(failure, 160)}"
+    return len(folded), f"lock not folded away: {problem}" if problem else None
 
 
 def log_action(state_dir, line, name="actions.log"):

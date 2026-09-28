@@ -7,18 +7,25 @@ metadata:
   skill-docs-version: "1"
 ---
 
-Works in whichever service repo you are standing in. Resolve the repo and the team's values once and
-reuse them. The values come from the pr-watch `config.json` (see its README; everything is also editable
-in the dashboard's Settings):
+Works in whichever service repo you are standing in. Resolve the repo and the team's values once, one
+command per Bash call, and write what each prints into the commands below where they say `$REPO`, `$ME`,
+`$TICKETS`, `$PRW` or `$SKIP`. The values come from the pr-watch `config.json` (see its README; everything is
+also editable in the dashboard's Settings):
 
+<!-- one plain command per Bash call -->
 ```bash
-REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)   # e.g. acme/payments-api
-CFG=~/.claude/skills/pr-review/config.sh                      # prints one config value
-export ME=$($CFG me)                                          # the reviewer's GitHub login
-TICKETS=$($CFG tickets_dir)                                   # where ticket folders and WORK.md live
-PRW=$($CFG repo_dir)                                          # the pr-watch repo (watcher, dashboard, scripts)
-SKIP=$($CFG approval_skip_checks)                             # checks the approval does not wait for, one per line
+gh repo view --json nameWithOwner -q .nameWithOwner
+~/.claude/skills/pr-review/config.sh me
+~/.claude/skills/pr-review/config.sh tickets_dir
+~/.claude/skills/pr-review/config.sh repo_dir
+~/.claude/skills/pr-review/config.sh approval_skip_checks
 ```
+
+In that order: `$REPO` (e.g. acme/payments-api), `$ME` (the reviewer's GitHub login), `$TICKETS` (where ticket
+folders and WORK.md live), `$PRW` (the pr-watch repo: watcher, dashboard, scripts) and `$SKIP` (the checks the
+approval does not wait for, one per line). `config.sh <key>` prints any other value (`reference_repos`, ...).
+Why one per call: a background session runs in don't-ask mode, and a compound command (`VAR=$(...)`, `;`,
+`&&`) is refused there (§2, "In a background session").
 
 Ticket folders follow the `jira-ticket` skill: `$TICKETS/<service>/<ROOT-KEY>/`, and a
 story under an epic sits at `<service>/<EPIC>/<STORY>/`. `ls` before writing a `WORK.md`.
@@ -96,8 +103,9 @@ grep -n "PR $PR" "$TICKETS"/*/*/*/WORK.md "$TICKETS"/*/*/WORK.md 2>/dev/null | t
 
 A live `reviewing` lock of `$ME` on the current head means another session holds the pass; a record of
 the same head means it is done. Why: two sessions once claimed the same PR twenty seconds apart; the second lock sat on a PR the first had already approved and had to be dismissed by hand.
-If you find this only after claiming, stop your status loop first, then dismiss and minimize your own lock
-with `duplicate review pass withdrawn <UTC>`, and check `reviewDecision` is unchanged.
+If you find this only after claiming, stop your status loop first, then dismiss your own lock with
+`duplicate review pass withdrawn <UTC>`, fold it away (`"$PRW/bin/watch-prs.py" hide <repo> "$PR" <lock id>`),
+and check `reviewDecision` is unchanged.
 
 **Every stop after the claim releases it.** A gate above, the re-check before a post, an error: once
 `watch-prs.py claim` said yes, run `watch-prs.py release <repo> "$PR" "$SESSION"` before you stop. Why: a
@@ -172,16 +180,19 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
    stopped: start the background wait it names. `the session that armed this Monitor has ended` is meant
    for a session that is gone (killed or closed); if you read it, your session still runs: arm the Monitor
    again with the command it names.
-2. **Claim before the lock, skip when refused.** For every event you act on, before posting the lock:
+2. **Claim before the lock, skip when refused.** For every event you act on, before posting the lock, read
+   the head, then claim it with this session's id (session-start.sh prints it; a background session's prompt
+   gives it):
+   <!-- one plain command per Bash call -->
    ```bash
-   SESSION=<this session's id, printed by session-start.sh>
-   HEAD=$(gh pr view "$PR" --json headRefOid -q .headRefOid)
-   "$PRW/bin/watch-prs.py" claim <repo> "$PR" "$HEAD" "$SESSION"; echo "claim exit $?"
+   gh pr view <pr> -R <owner/repo> --json headRefOid -q .headRefOid
+   <watch-prs.py> claim <repo> <pr> <head> <session>
    ```
-   Exit 0: yours. Exit 3 (it prints the holder): skip the event, post nothing; a pass the person asked
-   for: tell them who holds it and stop. Any other exit (a bad argument, a broken config): stop and tell
-   the person — never read it as "skip". A claim is one file in `<state_dir>/claims/`, made with `O_EXCL`,
-   so of two sessions exactly one gets it; it expires after 2 h and is then taken over.
+   (`<watch-prs.py>`: `"$PRW/bin/watch-prs.py"`; in a background session the path its prompt gives.) Its exit
+   code shows in the result. Exit 0: yours. Exit 3 (it prints the holder): skip the event, post nothing; a pass
+   the person asked for: tell them who holds it and stop. Any other exit (a bad argument, a broken config): stop
+   and tell the person — never read it as "skip". A claim is one file in `<state_dir>/claims/`, made with
+   `O_EXCL`, so of two sessions exactly one gets it; it expires after 2 h and is then taken over.
 3. **Live lock or finished record** (§1) stays as the second guard, after the claim.
 
 Release the claim at the end of the pass, after `mark`, **and on every stop after the claim** (the second
@@ -194,15 +205,98 @@ owner in the header.
 starts one interactive session per PR that needs a pass, in tmux (`pr-watch-<repo>-<pr>`), one pass at a time,
 smallest first, in its working hours, in the repo's folder (`repos[].folder`, else a clone in
 `<state_dir>/checkouts/`), fetched just before (`git fetch origin`: `origin/main` is today's). Its prompt names the
-PR, the session id to claim and release with, the two folders it may write in (the review record in `tickets_dir`,
-and its own folder for the status file) and the time limit (`auto_review.session_minutes`, 30). A tool off its
-fixed list is refused (`--permission-mode dontAsk`): nobody is there to answer. In such a session (the hook says
-so): review only that PR; release **also on a stop before the claim**: the release is how the watcher learns the
-pass is over; then say it is done in one line and wait for questions. The window closes by itself
-`stay_open_minutes` after the release; a pass over its limit is stopped, its claim released and its lock
-dismissed. A session opened by hand then arms no Monitor and reviews only on request. Why: "reviews run in the
-background" was chosen over a session the person opens and keeps open, which uses usage while it waits; the old
-flow stays for a Mac without tmux.
+PR, the session id to claim and release with, pr-watch's scripts as its list spells them, the two folders it may
+write in (the review record in `tickets_dir`, and its own folder for the status file) and the time limit
+(`auto_review.session_minutes`, 30). A tool off its fixed list is refused (`--permission-mode dontAsk`): nobody
+is there to answer. In such a session (the hook says so): review only that PR; release **also on a stop before the
+claim**: the release is how the watcher learns the pass is over; then say it is done in one line and wait for
+questions. The window closes by itself `stay_open_minutes` after the release; a pass over its limit is stopped,
+its claim released and its lock dismissed and folded away, and it is tried once more (a second stop there only
+notifies; **Review now** on its card starts another). A session opened by hand then arms no Monitor and reviews only on request. Why: "reviews
+run in the background" was chosen over a session the person opens and keeps open, which uses usage while it
+waits; the old flow stays for a Mac without tmux.
+
+**In a background session: one plain command per Bash call.** It runs in don't-ask mode: a Bash call that is not
+on its fixed list is refused, and nobody is there to allow it. A compound command never matches the list: `;`,
+`&&`, a pipe into another command, `$(...)`, a `VAR=value` in front, a heredoc. Why: on one pass six steps were
+refused this way; the session found another way for five, but its finished lock stayed on the PR in full. So each
+call is one command with its values written in: `<owner/repo>`, `<pr>` and `<session>` from the prompt, `<repo>`
+its short name there, `<watch-prs.py>`, `<review-status.py>` and `<refs.py>` the paths the prompt gives for
+pr-watch's scripts, written exactly as it spells them (quoted when they have a space; never a path built from a
+folder: the list does not match it), and what an earlier call printed (`<head>`, `<marker-id>`, `<finished-at>`).
+Its exit code shows in the result: no `echo $?`. Write files with the Write tool, only in the two folders the
+prompt names: the status file is the one it names, and a review, a reply or a note to post is a file you write
+there first. Search with the Grep tool. The pass, step by step (§1 to §7 say why):
+
+Gates, claim, and the second guard: a live `reviewing` lock of `$ME` on the PR (the same list shows your stale
+change requests, §7). The re-check before every post is a call of its own; post only after it printed `OPEN`.
+<!-- one plain command per Bash call -->
+```bash
+gh pr view <pr> -R <owner/repo> --json number,state,mergedAt,isDraft,author,headRefOid
+<watch-prs.py> claim <repo> <pr> <head> <session>
+gh api repos/<owner/repo>/pulls/<pr>/reviews --jq '.[] | [.id, .user.login, .state, .commit_id[0:7], .body[0:40]]'
+gh pr view <pr> -R <owner/repo> --json state -q .state
+```
+
+The lock (it prints `<marker-id>`); then write `2 reading the ticket` into the status file with the Write tool and
+start its loop with `run_in_background` (`<session-dir>`, optional: the Glob tool finds
+`~/.claude/projects/*/<session>.jsonl`, and the folder is that path without `.jsonl`); then the reference repos
+and the ticket.
+<!-- one plain command per Bash call -->
+```bash
+gh api repos/<owner/repo>/pulls/<pr>/reviews -f event=REQUEST_CHANGES -f "body=reviewing: starting." --jq .id
+<review-status.py> <owner/repo> <pr> <marker-id> <status-file> <session-dir>
+<refs.py> sync
+~/.claude/skills/jira-ticket/jira-fetch.sh <ticket-key> <ticket-file>
+```
+
+Reading and finding (§3, §4): the diff and its `@@` anchors, the repo's history of review comments (page by page),
+a job's attempts; then the findings, a JSON file you wrote (`{"event": "COMMENT", "body": "", "comments": [...]}`);
+then main and the checks (leave out the ones `$SKIP` names yourself).
+<!-- one plain command per Bash call -->
+```bash
+git diff origin/main...origin/<branch> -- <path>
+gh api "repos/<owner/repo>/pulls/comments?per_page=100&sort=created&direction=desc&page=1" --jq '.[] | [.html_url, .body[0:300]]'
+gh api repos/<owner/repo>/actions/runs/<run-id>/attempts/<attempt>/jobs --jq '.jobs[] | [.name, .conclusion]'
+gh api repos/<owner/repo>/pulls/<pr>/reviews --input <review-file> --jq .id
+gh api repos/<owner/repo>/branches/main --jq .commit.sha
+gh api "repos/<owner/repo>/actions/runs?head_sha=<head>&event=pull_request" --jq '.workflow_runs[] | [.name, .pull_requests[0].base.sha, .conclusion]'
+gh pr checks <pr> -R <owner/repo> --json workflow,name,bucket
+```
+
+A next round: the threads, a reply (its text in a file), a resolve, a delete, a round's review folded away.
+<!-- one plain command per Bash call -->
+```bash
+<watch-prs.py> threads <repo> <pr>
+gh api repos/<owner/repo>/pulls/<pr>/comments/<comment-id>/replies -F body=@<reply-file>
+<watch-prs.py> resolve <repo> <thread-id>
+gh api -X DELETE repos/<owner/repo>/pulls/comments/<comment-id>
+<watch-prs.py> hide <repo> <pr> <review-id>
+```
+
+The end of the pass: stop the loop (`rm`, then TaskStop its task), push the finished table (it prints `finished
+<finished-at>`), dismiss the lock with that time, fold it away.
+<!-- one plain command per Bash call -->
+```bash
+rm <status-file>
+<review-status.py> --final <owner/repo> <pr> <marker-id> <status-file> <session-dir>
+gh api -X PUT repos/<owner/repo>/pulls/<pr>/reviews/<marker-id>/dismissals -f event=DISMISS -f "message=reviewed <finished-at>"
+<watch-prs.py> hide <repo> <pr> <marker-id>
+```
+
+The verdict (an approval, or the findings' review above and the triage note, a file; the old note deleted after
+the new one is up), then mark and release.
+<!-- one plain command per Bash call -->
+```bash
+gh api repos/<owner/repo>/pulls/<pr>/reviews -f event=APPROVE
+gh api repos/<owner/repo>/issues/<pr>/comments -F body=@<note-file>
+gh api -X DELETE repos/<owner/repo>/issues/comments/<old-note-id>
+<watch-prs.py> mark <repo> <pr> <head>
+<watch-prs.py> release <repo> <pr> <session>
+```
+
+The release also folds away a finished lock of yours still shown in full on the PR (pr-watch's safety net), and
+pr-watch lists every refused step in its Errors panel; still, fold the lock yourself.
 
 - **Automatic review decides what wakes the session.** Every event line ends with `· review: auto` or
   `· review: notify only (<reason>)`: off, repo off, outside its working hours (`outside 08:00–19:00`),
@@ -481,13 +575,12 @@ Post the verdict without being asked. The opening `REQUEST_CHANGES` is a **merge
 opinion about the code: it stops the PR being merged out from under a review that is still running,
 which is the failure the top of this file is about. It is what buys the time to be thorough.
 
-**Before reading the diff**, and after the claim file (§2, "One session per review pass"), claim the PR:
+**Before reading the diff**, and after the claim file (§2, "One session per review pass"), claim the PR. It
+prints the lock's id (`$MARKER_ID`, `<marker-id>` in the commands below):
 
+<!-- one plain command per Bash call -->
 ```bash
-MARKER_ID=$(gh api "repos/$REPO/pulls/$PR/reviews" --input - --jq .id <<'EOF'
-{"event": "REQUEST_CHANGES", "body": "reviewing: starting."}
-EOF
-)
+gh api repos/<owner/repo>/pulls/<pr>/reviews -f event=REQUEST_CHANGES -f "body=reviewing: starting." --jq .id
 ```
 
 **Keep the body a live status with visible progress.** Why: "update the status of
@@ -519,14 +612,14 @@ runs.
   the style check") with every agent in a fold under it, so the open part stays short (why:
   "checking each finding section should be smaller").
 
-Start it with `run_in_background` right after the claim and keep its task id:
+Write the status file with the Write tool first (`$STATUS`: `<session scratchpad>/pr-<service>-$PR-status`; a
+background session: the file its prompt names), `2 reading the ticket`, rewritten at every change. Then start the
+loop with `run_in_background` right after the claim and keep its task id. The last argument is the session dir
+(`~/.claude/projects/<project>/<session-id>`: its .jsonl log and workflows):
 
+<!-- one plain command per Bash call -->
 ```bash
-STATUS="<session scratchpad>/pr-<service>-$PR-status"   # "<n> <detail>", rewritten at every change (a background
-                                                        # session: in the folder its prompt names)
-echo "2 reading the ticket" > "$STATUS"
-"$PRW/bin/review-status.py" "$REPO" "$PR" "$MARKER_ID" "$STATUS" \
-  "~/.claude/projects/<project>/<session-id>"            # session dir: its .jsonl log and workflows
+<review-status.py> <owner/repo> <pr> <marker-id> <status-file> <session-dir>
 ```
 
 When it pushes: within 15 s of a milestone (the step line changes, or a check finishes); otherwise on a
@@ -592,20 +685,23 @@ the lock". So the last status is pushed by hand, the finished table is kept, and
 comes off:
 
 1. Stop the loop — `rm "$STATUS"`, then `TaskStop` its task — so it cannot write over the final body.
-2. Push the finished body once: every step green, `reviewed: all 6 steps done`, the finish time.
+2. Push the finished body once: every step green, `reviewed: all 6 steps done`, the finish time. It prints
+   `finished <UTC time>`: the time for the dismissal.
 3. Dismiss; the dismissal message is permanent, so it says when the pass finished.
-4. Minimize the entry. **Do not blank it**: the finished table is the record of the pass, folded away.
-5. After the verdict and `mark`: `"$PRW/bin/watch-prs.py" release <repo> "$PR" "$SESSION"`.
+4. Fold the entry away (`watch-prs.py hide`: GitHub's Hide → Outdated). **Do not blank it**: the finished table
+   is the record of the pass, folded away.
+5. After the verdict and `mark`: `<watch-prs.py> release <repo> <pr> <session>`. The release also folds away
+   a finished lock of yours still shown in full on the PR (a pass whose own step 4 failed), but do step 4.
 
+<!-- one plain command per Bash call -->
 ```bash
-FINAL=1 "$PRW/bin/review-status.py" "$REPO" "$PR" "$MARKER_ID" "$STATUS" "<session dir>"
-gh api -X PUT "repos/$REPO/pulls/$PR/reviews/$MARKER_ID/dismissals" \
-  -f message="reviewed $(date -u +%Y-%m-%dT%H:%M:%SZ)" -f event=DISMISS
-NODE=$(gh api "repos/$REPO/pulls/$PR/reviews" --jq ".[] | select(.id==$MARKER_ID) | .node_id")
-gh api graphql -f query='mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:OUTDATED}){minimizedComment{isMinimized}}}' -F id="$NODE"
+rm <status-file>
+<review-status.py> --final <owner/repo> <pr> <marker-id> <status-file> <session-dir>
+gh api -X PUT repos/<owner/repo>/pulls/<pr>/reviews/<marker-id>/dismissals -f event=DISMISS -f "message=reviewed <finished-at>"
+<watch-prs.py> hide <repo> <pr> <marker-id>
 ```
 
-`FINAL=1` reads the step counts from `$STATUS.steps.json`, which the loop keeps, so run it before
+`--final` reads the step counts from `$STATUS.steps.json`, which the loop keeps, so run it before
 deleting that file. That leaves one timeline line — `reviewed 2026-09-17T16:40:02Z` — and a folded
 review whose body is the finished table.
 
@@ -622,12 +718,13 @@ What GitHub allows, tested on Enterprise 3.17:
   but only *after* the dismissal. A review still in `COMMENTED` or `CHANGES_REQUESTED` must keep either
   a body or at least one inline comment; `PUT` with an empty body on one that has neither returns
   `422 Body required for pull request reviews that are comments or requesting changes`. So once a
-  round's inline comments are deleted, its `COMMENTED` review can no longer be blanked — **minimize it
-  instead**, same mutation as below. Tested on Enterprise 3.17.
+  round's inline comments are deleted, its `COMMENTED` review can no longer be blanked — **fold it away
+  instead** (`watch-prs.py hide`). Tested on Enterprise 3.17.
 - A `COMMENT` review posted with an **empty body** disappears on its own once its last inline comment is
   deleted — nothing is left to minimize, and its `node_id` lookup comes back empty. So post finding
   reviews with `"body": ""`; deleting the thread is then the whole cleanup. Seen once.
 - The review **can be minimized** via GraphQL `minimizeComment`; `PullRequestReview` is `Minimizable`.
+  `<watch-prs.py> hide <repo> <pr> <review id>` does it, with the REST id.
 - **Dismissing the marker also drops an earlier approval of yours.** The dismissed review becomes your
   latest, so `reviewDecision` goes `APPROVED` -> `REVIEW_REQUIRED`; the old approval does not come
   back. On a PR you approved in an earlier round, re-approve at the end if nothing is outstanding.
@@ -653,10 +750,9 @@ Then post the real outcome, re-checking `state` first:
 - **Findings** — a `COMMENT` review carrying them, plus the triage note. Comments inform; they do not
   hard-block, which is what the dismissal is for.
 
+<!-- one plain command per Bash call -->
 ```bash
-gh api "repos/$REPO/pulls/$PR/reviews" --input - <<'EOF'
-{"event": "APPROVE", "body": ""}
-EOF
+gh api repos/<owner/repo>/pulls/<pr>/reviews -f event=APPROVE
 ```
 
 Author and state gates still hold: never a verdict on the reviewer's (`$ME`) own PR, never on one already
@@ -762,16 +858,13 @@ drop it and let the thread carry it.
 A push, a reply, or a new PR in the same story can change an old comment's truth. An event
 "`<author> resolved your comment on <path>`" is the author overruling that finding: never raise it
 again (the table below), then check whether anything else of ours is still open, and approve when
-nothing is. List your threads and check each against the **new** head — `isOutdated` only says the line
-moved:
+nothing is. List your threads and check each against the **new** head — `outdated` only says the line
+moved. Each thread: its id, `open` or `resolved by <login>`, `outdated`, path:line and its first comment's id,
+then each comment (`<author>: <text>`):
 
+<!-- one plain command per Bash call -->
 ```bash
-gh api graphql -f query='
-query($o:String!,$r:String!,$p:Int!){ repository(owner:$o,name:$r){ pullRequest(number:$p){
-  reviewThreads(first:50){ nodes{ id isResolved isOutdated
-    comments(first:5){ nodes{ databaseId author{login} path line body } } } } } } }' \
- -F o="${REPO%/*}" -F r="${REPO#*/}" -F p="$PR" \
- --jq '.data.repository.pullRequest.reviewThreads.nodes[] | "\(.id) resolved=\(.isResolved) \(.comments.nodes[0].author.login) \(.comments.nodes[0].path):\(.comments.nodes[0].line)", (.comments.nodes[1:][] | "   reply \(.author.login): \(.body[0:200])")'
+<watch-prs.py> threads <repo> <pr>
 ```
 
 **Only comments that still ask for something stay on the PR.** Anything the author cannot act on is
@@ -784,20 +877,17 @@ author fixed: that thread stays, replied to and resolved (below), as the record 
   resolve comments". The reply is one line naming the commit: `Fixed in \`abc1234\`: <what changed>.`
   This replaces the earlier "resolve silently, delete later" rule.
   ```bash
-  gh api "repos/$REPO/pulls/$PR/comments/$COMMENT_ID/replies" -f body='Fixed in `abc1234`: ...'
-  gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -F id="$THREAD_ID"
+  gh api "repos/$REPO/pulls/$PR/comments/$COMMENT_ID/replies" -F body=@<reply file>
+  "$PRW/bin/watch-prs.py" resolve <repo> "$THREAD_ID"
   ```
 - **No longer applies, or you were wrong** → delete it.
   `gh api -X DELETE "repos/$REPO/pulls/comments/$COMMENT_ID"`
-- **The `COMMENT` review those comments hung off** → minimize it once they are gone. Its body is a
+- **The `COMMENT` review those comments hung off** → fold it away once they are gone. Its body is a
   summary of the round, which asks for nothing, and it cannot be blanked (see §5):
-  ```bash
-  NODE=$(gh api "repos/$REPO/pulls/$PR/reviews" --jq ".[] | select(.id==$REVIEW_ID) | .node_id")
-  gh api graphql -f query='mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:OUTDATED}){minimizedComment{isMinimized}}}' -F id="$NODE"
-  ```
+  `"$PRW/bin/watch-prs.py" hide <repo> "$PR" "$REVIEW_ID"`.
 - **Still true, badly worded** → edit the inline comment in place, never pile on a new one.
-  Inline: `gh api -X PATCH "repos/$REPO/pulls/comments/$ID" -f body="$(cat b.md)"`
-  Review body: `gh api -X PUT "repos/$REPO/pulls/$PR/reviews/$REVIEW_ID" -f body="$(cat b.md)"`
+  Inline: `gh api -X PATCH "repos/$REPO/pulls/comments/$ID" -F body=@b.md`
+  Review body: `gh api -X PUT "repos/$REPO/pulls/$PR/reviews/$REVIEW_ID" -F body=@b.md`
   Triage note: never patched — repost and delete, below.
 
 **Correct it, do not narrate the correction.** Own a mistake in one clause only if the author saw
@@ -847,8 +937,8 @@ code, say so in the triage note and move on.
 then delete the previous one, so exactly one remains:
 
 ```bash
-gh api "repos/$REPO/issues/$PR/comments" --input - <<< "$(jq -Rs '{body:.}' < note.md)"   # new first
-gh api -X DELETE "repos/$REPO/issues/comments/$OLD_ID"                                     # then the old
+gh api "repos/$REPO/issues/$PR/comments" -F body=@note.md                 # new first
+gh api -X DELETE "repos/$REPO/issues/comments/$OLD_ID"                   # then the old
 ```
 
 `$OLD_ID` is your own comment that starts with the `**Triage — head` heading. Never delete a comment
@@ -909,8 +999,10 @@ zero and does not re-chase a ghost.
 - [ ] Every answered thread decided by the table in §7, hand-written threads of the reviewer's account included;
       old threads resolved, deleted, or edited in place — never narrated
 - [ ] Every comment left on the PR still asks for something; fixed, withdrawn and informational ones deleted
-- [ ] Status loop stopped first; finished body pushed (`FINAL=1`); marker dismissed with
-      `reviewed <UTC timestamp>` and minimized, not blanked; then the real verdict
+- [ ] Status loop stopped first; finished body pushed (`--final`); marker dismissed with
+      `reviewed <UTC timestamp>` and folded away (`watch-prs.py hide`), not blanked; then the real verdict
+- [ ] A background session: one plain command per Bash call, the values written in, pr-watch's scripts as the
+      prompt spells them
 - [ ] `WORK.md` updated
 
 ## This skill is unfinished on purpose

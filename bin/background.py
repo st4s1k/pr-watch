@@ -12,6 +12,11 @@ Usage:
                                          On a finished pass it is Close: the window closes now, not 30 min later
                                          (a recheck you asked for there that holds a claim is ended as by Stop).
     background.py close <repo> <pr>      the same
+    background.py review-now <repo> <pr> Review now: puts that PR first in line for a pass, decided as its event
+                                         would be (nothing new since its last pass, working hours, size, daily
+                                         limit: each says why it waits or does not start), and starts it now when
+                                         no pass runs or starts and the watcher is not paused (in Manual a PR in
+                                         line waits for Check now). The dashboard's card has the same button.
     background.py end-all                every session, as Stop or Close (uninstall.sh: nothing closes them later)
     background.py timer                  the time keeper (below); the watcher starts it
 
@@ -24,10 +29,16 @@ At the end of each cycle, tick():
     a pass you asked for in that window (a recheck) that still holds a claim then is ended as a Stop ends one;
   - a pass still running after session_minutes (default 30) is stopped ("stopped: over its 30 min limit"), and a
     session that ended before its pass did (Claude exited, or someone closed it) is "failed": either way its claim
-    is released and its lock dismissed, so the PR is not left blocked (the lock stays when another session has
-    claimed the PR since: that session's lock is the one on it);
+    is released and its lock dismissed and folded away, so the PR is not left blocked (the lock stays when another
+    session has claimed the PR since: that session's lock is the one on it). A pass stopped at its limit is put back
+    in line once, behind the PRs that wait; stopped there a second time, it only notifies: Review now on its card,
+    or its next event, starts another. A Stop you pressed, and a session that failed, are not tried again;
   - a pass with no claim 3 min after its start may be waiting for an answer (a question Claude Code asks before it
     works in a new folder): its card and a notification say so, once;
+  - at the end of a pass (its release, a stop, a failure) and when its window closes, the session's own log
+    (<claude config>/projects/<folder>/<session id>.jsonl) is read for steps Claude Code refused ("Permission to use
+    Bash has been denied"): each one goes to errors.log once, as a warning with the command, so a gap in the list
+    below is seen;
   - queued PRs that no longer need a pass (marked, merged, closed) are dropped, and so is the whole queue while
     background sessions are off (automatic review off, auto_review.background false, tmux, claude or the skill
     missing);
@@ -35,8 +46,10 @@ At the end of each cycle, tick():
     (a PR that waited for the hours is decided again then: size and daily limit, and counted). The session:
         tmux new-session -d -s pr-watch-<repo>-<pr> -c <folder> -e ... claude "<prompt>" --session-id <uuid>
             --name "review <repo> #<pr>" --permission-mode dontAsk --allowedTools <the fixed list: gh, git,
-            reading files, the skill, pr-watch's scripts, writing only in tickets_dir and the session's own folder>
-    (dontAsk: what is not on the list is refused, nothing waits for a person), in repos[].folder, else in
+            reading files, the skill, pr-watch's scripts, the skills' helpers, writing only in tickets_dir and the
+            session's own folder, rm only there>
+    (dontAsk: what is not on the list is refused, nothing waits for a person; so is a compound command, and the
+    prompt says to run one plain command per call), in repos[].folder, else in
     <state_dir>/checkouts/<repo>, a clone pr-watch keeps (gh repo clone the first time; marked trusted for Claude
     Code in ~/.claude.json, so the first review there does not stop at "Is this a project you trust?"), never a
     folder of yours it was not given. Before each start `git fetch origin` there, so the pass compares with today's main; the first
@@ -44,17 +57,20 @@ At the end of each cycle, tick():
     not logged in (`claude auth status`) is "not started", not left at its login screen.
     A PR that could not start stays in line and is tried again at the next cycle; each reason is said once
     (failing.json). A folder, clone or fetch that fails holds back only that repo's PRs: another repo's PR starts;
-    a start that fails for every PR (not logged in, tmux) waits for the next cycle.
+    a start that fails for every PR (not logged in, tmux) waits for the next cycle. One start at a time (start.lock):
+    a cycle's, or Review now's, which does not wait for the next cycle.
 Between two cycles (Manual: a cycle only on Check now; a pause) the time keeper, `background.py timer` in tmux
 session pr-watch-timer, does the same every minute (PR_WATCH_BEAT: other seconds) to the sessions: the time limit,
 the close after the time open for questions, a session that ended. It ends when no session is left.
 State in <state_dir>/background/: queue.json, sessions.json (one record per tmux session), failing.json (why the
 last start failed: "" for every PR, else per repo), and a folder per session for the files of its pass (the
 status file of review-status.py). Actions go to actions.log:
-"web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...", "... failed: ...".
+"web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...", "... failed: ...",
+"... asked for from the dashboard" (Review now).
 What fails also goes to errors.log (prwatch.report, source "background reviews": the dashboard's Errors panel), with a
 fix hint: tmux, Claude Code or the skill missing while background sessions are wanted, a start that fails (not logged
-in, tmux, a folder, clone or fetch), a pass stopped at its time limit, a session that died, a lock left on a PR. Each
+in, tmux, a folder, clone or fetch), a pass stopped at its time limit, a session that died, a lock left on a PR, a
+step Claude Code refused. Each
 is marked recovered when that works again: the missing tool is there (or background sessions are off), a PR of that
 repo (any repo, for a start that failed for every PR) starts, a pass of that repo finishes.
 The paths in the session's command and prompt are quoted for a shell: the desktop app's have spaces
@@ -63,6 +79,7 @@ PR_WATCH_TMUX and PR_WATCH_CLAUDE replace tmux and claude (the tests point one a
 PR_WATCH_NOW fixes the clock.
 """
 import fcntl
+import glob
 import json
 import os
 import re
@@ -88,10 +105,14 @@ TOOL_DIRS = ("/opt/homebrew/bin", "/usr/local/bin", os.path.join(os.path.expandu
 WATCH = os.path.join(HERE, "watch-prs.py")
 PROMPT = """Review PR {pr} of {full} ({url}) with the pr-review skill: one pass, then stop. pr-watch started this \
 session in the background (tmux session {name}); its session id is {session}.
+It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
+its values written in: no ;, &&, $(...) or VAR=value (the skill's "In a background session" has each step).
+pr-watch's scripts, written exactly so in each call: {watch}, {review_status} and {refs}.
 Claim the pass before the lock: {watch} claim {repo} {pr} <head> {session} (exit 3: another session has it: stop).
 After the pass: {watch} mark {repo} {pr} <head the pass read>, then {watch} release {repo} {pr} {session}.
 Release also on every early stop, even one before the claim: that tells pr-watch the pass is over.
-Write files only in {tickets} (the review record) and {own} (the status file and any other file of this pass).
+Write files only in {tickets} (the review record) and {own} (the status file, {status}, and any other file of \
+this pass).
 The pass has {limit} minutes; then pr-watch stops this session.
 When it is done, say so in one line and wait: the person may attach (tmux attach -t {name}) and ask questions. \
 This window closes {stay} minutes after the release."""
@@ -99,6 +120,10 @@ This window closes {stay} minutes after the release."""
 
 DIED = "{tag}: background review failed: the session ended before its pass did"
 OVER = "{tag}: background review stopped: over its {limit} min limit"
+OVER_HINT = "Its claim and lock came off. {then} If reviews need longer: ⚙ Settings → Time limit per pass."
+DENIED = re.compile(r"Permission to use \w+\b[^\n]*?has been denied")   # Claude Code's whole answer to a refused step
+REFUSED_HINT = ("The session went on without it, or found another way. pr-watch's list of what a background review "
+                "may run lacks this step: Copy details and send it to whoever keeps your pr-watch.")
 MISSING = {                                            # why active() is off -> the fix, while the sessions are wanted
     "tmux is not installed": "Install it: ⚙ Settings → Re-run setup → Check, Fix next to tmux (brew install tmux). Or "
                              "turn off Review in the background in ⚙ Settings: a session you open follows the events.",
@@ -208,10 +233,11 @@ def kill(name):
 
 # ---------- the queue: PRs waiting for a background pass ----------
 
-def queue(config, repo, number, lines, why):
+def queue(config, repo, number, lines, why, retried=False, asked=False):
     """Puts one PR in line for a background pass: why "auto" (decided and counted) or "hours" (it came outside the
     working hours; decided when they start). A newer event of the same PR replaces its entry; one with why None
-    (notify only: over the size, the daily limit, its repo off) takes it off the queue."""
+    (notify only: over the size, the daily limit, its repo off) takes it off the queue. asked: Review now (it goes
+    first); retried: its pass was stopped at its time limit, and this is its one more try (behind the others)."""
     path = home(config, "queue.json")
     if not why and not os.path.exists(path):
         return
@@ -222,7 +248,9 @@ def queue(config, repo, number, lines, why):
         if why and any(entry.get("why") == "auto" for entry in old):
             why = "auto"                                  # counted once already
         if why:
-            entries.append({"repo": repo["name"], "pr": number, "lines": lines, "why": why, "at": stamp(prwatch.clock())})
+            entries.append(dict({"repo": repo["name"], "pr": number, "lines": lines, "why": why,
+                                 "at": stamp(prwatch.clock())}, **({"retried": True} if retried else {}),
+                                **({"asked": True} if asked else {})))
         if old or why:
             prwatch.write_json(path, entries)
 
@@ -305,15 +333,22 @@ def spelled(path):
     return [path] if quoted == path else [quoted, f'"{path}"']
 
 
+def scripts():
+    """pr-watch's scripts a session runs: watch-prs.py, review-status.py and refs.py."""
+    return [os.path.join(HERE, name) for name in ("watch-prs.py", "review-status.py", "refs.py")]
+
+
 def allowed_tools(config, own):
     """The fixed list a session may use without asking: the skill, reading files, gh, git, pr-watch's own scripts,
-    and writing only in the review record folder (tickets_dir) and the session's own folder."""
+    the skills' helpers (also as ~/.claude/skills/..., as the skills write them), writing only in the review record
+    folder (tickets_dir) and the session's own folder, and rm only there (the skill stops its status loop so)."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
-    scripts = [os.path.join(HERE, name) for name in ("watch-prs.py", "review-status.py", "refs.py")]
     return (["Skill", "Read", "Grep", "Glob", "TaskStop", "Bash(gh *)", "Bash(git *)"]
-            + [f"Bash({start} *)" for path in scripts + [f"{skills}/pr-review/config.sh"] for start in spelled(path)]
-            + [f"Bash({skills}/jira-ticket/*)",
-               f"Edit(/{config['tickets_dir']}/**)", f"Edit(/{own}/**)"])      # "//path": an absolute path
+            + [f"Bash({start} *)" for path in scripts() + [f"{skills}/pr-review/config.sh"] for start in spelled(path)]
+            + ["Bash(~/.claude/skills/pr-review/config.sh *)"]
+            + [f"Bash({folder}/jira-ticket/*)" for folder in (skills, "~/.claude/skills")]
+            + [f"Bash(rm {start}/*)" for start in spelled(own)]
+            + [f"Edit(/{config['tickets_dir']}/**)", f"Edit(/{own}/**)"])      # "//path": an absolute path
 
 
 def pane_path(claude):
@@ -337,19 +372,29 @@ def start(config, repo, entry, where, now):
     if not logged_in:                                     # else it would wait at its login screen
         raise RuntimeError("Claude Code is not logged in (claude auth login)")
     limit, stay = minutes(config, "session_minutes"), minutes(config, "stay_open_minutes")
-    prompt = PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), name=name, session=session,
-                           watch=shlex.quote(WATCH), repo=repo["name"], tickets=shlex.quote(config["tickets_dir"]),
-                           own=shlex.quote(own), limit=limit, stay=stay)   # a path with a space: quoted, as in a shell
     if alive(name):                                       # an older window of this PR, still open for questions
         kill(name)
     done = tmux("new-session", "-d", "-s", name, "-c", where, "-e", f"PR_WATCH_BACKGROUND={name}",
                 "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}",
-                claude, prompt, "--session-id", session, "--name", f"review {repo['name']} #{number}",
-                "--permission-mode", "dontAsk", "--allowedTools", *allowed_tools(config, own))
+                claude, prompt_of(config, repo, number, session, own), "--session-id", session,
+                "--name", f"review {repo['name']} #{number}", "--permission-mode", "dontAsk",
+                "--allowedTools", *allowed_tools(config, own))
     if done.returncode != 0:
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
-    return {"name": name, "repo": repo["name"], "pr": number, "session": session, "startedAt": stamp(now),
-            "limit": limit, "stay": stay}
+    return dict({"name": name, "repo": repo["name"], "pr": number, "session": session, "startedAt": stamp(now),
+                 "limit": limit, "stay": stay, "lines": entry.get("lines")},
+                **({"retried": True} if entry.get("retried") else {}))   # its second try, after its time limit
+
+
+def prompt_of(config, repo, number, session, own):
+    """The session's prompt. A path with a space (the desktop app's) is quoted as in a shell, the scripts' as the list
+    spells them (spelled()): a session that writes them as given is not refused."""
+    watch, review_status, refs_py = (shlex.quote(path) for path in scripts())
+    return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session,
+                         name=session_name(repo["name"], number), repo=repo["name"], watch=watch,
+                         review_status=review_status, refs=refs_py, tickets=shlex.quote(config["tickets_dir"]),
+                         own=shlex.quote(own), status=shlex.quote(own) + "/status",
+                         limit=minutes(config, "session_minutes"), stay=minutes(config, "stay_open_minutes"))
 
 
 def keep_timer():
@@ -388,9 +433,9 @@ def drop_lock(repo, number, why):
 
 
 def end_pass(config, record, why):
-    """After a pass was stopped or its session died: its claim released, its lock dismissed. Not the lock when another
-    session has claimed the PR since (e.g. one you opened after this one died): that session's lock is the one on
-    it. Returns a note for the log ("" when both worked)."""
+    """After a pass was stopped or its session died: its claim released, its lock dismissed and folded away (as the
+    skill's own end would). Not the lock when another session has claimed the PR since (e.g. one you opened after
+    this one died): that session's lock is the one on it. Returns a note for the log ("" when all worked)."""
     release_claims(config, record["session"])
     other = prwatch.live_claims(config).get((record["repo"], int(record["pr"])))
     if other:
@@ -406,7 +451,9 @@ def end_pass(config, record, why):
         prwatch.report(SOURCE, "error", f"{repo['name']} PR {record['pr']}: reviewing lock not dismissed: {problem}",
                        fix_hint=f"It blocks the merge: dismiss that review on the PR (the link), as {repo['me']}.",
                        link=prwatch.pr_url(repo, int(record["pr"])), state_dir=config["state_dir"], repo=repo["name"])
-    return f" (lock not dismissed: {problem})" if problem else ""
+        return f" (lock not dismissed: {problem})"
+    problem = prwatch.fold_finished(repo, int(record["pr"]), SOURCE, config["state_dir"])[1]
+    return f" ({problem})" if problem else ""
 
 
 def repo_of(config, record):
@@ -446,7 +493,14 @@ def tick(config, needs, now=None):
             prwatch.write_json(path, sessions)
         if sessions and tool("tmux"):
             keep_timer()
-        running = any(not record.get("passEndedAt") for record in sessions.values())
+    with locked(home(config, "start")):                   # one start at a time: a cycle's, or Review now's
+        return said + start_next(config, needs, now)
+
+
+def start_next(config, needs, now):
+    """tick()'s start: the next queued PR, when no pass runs. Returns what to log."""
+    path, said = home(config, "sessions.json"), []
+    running = any(not record.get("passEndedAt") for record in load(path, {}).values())
     failing = load(home(config, "failing.json"), {})
     known, skip = dict(failing), set()
     while True:
@@ -456,7 +510,8 @@ def tick(config, needs, now=None):
         repo, entry = picked
         tag = f"{repo['name']} PR {entry['pr']}"
         try:
-            where = checkout(config, repo)                # a first clone or a fetch takes a while: not under the lock
+            where = checkout(config, repo)                # a first clone or a fetch takes a while: not under the
+                                                          # sessions lock (a release or a Stop does not wait)
         except Exception as failure:                      # this repo's folder, clone or fetch: another repo goes on
             skip.add(repo["name"])
             said += not_started(config, failing, repo, entry, failure, now)
@@ -556,8 +611,9 @@ def mended(config, message, repo=None):
 
 def take_next(config, needs, now, pick=True, skip=()):
     """The queue's turn: the PRs that no longer need a pass dropped (all of them while background sessions are off),
-    and with `pick` the next one to start, smallest first, not of a repo in `skip`: (repo, entry), or None. It stays
-    on the queue until it has started."""
+    and with `pick` the next one to start: the ones asked for with Review now first (the latest ask first), then
+    smallest first, a retry after its time limit last; not of a repo in `skip`. Returns (repo, entry), or None. It
+    stays on the queue until it has started."""
     path = home(config, "queue.json")
     picked = None
     with locked(path):
@@ -569,7 +625,11 @@ def take_next(config, needs, now, pick=True, skip=()):
                    and (entry["repo"] not in needs or entry.get("pr") in needs[entry["repo"]])]
         if pick and on:
             claims = prwatch.live_claims(config, now)
-            for entry in sorted(entries, key=lambda e: (e.get("lines") or 0, e.get("at") or "")):
+            asked = sorted((e for e in reversed(entries) if e.get("asked")), key=lambda e: e.get("at") or "",
+                           reverse=True)                  # a tie: the one put in line last
+            line = asked + sorted((e for e in entries if not e.get("asked")),
+                                  key=lambda e: (bool(e.get("retried")), e.get("lines") or 0, e.get("at") or ""))
+            for entry in line:
                 if entry["repo"] in skip:
                     continue
                 repo = by_name[entry["repo"]]
@@ -611,11 +671,13 @@ def settle_one(config, sessions, name, now):
             said.append((f"{tag}: background review finished; tmux {name} stays open {record['stay']} min for "
                          "questions", None))
             record["told"] = True
+            refused(config, record)
             for message in (DIED, OVER):                  # the passes of this repo work again
                 mended(config, message.format(tag=tag, limit=record["limit"]), record["repo"])
         if not up or now >= prwatch.parse_stamp(record["passEndedAt"]) + timedelta(minutes=int(record["stay"])):
             if up:
                 kill(name)
+            refused(config, record)                       # also what it was asked while open for questions
             note = recheck_ended(config, record)
             if note is not None:
                 said.append((f"{tag}: background review closed while a recheck ran (tmux {name}){note}", None))
@@ -623,20 +685,33 @@ def settle_one(config, sessions, name, now):
         return said
     if not up:
         note = end_pass(config, record, "ended")
+        refused(config, record)
         del sessions[name]
         failed(config, record, "error", DIED.format(tag=tag), f"tmux {name}{note}",
-               "Its claim and lock came off; its next event starts a new pass. To see why it ends, run claude in "
-               "the repo's folder: Claude Code may be logged out, or stop at a question.")
+               "Its claim and lock came off; its next event or Review now on its card starts a new pass. To see why "
+               "it ends, run claude in the repo's folder: Claude Code may be logged out, or stop at a question.")
         return [(f"{DIED.format(tag=tag)} (tmux {name}){note}", None)]   # an error: report() announced it
     if now >= prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=int(record["limit"])):
         kill(name)
         note = end_pass(config, record, "stopped")
+        refused(config, record)
         del sessions[name]
+        repo = repo_of(config, record)
+        again = repo is not None and not record.get("retried")   # once: a second stop there only notifies
+        if not again:
+            then, more = "It stopped there twice: Review now on its card, or its next event, starts a new pass.", \
+                " again, not tried again"
+        elif prwatch.interval_of(config):
+            then, more = "It is tried once more by itself.", "; it gets one more try"
+        else:                                             # Manual: only Check now starts what waits
+            then, more = "It is tried once more at the next Check now.", "; one more try at the next Check now"
+        if again:
+            queue(config, repo, int(record["pr"]), record.get("lines"), "auto", retried=True)
         failed(config, record, "warning", OVER.format(tag=tag, limit=record["limit"]), f"tmux {name}{note}",
-               "Its claim and lock came off; its next event starts a new pass. If reviews need longer: ⚙ Settings → "
-               "Time limit per pass.")
-        return [(f"{OVER.format(tag=tag, limit=record['limit'])} (tmux {name}){note}",
-                 f"{short}: review stopped after {record['limit']} min")]
+               OVER_HINT.format(then=then))
+        return [(f"{OVER.format(tag=tag, limit=record['limit'])} (tmux {name}){note}"
+                 + ("; in line again, once" if again else "; stopped there twice, not tried again"),
+                 f"{short}: review stopped after {record['limit']} min{more}")]
     if claims_of(config, record["session"]):
         record.pop("asking", None)
     elif not record.get("asking") and now >= prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=ASK_MINUTES):
@@ -644,6 +719,66 @@ def settle_one(config, sessions, name, now):
         return [(f"{tag}: background review may be waiting for your answer; no claim {ASK_MINUTES} min after its "
                  f"start (tmux {name})", f"{short}: the review may be waiting for your answer")]
     return []
+
+
+def refused(config, record):
+    """The steps Claude Code refused in this session (its don't-ask mode), each in errors.log once: a warning with the
+    command, so a gap in allowed_tools() is seen. Read from the session's own log at the end of its pass and when its
+    window closes, never while it runs; record["refused"] keeps what was said."""
+    path = transcript(record["session"])
+    said = record.get("refused") or []
+    new = [what for what in refused_steps(path) if what not in said] if path else []
+    if not new:
+        return
+    record["refused"] = said + new
+    repo = repo_of(config, record)
+    for what in new:
+        prwatch.report(SOURCE, "warning", f"Background review of {record['repo']} #{record['pr']}: a step was refused: "
+                       f"{prwatch.one_line(what, 120)}", detail=what, fix_hint=REFUSED_HINT,
+                       link=prwatch.pr_url(repo, int(record["pr"])) if repo else None, state_dir=config["state_dir"],
+                       repo=record["repo"])
+
+
+def transcript(session):
+    """The log Claude Code keeps of one session, <its config folder>/projects/<folder>/<session id>.jsonl, or None."""
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    found = glob.glob(os.path.join(glob.escape(base), "projects", "*", glob.escape(f"{session}.jsonl")))
+    return found[0] if found else None
+
+
+def refused_steps(path):
+    """What Claude Code refused in one session's log, in order, each once: the Bash command, else "<tool> <file>"."""
+    asked, found = {}, []
+    try:
+        with open(path, errors="replace") as log:
+            for line in log:
+                if '"tool_use"' not in line and '"tool_result"' not in line:
+                    continue
+                try:
+                    content = (json.loads(line).get("message") or {}).get("content")
+                except (ValueError, AttributeError):
+                    continue
+                for block in content if isinstance(content, list) else []:
+                    if not isinstance(block, dict):
+                        continue
+                    given = block.get("input") if isinstance(block.get("input"), dict) else {}
+                    if block.get("type") == "tool_use":
+                        asked[block.get("id")] = given.get("command") if block.get("name") == "Bash" else \
+                            f"{block.get('name')} {given.get('file_path') or given.get('path') or ''}".strip()
+                    elif block.get("type") == "tool_result" and DENIED.match(text_of(block.get("content")).strip()):
+                        what = asked.get(block.get("tool_use_id"))
+                        if what and what not in found:
+                            found.append(what)
+    except OSError:
+        return []
+    return found
+
+
+def text_of(content):
+    """A tool result's text: a string, or a list of text blocks."""
+    if isinstance(content, list):
+        return " ".join(block.get("text") or "" for block in content if isinstance(block, dict))
+    return content if isinstance(content, str) else ""
 
 
 def failed(config, record, severity, message, detail, hint):
@@ -712,6 +847,7 @@ def end(config, repo_name, number, by="the dashboard"):
             return False, f"{repo_name} #{number}: no background session"
         kill(name)
         prwatch.write_json(path, sessions)
+    refused(config, record)
     if record.get("passEndedAt"):
         note = recheck_ended(config, record)
         if note is None:
@@ -724,13 +860,102 @@ def end(config, repo_name, number, by="the dashboard"):
     return True, f"{repo_name} #{number}: review stopped" + note
 
 
+# ---------- Review now ----------
+
+def review_now(config, repo, number, by="the dashboard"):
+    """Review now (a card's button, `pr-watch-ctl.sh review-now`): one PR put first in line for a background pass,
+    decided as its event would be: one that needs a pass (`watch-prs.py check`: nothing new since its last pass is
+    no review), in the working hours, and within the size and daily limits (counted then); outside the hours it
+    waits for them. Returns (ok, message, start): start is True when no pass runs or starts and the watcher is not
+    paused, so the caller runs start_now() instead of leaving the start to the next check."""
+    short = f"{repo['name']} #{number}"
+    first = "the first check" if prwatch.interval_of(config) else "the first Check now"   # Manual: only Check now
+    on, why = active(config)
+    if not on:
+        return False, f"{short}: background reviews are off ({why})", False
+    found, key = listing(config), f"{repo['name']}#{number}"
+    if (found["sessions"].get(key) or {}).get("phase") == "reviewing":
+        return False, f"{short}: its review runs already", False
+    if key in found["queue"]:
+        return True, f"{short} is in line already", False
+    claim = prwatch.live_claims(config).get((repo["name"], number))
+    if claim:
+        return False, f"{short}: session {str(claim.get('session'))[:8]} reviews it now", False
+    pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "state,isDraft,author",
+                    timeout=60)
+    if pr["state"] != "OPEN" or pr["isDraft"] or pr["author"]["login"] == repo["me"]:
+        what = pr["state"].lower() if pr["state"] != "OPEN" else "a draft" if pr["isDraft"] else "your own PR"
+        return False, f"{short} is {what}: no review", False
+    line = waiting_line(repo, number)                     # e.g. a card still in Your turn after its pass
+    if line is None:
+        return False, f"{short}: no review: nothing new since its last pass", False
+    lines = prwatch.lines_in(line)
+    auto, text = prwatch.review_decision(config, repo, lines)
+    if not auto and not text.startswith(prwatch.OUTSIDE):
+        return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
+    queue(config, repo, number, lines, "auto" if auto else "hours", asked=True)
+    if auto:
+        prwatch.count_auto(config)
+    prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
+    if not auto:
+        start = config["auto_review"]["hours"]["from"]
+        when = start if prwatch.interval_of(config) else f"{first} from {start}"
+        return True, f"{short} waits for the working hours: its review starts at {when}", False
+    if prwatch.pause_state(config):
+        return True, f"{short} is in line: its review starts at {first} after you resume", False
+    if any(entry["phase"] == "reviewing" for entry in found["sessions"].values()):
+        return True, f"{short} is first in line: it starts at {first} after the review that runs now", False
+    if starting(config):                                  # another PR's start: its clone or fetch runs
+        return True, f"{short} is first in line: it starts at {first} after the review starting now", False
+    return True, f"{short}: review starting in the background", True
+
+
+def waiting_line(repo, number):
+    """The PR's line in `watch-prs.py check` ("PR 215 (2 lines): new PR by lena: ..."): it needs a pass (new, a
+    push, a reply or review, a resolved comment, main moved after an approval), or None. Raises RuntimeError when
+    the check fails."""
+    run = subprocess.run([sys.executable, WATCH, "check", repo["name"]], capture_output=True, text=True, timeout=120)
+    if run.returncode != 0:                               # the last line of its traceback says what gh answered
+        last = (run.stderr.strip().splitlines() or ["watch-prs.py check failed"])[-1]
+        raise RuntimeError(prwatch.one_line(re.sub(r"^\w*(Error|Exception): ", "", last), 200))
+    return next((line for line in run.stdout.splitlines() if line.startswith(f"PR {number} ")), None)
+
+
+def starting(config):
+    """True while a start runs, a cycle's or Review now's: it holds start.lock, through a first clone or a fetch."""
+    with open(home(config, "start.lock"), "w") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+    return False
+
+
+def why_not(config, repo, lines, text):
+    """A decision that does not review ("notify only (...)"), in plain words for Review now."""
+    settings = config["auto_review"]
+    if text.startswith("notify only (over "):
+        return f"it has {lines} lines, over automatic review's limit of {int(settings['max_lines'])} (⚙ Settings)"
+    if text.startswith("notify only (daily limit "):
+        return f"today's automatic reviews are done: the daily limit is {int(settings['max_per_day'])} (⚙ Settings)"
+    if text == "notify only (repo off)":
+        return f"automatic review is off for {repo['name']} (its Auto review switch)"
+    return text
+
+
+def start_now(config):
+    """The start step alone, now (after Review now): what the end of a cycle does to the sessions and the line, with
+    no repo checked, so nothing is dropped from the line. What it says goes to actions.log and the notifications."""
+    tell(config, tick(config, {}))
+
+
 # ---------- what the dashboard shows ----------
 
 def listing(config):
     """{"active", "why", "failing": {why, since} while no PR can start (not logged in, tmux) else None,
     "sessions": {"web#77": {name, phase "reviewing"|"open", startedAt, endsAt, closesAt, asking (since when it may
-    wait for an answer, or None), attach}}, "queue": {"web#78": {why "auto"|"hours", at}}}: the files as the last
-    turn (a cycle, the time keeper) left them."""
+    wait for an answer, or None), attach}}, "queue": {"web#78": {why "auto"|"hours", at, retried (its one more try
+    after its time limit: only then)}}}: the files as the last turn (a cycle, the time keeper) left them."""
     sessions = {}
     for name, record in load(home(config, "sessions.json"), {}).items():
         try:
@@ -742,7 +967,8 @@ def listing(config):
                 "asking": None if done else record.get("asking"), "attach": f"tmux attach -t {name}"}
         except (KeyError, TypeError, ValueError):         # a record written by hand: the watcher's next turn drops it
             continue
-    waiting = {f"{entry['repo']}#{entry['pr']}": {"why": entry.get("why"), "at": entry.get("at")}
+    waiting = {f"{entry['repo']}#{entry['pr']}": dict({"why": entry.get("why"), "at": entry.get("at")},
+                                                      **({"retried": True} if entry.get("retried") else {}))
                for entry in load(home(config, "queue.json"), [])}
     on, why = active(config)
     failing = load(home(config, "failing.json"), {}).get("") if on else None
@@ -755,7 +981,7 @@ def hhmm(text):
 
 def main():
     args = sys.argv[1:]
-    if not args or args[0] not in ("active", "list", "stop", "close", "end-all", "timer"):
+    if not args or args[0] not in ("active", "list", "stop", "close", "review-now", "end-all", "timer"):
         sys.exit(__doc__)
     if args[0] == "timer":
         keep_time()
@@ -775,7 +1001,8 @@ def main():
                 when += ", may be waiting for your answer"
             print(f"  {key}: {when} ({entry['attach']})")
         for key, entry in sorted(found["queue"].items()):
-            print(f"  {key}: waiting" + (" for the working hours" if entry["why"] == "hours" else ""))
+            print(f"  {key}: waiting" + (" for the working hours" if entry["why"] == "hours" else "")
+                  + (", its one more try after its time limit" if entry.get("retried") else ""))
         return
     if args[0] == "end-all":
         for record in sorted(load(home(config, "sessions.json"), {}).values(), key=lambda r: r.get("name") or ""):
@@ -784,8 +1011,17 @@ def main():
         return
     if len(args) != 3 or not re.fullmatch(r"\d+", args[2]):
         sys.exit(f"usage: background.py {args[0]} <repo> <pr>")
-    ok, message = end(config, prwatch.find_repo(config, args[1])["name"], int(args[2]), by="the terminal")
+    repo, start_it = prwatch.find_repo(config, args[1]), False
+    if args[0] == "review-now":
+        try:
+            ok, message, start_it = review_now(config, repo, int(args[2]), by="the terminal")
+        except RuntimeError as failure:                   # gh could not read the PR, or the check failed
+            ok, message = False, f"{repo['name']} #{args[2]}: {prwatch.one_line(failure, 200)}"
+    else:
+        ok, message = end(config, repo["name"], int(args[2]), by="the terminal")
     print(message, file=sys.stdout if ok else sys.stderr)
+    if start_it:
+        start_now(config)
     sys.exit(0 if ok else 1)
 
 

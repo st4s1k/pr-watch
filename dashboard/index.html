@@ -156,6 +156,10 @@ a.item:hover { background: var(--grey-bg); }
 .field { display: grid; grid-template-columns: 180px 1fr; gap: 4px 14px; padding: 9px 0; border-top: 1px solid var(--line); }
 .field .name { font-weight: 600; padding-top: 6px; }
 .field .help { grid-column: 2; color: var(--muted); font-size: 12.5px; }
+.field .help.dflt[hidden] { display: none; }
+details.advanced { border-top: 1px solid var(--line); }
+details.advanced > summary { cursor: pointer; font-weight: 600; padding: 10px 0; width: fit-content; }
+details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-left: 6px; }
 .field .err, .repo-row .err { grid-column: 2; color: var(--red); font-size: 12.5px; font-weight: 600; }
 .field .refs { grid-column: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin-top: 4px;
   font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }   /* a long path in git's message wraps */
@@ -853,7 +857,7 @@ function cardOf(pr) {
   if (ci.state === "red") pills.push(pill("red", "CI red", "cross", ci.url, "The failing run"));
   else if (running.length && running.every(r => r.waited === false))   // only checks the approval does not wait for
     pills.push(pill("", running.map(r => r.name).join(", ") + " running", "spinner", running[0].url,
-      "The review's approval does not wait for it (⚙ Settings: Approval does not wait for)"));
+      "The review does not wait for it"));
   else if (ci.state === "running") pills.push(pill("", "CI running", "spinner", ci.url, "The run"));
   if (pr.base && pr.defaultBranch && pr.base !== pr.defaultBranch) pills.push(pill("", "→ " + pr.base, "main"));
   const notes = [];
@@ -1562,13 +1566,10 @@ const FIELDS = [
   ["check_interval", "Check every (s)", "number", "Seconds from the end of one check to the start of the next, at least 30: checks never overlap. 0 is Manual: checks only when you press Check now. The hand (Manual) and 1m to 1h buttons next to the countdown set it too. A new value applies from the next check; only Manual on or off reloads the watcher."],
   ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off; Pause stops them all."],
   ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again."],
-  ["state_dir", "State folder", "text", "Logs and review state. A new folder starts empty. Changing it reloads the watcher."],
-  ["label", "LaunchAgent name", "text", "The background job's name. Changing it reloads the watcher."],
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials."],
   ["jira_team", "Jira team", "text", "Your team's value in the Jira \"Team\" field. Optional."],
   ["tickets_dir", "Tickets folder", "text", "Where the review skills keep ticket notes."],
   ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional."],
-  ["approval_skip_checks", "Approval does not wait for", "textarea", "Checks the review's approval does not wait for, one per line (a workflow or job name), e.g. a deploy job; a red one blocks the merge anyway. Empty: wait for every check."],
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage); a background pass already running finishes (Stop on its card ends it)."],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit."],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit."],
@@ -1583,9 +1584,12 @@ const FIELDS = [
   ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address."],
   ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe; you get a notification with what changed."],
   ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new release of this tool (also while paused and in Manual); the dashboard also looks once when it starts. 0 turns both off (Check for updates still works). Default 21600 (6 h); a value saved in config.json stays until you change it."],
-  ["update_branch", "Update from branch", "text", "The branch whose releases (tags like v1.2.0) this copy installs, e.g. main or origin/main. Empty: the branch this copy tracks."],
+  // Advanced: nobody needs them day to day; drawn last, in a part that stays closed until one needs fixing
+  ["state_dir", "State folder", "text", "Change it only to keep pr-watch's logs and review state somewhere else. A new folder starts empty; the watcher reloads.", true],
+  ["label", "LaunchAgent name", "text", "Change it only to run a second copy of pr-watch next to this one: macOS runs the watcher under this name. The watcher reloads.", true],
+  ["update_branch", "Update from branch", "text", "Change it only to install releases (tags like v1.2.0) from another branch, e.g. main or origin/main. Empty: the branch this copy tracks.", true],
 ];
-let cfgLoaded = null, cfgDefaults = {}, cfgRules = {}, cfgPermissions = [], cfgDrawn = "", saving = false, settingsReturn = null;
+let cfgLoaded = null, cfgHome = "", cfgDefaults = {}, cfgRules = {}, cfgPermissions = [], cfgDrawn = "", saving = false, settingsReturn = null;
 function openSettings() {
   if (!$("settings").classList.contains("open")) settingsReturn = remember();
   $("settings").classList.add("open"); syncLayers();
@@ -1611,7 +1615,7 @@ async function loadConfig() {
   const answer = await fetch("/api/config" + Q, {cache: "no-store"});
   const data = await answer.json();
   yourRepos = {};                                       // the repo search reads GitHub's list again
-  cfgLoaded = data.config || {}; cfgDefaults = data.defaults || {}; cfgRules = data.rules || {}; cfgPermissions = data.permissionRules || [];
+  cfgLoaded = data.config || {}; cfgHome = data.home || ""; cfgDefaults = data.defaults || {}; cfgRules = data.rules || {}; cfgPermissions = data.permissionRules || [];
   $("cfgPath").textContent = data.path;
   $("cfgUndo").disabled = !data.hasBackup;
   loadRefs();
@@ -1622,7 +1626,8 @@ async function loadConfig() {
 }
 function drawConfig(cfg, errors, fresh) {               // errors: {field: text} from the server; a value that breaks its rule says so too
   const stopped = fresh || !$("repoRows") ? [] : [...$("repoRows").querySelectorAll(".rline.gone")];   // drawn again unsaved: they stay, with Undo
-  let html = FIELDS.map(([key, label, kind, help]) => {
+  const advancedOpen = !fresh && !!$("cfgAdvanced") && $("cfgAdvanced").open;   // drawn again: Advanced stays as it was
+  const field = ([key, label, kind, help, advanced]) => {
     const value = inForce(cfg, key) ?? "", fallback = getKey(cfgDefaults, key);
     const id = "f_" + key.replace(/\./g, "_"), told = `aria-describedby="e_${id}"`;
     let input;
@@ -1635,9 +1640,11 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
     } else if (kind === "textarea") input = `<textarea id="${id}" data-key="${key}" ${told}>${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
     else input = `<input id="${id}" type="${kind}" data-key="${key}" ${told} value="${esc(String(value))}"${fallback ? ` placeholder="${esc(String(fallback))}"` : ""}>`;
     const refs = key === "reference_repos" ? '<div class="refs" id="refState" aria-live="polite"></div>' : "";
+    const other = advanced ? `<div class="help dflt" id="d_${id}"${otherThan(key, value) ? "" : " hidden"}>${otherThan(key, value)}</div>` : "";
     return `<div class="field"><label class="name" for="${id}">${label}</label><div>${input}</div><div class="err" id="e_${id}" hidden></div>`
-      + `<div class="help">${help}</div>${refs}</div>`;
-  }).join("");
+      + `<div class="help">${help}</div>${other}${refs}</div>`;
+  };
+  let html = FIELDS.filter(f => !f[4]).map(field).join("");
   html += `<div class="field repos ${errors.repos ? "bad" : ""}" id="repoField"><div class="rtop"><span class="name">Repos</span><span class="meta" id="repoCount"></span></div>
     <div class="help">The repos whose PRs you review. Each switch works per repo.</div>
     <div class="help legend"><span><b>Guard</b> holds a PR until its checks ran on the latest main</span><span><b>Auto review</b> Claude reviews its PRs by itself</span></div>
@@ -1651,9 +1658,12 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
       <div class="help">Only matter for Claude in auto mode (it acts without asking you): they let it install pr-watch or change its switches for you. The dashboard and the reviews do not need them.
         Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it.</div>
       <div class="rules" id="permRules">${cfgPermissions.map(esc).join(",\n")}</div>
-      <div class="repo-actions"><button id="addRules">Add them for me</button><button class="linkbtn" id="copyRules">Copy rules</button><span id="rulesResult" aria-live="polite"></span></div></div>`;
+      <div class="repo-actions"><button id="addRules">Add them for me</button><button class="linkbtn" id="copyRules">Copy rules</button><span id="rulesResult" aria-live="polite"></span></div></div>
+    <details class="advanced" id="cfgAdvanced"><summary>Advanced <span class="meta">State folder, LaunchAgent name, Update from branch: nobody needs them day to day</span></summary>
+      ${FIELDS.filter(f => f[4]).map(field).join("")}</details>`;
   $("cfgForm").innerHTML = html;
   $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
+  if (advancedOpen || $("cfgAdvanced").querySelector(".field.bad")) $("cfgAdvanced").open = true;   // one already wrong: in sight
   $("addRules").onclick = addRules;
   $("copyRules").onclick = () => {
     const done = () => toast("Copied the rules"), fallback = () => {
@@ -1726,13 +1736,21 @@ function showProblems() {                               // a Save with a problem
   tellProblems();
   const first = problems()[0];
   if (first) {
+    const part = first.el.closest("details"); if (part) part.open = true;   // Advanced, closed: opened to show it
     first.el.focus({preventScroll: true}); first.el.scrollIntoView({block: "center"});
     if (typeof first.el.selectionStart === "number") first.el.selectionStart = first.el.selectionEnd = first.el.value.length;   // after its text
   }
   return !!first;
 }
+function otherThan(key, value) {                       // an Advanced field not at its default says what the default is
+  const fallback = String(getKey(cfgDefaults, key) || ""), given = String(value || "");
+  const same = given === fallback || (!!cfgHome && fallback.startsWith("~/") && given === cfgHome + fallback.slice(1));   // ~ written out
+  return fallback && given && !same ? `Default: ${esc(fallback)}` : "";
+}
 $("cfgForm").addEventListener("input", e => {
   if (e.target.dataset.key) markField(e.target, broken(e.target));
+  const other = e.target.id && $("d_" + e.target.id);
+  if (other) { other.innerHTML = otherThan(e.target.dataset.key, e.target.value.trim()); other.hidden = !other.innerHTML; }
   else if (e.target.closest(".rline")) {
     const row = e.target.closest(".rline");
     if (row.classList.contains("bad")) clearLine(row);   // an edited repo is checked again on Save

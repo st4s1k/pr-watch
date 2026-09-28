@@ -12,13 +12,19 @@ Usage:
     setup.py examples                exit 1 (and say which) when config.json still has the example values
     setup.py logins                  exit 1 when gh is not logged in, or logged in as someone else than "me"
     setup.py readable                exit 1 when a watched repo cannot be read with gh
-    setup.py hook <dir> [--dry-run]  add the SessionStart hook to <dir>/.claude/settings.local.json (backup first)
+    setup.py hook [--dry-run]        add pr-watch's one SessionStart hook to ~/.claude/settings.json (backup first,
+                                     into <state_dir>/backups/); it lists the waiting PRs in a clone of a watched repo
+    setup.py unhook [--dry-run]      take that hook out again
+    setup.py clean-repos [--dry-run] [--no-hook]   take what older versions wrote into the repos' folders out (their
+                                     hook in .claude/settings.local.json, its backups); with such a hook, session_list
+                                     on and the one hook in ~/.claude/settings.json (--no-hook: not; the uninstall)
     setup.py rules                   the permission rules a coding agent needs, with this install's paths
     setup.py first-check <since> [<timeout s>]   wait for the watcher's first check after <since> (UTC stamp)
     setup.py jira                    ask for your Jira email and API token, save them (mode 600)
 
-Everything here only reads, except: init (config.json), hook (the settings file, after a backup), merge_rules
-(~/.claude/settings.json, after a backup; the setup page's "Add them for me"), jira (~/.config/jira/credentials)
+Everything here only reads, except: init (config.json), hook, unhook and merge_rules (~/.claude/settings.json,
+after a backup into <state_dir>/backups/; merge_rules is Settings' "Add them for me"), clean-repos (only what
+pr-watch wrote in a repo's .claude/), jira (~/.config/jira/credentials)
 and health_report (errors.log). gh is called as the user; nothing is posted.
 """
 import errno
@@ -522,6 +528,7 @@ def validate(raw, remote=True):
     clean["check_interval"] = number("check_interval")
     clean["notifications"] = bool(given("notifications"))
     clean["auto_update"] = bool(given("auto_update"))
+    clean["session_list"] = bool(given("session_list"))
     for key in ("state_dir", "tickets_dir"):
         if not creatable(text(key)):
             errors[key] = "cannot be created here"
@@ -1100,48 +1107,230 @@ def readable_all():
 
 def hook_command():
     """The hook's command line; the app's paths have a space in them."""
-    return f"PR_WATCH_CONFIG={shlex.quote(prwatch.config_path())} {shlex.quote(REPO_DIR + '/bin/session-start.sh')}"
+    return (f"PR_WATCH_CONFIG={shlex.quote(prwatch.config_path())} {shlex.quote(REPO_DIR + '/bin/session-start.sh')}"
+            " --watched-only")
 
 
-def merge_hook(folder, dry=False):
-    """Adds the SessionStart hook to <folder>/.claude/settings.local.json. Returns (status, path, backup, text)
-    with status "added", "present", "would add" or "failed: <why>"."""
-    folder = os.path.abspath(os.path.expanduser(folder))
-    path = os.path.join(folder, ".claude", "settings.local.json")
-    if not os.path.isdir(folder):
-        return f"failed: no folder {folder}", path, None, ""
+def our_hook(hook):
+    """True for a hook entry pr-watch wrote (this copy or an older one, in any folder): its command runs pr-watch's
+    bin/session-start.sh."""
+    command = str(hook.get("command", "")) if isinstance(hook, dict) else ""
+    return "/bin/session-start.sh" in command and ("PR_WATCH" in command or "pr-watch" in command.lower()
+                                                   or "pr watch" in command.lower())
+
+
+def settings_path():
+    return os.path.join(HOME, ".claude", "settings.json")
+
+
+def backup_of(path, config=None):
+    """Where a copy of `path` goes before pr-watch edits it: <state_dir>/backups/<name>.<time>, never next to the
+    file (in a repo it could be committed)."""
+    config = config or prwatch.load(allow_missing=True)
+    folder = os.path.join(config["state_dir"], "backups")
+    stamp = backup = os.path.join(folder, f"{os.path.basename(path)}.{datetime.now().strftime('%Y%m%d%H%M%S')}")
+    count = 1
+    while os.path.lexists(backup):                        # two edits in one second: never over an older backup
+        count += 1
+        backup = f"{stamp}-{count}"
+    return backup
+
+
+def write_settings(path, settings, config=None):
+    """Writes a Claude Code settings file after a copy of the old one (backup_of); a linked file (dotfiles) stays a
+    link, and keeps its mode (it may hold tokens). Returns the backup's path, or None when there was no file."""
+    real, backup = os.path.realpath(path), None
+    if os.path.exists(path):
+        backup = backup_of(path, config)
+        os.makedirs(os.path.dirname(backup), exist_ok=True)
+        shutil.copy2(path, backup)
+    os.makedirs(os.path.dirname(real), exist_ok=True)
+    with open(real + ".tmp", "w", encoding="utf-8") as out:   # your own text as you wrote it, not \u escapes
+        out.write(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
+    if backup:
+        shutil.copymode(real, real + ".tmp")
+    os.replace(real + ".tmp", real)
+    return backup
+
+
+def read_settings(path):
+    """(settings, None), or (None, why) for a file that is not a JSON object; a missing file is {}."""
     try:
-        with open(path) as source:
+        with open(path, encoding="utf-8") as source:
             settings = json.load(source)
     except FileNotFoundError:
-        settings = {}
+        return {}, None
     except (OSError, ValueError) as failure:
-        return f"failed: {path} is not valid JSON ({failure})", path, None, ""
+        return None, f"{path} is not valid JSON ({failure})"
+    return (settings, None) if isinstance(settings, dict) else (None, f"{path} is not a settings object")
+
+
+def drop_ours(settings):
+    """Takes pr-watch's SessionStart hooks out of `settings` (in place), and what is left empty by it. Returns how
+    many it took out."""
+    hooks = settings.get("hooks")
+    starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
+    if not isinstance(starts, list):
+        return 0
+    taken = 0
+    for group in list(starts):
+        inner = group.get("hooks") if isinstance(group, dict) else None
+        if not isinstance(inner, list):
+            continue
+        kept = [hook for hook in inner if not our_hook(hook)]
+        taken += len(inner) - len(kept)
+        if len(kept) != len(inner):
+            if kept:
+                group["hooks"] = kept
+            else:
+                starts.remove(group)
+    if taken and not starts:
+        del hooks["SessionStart"]
+        if not hooks:
+            del settings["hooks"]
+    return taken
+
+
+def merge_hook(dry=False, remove=False, config=None):
+    """Puts pr-watch's SessionStart hook in ~/.claude/settings.json once ("Show waiting PRs when you start Claude in
+    one of these repos"), or with `remove` takes it out; the rest of the file stays as it was. The hook itself finds
+    the repo by the session folder's git origin, so nothing is written in a repo. Returns (status, path, backup)
+    with status "added", "present", "removed", "absent", "would add", "would remove" or "failed: <why>"; a file
+    that is not a JSON object is left alone."""
+    path = settings_path()
+    settings, why = read_settings(path)
+    if why:
+        return f"failed: {why}", path, None
+    hooks = settings.get("hooks", {})
+    starts = hooks.get("SessionStart", []) if isinstance(hooks, dict) else None
+    if not isinstance(starts, list):
+        return f"failed: {path} has hooks that are not shaped as Claude Code's settings", path, None
     command = hook_command()
-    starts = settings.setdefault("hooks", {}).setdefault("SessionStart", [])
-    ours = [hook for group in starts if isinstance(group, dict) for hook in group.get("hooks", [])
-            if REPO_DIR + "/bin/session-start.sh" in str(hook.get("command", ""))]
-    if ours and ours[0].get("command") == command:
-        return "present", path, None, json.dumps(settings, indent=2)
-    if ours:
-        ours[0]["command"] = command                       # an older config path: point it at this one
+    found = [hook for group in starts if isinstance(group, dict) and isinstance(group.get("hooks"), list)
+             for hook in group["hooks"] if our_hook(hook)]
+    if remove:
+        if not found:
+            return "absent", path, None
+        if dry:
+            return "would remove", path, None
+        drop_ours(settings)
+        status = "removed"
     else:
-        starts.append({"hooks": [{"type": "command", "command": command}]})
-    text = json.dumps(settings, indent=2) + "\n"
-    if dry:
-        return "would add", path, (path + ".bak-<time>") if os.path.exists(path) else None, text
-    backup = None
+        if len(found) == 1 and found[0].get("command") == command:
+            return "present", path, None
+        if dry:
+            return "would add", path, None
+        drop_ours(settings)                                # an older path, or two of them: one, pointing here
+        settings.setdefault("hooks", {}).setdefault("SessionStart", []).append(
+            {"hooks": [{"type": "command", "command": command}]})
+        status = "added"
     try:
-        if os.path.exists(path):
-            backup = f"{path}.bak-{datetime.now().strftime('%Y%m%d%H%M%S')}"
-            shutil.copy2(path, backup)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path + ".tmp", "w") as out:
-            out.write(text)
-        os.replace(path + ".tmp", path)
+        backup = write_settings(path, settings, config)
     except OSError as failure:                             # e.g. a read-only folder: one line, no traceback
-        return f"failed: cannot write {path} ({failure.strerror or failure})", path, backup, ""
-    return "added", path, backup, text
+        return f"failed: cannot write {path} ({failure.strerror or failure})", path, None
+    return status, path, backup
+
+
+OLD_BACKUP = re.compile(r"^settings\.local\.json\.bak-(\d{14}(-\d+)?|before-pr-watch-cleanup)$")
+
+
+def tracked(folder, names):
+    """The names (paths in `folder`) git tracks there; a folder that is not a clone tracks none."""
+    try:
+        listed = subprocess.run(["git", "-C", folder, "ls-files", "--", *names], capture_output=True, text=True,
+                                timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return set(names)                                  # cannot tell: treat them all as tracked, touch nothing
+    return set(listed.stdout.split("\n")) & set(names) if listed.returncode == 0 else set()
+
+
+def clean_repo(folder, dry=False):
+    """Takes what older versions of pr-watch wrote in a repo out of it: its SessionStart hook in
+    <folder>/.claude/settings.local.json and its backups next to it (settings.local.json.bak-<time>,
+    .bak-before-pr-watch-cleanup). A file left empty by that goes, then .claude/ when nothing else is in it. Never
+    anything else in the file, never a file git tracks. Returns (had_hook, [what it did]); dry: what it would do."""
+    folder = os.path.abspath(os.path.expanduser(folder))
+    claude = os.path.join(folder, ".claude")
+    path = os.path.join(claude, "settings.local.json")
+    if not os.path.isdir(claude):
+        return False, []
+    try:
+        names = sorted(os.listdir(claude))
+    except OSError:
+        return False, []
+    keep = tracked(folder, [".claude/" + name for name in names])
+    done, had = [], False
+    settings, why = read_settings(path) if "settings.local.json" in names else ({}, None)
+    if settings and not why and drop_ours(settings):
+        had = ".claude/settings.local.json" not in keep     # a tracked one stays, and keeps working: not ours to move
+        if not had:
+            done.append("hook left in settings.local.json: git tracks it")
+        elif not settings:
+            if not dry:
+                os.remove(path)
+            done.append("settings.local.json removed (only pr-watch's hook was in it)")
+        else:
+            if not dry:
+                with open(path + ".tmp", "w", encoding="utf-8") as out:
+                    out.write(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
+                shutil.copymode(path, path + ".tmp")
+                os.replace(path + ".tmp", path)
+            done.append("pr-watch's hook taken out of settings.local.json")
+    old = [name for name in names if OLD_BACKUP.match(name) and ".claude/" + name not in keep]
+    for name in old:
+        if not dry:
+            os.remove(os.path.join(claude, name))
+    if old:
+        done.append(f"{len(old)} backup{'s' if len(old) != 1 else ''} removed")
+    if done and not dry:
+        try:
+            os.rmdir(claude)                               # only when nothing else is in it
+            done.append(".claude/ removed (empty)")
+        except OSError:
+            pass
+    return had, [("would: " if dry else "") + step for step in done]
+
+
+def repo_folders(config):
+    """Every folder pr-watch may have hooked: each repo's local folder, and the clone the setup would have guessed."""
+    folders = [repo["folder"] for repo in config["repos"] if repo.get("folder")]
+    folders += [found for found in guess_dirs([repo["name"] for repo in config["repos"]]).values() if found]
+    return list(dict.fromkeys(os.path.realpath(folder) for folder in folders))
+
+
+def old_hooks(config):
+    """True when an older version's session hook is still in one of the repos' folders (nothing is changed)."""
+    return any(clean_repo(folder, dry=True)[0] for folder in repo_folders(config))
+
+
+def clean_repos(config=None, dry=False, adopt=True):
+    """clean_repo in every folder of repo_folders, one actions.log line per folder cleaned. With `adopt`, an old hook
+    found there means you had the session list on: session_list is switched on in config.json (when it is not set
+    yet) and the one hook in ~/.claude/settings.json added instead. Returns [steps] (dry: what it would do)."""
+    config = config or prwatch.load()
+    steps, hooked = [], False
+    for folder in repo_folders(config):
+        try:
+            had, done = clean_repo(folder, dry)
+        except OSError as failure:
+            steps.append(f"{folder}: not cleaned ({failure.strerror or failure})")
+            continue
+        hooked = hooked or had
+        if done:
+            steps.append(f"{folder}: " + "; ".join(done))
+            if not dry:
+                prwatch.log_action(config["state_dir"], f"pr-watch cleaned {folder}/.claude: " + "; ".join(done))
+    raw = prwatch.read_raw() if hooked and adopt and os.path.exists(prwatch.config_path()) else {}
+    if raw and "session_list" not in raw:
+        if dry:
+            steps.append("would switch on Show waiting PRs when you start Claude (one hook in ~/.claude/settings.json)")
+        else:
+            raw["session_list"] = True
+            prwatch.save_config(raw)
+            status = merge_hook(config=config)[0]
+            steps.append("Show waiting PRs when you start Claude: on, as one hook in ~/.claude/settings.json"
+                         + ("" if status in ("added", "present") else f" (session hook: {status})"))
+    return steps
 
 
 def rule_path(folder):
@@ -1153,16 +1342,13 @@ def rule_path(folder):
     return "/" + folder
 
 
-def rules(config=None, hook_dirs=()):
+def rules(config=None):
     """The permission rules a coding agent in auto mode needs to install and run this, with real paths. Bash rules
     are commands (the path as typed); Edit rules are paths (rule_path)."""
     config = config or prwatch.load(allow_missing=True)
     plist = rule_path(os.path.join(HOME, "Library", "LaunchAgents", config["label"] + ".plist"))
-    found = ['"Bash(launchctl:*)"', '"Bash(plutil:*)"', f'"Edit({plist})"',
-             f'"Bash({REPO_DIR}/install.sh:*)"', f'"Bash({REPO_DIR}/bin/pr-watch-ctl.sh:*)"']
-    for folder in hook_dirs or ["<repo dir>"]:
-        found.append(f'"Edit({rule_path(folder) if folder != "<repo dir>" else folder}/.claude/settings.local.json)"')
-    return found
+    return ['"Bash(launchctl:*)"', '"Bash(plutil:*)"', f'"Edit({plist})"',
+            f'"Bash({REPO_DIR}/install.sh:*)"', f'"Bash({REPO_DIR}/bin/pr-watch-ctl.sh:*)"']
 
 
 def merge_rules(rules, dry=False):
@@ -1186,25 +1372,12 @@ def merge_rules(rules, dry=False):
     if not added:
         return "present", path, None, []
     if dry:
-        return "would add", path, (path + ".bak-pr-watch-<time>") if os.path.exists(path) else None, added
+        return "would add", path, None, added
     allow.extend(added)
-    real, backup = os.path.realpath(path), None          # a linked settings file (dotfiles) stays a link
     try:
-        if os.path.exists(path):
-            backup = stamp = f"{path}.bak-pr-watch-{datetime.now().strftime('%Y%m%d%H%M%S')}"
-            count = 1
-            while os.path.lexists(backup):                # two presses in one second: never over an older backup
-                count += 1
-                backup = f"{stamp}-{count}"
-            shutil.copy2(path, backup)
-        os.makedirs(os.path.dirname(real), exist_ok=True)
-        with open(real + ".tmp", "w", encoding="utf-8") as out:   # your own text as you wrote it, not \u escapes
-            out.write(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
-        if backup:
-            shutil.copymode(real, real + ".tmp")          # it may hold tokens (env): as private as it was
-        os.replace(real + ".tmp", real)
+        backup = write_settings(path, settings)
     except OSError as failure:
-        return f"failed: cannot write {path} ({failure.strerror or failure})", path, backup, []
+        return f"failed: cannot write {path} ({failure.strerror or failure})", path, None, []
     return "added", path, backup, added
 
 
@@ -1383,23 +1556,17 @@ def main():
         sys.exit(logins())
     if action == "readable":
         sys.exit(readable_all())
-    if action == "hook":
-        if len(sys.argv) < 3:
-            sys.exit("usage: setup.py hook <dir> [--dry-run]")
-        status, path, backup, text = merge_hook(sys.argv[2], dry="--dry-run" in sys.argv)
-        if status.startswith("failed"):
-            print(f"hook: {status}")
-            sys.exit(1)
-        if status == "present":
-            print(f"hook: already in {path}")
-        elif status == "would add":
-            print(f"hook: would write {path}" + (f" (backup {backup})" if backup else "") + ":")
-            print("\n".join("    " + line for line in text.splitlines()))
-        else:
-            print(f"hook: added to {path}" + (f" (backup: {backup})" if backup else ""))
+    if action in ("hook", "unhook"):
+        status, path, backup = merge_hook(dry="--dry-run" in sys.argv, remove=action == "unhook")
+        if status != "absent":                             # never had it: nothing to say
+            print(f"session hook: {status} ({path})" + (f", backup {backup}" if backup else ""))
+        sys.exit(1 if status.startswith("failed") else 0)
+    if action == "clean-repos":
+        for step in clean_repos(dry="--dry-run" in sys.argv, adopt="--no-hook" not in sys.argv):
+            print(step)
         sys.exit(0)
     if action == "rules":
-        for rule in rules(hook_dirs=sys.argv[2:]):
+        for rule in rules():
             print("  " + rule)
         sys.exit(0)
     if action == "first-check":

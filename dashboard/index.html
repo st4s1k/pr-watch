@@ -184,6 +184,10 @@ a.item:hover { background: var(--grey-bg); }
 .sheet .note { color: var(--amber); font-size: 12.5px; }
 .remove { border: 0; background: none; color: var(--red); font-size: 16px; }
 .repo-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+#permField { margin-top: 18px; } #permField .rules, #permField .repo-actions { grid-column: 2; margin-top: 4px; }
+.rules { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--grey-bg); border-radius: 10px;
+  padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+#rulesResult { overflow-wrap: anywhere; font-size: 12.5px; }
 .repo-actions .err { color: var(--red); font-size: 12.5px; font-weight: 600; }
 #teamBox { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 /* Team presets…: the manager over Settings. Its list (a small "built-in" tag on the ones pr-watch brings), then
@@ -1528,11 +1532,12 @@ const FIELDS = [
   ["auto_review.quiet_minutes", "Wait for a quiet PR (min)", "number", "A background review starts only once its PR has had no new push, reply or resolved comment for this long, so a burst of changes gets one review, not three. Review now does not wait. 0: start at once."],
   ["auto_review.model", "Review with", "select", "The Claude model background reviews run with. Sonnet: cheaper and faster, fine for most PRs. Opus: uses more of your plan, for large or tricky ones. Default: the model Claude Code uses when you open it."],
   ["auto_review.effort", "Effort", "select", "How hard Claude thinks before it answers. Lower: faster and uses less of your plan. Higher: finds more in tricky PRs, and uses more. Default: Claude Code's own."],
+  ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address."],
   ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe; you get a notification with what changed."],
   ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new release of this tool (also while paused and in Manual); the dashboard also looks once when it starts. 0 turns both off (Check for updates still works). Default 21600 (6 h); a value saved in config.json stays until you change it."],
   ["update_branch", "Update from branch", "text", "The branch whose releases (tags like v1.2.0) this copy installs, e.g. main or origin/main. Empty: the branch this copy tracks."],
 ];
-let cfgLoaded = null, cfgDefaults = {}, cfgRules = {}, cfgDrawn = "", saving = false, settingsReturn = null;
+let cfgLoaded = null, cfgDefaults = {}, cfgRules = {}, cfgPermissions = [], cfgDrawn = "", saving = false, settingsReturn = null;
 function openSettings() {
   if (!$("settings").classList.contains("open")) settingsReturn = remember();
   $("settings").classList.add("open"); syncLayers();
@@ -1557,7 +1562,7 @@ async function loadConfig() {
   cfgDrawn = "";                                        // no change until the form is drawn from what is saved
   const answer = await fetch("/api/config" + Q, {cache: "no-store"});
   const data = await answer.json();
-  cfgLoaded = data.config || {}; cfgDefaults = data.defaults || {}; cfgRules = data.rules || {};
+  cfgLoaded = data.config || {}; cfgDefaults = data.defaults || {}; cfgRules = data.rules || {}; cfgPermissions = data.permissionRules || [];
   $("cfgPath").textContent = data.path;
   $("cfgUndo").disabled = !data.hasBackup;
   loadRefs();
@@ -1589,14 +1594,39 @@ function drawConfig(cfg, errors) {                      // errors: {field: text}
     ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}</div>
     <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>guard</span><span>auto review</span><span></span></div>
     <div id="repoRows">` + (cfg.repos || []).map((r, i) => repoRow(r, errors["repos." + i])).join("") + `</div>
-    <div class="repo-actions"><button id="addRepo">+ Add repo</button><span id="teamBox"></span></div>`;
+    <div class="repo-actions"><button id="addRepo">+ Add repo</button><span id="teamBox"></span></div>
+    <div class="field" id="permField"><span class="name">Permission rules</span>
+      <div class="help">Only matter for Claude in auto mode (it acts without asking you): they let it install pr-watch or change its switches for you. The dashboard and the reviews do not need them.
+        Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it.</div>
+      <div class="rules" id="permRules">${cfgPermissions.map(esc).join(",\n")}</div>
+      <div class="repo-actions"><button id="addRules">Add them for me</button><button class="linkbtn" id="copyRules">Copy rules</button><span id="rulesResult" aria-live="polite"></span></div></div>`;
   $("cfgForm").innerHTML = html;
   $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
+  $("addRules").onclick = addRules;
+  $("copyRules").onclick = () => {
+    const done = () => toast("Copied the rules"), fallback = () => {
+      const range = document.createRange(); range.selectNodeContents($("permRules"));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      toast("The rules are selected: press ⌘C to copy them", true);
+    };
+    try { navigator.clipboard.writeText(cfgPermissions.join(",\n")).then(done, fallback); } catch (e) { fallback(); }
+  };
   $("addRepo").onclick = () => { $("repoRows").insertAdjacentHTML("beforeend", repoRow({blocker: true})); wireRemove($("repoRows")); };
   wireRemove($("repoRows"));
   drawRefs();
   drawTeams();
   cfgEdited();
+}
+async function addRules() {                            // Settings' "Add them for me": what it added, or why not
+  const button = $("addRules"), line = $("rulesResult");
+  button.disabled = true; line.className = "meta"; line.textContent = "Adding…";
+  const r = await post("/api/setup/rules", {});
+  button.disabled = false;
+  const count = n => `${n} rule${n === 1 ? "" : "s"}`;
+  line.className = r.ok ? "" : "err";
+  line.textContent = !r.ok ? r.message || "Not added"
+    : !r.added.length ? `Already there: all ${r.present.length} are in ${r.path}. Nothing changed.`
+    : `${r.status === "would add" ? "Dry run: would add" : "Added"} ${count(r.added.length)} to ${r.path}${r.backup ? ` (backup: ${r.backup})` : ""}.`;
 }
 // A change and a problem: Save shows once the form differs from what Settings opened with, and a value that breaks
 // its rule (setup.RULES, the ones Save applies) turns its field red with the rule under it as you type
@@ -1908,7 +1938,7 @@ function repoRow(r, err, evidence) {                    // evidence: a row of th
     <label class="switch small" title="Automatic review"><input type="checkbox" data-r="auto_review" aria-label="Automatic review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span></label>
     <button class="remove" title="Remove this repo" aria-label="Remove this repo">✕</button>
     ${evidence ? `<input type="text" class="evidence" data-r="evidence" placeholder="Why it is the team's (optional), e.g. CODEOWNERS: * @acme/rockets" aria-label="Why it is the team's" value="${esc(r.evidence || "")}">`
-      : `<input type="text" class="folder" data-r="folder" placeholder="local folder (optional), e.g. ~/code/${esc(r.name || "api")}" aria-label="local folder" value="${esc(r.folder || "")}">`}
+      : `<input type="text" class="folder" data-r="folder" placeholder="local folder (optional; empty: reviews run in a copy pr-watch keeps)" aria-label="local folder" value="${esc(r.folder || "")}">`}
     ${err ? `<div class="err">${esc(err)}</div>` : ""}</div>`;
 }
 function wireRemove(rows) {                             // a repo taken out is an edit too (Settings shows Save)

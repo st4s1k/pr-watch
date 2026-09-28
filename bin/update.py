@@ -884,8 +884,9 @@ def keep_skill_edits(config, folder, files, revert=False):
 
 def reapply(config, before, after, commits=None):
     """What install.sh would change after an update: the LaunchAgent, the Desktop app of a checkout (`commits`:
-    (old, new); none for the desktop app, which was swapped whole) and the links of the skills (`before` and
-    `after`: their names). Returns a list of short steps."""
+    (old, new); none for the desktop app, which was swapped whole), the links of the skills (`before` and
+    `after`: their names) and what an older version wrote in the repos (setup.clean_repos). Returns a list of
+    short steps."""
     dry = os.environ.get("PR_WATCH_APPLY_DRY") == "1" or os.environ.get("DRY_RUN") == "1"
     home = os.path.expanduser("~")
     steps = []
@@ -965,6 +966,18 @@ def reapply(config, before, after, commits=None):
                 else:
                     os.remove(target)
                     steps.append(f"link to the removed skill {name} removed")
+
+    # Nothing in the repos: what an older version wrote in their folders goes (its hook in .claude/, the backups);
+    # the PR list for sessions you open is one hook in ~/.claude/settings.json, kept pointing at this copy.
+    try:
+        import setup                                      # here: setup imports this module
+        steps += setup.clean_repos(config, dry=dry)
+        if config.get("session_list"):                    # the one hook, pointing at this copy
+            status = setup.merge_hook(dry=dry, config=config)[0]
+            if status != "present":
+                steps.append(f"session hook: {status}")
+    except Exception as failure:                          # an update never fails on it: the next one tries again
+        steps.append(f"repo folders not cleaned: {prwatch.one_line(str(failure), 120)}")
     return steps
 
 

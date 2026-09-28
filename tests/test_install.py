@@ -39,7 +39,7 @@ class Installer(unittest.TestCase):
     def test_help_lists_every_option(self):
         with Sandbox() as box:
             out = box.run(["./install.sh", "--help"]).stdout
-            for option in ("--check", "--dry-run", "--claude-hook", "--skills", "--jira", "--rules", "--setup"):
+            for option in ("--check", "--dry-run", "--session-list", "--skills", "--jira", "--rules", "--setup"):
                 self.assertIn(option, out)
 
     def test_check_with_the_example_config(self):
@@ -93,11 +93,15 @@ class Installer(unittest.TestCase):
     def test_dry_run_changes_nothing(self):
         with Sandbox() as box:
             hook_dir = os.path.join(box.home, "code", "api")
-            os.makedirs(hook_dir)
-            result = box.run(["./install.sh", "--dry-run", "--claude-hook", hook_dir])
+            os.makedirs(os.path.join(hook_dir, ".git"))
+            result = box.run(["./install.sh", "--dry-run", "--session-list"])
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("Dry run: nothing was changed.", result.stdout)
-            self.assertIn(f"hook: would write {hook_dir}/.claude/settings.local.json", result.stdout)
+            self.assertIn("would run: /usr/bin/python3 " + REPO + "/bin/prwatch.py set-session-list true", result.stdout)
+            self.assertIn(f"session hook: would add ({box.home}/.claude/settings.json)", result.stdout)
+            self.assertFalse(os.path.exists(os.path.join(box.home, ".claude", "settings.json")))
+            with open(box.config) as source:
+                self.assertNotIn("session_list", json.load(source), "a dry run saves nothing")
             self.assertIn(f'would run: bin/build-app.sh --link "{box.home}/Desktop/Test PR watch.app"', result.stdout)
             self.assertFalse(os.path.exists(plist(box)))
             self.assertFalse(os.path.exists(os.path.join(hook_dir, ".claude")))
@@ -106,17 +110,26 @@ class Installer(unittest.TestCase):
 
     def test_real_install_shows_it_working(self):
         with Sandbox() as box:
-            hook_dir = os.path.join(box.home, "code", "api")
-            os.makedirs(os.path.join(hook_dir, ".claude"))
-            with open(os.path.join(hook_dir, ".claude", "settings.local.json"), "w") as out:
-                json.dump({"permissions": {"allow": []}}, out)
-            result = box.run(["./install.sh", "--claude-hook", hook_dir, "--skills"], timeout=180)
+            hook_dir = os.path.join(box.home, "code", "api")              # a clone of a watched repo
+            box.git(box.home, "init", "-q", hook_dir)
+            before = sorted(os.path.relpath(os.path.join(top, name), hook_dir)
+                            for top, dirs, files in os.walk(hook_dir) if "/.git" not in top + "/" for name in files)
+            result = box.run(["./install.sh", "--session-list", "--skills"], timeout=180)
             out = result.stdout
             self.assertEqual(result.returncode, 0, out + result.stderr)
             self.assertIn("first check OK: 2 repos, 8 open PRs", out)
             self.assertIn("test notification sent (terminal-notifier)", out)
-            self.assertIn(f"hook: added to {hook_dir}/.claude/settings.local.json (backup:", out)
-            self.assertIn('"Edit(~/code/api/.claude/settings.local.json)"', out)   # under the home folder: "~/..."
+            self.assertIn(f"session hook: added ({box.home}/.claude/settings.json)", out)
+            self.assertNotIn("settings.local.json", out)
+            after = sorted(os.path.relpath(os.path.join(top, name), hook_dir)
+                           for top, dirs, files in os.walk(hook_dir) if "/.git" not in top + "/" for name in files)
+            self.assertEqual((after, os.listdir(hook_dir)), (before, [".git"]), "nothing is written in the repo")
+            with open(os.path.join(box.home, ".claude", "settings.json")) as source:
+                starts = json.load(source)["hooks"]["SessionStart"]
+            self.assertEqual(len(starts), 1)
+            self.assertIn(REPO + "/bin/session-start.sh", starts[0]["hooks"][0]["command"])
+            with open(box.config) as source:
+                self.assertIs(json.load(source)["session_list"], True)
             self.assertTrue(os.path.exists(plist(box)))
             self.assertIn(["bootstrap", f"gui/{os.getuid()}", plist(box)], box.launchctl())
             for skill in ("pr-review", "check-reference"):
@@ -176,29 +189,20 @@ class Installer(unittest.TestCase):
             self.assertIn("NOT readable: github.com/acme/nope", result.stderr)
             self.assertFalse(os.path.exists(plist(box)))
 
-    def test_a_hook_folder_typo_stops_before_loading(self):
-        with Sandbox() as box:
-            typo = os.path.join(box.home, "code", "api-typo")
-            result = box.run(["./install.sh", "--no-app", "--claude-hook", typo])
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn(f"hook: failed: no folder {typo}", result.stderr)
-            self.assertFalse(os.path.exists(plist(box)), "the watcher is not loaded")
-            self.assertEqual([args for args in box.launchctl() if args[0] != "print"], [])
-
     def test_a_late_hook_failure_still_runs_the_first_check(self):
         with Sandbox() as box:
-            hook_dir = os.path.join(box.home, "code", "api")
-            os.makedirs(os.path.join(hook_dir, ".claude"))
-            os.chmod(os.path.join(hook_dir, ".claude"), 0o500)          # the check passes, the write fails
-            try:
-                result = box.run(["./install.sh", "--no-app", "--claude-hook", hook_dir], timeout=180)
-            finally:
-                os.chmod(os.path.join(hook_dir, ".claude"), 0o700)
+            os.makedirs(os.path.join(box.home, ".claude"))
+            with open(os.path.join(box.home, ".claude", "settings.json"), "w") as out:
+                out.write("{not json")                                 # yours: left as it is
+            result = box.run(["./install.sh", "--no-app", "--session-list"], timeout=180)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("first check OK", result.stdout)
             self.assertIn("test notification sent", result.stdout)
-            self.assertIn("installed and running, but the session hook was not added", result.stderr)
-            self.assertIn("hook: failed: cannot write", result.stdout)
+            self.assertIn("installed and running, but the session hook in ~/.claude/settings.json was not changed",
+                          result.stderr)
+            self.assertIn("session hook: failed: ", result.stdout)
+            with open(os.path.join(box.home, ".claude", "settings.json")) as source:
+                self.assertEqual(source.read(), "{not json")
             self.assertTrue(os.path.exists(plist(box)))
 
     def test_install_keeps_a_pause(self):
@@ -268,14 +272,23 @@ class Installer(unittest.TestCase):
 
     def test_uninstall(self):
         with Sandbox() as box:
-            box.run(["./install.sh", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            settings = os.path.join(box.home, ".claude", "settings.json")
+            os.makedirs(os.path.dirname(settings))
+            with open(settings, "w") as out:
+                json.dump({"model": "yours"}, out)
+            box.run(["./install.sh", "--no-wait", "--session-list"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            with open(settings) as source:
+                self.assertIn("hooks", json.load(source))
             dry = box.run(["./uninstall.sh", "--dry-run"]).stdout
             self.assertIn("Dry run: nothing was removed.", dry)
+            self.assertIn("session hook: would remove", dry)
             self.assertNotIn("Removed the LaunchAgent", dry)
             self.assertTrue(os.path.exists(plist(box)))
             real = box.run(["./uninstall.sh"]).stdout
-            self.assertIn("Removed the LaunchAgent", real)
+            self.assertIn("Removed the LaunchAgent, the Desktop app, the skill links and the session hook", real)
             self.assertFalse(os.path.exists(plist(box)))
+            with open(settings) as source:
+                self.assertEqual(json.load(source), {"model": "yours"}, "only pr-watch's hook goes")
 
     def test_uninstall_names_the_holds_and_keeps_them_without_a_terminal(self):
         """Item: uninstall.sh in a terminal left the guard's holds without a word."""

@@ -1821,65 +1821,71 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(buttons), [], "automatic review off: no background pass to start")
         self.assertEqual(page.errors(), [])
 
-    def test_the_setup_saves_each_repos_local_folder(self):
+    def test_the_setup_keeps_each_repos_local_folder_and_asks_for_none(self):
         setup = self.page(f"{self.base}/setup?t={self.token}",
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("step = at(stepExtras); render()")
-        setup.js("(i => { i.value = '~/code/api'; i.dispatchEvent(new Event('change')); })"
-                 "(document.querySelector('[data-hookdir=\"api\"]'))")
-        self.assertEqual(setup.js("[buildConfig().repos.map(r => r.folder || null), hooksOn()]"), [["~/code/api", None], []],
-                         "saved as the repo's folder; a folder alone adds no session hook")
+        setup.js("answers.repos[0].folder = '~/code/api'; step = at(stepExtras); render()")
+        self.assertEqual(setup.js("buildConfig().repos.map(r => r.folder || null)"), ["~/code/api", None],
+                         "a folder set in ⚙ Settings stays")
+        self.assertEqual(setup.js("document.querySelectorAll('#step input[type=text], #step .rules, [data-hookdir], [data-hook]').length"),
+                         0, "no folder field, no per-repo box, no permission rules in the setup")
         self.assertEqual(setup.errors(), [])
 
-    def test_the_setup_says_what_each_extra_gives_and_when_you_need_it(self):
-        folder = "Where the repo is on your Mac. Background reviews run there; without one, they run in a copy pr-watch keeps."
+    def test_the_setup_extras_are_three_switches_that_say_what_each_gives(self):
         setup = self.page(f"{self.base}/setup?t={self.token}",
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         setup.js("step = at(stepExtras); render()")
+        self.assertEqual(setup.js("document.querySelector('#step .lead').textContent"),
+                         "All optional. The defaults work; you can change each one later in ⚙ Settings.")
+        self.assertEqual(setup.js("[...document.querySelectorAll('#step .opt')].map(o => [o.querySelector('input').id, o.querySelector('b').textContent])"),
+                         [["oSkills", "Install the review skills"],
+                          ["oSessions", "Show waiting PRs when you start Claude in one of these repos"], ["oJira", "Jira"]])
         said = "[...document.querySelectorAll('#step .why, #step .detail')].map(e => [e.className, e.textContent.replace(/\\s+/g, ' ')])"
         self.assertEqual(setup.js(said), [
-            ["why", "What Claude follows to review a PR the pr-watch way: lock the PR, comment, approve. Needed for "
-                    "automatic reviews and whenever you ask Claude to review a PR."],
-            ["detail", "Links pr-review, jira-ticket, simple-message and check-reference into ~/.claude/skills. "
-                       "Never overwrites your own folders."],
-            ["why", folder],
-            ["why", "Tick the box under a folder only if you start Claude yourself in that repo. Background reviews "
-                    "do not need it."],
-            ["detail", "With automatic review on but no background reviews, a Claude session you open in that repo also "
-                       "reviews new PRs by itself. The tick adds a session hook to the folder's .claude/settings.local.json, "
-                       "with a backup."],
-            ["why", "Lets Claude read the ticket behind a PR, to check the PR does what the ticket asks. Only if your team "
-                    "uses Jira."],
-            ["why", "Only if you want Claude in auto mode (it acts without asking you) to install pr-watch or change its "
-                    "switches for you. The setup, the dashboard and the reviews do not need them."],
-            ["detail", "Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it. "
-                       "Or copy them there yourself."]],
-                         "each option: what it gives and when first, the paths after")
-        self.assertEqual(setup.js("document.getElementById('oSkills').closest('.opt').querySelectorAll('.why, .detail').length"), 2)
-        detail, why = setup.js("['.detail', '.why'].map(s => parseFloat(getComputedStyle(document.querySelector('#folders ' + s)).fontSize))")
+            ["why", "What Claude follows to review a PR the pr-watch way."],
+            ["why", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. "
+                    "Nothing is written in the repo."],
+            ["detail", "Adds one hook to ~/.claude/settings.json; it finds the repo by its GitHub address."],
+            ["why", "Lets Claude read the ticket behind a PR. Needs your Jira site and a token."]],
+                         "each option: what it gives first, the paths after")
+        self.assertEqual(setup.js("document.getElementById('where').textContent"),
+                         "Where reviews run: in copies pr-watch keeps of your repos, so your own clones and branches are "
+                         "never touched. To use your own clone instead: ⚙ Settings → Repos → a repo → Local folder.")
+        detail, why = setup.js("['.detail', '.why'].map(s => parseFloat(getComputedStyle(document.getElementById('oSessions')"
+                               ".closest('.opt').querySelector(s)).fontSize))")
         self.assertLess(detail, why, "the detail smaller")
-        tick = "document.querySelector('[data-hook=\"api\"]')"
-        self.assertEqual(setup.js(f"(b => [b.closest('label').textContent.trim(), b.closest('label').getBoundingClientRect().width > 200,"
-                                  f" b.closest('.hookrow').getAttribute('aria-label')])({tick})"),
-                         ["Also tell Claude sessions you open here which PRs wait for you", True, "acme/api"],
-                         "the box has its words next to it, not only the repo's name")
-        setup.js("(i => { i.value = '~/code/api'; i.dispatchEvent(new Event('change')); })"
-                 "(document.querySelector('[data-hookdir=\"api\"]'))")
-        setup.js(f"{tick}.closest('label').click()")    # the words tick it too
-        self.assertEqual(setup.js("hooksOn()"), [["api", "~/code/api"]])
+        self.assertEqual(setup.js("[answers.sessionList, buildConfig().session_list, !!document.getElementById('jSite')]"),
+                         [False, False, False], "off by default; Jira's fields only when it is on")
+        setup.click("#oSessions")
+        setup.click("#oJira")
+        self.assertEqual(setup.js("[buildConfig().session_list, !!document.getElementById('jSite')]"), [True, True])
+        setup.js("(i => { i.value = 'https://acme.atlassian.net/'; i.dispatchEvent(new Event('input')); })(document.getElementById('jSite'))")
+        self.assertEqual(setup.js("buildConfig().jira_site"), "https://acme.atlassian.net")
         setup.js("step = at(stepInstall); render()")      # the summary says it in the same words
         self.assertTrue(setup.js("document.querySelector('.summary li:last-child').textContent")
-                        .endswith("local folder of 1 repo · PR list for Claude sessions in 1 repo"))
+                        .endswith("waiting PRs when you start Claude · Jira"))
+        setup.js("step = at(stepExtras); render()")
+        setup.click("#oJira")                             # off: no Jira site saved
+        self.assertEqual(setup.js("[buildConfig().jira_site, !!document.getElementById('jSite')]"), ["", False])
+        setup.js("S = Object.assign({}, S, {oldHooks: true, config: Object.assign({}, S.config)}); delete S.config.session_list;"
+                 " answers = initialAnswers(); 0")
+        self.assertTrue(setup.js("answers.sessionList"), "an older version hooked a repo's folder: on")
         setup.js("step = at(stepOptions); render()")     # automatic review names what it needs, and where to get it
         self.assertEqual(setup.js("document.getElementById('oAuto').closest('.opt').querySelector('.detail').textContent"),
                          "Needs Claude Code and tmux (step 1) and the review skills (step 4).")
         self.assertEqual(setup.errors(), [])
-        page = self.page()                                # Settings says the folder the same way
+        folder = "Where the repo is on your Mac. Background reviews run there; without one, they run in a copy pr-watch keeps."
+        page = self.page()                                # Settings keeps the folder, and has the one switch
         page.click("#gearBtn")
         page.wait("cfgLoaded && !!document.getElementById('repoRows')")
         repos = page.js("[...document.querySelectorAll('#cfgForm .help')].map(e => e.textContent).find(t => t.startsWith('One row per repo'))")
         self.assertIn(f"Auto review = Claude reviews its PRs by itself. Local folder (the line under each repo, optional): {folder}",
                       " ".join(repos.split()))
+        self.assertEqual(page.js("document.querySelector('#repoRows .folder').placeholder"),
+                         "local folder (optional; empty: reviews run in a copy pr-watch keeps)")
+        self.assertEqual(page.js("(i => [i.type, i.checked, i.closest('.field').querySelector('.name').textContent])"
+                                 "(document.getElementById('f_session_list'))"),
+                         ["checkbox", False, "Show waiting PRs when you start Claude"])
         self.assertEqual(page.errors(), [])
 
     def arrive(self, page, path):
@@ -1930,10 +1936,10 @@ class Pages(unittest.TestCase):
                         "the browser asks before the tab closes")
         page.click("#oNotify")                            # undone: nothing to discard
         self.assertFalse(page.js("changed()"))
-        page.js("stepExtras.guessed = true; step = at(stepExtras); render()")   # no folder guessed here (the next test)
+        page.js("step = at(stepExtras); render()")
         flip = "(e => e.type === 'checkbox' ? e.click() : (e.value = e.value ? '' : 'a-token', e.dispatchEvent(new Event('input'))))" \
                "(document.querySelector({}))"
-        for change in ("#oSkills", "[data-hook]", "#jToken"):   # what Install saves besides config.json is a change too
+        for change in ("#oSkills", "#oSessions", "#oJira"):   # what Install saves besides config.json is a change too
             page.js(flip.format(json.dumps(change)))
             page.click("#cancel")
             self.dialog(page, "Discard your changes?")
@@ -1995,13 +2001,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors() + first.errors(), [])
 
     def test_what_the_setup_page_fills_in_itself_is_nothing_to_discard(self):
-        """A local folder it guesses, settings it imports, answers an install saved: after each, Cancel goes straight
-        back to the dashboard."""
+        """Settings it imports, answers an install saved: after each, Cancel goes straight back to the dashboard."""
         ready = "typeof S !== 'undefined' && S && document.getElementById('stepper').children.length"
         cases = (
-            ("a guessed folder", "get = (real => async path => path.startsWith('/api/setup/dirs')"
-             " ? {dirs: Object.fromEntries(answers.repos.map(r => [r.name, '/code/' + r.name]))} : real(path))(get);"
-             " step = at(stepExtras); render()", "answers.repos.every(r => (answers.hooks[r.name] || {}).dir)"),
             ("imported settings", "(was => { post = async () => ({ok: true, message: 'imported'});"
              " get = (real => async path => path === '/api/setup/state'"
              " ? Object.assign({}, was, {config: Object.assign({}, was.config, {title: 'Imported'})}) : real(path))(get);"
@@ -2081,56 +2083,35 @@ class Pages(unittest.TestCase):
         self.assertEqual(first.wait("window.sent && [window.sent.skills]"), [True])
         self.assertEqual(first.errors(), [])
 
-    def test_add_them_for_me_puts_the_rules_in_the_claude_settings_and_says_what_it_added(self):
-        ready = "typeof S !== 'undefined' && S && document.getElementById('stepper').children.length"
-        page = self.page(f"{self.base}/setup?t={self.token}", ready=ready)
-        page.js("stepExtras.guessed = true; step = at(stepExtras); render()")   # no folder guessed here
-        self.assertEqual(page.js("[...document.querySelectorAll('.rulesdo button')].map(b => b.textContent)"),
+    def test_add_them_for_me_in_settings_puts_the_rules_in_the_claude_settings_and_says_what_it_added(self):
+        page = self.page()
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('addRules')")
+        self.assertEqual(page.js("[...document.querySelectorAll('#permField button')].map(b => b.textContent)"),
                          ["Add them for me", "Copy rules"])
+        self.assertTrue(page.js("document.querySelector('#permField .help').textContent").startswith(
+            "Only matter for Claude in auto mode (it acts without asking you)"))
         settings = os.path.join(self.box.home, ".claude", "settings.json")
-        home, repo = self.box.home, REPO
+        repo = REPO
 
         def press():
-            page.js("rulesDone = null; render(); document.getElementById('addRules').click()")
-            return page.wait("(said => said.length && !document.getElementById('addRules').disabled && said)"
-                             "([...document.querySelectorAll('#rulesResult > span')].map(e => [e.className, e.textContent]))")
-        # Edit rules are paths as Claude Code reads them: "~/..." under the home folder (a single slash would be from
-        # the settings file's folder); Bash rules are commands
+            page.js("document.getElementById('rulesResult').textContent = ''; document.getElementById('addRules').click()")
+            return page.wait("(line => line.textContent && !document.getElementById('addRules').disabled"
+                             " && line.textContent !== 'Adding…' && [line.className, line.textContent])(document.getElementById('rulesResult'))")
         rules = ["Bash(launchctl:*)", "Bash(plutil:*)", f"Edit(~/Library/LaunchAgents/test.pr-watch.{self.box.id}.plist)",
                  f"Bash({repo}/install.sh:*)", f"Bash({repo}/bin/pr-watch-ctl.sh:*)"]
-        self.assertEqual(press(), [["ok", "Added 5 rules to ~/.claude/settings.json."], ["detail", " · ".join(rules)]])
-        self.assertEqual(press(), [["ok", "Already there: all 5 are in ~/.claude/settings.json. Nothing changed."]])
-        folder = os.path.join(home, "code", "api")        # a session hook's folder: its Edit rule too
-        os.makedirs(folder)
-        page.js(f"(i => {{ i.value = {json.dumps(folder)}; i.dispatchEvent(new Event('change')); }})"
-                "(document.querySelector('[data-hookdir=\"api\"]')); document.querySelector('[data-hook=\"api\"]').click()")
-        self.assertEqual(page.js("document.getElementById('rulesResult').textContent"), "", "said for the rules shown before")
-        hooked = "Edit(~/code/api/.claude/settings.local.json)"
-        self.assertEqual(page.js("document.getElementById('rules').textContent"), ",\n".join(f'"{rule}"' for rule in rules + [hooked]),
+        self.assertEqual(page.js("document.getElementById('permRules').textContent"), ",\n".join(f'"{rule}"' for rule in rules),
                          "shown as written")
-        [added, detail] = press()
-        self.assertEqual(added, ["ok", "Added 1 rule to ~/.claude/settings.json; 5 already there."])
-        self.assertRegex(detail[1], r"^" + re.escape(hooked) + r"Backup: ~/\.claude/settings\.json\.bak-pr-watch-\d{14}$")
+        had = os.path.exists(settings)
+        [kind, said] = press()
+        self.assertEqual(kind, "")
+        self.assertRegex(said, r"^Added 5 rules to ~/\.claude/settings\.json" + (r" \(backup: .+/backups/settings\.json\.\d{14}(-\d+)?\)" if had else "") + r"\.$")
+        self.assertEqual(press(), ["", "Already there: all 5 are in ~/.claude/settings.json. Nothing changed."])
         with open(settings) as source:
-            self.assertEqual(json.load(source)["permissions"]["allow"], rules + [hooked])
-        # a folder outside the home folder: "//..." (bin/setup.py rule_path), as the page shows it and as it is added
-        outside = os.path.realpath(tempfile.mkdtemp(prefix="pr-watch-outside-", dir=os.path.dirname(home)))
-        self.addCleanup(shutil.rmtree, outside, True)
-        page.js(f"(i => {{ i.value = {json.dumps(outside)}; i.dispatchEvent(new Event('change')); }})"
-                "(document.querySelector('[data-hookdir=\"web\"]')); document.querySelector('[data-hook=\"web\"]').click()")
-        page.wait(f"hookState[{json.dumps(outside)}] && hookState[{json.dumps(outside)}].ok")
-        elsewhere = f"Edit(/{outside}/.claude/settings.local.json)"
-        self.assertTrue(elsewhere.startswith("Edit(//"), elsewhere)
-        self.assertEqual(page.js("document.getElementById('rules').textContent"),
-                         ",\n".join(f'"{rule}"' for rule in rules + [hooked, elsewhere]), "shown as written")
-        [added, detail] = press()
-        self.assertEqual(added, ["ok", "Added 1 rule to ~/.claude/settings.json; 6 already there."])
-        self.assertRegex(detail[1], r"^" + re.escape(elsewhere) + r"Backup: ~/\.claude/settings\.json\.bak-pr-watch-\d{14}(-\d+)?$")
-        with open(settings) as source:
-            self.assertEqual(json.load(source)["permissions"]["allow"], rules + [hooked, elsewhere])
+            self.assertEqual(json.load(source)["permissions"]["allow"][-5:], rules)
         # a file it refuses (test_server has them): said in red; not here, where errors.log is shared
         page.js("post = async () => ({ok: false, message: 'Not added: ~/.claude/settings.json is not valid JSON'}); 0")
-        self.assertEqual(press(), [["err", "Not added: ~/.claude/settings.json is not valid JSON"]])
+        self.assertEqual(press(), ["err", "Not added: ~/.claude/settings.json is not valid JSON"])
         self.assertEqual(page.errors(), [])
 
     def test_health_sits_on_top_of_the_errors_panel_and_an_announced_error_is_a_toast(self):

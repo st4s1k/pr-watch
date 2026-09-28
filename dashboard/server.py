@@ -116,11 +116,12 @@ while someone looks at it.
                            "app": true in the desktop app (it has no Desktop app to build), "watcherElsewhere": the
                            job of this config's LaunchAgent when it runs another copy (Install moves it here), and in
                            the app before its first setup "importFrom": the job of another copy to import from
-    POST /api/setup/...    fix, login, repos, readable, jira, hook-preview, rules, install, uninstall, import (see
-                           setup.html). rules {"dirs": [...]} adds the permission rules to ~/.claude/settings.json
-                           (a backup first). import copies that copy's config.json here, keeping its state folder.
-                           install refuses a session-hook folder that cannot take the hook ("hooks.<i>" errors)
-                           before it saves anything. uninstall {"preview": true} lists the guard's standing holds;
+    POST /api/setup/...    fix, login, repos, readable, jira, rules, install, uninstall, import (see
+                           setup.html). rules adds the permission rules to ~/.claude/settings.json (a backup first,
+                           into <state_dir>/backups/; Settings' "Add them for me"). import copies that copy's
+                           config.json here, keeping its state folder. install with session_list on refuses a
+                           ~/.claude/settings.json it cannot add the hook to ("session_list" error) before it saves
+                           anything. uninstall {"preview": true} lists the guard's standing holds;
                            {"release": ["web#77", ...]} dismisses those after the watcher is removed.
 
 /api/status also carries "background" ({"active", "why", "failing", "wanted"}: whether the watcher starts the review
@@ -1409,10 +1410,27 @@ def apply_config(raw, check_only, request=None):
     if existed and os.path.exists(os.path.join(HOME, "Library", "LaunchAgents", old["label"] + ".plist")) \
             and any(SETTINGS[key] != old[key] for key in PLIST_KEYS):
         applied += follow_config(old, SETTINGS)
+    if bool(SETTINGS.get("session_list")) != bool(old.get("session_list")):
+        applied.append(session_hook(SETTINGS))
     os.makedirs(WATCH_DIR, exist_ok=True)
     save_address()
     cache["at"] = 0.0
     return {"ok": True, "errors": {}, "config": prwatch.read_raw(), "applied": applied}
+
+
+def session_hook(config):
+    """Adds or takes out the one SessionStart hook in ~/.claude/settings.json to follow session_list. Returns what
+    it did; a settings file it cannot use is left alone and said in the Errors panel."""
+    on = bool(config.get("session_list"))
+    status_text, path, backup = setup.merge_hook(remove=not on, config=config)
+    if status_text.startswith("failed: "):
+        why = status_text[len("failed: "):]
+        report("settings", "error", f"Session hook not {'added' if on else 'removed'}: {why}", None,
+               "Make ~/.claude/settings.json valid JSON you can write, then switch it again in ⚙ Settings.")
+        return f"session hook not changed: {why}"
+    return {"added": "session hook added to ~/.claude/settings.json", "removed": "session hook removed from "
+            "~/.claude/settings.json"}.get(status_text, "session hook " + status_text) + \
+        (f" (backup: {backup})" if backup else "")
 
 
 def rollback_config(request=None):
@@ -1890,8 +1908,10 @@ def setup_state():
             "installed": os.path.exists(PLIST), "label": config["label"], "stateDir": config["state_dir"],
             "jira": {"site": (raw or {}).get("jira_site") or "", "email": email, "hasToken": bool(token),
                      "mode": mode},
-            "skills": setup.skills_state(), "hookCommand": setup.hook_command(),
-            "rules": setup.rules(config), "guardName": prwatch.GUARD, "guardHint": prwatch.GUARD_HINT,
+            "skills": setup.skills_state(),
+            # an older version's hook in a repo's folder: "Show waiting PRs when you start Claude" starts on
+            "oldHooks": raw is not None and "session_list" not in raw and setup.old_hooks(config),
+            "guardName": prwatch.GUARD, "guardHint": prwatch.GUARD_HINT,
             "brew": bool(setup.which("brew")), "dryRun": DRY_RUN, "support": support_info(), "app": bool(prwatch.APP),
             "held": held_in(cards),                       # the guard's holds: Manual keeps them until Check now
             "watcherElsewhere": prwatch.watcher_elsewhere(config),
@@ -1985,8 +2005,6 @@ def install_job(options, config_file, first_lines=()):
         command.append("--dry-run")
     if options.get("skills"):
         command.append("--skills")
-    for folder in options.get("hooks") or []:
-        command += ["--claude-hook", folder]
     job = {"lines": list(first_lines), "done": False, "ok": False, "command": " ".join(command[1:])}
     SETUP["job"] = job
 
@@ -2017,8 +2035,10 @@ def setup_install(request):
         return {"ok": False, "message": "the install is already running"}
     raw = request.get("config") or {}
     errors, clean = setup.validate(raw)
-    hooks = [str(folder) for folder in request.get("hooks") or []]
-    errors.update(hook_errors(hooks))                     # a folder typo stops here, before anything is installed
+    if clean.get("session_list"):                         # a settings file it cannot use stops here, before anything
+        status_text = setup.merge_hook(dry=True)[0]
+        if status_text.startswith("failed: "):
+            errors["session_list"] = status_text[len("failed: "):]
     if errors:
         return {"ok": False, "errors": errors, "message": "Some answers need a fix."}
     gate = guard_gate(clean, request)                     # the guard's "Will block now" list before any hold
@@ -2041,27 +2061,16 @@ def setup_install(request):
         if jira.get("email") and jira.get("token"):
             setup.jira_write(jira["email"].strip(), jira["token"].strip())
     released = release_answer(turning_off, request)
-    install_job({"skills": request.get("skills"), "hooks": hooks}, target, released)
+    install_job({"skills": request.get("skills")}, target, released)
     return {"ok": True, "message": "installing"}
 
 
-def hook_errors(folders):
-    """{"hooks.<i>": why} for each session-hook folder that cannot take the hook (no such folder, bad JSON)."""
-    errors = {}
-    for index, folder in enumerate(folders):
-        status_text = setup.merge_hook(folder, dry=True)[0] if folder.strip() else "failed: no folder given"
-        if status_text.startswith("failed"):
-            errors[f"hooks.{index}"] = status_text[len("failed: "):] if status_text.startswith("failed: ") else status_text
-    return errors
-
-
-def setup_rules(folders):
-    """The Extras step's "Add them for me": the permission rules it shows (this install's paths, and an Edit rule
-    for each session-hook folder) into permissions.allow in ~/.claude/settings.json, after a backup. Returns
+def setup_rules():
+    """Settings' "Add them for me": the permission rules it shows (this install's paths) into permissions.allow in
+    ~/.claude/settings.json, after a backup into <state_dir>/backups/. Returns
     {ok, status, added, present, path, backup, message}; a file it cannot use is left alone, and said in the
     Errors panel too."""
-    rules = list(dict.fromkeys(rule[1:-1] for rule in setup.rules(prwatch.load(allow_missing=True), folders)
-                               if "<repo dir>" not in rule))   # without the quotes, each once
+    rules = list(dict.fromkeys(rule[1:-1] for rule in setup.rules(prwatch.load(allow_missing=True))))   # no quotes
     status_text, path, backup, added = setup.merge_rules(rules, dry=DRY_RUN)
 
     def short(where):                                     # as the page says it: ~/.claude/settings.json
@@ -2281,6 +2290,7 @@ class Handler(BaseHTTPRequestHandler):
                             "hasBackup": os.path.exists(prwatch.config_path() + ".bak"),
                             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS,
                                              errors=prwatch.ERRORS_DEFAULTS), "rules": setup.RULES,
+                            "permissionRules": setup.rules(prwatch.load(allow_missing=True)),
                             "errors": config_problems(raw)})
         elif path == "/api/refs":
             self.send(200, {"repos": refs.status(prwatch.load(allow_missing=True))})
@@ -2497,14 +2507,8 @@ class Handler(BaseHTTPRequestHandler):
                                               str(request.get("email") or "").strip(),
                                               str(request.get("token") or "").strip())
                 result = {"ok": ok, "message": message}
-            elif name == "hook-preview":
-                folder = str(request.get("dir") or "")
-                status_text, path, backup, text = setup.merge_hook(folder, dry=True) if folder.strip() \
-                    else ("failed: no folder given", "", None, "")
-                result = {"ok": not status_text.startswith("failed"), "status": status_text, "path": path,
-                          "backup": backup}
             elif name == "rules":
-                result = setup_rules([str(folder) for folder in request.get("dirs") or [] if str(folder).strip()])
+                result = setup_rules()
             elif name == "install":
                 result = setup_install(request)
             elif name == "import":

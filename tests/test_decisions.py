@@ -1111,36 +1111,166 @@ class Times(unittest.TestCase):
                          ("Still failing since yesterday 23:30: web watch failed: HTTP 500", "Error · watcher"))
 
 
+def git_clone(test, folder, remote=None):
+    """A git repo at `folder` (made), its origin `remote` when given."""
+    os.makedirs(folder, exist_ok=True)
+    for args in [["init", "-q"]] + ([["remote", "add", "origin", remote]] if remote else []):
+        subprocess.run(["git", "-C", folder] + args, check=True, capture_output=True)
+    return folder
+
+
+OLD_HOOK = {"type": "command", "command": "PR_WATCH_CONFIG=/old/config.json '/Applications/PR Watch.app/Contents/"
+                                          "Resources/pr-watch/bin/session-start.sh'"}
+THEIRS = {"type": "command", "command": "~/bin/my-own-hook.sh"}
+
+
 class Hook(unittest.TestCase):
-    def test_merge_keeps_other_settings_and_backs_up(self):
-        folder = temp_folder(self)
-        os.makedirs(os.path.join(folder, ".claude"))
-        path = os.path.join(folder, ".claude", "settings.local.json")
-        with open(path, "w") as out:
-            json.dump({"permissions": {"allow": ["Bash(ls:*)"]}}, out)
-        status, _, backup, _ = setup.merge_hook(folder, dry=True)
-        self.assertEqual(status, "would add")
-        with open(path) as saved:
-            self.assertNotIn("hooks", json.load(saved))
-        status, _, backup, _ = setup.merge_hook(folder)
+    """Nothing written into your repos: the PR list for sessions you open is one hook in ~/.claude/settings.json."""
+
+    def setUp(self):
+        self.home = temp_folder(self)
+        self.config = {"state_dir": os.path.join(self.home, "state"), "label": "x.pr-watch"}
+        patch = mock.patch.object(setup, "HOME", self.home)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.path = os.path.join(self.home, ".claude", "settings.json")
+
+    def settings(self):
+        with open(self.path) as source:
+            return json.load(source)
+
+    def test_one_hook_at_user_level_keeps_the_rest_and_backs_up_into_the_state_folder(self):
+        os.makedirs(os.path.dirname(self.path))
+        mine = {"permissions": {"allow": ["Bash(ls:*)"]}, "hooks": {"SessionStart": [{"hooks": [THEIRS]}]}}
+        with open(self.path, "w") as out:
+            json.dump(mine, out)
+        self.assertEqual(setup.merge_hook(dry=True, config=self.config)[0], "would add")
+        self.assertEqual(self.settings(), mine, "a dry run writes nothing")
+        status, _, backup = setup.merge_hook(config=self.config)
         self.assertEqual(status, "added")
-        self.assertTrue(os.path.exists(backup))
-        with open(path) as saved:
-            merged = json.load(saved)
-        self.assertEqual(merged["permissions"], {"allow": ["Bash(ls:*)"]})
-        self.assertIn("bin/session-start.sh", merged["hooks"]["SessionStart"][0]["hooks"][0]["command"])
-        self.assertEqual(setup.merge_hook(folder)[0], "present")
+        self.assertEqual(os.path.dirname(backup), os.path.join(self.config["state_dir"], "backups"))
+        with open(backup) as source:
+            self.assertEqual(json.load(source), mine)
+        merged = self.settings()
+        self.assertEqual(merged["permissions"], mine["permissions"])
+        commands = [hook["command"] for group in merged["hooks"]["SessionStart"] for hook in group["hooks"]]
+        self.assertEqual(len(commands), 2)
+        self.assertEqual(commands[0], THEIRS["command"])
+        self.assertIn(REPO + "/bin/session-start.sh", commands[1])
+        self.assertEqual(setup.merge_hook(config=self.config)[0], "present", "once")
+        self.assertEqual(os.listdir(os.path.dirname(self.path)), ["settings.json"], "no backup next to it")
+        self.assertEqual(setup.merge_hook(remove=True, config=self.config)[0], "removed")
+        self.assertEqual(self.settings(), mine, "only pr-watch's hook goes")
+        self.assertEqual(setup.merge_hook(remove=True, config=self.config)[0], "absent")
+
+    def test_an_older_path_is_pointed_here_and_a_broken_file_left_alone(self):
+        os.makedirs(os.path.dirname(self.path))
+        with open(self.path, "w") as out:
+            json.dump({"hooks": {"SessionStart": [{"hooks": [OLD_HOOK]}, {"hooks": [dict(OLD_HOOK)]}]}}, out)
+        self.assertEqual(setup.merge_hook(config=self.config)[0], "added")
+        starts = self.settings()["hooks"]["SessionStart"]
+        self.assertEqual([[hook["command"] for hook in group["hooks"]] for group in starts], [[setup.hook_command()]])
+        with open(self.path, "w") as out:
+            out.write("{not json")
+        self.assertTrue(setup.merge_hook(config=self.config)[0].startswith("failed: "))
+        with open(self.path) as source:
+            self.assertEqual(source.read(), "{not json")
 
     def test_rules_carry_the_real_paths(self):
-        # Edit rules are paths as Claude Code reads them: "~/..." under the home folder, "//..." for another absolute
-        # path (a single slash is from the settings file's folder); Bash rules are commands, the path as typed
-        rules = setup.rules({"label": "x.pr-watch"},
-                            hook_dirs=["/tmp/some-repo", os.path.join(setup.HOME, "code", "api") + "/", "~/code/web"])
-        self.assertEqual(rules, ['"Bash(launchctl:*)"', '"Bash(plutil:*)"', '"Edit(~/Library/LaunchAgents/x.pr-watch.plist)"',
-                                 f'"Bash({REPO}/install.sh:*)"', f'"Bash({REPO}/bin/pr-watch-ctl.sh:*)"',
-                                 '"Edit(//tmp/some-repo/.claude/settings.local.json)"',
-                                 '"Edit(~/code/api/.claude/settings.local.json)"', '"Edit(~/code/web/.claude/settings.local.json)"'])
-        self.assertEqual(setup.rules({"label": "x.pr-watch"})[-1], '"Edit(<repo dir>/.claude/settings.local.json)"')
+        # Edit rules are paths as Claude Code reads them: "~/..." under the home folder; Bash rules are commands,
+        # the path as typed. No rule for a file in a repo: nothing is written there
+        self.assertEqual(setup.rules({"label": "x.pr-watch"}),
+                         ['"Bash(launchctl:*)"', '"Bash(plutil:*)"', f'"Edit(~/Library/LaunchAgents/x.pr-watch.plist)"',
+                          f'"Bash({REPO}/install.sh:*)"', f'"Bash({REPO}/bin/pr-watch-ctl.sh:*)"'])
+        self.assertEqual(setup.rule_path("/tmp/some-repo"), "//tmp/some-repo")
+
+    def old_repo(self, name, settings, tracked=()):
+        """A clone with what an older version wrote in .claude/: `settings` as settings.local.json, two of its
+        backups, and `tracked` (names in .claude/) committed."""
+        folder = git_clone(self, os.path.join(self.home, "code", name))
+        claude = os.path.join(folder, ".claude")
+        os.makedirs(claude)
+        with open(os.path.join(claude, "settings.local.json"), "w") as out:
+            json.dump(settings, out)
+        for backup in ("settings.local.json.bak-20260901101010", "settings.local.json.bak-before-pr-watch-cleanup"):
+            with open(os.path.join(claude, backup), "w") as out:
+                out.write("{}")
+        for name in tracked:
+            subprocess.run(["git", "-C", folder, "add", "-f", ".claude/" + name], check=True, capture_output=True)
+        return folder
+
+    def test_clean_up_takes_out_only_what_pr_watch_wrote(self):
+        mine = {"permissions": {"allow": ["Bash(ls:*)"]}, "hooks": {"SessionStart": [{"hooks": [THEIRS, OLD_HOOK]}]}}
+        kept = self.old_repo("api", mine)
+        os.makedirs(os.path.join(kept, ".claude", "agents"))
+        self.assertEqual(setup.clean_repo(kept, dry=True)[0], True)
+        self.assertEqual(len(os.listdir(os.path.join(kept, ".claude"))), 4, "a dry run changes nothing")
+        had, done = setup.clean_repo(kept)
+        self.assertTrue(had, done)
+        self.assertEqual(sorted(os.listdir(os.path.join(kept, ".claude"))), ["agents", "settings.local.json"])
+        with open(os.path.join(kept, ".claude", "settings.local.json")) as source:
+            self.assertEqual(json.load(source), {"permissions": {"allow": ["Bash(ls:*)"]},
+                                                 "hooks": {"SessionStart": [{"hooks": [THEIRS]}]}})
+        gone = self.old_repo("web", {"hooks": {"SessionStart": [{"hooks": [OLD_HOOK]}]}})
+        self.assertEqual(setup.clean_repo(gone)[0], True)
+        self.assertEqual(os.listdir(gone), [".git"], "an emptied file goes, then the emptied .claude/")
+        mine = {"hooks": {"SessionStart": [{"hooks": [OLD_HOOK]}]}}
+        tracked = self.old_repo("jobs", mine, tracked=("settings.local.json", "settings.local.json.bak-20260901101010"))
+        self.assertFalse(setup.clean_repo(tracked)[0], "left working there: no second hook for it")
+        self.assertEqual(sorted(os.listdir(os.path.join(tracked, ".claude"))),
+                         ["settings.local.json", "settings.local.json.bak-20260901101010"], "git tracks them")
+        with open(os.path.join(tracked, ".claude", "settings.local.json")) as source:
+            self.assertEqual(json.load(source), mine)
+        self.assertEqual(setup.clean_repo(os.path.join(self.home, "code", "none")), (False, []))
+
+    def test_an_update_moves_old_hooks_to_the_one_switch(self):
+        folder = self.old_repo("api", {"hooks": {"SessionStart": [{"hooks": [OLD_HOOK]}]}})
+        raw = {"me": "octo", "state_dir": self.config["state_dir"], "repos": [{"repo": "acme/api", "folder": folder}]}
+        config_file = os.path.join(self.home, "config.json")
+        with open(config_file, "w") as out:
+            json.dump(raw, out)
+        os.makedirs(self.config["state_dir"])
+        with mock.patch.dict(os.environ, {"PR_WATCH_CONFIG": config_file}):
+            config = prwatch.load()
+            self.assertTrue(setup.old_hooks(config))
+            self.assertIn("would switch on", " ".join(setup.clean_repos(config, dry=True)))
+            self.assertEqual(os.listdir(os.path.join(folder, ".claude")).__len__(), 3)
+            steps = setup.clean_repos(config)
+            self.assertFalse(setup.old_hooks(config))
+            self.assertIs(prwatch.read_raw()["session_list"], True, steps)
+        self.assertEqual(os.listdir(folder), [".git"])
+        self.assertEqual(len(self.settings()["hooks"]["SessionStart"]), 1)
+        with open(os.path.join(self.config["state_dir"], "actions.log")) as source:
+            self.assertIn(f"pr-watch cleaned {os.path.realpath(folder)}/.claude: ", source.read())
+
+    def test_the_hook_finds_the_repo_by_its_git_origin(self):
+        config = {"session_list": True, "repos": [{"name": "api", "repo": "acme/api", "host": "github.com"},
+                                                  {"name": "svc", "repo": "Team/Svc", "host": "ghe.example.com"}]}
+        code = os.path.join(self.home, "code")
+        cases = {"https://github.com/acme/api.git": "api", "git@github.com:acme/api.git": "api",
+                 "ssh://git@ghe.example.com:22/team/svc": "svc", "https://ghe.example.com/team/svc/": "svc",
+                 "https://github.com/acme/other.git": None, "https://gitlab.com/acme/api.git": None,
+                 "/some/local/path": None}
+        for index, (remote, wanted) in enumerate(cases.items()):
+            folder = git_clone(self, os.path.join(code, str(index)), remote)
+            found = prwatch.session_repo(config, folder)
+            self.assertEqual(found and found["name"], wanted, remote)
+        inside = os.path.join(code, "0", "src", "deep")
+        os.makedirs(inside)
+        self.assertEqual(prwatch.session_repo(config, inside)["name"], "api", "a subfolder counts")
+        self.assertIsNone(prwatch.session_repo(config, self.home), "not a clone")
+        self.assertIsNone(prwatch.session_repo(dict(config, session_list=False), os.path.join(code, "0")), "off")
+
+    def test_pr_watch_copies_keep_claude_out_of_git(self):
+        import background
+        folder = git_clone(self, os.path.join(self.home, "copy"))
+        exclude = os.path.join(folder, ".git", "info", "exclude")
+        with open(exclude, "w") as out:
+            out.write("*.log")                              # no newline at the end
+        background.exclude_claude(folder)
+        background.exclude_claude(folder)
+        with open(exclude) as source:
+            self.assertEqual(source.read(), "*.log\n.claude/\n")
 
     def test_two_presses_in_one_second_keep_every_backup(self):
         home = temp_folder(self)
@@ -1155,7 +1285,7 @@ class Hook(unittest.TestCase):
                 return datetime(2026, 9, 26, 16, 30, 24)
         with mock.patch.object(setup, "HOME", home), mock.patch.object(setup, "datetime", Now):
             backups = [setup.merge_rules([rule])[2] for rule in ("Bash(a)", "Bash(b)", "Bash(c)")]
-        stamp = path + ".bak-pr-watch-20260926163024"
+        stamp = os.path.join(prwatch.load(allow_missing=True)["state_dir"], "backups", "settings.json.20260926163024")
         self.assertEqual(backups, [stamp, stamp + "-2", stamp + "-3"])
         kept = []
         for backup in backups:

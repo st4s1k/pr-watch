@@ -550,6 +550,8 @@ class Background(unittest.TestCase):
                          "no folder in the config: a clone pr-watch keeps")
         self.assertTrue(os.path.isdir(os.path.join(self.box.state, "checkouts", "api", ".git")))
         self.assertEqual(run["cwd"], os.path.join(self.box.state, "checkouts", "api"))
+        with open(os.path.join(self.box.state, "checkouts", "api", ".git", "info", "exclude")) as source:
+            self.assertIn(".claude/\n", source.read(), "what a session leaves in .claude/ can never be staged")
         self.assertEqual(self.trusted(), [os.path.realpath(os.path.join(self.box.state, "checkouts", "api"))],
                          "its own copy: no \"Is this a project you trust?\" waiting for an answer")
         self.assertEqual((run["env"]["PR_WATCH_BACKGROUND"], run["env"]["PR_WATCH_CONFIG"]), ("pr-watch-api-215", self.box.config))
@@ -751,6 +753,28 @@ class Background(unittest.TestCase):
         self.assertEqual((self.box.git(folder, "rev-parse", "origin/main"), self.box.git(folder, "rev-parse", "HEAD")),
                          (newer, first), "fetched; your branch stays where it was")
         self.assertEqual(self.box.git(folder, "status", "--porcelain"), "?? mine.txt")
+
+    def test_the_user_level_hook_speaks_only_in_a_clone_of_a_watched_repo(self):
+        clone, other, plain = (os.path.join(self.box.home, "code", name) for name in ("api", "other", "notes"))
+        for folder, remote in ((clone, "git@github.com:acme/api.git"), (other, "https://github.com/acme/other.git")):
+            self.box.git(self.box.home, "init", "-q", folder)
+            self.box.git(folder, "remote", "add", "origin", remote)
+        os.makedirs(os.path.join(clone, "src"))
+        os.makedirs(plain)
+
+        def hook(folder):
+            return self.box.run(START, stdin=json.dumps({"session_id": "session-a", "cwd": folder}))
+        self.assertEqual(hook(clone).stdout, "", "the switch is off by default")
+        self.box.edit_config(lambda c: c.update(session_list=True))
+        for folder in (clone, os.path.join(clone, "src")):
+            self.assertIn("This session: session-a", hook(folder).stdout, folder)
+        for folder in (other, plain):
+            result = hook(folder)
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""), folder)
+        # as the user-level hook (--watched-only): no cwd in its input means this folder; never a list by default
+        for folder, speaks in ((plain, False), (os.path.join(clone, "src"), True)):
+            result = self.box.run(START + ["--watched-only"], stdin=json.dumps({"session_id": "session-a"}), cwd=folder)
+            self.assertEqual(("This session: session-a" in result.stdout, result.returncode), (speaks, 0), folder)
 
     def test_the_hook_asks_no_session_to_watch(self):
         hook = self.box.run(START, stdin=json.dumps({"session_id": "session-a"}))

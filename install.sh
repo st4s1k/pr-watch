@@ -5,8 +5,9 @@
 #   ./install.sh --check             check every dependency, print OK / MISSING with the fix, change nothing
 #   ./install.sh --dry-run           print every action, change nothing
 #   ./install.sh --setup             open the setup wizard in the browser instead
-#   ./install.sh --claude-hook DIR   also add the SessionStart hook to DIR/.claude/settings.local.json (backup first;
-#                                    repeat for more repos)
+#   ./install.sh --session-list      show the PRs waiting for you when you start Claude in a clone of a watched repo:
+#                                    one SessionStart hook in ~/.claude/settings.json, nothing in the repos
+#                                    (config.json "session_list"; the install follows it on or off)
 #   ./install.sh --skills            also link the repo's skills into ~/.claude/skills (see README)
 #   ./install.sh --force-skills      like --skills, and replace existing skill folders (moved to a backup)
 #   ./install.sh --rules             print the permission rules a coding agent needs for this install
@@ -17,13 +18,13 @@
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "$0")" && pwd)
-DRY=0; HOOK_DIRS=(); SKILLS=0; FORCE_SKILLS=0; APP=1; CHECK=0; RULES=0; JIRA=0; WAIT=1; SETUP=0
+DRY=0; SESSION_LIST=0; SKILLS=0; FORCE_SKILLS=0; APP=1; CHECK=0; RULES=0; JIRA=0; WAIT=1; SETUP=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --check) CHECK=1 ;;
     --dry-run) DRY=1 ;;
     --setup) SETUP=1 ;;
-    --claude-hook) HOOK_DIRS+=("${2:?--claude-hook needs a directory}"); shift ;;
+    --session-list) SESSION_LIST=1 ;;
     --skills) SKILLS=1 ;;
     --force-skills) SKILLS=1; FORCE_SKILLS=1 ;;
     --rules) RULES=1 ;;
@@ -86,7 +87,7 @@ say "config: $PR_WATCH_CONFIG ($TITLE, label $LABEL, $EVERY)"
 
 # --jira and --rules work on their own: they do not install anything
 if [ $JIRA = 1 ]; then setup_py jira; exit $?; fi
-if [ $RULES = 1 ] && [ $SKILLS = 0 ] && [ ${#HOOK_DIRS[@]} = 0 ]; then
+if [ $RULES = 1 ] && [ $SKILLS = 0 ]; then
   echo "Permission rules for a coding agent in auto mode (add to permissions.allow in ~/.claude/settings.json):"
   setup_py rules; exit 0
 fi
@@ -107,14 +108,6 @@ else echo "$out" >&2; fail "gh must post as the login in config.json (\"me\"), o
 if out=$(setup_py readable 2>&1); then say "every repo is readable"
 elif [ $DRY = 1 ]; then echo "$out" | grep -v '^readable' | sed 's/^/• WARNING: /'
 else echo "$out" | grep -v '^readable' >&2; fail "fix the repo names (owner/name) or your access, then run ./install.sh again"; fi
-# every --claude-hook folder must take the hook: a typo stops here, before the watcher is loaded
-for dir in ${HOOK_DIRS[@]+"${HOOK_DIRS[@]}"}; do
-  if ! out=$(setup_py hook "$dir" --dry-run 2>&1); then
-    if [ $DRY = 1 ]; then echo "$out" | head -1 | sed 's/^/• WARNING: /'
-    else echo "$out" | head -1 >&2; fail "fix the folder given to --claude-hook, then run ./install.sh again"; fi
-  fi
-done
-
 # 4. State folder
 say "state folder: $STATE"
 run mkdir -p "$STATE"
@@ -189,16 +182,20 @@ if [ $SKILLS = 1 ]; then
   done
 fi
 
-# 8. Optional: the SessionStart hook, merged into each repo's .claude/settings.local.json (backup first)
-HOOK_FAILED=0                                      # checked above; a failure here must not skip the first check
-for dir in ${HOOK_DIRS[@]+"${HOOK_DIRS[@]}"}; do
-  if [ $DRY = 1 ]; then setup_py hook "$dir" --dry-run | sed 's/^/• /' || true
-  else setup_py hook "$dir" | sed 's/^/• /' || HOOK_FAILED=1; fi
-done
-if [ $SKILLS = 1 ] || [ ${#HOOK_DIRS[@]} -gt 0 ] || [ $RULES = 1 ]; then
+# 8. Nothing in the repos: what older versions wrote there goes; the PR list for Claude sessions you open is one
+#    hook in ~/.claude/settings.json (config.json "session_list"), added or taken out to follow the switch
+HOOK_FAILED=0                                      # a failure here must not skip the first check
+if [ $SESSION_LIST = 1 ]; then run "$PY" "$REPO_DIR/bin/prwatch.py" set-session-list true; fi
+if [ $DRY = 1 ]; then setup_py clean-repos --dry-run | sed 's/^/• /' || true
+else setup_py clean-repos | sed 's/^/• /' || true; fi
+HOOK=unhook
+if [ $SESSION_LIST = 1 ] || [ "$("$PY" "$REPO_DIR/bin/prwatch.py" get session_list)" = true ]; then HOOK=hook; fi
+if [ $DRY = 1 ]; then setup_py $HOOK --dry-run | sed 's/^/• /' || true
+else setup_py $HOOK | sed 's/^/• /' || HOOK_FAILED=1; fi
+if [ $SKILLS = 1 ] || [ $RULES = 1 ]; then
   echo
   echo "A coding agent in auto mode needs these rules in permissions.allow (~/.claude/settings.json):"
-  setup_py rules ${HOOK_DIRS[@]+"${HOOK_DIRS[@]}"}
+  setup_py rules
 fi
 
 # 9. Show it working: wait for the first check (Manual: none to wait for), then one test notification
@@ -214,6 +211,6 @@ if [ $WAIT = 1 ]; then
   fi
   say "$("$PY" "$REPO_DIR/bin/prwatch.py" notify-test)"
 fi
-[ $HOOK_FAILED = 0 ] || fail "installed and running, but the session hook was not added (the hook line above)"
+[ $HOOK_FAILED = 0 ] || fail "installed and running, but the session hook in ~/.claude/settings.json was not changed (the line above)"
 if [ $IN_APP = 1 ]; then echo "Done. The dashboard is in the app."
 else echo "Done. Open the dashboard: the \"$TITLE\" app on your Desktop, or: bin/pr-watch-ctl.sh status"; fi

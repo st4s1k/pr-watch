@@ -290,8 +290,25 @@ def checkout(config, repo):
             prwatch.gh_text(repo["host"], "repo", "clone", repo["repo"], where, "--", "--filter=blob:none", "--quiet",
                             timeout=600)
         trust(config, where)
+        exclude_claude(where)
     refs.ask_origin(where, refs.fetchable(where), "fetch", "--quiet", "origin")
     return where
+
+
+def exclude_claude(where):
+    """Puts `.claude/` in the copy's .git/info/exclude, once: what a review session leaves there (Claude Code's own
+    folder) can never be staged. Only in pr-watch's own copies; a folder of yours is left as it is."""
+    path = os.path.join(where, ".git", "info", "exclude")
+    try:
+        with open(path) as source:
+            text = source.read()
+    except FileNotFoundError:
+        text = ""
+    if ".claude/" in text.split("\n"):
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a") as out:
+        out.write(("\n" if text and not text.endswith("\n") else "") + ".claude/\n")
 
 
 def trust(config, where):

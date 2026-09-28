@@ -602,15 +602,19 @@ class Unbuilt(unittest.TestCase, App):
         self.assertEqual(job["EnvironmentVariables"]["PR_WATCH_CONFIG"], self.config)
         self.assertEqual(job["StandardOutPath"], os.path.join(self.support, "state", "pr-watchd.out"))
         # the session hook of an app install: its paths have spaces, and the command still runs
-        folder = os.path.join(self.box.home, "code", "api")
-        os.makedirs(folder)
-        hooked = self.py("setup.py", "hook", folder)
+        hooked = self.py("setup.py", "hook")
         self.assertEqual(hooked.returncode, 0, hooked.stdout + hooked.stderr)
-        with open(os.path.join(folder, ".claude", "settings.local.json")) as source:
+        with open(os.path.join(self.box.home, ".claude", "settings.json")) as source:
             command = json.load(source)["hooks"]["SessionStart"][0]["hooks"][0]["command"]
         self.assertIn("'" + os.path.join(self.app, PART, "bin", "session-start.sh") + "'", command)
-        started = self.box.run(["/bin/bash", "-c", command], env={"PR_WATCH_CONFIG": "", "PR_WATCH_SESSION": "s1"},
-                               stdin="")
+        self.configure(session_list=True)
+        clone = os.path.join(self.box.home, "code", "api")         # the hook speaks only in a clone of a watched repo
+        self.box.git(self.box.home, "init", "-q", clone)
+        self.box.git(clone, "remote", "add", "origin", "git@github.com:acme/api.git")
+        quiet = self.box.run(["/bin/bash", "-c", command], env={"PR_WATCH_CONFIG": ""}, stdin="{}", cwd=self.box.home)
+        self.assertEqual((quiet.returncode, quiet.stdout), (0, ""), "no cwd given, and this folder is no clone: nothing")
+        started = self.box.run(["/bin/bash", "-c", command], env={"PR_WATCH_CONFIG": ""},
+                               stdin=json.dumps({"session_id": "s1", "cwd": clone}))
         self.assertIn(f"runs as LaunchAgent test.pr-watch.{self.box.id} over the repos in {self.config}.", started.stdout)
         self.assertIn(os.path.join(self.app, PART, "bin").replace(" ", "\\ ") + "/watch-prs.py claim", started.stdout)
 
@@ -691,7 +695,7 @@ class Unbuilt(unittest.TestCase, App):
         os.makedirs(desktop)
         removed = self.box.run([os.path.join(self.app, PART, "uninstall.sh"), "--keep-holds"], env=self.env)
         self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
-        self.assertIn("Removed the LaunchAgent and the skill links.", removed.stdout)
+        self.assertIn("Removed the LaunchAgent, the skill links and the session hook.", removed.stdout)
         self.assertIn("To remove the app itself, drag it from Applications to the Trash.", removed.stdout)
         self.assertTrue(os.path.isdir(desktop))
 

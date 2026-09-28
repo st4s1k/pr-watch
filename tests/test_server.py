@@ -360,6 +360,26 @@ class Changes(unittest.TestCase):
         self.api = Client(base, token)
         return self.api.status()
 
+    def test_the_session_list_switch_in_settings_adds_and_removes_the_one_hook(self):
+        settings = os.path.join(self.box.home, ".claude", "settings.json")
+        os.makedirs(os.path.dirname(settings))
+        with open(settings, "w") as out:
+            json.dump({"model": "yours"}, out)
+        _, saved = self.api.call("/api/config")
+        self.assertEqual(saved["defaults"]["session_list"], False)
+        self.assertIn(f'"Bash({REPO}/bin/pr-watch-ctl.sh:*)"', saved["permissionRules"])
+        code, answer = self.api.call("/api/config", {"config": dict(saved["config"], session_list=True)})
+        self.assertEqual(code, 200, answer)
+        self.assertIn("session hook added to ~/.claude/settings.json", " ".join(answer["applied"]))
+        with open(settings) as source:
+            hooks = json.load(source)["hooks"]["SessionStart"]
+        self.assertIn(REPO + "/bin/session-start.sh", hooks[0]["hooks"][0]["command"])
+        code, answer = self.api.call("/api/config", {"config": dict(saved["config"], session_list=False)})
+        self.assertIn("session hook removed from ~/.claude/settings.json", " ".join(answer["applied"]))
+        with open(settings) as source:
+            self.assertEqual(json.load(source), {"model": "yours"})
+        self.assertFalse(os.path.exists(os.path.join(self.box.home, "code")), "nothing in a repo folder")
+
     def test_a_card_marks_the_check_the_approval_does_not_wait_for(self):
         self.box.edit_config(lambda c: c.update(approval_skip_checks=["deploy"]))
         self.box.repo("acme/web", lambda r: r["runs"]["0770000000000000000000000000000000000077"].insert(0, {
@@ -1913,12 +1933,12 @@ class Wizard(unittest.TestCase):
             self.assertFalse(state["configured"])
             config = dict(state["defaults"], github_host="github.com", me="octo-reviewer", title="Wizard PR watch",
                           state_dir=box.state, label=f"test.pr-watch.{box.id}", tickets_dir=os.path.join(box.home, "t"),
-                          update_check_interval=0,
+                          update_check_interval=0, session_list=True,
                           repos=[{"repo": "acme/api", "name": "api", "blocker": True},
                                  {"repo": "acme/web", "name": "web", "blocker": True}])
             hook_dir = os.path.join(box.home, "code", "api")
-            os.makedirs(hook_dir)
-            request = {"config": config, "skills": True, "hooks": [hook_dir],
+            os.makedirs(os.path.join(hook_dir, ".git"))
+            request = {"config": config, "skills": True,
                        "jira": {"email": "me@example.com", "token": "t0k3n"}}
             code, answer = api.call("/api/setup/install", request)
             self.assertEqual(code, 400, "the guard lists what it would hold before anything is installed")
@@ -1931,7 +1951,8 @@ class Wizard(unittest.TestCase):
             self.assertTrue(job["ok"], text)
             self.assertIn("first check OK: 2 repos, 8 open PRs", text)
             self.assertIn("test notification sent", text)
-            self.assertIn("hook: added to", text)
+            self.assertIn(f"session hook: added ({box.home}/.claude/settings.json)", text)
+            self.assertEqual(os.listdir(hook_dir), [".git"], "nothing written in the repo")
             self.assertTrue(os.path.exists(os.path.join(box.home, "Library", "LaunchAgents", f"test.pr-watch.{box.id}.plist")))
             self.assertEqual(oct(os.stat(os.path.join(box.home, ".config", "jira", "credentials")).st_mode & 0o777), "0o600")
             holds = [m for m in box.mutations() if m["method"] == "POST"]
@@ -1943,21 +1964,21 @@ class Wizard(unittest.TestCase):
             self.assertTrue(all(line.endswith("review: notify only (first look)") for line in events), events)
             self.assertEqual(box.state_file("review-count.json"), "", "the first look uses up no automatic review")
 
-    def test_a_hook_folder_typo_stops_before_anything_is_installed(self):
+    def test_a_broken_claude_settings_file_stops_the_session_list_before_anything_is_installed(self):
         with Sandbox(config=False, seed=False) as box:
+            os.makedirs(os.path.join(box.home, ".claude"))
+            with open(os.path.join(box.home, ".claude", "settings.json"), "w") as out:
+                out.write("{ not json")
             proc, base, token = box.start_server("--setup")
             api = Client(base, token)
             _, state = api.call("/api/setup/state")
             config = dict(state["defaults"], github_host="github.com", me="octo-reviewer", state_dir=box.state,
                           label=f"test.pr-watch.{box.id}", tickets_dir=os.path.join(box.home, "t"), update_check_interval=0,
                           repos=[{"repo": "acme/api", "name": "api", "blocker": False}])
-            typo = os.path.join(box.home, "code", "api-typo")
-            code, answer = api.call("/api/setup/hook-preview", {"dir": typo})
-            self.assertEqual((code, answer["ok"]), (400, False))
-            self.assertIn("no folder", answer["status"])
-            code, answer = api.call("/api/setup/install", {"config": config, "hooks": [typo]})
+            self.assertEqual(api.call("/api/setup/hook-preview", {"dir": box.home})[0], 404, "no per-repo hook any more")
+            code, answer = api.call("/api/setup/install", {"config": dict(config, session_list=True)})
             self.assertEqual(code, 400)
-            self.assertIn("no folder", answer["errors"]["hooks.0"])
+            self.assertIn("is not valid JSON", answer["errors"]["session_list"])
             self.assertFalse(os.path.exists(box.config), "nothing saved")
             self.assertEqual(api.call("/api/setup/progress")[1].get("idle"), True, "install.sh never ran")
 
@@ -1970,24 +1991,25 @@ class Wizard(unittest.TestCase):
             base_rules = ["Bash(launchctl:*)", "Bash(plutil:*)", f"Edit(~/Library/LaunchAgents/test.pr-watch.{box.id}.plist)",
                           f"Bash({REPO}/install.sh:*)", f"Bash({REPO}/bin/pr-watch-ctl.sh:*)"]
 
+            folder = os.path.join(box.state, "backups")         # never next to the file
+
             def backups():
-                return sorted(name for name in os.listdir(os.path.dirname(settings)) if ".bak-pr-watch-" in name)
+                return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
 
             def saved(path=settings):
                 with open(path, encoding="utf-8") as source:
                     return json.load(source)
-            self.assertEqual(api.call("/api/setup/rules", {"dirs": []}, token=False)[0], 403)
+            self.assertEqual(api.call("/api/setup/rules", {}, token=False)[0], 403)
             self.assertFalse(os.path.exists(settings))
-            code, answer = api.call("/api/setup/rules", {"dirs": []})   # no file yet: made, with no backup
+            code, answer = api.call("/api/setup/rules", {})   # no file yet: made, with no backup
             self.assertEqual((code, answer["status"], answer["added"], answer["present"], answer["path"], answer["backup"]),
                              (200, "added", base_rules, [], "~/.claude/settings.json", None))
             self.assertEqual(saved(), {"permissions": {"allow": base_rules}})
             self.assertEqual(backups(), [])
-            code, answer = api.call("/api/setup/rules", {"dirs": []})   # the second press changes nothing
+            code, answer = api.call("/api/setup/rules", {})   # the second press changes nothing
             self.assertEqual((code, answer["status"], answer["added"], answer["present"], answer["backup"]),
                              (200, "present", [], base_rules, None))
             self.assertEqual(backups(), [])
-            hook_dir = os.path.join(box.home, "code", "api")
             mine = {"model": "opus", "env": {"TOKEN": "x", "NAME": "é"}, "statusLine": {"command": "echo → ✓ 😀"},
                     "permissions": {"deny": ["Bash(rm:*)"]}}   # no allow key
             for kept, allow in ((mine, []), ({"permissions": {"allow": ["Read(**)", "Bash(plutil:*)", "Read(**)"]}},
@@ -1998,10 +2020,9 @@ class Wizard(unittest.TestCase):
                     json.dump(kept, out, ensure_ascii=False)
                 os.chmod(settings, 0o600)
                 before = box.read(".claude", "settings.json")
-                # the same folder typed twice, and one outside the home folder
-                code, answer = api.call("/api/setup/rules", {"dirs": [hook_dir, "~/code/api/", "/opt/some-repo", " "]})
-                wanted = base_rules + ["Edit(~/code/api/.claude/settings.local.json)",
-                                       "Edit(//opt/some-repo/.claude/settings.local.json)"]
+                had = backups()
+                code, answer = api.call("/api/setup/rules", {})
+                wanted = base_rules
                 self.assertEqual(code, 200, answer)
                 self.assertEqual(answer["added"], [rule for rule in wanted if rule not in allow], "each rule once")
                 self.assertEqual(answer["present"], [rule for rule in wanted if rule in allow])
@@ -2011,10 +2032,11 @@ class Wizard(unittest.TestCase):
                 if kept is mine:                          # your own text as you wrote it, not \u escapes
                     with open(settings, encoding="utf-8") as source:
                         self.assertIn('"command": "echo → ✓ 😀"', source.read())
-                [backup] = backups()
-                self.assertEqual(answer["backup"], f"~/.claude/{backup}")
-                self.assertRegex(backup, r"^settings\.json\.bak-pr-watch-\d{14}$")
-                self.assertEqual(box.read(".claude", backup), before)
+                [backup] = [name for name in backups() if name not in had]
+                self.assertEqual(answer["backup"], f"~/state/backups/{backup}")
+                self.assertRegex(backup, r"^settings\.json\.\d{14}(-\d+)?$")
+                self.assertEqual(box.read("state", "backups", backup), before)
+                self.assertEqual(os.listdir(os.path.dirname(settings)), ["settings.json"], "no backup next to it")
                 self.assertEqual(oct(os.stat(settings).st_mode & 0o777), "0o600", "as private as it was")
             dotfiles = os.path.join(box.home, "dotfiles", "claude-settings.json")   # a linked settings file stays a link
             os.makedirs(os.path.dirname(dotfiles))
@@ -2023,14 +2045,14 @@ class Wizard(unittest.TestCase):
             os.remove(settings)
             os.symlink(dotfiles, settings)
             had = backups()
-            code, answer = api.call("/api/setup/rules", {"dirs": []})
+            code, answer = api.call("/api/setup/rules", {})
             self.assertEqual((code, answer["status"], answer["added"]), (200, "added", base_rules), answer)
             self.assertTrue(os.path.islink(settings), "still a link")
             self.assertEqual(os.readlink(settings), dotfiles)
             self.assertEqual(saved(dotfiles), {"model": "opus", "permissions": {"allow": base_rules}}, "its file has the rules")
             [backup] = [name for name in backups() if name not in had]
-            self.assertFalse(os.path.islink(os.path.join(os.path.dirname(settings), backup)))
-            self.assertEqual(box.read(".claude", backup), '{"model": "opus"}')
+            self.assertFalse(os.path.islink(os.path.join(folder, backup)))
+            self.assertEqual(box.read("state", "backups", backup), '{"model": "opus"}')
             self.assertEqual(os.listdir(os.path.dirname(dotfiles)), ["claude-settings.json"], "nothing left next to it")
             self.assertEqual(errors(box), {})
             for broken, why in (("{ not json", "is not valid JSON"), ("[]", "has no settings object with a permissions.allow list"),
@@ -2038,7 +2060,7 @@ class Wizard(unittest.TestCase):
                 with open(settings, "w") as out:
                     out.write(broken)
                 had = backups()
-                code, answer = api.call("/api/setup/rules", {"dirs": []})
+                code, answer = api.call("/api/setup/rules", {})
                 self.assertEqual((code, answer["ok"]), (400, False), broken)
                 self.assertTrue(answer["message"].startswith(f"Not added: {settings} {why}"), answer["message"])
                 self.assertEqual(box.read(".claude", "settings.json"), broken, "refused: left as it is")
@@ -2057,10 +2079,9 @@ class Wizard(unittest.TestCase):
             with open(os.path.join(folder, "settings.json"), "w") as out:
                 out.write('{"model": "opus"}')
             had = sorted(os.listdir(folder))
-            code, answer = api.call("/api/setup/rules", {"dirs": ["~/code/api"]})
+            code, answer = api.call("/api/setup/rules", {})
             self.assertEqual((code, answer["ok"], answer["status"], len(answer["added"]), answer["added"][-1], answer["backup"]),
-                             (200, True, "would add", 6, "Edit(~/code/api/.claude/settings.local.json)",
-                              "~/.claude/settings.json.bak-pr-watch-<time>"))
+                             (200, True, "would add", 5, f"Bash({REPO}/bin/pr-watch-ctl.sh:*)", None))
             self.assertEqual(box.read(".claude", "settings.json"), '{"model": "opus"}', "unchanged")
             self.assertEqual(sorted(os.listdir(folder)), had, "no backup")
             self.assertEqual(errors(box), {})

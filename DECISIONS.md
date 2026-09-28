@@ -29,6 +29,10 @@ shipped is in `CHANGELOG.md`.
   Why: a release replaces `presets/default-presets.json`, so an edit there would be lost or block the update; the
   state folder is outside the checkout, survives updates and an uninstall without `--purge`, and already holds
   the rest of what is yours (logs, errors, review state).
+- **pr-watch writes nothing into your repos.** The PR list for Claude sessions you open is one hook in
+  `~/.claude/settings.json` that finds the repo by its git origin; backups of files it edits go to
+  `<state_dir>/backups/`; its own copies keep `.claude/` out of git.
+  Why: the maintainer: "I don't want the user to accidentally commit .claude".
 - **Reviews run in the background.** When automatic review is on, the watcher starts the Claude session itself
   (inside tmux), and the dashboard has a terminal for it.
   Why: chosen over opening a Terminal window, which must stay open and uses usage while it waits.

@@ -344,6 +344,33 @@ class AutoUpdate(Copies):
         self.assertEqual(os.listdir(os.path.dirname(app)), ["Test PR watch.app"], "no half-built app left")
         self.assertIn("Desktop app unchanged", reapply())
 
+    def test_an_update_takes_the_old_session_hooks_out_of_the_repos(self):
+        """Older versions wrote a SessionStart hook and its backups into each repo's .claude/: an update takes out only
+        those, and puts the one hook in ~/.claude/settings.json instead (the switch was on)."""
+        clone = os.path.join(self.box.home, "code", "api")
+        os.makedirs(os.path.join(clone, ".git"))
+        claude = os.path.join(clone, ".claude")
+        os.makedirs(claude)
+        old = {"type": "command", "command": f"PR_WATCH_CONFIG={self.box.config} '/somewhere/pr-watch/bin/session-start.sh'"}
+        with open(os.path.join(claude, "settings.local.json"), "w") as out:
+            json.dump({"permissions": {"allow": ["Bash(ls:*)"]}, "hooks": {"SessionStart": [{"hooks": [old]}]}}, out)
+        with open(os.path.join(claude, "settings.local.json.bak-20260901101010"), "w") as out:
+            out.write("{}")
+        self.git(self.installed, "fetch", "-q", "--tags", "origin")
+        done = self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "reapply",
+                             self.v1, self.v11], cwd=self.installed)
+        steps = json.loads(done.stdout)["steps"]
+        self.assertIn(f"{os.path.realpath(clone)}: pr-watch's hook taken out of settings.local.json; 1 backup removed", steps)
+        self.assertEqual(os.listdir(claude), ["settings.local.json"])
+        with open(os.path.join(claude, "settings.local.json")) as source:
+            self.assertEqual(json.load(source), {"permissions": {"allow": ["Bash(ls:*)"]}}, "yours stays")
+        with open(self.box.config) as source:
+            self.assertIs(json.load(source)["session_list"], True)
+        with open(os.path.join(self.box.home, ".claude", "settings.json")) as source:
+            [group] = json.load(source)["hooks"]["SessionStart"]
+        self.assertIn(os.path.join(self.installed, "bin", "session-start.sh"), group["hooks"][0]["command"])
+        self.assertIn("pr-watch cleaned ", self.box.state_file("actions.log"))
+
     def test_commits_after_the_newest_release_are_no_update(self):
         self.git(self.installed, "fetch", "-q", "--tags", "origin")
         self.git(self.installed, "merge", "-q", "--ff-only", self.v11)

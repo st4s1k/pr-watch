@@ -161,8 +161,8 @@ LaunchAgent <label>  (~/Library/LaunchAgents, every check_interval s, survives r
           someone else than "me".
 Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
   <state_dir>/actions.log` (tail's `==> file <==` headers and blank lines dropped) wakes the session on each
-  line (re-arm on its 30-minute expiry). The SessionStart hook (a repo's `.claude/settings.local.json`, merged by `install.sh --claude-hook`)
-  runs `$PRW/bin/session-start.sh`: this session's id, the Monitor command (`watch-events.sh <session>`) or,
+  line (re-arm on its 30-minute expiry). The SessionStart hook (one in `~/.claude/settings.json`, added by `install.sh --session-list`; it speaks
+  only in a clone of a watched repo) runs `$PRW/bin/session-start.sh`: this session's id, the Monitor command (`watch-events.sh <session>`) or,
   when another session watches, the background wait (`watch-events.sh --wait <session>`), plus the PRs
   waiting in every repo.
 ```
@@ -344,12 +344,12 @@ pr-watch lists every refused step in its Errors panel; still, fold the lock your
   `pr-watchd.out`, `claims/` (one file per claimed pass), `watch-owner.json` ({session, pid, heartbeat}),
   `background/` (the background sessions and the PRs waiting for one) and `checkouts/` (the clones they run in).
 - A coding agent in auto mode may refuse to install the LaunchAgent ("Unauthorized Persistence")
-  until the user adds permission rules for `launchctl`, `plutil`, the plist and the hook file (README →
+  until the user adds permission rules for `launchctl`, `plutil` and the plist (README →
   Troubleshooting); the user's "yes" alone does not clear it. Rejected: a 30-minute cron (wakes the
   session for nothing, up to 30 min late) and a session-only Monitor loop (dies with the session).
-- The SessionStart hook is per repo. A session opened in a repo without it gets no reminder; add it with
-  `install.sh --claude-hook <repo dir>` (it merges the hook, with a backup; a permission rule for that
-  settings file first, in auto mode — `install.sh --rules` prints them with the real paths).
+- The SessionStart hook is one hook in `~/.claude/settings.json`, never a file in a repo (the maintainer did
+  not want a `.claude/` folder anyone could commit). It speaks in a clone of a watched repo (found by its git
+  origin) when "Show waiting PRs when you start Claude" is on (`install.sh --session-list`, the setup's Extras).
 
 **Dashboard.** Why: "control the watchers … from desktop", "more modern … easily visually
 understand what is happening", "different views for each repo", "see the cooldown of the watcher",

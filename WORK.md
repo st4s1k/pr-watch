@@ -37,7 +37,15 @@ come at the very end: every UI item above changes them.
    permission rules get an "Add them for me" button that writes them into ~/.claude/settings.json (with a backup),
    instead of copying by hand (everything from the dashboard). Quit (Cmd-Q) and the app menu's Settings… / Update…
    ask before leaving a changed setup, like closing the window does.
-2. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
+2. **The chip tells the real time in Manual and paused.** In Manual the chip showed "data from 09:53" (the page's own
+   refresh) while the last check was two days old. Paused or Manual, the chip always shows the state with its real time
+   ("manual · last check Sat 14:41", "Paused since Sat 03:11"); a page that lost its server adds "page not updated since
+   …" instead of replacing it. One date rule for every time on the page: today the time only, then "yesterday 14:41",
+   "Sat 14:41" within a week, then "26 Sept 14:41" (Paused since, GitHub down since, last seen, data from, Recent).
+3. **Jira team and tickets folder in the setup.** The setup's Jira block also asks for the Jira team (your team's value
+   in the Team field, e.g. to tell your team's tickets from others') and the tickets folder (where Claude keeps ticket
+   notes, default ~/tickets), each with its one-line why; today only Settings or a team preset set them.
+4. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
    explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
    "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
    moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
@@ -48,7 +56,7 @@ come at the very end: every UI item above changes them.
    a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
    is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
    Readable in every theme and at phone width. A test checks every step points at an element that exists.
-3. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
+5. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
    words: "all I care is that those agents and other apps and processes are stopped"): the watcher's launchd job
    (booted out, plist deleted), the tmux review sessions (a running pass stopped, its lock off the PR), every dashboard
    server of this install, the login item, and the app itself; at the end it checks and shows "Nothing of PR Watch is
@@ -60,23 +68,23 @@ come at the very end: every UI item above changes them.
    touches the user's own files (ticket notes, review records in the tickets folder). The app then moves itself to the
    Trash and quits; a checkout removes its Desktop app instead. Dragging the app to the Trash without Uninstall: the
    watcher notices its scripts are gone and says so once (Errors), instead of failing every minute.
-4. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
+6. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
    page: xterm.js (vendored, MIT) talks to a PTY on the local server running `tmux attach`. Type into it and answer
    permission prompts there. Safety: localhost only, token required, Origin checked on every terminal request.
-5. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+7. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
    broken state, read-only folders, launchctl and notification failures).
-6. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
+8. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
    edge. Wrap them; no sideways scroll.
-7. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
+9. **README pictures.** Every README picture but `themes.png` in the Dark theme: `dashboard-all`, `setup-wizard`,
    `dashboard-settings`, `dashboard-tab`, `dashboard-update` (`?theme=dark`). Today they are taken by hand; add
    `docs/make-screenshots.sh` (same sandbox and Chrome flags as `make-theme-preview.sh`) that takes all five, so they
    can be redone after any UI change. `themes.png` keeps all the themes.
-8. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
-   light page and on a dark one). Inspiration only, not a copy: take the palette from spring.io when built and tune
-   it with the contrast checks. They go under "Colour themes" in the picker and into `docs/themes.png`. Names to
-   settle when built: the brand name, or a neutral one as with Ocean Breeze.
+10. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
+    light page and on a dark one). Inspiration only, not a copy: take the palette from spring.io when built and tune
+    it with the contrast checks. They go under "Colour themes" in the picker and into `docs/themes.png`. Names to
+    settle when built: the brand name, or a neutral one as with Ocean Breeze.
 
 ## Later (parked, not in the queue)
 

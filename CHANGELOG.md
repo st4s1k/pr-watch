@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The review never waits for CI
+
+- **Changed** A review posts its verdict as soon as it is done, and never waits for CI runs: a required check that
+  goes red blocks the merge by itself. A check already red when it posts is read: red because of the PR's code is a
+  finding, red for infra is one line in the approval. "⏳ Waiting for" now only names what the review runs itself.
+  ⚙ Settings' "Approval does not wait for" no longer changes anything.
+
 ### No more negative step counts in the review status
 
 - **Fixed** The review status on a PR could say "working, -41 steps": a new pass on the same PR read the step counts

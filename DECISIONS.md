@@ -52,11 +52,12 @@ shipped is in `CHANGELOG.md`.
   resolved which file's comment.
   Why: resolving is how the author overrules a finding; without a pass nobody checks what is left, and the
   PR waits for an approval that never comes.
-- **Approval does not wait for the checks listed in `approval_skip_checks`** (⚙ Settings: "Approval does not wait
-  for", e.g. a deploy job), but does wait for every other check; the list is empty by default, so it waits for all.
-  Never approve over a standing stale-main hold.
-  Why: a red required job blocks the merge anyway; waiting for it only delays the approval. Job names differ per
-  team, so they live in the config, not in the skill.
+- **The review never waits for CI.** It posts its verdict as soon as the review is done; it waits only for what it
+  runs itself (its own workflow, an architecture check). A check already red when it posts is read: red for the PR's
+  own code is a finding, red for infra is one line in the approval. Never approve over a standing stale-main hold.
+  `approval_skip_checks` no longer changes anything.
+  Why: the maintainer: "don't wait for CI ... you don't own the CI, don't wait on it"; a pass sat for many minutes
+  on a queued security scan. A required check that goes red blocks the merge by itself.
 - **Manual means no PR check by itself.** With Manual (`check_interval: 0`) only Check now checks PRs: none at
   login, at install or on Resume. Pause turns Check now off too. Updates still run on their own schedule.
   Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Resume would post

@@ -56,8 +56,9 @@ are none, the commit titles stand in.
                          addresses (the test sandbox)
     PR_WATCH_RELEASES_API   the address of the release list when gh cannot read it (default: GitHub's API;
                          the tests use a file:// one)
-    PR_WATCH_REVIEW_PATTERN   what `pgrep -f` looks for to tell a review is running (default
-                         "/bin/review-status.py", the status loop of a review pass)
+    PR_WATCH_REVIEW_PATTERN   a review is running while a process's command line starts with this (the tests);
+                         without it: while a Python process runs bin/review-status.py, a review pass's
+                         status loop
 
 The upstream branch is config "update_branch" ("main" = <remote>/main, or "origin/main"); empty means the
 current branch's upstream. Only a fast-forward is ever done: local changes to tracked files, or local
@@ -662,8 +663,25 @@ def apply(config, how="updated"):
 
 def review_running():
     """True while a review pass runs on this machine (its status loop keeps the lock on GitHub current)."""
-    pattern = os.environ.get("PR_WATCH_REVIEW_PATTERN") or "/bin/review-status.py"
-    return subprocess.run(["pgrep", "-f", pattern], capture_output=True).returncode == 0
+    listing = subprocess.run(["ps", "-Ao", "args="], capture_output=True, text=True).stdout
+    return bool(review_loops(listing, os.environ.get("PR_WATCH_REVIEW_PATTERN")))
+
+
+def review_loops(listing, pattern=None):
+    """The review status loops in a `ps -o args=` listing: Python running bin/review-status.py. Never a process
+    that only names the script: a background session's claude and the tmux server that started it carry their
+    prompt, which does, and tmux stays up all day (its timer session), so an update would wait forever.
+    With `pattern`: the processes whose command, its program without its folder, starts with it."""
+    found = []
+    for line in listing.splitlines():
+        program, _, rest = line.strip().partition(" ")
+        name = os.path.basename(program)
+        if pattern:
+            if f"{name} {rest}".startswith(pattern):
+                found.append(line)
+        elif name.lower().startswith("python") and "/bin/review-status.py" in rest:
+            found.append(line)
+    return found
 
 
 def first_change(commit="HEAD"):

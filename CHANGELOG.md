@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Background reviews look for files with Glob
+
+A background review ran `ls` on the tickets folder to find its review record, and its don't-ask list refused it.
+The pr-review skill now says to look for files and folders with the Glob tool, and to find the record of a head with
+the Grep tool, never `ls` or `find`. No new permission; the test of the background steps fails on `ls` and `find`.
+
 ## v1.9.6 · 2026-09-29
 
 ### Times in minutes and hours, with presets

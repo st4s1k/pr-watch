@@ -8,6 +8,22 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### README pictures, retaken at every release
+
+- **Changed** The README pictures show the dashboard as it is now, in the Dark theme: the header with the release's
+  version (never a commit), the controls row, the tabs row with its links, ⚙ Settings, the update dialog and the
+  setup's step 2. They were taken by hand long ago and showed an older dashboard. `docs/themes.png` shows the
+  release's version too.
+- **Added** `docs/make-screenshots.sh` takes those five pictures from the test fixtures (acme/api, acme/web), in a
+  throwaway sandbox with the fake gh and headless Chrome, the way `docs/make-theme-preview.sh` takes
+  `docs/themes.png`. Both take `--version v1.6.0` for the header, and give the same pictures again when nothing on
+  the pages changed.
+- **Added** `bin/release.sh` takes all six pictures again after the tests pass, and puts the ones that changed into
+  the "Release vX.Y.Z" commit: the five with the header every time, since it shows the new version. Without Chrome
+  it says so and releases with the pictures as they are; a picture script that fails stops the release, with the
+  path of its log and `--no-pictures` as the way out. `--dry-run` takes them into a temp folder and lists the ones
+  that would change; `--no-pictures` skips them.
+
 ### Settings: Save only after a change, and errors you cannot miss
 
 - **Changed** ⚙ Settings shows **Save** only once something differs from what it opened with, and hides it again

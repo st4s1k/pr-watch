@@ -232,7 +232,7 @@ The top bar shows the version you run: `v1.2.0` on a release, `v1.2.0+3` three c
 
 **For contributors:** every change adds a `### <title>` under `## Unreleased` at the top of `CHANGELOG.md`, then one to four bullets starting with **Added**, **Changed** or **Fixed**. That is what people read before they update. The sections from before releases (`## <date> · <title>`) stay as they are.
 
-**Releases:** `bin/release.sh v1.2.0` checks that the working tree is clean, that this copy is level with the upstream branch, that `v1.2.0` is newer than the last release, that `## Unreleased` says something and that `gh` is logged in to the remote's host, then runs `tests/run.sh` and checks that the upstream branch did not move meanwhile. Then it turns that heading into `## v1.2.0 · <date>`, commits it as "Release v1.2.0", tags that commit `v1.2.0`, builds the desktop app from it, pushes both, creates the GitHub release (`gh release create`) with that section as its notes, as a draft until the DMG and its `.sha256` are attached (`gh release upload`), then publishes it. If the build or the push fails, it takes the commit and the tag back: nothing is released, run it again. `--dry-run` does every check, the DMG build too, and changes nothing; `--no-dmg` releases without the app (published at once; the workflow attaches the DMG).
+**Releases:** `bin/release.sh v1.2.0` checks that the working tree is clean, that this copy is level with the upstream branch, that `v1.2.0` is newer than the last release, that `## Unreleased` says something and that `gh` is logged in to the remote's host, then runs `tests/run.sh`, takes the README pictures again (`docs/make-theme-preview.sh` and `docs/make-screenshots.sh`, with `v1.2.0` in the header; without Google Chrome they stay as they are, and a picture script that fails stops the release like a failing test, with its log) and checks that the upstream branch did not move meanwhile. Then it turns that heading into `## v1.2.0 · <date>`, commits it with the pictures that changed (the five with the header every time: it shows the new version) as "Release v1.2.0", tags that commit `v1.2.0`, builds the desktop app from it, pushes both, creates the GitHub release (`gh release create`) with that section as its notes, as a draft until the DMG and its `.sha256` are attached (`gh release upload`), then publishes it. If the build or the push fails, it takes the commit and the tag back: nothing is released, run it again. `--dry-run` does every check, the pictures (into a temp folder: it lists the ones that would change) and the DMG build too, and changes nothing; `--no-dmg` releases without the app (published at once; the workflow attaches the DMG); `--no-pictures` keeps the pictures as they are.
 
 ## Automatic reviews with Claude Code *(optional)*
 
@@ -359,8 +359,16 @@ tests/sandbox.py --keep --no-config -- /usr/bin/python3 dashboard/server.py --se
 Each prints its URL; open it in a browser, stop with Ctrl-C. `--keep` leaves the temporary HOME (its path is printed first): the fake gh's log of would-be changes is `.fake-gh/mutations.log` there. The fixtures are described in `tests/fixtures/default/README.md`.
 
 The page tests (`tests/test_pages.py`) run the dashboard pages in headless Google Chrome (its own profile
-folder, a mock keychain); without Chrome they are skipped. `docs/make-theme-preview.sh` rebuilds `docs/themes.png`
-the same way: three shots of the fixture dashboard, cut into diagonal slices by an HTML page.
+folder, a mock keychain); without Chrome they are skipped. The README pictures are taken the same way, from the
+fixtures, and again at each release (`bin/release.sh`): `docs/make-theme-preview.sh` builds `docs/themes.png` (one
+shot per theme, cut into diagonal slices by an HTML page), `docs/make-screenshots.sh` the other five, in the Dark
+theme. Both show the version given in the header (default: the last release tag) and, for the same version,
+give the same pictures again when nothing on the pages changed. By hand, after a change to the pages:
+
+```bash
+docs/make-theme-preview.sh --version v1.2.0          # docs/themes.png
+docs/make-screenshots.sh --version v1.2.0            # the other five into docs/
+```
 
 > Working on pr-watch itself? Start with [`WORK.md`](WORK.md): status, queue and rules, so any session can pick up.
 

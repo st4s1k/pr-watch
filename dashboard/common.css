@@ -250,3 +250,17 @@ dl.coffee-details button { padding: 4px 12px; }
 .team .hint { overflow-wrap: anywhere; }
 .teamhead { margin: 10px 0 0; font-weight: 650; }
 .dialog ul.plain li .why { display: block; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+
+/* the interval presets: the header's group and each time field's (Manual 1m 5m 15m 30m 1h); the chosen one lit */
+.presets { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--panel); box-shadow: var(--shadow); }
+.presets button { border: 0; background: none; padding: 4px 7px; border-radius: 999px; font-size: 12.5px; font-weight: 650;
+  color: var(--muted); font-variant-numeric: tabular-nums; }
+.presets button:hover { background: var(--grey-bg); color: var(--text); }
+.presets button.on, .presets button.on:hover { background: var(--hl-bg); color: var(--hl); }
+.presets svg { width: 13px; height: 13px; vertical-align: -2px; }   /* Manual's hand, as tall as the text next to it */
+.presets.busy { opacity: .5; pointer-events: none; }
+/* a time field (Check PRs every, Look for updates every): its presets, "or", a number and its unit (min / h) */
+.timefield { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.timefield .or { color: var(--muted); font-size: 12.5px; }
+.timefield input.tnum[type=number] { width: 80px; }
+.timefield select.tunit { width: auto; min-width: 0; }

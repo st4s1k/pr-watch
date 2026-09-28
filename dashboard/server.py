@@ -1707,7 +1707,7 @@ def apply_preset(config, preset):
                 said = every_text(before)
             except (TypeError, ValueError):
                 said = str(before)
-            settings.append({"what": "Check every", "from": said, "to": every_text(preset["check_interval"])})
+            settings.append({"what": "Check PRs every", "from": said, "to": every_text(preset["check_interval"])})
             merged["check_interval"] = preset["check_interval"]
     if preset.get("jira_team") and not str(merged.get("jira_team") or "").strip():
         settings.append({"what": "Jira team", "from": "none", "to": preset["jira_team"]})
@@ -1904,7 +1904,7 @@ def setup_state():
     cards = last_cards()
     return {"configured": raw is not None, "config": raw, "checks": setup.checks(raw),
             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS, errors=prwatch.ERRORS_DEFAULTS),
-            "hosts": setup.gh_hosts(), "repoDir": REPO_DIR, "home": HOME, "configPath": prwatch.config_path(),
+            "rules": setup.RULES, "hosts": setup.gh_hosts(), "repoDir": REPO_DIR, "home": HOME, "configPath": prwatch.config_path(),
             "installed": os.path.exists(PLIST), "label": config["label"], "stateDir": config["state_dir"],
             "jira": {"site": (raw or {}).get("jira_site") or "", "email": email, "hasToken": bool(token),
                      "mode": mode},

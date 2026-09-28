@@ -443,7 +443,7 @@ RULES = {
     "github_host": {"match": HOST_OK.pattern, "rule": "a host name, e.g. github.com"},
     "me": {"required": True, "rule": "required"},
     "label": {"match": LABEL_OK.pattern, "rule": "letters, digits, dots, dashes only"},
-    "check_interval": {"least": 30, "off": True, "rule": "0 (manual) or at least 30 seconds"},
+    "check_interval": {"least": 30, "off": True, "rule": "at least 30 seconds, or Manual"},
     "errors.still_failing_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
     "jira_site": {"match": "^https://[^/]", "rule": "starts with https://"},   # and a site after it: Save drops a last /
     "auto_review.max_lines": {"least": 1, "off": True, "rule": "a whole number of 1 or more, or empty for no limit"},
@@ -457,7 +457,7 @@ RULES = {
                           "rule": "Default, " + " or ".join(value for value, _ in MODELS)},
     "auto_review.effort": {"match": one_of(EFFORTS), "choices": EFFORTS,
                            "rule": "Default, " + ", ".join(value for value, _ in EFFORTS[:-1]) + " or " + EFFORTS[-1][0]},
-    "update_check_interval": {"least": 300, "off": True, "rule": "0 (off) or at least 300 seconds"},
+    "update_check_interval": {"least": 300, "off": True, "rule": "at least 5 min, or Off"},
     "update_branch": {"match": BRANCH_OK.pattern, "rule": "a branch name, e.g. main or origin/main"},
 }
 
@@ -947,7 +947,7 @@ def config_line():
 
 def update_line(config, now):
     info = update.read_state(config)
-    off = "" if int(config.get("update_check_interval") or 0) else " · no look by itself (Update check every: 0)"
+    off = "" if int(config.get("update_check_interval") or 0) else " · no look by itself (Look for updates every: Off)"
     if info.get("error"):
         return health_line("updates", "Updates", "amber", f"the last look failed: {info['error']}",
                            "It is tried again in 30 min at most; Check for updates looks now.")

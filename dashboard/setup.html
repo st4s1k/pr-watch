@@ -34,7 +34,9 @@
 @media (max-width: 620px) { .form { grid-template-columns: 1fr; } }
 .form > label { font-weight: 600; }
 .form .help { grid-column: 2; color: var(--muted); font-size: 12.5px; margin-top: -6px; }
-@media (max-width: 620px) { .form .help { grid-column: 1; } }
+.form .err { grid-column: 2; margin-top: -6px; }
+.form.bad .tnum { border-color: var(--red); }
+@media (max-width: 620px) { .form .help, .form .err { grid-column: 1; } }
 input[type=text], input[type=number], input[type=password], input[type=search], select {
   width: 100%; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
 .err { color: var(--red); font-size: 12.5px; font-weight: 600; }
@@ -221,7 +223,7 @@ function buildConfig() {
   const c = Object.assign({}, S.config || {}), a = answers, d = S.defaults || {};
   for (const k of Object.keys(c)) if (k.startsWith("_")) delete c[k];
   Object.assign(c, {
-    title: a.title || d.title, github_host: a.host, me: a.me, check_interval: a.interval === "" ? d.check_interval : Number(a.interval),
+    title: a.title || d.title, github_host: a.host, me: a.me, check_interval: a.interval === "" ? d.check_interval : a.interval === "?" ? "?" : Number(a.interval),   // "?": Install says why
     notifications: a.notifications, auto_update: a.autoUpdate, session_list: a.sessionList,
     jira_site: a.jiraOn ? (a.jira.site || "").replace(/\/$/, "") : "", jira_team: a.jiraTeam,
     auto_review: Object.assign({}, c.auto_review, {enabled: a.autoReview,   // keys this page does not ask (background, ...) stay
@@ -471,7 +473,7 @@ async function useTeam(preset) {                        // it adds, never remove
   const c = r.changes;
   if (!teamChanged(c)) { toast(`${preset.title}: nothing to change, you watch its repos with these switches already`); return; }
   const count = (n, done) => n ? `${n} repo${n === 1 ? "" : "s"} ${done}` : "";
-  const said = {"Automatic review hours": "hours", "Check every": "check every"};
+  const said = {"Automatic review hours": "hours", "Check PRs every": "checks PRs every"};
   const what = [count(c.added.length, "ticked"), count(c.changed.length, "switched")]
     .concat(c.settings.map(x => `${said[x.what] || x.what} ${x.to}`)).filter(Boolean).join(", ");
   const under = teamUsed.length ? ` on top of ${teamUsed[teamUsed.length - 1].title}` : "";
@@ -509,15 +511,17 @@ function sw(id, on, label, hint, detail) {             // detail: what it needs,
 function stepOptions() {
   const a = answers;
   $("step").innerHTML = `<h2>${at(stepOptions) + 1} · Options</h2><p class="lead">You can change all of these later in ⚙ Settings.</p>
+    <div class="form"><label for="interval_n">Check PRs every</label>${timeField({id: "interval", kind: "check", value: a.interval, fallback: S.defaults.check_interval,
+      label: "Check PRs every", escape: esc, described: "intervalErr"})}
+      <div class="err" id="intervalErr" hidden></div>
+      <div class="help">How often the watcher looks at your PRs on GitHub: new events, holds, your turn. Manual: only when you press Check now on the dashboard.</div></div>
     <div class="form"><label for="title">Name</label><input id="title" type="text" placeholder="${esc(S.defaults.title)}" value="${esc(a.title)}">
       <div class="help">On the dashboard, the notifications and the Desktop app.</div></div>
     ${sw("oGuard", a.guard, S.guardName || "Stale-main guard", S.guardHint || "")}
     ${sw("oNotify", a.notifications, "Notifications", "A macOS notification for each new PR event and each error. A critical error always notifies.")}
     ${sw("oAuto", a.autoReview, "Automatic review", "Claude reviews a PR by itself when something new happens on it, one PR at a time, in the background. Off: you only get notified.",
       `Needs Claude Code and tmux (step ${at(stepCheck) + 1}) and the review skills (step ${at(stepExtras) + 1}).`)}
-    ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}
-    <div class="form"><label for="interval">Check every (s)</label><input id="interval" type="number" min="0" placeholder="${esc(S.defaults.check_interval)}" value="${esc(a.interval)}">
-      <div class="help">At least 30. 0 is Manual: checks only when you press Check now on the dashboard.</div></div>`;
+    ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}`;
   const saved = a.repos.filter(r => r.repo in a.guardSaved);
   const on = saved.filter(r => a.guardSaved[r.repo]).map(r => r.name), off = saved.filter(r => !a.guardSaved[r.repo]).map(r => r.name);
   if (!a.guardTouched && on.length && off.length)
@@ -533,11 +537,19 @@ function stepOptions() {
   $("oNotify").onchange = e => a.notifications = e.target.checked;
   $("oAuto").onchange = e => { a.autoReview = e.target.checked; if (!a.skillsTouched) a.skills = skillsFor(a.autoReview); };
   $("oUpdate").onchange = e => a.autoUpdate = e.target.checked;
-  $("interval").oninput = e => a.interval = e.target.value;
+  $("interval").oninput = () => { a.interval = timeSeconds($("interval")); intervalRule(); };
+  intervalRule();
   $("maxLines").oninput = e => a.maxLines = e.target.value;
   $("maxPerDay").oninput = e => a.maxPerDay = e.target.value;
   $("hoursFrom").oninput = e => a.hoursFrom = e.target.value;
   $("hoursTo").oninput = e => a.hoursTo = e.target.value;
+}
+
+function intervalRule() {                               // the rule Install applies (setup.RULES), under the field as you type
+  const rule = (S.rules || {}).check_interval, value = answers.interval, box = $("interval").closest(".form");
+  const bad = !!rule && value !== "" && !(Number.isInteger(value) && (value >= rule.least || value === 0));
+  $("intervalErr").textContent = bad ? rule.rule : ""; $("intervalErr").hidden = !bad;
+  box.classList.toggle("bad", bad); $("interval_n").setAttribute("aria-invalid", String(bad));
 }
 
 function stepExtras() {
@@ -599,7 +611,7 @@ function stepInstall(job) {
   const summary = `<ul class="summary">
     <li><b>GitHub</b><span>${esc(a.me || "?")} on ${esc(a.host)}</span></li>
     <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : `<span class="err">none chosen (step 2)</span>`}</span></li>
-    <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? `automatic review ${hoursText()}` : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : `every ${Number(a.interval) || S.defaults.check_interval} s`].filter(Boolean).join(" · "))}</span></li>
+    <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? `automatic review ${hoursText()}` : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : a.interval === "?" ? "checks PRs every: not a number (step 3)" : `checks PRs every ${timeText(Number(a.interval) || S.defaults.check_interval)}`].filter(Boolean).join(" · "))}</span></li>
     <li><b>Extras</b><span>${esc([a.skills ? "review skills" : "", a.sessionList ? "waiting PRs when you start Claude" : "",
       a.jiraOn && a.jira.site ? "Jira" : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
   const held = manualChecks() && (S.config || {}).check_interval !== 0 ? S.held || 0 : 0;   // only Check now releases them

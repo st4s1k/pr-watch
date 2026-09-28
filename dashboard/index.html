@@ -278,13 +278,6 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
 .done-big { text-align: center; padding: 18px 0 8px; }
 .done-big .icon { width: 44px; height: 44px; border-radius: 14px; margin: 0 auto 8px; }
 .done-big .icon svg { width: 22px; height: 22px; }
-.presets { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--panel); box-shadow: var(--shadow); }
-.presets button { border: 0; background: none; padding: 4px 7px; border-radius: 999px; font-size: 12.5px; font-weight: 650;
-  color: var(--muted); font-variant-numeric: tabular-nums; }
-.presets button:hover { background: var(--grey-bg); color: var(--text); }
-.presets button.on, .presets button.on:hover { background: var(--hl-bg); color: var(--hl); }
-.presets svg { width: 13px; height: 13px; vertical-align: -2px; }   /* Manual's hand, as tall as the text next to it */
-.presets.busy { opacity: .5; pointer-events: none; }
 .coffee { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--amber-bg); color: var(--amber);
   box-shadow: var(--shadow); border-radius: 999px; padding: 7px 13px; font-weight: 600; }
 .coffee:hover { background: var(--amber-bg); filter: brightness(1.05); }
@@ -390,7 +383,7 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
         <circle class="fg" id="ringFg" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"/></svg>
       <span class="hand" aria-hidden="true"></span><span class="text" id="chipText">…</span><span class="next" id="chipNext"></span>
     </div>
-    <div class="presets" id="presets" role="group" aria-label="Check every">
+    <div class="presets" id="presets" role="group" aria-label="Check PRs every">
       <button data-interval="0" title="Manual: checks only when you press Check now" aria-label="Manual"></button><button data-interval="60" title="Check every minute">1m</button><button data-interval="300" title="Check every 5 minutes">5m</button><button data-interval="900" title="Check every 15 minutes">15m</button><button data-interval="1800" title="Check every 30 minutes">30m</button><button data-interval="3600" title="Check every hour">1h</button>
     </div>
     <div class="hright">
@@ -536,9 +529,7 @@ const ICON = {
   ext: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h4v4M13 3L7 9M11 10v3H3V5h3"/></svg>',
   gear: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.2"/>'
     + '<path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg>',
-  hand: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
-    + '<path d="M6.5 7.5V3.8a1 1 0 0 0-2 0v6.7M8.5 7.5V2.8a1 1 0 0 0-2 0M10.5 7.5V3.8a1 1 0 0 0-2 0"/>'
-    + '<path d="M10.5 8V5.8a1 1 0 0 1 2 0V10a4.5 4.5 0 0 1-4.5 4.5H7.6c-1.3 0-2.2-.5-3-1.3L2.4 11a1 1 0 0 1 1.4-1.4l.7.7"/></svg>',
+  hand: HAND_ICON,                                    // Manual (common.js: the time fields show it too)
 };
 const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], resolved: ["me", "check"], main: ["me", "main"],
   held: ["amber", "lock"], released: ["green", "unlock"], replaced: ["", "lock"], failed: ["red", "error"],
@@ -1563,7 +1554,7 @@ const FIELDS = [
   ["title", "Title", "text", "Name on this page, the notifications and the Desktop app."],
   ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host."],
   ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post a new hold every minute."],
-  ["check_interval", "Check every (s)", "number", "Seconds from the end of one check to the start of the next, at least 30: checks never overlap. 0 is Manual: checks only when you press Check now. The hand (Manual) and 1m to 1h buttons next to the countdown set it too. A new value applies from the next check; only Manual on or off reloads the watcher."],
+  ["check_interval", "Check PRs every", "time", "How often the watcher looks at your PRs on GitHub (new events, holds, your turn). It counts from the end of one check, so checks never overlap. Manual: only when you press Check now. The same buttons sit next to the countdown. A new value applies from the next check; only Manual on or off reloads the watcher."],
   ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off; Pause stops them all."],
   ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again."],
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials."],
@@ -1583,7 +1574,7 @@ const FIELDS = [
   ["auto_review.effort", "Effort", "select", "How hard Claude thinks before it answers. Lower: faster and uses less of your plan. Higher: finds more in tricky PRs, and uses more. Default: Claude Code's own."],
   ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address."],
   ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe; you get a notification with what changed."],
-  ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new release of this tool (also while paused and in Manual); the dashboard also looks once when it starts. 0 turns both off (Check for updates still works). Default 21600 (6 h); a value saved in config.json stays until you change it."],
+  ["update_check_interval", "Look for updates every", "time", "How often the watcher looks for a new release of this tool (also while paused and in Manual); the dashboard also looks once when it starts. Off turns both off (Check for updates still works). Default 6 h; a value saved in config.json stays until you change it."],
   // Advanced: nobody needs them day to day; drawn last, in a part that stays closed until one needs fixing
   ["state_dir", "State folder", "text", "Change it only to keep pr-watch's logs and review state somewhere else. A new folder starts empty; the watcher reloads.", true],
   ["label", "LaunchAgent name", "text", "Change it only to run a second copy of pr-watch next to this one: macOS runs the watcher under this name. The watcher reloads.", true],
@@ -1637,11 +1628,14 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
       const choices = [["", "Default"], ...((cfgRules[key] || {}).choices || [])];
       if (value && !choices.some(([v]) => v === value)) choices.push([value, value]);   // a hand-written one: shown, and red
       input = `<select id="${id}" data-key="${key}" ${told}>${choices.map(([v, name]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(name)}</option>`).join("")}</select>`;
+    } else if (kind === "time") {                       // presets, or a number in min / h (common.js); the value in seconds
+      input = timeField({id, key, kind: key === "check_interval" ? "check" : "update", value: getKey(cfg, key) ?? "", fallback: fallback ?? null,
+        label, escape: esc, described: `e_${id}`});
     } else if (kind === "textarea") input = `<textarea id="${id}" data-key="${key}" ${told}>${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
     else input = `<input id="${id}" type="${kind}" data-key="${key}" ${told} value="${esc(String(value))}"${fallback ? ` placeholder="${esc(String(fallback))}"` : ""}>`;
     const refs = key === "reference_repos" ? '<div class="refs" id="refState" aria-live="polite"></div>' : "";
     const other = advanced ? `<div class="help dflt" id="d_${id}"${otherThan(key, value) ? "" : " hidden"}>${otherThan(key, value)}</div>` : "";
-    return `<div class="field"><label class="name" for="${id}">${label}</label><div>${input}</div><div class="err" id="e_${id}" hidden></div>`
+    return `<div class="field"><label class="name" for="${id}${kind === "time" ? "_n" : ""}">${label}</label><div>${input}</div><div class="err" id="e_${id}" hidden></div>`
       + `<div class="help">${help}</div>${other}${refs}</div>`;
   };
   let html = FIELDS.filter(f => !f[4]).map(field).join("");
@@ -1706,7 +1700,8 @@ function cfgEdited() {
 function broken(el) {                                   // the rule the field's value breaks, or ""
   const rule = cfgRules[el.dataset.key];
   if (!rule) return "";
-  const text = (el.validity.badInput ? "?" : el.value.trim()) || String(getKey(cfgDefaults, el.dataset.key) ?? "");
+  const given = el.classList.contains("timefield") ? String(timeSeconds(el)) : el.validity.badInput ? "?" : el.value.trim();
+  const text = given || String(getKey(cfgDefaults, el.dataset.key) ?? "");
   if (!text) return rule.required ? rule.rule : "";      // empty: its default, which is checked instead
   if (rule.match) return new RegExp(rule.match).test(text) ? "" : rule.rule;
   if (rule.least === undefined) return "";
@@ -1717,7 +1712,7 @@ function markField(el, text) {                          // its rule or what the 
   const box = el.closest(".field"), err = box.querySelector(".err");
   box.classList.toggle("bad", !!text);
   err.textContent = text; err.hidden = !text;
-  el.setAttribute("aria-invalid", String(!!text));
+  (el.classList.contains("timefield") ? el.querySelector(".tnum") : el).setAttribute("aria-invalid", String(!!text));
 }
 function problems() {                                   // the fields marked red, in the sheet's order: what takes the cursor, and the name
   return [...$("cfgForm").querySelectorAll(".field.bad, .rline.bad")].map(box => {
@@ -1748,7 +1743,8 @@ function otherThan(key, value) {                       // an Advanced field not 
   return fallback && given && !same ? `Default: ${esc(fallback)}` : "";
 }
 $("cfgForm").addEventListener("input", e => {
-  if (e.target.dataset.key) markField(e.target, broken(e.target));
+  const keyed = e.target.closest("[data-key]");         // a time field's number, unit or preset: the field
+  if (keyed) markField(keyed, broken(keyed));
   const other = e.target.id && $("d_" + e.target.id);
   if (other) { other.innerHTML = otherThan(e.target.dataset.key, e.target.value.trim()); other.hidden = !other.innerHTML; }
   else if (e.target.closest(".rline")) {
@@ -1875,8 +1871,8 @@ function editPreset(draft, was, heading) {              // was: the title of the
   presetDrawn = JSON.stringify(readPreset());
   $("p_title").focus();
 }
-function presetField(key, label, input, help, errors) {
-  return `<div class="field ${errors[key] ? "bad" : ""}"><label class="name" for="p_${key}">${label}</label><div>${input}</div>`
+function presetField(key, label, input, help, errors, labelFor) {
+  return `<div class="field ${errors[key] ? "bad" : ""}"><label class="name" for="${labelFor || "p_" + key}">${label}</label><div>${input}</div>`
     + `<div class="help">${help}</div>${errors[key] ? `<div class="err">${esc(errors[key])}</div>` : ""}</div>`;
 }
 function drawPresetEditor(p, errors) {                  // Settings' fields and repo rows; errors: {field: text} from the server
@@ -1889,8 +1885,8 @@ function drawPresetEditor(p, errors) {                  // Settings' fields and 
     + presetField("jira_team", "Jira team", text("jira_team", p.jira_team), 'The team\'s value in the Jira "Team" field. Applying fills yours only when yours is empty. Optional.', errors)
     + presetField("hours", "Automatic review hours", `<div class="hourpair">${text("hours", hours.from, "from", "Automatic review from (24 h)")}<span aria-hidden="true">–</span>`
       + `${text("hours_to", hours.to, "to", "Automatic review to (24 h)")}</div>`, "Local time, 24 h (HH:MM). Applying sets yours to these; empty: yours stay.", errors)
-    + presetField("check_interval", "Check every (s)", `<input type="number" id="p_check_interval" min="0" value="${esc(p.check_interval ?? "")}">`,
-      "0 is Manual, else at least 30. Applying sets yours to it; empty: yours stays.", errors)
+    + presetField("check_interval", "Check PRs every", timeField({id: "p_check_interval", kind: "check", value: p.check_interval ?? "", fallback: null,
+        label: "Check PRs every", escape: esc}), "How often the watcher looks at the PRs: Manual, or at least 30 seconds. Applying sets yours to it; none chosen: yours stays.", errors, "p_check_interval_n")
     + `<div class="field ${errors.repos ? "bad" : ""}"><label class="name">Repos</label><div class="help">One row per repo with its switches, and under it why the repo is the team's (optional). Host empty = the preset's host.</div>
       ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}</div>
     <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>guard</span><span>auto review</span><span></span></div>
@@ -1904,9 +1900,9 @@ function drawPresetEditor(p, errors) {                  // Settings' fields and 
   $("preCancel").onclick = async () => { if (await presetKept()) { presetEdit = null; drawPresets(); } };
 }
 function readPreset() {                                 // the editor as the server takes it (preset_from_form tidies it)
-  const value = id => $(id).value.trim(), every = $("p_check_interval");
+  const value = id => $(id).value.trim();
   return {title: value("p_title"), host: value("p_host"), jira_team: value("p_jira_team"),
-    hours: {from: value("p_hours"), to: value("p_hours_to")}, check_interval: every.validity.badInput ? "?" : every.value.trim(),
+    hours: {from: value("p_hours"), to: value("p_hours_to")}, check_interval: String(timeSeconds($("p_check_interval"))),
     repos: [...$("preRows").querySelectorAll(".repo-row")].map(row => {
       const get = k => row.querySelector(`[data-r="${k}"]`);
       return {repo: get("repo").value.trim(), name: get("name").value.trim(), host: get("host").value.trim(),
@@ -2128,6 +2124,7 @@ function readForm() {
     const key = el.dataset.key;
     let value;
     if (el.type === "checkbox") value = el.checked;
+    else if (el.classList.contains("timefield")) value = timeSeconds(el) === "" ? null : timeSeconds(el);   // seconds; "?" breaks its rule
     else if (el.type === "number")                      // "90e" reads as empty: "?", which breaks its rule
       value = el.validity.badInput ? "?" : el.value.trim() === "" ? null : Number(el.value);
     else if (el.tagName === "TEXTAREA") value = el.value.split("\n").map(x => x.trim()).filter(Boolean);   // a list, one per line

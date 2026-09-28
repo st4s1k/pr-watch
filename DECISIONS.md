@@ -14,6 +14,12 @@ shipped is in `CHANGELOG.md`.
 - **An empty setting means its default.** A key missing from `config.json` shows its default in ⚙ Settings; a field
   with a default never blocks Save when empty, it is saved as the default. Your login and the repos stay required.
   Why: a config from an older version lacked a newer key, and Save stayed blocked until the user typed a number.
+- **Settings shows Save only after a change, and checks each field as you type with the rules Save applies.** A
+  value that breaks its rule is red with the rule under it, also one already wrong when Settings opens; a Save with
+  a problem saves nothing, puts the cursor in the first field to fix and names them at the top. The rules live
+  once, in `bin/setup.py` (`RULES`); the page gets them with the config and never keeps its own.
+  Why: the maintainer set the update check to 30 s and missed the small red "at least 300" line far down the
+  sheet; a Save that is always there invites saving nothing; two sets of rules would drift apart.
 - **A team preset adds; it never removes.** Applying one adds its repos and sets their switches (and its hours and
   interval, when it has them); a repo you watch that it does not list stays, and is only named. Every change is
   shown before anything is saved.

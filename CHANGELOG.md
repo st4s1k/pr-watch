@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Settings: Save only after a change, and errors you cannot miss
+
+- **Changed** ⚙ Settings shows **Save** only once something differs from what it opened with, and hides it again
+  when you undo the change. A field emptied back to its default is no change. **Close** is always there, and asks
+  first only after a change. **Enter** in a one-line field saves while **Save** shows.
+- **Added** A value out of range turns its field red as you type, with its rule right under it, e.g. **0 (off) or
+  at least 300 seconds** under **Update check every**. A value already wrong in config.json is red as soon as
+  Settings opens. These are the same rules Save checks. Before, you saw the rule only after Save, in small red text
+  far down the sheet.
+- **Changed** A Save with a problem saves nothing. It puts the cursor in the first field to fix, and a line at the
+  top says **Not saved: 2 fields need fixing: Auto review to, Update check every**. The line stays in view while you
+  scroll, and goes away once the fields are fixed. Something GitHub refuses, like a wrong login, shows the same way
+  on its field.
+- **Fixed** A field with a problem now has a red border, with a red ring while you type in it. Before, only the
+  text under it was red.
+
 ## v1.5.1 · 2026-09-28
 
 ### The review status on the PR shows your time too

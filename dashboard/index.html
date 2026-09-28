@@ -162,7 +162,12 @@ a.item:hover { background: var(--grey-bg); }
   width: 100%; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
   color: var(--text); font: inherit; }
 .field textarea { min-height: 56px; resize: vertical; }
-.bad input, .bad textarea { border-color: var(--red); }
+.field.bad input, .field.bad textarea, .repo-row.bad input { border-color: var(--red); }   /* over the plain border above */
+.bad input:focus-visible, .bad textarea:focus-visible { outline-color: var(--red); }
+/* a Save with a problem says so at the top of Settings; the line stays in view while the sheet scrolls to the field:
+   8 px under the window's edge (the modal's 40 px padding counts), a strip of the sheet's colour above it */
+#cfgProblems { position: sticky; top: -32px; z-index: 1; box-shadow: 0 -10px 0 var(--panel), var(--shadow); }
+#settings:has(#cfgProblems:not([hidden])) { scroll-padding-top: 72px; }   /* a field Tab reaches scrolls in below the line */
 .repo-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 64px 78px auto; gap: 6px; align-items: center; margin-top: 6px; }
 .repo-row .err { grid-column: 1 / -1; }
 .repo-row .folder { grid-column: 1 / 4; }             /* a line of its own under the repo */
@@ -387,12 +392,13 @@ a.item:hover { background: var(--grey-bg); }
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
     <h2 id="cfgTitle" tabindex="-1">Settings</h2>
     <div class="path" id="cfgPath"></div>
+    <div class="warnbox bad" id="cfgProblems" role="alert" hidden></div>
     <div class="field"><span class="name" id="themeLabel">Theme</span>
       <div id="themeRadios" role="radiogroup" aria-labelledby="themeLabel"></div>
       <div class="help">Kept in this browser, not in config.json. Auto follows macOS between Light and Dark.</div></div>
     <div id="cfgForm"></div>
     <div class="actions">
-      <button class="primary" id="cfgSave">Save</button>
+      <button class="primary" id="cfgSave" hidden>Save</button>
       <button id="cfgCheck">Check</button>
       <button id="cfgUndo" title="Put back the version before the last save">Undo last save</button>
       <span class="note" id="cfgNote"></span>
@@ -1481,7 +1487,7 @@ const FIELDS = [
   ["update_check_interval", "Update check every (s)", "number", "How often the watcher looks for a new release of this tool (also while paused and in Manual); the dashboard also looks once when it starts. 0 turns both off (Check for updates still works). Default 21600 (6 h); a value saved in config.json stays until you change it."],
   ["update_branch", "Update from branch", "text", "The branch whose releases (tags like v1.2.0) this copy installs, e.g. main or origin/main. Empty: the branch this copy tracks."],
 ];
-let cfgLoaded = null, cfgDefaults = {}, cfgDrawn = "", saving = false, settingsReturn = null;
+let cfgLoaded = null, cfgDefaults = {}, cfgRules = {}, cfgDrawn = "", saving = false, settingsReturn = null;
 function openSettings() {
   if (!$("settings").classList.contains("open")) settingsReturn = remember();
   $("settings").classList.add("open"); syncLayers();
@@ -1494,7 +1500,7 @@ function closeSettings() {
   giveBack(settingsReturn); settingsReturn = null;
 }
 async function tryCloseSettings() {                    // unsaved edits: ask first
-  if (cfgLoaded && JSON.stringify(readForm()) !== cfgDrawn) {
+  if (cfgLoaded && cfgChanged()) {
     const choice = await ask({title: "Discard changes?", sub: "Your edits in Settings are not saved.",
       buttons: [{label: "Keep editing", value: "cancel", primary: true}, {label: "Discard", value: "discard", danger: true}], focus: "cancel"});
     if (choice !== "discard") return;
@@ -1502,32 +1508,33 @@ async function tryCloseSettings() {                    // unsaved edits: ask fir
   closeSettings();
 }
 async function loadConfig() {
-  $("cfgNote").textContent = "";
+  $("cfgNote").textContent = ""; $("cfgProblems").hidden = true; $("cfgSave").hidden = true;
+  cfgDrawn = "";                                        // no change until the form is drawn from what is saved
   const answer = await fetch("/api/config" + Q, {cache: "no-store"});
   const data = await answer.json();
-  cfgLoaded = data.config || {}; cfgDefaults = data.defaults || {};
+  cfgLoaded = data.config || {}; cfgDefaults = data.defaults || {}; cfgRules = data.rules || {};
   $("cfgPath").textContent = data.path;
   $("cfgUndo").disabled = !data.hasBackup;
   loadRefs();
   loadTeams();
-  drawConfig(cfgLoaded, {});
-  cfgDrawn = JSON.stringify(readForm());
+  drawConfig(cfgLoaded, data.errors || {});             // a value already wrong in config.json is red from the start
+  cfgDrawn = formNow();                                 // what a change is measured against
   if (document.activeElement === $("cfgTitle") && $("f_title")) $("f_title").focus();
 }
-function drawConfig(cfg, errors) {
+function drawConfig(cfg, errors) {                      // errors: {field: text} from the server; a value that breaks its rule says so too
   let html = FIELDS.map(([key, label, kind, help]) => {
     const value = inForce(cfg, key) ?? "", fallback = getKey(cfgDefaults, key);
-    const id = "f_" + key.replace(/\./g, "_");
+    const id = "f_" + key.replace(/\./g, "_"), told = `aria-describedby="e_${id}"`;
     let input;
     if (kind === "checkbox") {
       input = `<label class="switch small"><input type="checkbox" id="${id}" data-key="${key}" ${value ? "checked" : ""}><span class="track"></span></label>`;
-    } else if (kind === "textarea") input = `<textarea id="${id}" data-key="${key}">${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
-    else input = `<input id="${id}" type="${kind}" data-key="${key}" value="${esc(String(value))}"${fallback ? ` placeholder="${esc(String(fallback))}"` : ""}>`;
-    const err = errors[key] ? `<div class="err">${esc(errors[key])}</div>` : "";
+    } else if (kind === "textarea") input = `<textarea id="${id}" data-key="${key}" ${told}>${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
+    else input = `<input id="${id}" type="${kind}" data-key="${key}" ${told} value="${esc(String(value))}"${fallback ? ` placeholder="${esc(String(fallback))}"` : ""}>`;
     const refs = key === "reference_repos" ? '<div class="refs" id="refState" aria-live="polite"></div>' : "";
-    return `<div class="field ${errors[key] ? "bad" : ""}"><label class="name" for="${id}">${label}</label><div>${input}</div><div class="help">${help}</div>${refs}${err}</div>`;
+    return `<div class="field"><label class="name" for="${id}">${label}</label><div>${input}</div><div class="err" id="e_${id}" hidden></div>`
+      + `<div class="help">${help}</div>${refs}</div>`;
   }).join("");
-  html += `<div class="field ${errors.repos ? "bad" : ""}"><label class="name">Repos</label><div class="help">One row per repo. Host empty = the default host.
+  html += `<div class="field ${errors.repos ? "bad" : ""}" id="repoField"><label class="name">Repos</label><div class="help">One row per repo. Host empty = the default host.
     Guard = the Stale-main guard for that repo (${esc((state && state.guardHint) || "")}). Auto review = Claude reviews its PRs by itself.
     Local folder (the line under each repo, optional): ${esc(FOLDER_WHY)}</div>
     ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}</div>
@@ -1535,11 +1542,76 @@ function drawConfig(cfg, errors) {
     <div id="repoRows">` + (cfg.repos || []).map((r, i) => repoRow(r, errors["repos." + i])).join("") + `</div>
     <div class="repo-actions"><button id="addRepo">+ Add repo</button><span id="teamBox"></span></div>`;
   $("cfgForm").innerHTML = html;
+  $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
   $("addRepo").onclick = () => { $("repoRows").insertAdjacentHTML("beforeend", repoRow({blocker: true})); wireRemove($("repoRows")); };
   wireRemove($("repoRows"));
   drawRefs();
   drawTeams();
+  cfgEdited();
 }
+// A change and a problem: Save shows once the form differs from what Settings opened with, and a value that breaks
+// its rule (setup.RULES, the ones Save applies) turns its field red with the rule under it as you type
+function formNow() {                                    // the form as Save sends it, each field as the value in force (emptied: its default)
+  const cfg = readForm();
+  FIELDS.forEach(([key]) => setKey(cfg, key, inForce(cfg, key)));
+  return JSON.stringify(cfg);
+}
+function cfgChanged() { return !!cfgDrawn && formNow() !== cfgDrawn; }
+function cfgEdited() {
+  $("cfgSave").hidden = !cfgChanged();
+  if (!$("cfgProblems").hidden) tellProblems();         // the line on top goes once every field is fixed
+}
+function broken(el) {                                   // the rule the field's value breaks, or ""
+  const rule = cfgRules[el.dataset.key];
+  if (!rule) return "";
+  const text = (el.validity.badInput ? "?" : el.value.trim()) || String(getKey(cfgDefaults, el.dataset.key) ?? "");
+  if (!text) return rule.required ? rule.rule : "";      // empty: its default, which is checked instead
+  if (rule.match) return new RegExp(rule.match).test(text) ? "" : rule.rule;
+  if (rule.least === undefined) return "";
+  const number = Number(text);
+  return Number.isInteger(number) && (number >= rule.least || (rule.off && number === 0)) ? "" : rule.rule;
+}
+function markField(el, text) {                          // its rule or what the server said, right under the field; "": fixed
+  const box = el.closest(".field"), err = box.querySelector(".err");
+  box.classList.toggle("bad", !!text);
+  err.textContent = text; err.hidden = !text;
+  el.setAttribute("aria-invalid", String(!!text));
+}
+function problems() {                                   // the fields marked red, in the sheet's order: what takes the cursor, and the name
+  return [...$("cfgForm").querySelectorAll(".field.bad, .repo-row.bad")].map(box => {
+    const el = box.querySelector("input:not([type=checkbox]), textarea") || $("addRepo");
+    return {el, name: box.classList.contains("repo-row") ? el.value.trim() || "a repo" : box.querySelector(".name").textContent.replace(/ \(.*\)$/, "")};
+  });
+}
+function tellProblems() {
+  const names = problems().map(p => p.name);
+  $("cfgProblems").textContent = `Not saved: ${names.length} field${names.length === 1 ? " needs" : "s need"} fixing: ${names.join(", ")}`;
+  $("cfgProblems").hidden = !names.length;
+}
+function showProblems() {                               // a Save with a problem: the line on top, and the cursor in the first field to fix
+  tellProblems();
+  const first = problems()[0];
+  if (first) {
+    first.el.focus({preventScroll: true}); first.el.scrollIntoView({block: "center"});
+    if (typeof first.el.selectionStart === "number") first.el.selectionStart = first.el.selectionEnd = first.el.value.length;   // after its text
+  }
+  return !!first;
+}
+$("cfgForm").addEventListener("input", e => {
+  if (e.target.dataset.key) markField(e.target, broken(e.target));
+  else if (e.target.closest(".repo-row.bad")) {         // an edited repo is checked again on Save
+    const row = e.target.closest(".repo-row"); row.classList.remove("bad"); row.querySelector(".err").remove();
+  }
+  if (e.target.closest("#repoRows") && $("repoField").classList.contains("bad") && readForm().repos.length) {   // "add at least one repo": done
+    $("repoField").classList.remove("bad"); $("repoField").querySelector(".err").remove();
+  }
+  cfgEdited();
+});
+$("cfgForm").addEventListener("keydown", e => {         // Enter in a one-line field saves, once Save shows
+  if (e.key !== "Enter" || e.isComposing || e.target.tagName !== "INPUT" || e.target.type === "checkbox" || $("cfgSave").hidden) return;
+  e.preventDefault();
+  sendConfig(false);
+});
 // "Apply a team preset…": the setup page's "Your team" chooser, the changes, then the normal Save (the guard's lists too)
 let teams = {presets: [], error: null};
 async function loadTeams() {
@@ -1570,7 +1642,7 @@ async function chooseTeam() {
   try { data = await post("/api/presets/preview", {title: preset.title, config: form}); }
   catch (failure) { toast("The dashboard did not answer.", true); return; }
   if (!data.ok) { toast(data.message || "Preset not applied", true); return; }
-  const changes = teamChanged(data.changes), unsaved = changes && JSON.stringify(form) !== cfgDrawn;   // Apply saves the whole form
+  const changes = teamChanged(data.changes), unsaved = changes && cfgChanged();   // Apply saves the whole form
   const go = await ask({title: `Apply ${preset.title}?`, sub: changes ? "Nothing is removed. Saved at once, checked with GitHub first." : "",
     body: teamChanges(data.changes, esc) + (unsaved ? '<div class="warnbox">Your other unsaved changes in Settings are saved too.</div>' : ""), focus: "cancel",
     buttons: changes ? [{label: "Cancel", value: "cancel"}, {label: "Apply", value: "apply", primary: true}] : [{label: "Close", value: "cancel", primary: true}]});
@@ -1790,14 +1862,16 @@ function repoRow(r, err, evidence) {                    // evidence: a row of th
       : `<input type="text" class="folder" data-r="folder" placeholder="local folder (optional), e.g. ~/code/${esc(r.name || "api")}" aria-label="local folder" value="${esc(r.folder || "")}">`}
     ${err ? `<div class="err">${esc(err)}</div>` : ""}</div>`;
 }
-function wireRemove(rows) { rows.querySelectorAll(".remove").forEach(b => b.onclick = () => b.closest(".repo-row").remove()); }
+function wireRemove(rows) {                             // a repo taken out is an edit too (Settings shows Save)
+  rows.querySelectorAll(".remove").forEach(b => b.onclick = () => { b.closest(".repo-row").remove(); rows.dispatchEvent(new Event("input", {bubbles: true})); });
+}
 function readForm() {
   const cfg = Object.assign({}, cfgLoaded);
   document.querySelectorAll("#cfgForm [data-key]").forEach(el => {
     const key = el.dataset.key;
     let value;
     if (el.type === "checkbox") value = el.checked;
-    else if (el.type === "number")                      // "90e" reads as empty: sent as "?", so Save says it is no number
+    else if (el.type === "number")                      // "90e" reads as empty: "?", which breaks its rule
       value = el.validity.badInput ? "?" : el.value.trim() === "" ? null : Number(el.value);
     else if (el.tagName === "TEXTAREA") value = el.value.split("\n").map(x => x.trim()).filter(Boolean);   // a list, one per line
     else value = el.value.trim();
@@ -1822,6 +1896,9 @@ function guardOff(cfg, names) {                        // those repos' guard swi
 function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo"].forEach(id => $(id).disabled = on || (id === "cfgUndo" && !cfgLoaded)); }
 async function sendConfig(check) {
   if (saving) return;                                   // no double save while one runs
+  const bad = [...$("cfgForm").querySelectorAll("[data-key]")].filter(el => broken(el));
+  bad.forEach(el => markField(el, broken(el)));
+  if (bad.length) { $("cfgNote").textContent = ""; showProblems(); return; }   // nothing is sent: no half save
   let cfg = readForm();
   const restarts = cfgLoaded && ["check_interval", "label"].some(key => String(inForce(cfg, key)) !== String(inForce(cfgLoaded, key)));
   if (!check && restarts) {
@@ -1847,14 +1924,14 @@ async function sendConfig(check) {
       if (choice === "off") { cfg = guardOff(cfg, data.guard.repos); drawConfig(cfg, {}); continue; }
       $("cfgNote").textContent = "Not saved."; return;
     }
-    if (!data.ok) {
-      $("cfgNote").textContent = data.errors && data.errors._ ? data.errors._ : "Some fields need a fix.";
+    if (!data.ok) {                                     // what the server refused lands the same way, on its field
       drawConfig(cfg, data.errors || {});
+      $("cfgNote").textContent = (data.errors || {})._ || (showProblems() ? "" : "Not saved.");
       return;
     }
     if (check) { $("cfgNote").textContent = "All good. Nothing saved yet."; drawConfig(cfg, {}); return; }
     toast((data.applied || ["Saved"]).join(" · "));
-    cfgDrawn = JSON.stringify(readForm());
+    cfgDrawn = formNow();
     closeSettings(); load();
   } catch (failure) {
     $("cfgNote").textContent = "The dashboard did not answer.";

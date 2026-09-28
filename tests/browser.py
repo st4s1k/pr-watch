@@ -132,7 +132,10 @@ class Browser:
             self.call("Input.dispatchKeyEvent", event)
 
     def click(self, selector):
+        """A click where a person can click: a hidden element (Settings' Save before a change) fails the test."""
         self.wait(f"!!document.querySelector({json.dumps(selector)})")
+        if self.js(f"!!document.querySelector({json.dumps(selector)}).closest('[hidden]')"):
+            raise AssertionError(f"clicked {selector} while it is hidden")
         self.js(f"document.querySelector({json.dumps(selector)}).click()")
 
     def errors(self):

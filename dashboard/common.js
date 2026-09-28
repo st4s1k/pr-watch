@@ -90,7 +90,7 @@ function coffeeCopy(support, done) {                    // copies the phone; don
   try { navigator.clipboard.writeText(support.phone).then(() => done(true), fallback); } catch (e) { fallback(); }
 }
 
-// ---------- team presets: the chooser and what Apply changes (setup's "Your team" step, Settings' button) ----------
+// ---------- team presets: the chooser and what Apply changes (Settings' button; the setup's "Your team" box uses teamChanged) ----------
 function teamList(presets, escape, host, repos) {       // one row per team: its repos, how many you watch, Choose…
   const key = (h, repo) => `${String(h || "").toLowerCase()}/${String(repo || "").toLowerCase()}`;
   const watched = new Set((repos || []).map(r => key(r.host || host, r.repo)));

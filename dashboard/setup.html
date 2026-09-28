@@ -72,6 +72,15 @@ input[type=text], input[type=number], input[type=password], input[type=search], 
 .bigdone .icon svg { width: 22px; height: 22px; }
 .bigdone .what { font-weight: 700; font-size: 16px; }
 .tag { flex: none; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--grey-bg); color: var(--muted); }
+/* step 2's "Your team (optional)": a preset ticks its repos in the list below it */
+.teambox { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.teambox > b { display: block; }
+.teambox .hint { display: block; color: var(--muted); font-size: 12.5px; margin: 2px 0 8px; }
+.teambox .err { margin: 0 0 8px; }
+.teampick { display: flex; gap: 8px; } .teampick select { flex: 1; min-width: 0; } .teampick button { flex: none; }
+.teambox .warnbox { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; margin-bottom: 0; }
+.teambox .warnbox .linkbtn { flex: none; color: inherit; text-decoration: underline; }
+.teamtag { background: var(--blue-bg); color: var(--blue); cursor: help; }
 details.raw { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
 details.raw summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 details.raw pre { font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -115,7 +124,8 @@ const ICON = {
   dot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor"/></svg>',
   spinner: '<svg class="spin" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2a6 6 0 1 0 6 6"/></svg>',
 };
-let TEAMS = {presets: []};                               // the team presets (GET /api/presets); none: no "Your team" step (a wrong file: step 2 says why)
+let TEAMS = {presets: []};                               // the team presets (GET /api/presets); none: no "Your team" box in step 2 (a wrong file: it says why)
+let teamUsed = [], teamTags = {};                       // presets used in step 2, last on top (each with the answers before it, for Undo); repo -> its preset
 let S = null, step = 0, answers = null, owners = {}, readableState = {}, loginWho = {}, jiraResult = "", installing = false, uninstalling = false;
 let pristine = null, left = false;                      // what Install would save, as the page opened; left: going, ask no more
 
@@ -255,9 +265,8 @@ window.prwatchBeforeClose = () => canLeave() ? leave() : Promise.resolve(true);
 addEventListener("beforeunload", e => { if (!left && changed()) { e.preventDefault(); e.returnValue = true; } });
 
 // ---------- render ----------
-function steps() {                                      // [name, draw] in order; "Your team" only when there are presets
-  return [["Check", stepCheck], ["You & repos", stepRepos]].concat(TEAMS.presets.length ? [["Your team", stepTeam]] : [],
-    [["Options", stepOptions], ["Extras", stepExtras], ["Install", stepInstall]]);
+function steps() {                                      // [name, draw] in order
+  return [["Check", stepCheck], ["You & repos", stepRepos], ["Options", stepOptions], ["Extras", stepExtras], ["Install", stepInstall]];
 }
 function at(draw) { return steps().findIndex(([, d]) => d === draw); }   // a step's place (its number is one more)
 function render() {
@@ -321,6 +330,7 @@ async function importSettings() {
   if (r.ok) {                                             // that copy's state folder holds its own team presets
     TEAMS = await get("/api/presets").catch(() => TEAMS);
     answers = initialAnswers(); pristine = saving(); loadRepos();   // saved as imported: nothing to discard
+    teamUsed = []; teamTags = {}; window.teamChoice = 0;   // a team used before the import: not in these answers
   }
   render();
 }
@@ -357,19 +367,19 @@ function stepRepos() {
   const list = Object.entries(owners).map(([owner, repos]) => {
     const shown = repos.filter(r => !q || r.repo.toLowerCase().includes(q));
     return shown.length ? `<div class="owner">${esc(owner)}</div>` + shown.map(r => `<label class="pick"><input type="checkbox" data-pick="${esc(r.repo)}" ${chosen.has(r.repo) ? "checked" : ""}>
-      <span>${esc(r.name)}</span>${r.private ? '<span class="lock">private</span>' : ""}</label>`).join("") : "";
+      <span>${esc(r.name)}</span>${chosen.has(r.repo) ? teamTag(r.repo) : ""}${r.private ? '<span class="lock">private</span>' : ""}</label>`).join("") : "";
   }).join("") || `<p class="meta" style="padding:10px 12px">${window.reposLoading ? "Loading your repos…" : window.reposError ? esc(window.reposError) : "No repos found. Add one by name below."}</p>`;
   const who = loginWho["@" + a.host], flow = loginWho[a.host];
   const whoNote = who === undefined ? "" : who.login ? (a.me && a.me !== who.login ? `<span class="err">gh is logged in as ${esc(who.login)}, not ${esc(a.me)}</span>` : `<span class="ok">gh is logged in as ${esc(who.login)}</span>`)
     : `<span class="err">gh is not logged in to ${esc(a.host)}.</span> <button data-fix="login:${esc(a.host)}">Log in</button>`
       + (flow && flow.code && !flow.done ? loginBox(flow) : "");
-  $("step").innerHTML = `<h2>2 · You and your repos</h2><p class="lead">Pick the repos whose PRs you review${TEAMS.presets.length ? ", or choose your team's in the next step" : ""}.</p>
-    ${TEAMS.error ? `<p class="meta" id="teamsError">Team presets not shown: ${esc(TEAMS.error)}</p>` : ""}
+  $("step").innerHTML = `<h2>2 · You and your repos</h2><p class="lead">${TEAMS.presets.length ? "Start from your team, or pick the repos whose PRs you review." : "Pick the repos whose PRs you review."}</p>
     <div class="form">
       <label for="host">GitHub host</label><select id="host">${hosts.map(h => `<option ${h === a.host ? "selected" : ""}>${esc(h)}</option>`).join("")}<option value="__other">Other…</option></select>
       <label for="me">Your login</label><input id="me" type="text" value="${esc(a.me)}" autocomplete="off">
       <div class="help">${whoNote || "The account gh is logged in as on this host."}</div>
     </div>
+    ${teamBox()}
     <div class="section">Repos · ${a.repos.length} chosen</div>
     <input type="search" id="filter" placeholder="Search your repos" value="${esc(window.repoQuery || "")}" aria-label="Search your repos">
     <div class="picker" id="picker">${list}</div>
@@ -377,7 +387,7 @@ function stepRepos() {
     <div class="chosen">${a.repos.map(r => {
       const st = readableState[r.repo];
       const kind = st === undefined ? "" : st === null ? "green" : "red";
-      return `<span class="pill ${kind}" title="${esc(st || (st === null ? "readable" : "checking…"))}">${st === null ? ICON.check : st ? ICON.cross : ICON.dot}${esc(r.repo + (r.host && r.host !== a.host ? " · " + r.host : ""))}<button data-drop="${esc(r.repo)}" aria-label="Remove ${esc(r.repo)}">✕</button></span>`;
+      return `<span class="pill ${kind}" title="${esc(st || (st === null ? "readable" : "checking…"))}">${st === null ? ICON.check : st ? ICON.cross : ICON.dot}${esc(r.repo + (r.host && r.host !== a.host ? " · " + r.host : ""))}${teamTag(r.repo)}<button data-drop="${esc(r.repo)}" aria-label="Remove ${esc(r.repo)}">✕</button></span>`;
     }).join("")}</div>`;
   $("host").onchange = async e => {
     let h = e.target.value;
@@ -391,6 +401,9 @@ function stepRepos() {
   document.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => toggleRepo(b.dataset.drop, false));
   $("addBtn").onclick = () => { const v = $("addName").value.trim(); if (/^[\w.-]+\/[\w.-]+$/.test(v)) toggleRepo(v, true); else toast("owner/name, e.g. acme/api", true); };
   document.querySelectorAll("[data-fix]").forEach(b => b.onclick = () => runFix(b.dataset.fix, b));
+  if ($("teamPick")) $("teamPick").onchange = e => { window.teamChoice = Number(e.target.value); };
+  if ($("teamUse")) $("teamUse").onclick = () => useTeam(TEAMS.presets[Number($("teamPick").value)]);
+  if ($("teamUndo")) $("teamUndo").onclick = undoTeam;
   wireCommon();
 }
 function toggleRepo(full, on) {
@@ -400,7 +413,7 @@ function toggleRepo(full, on) {
     a.repos.push({repo: full, name: shortName(full, taken)});
     checkReadable();
   }
-  if (!on) a.repos = a.repos.filter(r => r.repo !== full);
+  if (!on) { a.repos = a.repos.filter(r => r.repo !== full); delete teamTags[full.toLowerCase()]; }   // ticked again: yours
   render();
 }
 let readableTimer = null;
@@ -427,24 +440,53 @@ async function loadRepos() {
   if (step === at(stepRepos)) render();
 }
 
-function stepTeam() {
-  const a = answers;
-  $("step").innerHTML = `<h2>${at(stepTeam) + 1} · Your team</h2><p class="lead">Choose your team to watch its repos with their switches, or press Next to skip. You see every change first; nothing is saved until Install.</p>
-    ${teamList(TEAMS.presets, esc, a.host, a.repos)}`;
-  document.querySelectorAll("[data-team]").forEach(b => b.onclick = () => chooseTeam(TEAMS.presets[Number(b.dataset.team)]));
+// ---------- step 2's "Your team (optional)": a preset ticks its repos with their switches, fills its hours and interval ----------
+function teamBox() {                                    // no presets: no box; a wrong presets file: it says why
+  if (!TEAMS.presets.length && !TEAMS.error) return "";
+  const a = answers, last = teamUsed[teamUsed.length - 1], choice = window.teamChoice || 0;
+  const options = TEAMS.presets.map((p, i) => `<option value="${i}" ${i === choice ? "selected" : ""}>${esc(p.title)}: `
+    + `${esc(p.repos.map(r => r.repo).join(", "))}${p.host.toLowerCase() === a.host.toLowerCase() ? "" : ` · on ${esc(p.host)}`}</option>`).join("");
+  return `<div class="teambox" id="teamBox"><b>Your team (optional)</b>
+    ${TEAMS.presets.length ? '<span class="hint">Ticks your team\'s repos below with their switches, and fills its hours and interval. You can still change every repo after.</span>' : ""}
+    ${TEAMS.error ? `<p class="err" id="teamsError">Team presets not shown: ${esc(TEAMS.error)}</p>` : ""}
+    ${TEAMS.presets.length ? `<div class="teampick"><select id="teamPick" aria-label="Your team">${options}</select><button id="teamUse">Use it</button></div>` : ""}
+    ${last ? `<div class="warnbox good" id="teamDone"><span>${esc(last.line)}</span><button class="linkbtn" id="teamUndo">Undo</button></div>` : ""}
+  </div>`;
 }
-async function chooseTeam(preset) {                     // the changes first (the same list as in Settings), then into the answers
-  const r = await post("/api/presets/preview", {title: preset.title, config: buildConfig()});
+function teamTag(repo) {                                // the preset that ticked this repo; its evidence on hover
+  const t = teamTags[repo.toLowerCase()];
+  return t ? `<span class="tag teamtag" title="${esc(t.evidence || "")}">${esc(t.title)}</span>` : "";
+}
+// what a preset changes in the answers: Undo puts back only these, so what you changed elsewhere after it stays
+const TEAM_KEYS = ["host", "me", "repos", "guard", "guardSaved", "guardTouched", "guardOff", "hoursFrom", "hoursTo", "interval", "jiraTeam"];
+let teamBusy = false;                                   // a preview on its way: one Use it at a time
+async function useTeam(preset) {                        // it adds, never removes; nothing is saved until Install
+  if (teamBusy) return;
+  const sent = saving(), before = JSON.parse(JSON.stringify(Object.fromEntries(TEAM_KEYS.map(k => [k, answers[k]]))));
+  teamBusy = true; $("teamUse").disabled = true;
+  const r = await post("/api/presets/preview", {title: preset.title, config: buildConfig()}).finally(() => teamBusy = false);
+  if ($("teamUse")) $("teamUse").disabled = false;
+  if (saving() !== sent) { toast(`${preset.title} not applied: your answers changed meanwhile. Use it again.`, true); return; }
   if (!r.ok) { toast(r.message || "Preset not applied", true); return; }
-  const changes = teamChanged(r.changes);
-  const go = await ask({title: `Apply ${preset.title}?`, sub: changes ? "Nothing is removed, and nothing is saved until Install." : "",
-    body: teamChanges(r.changes, esc), focus: "cancel",
-    buttons: changes ? [{label: "Cancel", value: "cancel"}, {label: "Apply", value: "apply", primary: true}] : [{label: "Close", value: "cancel", primary: true}]});
-  if (go !== "apply") return;
+  const c = r.changes;
+  if (!teamChanged(c)) { toast(`${preset.title}: nothing to change, you watch its repos with these switches already`); return; }
+  const count = (n, done) => n ? `${n} repo${n === 1 ? "" : "s"} ${done}` : "";
+  const said = {"Automatic review hours": "hours", "Check every": "check every"};
+  const what = [count(c.added.length, "ticked"), count(c.changed.length, "switched")]
+    .concat(c.settings.map(x => `${said[x.what] || x.what} ${x.to}`)).filter(Boolean).join(", ");
+  const under = teamUsed.length ? ` on top of ${teamUsed[teamUsed.length - 1].title}` : "";
+  teamUsed.push({title: preset.title, line: `${preset.title} applied${under}: ${what}.`, before, tags: Object.assign({}, teamTags)});
+  c.added.concat(c.changed).forEach(x => teamTags[x.repo.toLowerCase()] = {title: preset.title, evidence: x.evidence});
   takeConfig(r.config);
-  const c = r.changes, count = (n, what, done) => n ? `${n} ${what}${n === 1 ? "" : "s"} ${done}` : "";
-  toast(`${preset.title}: ` + [count(c.added.length, "repo", "added"), count(c.changed.length, "repo", "switched"),
-    count(c.settings.length, "setting", "changed")].filter(Boolean).join(", "));
+  render();
+}
+function undoTeam() {                                   // back to the ticks and values before the last preset used
+  const last = teamUsed.pop();
+  if (!last) return;
+  const host = answers.host;
+  Object.assign(answers, last.before); teamTags = last.tags;
+  if (answers.host === host) checkReadable(); else { owners = {}; loadRepos(); }
+  toast(`${last.title} undone`);
   render();
 }
 function takeConfig(c) {                                // an applied preset's config back into the answers
@@ -556,7 +598,7 @@ function stepInstall(job) {
   const a = answers;
   const summary = `<ul class="summary">
     <li><b>GitHub</b><span>${esc(a.me || "?")} on ${esc(a.host)}</span></li>
-    <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : `<span class="err">none chosen (step 2${TEAMS.presets.length ? ` or ${at(stepTeam) + 1}` : ""})</span>`}</span></li>
+    <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : `<span class="err">none chosen (step 2)</span>`}</span></li>
     <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? `automatic review ${hoursText()}` : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : `every ${Number(a.interval) || S.defaults.check_interval} s`].filter(Boolean).join(" · "))}</span></li>
     <li><b>Extras</b><span>${esc([a.skills ? "review skills" : "", a.sessionList ? "waiting PRs when you start Claude" : "",
       a.jiraOn && a.jira.site ? "Jira" : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
@@ -711,10 +753,10 @@ function render_progress(rows, raw) {
 
 $("back").onclick = () => { if (step > 0) { step--; render(); } };
 $("next").onclick = () => {
-  const draw = steps()[step][1], teams = TEAMS.presets.length > 0;   // with presets, the repos may come from "Your team"
+  const draw = steps()[step][1];
   if (draw === stepRepos && !answers.me) { toast("Enter your login", true); return; }
-  if (!answers.repos.length && (draw === stepTeam || draw === stepRepos && !teams)) {
-    toast(teams ? "Choose your team, or a repo in step 2" : "Choose at least one repo", true); return;
+  if (draw === stepRepos && !answers.repos.length) {
+    toast(TEAMS.presets.length ? "Use your team, or choose at least one repo" : "Choose at least one repo", true); return;
   }
   if (step < steps().length - 1) { step++; render(); window.scrollTo(0, 0); }
 };

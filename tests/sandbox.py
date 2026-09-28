@@ -16,7 +16,7 @@ The fixtures' times ({{now-5m}}) count back from now, or from Sandbox(at=<an awa
 Reference repos (config "reference_repos"): box.reference_repo(name, files) makes a local bare "remote" and a clone
 of it; box.push_to(name, files) is someone else's push to that remote.
 Team presets: PR_WATCH_PRESETS is <home>/presets.json, missing until a test copies tests/fixtures/presets.json there
-(box.presets()), so the real presets/default-presets.json is never read and the setup page has no "Your team" step.
+(box.presets()), so the real presets/default-presets.json is never read and the setup page has no "Your team" box.
 
 Nothing is left behind: close() stops the servers and every job the fake launchctl started, then deletes the
 folder. A test stopped by Ctrl-C or SIGTERM skips its cleanups: then every sandbox still open is closed on the way

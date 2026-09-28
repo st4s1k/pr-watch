@@ -2,7 +2,7 @@
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
 fake launchctl), the header's chip and watch owner, the automatic-review hours, Buy me a coffee, Recent's pages,
 Settings with an older config, its Save after a change and its fields that break a rule, the team presets (the
-setup page's Your team step, Settings' Apply a team preset… and Team presets…), the setup page's Cancel, the Errors
+setup page's Your team box, Settings' Apply a team preset… and Team presets…), the setup page's Cancel, the Errors
 panel with its Health section and toasts, the Activity panel, the themes, the header and the controls row on one
 line (the links in the tabs row), the update dialog and What's new, the page with browser storage off, and the README
 pictures (docs/make-screenshots.sh, once for real). Without Google Chrome those are skipped. An error this process
@@ -1187,98 +1187,112 @@ class Pages(unittest.TestCase):
                        " (document.querySelector('#dlgBody > p.meta') || {}).textContent || '',"
                        " [...document.querySelectorAll('#dlgFoot button')].map(b => b.textContent), document.activeElement.textContent]")
 
-    def test_the_setup_page_has_a_team_step_that_shows_the_changes_first(self):
+    def test_the_setup_page_chooses_your_team_in_the_repos_step(self):
+        """No "Your team" step: step 2 has a "Your team (optional)" box. Use it ticks the preset's repos (tagged with
+        its name, its evidence on hover) with their switches and fills its hours, interval and an empty Jira team; your
+        own ticks stay; a second team adds on top; Undo goes back to before the last one; Install sends what was used."""
         ready = "typeof S !== 'undefined' && S && document.getElementById('stepper').children.length"
         stepper = "[...document.querySelectorAll('#stepper button')].map(b => b.textContent)"
+        steps = ["1Check", "2You & repos", "3Options", "4Extras", "5Install"]
         toast = "document.querySelector('#toast.show') && document.getElementById('toastText').textContent.startsWith({}) && document.getElementById('toastText').textContent"
+        line = "(document.getElementById('teamDone') || {}).textContent"
+        pills = "[...document.querySelectorAll('.chosen .pill')].map(p => p.textContent)"
         plain = self.page(f"{self.base}/setup?t={self.token}", ready=ready)
-        self.assertEqual(plain.js(stepper), ["1Check", "2You & repos", "3Options", "4Extras", "5Install"], "no presets: no step")
+        self.assertEqual(plain.js(stepper), steps)
+        plain.js("step = 1; render()")
+        self.assertIsNone(plain.js("document.getElementById('teamBox')"), "no presets: no box")
+        self.assertEqual(plain.js("document.querySelector('#step .lead').textContent"), "Pick the repos whose PRs you review.")
         box = Sandbox(config=False, seed=False)           # a first setup, with gh logged in on a second host too
         self.addCleanup(box.close)
         box.presets()
         box.hosts(lambda hosts: hosts.update({"ghe.example.com": dict(hosts["github.com"], login="octo-ghe", extra_repos=[])}))
         box.readable_repo("corp/one", "ghe.example.com")
-        with open(box.env["PR_WATCH_PRESETS"], "w") as out:   # a wrong presets file: no step, and step 2 says why
+        with open(box.env["PR_WATCH_PRESETS"], "w") as out:   # a wrong presets file: the box says why
             out.write('{"host": "github.com", "presets": "none"}')
         url = "{}/setup?t={}".format(*box.start_server("--setup")[1:])
         page = self.page(url, box=box, ready=ready)
-        self.assertEqual(page.js(stepper), ["1Check", "2You & repos", "3Options", "4Extras", "5Install"])
+        self.assertEqual(page.js(stepper), steps)
         page.js("step = 1; render()")
-        self.assertEqual(page.js("document.getElementById('teamsError').textContent"),
+        self.assertEqual(page.js("document.querySelector('#teamBox #teamsError').textContent"),
                          "Team presets not shown: presets.json: presets: a list")
+        self.assertIsNone(page.js("document.getElementById('teamUse')"))
         box.presets()
         page.open(url)
         page.wait(ready)
-        self.assertEqual(page.js(stepper), ["1Check", "2You & repos", "3Your team", "4Options", "5Extras", "6Install"])
+        self.assertEqual(page.js(stepper), steps, "no Your team step")
         page.js("step = 1; render()")
         self.assertIsNone(page.js("document.getElementById('teamsError')"))
+        self.assertEqual(page.js("document.querySelector('#step .lead').textContent"),
+                         "Start from your team, or pick the repos whose PRs you review.")
+        self.assertEqual(page.js("[document.querySelector('#teamBox > b').textContent, document.querySelector('#teamBox .hint').textContent]"),
+                         ["Your team (optional)", "Ticks your team's repos below with their switches, and fills its hours and interval."
+                          " You can still change every repo after."])
+        self.assertTrue(page.js("document.getElementById('teamBox').compareDocumentPosition(document.getElementById('picker'))"
+                                " & Node.DOCUMENT_POSITION_FOLLOWING"), "the box comes before the repo list")
         page.js("const h = document.getElementById('host'); h.value = 'ghe.example.com'; h.dispatchEvent(new Event('change'));"
                 " const me = document.getElementById('me'); me.value = 'octo-ghe'; me.dispatchEvent(new Event('input'))")
         page.wait("!!document.querySelector('[data-pick=\"corp/one\"]')")
-        page.click("#next")                               # no repo yet: they may come from the team
-        page.wait("document.querySelector('#step h2').textContent === '3 · Your team'")
-        self.assertEqual(page.js("[...document.querySelectorAll('.team')].map(t => t.textContent)"),
-                         ["Rockets3 repos on github.com: api, web, jobsChoose…", "Moons1 repo on github.com: toolsChoose…"])
-        page.click("#next")
-        self.assertEqual(page.wait(toast.format("'Choose'")), "Choose your team, or a repo in step 2")
-        page.click('[data-team="1"]')                     # Moons: its host becomes yours, as no repo is chosen yet
-        rows, stays, buttons, focused = self.dialog(page, "Apply Moons?")
-        self.assertEqual(rows, ["toolsacme/tools · Stale-main guard offPRs: 9 of 10 by @acme/moons",
-                                "GitHub hostghe.example.com → github.com"])
-        self.assertEqual((stays, buttons, focused), ("", ["Cancel", "Apply"], "Cancel"))
-        page.click("#dlgB0")                              # Cancel: nothing changes
-        page.wait("!document.getElementById('dialog').classList.contains('open')")
-        self.assertEqual(page.js("[answers.host, answers.me, answers.repos.length]"), ["ghe.example.com", "octo-ghe", 0])
-        page.click('[data-team="1"]')
-        self.dialog(page, "Apply Moons?")
-        page.click("#dlgB1")
-        self.assertEqual(page.wait(toast.format("'Moons'")), "Moons: 1 repo added, 1 setting changed")
-        page.click("#back")                               # step 2 on the new host: your login there, its repos
+        self.assertEqual(page.js("[...document.querySelectorAll('#teamPick option')].map(o => o.textContent)"),
+                         ["Rockets: acme/api, acme/web, acme/jobs · on github.com", "Moons: acme/tools · on github.com"])
+        page.click("#next")                               # no repo yet
+        self.assertEqual(page.wait(toast.format("'Use'")), "Use your team, or choose at least one repo")
+        page.js("{ const t = document.getElementById('teamPick'); t.value = '1'; t.dispatchEvent(new Event('change')) }")
+        page.js("{ const b = document.getElementById('teamUse'); b.click(); b.click() }")   # Moons, pressed twice: used once
+        self.assertEqual(page.wait(line), "Moons applied: 1 repo ticked, GitHub host github.com.Undo")   # its host becomes yours
+        self.assertEqual(page.js("teamUsed.length"), 1)
         self.assertEqual(page.wait("!!document.querySelector('[data-pick=\"acme/api\"]') && document.querySelector('.chosen .pill.green')"
                                    " && [document.getElementById('host').value, document.getElementById('me').value,"
-                                   " !!document.querySelector('[data-pick=\"corp/one\"]'), document.querySelector('.chosen').textContent]"),
-                         ["github.com", "octo-reviewer", False, "acme/tools✕"])
-        page.click("#next")
-        page.wait("document.querySelector('#step h2').textContent === '3 · Your team'")
-        self.assertEqual(page.js("[...document.querySelectorAll('.team')].map(t => t.textContent)"),
-                         ["Rockets3 repos: api, web, jobsChoose…", "Moons1 repo: tools · you watch them allChoose…"])
-        page.click('[data-team="0"]')
-        rows, stays, buttons, focused = self.dialog(page, "Apply Rockets?")
-        self.assertEqual(rows, ["apiacme/apiCODEOWNERS: * @acme/rockets",
-                                "webacme/web · automatic review offJira: 12 of 12 tickets in its PRs are Team = ACME-Rockets",
-                                "jobsacme/jobsCODEOWNERS: * @acme/rockets",
-                                "Automatic review hours08:00–19:00 → 09:00–17:00", "Check every1 min → 5 min",
-                                "Jira teamnone → ACME-Rockets"])
-        self.assertEqual((stays, buttons, focused), ("Not in this preset, kept: tools.", ["Cancel", "Apply"], "Cancel"))
-        self.assertEqual(page.js("document.getElementById('dlgSub').textContent"), "Nothing is removed, and nothing is saved until Install.")
-        page.click("#dlgB1")
-        self.assertEqual(page.wait(toast.format("'Rockets'")), "Rockets: 3 repos added, 3 settings changed")
+                                   " !!document.querySelector('[data-pick=\"corp/one\"]'), document.querySelector('.chosen').textContent,"
+                                   " document.querySelector('.chosen .teamtag').title, document.getElementById('teamPick').value]"),
+                         ["github.com", "octo-reviewer", False, "acme/toolsMoons✕", "PRs: 9 of 10 by @acme/moons", "1"])
+        page.click("#teamUndo")                           # back: the host, your login there, no repo
+        self.assertEqual(page.wait("!!document.querySelector('[data-pick=\"corp/one\"]') && !document.getElementById('teamDone')"
+                                   " && [answers.host, answers.me, answers.repos.length, document.querySelectorAll('.teamtag').length]"),
+                         ["ghe.example.com", "octo-ghe", 0, 0])
+        page.click("#teamUse")
+        page.wait("!!document.querySelector('[data-pick=\"acme/api\"]') && answers.repos.length === 1")
+        page.js("document.getElementById('addName').value = 'acme/mine'"); page.click("#addBtn")   # a tick of your own
+        page.js("answers.jiraTeam = 'ACME-Mine'")          # a Jira team already set stays
+        page.js("{ const t = document.getElementById('teamPick'); t.value = '0'; t.dispatchEvent(new Event('change')) }")
+        page.click("#teamUse")
+        self.assertEqual(page.wait(f"{line} && {line}.startsWith('Rockets') && {line}"),
+                         "Rockets applied on top of Moons: 3 repos ticked, hours 09:00–17:00, check every 5 min.Undo")
+        self.assertEqual(page.js(pills), ["acme/toolsMoons✕", "acme/mine✕", "acme/apiRockets✕", "acme/webRockets✕", "acme/jobsRockets✕"])
+        self.assertEqual(page.js("[document.querySelector('[data-pick=\"acme/api\"]').checked,"
+                                 " document.querySelector('[data-pick=\"acme/api\"]').parentElement.querySelector('.teamtag').title]"),
+                         [True, "CODEOWNERS: * @acme/rockets"])
         self.assertEqual(page.js("buildConfig().repos.map(r => [r.name, r.blocker, r.auto_review !== false])"),
-                         [["tools", False, True], ["api", True, True], ["web", True, False], ["jobs", True, True]],
+                         [["tools", False, True], ["mine", False, True], ["api", True, True], ["web", True, False], ["jobs", True, True]],
                          "each repo keeps its own guard")
         self.assertEqual(page.js("(c => [c.check_interval, c.auto_review.hours, c.jira_team])(buildConfig())"),
-                         [300, {"from": "09:00", "to": "17:00"}, "ACME-Rockets"])
-        self.assertIn("you watch them all", page.wait("document.querySelector('.team .hint').textContent"))
-        page.click('[data-team="0"]')                     # again: nothing left to change
-        rows, stays, buttons, focused = self.dialog(page, "Apply Rockets?")
-        self.assertEqual((rows, stays, buttons), ([], "Already watched, no change: api, web, jobs. Not in this preset, kept: tools.", ["Close"]))
-        self.assertIn("Nothing to change", page.js("document.getElementById('dlgBody').textContent"))
-        page.click("#dlgB0")
-        # a repo on its own host (an older config, or a preset on another host) is read there, and named with it
-        page.js("answers.repos.push({repo: 'corp/one', name: 'one', host: 'ghe.example.com'}); step = at(stepRepos); render(); checkReadable()")
-        self.assertEqual(page.wait("[...document.querySelectorAll('.chosen .pill')].every(p => /green|red/.test(p.className))"
-                                   " && [...document.querySelectorAll('.chosen .pill')].map(p => p.className + ' ' + p.textContent)"),
-                         ["pill green acme/tools✕", "pill green acme/api✕", "pill green acme/web✕", "pill green acme/jobs✕",
-                          "pill green corp/one · ghe.example.com✕"])
-        page.click('[data-drop="corp/one"]')
+                         [300, {"from": "09:00", "to": "17:00"}, "ACME-Mine"])
+        page.click("#teamUse")                            # again: nothing left to change, nothing stacked
+        self.assertEqual(page.wait(toast.format("'Rockets'")), "Rockets: nothing to change, you watch its repos with these switches already")
+        page.js("answers.notifications = false")           # changed after it: Undo keeps it
+        page.click("#teamUndo")                           # Rockets goes; Moons and your own tick stay
+        self.assertEqual(page.wait(f"{line} && {line}.startsWith('Moons') && {line}"), "Moons applied: 1 repo ticked, GitHub host github.com.Undo")
+        self.assertEqual(page.js(pills), ["acme/toolsMoons✕", "acme/mine✕"])
+        self.assertEqual(page.js("[answers.interval, answers.hoursFrom, answers.jiraTeam, answers.notifications]"), [60, "08:00", "ACME-Mine", False])
+        page.js("answers.jiraTeam = ''")                  # an empty Jira team: the preset fills it
+        page.click("#teamUse")
+        self.assertEqual(page.wait(f"{line} && {line}.startsWith('Rockets') && {line}"),
+                         "Rockets applied on top of Moons: 3 repos ticked, hours 09:00–17:00, check every 5 min, Jira team ACME-Rockets.Undo")
+        page.click('[data-drop="acme/jobs"]')             # unticked and ticked again by hand: yours, no tag
+        page.js("document.getElementById('addName').value = 'acme/jobs'"); page.click("#addBtn")
+        self.assertEqual(page.js(pills), ["acme/toolsMoons✕", "acme/mine✕", "acme/apiRockets✕", "acme/webRockets✕", "acme/jobs✕"])
         page.js("step = at(stepOptions); render()")
         self.assertEqual(page.js("[document.getElementById('interval').value, document.getElementById('hoursFrom').value]"), ["300", "09:00"])
         page.js("step = at(stepInstall); render()")
-        summary = page.js("document.querySelector('.summary').textContent")
-        self.assertIn("acme/tools, acme/api, acme/web, acme/jobs", summary)
-        self.assertIn("automatic review 09:00–17:00", summary)
-        self.assertEqual(page.js("document.querySelector('#step h2').textContent"), "6 · Install")
+        self.assertEqual(page.js("document.querySelector('#step h2').textContent"), "5 · Install")
+        self.assertIn("acme/tools, acme/mine, acme/api, acme/web, acme/jobs", page.js("document.querySelector('.summary').textContent"))
         self.assertFalse(os.path.exists(box.config), "nothing saved before Install")
+        page.js("{ window.sent = null; const real = post; post = (path, body) => path === '/api/setup/install'"
+                " ? (window.sent = body, Promise.resolve({ok: false, message: 'stopped by the test'})) : real(path, body) }")
+        page.click("#installBtn")                         # what Install sends: what was applied
+        self.assertEqual(page.wait("window.sent && (c => [c.repos.map(r => r.repo), c.check_interval, c.auto_review.hours, c.jira_team,"
+                                   " c.github_host])(window.sent.config)"),
+                         [["acme/tools", "acme/mine", "acme/api", "acme/web", "acme/jobs"], 300, {"from": "09:00", "to": "17:00"},
+                          "ACME-Rockets", "github.com"])
         self.assertEqual(plain.errors() + page.errors(), [])
 
     def test_settings_apply_a_team_preset_after_its_changes_through_the_normal_save(self):
@@ -1454,8 +1468,9 @@ class Pages(unittest.TestCase):
                                          "Moonsbuilt-in | Duplicate Delete"])
         setup = self.page(f"{base}/setup?t={token}", box=box,
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("step = at(stepTeam); render()")
-        self.assertEqual(setup.js("[...document.querySelectorAll('.team b')].map(b => b.textContent)"), ["Suns", "Rockets", "Moons"])
+        setup.js("step = at(stepRepos); render()")
+        self.assertEqual(setup.js("[...document.querySelectorAll('#teamPick option')].map(o => o.textContent.split(':')[0])"),
+                         ["Suns", "Rockets", "Moons"])
         with open(box.env["PR_WATCH_PRESETS"], "rb") as source:
             self.assertEqual(source.read(), built_in, "the built-in file never changes")
         self.assertEqual(page.errors() + setup.errors(), [])

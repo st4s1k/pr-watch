@@ -81,11 +81,13 @@ shipped is in `CHANGELOG.md`.
 - **Squashing is never an ask.**
 - **The maintainer's payment details show in every install**, read only from `support.json`.
 - **The theme preview has no lines between the slices**, only a slight shadow to the right of each cut, as if each
-  slice lay on the next. Slices: Light, Ocean Breeze, Steampunk, Dark, Cosmic Purple.
-- **Themes: Light, Dark, Ocean Breeze, Cosmic Purple, Steampunk, and Auto** (the default; follows the OS between
-  Light and Dark). Ocean Breeze is the light blue one, Cosmic Purple the dark one with character, Steampunk the dark
-  one in metals: steel, brass, copper and verdigris on gunmetal.
-- **The theme picker has two groups: Default (Auto, Light, Dark) and Colour themes** (Ocean Breeze, Cosmic Purple,
+  slice lay on the next. Slices: Light, Ocean Breeze, Steampunk, Dark, Cosmic.
+- **Themes: Light, Dark, Ocean Breeze, Cosmic, Steampunk, and Auto** (the default; follows the OS between
+  Light and Dark). Ocean Breeze is the light blue one, Cosmic the calm night-blue one with a hint of violet and faint
+  stars, Steampunk the dark one in metals: steel, brass, copper and verdigris on gunmetal.
+  Why Cosmic: it was Cosmic Purple, too saturated for the maintainer ("cosmos is milder"); a theme's name promises
+  no colour, so its colours can change without a rename.
+- **The theme picker has two groups: Default (Auto, Light, Dark) and Colour themes** (Ocean Breeze, Cosmic,
   Steampunk, and every later one).
   Why: the plain vs colourful split the maintainer asked for, in words people know from Discord ("Default Themes" /
   "Color Themes"); a new theme always has an obvious place.

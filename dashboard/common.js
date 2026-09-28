@@ -9,7 +9,7 @@ const THEMES = [                                        // picker order; a new t
   {id: "light", name: "Light", hint: "Light grey and white", group: "default"},
   {id: "dark", name: "Dark", hint: "Dark grey", group: "default"},
   {id: "ocean", name: "Ocean Breeze", hint: "Light sea blue", group: "colour"},
-  {id: "cosmic", name: "Cosmic Purple", hint: "Deep space violet", group: "colour"},
+  {id: "cosmic", name: "Cosmic", hint: "Night sky, a hint of violet", group: "colour"},
   {id: "steampunk", name: "Steampunk", hint: "Steel, brass and copper", group: "colour"},
 ];
 const THEME_GROUPS = [                                  // the picker's groups, in order, with their headings

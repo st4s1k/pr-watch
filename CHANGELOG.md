@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Cosmic: a milder night sky, and a name without a colour
+
+- **Changed** Cosmic Purple is now **Cosmic**: a calm night blue with a hint of violet, fainter glows and the same
+  stars, instead of the saturated violet and magenta. Your saved choice keeps working; the README picture shows it.
+
 ### The setup: skills with automatic review, rules with a button
 - **Changed** In the setup's **Extras** step, **Install the review skills** is now on whenever **Automatic review** is on, with a line under it that says it is on because automatic review reviews with these. Turn automatic review off and it goes off too (unless the skills are linked already), until you switch them yourself. Before, a first setup could turn on automatic review without the skill it reviews with.
 - **Added** Automatic review on but the review skills off: the Extras step says in red that it cannot review a PR without them, and the **Install** step warns, with an **Install them too** button. It does not block: Install goes on as you answered.

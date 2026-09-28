@@ -19,7 +19,7 @@ THEMES='light|Light|background: #ffffff; color: #16181d; box-shadow: 0 0 0 1px #
 ocean|Ocean Breeze|background: linear-gradient(135deg, #0077b8, #1d63ed); color: #ffffff; box-shadow: 0 0 0 1px rgba(255,255,255,.4), 0 6px 22px rgba(0,98,160,.35);
 steampunk|Steampunk|background: linear-gradient(135deg, #343c40, #2a3135); color: #e6ecef; box-shadow: 0 0 0 1.5px #d89841, 0 6px 20px rgba(0,0,0,.5);
 dark|Dark|background: #171a21; color: #e7e9ee; box-shadow: 0 0 0 1px #343a46, 0 6px 20px rgba(0,0,0,.4);
-cosmic|Cosmic Purple|background: linear-gradient(135deg, #7c3aed, #b021c9); color: #ffffff; box-shadow: 0 0 0 1px rgba(233,213,255,.35), 0 6px 24px rgba(124,58,237,.45);'
+cosmic|Cosmic|background: linear-gradient(135deg, #5b63c9, #715cb4); color: #ffffff; box-shadow: 0 0 0 1px rgba(214,218,255,.35), 0 6px 24px rgba(91,99,201,.4);'
 
 if [ "${1:-}" != --in-sandbox ]; then
   out=${1:-docs/themes.png}
@@ -98,7 +98,7 @@ label_y = (height - 42) / height                       # where the labels sit, a
 print(f"""<!DOCTYPE html>
 <meta charset="utf-8">
 <style>
-html, body {{ margin: 0; background: #0e0a24; }}
+html, body {{ margin: 0; background: #121428; }}
 .stage {{ position: relative; width: {width}px; height: {height}px; overflow: hidden;
   font: 650 15px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }}
 .stage img {{ position: absolute; inset: 0; width: {width}px; height: {height}px; }}

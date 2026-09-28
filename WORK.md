@@ -40,7 +40,15 @@ are retaken at every release (item 2).
    interval later. Now: the watcher's short tick only starts a check once the interval has passed since the last one
    finished; the countdown runs from that finish ("checking now" while it runs); Check now during a check runs right
    after it.
-2. **Nothing written into your repos, and a simpler Extras step.** The maintainer: "I noticed the app generates
+2. **Background reviews: no refused steps, the lock always folded away.** On a PR the finished lock stayed in full:
+   the background session's "hide" call (GitHub GraphQL) was refused by its permission list
+   (sessions run in "don't ask" mode: a command not on the list is refused and the session carries on). The same
+   pass had 5 more refused commands (config lookups with `~/`, `rm` of its status file, `FINAL=1 review-status.py`,
+   a claim with `; echo $?`). Fix: the session's steps fit its list (pr-watch subcommands for hide, one plain command
+   per call, `~/` spellings and its own folder allowed); at the end of every pass pr-watch folds away any of your
+   dismissed locks on that PR still shown (the safety net); a refused step goes to Errors once, with the command. Found live: pr-watch's own copies now get
+   marked trusted for Claude Code (v1.6.1), so that question no longer stops a review.
+3. **Nothing written into your repos, and a simpler Extras step.** The maintainer: "I noticed the app generates
    .claude folder in each repo, I don't want that ... I don't want the user to accidentally commit .claude", and on
    the setup's Extras: "a lot of text, a lot of options, a lot of responsibility for a first time user". Today "Also
    tell Claude sessions you open here which PRs wait for you" writes a SessionStart hook into each repo's
@@ -50,13 +58,6 @@ are retaken at every release (item 2).
    skills, that one, Jira); the local folders move to ⚙ Settings (reviews run in pr-watch's own copies), the
    permission rules too. An update removes pr-watch's old hooks and backups from the repos (only its own). Backups go
    to the state folder; pr-watch's own copies exclude `.claude/` from git. Approved mockup: Extras with three switches.
-3. **Background reviews: no refused steps, the lock always folded away.** On a PR the finished lock stayed in full:
-   the background session's "hide" call (GitHub GraphQL) was refused by its permission list
-   (sessions run in "don't ask" mode: a command not on the list is refused and the session carries on). The same
-   pass had 5 more refused commands (config lookups with `~/`, `rm` of its status file, `FINAL=1 review-status.py`,
-   a claim with `; echo $?`). Fix: the session's steps fit its list (pr-watch subcommands for hide, one plain command
-   per call, `~/` spellings and its own folder allowed); at the end of every pass pr-watch folds away any of your
-   dismissed locks on that PR still shown (the safety net); a refused step goes to Errors once, with the command.
 4. **Your team inside the repos step.** The maintainer: "it's weird that I choose repos and then I choose presets,
    after I've already chosen repos". The setup's separate "Your team" step goes; step 2 (You & repos) gets a "Your
    team (optional)" box between the login and the repo list: pick a team, "Use it" ticks its repos (each tagged with

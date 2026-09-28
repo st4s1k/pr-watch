@@ -9,7 +9,7 @@ metadata:
 
 Works in whichever service repo you are standing in. Resolve the repo and the team's values once, one
 command per Bash call, and write what each prints into the commands below where they say `$REPO`, `$ME`,
-`$TICKETS`, `$PRW` or `$SKIP`. The values come from the pr-watch `config.json` (see its README; everything is
+`$TICKETS` or `$PRW`. The values come from the pr-watch `config.json` (see its README; everything is
 also editable in the dashboard's Settings):
 
 <!-- one plain command per Bash call -->
@@ -18,12 +18,11 @@ gh repo view --json nameWithOwner -q .nameWithOwner
 ~/.claude/skills/pr-review/config.sh me
 ~/.claude/skills/pr-review/config.sh tickets_dir
 ~/.claude/skills/pr-review/config.sh repo_dir
-~/.claude/skills/pr-review/config.sh approval_skip_checks
 ```
 
 In that order: `$REPO` (e.g. acme/payments-api), `$ME` (the reviewer's GitHub login), `$TICKETS` (where ticket
-folders and WORK.md live), `$PRW` (the pr-watch repo: watcher, dashboard, scripts) and `$SKIP` (the checks the
-approval does not wait for, one per line). `config.sh <key>` prints any other value (`reference_repos`, ...).
+folders and WORK.md live) and `$PRW` (the pr-watch repo: watcher, dashboard, scripts). `config.sh <key>` prints any
+other value (`reference_repos`, ...).
 Why one per call: a background session runs in don't-ask mode, and a compound command (`VAR=$(...)`, `;`,
 `&&`) is refused there (§2, "In a background session").
 
@@ -252,7 +251,7 @@ gh api repos/<owner/repo>/pulls/<pr>/reviews -f event=REQUEST_CHANGES -f "body=r
 
 Reading and finding (§3, §4): the diff and its `@@` anchors, the repo's history of review comments (page by page),
 a job's attempts; then the findings, a JSON file you wrote (`{"event": "COMMENT", "body": "", "comments": [...]}`);
-then main and the checks (leave out the ones `$SKIP` names yourself).
+then main and the checks (only to read why one is red; never to wait for one).
 <!-- one plain command per Bash call -->
 ```bash
 git diff origin/main...origin/<branch> -- <path>
@@ -628,39 +627,28 @@ or a build means a longer step, so fewer refreshes are needed to show it moving.
 `$STATUS.interval` to override. It stops by itself when the PR is no longer OPEN. `DRY_RUN=1` prints
 the body once, to check it before starting.
 
-**What the approval waits for — and what it does not.** Why: "I don't want to wait on
-[the deploy job] before approving, if it fails PR merge is blocked anyway … a check will run on it
-anyway", then "but only [that job], a red CI on other checks can be non blocking for the merge".
-- **Do not wait for the checks in `$SKIP`** (`approval_skip_checks` in the config; the dashboard's
-  Settings, "Approval does not wait for"). They are required for merge, so a red run blocks the merge
-  by itself and the author has to act. A check is one of them when its workflow name, its job name
-  or `<workflow> / <job>` is listed, case aside. An empty list: wait for every check.
-- **Do wait for every other check** (code quality, security scans, …). They are fast, and they do not
-  block the merge, so a red one is only caught if the review catches it. Red for a real reason: no
-  approval; red for infra: re-run it.
-  ```bash
-  # the checks the approval waits for, and how each stands; SKIP is read here, as a new shell starts without it
-  export SKIP=$(~/.claude/skills/pr-review/config.sh approval_skip_checks)
-  gh pr checks "$PR" --json workflow,name,bucket --jq '($ENV.SKIP | ascii_downcase | split("\n") - [""]) as $skip
-    | .[] | select([.workflow, .name, "\(.workflow) / \(.name)"] | map(ascii_downcase) | any(IN($skip[])) | not)
-    | "\(.bucket)\t\(.workflow) / \(.name)"'
-  ```
+**The review never waits for CI.** Why: the maintainer: "don't wait for CI ... you can say that you wait for a
+workflow or architecture analysis or something that you own, you don't own the CI, don't wait on it" (a pass sat
+for many minutes on a queued security scan before posting its verdict).
+- **Post the verdict as soon as the review is done**, whatever the checks are doing. A required check that goes
+  red blocks the merge by itself; one still running is the author's and the merge's business, not the review's.
+- **A check that is already red when you post**: read why. Red because of the PR's own code (a test it breaks, a
+  scan finding in its files): a finding, no approval. Red for infra (the runner, a mirror, a flaky job): approve on
+  the code and say so in one short line of the approval.
+- `approval_skip_checks` (`$SKIP`) no longer changes anything: the approval waits for no check.
 - **Never approve while the checks ran on an older main, or while a rebase request of ours stands.**
   Check `main` right before posting the approval. GitHub counts only a reviewer's **latest** review:
   an approval posted after our rebase request cancels the block, and so does dismissing that approval
   afterwards. Seen once: main moved seconds before the approval, the watcher's request was overridden,
   and withdrawing the approval left the PR unblocked until a fresh request was posted.
 
-**Never end a pass while the verdict still waits.** If the approval only waits for CI, keep the lock
-up with the waiting line until the verdict is posted. Why: after a lock came off with the approval
-still waiting on CI, "nothing says that in the PR".
+**A pass ends when its review is done**: the verdict, then the lock off. It never stays open for CI (above).
 
 **Say what the pass is waiting for.** Why: "put somewhere in the reviewing status
-what is it waiting for currently, cause Find step 4 is insufficient". Whenever the pass waits on
-something outside itself — a CI run, a re-run, an author's push — write it as the file's **second
-line**; it shows under the heading as "⏳ Waiting for: …". Name the run and the reason, e.g.
-`the build job re-run on main <sha> (run <id>, attempt 2). The first run never tested: the CI runner
-could not reach the package mirror.` Clear the line when the wait ends.
+what is it waiting for currently, cause Find step 4 is insufficient". The pass waits only for what it runs
+itself — its own workflow, an architecture check, a reference repo fetch — never for CI or an author's push. While
+it does, write that as the file's **second line**; it shows under the heading as "⏳ Waiting for: …", e.g.
+`the architecture check of the 4 changed adapters (workflow wf_…)`. Clear the line when the wait ends.
 
 Rewrite the file at every change. The detail says **progress only**, in plain words — `3 reading the
 code, 9 of 19 files`, `4 checking 6 findings`, `5 posting comments`. Never a finding, a verdict or a

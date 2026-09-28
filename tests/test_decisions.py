@@ -244,6 +244,27 @@ class Turns(unittest.TestCase):
         self.assertEqual(server.turn_of(self.pr(rebaseBlock=True)), "author")
         self.assertEqual(server.turn_of(self.pr()), "author")
 
+    def test_approved_by_someone_else_with_your_comment_open_is_the_authors_turn(self):
+        """Seen: a PR another reviewer approved sat in Quiet while your comment on it was still open."""
+        card = self.pr(reviewDecision="APPROVED", myOpenThreads=1)
+        self.assertEqual(server.turn_of(card), "author")
+        self.assertEqual(server.reason_of(card, "author"), "Approved by others · your comment is open")
+        self.assertEqual(server.reason_of(self.pr(myOpenThreads=2), "author"), "Author's turn: your 2 comments are open")
+        self.assertEqual(server.turn_of(self.pr(reviewDecision="APPROVED", myOpenThreads=0)), "done")
+
+    def test_the_open_comments_come_from_the_last_pass_mark(self):
+        folder = temp_folder(self)
+        os.makedirs(os.path.join(folder, "review"))
+        with open(os.path.join(folder, "review", "api.json"), "w") as out:
+            json.dump({"143": {"head": "abc", "threads": {"open": 1, "resolved": []}}, "142": {"head": "def"}}, out)
+        saved = server.WATCH_DIR
+        try:
+            server.WATCH_DIR = folder
+            self.assertEqual(server.my_open_threads("api"), {143: 1, 142: 0})
+            self.assertEqual(server.my_open_threads("web"), {})
+        finally:
+            server.WATCH_DIR = saved
+
     def test_a_background_pass_is_reviewing_before_its_lock(self):
         running, done = {"phase": "reviewing", "startedAt": stamp(1)}, {"phase": "open"}
         self.assertEqual(server.turn_of(self.pr(background=running, waitingForReview="new PR by x: t")), "reviewing")

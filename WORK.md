@@ -47,7 +47,8 @@ come at the very end: every UI item above changes them.
    5 minutes and on wake from sleep. An unchanged answer is a 304: tiny, and it does not count against the API limit.
    A new tag then goes through the normal look (notification once, auto-install when on). The full look's 6 h timer
    and the 30-min retry stay. Works for app installs and checkouts, on the Enterprise host too; tests with the fake gh
-   answering 304 and a new tag, on the injectable clock.
+   answering 304 and a new tag, on the injectable clock. Also: with auto-update on, **Check for updates** installs a
+   release it finds right away (the same safe update); when that is not safe now it says why and leaves the Update button.
 4. **Jira team and tickets folder in the setup.** The setup's Jira block also asks for the Jira team (your team's value
    in the Team field, e.g. to tell your team's tickets from others') and the tickets folder (where Claude keeps ticket
    notes, default ~/tickets), each with its one-line why; today only Settings or a team preset set them.

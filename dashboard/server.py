@@ -542,6 +542,19 @@ def waiting(name):
     return reasons
 
 
+def my_open_threads(name):
+    """{PR number: how many of your review threads were open} at each PR's last pass (watch-prs.py mark keeps it in
+    <state_dir>/review/<name>.json). Seen: a PR another reviewer approved showed as done while your comment on it was
+    still open."""
+    try:
+        with open(os.path.join(WATCH_DIR, "review", f"{name}.json")) as marks:
+            saved = json.load(marks)
+    except (OSError, ValueError):
+        return {}
+    return {int(number): (mark.get("threads") or {}).get("open") or 0
+            for number, mark in saved.items() if isinstance(mark, dict) and str(number).isdigit()}
+
+
 def repo_data(config, pool):
     """One repo's PRs; every GitHub call goes to the shared pool, so all repos load at once."""
     repo, host = config["repo"], config["host"]
@@ -554,6 +567,7 @@ def repo_data(config, pool):
     held = unblocked()
     found = {pr["number"]: pool.submit(pr_facts, config, pr, branch, main, held) for pr in others}
     reasons = pending.result()
+    open_threads = my_open_threads(config["name"])
     prs = []
     for pr in others:
         facts, ci, plan = found[pr["number"]].result()
@@ -563,6 +577,7 @@ def repo_data(config, pool):
             "draft": pr["isDraft"], "mergeable": pr["mergeable"], "reviewDecision": pr["reviewDecision"] or None,
             "unblockedByMe": held.get(f"{config['name']}#{pr['number']}") == pr["headRefOid"],
             "ci": ci, "waitingForReview": reasons.get(str(pr["number"])), "defaultBranch": branch,
+            "myOpenThreads": open_threads.get(pr["number"], 0),
             "guardAction": plan["action"], "wouldHold": prwatch.would_block(plan),
             # your own finding blocks it, and the guard's comment at this head says it is stale: no hold
             "guardNoted": (("conflicts" if pr["mergeable"] == "CONFLICTING" else f"stale {branch}")
@@ -655,7 +670,7 @@ def turn_of(pr):
     if pr.get("draft"):
         return "done"
     author_must = pr.get("rebaseBlock") or pr.get("changesRequested") or pr.get("mergeable") == "CONFLICTING" \
-        or ci.get("state") == "red"
+        or ci.get("state") == "red" or pr.get("myOpenThreads")
     if pr.get("reviewDecision") == "APPROVED" and not author_must:
         return "done"
     return "author"
@@ -695,6 +710,11 @@ def reason_of(pr, turn):
             return f"Author must fix: changes requested by {', '.join(pr.get('changesBy') or []) or 'a reviewer'}"
         if ci.get("state") == "red":
             return "Author must fix: CI red"
+        if pr.get("myOpenThreads"):
+            count = pr["myOpenThreads"]
+            open_text = "your comment is open" if count == 1 else f"your {count} comments are open"
+            return (f"Approved by others · {open_text}" if pr.get("reviewDecision") == "APPROVED"
+                    else f"Author's turn: {open_text}")
         if ci.get("onLatestMain") is False:
             return f"Author should rebase: CI ran on old {branch}"
         return "Nothing new since your last look"

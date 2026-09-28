@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Your open comments keep a PR in Author's turn
+
+- **Fixed** A PR another reviewer approved went to **Quiet** while your own comment on it was still open, as if
+  nothing of yours was left there. It now stays in **Author's turn**: "Approved by others · your comment is open"
+  (the count is from its last review pass).
+
 ### A triage note after every review again
 
 - **Changed** Every review pass ends with one triage note again, the last thing on the PR: what is still open, or

@@ -420,6 +420,52 @@ HOST_OK = re.compile(r"^[A-Za-z0-9.-]+(:[0-9]+)?$")
 REPO_OK = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 NAME_OK = re.compile(r"^[A-Za-z0-9_-]+$")
 BRANCH_OK = re.compile(r"^[A-Za-z0-9._/-]+$")
+# The rules of the fields Settings checks as you type (GET /api/config sends them) and validate() applies on Save:
+# one set, so the page and the server never disagree. "least": a whole number of at least this; "off": 0 too (Manual,
+# off, no limit); "match": a pattern the text matches; "required": not empty. An empty field is its default, which
+# is checked instead. "rule" is what the field says under it when its value breaks it.
+RULES = {
+    "github_host": {"match": HOST_OK.pattern, "rule": "a host name, e.g. github.com"},
+    "me": {"required": True, "rule": "required"},
+    "label": {"match": LABEL_OK.pattern, "rule": "letters, digits, dots, dashes only"},
+    "check_interval": {"least": 30, "off": True, "rule": "0 (manual) or at least 30 seconds"},
+    "errors.still_failing_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
+    "jira_site": {"match": "^https://[^/]", "rule": "starts with https://"},   # and a site after it: Save drops a last /
+    "auto_review.max_lines": {"least": 1, "off": True, "rule": "a whole number of 1 or more, or empty for no limit"},
+    "auto_review.max_per_day": {"least": 1, "off": True, "rule": "a whole number of 1 or more, or empty for no limit"},
+    "auto_review.hours.from": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE},
+    "auto_review.hours.to": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE},
+    "auto_review.session_minutes": {"least": 1, "rule": "a whole number of minutes, 1 or more"},
+    "auto_review.stay_open_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
+    "update_check_interval": {"least": 300, "off": True, "rule": "0 (off) or at least 300 seconds"},
+    "update_branch": {"match": BRANCH_OK.pattern, "rule": "a branch name, e.g. main or origin/main"},
+}
+
+
+def whole(value):
+    """A whole number (5, 5.0 or "5") as an int; None for anything else (True, 5.5, "5 s")."""
+    if isinstance(value, bool) or isinstance(value, float) and not value.is_integer():
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def broken(key, value):
+    """The rule (RULES) that the value of field `key` breaks, or None. The caller puts in the default for an empty
+    value first; the page does the same check as you type."""
+    rule = RULES[key]
+    text = "" if value is None else str(value).strip()
+    if not text:
+        return rule["rule"] if rule.get("required") else None
+    if "match" in rule:
+        return None if re.search(rule["match"], text) else rule["rule"]
+    if "least" not in rule:
+        return None
+    number = whole(value)
+    fits = number is not None and (number >= rule["least"] or rule.get("off") and number == 0)
+    return None if fits else rule["rule"]
 
 
 def creatable(path):
@@ -433,36 +479,33 @@ def creatable(path):
 def validate(raw, remote=True):
     """Returns (errors {field: message}, cleaned config). Field names match the Settings form. A field left out,
     null or empty takes its default (prwatch.DEFAULTS), which the cleaned config then holds: only a wrong value is
-    an error. remote=False asks GitHub nothing (the health check): the shape only."""
+    an error. remote=False asks GitHub nothing (the health check, and Settings when it opens): the shape only."""
     errors, clean = {}, {key: value for key, value in dict(raw).items() if not key.startswith("_")}
 
-    def given(key, source=raw, defaults=prwatch.DEFAULTS):
+    def given(key, source=raw, defaults=prwatch.DEFAULTS):   # left out, null, "" or only spaces: its default
         value = source.get(key)
-        return defaults[key] if value is None or value == "" else value
+        return defaults[key] if value is None or isinstance(value, str) and not value.strip() else value
 
-    def text(key, required=False):
+    def text(key):
         value = str(raw.get(key) or "").strip() or prwatch.DEFAULTS[key]
-        if required and not value:
-            errors[key] = "required"
         clean[key] = value
         return value
 
-    def seconds(key, fits, rule):
-        try:
-            clean[key] = every = int(given(key))
-        except (TypeError, ValueError):
-            errors[key] = "a number of seconds"
-            return
-        if not fits(every):
-            errors[key] = rule
+    def check(field, value):                              # the field's rule (RULES), as the page checks it as you type
+        problem = broken(field, value)
+        if problem:
+            errors[field] = problem
+        return not problem
+
+    def number(field, source=raw, defaults=prwatch.DEFAULTS):   # a whole number; empty: its default
+        value = given(field.split(".")[-1], source, defaults)
+        return whole(value) if check(field, value) else value
     text("title")
     host = text("github_host")
-    if not HOST_OK.match(host):
-        errors["github_host"] = "a host name, e.g. github.com"
-    text("me", required=True)
-    if not LABEL_OK.match(text("label")):
-        errors["label"] = "letters, digits, dots, dashes only"
-    seconds("check_interval", lambda every: every == 0 or every >= 30, "0 (manual) or at least 30 seconds")
+    check("github_host", host)
+    check("me", text("me"))
+    check("label", text("label"))
+    clean["check_interval"] = number("check_interval")
     clean["notifications"] = bool(given("notifications"))
     clean["auto_update"] = bool(given("auto_update"))
     for key in ("state_dir", "tickets_dir"):
@@ -470,8 +513,7 @@ def validate(raw, remote=True):
             errors[key] = "cannot be created here"
     site = text("jira_site").rstrip("/")
     clean["jira_site"] = site
-    if site and not site.startswith("https://"):
-        errors["jira_site"] = "starts with https://"
+    check("jira_site", site)
     text("jira_team")
     refs = raw.get("reference_repos") or []
     if isinstance(refs, str):
@@ -493,52 +535,28 @@ def validate(raw, remote=True):
         errors["approval_skip_checks"] = "check names, one per line"
     review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
     cleaned_review = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background")}
-    for key, least in (("session_minutes", 1), ("stay_open_minutes", 0)):
-        try:
-            cleaned_review[key] = int(given(key, review, prwatch.AUTO_DEFAULTS))
-            if cleaned_review[key] < least:
-                raise ValueError
-        except (TypeError, ValueError):
-            errors[f"auto_review.{key}"] = f"a whole number of minutes, {least} or more"
-    for key in ("max_lines", "max_per_day"):
-        value = review.get(key)
-        if value in (None, "", 0):
-            cleaned_review[key] = None
-            continue
-        try:
-            value = int(value)
-            if value < 1:
-                raise ValueError
-            cleaned_review[key] = value
-        except (TypeError, ValueError):
-            errors[f"auto_review.{key}"] = "a whole number of 1 or more, or empty for no limit"
+    for key in ("session_minutes", "stay_open_minutes"):
+        cleaned_review[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS)
+    for key in ("max_lines", "max_per_day"):                # empty or 0: no limit
+        cleaned_review[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS) or None
     hours = review.get("hours") if isinstance(review.get("hours"), dict) else {}
     cleaned_review["hours"] = {}
     for key in ("from", "to"):
         value = given(key, hours, prwatch.AUTO_DEFAULTS["hours"])
         cleaned_review["hours"][key] = prwatch.hhmm(value) or value
-        if not prwatch.hhmm(value):
-            errors[f"auto_review.hours.{key}"] = prwatch.HOURS_RULE
+        check(f"auto_review.hours.{key}", value)
     clean["auto_review"] = cleaned_review
     told = raw.get("errors") if isinstance(raw.get("errors"), dict) else {}
-    try:
-        minutes = given("still_failing_minutes", told, prwatch.ERRORS_DEFAULTS)
-        if isinstance(minutes, bool) or int(minutes) < 0:
-            raise ValueError
-        clean["errors"] = dict(told, still_failing_minutes=int(minutes))
-    except (TypeError, ValueError):
-        errors["errors.still_failing_minutes"] = "a whole number of minutes, 0 or more"
-    seconds("update_check_interval", lambda every: every == 0 or every >= 300, "0 (off) or at least 300 seconds")
+    minutes = number("errors.still_failing_minutes", told, prwatch.ERRORS_DEFAULTS)
+    clean["errors"] = dict(told, still_failing_minutes=minutes)
+    clean["update_check_interval"] = number("update_check_interval")
     branch = text("update_branch")
-    if branch:
-        if not BRANCH_OK.match(branch):
-            errors["update_branch"] = "a branch name, e.g. main or origin/main"
-        else:
-            try:
-                _, _, ref = update.upstream(dict(clean, update_branch=branch))
-                update.git("rev-parse", "--verify", f"{ref}^{{commit}}")
-            except Exception:
-                errors["update_branch"] = "no such branch here yet (leave empty for the current branch's upstream)"
+    if check("update_branch", branch) and branch:
+        try:
+            _, _, ref = update.upstream(dict(clean, update_branch=branch))
+            update.git("rev-parse", "--verify", f"{ref}^{{commit}}")
+        except Exception:
+            errors["update_branch"] = "no such branch here yet (leave empty for the current branch's upstream)"
     repos, names = [], set()
     for index, entry in enumerate(raw.get("repos") or []):
         repo = str(entry.get("repo", "")).strip()

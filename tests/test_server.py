@@ -205,7 +205,8 @@ class Dashboard(unittest.TestCase):
         keys = [key for key in defaults if key not in ("me", "repos")]
         for how, change in (("left out", lambda config, key: config.pop(key, None)),   # a config.json of an older version
                             ("null", lambda config, key: config.update({key: None})),   # an empty number field
-                            ("empty", lambda config, key: config.update({key: ""}))):
+                            ("empty", lambda config, key: config.update({key: ""})),
+                            ("blank", lambda config, key: config.update({key: " "}))):   # only spaces
             with self.subTest(how):
                 config = dict(saved["config"])
                 for key in keys:
@@ -213,18 +214,24 @@ class Dashboard(unittest.TestCase):
                 code, answer = self.api.call("/api/config", {"config": config, "check": True})
                 self.assertEqual((code, answer["errors"]), (200, {}))
                 self.assertEqual({key: answer["config"][key] for key in keys}, {key: defaults[key] for key in keys})
-        nulls = dict(saved["config"], auto_review={"enabled": None, "max_lines": None, "max_per_day": None,
-                                                   "hours": {"from": None, "to": ""}, "background": None,
+        nulls = dict(saved["config"], auto_review={"enabled": None, "max_lines": None, "max_per_day": " ",
+                                                   "hours": {"from": None, "to": " "}, "background": None,
                                                    "session_minutes": "", "stay_open_minutes": None})
         code, answer = self.api.call("/api/config", {"config": nulls, "check": True})
         self.assertEqual(answer["config"]["auto_review"], {"enabled": True, "max_lines": None, "max_per_day": None,
                                                            "hours": {"from": "08:00", "to": "19:00"}, "background": True,
                                                            "session_minutes": 30, "stay_open_minutes": 30})
+        spelled = dict(saved["config"], check_interval="600", update_check_interval=3600.0,
+                       auto_review=dict(nulls["auto_review"], session_minutes=" 45 "))
+        code, answer = self.api.call("/api/config", {"config": spelled, "check": True})
+        cleaned = answer["config"]
+        self.assertEqual(json.dumps([cleaned["check_interval"], cleaned["update_check_interval"],
+                                    cleaned["auto_review"]["session_minutes"]]), "[600, 3600, 45]", "saved as whole numbers")
         wrong = dict(saved["config"], check_interval="soon", update_check_interval=100, label="a label", me="",
                      auto_review={"hours": {"from": "25:00", "to": "7:30"}, "session_minutes": 0, "stay_open_minutes": "x"},
                      repos=[dict(saved["config"]["repos"][0], folder=self.box.home)], errors={"still_failing_minutes": -5})
         code, answer = self.api.call("/api/config", {"config": wrong, "check": True})
-        self.assertEqual(answer["errors"], {"check_interval": "a number of seconds",
+        self.assertEqual(answer["errors"], {"check_interval": "0 (manual) or at least 30 seconds",
                                             "update_check_interval": "0 (off) or at least 300 seconds",
                                             "label": "letters, digits, dots, dashes only", "me": "required",
                                             "auto_review.hours.from": "a time of day, 24 h (HH:MM, e.g. 08:00)",
@@ -233,6 +240,39 @@ class Dashboard(unittest.TestCase):
                                             "repos.0": f"local folder: {self.box.home} is not a git folder",
                                             "errors.still_failing_minutes": "a whole number of minutes, 0 or more"})
         self.assertEqual(answer["config"]["auto_review"]["hours"]["to"], "07:30", "a right one is written as HH:MM")
+
+    def test_settings_gets_the_rules_save_applies(self):
+        """Settings checks each field as you type with the rules GET /api/config sends; Save applies the same ones:
+        a value that breaks one is refused with its words, one at its edge is taken."""
+        _, saved = self.api.call("/api/config")
+        rules = saved["rules"]
+        self.assertEqual(rules["update_check_interval"], {"least": 300, "off": True, "rule": "0 (off) or at least 300 seconds"})
+        self.assertEqual(saved["errors"], {}, "nothing wrong in config.json now: nothing red when Settings opens")
+
+        def config(values):
+            config = json.loads(json.dumps(saved["config"]))
+            for key, value in values.items():
+                *path, last = key.split(".")
+                place = config
+                for part in path:
+                    place = place.setdefault(part, {})
+                place[last] = value
+            return config
+        wrong = {"github_host": "git hub", "me": "", "label": "a label", "check_interval": 29,
+                 "errors.still_failing_minutes": -1, "jira_site": "http://acme.atlassian.net", "auto_review.max_lines": -1,
+                 "auto_review.max_per_day": 2.5, "auto_review.hours.from": "24:00", "auto_review.hours.to": "7pm",
+                 "auto_review.session_minutes": 0, "auto_review.stay_open_minutes": -1, "update_check_interval": 299,
+                 "update_branch": "no branch"}
+        self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
+        code, answer = self.api.call("/api/config", {"config": config(wrong), "check": True})
+        self.assertEqual((code, answer["errors"]), (400, {key: rule["rule"] for key, rule in rules.items()}))
+        for edge in ({"check_interval": 30, "update_check_interval": 300, "errors.still_failing_minutes": 0,
+                      "auto_review.max_lines": 1, "auto_review.max_per_day": 0, "auto_review.hours.from": "7:30",
+                      "auto_review.hours.to": "23:59", "auto_review.session_minutes": 1, "auto_review.stay_open_minutes": 0,
+                      "jira_site": "https://acme.atlassian.net", "label": "my.label-2", "update_branch": ""},
+                     {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0}):
+            code, answer = self.api.call("/api/config", {"config": config(edge), "check": True})
+            self.assertEqual((code, answer["errors"]), (200, {}), edge)
 
     def test_approval_skip_checks_are_names_one_per_line(self):
         _, saved = self.api.call("/api/config")

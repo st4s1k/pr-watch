@@ -1,11 +1,12 @@
 """The pages themselves. Every theme's colours are checked from common.css (no browser). The rest runs the dashboard
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
 fake launchctl), the header's chip and watch owner, the automatic-review hours, Buy me a coffee, Recent's pages,
-Settings with an older config, the team presets (the setup page's Your team step, Settings' Apply a team preset…
-and Team presets…), the setup page's Cancel, the Errors panel with its Health section and toasts, the Activity
-panel, the themes, the header and the controls row on one line (the links in the tabs row), the update dialog and
-What's new, and the page with browser storage off. Without Google Chrome those are skipped. An error this
-process reports itself is announced to a file in its own temp folder, never on the screen."""
+Settings with an older config, its Save after a change and its fields that break a rule, the team presets (the
+setup page's Your team step, Settings' Apply a team preset… and Team presets…), the setup page's Cancel, the Errors
+panel with its Health section and toasts, the Activity panel, the themes, the header and the controls row on one
+line (the links in the tabs row), the update dialog and What's new, and the page with browser storage off. Without
+Google Chrome those are skipped. An error this process reports itself is announced to a file in its own temp
+folder, never on the screen."""
 import atexit
 import base64
 import json
@@ -290,9 +291,9 @@ class Pages(unittest.TestCase):
         every = self.plist()["StartInterval"]
         stays = "2 PRs stay blocked by you until you press Check now."
         page.click("#gearBtn")                            # Settings: a save to 0 says the same before it reloads
-        field = "document.querySelector('#cfgForm [data-key=\"check_interval\"]')"
-        page.wait(f"!!cfgLoaded && !!{field}")
-        page.js(f"state.held = 2; {field}.value = '0'")
+        page.wait("cfgDrawn && !!document.getElementById('f_check_interval')")
+        page.js("state.held = 2")
+        self.type_in(page, "f_check_interval", "0")
         page.click("#cfgSave")
         page.wait("document.getElementById('dialog').classList.contains('open')")
         self.assertEqual(page.js("[$('dlgTitle').textContent, document.querySelector('#dlgBody .warnbox').textContent]"),
@@ -557,14 +558,14 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.getElementById('hoursFrom').value"), "09:")
         page.js("document.getElementById('hoursFrom').value = '08:00'; document.activeElement.blur()")
         page.click("#gearBtn")                            # Settings shows the same hours and saves them the same way
-        page.wait("cfgLoaded && !!document.getElementById('f_auto_review_hours_from')")
+        page.wait("cfgDrawn && !!document.getElementById('f_auto_review_hours_from')")
         self.assertEqual(page.js("['f_auto_review_hours_from', 'f_auto_review_hours_to'].map(id => document.getElementById(id).value)"),
                          ["08:00", "22:00"])
-        page.js("document.getElementById('f_auto_review_hours_to').value = '7pm'")
+        self.type_in(page, "f_auto_review_hours_to", "7pm")
         page.click("#cfgSave")
         self.assertEqual(page.wait("document.querySelector('#cfgForm .bad .err') && document.querySelector('#cfgForm .bad .err').textContent"),
                          "a time of day, 24 h (HH:MM, e.g. 08:00)")
-        page.js("document.getElementById('f_auto_review_hours_to').value = ''")   # empty: the default
+        self.type_in(page, "f_auto_review_hours_to", "")   # empty: the default
         page.click("#cfgSave")
         page.wait("!document.getElementById('settings').classList.contains('open')")
         self.assertEqual(saved(), {"from": "08:00", "to": "19:00"})
@@ -695,7 +696,7 @@ class Pages(unittest.TestCase):
         page.call("Input.insertText", {"text": "90e"})
         page.click("#cfgSave")
         self.assertEqual(page.wait("document.querySelector('#cfgForm .bad .err') && document.querySelector('#cfgForm .bad .err').textContent"),
-                         "a number of seconds")
+                         "0 (off) or at least 300 seconds")
         page.js(f"{field}.value = ''; ['f_title', 'f_label'].forEach(id => document.getElementById(id).value = '')")
         self.assertEqual(page.js("document.getElementById('f_title').placeholder"), "PR watch")
         page.click("#cfgSave")                            # an emptied field goes back to its default
@@ -708,6 +709,208 @@ class Pages(unittest.TestCase):
         setup.js("(f => { f.value = ''; f.dispatchEvent(new Event('input')); step = 4; render(); })(document.getElementById('interval'))")
         self.assertIn("every 60 s", setup.js("document.querySelector('.summary').textContent"))
         self.assertEqual(page.errors() + setup.errors(), [])
+
+    def type_in(self, page, field, text):
+        """What a person does: select the field's text and type over it; no text deletes it."""
+        page.js(f"document.getElementById('{field}').focus(); document.getElementById('{field}').select()")
+        if text:
+            page.call("Input.insertText", {"text": text})
+        else:
+            page.key("Backspace", 8)
+
+    def test_settings_save_shows_only_after_a_change(self):
+        """Save shows once a field differs from what Settings opened with, and goes when the change is undone; a
+        field emptied to the default of a key the config leaves out is no change, so an older config opens with Save
+        hidden. Enter saves only while Save shows. Close is always there, and asks first only after a change."""
+        box = Sandbox()                                   # its own config: an older version wrote it
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c.pop("update_check_interval"))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        shown = "!document.getElementById('cfgSave').hidden"
+        opened = "document.getElementById('settings').classList.contains('open')"
+        asked = "document.getElementById('dialog').classList.contains('open')"
+        page.click("#gearBtn")
+        page.wait("cfgLoaded && !!document.getElementById('f_update_check_interval')")
+        self.assertEqual(page.js(f"[{shown}, !document.getElementById('cfgClose').hidden]"), [False, True], "nothing changed yet")
+        page.js("document.getElementById('f_title').focus()")
+        page.key("Enter", 13)                             # no Save shown: Enter saves nothing
+        self.assertEqual(page.js(f"[{opened}, document.getElementById('cfgNote').textContent]"), [True, ""])
+        steps = [("f_update_check_interval", "3600", True), ("f_update_check_interval", "21600", False),   # typed back
+                 ("f_update_check_interval", "", False),  # emptied: the default, as the config had no key
+                 ("f_title", "Mine", True), ("f_title", "Test PR watch", False)]
+        for field, text, change in steps:
+            self.type_in(page, field, text)
+            self.assertEqual(page.js(shown), change, (field, text))
+        page.click("#f_auto_update")                      # a switch
+        self.assertTrue(page.js(shown))
+        page.click("#f_auto_update")
+        self.assertFalse(page.js(shown))
+        page.click("#repoRows .remove")                   # a repo taken out
+        self.assertTrue(page.js(shown))
+        page.click("#cfgClose")                           # a change: it asks first
+        page.wait(asked)
+        page.click("#dlgB1")                              # Discard
+        page.wait(f"!{opened}")
+        page.click("#gearBtn")                            # opened again: no change, so Close and Escape ask nothing
+        page.wait("document.querySelectorAll('#repoRows .repo-row').length === 2")   # Discard kept both
+        self.assertFalse(page.js(shown))
+        page.click("#cfgClose")
+        self.assertEqual(page.js(f"[{opened}, {asked}]"), [False, False])
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('f_title')")
+        page.key("Escape", 27)
+        self.assertEqual(page.js(f"[{opened}, {asked}]"), [False, False])
+        with open(box.config) as source:
+            self.assertNotIn("update_check_interval", json.load(source), "nothing saved")
+        self.assertEqual(page.errors(), [])
+
+    def test_settings_errors_you_cannot_miss(self):
+        """A value that breaks its rule turns its field red with the rule right under it as you type (the rules the
+        server applies on Save), and back once it is right. A Save with two bad fields sends nothing: the cursor goes
+        to the first one, in view, and a line on top of the sheet names both; going up by keyboard, no field hides
+        under it; it goes once they are fixed. Enter in a field saves. What the server refuses (the login check) lands
+        the same way."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+
+        def field(name):                                  # red, its line under it, and what screen readers hear
+            return page.js(f"(f => [f.closest('.field').classList.contains('bad'), document.getElementById('e_' + f.id).hidden ? '' : "
+                           f"document.getElementById('e_' + f.id).textContent, f.getAttribute('aria-invalid')])(document.getElementById('{name}'))")
+        line = "(l => l.hidden ? '' : l.textContent)(document.getElementById('cfgProblems'))"
+        with open(box.config) as source:
+            before = source.read()
+        page.click("#gearBtn")
+        page.wait("cfgLoaded && !!document.getElementById('f_update_check_interval')")
+        page.js("window.posted = []; const sent = post; post = (path, body) => { posted.push(path); return sent(path, body); }; 0")
+        self.type_in(page, "f_update_check_interval", "30")
+        self.assertEqual(field("f_update_check_interval"), [True, "0 (off) or at least 300 seconds", "true"])
+        self.assertTrue(page.js("document.getElementById('e_f_update_check_interval').previousElementSibling"
+                                ".contains(document.getElementById('f_update_check_interval'))"), "right under the field")
+        red = page.js("(e => { e.style.color = 'var(--red)'; document.body.append(e); const c = getComputedStyle(e).color;"
+                      " e.remove(); return c; })(document.createElement('i'))")
+        self.assertEqual(page.js("(s => [s.borderTopColor, s.outlineColor])(getComputedStyle(document.getElementById('f_update_check_interval')))"),
+                         [red, red], "a red border, and a red ring while it has the cursor")
+        self.type_in(page, "f_auto_review_hours_to", "7pm")
+        self.assertEqual(field("f_auto_review_hours_to"), [True, "a time of day, 24 h (HH:MM, e.g. 08:00)", "true"])
+        self.type_in(page, "f_auto_review_hours_to", "19:00")
+        self.assertEqual(field("f_auto_review_hours_to"), [False, "", "false"], "right again")
+        self.type_in(page, "f_auto_review_hours_to", "25:00")
+        self.assertEqual(page.js(line), "", "no line on top before a Save")
+        page.js("(m => m.scrollTop = m.scrollHeight)(document.getElementById('settings'))")   # down at Save, as a person is
+        page.click("#cfgSave")
+        self.assertEqual(page.js(line), "Not saved: 2 fields need fixing: Auto review to, Update check every")
+        self.assertEqual(page.js("[document.activeElement.id, posted.length]"), ["f_auto_review_hours_to", 0],
+                         "the cursor in the first; nothing sent")
+        seen = "(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })"
+        self.assertEqual(page.js(f"[{seen}(document.activeElement), {seen}(document.getElementById('cfgProblems'))]"), [True, True],
+                         "the field and the line on top both in view")
+        under = ("(a => { const l = document.getElementById('cfgProblems').getBoundingClientRect();"
+                 " return a.top < l.bottom && a.bottom > l.top; })(document.activeElement.getBoundingClientRect())")
+        for _ in range(10):                               # up by keyboard: each field scrolls in below the line, not under it
+            page.key("Tab", 9, shift=True)
+            self.assertFalse(page.js(under), page.js("document.activeElement.id || document.activeElement.outerHTML"))
+        self.type_in(page, "f_auto_review_hours_to", "18:00")
+        self.assertEqual(page.js(line), "Not saved: 1 field needs fixing: Update check every")
+        self.type_in(page, "f_update_check_interval", "300")
+        self.assertEqual(page.js(line), "", "all fixed: the line goes")
+        with open(box.config) as source:
+            self.assertEqual(source.read(), before, "nothing saved")
+        page.key("Enter", 13)                             # Enter in the field saves
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        with open(box.config) as source:
+            saved = json.load(source)
+        self.assertEqual((saved["update_check_interval"], saved["auto_review"]["hours"]["to"]), (300, "18:00"))
+        page.click("#gearBtn")                            # the login check on Save: its answer lands on its field
+        page.wait("cfgDrawn && !!document.getElementById('f_me')")   # drawn anew from what is saved
+        self.type_in(page, "f_me", "someone-else")
+        self.assertEqual(field("f_me"), [False, "", "false"], "a login looks right until GitHub is asked")
+        page.click("#cfgSave")
+        page.wait(f"{line}")
+        self.assertEqual(page.js(f"[{line}, document.activeElement.id]"), ["Not saved: 1 field needs fixing: Your login", "f_me"])
+        self.assertEqual(field("f_me"), [True, "gh is logged in as octo-reviewer, not someone-else", "true"])
+        with open(box.config) as source:
+            self.assertEqual(json.load(source)["me"], "octo-reviewer")
+        self.type_in(page, "f_me", "octo-reviewer")        # typed back: no change, no line, no red
+        self.assertEqual([page.js(line), field("f_me"), page.js("document.getElementById('cfgSave').hidden")], ["", [False, "", "false"], True])
+        self.assertEqual(page.errors(), [])
+
+    def test_settings_check_as_you_type_says_what_save_says(self):
+        """The page checks as you type with its own few lines, Save with the server's; both read the same rules, and
+        the same value must get the same answer. Each value goes into its field, then the form goes to the server as
+        Save sends it (check only): a wrong one breaks its rule on both sides, one at its edge passes both, and the
+        near ones (300.5, 3e2, -0, " 7:05 ", https://) get one answer."""
+        page = self.page()
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('f_update_check_interval')")
+        rules = page.js("cfgRules")
+        both = """(async values => {
+            drawConfig(cfgLoaded, {});
+            Object.entries(values).forEach(([key, value]) => {
+              const f = document.querySelector(`#cfgForm [data-key="${key}"]`);
+              f.value = value; f.dispatchEvent(new Event('input', {bubbles: true}));
+            });
+            const typing = {};
+            document.querySelectorAll('#cfgForm [aria-invalid="true"]').forEach(f => typing[f.dataset.key] = document.getElementById('e_' + f.id).textContent);
+            return [typing, (await post('/api/config', {config: readForm(), check: true})).errors];
+          })(VALUES)"""
+        wrong = {"github_host": "git hub", "me": "", "label": "a label", "check_interval": "29",
+                 "errors.still_failing_minutes": "-1", "jira_site": "acme.atlassian.net", "auto_review.max_lines": "-1",
+                 "auto_review.max_per_day": "2.5", "auto_review.hours.from": "24:00", "auto_review.hours.to": "7pm",
+                 "auto_review.session_minutes": "0", "auto_review.stay_open_minutes": "-1", "update_check_interval": "299",
+                 "update_branch": "no branch"}
+        self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
+        edge = {"check_interval": "30", "update_check_interval": "300", "errors.still_failing_minutes": "0",
+                "auto_review.max_lines": "1", "auto_review.max_per_day": "0", "auto_review.hours.from": "7:30",
+                "auto_review.hours.to": "23:59", "auto_review.session_minutes": "1", "auto_review.stay_open_minutes": "0",
+                "jira_site": "https://acme.atlassian.net/", "label": "my.label-2", "update_branch": ""}
+        off = {"check_interval": "0", "update_check_interval": "0", "auto_review.max_lines": "0"}
+        near = {"check_interval": "30.5", "update_check_interval": "3e2", "errors.still_failing_minutes": "-0",
+                "auto_review.max_lines": "1.0", "auto_review.max_per_day": "-1", "auto_review.hours.from": " 7:05 ",
+                "auto_review.hours.to": "07:5", "auto_review.session_minutes": "0.9", "auto_review.stay_open_minutes": "1e1",
+                "github_host": "ghe.acme.io:8443", "jira_site": "https://"}
+        for name, values, wanted in (("wrong", wrong, {key: rule["rule"] for key, rule in rules.items()}), ("edge", edge, {}),
+                                     ("off", off, {}), ("near", near, {key: rules[key]["rule"] for key in (
+                                         "check_interval", "auto_review.max_per_day", "auto_review.hours.to",
+                                         "auto_review.session_minutes", "jira_site")})):
+            typing, saving = page.js(both.replace("VALUES", json.dumps(values)))
+            self.assertEqual(typing, saving, f"{name}: as you type and on Save")
+            self.assertEqual(typing, wanted, name)
+        page.js("closeSettings()")
+        self.assertEqual(page.errors(), [])
+
+    def test_settings_open_with_what_is_already_wrong_marked(self):
+        """A value config.json already has wrong (by hand, or from an older version) is red when Settings opens, with
+        what Save would say under it: the Errors panel's Config line sends you there. Save still waits for a change,
+        and the line on top for a Save. The server's "add at least one repo" goes once a repo is typed in."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: (c.update(update_check_interval=30), c["repos"][0].update(folder="/nonexistent/api")))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        red = ("[...document.querySelectorAll('#cfgForm .field.bad, #cfgForm .repo-row.bad')]"
+               ".map(b => b.querySelector('.err:not([hidden])').textContent)")
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('f_update_check_interval')")
+        self.assertEqual(page.js(red), ["0 (off) or at least 300 seconds", "local folder: /nonexistent/api is not a git folder"])
+        self.assertEqual(page.js("['cfgSave', 'cfgProblems'].map(id => document.getElementById(id).hidden)"), [True, True])
+        self.type_in(page, "f_update_check_interval", "3600")
+        self.assertEqual(page.js(red), ["local folder: /nonexistent/api is not a git folder"], "fixed: no longer red")
+        self.assertFalse(page.js("document.getElementById('cfgSave').hidden"))
+        line = "(l => l.hidden ? '' : l.textContent)(document.getElementById('cfgProblems'))"
+        page.click("#repoRows .remove")                   # no repo left: the server's "add at least one repo"
+        page.click("#repoRows .remove")
+        page.click("#cfgSave")
+        page.wait(line)
+        self.assertEqual([page.js(line), page.js(red)], ["Not saved: 1 field needs fixing: Repos", ["add at least one repo"]])
+        page.click("#addRepo")
+        self.assertEqual(page.js(line), "Not saved: 1 field needs fixing: Repos", "an empty row is no repo yet")
+        page.js("document.querySelector('#repoRows [data-r=repo]').focus()")
+        page.call("Input.insertText", {"text": "acme/api"})
+        self.assertEqual([page.js(line), page.js(red)], ["", []], "a repo in the list: fixed")
+        self.assertEqual(page.errors(), [])
 
     def test_a_card_names_a_running_check_the_approval_does_not_wait_for(self):
         page = self.page()
@@ -1463,12 +1666,13 @@ class Pages(unittest.TestCase):
 
         os.makedirs(os.path.join(box.home, "code", "api", ".git"))   # Settings: the repo's folder and the time limit
         page.click("#gearBtn")
-        page.wait("cfgLoaded && !!document.getElementById('f_auto_review_session_minutes')")
+        page.wait("cfgDrawn && !!document.getElementById('f_auto_review_session_minutes')")
         self.assertEqual(page.js("['background', 'session_minutes', 'stay_open_minutes'].map(k => { const f = "
                                  "document.getElementById('f_auto_review_' + k); return f.type === 'checkbox' ? f.checked : f.value; })"),
                          [True, "30", "30"])
-        page.js("document.getElementById('f_auto_review_session_minutes').value = '20';"
-                "document.querySelector('#repoRows [data-r=\"folder\"]').value = '~/code/api'")
+        self.type_in(page, "f_auto_review_session_minutes", "20")
+        page.js("document.querySelector('#repoRows [data-r=\"folder\"]').focus(); document.querySelector('#repoRows [data-r=\"folder\"]').select()")
+        page.call("Input.insertText", {"text": "~/code/api"})
         page.click("#cfgSave")
         page.wait("!document.getElementById('settings').classList.contains('open')")
         with open(box.config) as source:

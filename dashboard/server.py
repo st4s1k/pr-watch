@@ -44,7 +44,9 @@ while someone looks at it.
                            new"); it is refused while paused. "release" also dismisses the Stale-main guard's
                            holds on the PRs listed (the ones the dialog showed), in the repos switched off.
                            Unblock and release first check that gh posts as "me".
-    GET  /api/config       config.json as saved (paths not expanded), and the defaults of the keys it leaves out
+    GET  /api/config       config.json as saved (paths not expanded), the defaults of the keys it leaves out, the
+                           rules Settings checks as you type (the ones Save applies), and what is wrong in it now
+                           ("errors", as Save would say it, GitHub not asked)
     POST /api/config       {"config": {...}, "check": true|false}: validates every field (each repo readable
                            with gh on its host, and gh logged in as "me" there; a field left out, null or empty
                            takes its default and is saved with it); check=true stops there.
@@ -258,6 +260,15 @@ def utc(text):
 
 def config_exists():
     return os.path.exists(prwatch.config_path())
+
+
+def config_problems(raw):
+    """What Settings marks red when it opens: config.json checked as Save checks it, GitHub not asked. {} for a
+    shape Settings never writes (the Errors panel's Config line names it)."""
+    try:
+        return setup.validate(raw, remote=False)[0] if isinstance(raw, dict) else {}
+    except Exception:
+        return {}
 
 
 def repos_config():
@@ -1385,8 +1396,8 @@ def preset_checks(preset, local=False):
     if hours is not None and not (isinstance(hours, dict) and all(prwatch.hhmm(hours.get(end)) for end in ("from", "to"))):
         checks.append(("hours", f"from and to, {prwatch.HOURS_RULE}"))
     every = preset.get("check_interval")
-    if every is not None and (isinstance(every, bool) or not isinstance(every, int) or not (every == 0 or every >= 30)):
-        checks.append(("check_interval", "0 (manual) or at least 30 seconds"))
+    if every is not None and (not isinstance(every, int) or setup.broken("check_interval", every)):
+        checks.append(("check_interval", setup.RULES["check_interval"]["rule"]))
     return checks
 
 
@@ -2183,10 +2194,12 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/summary":
             self.send(200, menu_summary())
         elif path == "/api/config":
-            self.send(200, {"config": prwatch.read_raw() if config_exists() else None, "path": prwatch.config_path(),
+            raw = prwatch.read_raw() if config_exists() else None
+            self.send(200, {"config": raw, "path": prwatch.config_path(),
                             "hasBackup": os.path.exists(prwatch.config_path() + ".bak"),
                             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS,
-                                             errors=prwatch.ERRORS_DEFAULTS)})
+                                             errors=prwatch.ERRORS_DEFAULTS), "rules": setup.RULES,
+                            "errors": config_problems(raw)})
         elif path == "/api/refs":
             self.send(200, {"repos": refs.status(prwatch.load(allow_missing=True))})
         elif path == "/api/errors":

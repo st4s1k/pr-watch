@@ -294,7 +294,8 @@ gh api -X DELETE repos/<owner/repo>/issues/comments/<old-note-id>
 <watch-prs.py> release <repo> <pr> <session>
 ```
 
-The release also folds away a finished lock of yours still shown in full on the PR (pr-watch's safety net), and
+The release also folds away a finished lock, or a guard hold you dismissed, still shown in full on the PR
+(pr-watch's safety net), and
 pr-watch lists every refused step in its Errors panel; still, fold the lock yourself.
 
 - **Automatic review decides what wakes the session.** Every event line ends with `· review: auto` or
@@ -321,8 +322,10 @@ pr-watch lists every refused step in its Errors panel; still, fold the lock your
   from under it (that would lift the finding): when its checks ran on an old main (or it conflicts), the
   guard leaves one plain comment per push instead, ending with a hidden `<!-- pr-watch:stale-main <head> -->`.
   GitHub counts only a reviewer's latest review, so an approval or a dismissed review after a rebase
-  request cancels its block: the old request is dismissed ("replaced by the request below (same reason)")
-  and a fresh one posted.
+  request cancels its block: the old request is dismissed ("replaced by the request below") and a fresh one
+  posted; so is a hold whose words no longer hold (one hold at a time, "Checks have not run on <head> against
+  main@<sha> yet" after a rebase fixed a conflict). What the guard dismisses it folds away at once, and its
+  plain comment once a push or a check on the latest main makes it old (`watch-prs.py tidy <repo>` sweeps).
 - `"$PRW/bin/watch-prs.py" check [<repo>]` lists PRs that need a pass: new (not
   the reviewer's, not a draft), pushed, answered by someone else, a thread of ours resolved by someone
   else, or the default branch moved after our approval. After every pass:
@@ -557,7 +560,9 @@ gh api "repos/$REPO/actions/runs?head_sha=$HEAD&event=pull_request" \
 If the base the checks ran on is not `main` at `$MAIN` (behind `main`, or a stacked base like
 `ABC-123`), post a real `REQUEST_CHANGES` (not the `reviewing` lock) with the reason in the body, one
 line: `Checks ran against main@<old>; main is now <new>. Rebase on main and push so they run again.`
-Stacked children get it too. The triage note says it in words, last.
+Stacked children get it too. The triage note says it in words, last. Read the reviews right before you post it:
+when a request of `$ME` in the guard's words already stands (the watcher's Stale-main guard posts the same one),
+post nothing. Why: one PR got the same hold twice in the same second; one hold at a time.
 
 **Never approve a PR whose base is not `main`.** Why: "don't approve PRs not into
 main". A stacked PR (base `ABC-123`) gets inline comments and `REQUEST_CHANGES` at most; the approval

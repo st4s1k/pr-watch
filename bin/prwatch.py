@@ -130,7 +130,8 @@ PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
 # The guard's own requests, word for word up to the first full stop (guard_plan writes them). A person's
 # finding that only starts the same way ("Checks ran against the old schema only.") is not one of them.
 GUARD_ASK = re.compile(r"^(Checks ran against \S+@[0-9a-f]{7}; \S+ is now [0-9a-f]{7}\. "
-                       r"|The branch conflicts with \S+ \(now [0-9a-f]{7}\), so no checks have run on [0-9a-f]{7}\. )")
+                       r"|The branch conflicts with \S+ \(now [0-9a-f]{7}\), so no checks have run on [0-9a-f]{7}\. "
+                       r"|Checks have not run on [0-9a-f]{7} against \S+@[0-9a-f]{7} yet\. )")
 # A review lock of the pr-review skill, by its exact format: the claim "reviewing: starting.", the heading
 # review-status.py writes while the pass runs ("### 🟡 reviewing: step 4 of 6, Find"), or the one of the finished
 # table it pushes at the end ("### 🟢 reviewed: all 6 steps done"). A finding that only uses the word ("While
@@ -1006,6 +1007,21 @@ def pr_comments(repo, number, timeout=120):
     return found
 
 
+def stale_words(pr, runs, branch, head_of_branch):
+    """Why a PR must wait for the latest `branch`, in the words of a hold, and its short reason: (body, why), or
+    (None, None) when its checks ran on the latest `branch` (or on none yet) and it does not conflict."""
+    head, latest = pr["headRefOid"], head_of_branch[:7]
+    bases = [run["pull_requests"][0]["base"]["sha"] for run in runs if run.get("pull_requests")]
+    base = bases[0] if bases else None                     # newest run first
+    if pr.get("mergeable") == "CONFLICTING":
+        return (f"The branch conflicts with {branch} (now {latest}), so no checks have run on {head[:7]}. "
+                f"Rebase on {branch} and push so they run."), "merge conflicts"
+    if base and base != head_of_branch:
+        return (f"Checks ran against {branch}@{base[:7]}; {branch} is now {latest}. "
+                f"Rebase on {branch} and push so they run again."), f"CI on old {branch}"
+    return None, None
+
+
 def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=None, comments=None):
     """What the guard does with one open PR now. The watcher acts on it; the "Will block now" preview lists
     the PRs whose action is "hold" or "replace", so the preview and the watcher cannot disagree.
@@ -1013,7 +1029,7 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
     pr: gh pr list fields number, author, isDraft, baseRefName, headRefOid, mergeable. reviews: every review
     on the PR. runs: its pull_request workflow runs, newest first. comments: the PR's issue comments, or a
     function that reads them (called only when a note is due), or None (not read: a due note is "note").
-    Returns {"action", "why", "body", "asks", "noted"}:
+    Returns {"action", "why", "body", "asks", "drop", "noted"}:
       skip     not the guard's business (own PR, draft, other base, unblocked at this head, a live review lock,
                your own change request with nothing to add, an old hold of ours on top of it, or its note
                already left at this head)
@@ -1021,14 +1037,19 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
                plain comment says so (body + note_text's marker), once per push. Never a hold on top of your
                own change request and never a release from under it: GitHub counts only your latest review,
                so a hold on top would lift your finding when it is dismissed
-      already  one of our requests already says it and still blocks
-      replace  our request no longer blocks (a later approval or dismissal of ours): dismiss it, post again
+      already  one of our requests already says it, word for word, and still blocks (older copies: in "drop")
+      replace  our request no longer blocks (a later approval or dismissal of ours), or its words no longer hold
+               (a rebase fixed the conflict, the head or the branch moved): dismiss it, post the new words.
+               A hold whose conflict a rebase fixed, with no check on the latest branch yet, becomes "Checks have
+               not run on <head> against <branch>@<sha> yet": one hold at a time, never an old one left standing
       hold     post a request
-      release  checks ran on the latest branch and it merges clean: dismiss our requests
+      release  checks ran on the latest branch and it merges clean, or our old requests block nothing any more
+               (a later review of ours): dismiss them
       fine     nothing to do
-    noted: our earlier note at this head (an issue comment), when the plan found one."""
+    drop: the requests of ours to dismiss and fold away. noted: our earlier note at this head (an issue
+    comment), when the plan found one."""
     number, head = pr["number"], pr["headRefOid"]
-    plan = {"action": "skip", "why": None, "body": None, "asks": [], "noted": None}
+    plan = {"action": "skip", "why": None, "body": None, "asks": [], "drop": [], "noted": None}
     if pr["author"]["login"] == me or pr.get("isDraft") or pr.get("baseRefName") != branch:
         return dict(plan, why="not watched: own PR, draft, or not into " + branch)
     if unblocked_head and unblocked_head == head:
@@ -1045,16 +1066,7 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
     bases = [run["pull_requests"][0]["base"]["sha"] for run in runs if run.get("pull_requests")]
     base = bases[0] if bases else None                     # newest run first
     latest = head_of_branch[:7]
-    if pr.get("mergeable") == "CONFLICTING":
-        body = (f"The branch conflicts with {branch} (now {latest}), so no checks have run on {head[:7]}. "
-                f"Rebase on {branch} and push so they run.")
-        why = "merge conflicts"
-    elif base and base != head_of_branch:
-        body = (f"Checks ran against {branch}@{base[:7]}; {branch} is now {latest}. "
-                f"Rebase on {branch} and push so they run again.")
-        why = f"CI on old {branch}"
-    else:
-        body, why = None, None
+    body, why = stale_words(pr, runs, branch, head_of_branch)
     finding = open_finding(reviews, me)
     if finding:                                            # a comment at most: no hold on top, no release
         blocks = f"your own change request {finding['id']} blocks it"
@@ -1066,15 +1078,23 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
         if noted:
             return dict(plan, body=body, noted=noted, why=f"{blocks}: {why} already noted in a comment at this head")
         return dict(plan, action="note", body=body, why=f"{blocks}: {why}, so a comment says it (no hold on top)")
+    standing = asks[-1] if asks and blocked else None      # our latest decisive review, when it is one of these
+    if not body and standing and base != head_of_branch:
+        # its words no longer hold (the rebase fixed the conflict), but no check has run on the latest branch yet
+        body = f"Checks have not run on {head[:7]} against {branch}@{latest} yet. The hold goes once they have."
+        why = f"no checks on {head[:7]} against the latest {branch} yet"
     plan.update(body=body, asks=asks)
-    if body and asks and blocked:
-        return dict(plan, action="already", why=f"already blocked: {asks[-1]['body'][:90]}")
+    if body and standing and (standing.get("body") or "").strip() == body:
+        return dict(plan, action="already", drop=asks[:-1], why=f"already blocked: {standing['body'][:90]}")
     if body and asks:
-        return dict(plan, action="replace", why=why)
+        return dict(plan, action="replace", drop=asks,
+                    why=why if not standing else f"{why}; the hold's words no longer held")
     if body:
         return dict(plan, action="hold", why=why)
     if asks and base == head_of_branch and pr.get("mergeable") == "MERGEABLE":
-        return dict(plan, action="release", why=f"checks now run on {branch} {latest}")
+        return dict(plan, action="release", drop=asks, why=f"checks now run on {branch} {latest}")
+    if asks and not blocked:
+        return dict(plan, action="release", drop=asks, why="our old holds block nothing (a later review of ours)")
     return dict(plan, action="fine", why=f"fine: CI on {branch}@{(base or 'none')[:7]}, latest {latest}, "
                                          f"{pr.get('mergeable')}")
 
@@ -1119,8 +1139,9 @@ def guard_asks_on(repo, number):
     return [r for r in mine if is_guard_ask(r)], any(is_lock(r) for r in mine), open_finding(reviews, repo["me"])
 
 
-def dismiss_reviews(repo, number, reviews, message):
-    """Dismisses these reviews of one PR. Returns the failures, ["<id>: <why>"]."""
+def dismiss_reviews(repo, number, reviews, message, source=None, state_dir=None):
+    """Dismisses these reviews of one PR, and with a `source` folds each one away as well (fold_review: a failure
+    to fold goes to errors.log under that source). Returns the failures to dismiss, ["<id>: <why>"]."""
     failures = []
     for review in reviews:
         try:
@@ -1129,23 +1150,30 @@ def dismiss_reviews(repo, number, reviews, message):
                "-f", "event=DISMISS", "-f", f"message={message}", timeout=60)
         except RuntimeError as failure:
             failures.append(f"{review['id']}: {failure}")
+            continue
+        if source:
+            fold_review(repo, number, review, source, state_dir)
     return failures
 
 
 # ---------- folding reviews away, resolving threads: a pass's GraphQL steps, as plain pr-watch commands ----------
 # (a background session runs in don't-ask mode, and Claude Code refused the raw `gh api graphql` mutation there)
-REVIEW_NODES = """query($owner: String!, $name: String!, $number: Int!) {
+PR_NODES = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    reviews(last: 100) { nodes { id databaseId state isMinimized body author { login } } } } } }"""
+    reviews(last: 100) { nodes { id databaseId state isMinimized body author { login } } }
+    comments(last: 100) { nodes { id databaseId isMinimized body author { login } } } } } }"""
 MINIMIZE = ("mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) "
             "{ minimizedComment { isMinimized } } }")
 RESOLVE = "mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { isResolved } } }"
 FOLD_HINT = ("It blocks nothing (it is dismissed); it only shows in full on the PR. Fold it there: its ··· menu → "
              "Hide → Outdated. The end of the next pass on that PR tries again.")
+GUARD_FOLD_HINT = ("It blocks nothing (it is released); it only shows in full on the PR. Fold it there: its ··· menu "
+                   "→ Hide → Outdated, or run: watch-prs.py tidy <repo>.")
+TIDY_ROUND = "1"                                       # the sweep after an update runs once per round (.pr-watchd.tidied)
 
 
 def minimize(repo, node):
-    """Folds one review away on GitHub (minimizeComment, as outdated): its text stays, a click opens it."""
+    """Folds one review or comment away on GitHub (minimizeComment, as outdated): its text stays, a click opens it."""
     gh(repo["host"], "api", "graphql", "-f", f"query={MINIMIZE}", "-f", f"id={node}", timeout=60)
 
 
@@ -1154,23 +1182,56 @@ def resolve_thread(repo, thread):
     gh(repo["host"], "api", "graphql", "-f", f"query={RESOLVE}", "-f", f"id={thread}", timeout=60)
 
 
+def fold_review(repo, number, review, source, state_dir=None):
+    """Folds away one review of ours just dismissed (a released hold or lock; its REST node_id). Never raises: a
+    failure goes to errors.log under `source` with the PR's link. Returns True when it was folded."""
+    try:
+        node = review.get("node_id") or gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews/"
+                                           f"{review['id']}", "--jq", "{node: .node_id}", timeout=60)["node"]
+        minimize(repo, node)
+        return True
+    except Exception as failure:
+        guard = is_guard_ask(review)
+        report(source, "warning", f"{repo['name']} PR {number}: released {'hold' if guard else 'review lock'} "
+                                  f"{review['id']} not folded away: {one_line(failure, 200)}",
+               fix_hint=GUARD_FOLD_HINT if guard else FOLD_HINT, link=pr_url(repo, number), state_dir=state_dir,
+               repo=repo["name"])
+        return False
+
+
+def fold_nodes(repo, number, notes=None):
+    """Folds away, on one PR, what of `me`'s pr-watch scaffolding no longer holds and is still shown in full: dismissed
+    review locks and dismissed Stale-main guard holds, and, with `notes` (a function: does the guard's note at this
+    head still hold?), the guard's plain comments that no longer do. By their exact formats only: never a lock or
+    hold that still blocks, a finding, a person's comment, or someone else's. The caller checks the login. Returns
+    {"locks", "holds", "notes"}: the ids folded; raises when GitHub fails."""
+    owner, name = repo["repo"].split("/")
+    found = gh(repo["host"], "api", "graphql", "-f", f"query={PR_NODES}", "-f", f"owner={owner}",
+               "-f", f"name={name}", "-F", f"number={number}", timeout=60)["data"]["repository"]["pullRequest"]
+    mine = lambda node: (node.get("author") or {}).get("login") == repo["me"] and not node["isMinimized"]
+    folded = {"locks": [], "holds": [], "notes": []}
+    for node in found["reviews"]["nodes"]:
+        if mine(node) and node["state"] == "DISMISSED" and (is_lock(node) or is_guard_ask(node)):
+            minimize(repo, node["id"])
+            folded["locks" if is_lock(node) else "holds"].append(node["databaseId"])
+    for node in (found.get("comments") or {}).get("nodes", []) if notes else []:
+        seen = NOTE_SEEN.search(node.get("body") or "")
+        if mine(node) and seen and not notes(seen.group(1)):
+            minimize(repo, node["id"])
+            folded["notes"].append(node["databaseId"])
+    return folded
+
+
 def fold_locks(repo, number):
-    """`me`'s review locks on one PR that are dismissed but still shown in full (the finished table of a pass whose
-    own fold step was refused or skipped, or a lock a stopped pass left), folded away as the pr-review skill does
-    itself. Never a lock that still blocks, a guard hold, a finding or someone else's review; nothing while gh posts
-    as someone else. Returns (the ids folded, why nothing was tried or None); raises when GitHub fails."""
+    """`me`'s dismissed review locks and guard holds on one PR still shown in full (the finished table of a pass whose
+    own fold step was refused or skipped, a lock a stopped pass left, a hold a pass released), folded away as the
+    pr-review skill does itself (fold_nodes). Nothing while gh posts as someone else. Returns (the ids folded, why
+    nothing was tried or None); raises when GitHub fails."""
     problem = login_problem(repo["host"], repo["me"], "folded away")
     if problem:
         return [], problem
-    owner, name = repo["repo"].split("/")
-    found = gh(repo["host"], "api", "graphql", "-f", f"query={REVIEW_NODES}", "-f", f"owner={owner}",
-               "-f", f"name={name}", "-F", f"number={number}", timeout=60)
-    nodes = found["data"]["repository"]["pullRequest"]["reviews"]["nodes"]
-    shown = [node for node in nodes if (node.get("author") or {}).get("login") == repo["me"]
-             and node["state"] == "DISMISSED" and not node["isMinimized"] and is_lock(node)]
-    for node in shown:
-        minimize(repo, node["id"])
-    return [node["databaseId"] for node in shown], None
+    folded = fold_nodes(repo, number)
+    return folded["locks"] + folded["holds"], None
 
 
 def fold_finished(repo, number, source, state_dir=None):
@@ -1183,6 +1244,49 @@ def fold_finished(repo, number, source, state_dir=None):
                fix_hint=FOLD_HINT, link=pr_url(repo, number), state_dir=state_dir, repo=repo["name"])
         return 0, f"lock not folded away: {one_line(failure, 160)}"
     return len(folded), f"lock not folded away: {problem}" if problem else None
+
+
+def tidy(repo, state_dir=None, checked=False):
+    """The sweep (once after an update, and `watch-prs.py tidy <repo>`): on every open PR of one repo, folds away
+    `me`'s released holds, released review locks, and the guard's plain comments that no longer hold (a push came
+    after one, or its checks ran on the latest branch and it does not conflict). Only pr-watch's own, by their
+    exact formats; nothing that still holds; nothing while gh posts as someone else (checked: the caller knows it
+    does). A PR that fails goes to errors.log (source: the Stale-main guard) with its link; the others go on.
+    Returns (lines saying what was folded, the failures, why nothing was tried or None)."""
+    if not checked:
+        problem = login_problem(repo["host"], repo["me"], "folded away")
+        if problem:
+            return [], [], problem
+    host = repo["host"]
+    branch = gh(host, "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
+    head_of_branch = gh(host, "api", f"repos/{repo['repo']}/branches/{branch}", "--jq", "{sha: .commit.sha}")["sha"]
+    prs = gh(host, "pr", "list", "-R", repo["repo"], "--state", "open", "--json",
+             "number,author,headRefOid,mergeable") or []
+    lines, failures = [], []
+    for pr in sorted(prs, key=lambda p: p["number"]):
+        if pr["author"]["login"] == repo["me"]:
+            continue
+
+        def holds(noted, pr=pr):                          # a note at this head: does its reason still stand?
+            if noted != pr["headRefOid"]:
+                return False
+            runs = (gh(host, "api", f"repos/{repo['repo']}/actions/runs?head_sha={noted}&event=pull_request"
+                                    f"&per_page=20", timeout=60) or {}).get("workflow_runs", [])
+            return stale_words(pr, runs, branch, head_of_branch)[0] is not None
+        try:
+            folded = fold_nodes(repo, pr["number"], notes=holds)
+        except Exception as failure:
+            failures.append(f"PR {pr['number']}: {one_line(failure, 200)}")
+            report(GUARD, "warning", f"{repo['name']} PR {pr['number']}: stale guard messages not folded away: "
+                                     f"{one_line(failure, 200)}", fix_hint=GUARD_FOLD_HINT,
+                   link=pr_url(repo, pr["number"]), state_dir=state_dir, repo=repo["name"])
+            continue
+        what = [f"{len(ids)} {kind[:-1] if len(ids) == 1 else kind}" for kind, ids in
+                (("released holds", folded["holds"]), ("released locks", folded["locks"]),
+                 ("old notes", folded["notes"])) if ids]
+        if what:
+            lines.append(f"{repo['name']} PR {pr['number']}: folded away " + ", ".join(what))
+    return lines, failures, None
 
 
 def log_action(state_dir, line, name="actions.log"):
@@ -1228,7 +1332,7 @@ def release_holds(repos, only=None, why="guard turned off", state_dir=None, dry=
             if dry:
                 done.append(f"would release {name} #{number}")
                 continue
-            failures = dismiss_reviews(repo, number, holds, f"released: {why}")
+            failures = dismiss_reviews(repo, number, holds, f"released: {why}", GUARD, state_dir)
             if state_dir:
                 log_action(state_dir, f"{name} PR {number}: released from {by} ({why})")
             done.append(f"released {name} #{number}" + (" (partly failed)" if failures else ""))

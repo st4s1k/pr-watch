@@ -32,11 +32,18 @@ Each cycle, for every repo, for every open PR into the default branch that is no
    pull_request run was based on an older commit, post a REQUEST_CHANGES saying so — unless one of ours
    already says it and still blocks. GitHub counts only a reviewer's latest review: an APPROVED or
    DISMISSED review of ours after that request cancels its block, so the old request is dismissed
-   ("replaced by the request below (same reason)") and a fresh one posted. Once a run is based on the
-   latest commit and the PR merges clean, those requests are dismissed. A PR with a live "reviewing" lock
+   ("replaced by the request below") and a fresh one posted. A hold whose words no longer hold (a rebase
+   fixed the conflict, the head or the branch moved) is replaced the same way, by ONE hold with the current
+   reason ("Checks have not run on <head> against main@<sha> yet" while no check ran on the latest main).
+   Once a run is based on the latest commit and the PR merges clean, those requests are dismissed. Every
+   request the guard dismisses is folded away at once (minimized as outdated); a hold is posted once: the
+   PR's reviews are read again right before, under .pr-watchd.guard.lock. A PR with a live "reviewing" lock
    of ours is left to that review. A PR our own change request already blocks gets no hold (it would lift
    that finding when dismissed) and loses none: one plain issue comment says the same words instead, once
    per push (a hidden "<!-- pr-watch:stale-main <head> -->" at its end finds it again; no notification).
+   It folds away once it no longer holds: a push after it, checks on the latest main, the PR merged or
+   closed (<state_dir>/guard-notes.json lists the PRs with a shown note). Once per round after an update
+   (.pr-watchd.tidied), prwatch.tidy sweeps every open PR of the watched repos the same way.
    Before posting anything on a host, the cycle asks gh who it is logged in as (`gh api user`): when that
    is not the configured "me", nothing is posted on that host (a wrong login would never see its own
    earlier requests and post a new one every cycle).
@@ -92,6 +99,7 @@ Each change on GitHub is one line in actions.log ("api PR 77: request changes: <
 to what was posted or dismissed, when GitHub names it (" · https://…/pull/77#pullrequestreview-9").
 Plain gh calls only.
 """
+import contextlib
 import fcntl
 import json
 import os
@@ -122,6 +130,7 @@ AUTO = {"today": 0, "background": False}               # automatic reviews today
 WAITS = []                                             # (repo, pr, lines, "auto"|"hours"|None) for step 4
 CLEARED = {}                                           # entries a new push made obsolete this cycle
 LOGINS = {}                                            # host -> (login or None, error or None), once per cycle
+NOTES_FILE = "guard-notes.json"                         # the PRs with a shown note of the guard, and its head
 HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
 RAN_OK = set()                                         # "<repo> <step>" that ran and worked this cycle
 REMIND_SECONDS = 30 * 60                               # a failure that goes on is logged again at most this often
@@ -230,48 +239,147 @@ def block(repo, branch):
     head_of_branch = prwatch.gh(host, "api", f"repos/{repo['repo']}/branches/{branch}", "--jq", "{sha: .commit.sha}")["sha"]
     prs = prwatch.gh(host, "pr", "list", "-R", repo["repo"], "--state", "open", "--json",
                      "number,author,isDraft,baseRefName,headRefOid,mergeable") or []
-    for pr in prs:
-        if pr["author"]["login"] == me or pr["isDraft"] or pr["baseRefName"] != branch:
+    notes = read_json(NOTES_FILE)                      # "<name>#<pr>" -> the head the guard's shown note is at
+    open_now = {f"{repo['name']}#{pr['number']}" for pr in prs}
+    for key in [key for key in notes if key.split("#")[0] == repo["name"] and key not in open_now]:
+        if fold_notes(repo, int(key.split("#")[1]), lambda at: False, "merged or closed"):
+            del notes[key]                             # merged or closed: its note says nothing any more
+    try:
+        for pr in prs:
+            if pr["author"]["login"] == me or pr["isDraft"] or pr["baseRefName"] != branch:
+                continue
+            guard_one(repo, branch, head_of_branch, pr, notes)
+    finally:
+        if not dry_run:
+            write_json(os.path.join(STATE, NOTES_FILE), notes)
+
+
+def guard_one(repo, branch, head_of_branch, pr, notes):
+    """The guard on one PR: prwatch.guard_plan, acted on."""
+    host, me = repo["host"], repo["me"]
+    number, head = pr["number"], pr["headRefOid"]
+    key = f"{repo['name']}#{number}"
+    if key in UNBLOCKED and UNBLOCKED[key] != head:
+        CLEARED[key] = UNBLOCKED[key]                  # a new push: normal rules apply again
+    reviews = prwatch.gh(host, "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
+    runs = (prwatch.gh(host, "api", f"repos/{repo['repo']}/actions/runs?head_sha={head}&event=pull_request&per_page=20")
+            or {}).get("workflow_runs", [])
+    # the same decision the dashboard's "Will block now" preview shows (prwatch.guard_plan); the PR's
+    # comments are read only when a note is due (your own change request blocks a stale PR)
+    plan = prwatch.guard_plan(pr, reviews, runs, branch, head_of_branch, me, UNBLOCKED.get(key),
+                              comments=lambda: prwatch.pr_comments(repo, number))
+    action, latest = plan["action"], head_of_branch[:7]
+    if key in notes and (notes[key] != head or not plan["body"]):
+        # the guard's note no longer holds: a push came after it, or the checks ran on the latest branch
+        if fold_notes(repo, number, lambda at: at == head and bool(plan["body"]),
+                      "a push came after it" if notes[key] != head else f"checks ran on the latest {branch}"):
+            del notes[key]
+    if action in ("skip", "already", "fine"):
+        explain(repo, number, ("skipped: " if action == "skip" else "") + plan["why"])
+        dismiss(repo, number, plan["drop"], "a copy of the request below (one hold at a time)", "a second copy")
+        return
+    if action == "note":                               # one plain comment per push, no hold: no notification
+        explain(repo, number, plan["why"])
+        act(repo, f"PR {number}: comment: {plan['body']}",
+            "api", f"repos/{repo['repo']}/issues/{number}/comments", "--input", "-",
+            payload=json.dumps({"body": prwatch.note_text(plan["body"], head)}))
+        if not dry_run:
+            notes[key] = head
+        return
+    if action == "replace":                            # the old request no longer blocks, or no longer holds
+        dismiss(repo, number, plan["drop"], "replaced by the request below", plan["why"])
+    if action in ("hold", "replace") and post_hold(repo, number, plan["body"]):
+        why = ("conflicts with " + branch if plan["body"].startswith("The branch conflicts")
+               else "checks ran on old " + branch if plan["body"].startswith("Checks ran")
+               else "checks not run on the latest " + branch + " yet")
+        notify(f"{repo['name']} #{number} held: {why}", url=prwatch.pr_url(repo, number),
+               group=f"{repo['name']}#{number}", subtitle=prwatch.GUARD)
+    elif action == "release":
+        dismiss(repo, number, plan["drop"], f"rebased on {branch} {latest}; checks now run on the latest {branch}"
+                if plan["why"].startswith("checks now run") else "released: a later review of ours cancelled it",
+                f"runs on {branch} {latest}" if plan["why"].startswith("checks now run") else plan["why"])
+
+
+def dismiss(repo, number, asks, message, why):
+    """Dismisses these requests of the guard on one PR and folds each one away (a failure to fold goes to Errors)."""
+    for ask in asks:
+        act(repo, f"PR {number}: dismiss {ask['id']} ({why})",
+            "api", "-X", "PUT", f"repos/{repo['repo']}/pulls/{number}/reviews/{ask['id']}/dismissals",
+            "-f", "event=DISMISS", "-f", f"message={message}")
+        if not dry_run:
+            prwatch.fold_review(repo, number, ask, prwatch.GUARD, STATE)
+
+
+def post_hold(repo, number, body):
+    """Posts one hold, once: under the guard's lock, the PR's reviews are read again right before, and a standing hold
+    of ours with these very words means another cycle (or a review pass) posted it meanwhile. Returns True when posted."""
+    with (open(os.path.join(STATE, ".pr-watchd.guard.lock"), "a") if not dry_run else contextlib.nullcontext()) as held:
+        if held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+        fresh = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
+        standing = prwatch.standing_hold(fresh, repo["me"])
+        if standing and (standing.get("body") or "").strip() == body:
+            explain(repo, number, "already held with these words (posted meanwhile)")
+            return False
+        act(repo, f"PR {number}: request changes: {body}",
+            "api", f"repos/{repo['repo']}/pulls/{number}/reviews", "--input", "-",
+            payload=json.dumps({"event": "REQUEST_CHANGES", "body": body}))
+        return True
+
+
+def fold_notes(repo, number, holds, why):
+    """Folds away the guard's plain comments on one PR that no longer hold (holds(head): does the note at that head
+    still hold?), with any released hold or lock still shown. A failure goes to Errors with the PR's link and stops
+    nothing. Returns True when done."""
+    if dry_run:
+        print(f"WOULD {repo['name']} PR {number}: fold away the guard's old notes ({why})")
+        return False
+    try:
+        folded = prwatch.fold_nodes(repo, number, notes=holds)
+    except Exception as failure:
+        prwatch.report(prwatch.GUARD, "warning", f"{repo['name']} PR {number}: the guard's old note not folded away: "
+                                                 f"{prwatch.one_line(failure, 200)}", fix_hint=prwatch.GUARD_FOLD_HINT,
+                       link=prwatch.pr_url(repo, number), state_dir=STATE, repo=repo["name"])
+        return False
+    ids = folded["notes"] + folded["holds"] + folded["locks"]
+    if ids:
+        append("actions.log", f"{repo['name']} PR {number}: folded away the guard's old note ({why}): "
+                              + ", ".join(map(str, ids)))
+    return True
+
+
+def tidy_once():
+    """The sweep after an update (prwatch.tidy): once per round (prwatch.TIDY_ROUND) over the repos watched when the
+    round began, each while it was read this cycle and gh posts as "me". A repo with a failing PR is swept again at
+    the next cycle."""
+    done = read_json(".pr-watchd.tidied")
+    if done.get("round") != prwatch.TIDY_ROUND:
+        done = {"round": prwatch.TIDY_ROUND, "left": [repo["name"] for repo in CONFIG["repos"]]}
+    for repo in CONFIG["repos"]:
+        if repo["name"] not in done["left"] or f"{repo['name']} watch" not in RAN_OK or login_problem(repo):
             continue
-        number, head = pr["number"], pr["headRefOid"]
-        key = f"{repo['name']}#{number}"
-        if key in UNBLOCKED and UNBLOCKED[key] != head:
-            CLEARED[key] = UNBLOCKED[key]                  # a new push: normal rules apply again
-        reviews = prwatch.gh(host, "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
-        runs = (prwatch.gh(host, "api", f"repos/{repo['repo']}/actions/runs?head_sha={head}&event=pull_request&per_page=20")
-                or {}).get("workflow_runs", [])
-        # the same decision the dashboard's "Will block now" preview shows (prwatch.guard_plan); the PR's
-        # comments are read only when a note is due (your own change request blocks a stale PR)
-        plan = prwatch.guard_plan(pr, reviews, runs, branch, head_of_branch, me, UNBLOCKED.get(key),
-                                  comments=lambda: prwatch.pr_comments(repo, number))
-        action, latest = plan["action"], head_of_branch[:7]
-        if action in ("skip", "already", "fine"):
-            explain(repo, number, ("skipped: " if action == "skip" else "") + plan["why"])
+        try:
+            lines, failures, _ = prwatch.tidy(repo, STATE, checked=True)
+        except Exception as failure:
+            prwatch.report(prwatch.GUARD, "warning", f"{repo['name']}: stale guard messages not folded away: "
+                                                     f"{prwatch.one_line(failure, 200)}",
+                           fix_hint=prwatch.GUARD_FOLD_HINT, state_dir=STATE, repo=repo["name"])
             continue
-        if action == "note":                           # one plain comment per push, no hold: no notification
-            explain(repo, number, plan["why"])
-            act(repo, f"PR {number}: comment: {plan['body']}",
-                "api", f"repos/{repo['repo']}/issues/{number}/comments", "--input", "-",
-                payload=json.dumps({"body": prwatch.note_text(plan["body"], head)}))
-            continue
-        if action == "replace":                        # the old request no longer blocks: replace it
-            for ask in plan["asks"]:
-                act(repo, f"PR {number}: dismiss {ask['id']} (a later review of ours cancelled its block)",
-                    "api", "-X", "PUT", f"repos/{repo['repo']}/pulls/{number}/reviews/{ask['id']}/dismissals",
-                    "-f", "event=DISMISS", "-f", "message=replaced by the request below (same reason)")
-        if action in ("hold", "replace"):
-            act(repo, f"PR {number}: request changes: {plan['body']}",
-                "api", f"repos/{repo['repo']}/pulls/{number}/reviews", "--input", "-",
-                payload=json.dumps({"event": "REQUEST_CHANGES", "body": plan["body"]}))
-            why = "conflicts with " + branch if pr["mergeable"] == "CONFLICTING" else "checks ran on old " + branch
-            notify(f"{repo['name']} #{number} held: {why}", url=prwatch.pr_url(repo, number),
-                   group=f"{repo['name']}#{number}", subtitle=prwatch.GUARD)
-        elif action == "release":
-            for ask in plan["asks"]:
-                act(repo, f"PR {number}: dismiss {ask['id']} (runs on {branch} {latest})",
-                    "api", "-X", "PUT", f"repos/{repo['repo']}/pulls/{number}/reviews/{ask['id']}/dismissals",
-                    "-f", "event=DISMISS",
-                    "-f", f"message=rebased on {branch} {latest}; checks now run on the latest {branch}")
+        for line in lines:
+            append("actions.log", line)
+        if not failures:
+            done["left"].remove(repo["name"])
+    write_json(os.path.join(STATE, ".pr-watchd.tidied"), done)
+
+
+def read_json(name):
+    """A small state file of the watcher, as a dict ({} when missing or broken)."""
+    try:
+        with open(os.path.join(STATE, name)) as found:
+            data = json.load(found)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def explain(repo, number, why):
@@ -494,6 +602,8 @@ def check_prs():
                 RAN_OK.add(f"{repo['name']} block")
             except Exception as failure:
                 failed(repo, "block", failure)
+    if not dry_run and not paused_meanwhile():
+        tidy_once()
     run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})
     log_recoveries()
     if CLEARED and not dry_run:

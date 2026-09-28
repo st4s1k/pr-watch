@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Stale guard messages fold away, one hold at a time
+
+- **Fixed** Released Stale-main guard holds and released review locks stayed shown in full on the PR. What the
+  guard dismisses is now folded away at once, and its plain "rebase on main" comment once a push or a check on the
+  latest main makes it old.
+- **Fixed** One hold at a time: a hold whose words no longer hold (the conflict a rebase fixed, main that moved) is
+  released and replaced by one with the current reason, e.g. "Checks have not run on <head> against main@<sha>
+  yet"; the same hold is never posted twice.
+- **Added** `watch-prs.py tidy <repo>` folds away, on every open PR, what of pr-watch's no longer holds; the watcher
+  does it once by itself after an update.
+
 ## v1.7.0 · 2026-09-28
 
 ### Your open comments keep a PR in Author's turn

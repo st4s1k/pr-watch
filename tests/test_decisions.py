@@ -283,6 +283,7 @@ class Turns(unittest.TestCase):
                          "lena, mia resolved 3 of your comments")
         self.assertEqual(said(rebaseBlock=True, rebaseKind="old-main"), "Author must rebase: CI ran on old main")
         self.assertEqual(said(rebaseBlock=True, rebaseKind="conflicts"), "Author must rebase: conflicts with main")
+        self.assertEqual(said(rebaseBlock=True, rebaseKind="waiting"), "Held until checks run on the latest main")
         self.assertEqual(said(changesRequested=True, changesBy=["anna"]), "Author must fix: changes requested by anna")
         self.assertEqual(said(ci={"state": "red"}), "Author must fix: CI red")
         self.assertEqual(said(draft=True), "Draft")
@@ -349,7 +350,8 @@ class GuardPlan(unittest.TestCase):
                          ("skip", "hold"))
 
     def test_a_standing_hold_is_not_listed_again(self):
-        self.assertEqual(self.plan([review(1, "CHANGES_REQUESTED", HOLD)])["action"], "already")
+        words = self.plan()["body"]
+        self.assertEqual(self.plan([review(1, "CHANGES_REQUESTED", words)])["action"], "already")
         # the guard's hold, then a real change request of mine: my finding blocks it, the guard only comments
         later = [review(1, "CHANGES_REQUESTED", HOLD, minutes_ago=60), review(2, "CHANGES_REQUESTED", "Add a test.")]
         self.assertEqual(self.plan(later)["action"], "note")
@@ -430,6 +432,43 @@ class GuardPlan(unittest.TestCase):
     def test_release_once_checks_ran_on_the_latest_main(self):
         plan = self.plan([review(1, "CHANGES_REQUESTED", HOLD)], base=MAIN)
         self.assertEqual(plan["action"], "release")
+        self.assertIsNone(prwatch.would_block(plan))
+
+
+    def test_a_hold_whose_words_no_longer_hold_is_replaced_by_one_with_the_current_reason(self):
+        """The maintainer: "stale main lock should've released after rebase and if a new stale main appeared, another
+        lock should've been placed, but can't have old locks hanging around"."""
+        conflict = self.plan(mergeable="CONFLICTING", base=None)["body"]
+        held = review(1, "CHANGES_REQUESTED", conflict)
+        # the rebase fixed the conflict (a new head), no check has run on it yet: one hold with the current reason
+        plan = self.plan([held], base=None, headRefOid="8" * 40)
+        self.assertEqual((plan["action"], [a["id"] for a in plan["drop"]]), ("replace", [1]))
+        self.assertEqual(plan["body"], "Checks have not run on 8888888 against main@bbbbbbb yet. "
+                                       "The hold goes once they have.")
+        self.assertTrue(prwatch.is_guard_ask(plan["body"]))
+        waiting = review(2, "CHANGES_REQUESTED", plan["body"])
+        self.assertEqual(self.plan([dict(held, state="DISMISSED"), waiting], base=None, headRefOid="8" * 40)["action"],
+                         "already")
+        # its checks then run on the latest main: released, nothing new
+        done = self.plan([dict(held, state="DISMISSED"), waiting], base=MAIN, headRefOid="8" * 40)
+        self.assertEqual((done["action"], [a["id"] for a in done["drop"]]), ("release", [2]))
+        # main moved again: the old words say an old sha, so a new hold replaces them
+        moved = self.plan([review(3, "CHANGES_REQUESTED", self.plan()["body"])], main="d" * 40)
+        self.assertEqual((moved["action"], moved["body"][:53]), ("replace", "Checks ran against main@ccccccc; main is now ddddddd."))
+        # checks ran on the latest main but GitHub has not worked out the merge yet: wait a cycle
+        self.assertEqual(self.plan([held], base=MAIN, headRefOid="8" * 40, mergeable="UNKNOWN")["action"], "fine")
+        # no hold stands: nothing to say about checks not run yet
+        self.assertEqual(self.plan(base=None)["action"], "fine")
+
+    def test_one_hold_at_a_time_and_none_left_that_blocks_nothing(self):
+        words = self.plan()["body"]
+        twice = [review(1, "CHANGES_REQUESTED", words, minutes_ago=2), review(2, "CHANGES_REQUESTED", words, minutes_ago=2)]
+        plan = self.plan(twice)
+        self.assertEqual((plan["action"], [a["id"] for a in plan["drop"]]), ("already", [1]), "the older copy goes")
+        # an approval of mine after a hold, and the PR is fine now: the hold blocks nothing, and goes
+        cancelled = [review(1, "CHANGES_REQUESTED", words, minutes_ago=60), review(2, "APPROVED", "ok")]
+        plan = self.plan(cancelled, base=None)
+        self.assertEqual((plan["action"], [a["id"] for a in plan["drop"]]), ("release", [1]))
         self.assertIsNone(prwatch.would_block(plan))
 
 

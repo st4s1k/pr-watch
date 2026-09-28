@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Times in minutes and hours, with presets
+
+No more working out seconds in your head. ⚙ Settings' **Check PRs every** has the header's buttons (Manual, 1m, 5m,
+15m, 30m, 1h), and **Look for updates every** has Off, 5m, 30m, 1h, 6h and 1 day; the one in force is lit. Or type a
+number and pick **min** or **h**: 2 h, 1.5 min. A value too short says so as you type ("at least 5 min, or Off").
+The setup page and the team preset editor have the same field. The buttons are one Tab stop; the arrow keys choose.
+`config.json` still keeps seconds.
+
+The setup's interval is now called **Check PRs every** and sits first in Options, away from **Install updates
+automatically**, so it no longer reads as the update check.
+
 ## v1.9.5 · 2026-09-28
 
 ### Your team is chosen in the repos step

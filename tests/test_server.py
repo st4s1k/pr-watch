@@ -236,8 +236,8 @@ class Dashboard(unittest.TestCase):
                                   "quiet_minutes": -1, "model": "gpt", "effort": "extreme"},
                      repos=[dict(saved["config"]["repos"][0], folder=self.box.home)], errors={"still_failing_minutes": -5})
         code, answer = self.api.call("/api/config", {"config": wrong, "check": True})
-        self.assertEqual(answer["errors"], {"check_interval": "0 (manual) or at least 30 seconds",
-                                            "update_check_interval": "0 (off) or at least 300 seconds",
+        self.assertEqual(answer["errors"], {"check_interval": "at least 30 seconds, or Manual",
+                                            "update_check_interval": "at least 5 min, or Off",
                                             "label": "letters, digits, dots, dashes only", "me": "required",
                                             "auto_review.hours.from": "a time of day, 24 h (HH:MM, e.g. 08:00)",
                                             "auto_review.session_minutes": "a whole number of minutes, 1 or more",
@@ -254,7 +254,7 @@ class Dashboard(unittest.TestCase):
         a value that breaks one is refused with its words, one at its edge is taken."""
         _, saved = self.api.call("/api/config")
         rules = saved["rules"]
-        self.assertEqual(rules["update_check_interval"], {"least": 300, "off": True, "rule": "0 (off) or at least 300 seconds"})
+        self.assertEqual(rules["update_check_interval"], {"least": 300, "off": True, "rule": "at least 5 min, or Off"})
         self.assertEqual(saved["errors"], {}, "nothing wrong in config.json now: nothing red when Settings opens")
 
         def config(values):
@@ -823,7 +823,7 @@ class Health(unittest.TestCase):
         self.assertEqual([lines[part] for part in lines], [
             ("red", "not installed: nothing is checked"), ("amber", "not checked yet"), ("amber", "not checked yet"),
             ("green", "logged in as octo-reviewer"), ("green", f"{box.state} is writable"), ("green", "config.json is valid"),
-            ("green", "no look yet · no look by itself (Update check every: 0)")])
+            ("green", "no look yet · no look by itself (Look for updates every: Off)")])
         self.assertEqual(errors(box), {}, "nothing to report: a watcher not installed is your choice")
         plist = install_plist(box)
         self.assertEqual(self.lines()["watcher"], ("red", "not loaded: nothing is checked"))
@@ -862,8 +862,8 @@ class Health(unittest.TestCase):
         self.assertTrue(errors(box)["gh on github.com: not logged in"]["recoveredAt"])
 
         box.edit_config(lambda c: c.update(check_interval=10, errors={"still_failing_minutes": -1}))
-        self.assertEqual(self.lines()["config"], ("red", "check_interval: 0 (manual) or at least 30 seconds (+1 more)"))
-        self.assertEqual(errors(box)["Config: check_interval: 0 (manual) or at least 30 seconds (+1 more)"]["severity"], "error")
+        self.assertEqual(self.lines()["config"], ("red", "check_interval: at least 30 seconds, or Manual (+1 more)"))
+        self.assertEqual(errors(box)["Config: check_interval: at least 30 seconds, or Manual (+1 more)"]["severity"], "error")
         box.edit_config(lambda c: c.update(check_interval=60, errors={}))
         self.assertEqual(self.lines()["config"], ("green", "config.json is valid"))
         self.assertTrue(all(r["recoveredAt"] for message, r in errors(box).items() if message.startswith("Config:")))
@@ -1289,7 +1289,7 @@ class IntervalPresets(unittest.TestCase):
         self.assertEqual(self.reloads(before), ["bootout", "bootstrap"])
         self.assertEqual((self.job()["StartInterval"], self.job()["RunAtLoad"]), (10, True))
         _, saved = self.api.call("/api/config")          # Settings: 0 is Manual, 10 is still too short
-        for every, error in ((0, None), (10, "0 (manual) or at least 30 seconds")):
+        for every, error in ((0, None), (10, "at least 30 seconds, or Manual")):
             code, answer = self.api.call("/api/config", {"config": dict(saved["config"], check_interval=every), "check": True})
             self.assertEqual(answer["errors"].get("check_interval"), error, answer["errors"])
         before = len(self.box.launchctl())
@@ -1592,7 +1592,7 @@ class TeamPresets(unittest.TestCase):
             changes = answer["changes"]
             self.assertEqual(([e["name"] for e in changes["added"]], changes["same"], changes["kept"]), (["jobs"], ["api"], []))
             self.assertEqual(changes["changed"][0]["what"], ["Stale-main guard off → on", "automatic review on → off"])
-            self.assertEqual([s["what"] for s in changes["settings"]], ["Automatic review hours", "Check every", "Jira team"])
+            self.assertEqual([s["what"] for s in changes["settings"]], ["Automatic review hours", "Check PRs every", "Jira team"])
             self.assertEqual(box.read("config.json"), before, "a preview writes nothing")
             code, saved = api.call("/api/config", {"config": answer["config"]})
             self.assertEqual((code, saved.get("needsGuard"), saved["guard"]["repos"]), (400, True, ["web", "jobs"]))
@@ -1677,7 +1677,7 @@ class PresetManager(unittest.TestCase):
             self.assertEqual((code, answer["ok"], answer["errors"]), (400, False, {
                 "title": "a built-in preset has this title", "repos.0": "not owner/name",
                 "hours": "from and to, a time of day, 24 h (HH:MM, e.g. 08:00)",
-                "check_interval": "0 (manual) or at least 30 seconds"}))
+                "check_interval": "at least 30 seconds, or Manual"}))
             self.assertEqual(box.state_file("presets.json"), before)
             rockets = found["presets"][0]                     # Duplicate: a built-in one saved as one of yours
             code, answer = api.call("/api/presets/save", {"title": "", "preset": dict(rockets, title="Rockets copy")})
@@ -1712,7 +1712,7 @@ class PresetManager(unittest.TestCase):
             self.assertEqual([(entry["name"], entry["what"]) for entry in changes["changed"]],
                              [("api", ["automatic review on → off"])])
             self.assertEqual((changes["kept"], changes["settings"]), (["web"], [
-                {"what": "Check every", "from": "1 min", "to": "5 min"}, {"what": "Jira team", "from": "none", "to": "ACME-Stars"}]))
+                {"what": "Check PRs every", "from": "1 min", "to": "5 min"}, {"what": "Jira team", "from": "none", "to": "ACME-Stars"}]))
             code, answer = api.call("/api/presets/delete", {"title": "Rockets copy"})
             self.assertEqual((code, answer["message"], self.titles(answer)),
                              (200, "Deleted Rockets copy", [("Stars", False), ("Rockets", True), ("Moons", True)]))

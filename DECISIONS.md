@@ -14,6 +14,9 @@ shipped is in `CHANGELOG.md`.
 - **An empty setting means its default.** A key missing from `config.json` shows its default in ⚙ Settings; a field
   with a default never blocks Save when empty, it is saved as the default. Your login and the repos stay required.
   Why: a config from an older version lacked a newer key, and Save stayed blocked until the user typed a number.
+- **Every time field shows presets and a number in min or h; config.json keeps seconds.** The presets are the
+  header's (Manual, 1m to 1h; for updates Off, 5m to 1 day); a rule under its minimum says it in those units.
+  Why: the maintainer: "not very user friendly to make the user calculate minutes/hours to seconds in their head".
 - **Settings shows Save only after a change, and checks each field as you type with the rules Save applies.** A
   value that breaks its rule is red with the rule under it, also one already wrong when Settings opens; a Save with
   a problem saves nothing, puts the cursor in the first field to fix and names them at the top. The rules live

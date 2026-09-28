@@ -831,7 +831,7 @@ class HealthReport(unittest.TestCase):
         os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED
         open(NOTIFIED, "w").close()
         state = temp_folder(self)
-        wrong = "check_interval: 0 (manual) or at least 30 seconds"
+        wrong = "check_interval: at least 30 seconds, or Manual"
         lines = [setup.health_line("repo:config", "config", "green", "last good check 1 min ago"),
                  setup.health_line("config", "Config", "red", wrong, "Open ⚙ Settings.", ("error", f"Config: {wrong}"))]
         for _ in range(3):
@@ -1400,7 +1400,7 @@ class TeamPresets(unittest.TestCase):
         broken["presets"].append({"title": "Empty", "repos": []})
         self.assertEqual(server.preset_problems(broken)[-4:], [
             "rockets: listed twice", "rockets: hours: from and to, a time of day, 24 h (HH:MM, e.g. 08:00)",
-            "rockets: check_interval: 0 (manual) or at least 30 seconds", "Empty: no repos"])
+            "rockets: check_interval: at least 30 seconds, or Manual", "Empty: no repos"])
 
     def test_applying_adds_and_switches_and_removes_nothing(self):
         before = json.dumps(self.CONFIG)
@@ -1417,7 +1417,7 @@ class TeamPresets(unittest.TestCase):
         self.assertEqual((changes["same"], changes["kept"]), (["api"], ["tools"]))
         self.assertEqual(changes["settings"], [
             {"what": "Automatic review hours", "from": "all day", "to": "09:00–17:00"},
-            {"what": "Check every", "from": "1 min", "to": "5 min"},
+            {"what": "Check PRs every", "from": "1 min", "to": "5 min"},
             {"what": "Jira team", "from": "none", "to": "ACME-Rockets"}])
         self.assertEqual((merged["check_interval"], merged["auto_review"], merged["jira_team"]),
                          (300, {"enabled": True, "hours": {"from": "09:00", "to": "17:00"}}, "ACME-Rockets"))
@@ -1491,7 +1491,7 @@ class TeamPresets(unittest.TestCase):
         self.assertEqual(server.preset_checks(preset, local=True), [
             ("repos.1", "not owner/name"), ("repos.1", "short name must be unique, letters/digits/dashes"),
             ("hours", "from and to, a time of day, 24 h (HH:MM, e.g. 08:00)"),
-            ("check_interval", "0 (manual) or at least 30 seconds")])
+            ("check_interval", "at least 30 seconds, or Manual")])
         empty = server.preset_from_form(dict(form, hours={"from": " ", "to": ""}, check_interval=""), "github.com")
         self.assertNotIn("hours", empty, "left empty: applying keeps yours")
         self.assertNotIn("check_interval", empty)

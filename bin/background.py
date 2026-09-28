@@ -37,8 +37,9 @@ At the end of each cycle, tick():
             --name "review <repo> #<pr>" --permission-mode dontAsk --allowedTools <the fixed list: gh, git,
             reading files, the skill, pr-watch's scripts, writing only in tickets_dir and the session's own folder>
     (dontAsk: what is not on the list is refused, nothing waits for a person), in repos[].folder, else in
-    <state_dir>/checkouts/<repo>, a clone pr-watch keeps (gh repo clone the first time), never a folder of yours it
-    was not given. Before each start `git fetch origin` there, so the pass compares with today's main; the first
+    <state_dir>/checkouts/<repo>, a clone pr-watch keeps (gh repo clone the first time; marked trusted for Claude
+    Code in ~/.claude.json, so the first review there does not stop at "Is this a project you trust?"), never a
+    folder of yours it was not given. Before each start `git fetch origin` there, so the pass compares with today's main; the first
     clone and the fetch run outside the lock, so a release or a Stop does not wait for them. A Claude Code that is
     not logged in (`claude auth status`) is "not started", not left at its login screen.
     A PR that could not start stays in line and is tried again at the next cycle; each reason is said once
@@ -255,8 +256,46 @@ def checkout(config, repo):
             os.makedirs(os.path.dirname(where), exist_ok=True)
             prwatch.gh_text(repo["host"], "repo", "clone", repo["repo"], where, "--", "--filter=blob:none", "--quiet",
                             timeout=600)
+        trust(config, where)
     refs.ask_origin(where, refs.fetchable(where), "fetch", "--quiet", "origin")
     return where
+
+
+def trust(config, where):
+    """Marks one of pr-watch's own copies trusted for Claude Code, so the first review there does not stop at "Is this
+    a project you created or one you trust?" and wait for an answer nobody gives. pr-watch made the copy itself from
+    a watched repo; a folder of yours (repos[].folder) keeps the question. Claude Code keeps the answer per folder in
+    ~/.claude.json (projects[<folder>].hasTrustDialogAccepted): every other key stays, a copy of the file goes to
+    <state_dir>/backups/ before the first change, and the file is replaced in one step. One that does not read is
+    left alone and reported: the session then asks, as before."""
+    path = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~"), ".claude.json")
+    folder = os.path.realpath(where)
+    try:
+        with open(path) as found:
+            data = json.load(found)
+    except FileNotFoundError:
+        data = None
+    except (OSError, ValueError) as failure:
+        prwatch.report(SOURCE, "warning", f"{folder} not marked trusted for Claude Code: {path} does not read",
+                       detail=prwatch.one_line(failure, 300), state_dir=config["state_dir"],
+                       fix_hint="The first review there asks \"Is this a project you trust?\": answer it once "
+                                "(tmux attach), or fix the file.")
+        return
+    if data is not None and not isinstance(data, dict):
+        return
+    if (((data or {}).get("projects") or {}).get(folder) or {}).get("hasTrustDialogAccepted") is True:
+        return
+    if data is not None:
+        backups = os.path.join(config["state_dir"], "backups")
+        os.makedirs(backups, exist_ok=True)
+        shutil.copy2(path, os.path.join(backups, f".claude.json.{stamp(prwatch.clock())}"))
+    data = data or {}
+    data.setdefault("projects", {}).setdefault(folder, {})["hasTrustDialogAccepted"] = True
+    with open(path + ".pr-watch.tmp", "w") as out:
+        json.dump(data, out, indent=2)
+    if os.path.exists(path):
+        shutil.copymode(path, path + ".pr-watch.tmp")
+    os.replace(path + ".pr-watch.tmp", path)
 
 
 def spelled(path):

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A background review no longer waits at "Is this a project you trust?"
+
+- **Fixed** The first background review in a copy pr-watch keeps of a repo stopped at Claude Code's "Is this a
+  project you created or one you trust?" and waited for an answer, until its time limit when nobody was at the Mac.
+  pr-watch now marks its own copies trusted when it uses them (in `~/.claude.json`, the rest of the file kept, a
+  copy of it in the state folder's `backups` first). A local folder you set for a repo keeps the question.
+
 ## v1.6.0 · 2026-09-28
 
 ### README pictures, retaken at every release

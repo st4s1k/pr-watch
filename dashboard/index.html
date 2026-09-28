@@ -1767,7 +1767,7 @@ $("cfgForm").addEventListener("keydown", e => {         // Enter in a one-line f
   e.preventDefault();
   sendConfig(false);
 });
-// "Apply a team preset…": the setup page's "Your team" chooser, the changes, then the normal Save (the guard's lists too)
+// "Apply a team preset…": the team chooser, the changes, then the normal Save (the guard's lists too)
 let teams = {presets: [], error: null};
 async function loadTeams() {
   try { teams = await (await fetch("/api/presets" + Q, {cache: "no-store"})).json(); }

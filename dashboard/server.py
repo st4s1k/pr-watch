@@ -84,7 +84,7 @@ while someone looks at it.
     GET  /api/presets      the team presets: yours (<state_dir>/presets.json) first, then the built-in ones
                            (presets/default-presets.json; PR_WATCH_PRESETS: another file) you did not hide, each
                            with "builtIn"; the titles you hid, and what is wrong with either file (presets_answer).
-                           None at all: the setup page has no "Your team" step
+                           None at all: the setup page has no "Your team" box
     POST /api/presets/save     {"title": the one of yours it replaces, or "", "base": that one as the page loaded
                            it, "preset"}: checked like a Settings save (by its shape), then written to your file.
                            Changed or deleted meanwhile (another tab): nothing is written, and "conflict" says which.

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Your team is chosen in the repos step
+
+The setup no longer has a separate "Your team" step: step 2 (You & repos) has a "Your team (optional)" box between
+your login and the repo list. Pick your team and press **Use it**: its repos are ticked in the list below, each tagged
+with the team's name (its evidence on hover), with their switches, and its hours, interval and (when yours is empty)
+Jira team are filled in. A green line says what changed, with **Undo**; a second team adds on top of the first. Repos
+you ticked yourself stay, you can still change every repo after, and nothing is saved until **Install**. ⚙ Settings'
+**Apply a team preset…** is unchanged.
+
 ## v1.9.4 · 2026-09-28
 
 ### Settings: the technical fields under Advanced

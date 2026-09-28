@@ -785,14 +785,15 @@ class Pages(unittest.TestCase):
         self.assertTrue(page.js(shown))
         page.click("#f_auto_update")
         self.assertFalse(page.js(shown))
-        page.click("#repoRows .remove")                   # a repo taken out
+        page.click("#repoRows .rmore")                    # a repo taken out
+        page.click("#repoRows .rstop")
         self.assertTrue(page.js(shown))
         page.click("#cfgClose")                           # a change: it asks first
         page.wait(asked)
         page.click("#dlgB1")                              # Discard
         page.wait(f"!{opened}")
         page.click("#gearBtn")                            # opened again: no change, so Close and Escape ask nothing
-        page.wait("document.querySelectorAll('#repoRows .repo-row').length === 2")   # Discard kept both
+        page.wait("document.querySelectorAll('#repoRows .rline:not(.gone)').length === 2")   # Discard kept both
         self.assertFalse(page.js(shown))
         page.click("#cfgClose")
         self.assertEqual(page.js(f"[{opened}, {asked}]"), [False, False])
@@ -953,6 +954,107 @@ class Pages(unittest.TestCase):
                          {"model": "sonnet", "effort": "medium"})
         self.assertEqual(page.errors(), [])
 
+    def test_settings_repos_one_line_each(self):
+        """Settings → Repos: a line per repo, its short name and the whole owner/name, the two switches with their
+        labels lined up down the list; ⋯ opens its short name, host, local folder and Stop watching in place (Escape
+        closes them before the sheet). Stop watching greys the line with Undo, and Save takes the repo out. Adding
+        searches your repos, or takes an owner/name as typed. At phone width nothing runs off the side."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c["repos"][1].update(repo="acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off"))
+        os.makedirs(os.path.join(box.home, "code", "api", ".git"))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('repoRows')")
+        lines = page.js("[...document.querySelectorAll('#repoRows .rline')].map(l => [l.querySelector('.rname').textContent,"
+                        " l.querySelector('.rfull').textContent, l.querySelector('.rfull').scrollWidth <= l.querySelector('.rfull').clientWidth,"
+                        " [...l.querySelectorAll('.rsw label')].map(s => s.textContent.trim()),"
+                        " Math.round(l.querySelector('[data-r=blocker]').getBoundingClientRect().x)])")
+        self.assertEqual([line[:4] for line in lines],
+                         [["api", "acme/api", True, ["Guard", "Auto review"]],
+                          ["web", "acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", True, ["Guard", "Auto review"]]])
+        self.assertEqual(len({line[4] for line in lines}), 1, "the Guard switches line up")
+        self.assertEqual(page.js("document.getElementById('repoCount').textContent"), "2 watched")
+
+        more = "document.querySelector('#repoRows .rmore')"
+        self.assertEqual(page.js(f"[{more}.getAttribute('aria-expanded'), document.querySelector('#repoRows .rdetails').offsetHeight]"),
+                         ["false", 0])
+        page.js(f"{more}.focus()")
+        page.key("Enter", 13)                             # ⋯ opens the details; they follow it in Tab order
+        details = page.js("[...document.querySelector('#repoRows .rdetails').querySelectorAll('label, button')].map(e => e.textContent)")
+        self.assertEqual(details, ["Short name", "Host", "Local folder", "Stop watching api"])
+        self.assertEqual(page.js(f"[{more}.getAttribute('aria-expanded'), document.querySelector('#repoRows .rdetails').offsetHeight > 0]"),
+                         ["true", True])
+        page.key("Tab", 9)
+        self.assertEqual(page.js("document.activeElement.dataset.r"), "name")
+        page.key("Escape", 27)                            # the details close first, the sheet stays
+        self.assertEqual(page.js(f"[{more}.getAttribute('aria-expanded'), document.activeElement === {more},"
+                                 " document.getElementById('settings').classList.contains('open')]"), ["false", True, True])
+
+        page.click("#repoRows .rmore")                    # edited in the details: the line says it at once
+        page.js("document.querySelector('#repoRows [data-r=name]').focus(); document.querySelector('#repoRows [data-r=name]').select()")
+        page.call("Input.insertText", {"text": "core"})
+        page.js("document.querySelector('#repoRows [data-r=folder]').focus()")
+        page.call("Input.insertText", {"text": "~/code/api"})
+        self.assertEqual(page.js("(l => [l.querySelector('.rname').textContent, l.querySelector('.rtag').hidden])"
+                                 "(document.querySelector('#repoRows .rline'))"), ["core", False])
+
+        second = "document.querySelectorAll('#repoRows .rline')[1]"
+        page.js(f"{second}.querySelector('.rmore').click(); {second}.querySelector('.rstop').click()")
+        self.assertEqual(page.js(f"[{second}.classList.contains('gone'), {second}.querySelector('.rundo').hidden,"
+                                 f" document.activeElement === {second}.querySelector('.rundo'), document.getElementById('repoCount').textContent]"),
+                         [True, False, True, "1 watched"])
+        page.js(f"{second}.querySelector('.rundo').click()")   # Undo: back as it was
+        self.assertEqual(page.js(f"[{second}.classList.contains('gone'), {second}.querySelector('[data-r=blocker]').disabled]"), [False, False])
+
+        page.js("document.getElementById('addRepoName').focus()")   # typed by hand: a bad one says so, a good one is added
+        page.call("Input.insertText", {"text": "nope"})
+        page.click("#addRepo")
+        self.assertEqual(page.js("document.getElementById('addRepoErr').textContent"), "owner/name, e.g. acme/api")
+        page.js("document.getElementById('addRepoName').value = ''")
+        page.call("Input.insertText", {"text": "acme/api"})
+        page.key("Enter", 13)
+        self.assertEqual(page.js("document.getElementById('addRepoErr').textContent"), "acme/api is watched already")
+        self.assertTrue(page.js("document.getElementById('settings').classList.contains('open')"), "Enter there adds, never saves")
+        page.js(f"{second}.querySelector('.rstop').click()")   # web out, then back from the search of your repos
+        page.js("document.getElementById('addRepoName').value = ''")
+        page.call("Input.insertText", {"text": "cut-off"})
+        self.assertEqual(page.js("document.getElementById('repoChoices').hidden"), False)
+        page.js("document.getElementById('addRepoName').value = ''")
+        page.call("Input.insertText", {"text": "acme/"})
+        choices = page.wait("(b => b.hidden || b.querySelector('.meta') && /Loading/.test(b.textContent) ? null"
+                            " : [...b.querySelectorAll('[data-add]')].map(x => x.textContent))(document.getElementById('repoChoices'))")
+        self.assertIn("acme/web", choices)
+        self.assertNotIn("acme/api", choices, "one watched is not offered")
+        page.click('#repoChoices [data-add="acme/web"]')
+        added = page.js("(l => [l.querySelector('.rname').textContent, l.querySelector('[data-r=blocker]').checked,"
+                        " l.querySelector('[data-r=auto_review]').checked])(document.querySelector('#repoRows .rline:last-child'))")
+        self.assertEqual(added, ["web", True, True])
+        self.assertEqual(page.js("document.getElementById('repoChoices').offsetHeight"), 0)
+
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
+        page.click("#repoRows .rmore")
+        self.assertTrue(page.js("(m => m.scrollWidth <= m.clientWidth)(document.getElementById('settings'))"
+                                " && document.documentElement.scrollWidth <= document.documentElement.clientWidth"), "no sideways scroll")
+        self.assertTrue(page.js("(l => l.querySelector('.rsw').getBoundingClientRect().top >= l.querySelector('.rid').getBoundingClientRect().bottom - 1)"
+                                "(document.querySelector('#repoRows .rline'))"), "the switches wrap under the names")
+        page.call("Emulation.clearDeviceMetricsOverride", {})
+
+        page.click("#cfgCheck")                           # Check draws the form again: the stopped repo stays, with Undo
+        page.wait("document.getElementById('cfgNote').textContent === 'All good. Nothing saved yet.'")
+        self.assertEqual(page.js("[...document.querySelectorAll('#repoRows .rline.gone')].map(l => [l.dataset.repo, l.querySelector('.rundo').hidden])"),
+                         [["acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", False]])
+        page.click("#cfgSave")                            # the long-named repo stopped, web added, api renamed
+        self.dialog(page, "Turn on the Stale-main guard for web?")   # added with the guard on: its holds listed first
+        page.click("#dlgB2")
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        with open(box.config) as source:
+            saved = json.load(source)["repos"]
+        self.assertEqual([(r["repo"], r["name"], r.get("folder")) for r in saved],
+                         [("acme/api", "core", "~/code/api"), ("acme/web", "web", None)])
+        self.assertEqual(page.errors(), [])
+
     def test_settings_open_with_what_is_already_wrong_marked(self):
         """A value config.json already has wrong (by hand, or from an older version) is red when Settings opens, with
         what Save would say under it: the Errors panel's Config line sends you there. Save still waits for a change,
@@ -962,8 +1064,8 @@ class Pages(unittest.TestCase):
         box.edit_config(lambda c: (c.update(update_check_interval=30), c["repos"][0].update(folder="/nonexistent/api")))
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box)
-        red = ("[...document.querySelectorAll('#cfgForm .field.bad, #cfgForm .repo-row.bad')]"
-               ".map(b => b.querySelector('.err:not([hidden])').textContent)")
+        red = ("[...document.querySelectorAll('#cfgForm .field.bad, #cfgForm .rline.bad')]"
+               ".map(b => b.querySelector(':scope > .err:not([hidden])').textContent)")
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('f_update_check_interval')")
         self.assertEqual(page.js(red), ["0 (off) or at least 300 seconds", "local folder: /nonexistent/api is not a git folder"])
@@ -972,15 +1074,16 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(red), ["local folder: /nonexistent/api is not a git folder"], "fixed: no longer red")
         self.assertFalse(page.js("document.getElementById('cfgSave').hidden"))
         line = "(l => l.hidden ? '' : l.textContent)(document.getElementById('cfgProblems'))"
-        page.click("#repoRows .remove")                   # no repo left: the server's "add at least one repo"
-        page.click("#repoRows .remove")
+        self.assertTrue(page.js("!!document.querySelector('#repoRows .rline.bad .rdetails:not([hidden]) [data-r=folder].bad')"),
+                        "a problem in the details: they are open, the field marked")
+        page.js("document.querySelectorAll('#repoRows .rstop').forEach(b => b.click())")   # no repo left: the server's "add at least one repo"
         page.click("#cfgSave")
         page.wait(line)
         self.assertEqual([page.js(line), page.js(red)], ["Not saved: 1 field needs fixing: Repos", ["add at least one repo"]])
-        page.click("#addRepo")
-        self.assertEqual(page.js(line), "Not saved: 1 field needs fixing: Repos", "an empty row is no repo yet")
-        page.js("document.querySelector('#repoRows [data-r=repo]').focus()")
+        self.assertEqual(page.js("document.activeElement.id"), "addRepoName", "the cursor goes where a repo is added")
         page.call("Input.insertText", {"text": "acme/api"})
+        self.assertEqual(page.js(line), "Not saved: 1 field needs fixing: Repos", "typed, not added yet")
+        page.key("Enter", 13)
         self.assertEqual([page.js(line), page.js(red)], ["", []], "a repo in the list: fixed")
         self.assertEqual(page.errors(), [])
 
@@ -1740,6 +1843,7 @@ class Pages(unittest.TestCase):
                                  "document.getElementById('f_auto_review_' + k); return f.type === 'checkbox' ? f.checked : f.value; })"),
                          [True, "30", "30"])
         self.type_in(page, "f_auto_review_session_minutes", "20")
+        page.click("#repoRows .rmore")
         page.js("document.querySelector('#repoRows [data-r=\"folder\"]').focus(); document.querySelector('#repoRows [data-r=\"folder\"]').select()")
         page.call("Input.insertText", {"text": "~/code/api"})
         page.click("#cfgSave")
@@ -1874,15 +1978,13 @@ class Pages(unittest.TestCase):
         self.assertEqual(setup.js("document.getElementById('oAuto').closest('.opt').querySelector('.detail').textContent"),
                          "Needs Claude Code and tmux (step 1) and the review skills (step 4).")
         self.assertEqual(setup.errors(), [])
-        folder = "Where the repo is on your Mac. Background reviews run there; without one, they run in a copy pr-watch keeps."
         page = self.page()                                # Settings keeps the folder, and has the one switch
         page.click("#gearBtn")
         page.wait("cfgLoaded && !!document.getElementById('repoRows')")
-        repos = page.js("[...document.querySelectorAll('#cfgForm .help')].map(e => e.textContent).find(t => t.startsWith('One row per repo'))")
-        self.assertIn(f"Auto review = Claude reviews its PRs by itself. Local folder (the line under each repo, optional): {folder}",
-                      " ".join(repos.split()))
-        self.assertEqual(page.js("document.querySelector('#repoRows .folder').placeholder"),
-                         "local folder (optional; empty: reviews run in a copy pr-watch keeps)")
+        self.assertEqual(page.js("(i => [i.placeholder, i.closest('div').querySelector('.hint').textContent])"
+                                 "(document.querySelector('#repoRows [data-r=folder]'))"),
+                         ["none: reviews run in a copy pr-watch keeps",
+                          "Only if you want reviews to run in your own clone. Nothing is written in it."])
         self.assertEqual(page.js("(i => [i.type, i.checked, i.closest('.field').querySelector('.name').textContent])"
                                  "(document.getElementById('f_session_list'))"),
                          ["checkbox", False, "Show waiting PRs when you start Claude"])

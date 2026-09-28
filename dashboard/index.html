@@ -169,7 +169,7 @@ a.item:hover { background: var(--grey-bg); }
 .field textarea { min-height: 56px; resize: vertical; }
 .field select { padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
   font: inherit; min-width: 160px; }
-.field.bad input, .field.bad textarea, .field.bad select, .repo-row.bad input { border-color: var(--red); }   /* over the plain border above */
+.field.bad:not(.repos) input, .field.bad textarea, .field.bad select, .repo-row.bad input, .rdetails input.bad { border-color: var(--red); }   /* over the plain border above */
 .bad input:focus-visible, .bad textarea:focus-visible { outline-color: var(--red); }
 /* a Save with a problem says so at the top of Settings; the line stays in view while the sheet scrolls to the field:
    8 px under the window's edge (the modal's 40 px padding counts), a strip of the sheet's colour above it */
@@ -180,6 +180,50 @@ a.item:hover { background: var(--grey-bg); }
 .repo-row .folder { grid-column: 1 / 4; }             /* a line of its own under the repo */
 .repo-head-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 64px 78px auto; gap: 6px; color: var(--muted);
   font-size: 12px; margin-top: 8px; }
+/* Settings → Repos: one bordered list, a line per repo; the switches sit in fixed cells, so they line up down the list */
+.field.repos { display: block; }
+.repos .rtop { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.repos .rtop .name { padding-top: 0; }
+.repos .legend { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 2px; }
+.repos .legend b { color: var(--text); font-weight: 600; }
+.rlist { border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; }
+.rline, .radd { padding: 8px 12px; }
+.rline + .rline, .radd { border-top: 1px solid var(--line); }
+.rline.bad { box-shadow: inset 3px 0 0 var(--red); }
+.rrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "id sw more"; gap: 6px 14px; align-items: center; }
+.rid { grid-area: id; min-width: 0; }
+.rid .rname { font-weight: 650; overflow-wrap: anywhere; }
+.rfull { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.rtag { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--grey-bg); color: var(--muted); font-size: 11px; font-weight: 550; }
+.rsw { grid-area: sw; display: flex; }
+.rsw .switch:first-child { width: 78px; } .rsw .switch:last-child { width: 112px; }
+.rsw .switch { color: var(--text); }
+.rmore, .rundo { grid-area: more; }
+.rmore { border: 0; background: none; padding: 2px 9px; font-size: 18px; line-height: 1; color: var(--muted); border-radius: 6px; }
+.rmore[aria-expanded="true"] { background: var(--grey-bg); color: var(--text); }
+.rundo { padding: 3px 11px; font-size: 12.5px; }
+.rline.gone .rid, .rline.gone .rsw { opacity: .45; }
+.rline.gone .rid .rname, .rline.gone .rfull { text-decoration: line-through; }
+.rdetails { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 12px; align-items: baseline; margin-top: 8px;
+  padding: 10px 12px; border-radius: 8px; background: var(--grey-bg); }
+.rdetails label { font-size: 12.5px; font-weight: 600; }
+.rdetails input[type=text] { width: 100%; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+  color: var(--text); font: inherit; }
+.rdetails .hint { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.rdetails .rstop { padding: 4px 12px; font-size: 12.5px; }
+.rdetails[hidden], .rchoices[hidden] { display: none; }
+.rline > .err, .radd .err { color: var(--red); font-size: 12.5px; font-weight: 600; margin-top: 4px; }
+.radd label { font-size: 12.5px; color: var(--muted); }
+.raddrow { display: flex; gap: 8px; margin-top: 4px; }
+.raddrow input { flex: 1; min-width: 0; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+.rchoices { display: flex; flex-direction: column; align-items: stretch; margin-top: 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.rchoices button { border: 0; border-radius: 0; text-align: left; padding: 5px 10px; font-weight: 500; overflow-wrap: anywhere; }
+.rchoices button + button { border-top: 1px solid var(--line); }
+.rchoices .meta { padding: 6px 10px; }
+@media (max-width: 620px) {                             /* phone: the switches wrap under the names */
+  .rrow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id more" "sw sw"; }
+  .rdetails { grid-template-columns: 1fr; } .rdetails > span { display: none; }
+}
 .sheet .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
 .sheet .note { color: var(--amber); font-size: 12.5px; }
 .remove { border: 0; background: none; color: var(--red); font-size: 16px; }
@@ -1058,7 +1102,11 @@ document.addEventListener("keydown", e => {
   if (!$("themeMenu").hidden) closeThemeMenu(true);
   else if ($("dialog").classList.contains("open")) closeDialog();
   else if (presetsOpen()) tryClosePresets();
-  else if ($("settings").classList.contains("open")) tryCloseSettings();
+  else if ($("settings").classList.contains("open")) {
+    const open = [...document.querySelectorAll('#repoRows .rmore[aria-expanded="true"]')];   // a repo's details close first
+    if (!open.length) tryCloseSettings();
+    else { open.forEach(b => openLine(b.closest(".rline"), false)); open[open.length - 1].focus(); }
+  }
   else if (errorsOpen()) closeErrors();
   else if (activityOpen()) closeActivity();
 });
@@ -1562,16 +1610,18 @@ async function loadConfig() {
   cfgDrawn = "";                                        // no change until the form is drawn from what is saved
   const answer = await fetch("/api/config" + Q, {cache: "no-store"});
   const data = await answer.json();
+  yourRepos = {};                                       // the repo search reads GitHub's list again
   cfgLoaded = data.config || {}; cfgDefaults = data.defaults || {}; cfgRules = data.rules || {}; cfgPermissions = data.permissionRules || [];
   $("cfgPath").textContent = data.path;
   $("cfgUndo").disabled = !data.hasBackup;
   loadRefs();
   loadTeams();
-  drawConfig(cfgLoaded, data.errors || {});             // a value already wrong in config.json is red from the start
+  drawConfig(cfgLoaded, data.errors || {}, true);       // a value already wrong in config.json is red from the start
   cfgDrawn = formNow();                                 // what a change is measured against
   if (document.activeElement === $("cfgTitle") && $("f_title")) $("f_title").focus();
 }
-function drawConfig(cfg, errors) {                      // errors: {field: text} from the server; a value that breaks its rule says so too
+function drawConfig(cfg, errors, fresh) {               // errors: {field: text} from the server; a value that breaks its rule says so too
+  const stopped = fresh || !$("repoRows") ? [] : [...$("repoRows").querySelectorAll(".rline.gone")];   // drawn again unsaved: they stay, with Undo
   let html = FIELDS.map(([key, label, kind, help]) => {
     const value = inForce(cfg, key) ?? "", fallback = getKey(cfgDefaults, key);
     const id = "f_" + key.replace(/\./g, "_"), told = `aria-describedby="e_${id}"`;
@@ -1588,13 +1638,15 @@ function drawConfig(cfg, errors) {                      // errors: {field: text}
     return `<div class="field"><label class="name" for="${id}">${label}</label><div>${input}</div><div class="err" id="e_${id}" hidden></div>`
       + `<div class="help">${help}</div>${refs}</div>`;
   }).join("");
-  html += `<div class="field ${errors.repos ? "bad" : ""}" id="repoField"><label class="name">Repos</label><div class="help">One row per repo. Host empty = the default host.
-    Guard = the Stale-main guard for that repo (${esc((state && state.guardHint) || "")}). Auto review = Claude reviews its PRs by itself.
-    Local folder (the line under each repo, optional): ${esc(FOLDER_WHY)}</div>
-    ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}</div>
-    <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>guard</span><span>auto review</span><span></span></div>
-    <div id="repoRows">` + (cfg.repos || []).map((r, i) => repoRow(r, errors["repos." + i])).join("") + `</div>
-    <div class="repo-actions"><button id="addRepo">+ Add repo</button><span id="teamBox"></span></div>
+  html += `<div class="field repos ${errors.repos ? "bad" : ""}" id="repoField"><div class="rtop"><span class="name">Repos</span><span class="meta" id="repoCount"></span></div>
+    <div class="help">The repos whose PRs you review. Each switch works per repo.</div>
+    <div class="help legend"><span><b>Guard</b> holds a PR until its checks ran on the latest main</span><span><b>Auto review</b> Claude reviews its PRs by itself</span></div>
+    ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}
+    <div class="rlist"><div id="repoRows">` + (cfg.repos || []).map((r, i) => repoLine(r, errors["repos." + i], inForce(cfg, "github_host"))).join("") + `</div>
+      <div class="radd"><label for="addRepoName">Add a repo: search yours, or type owner/name</label>
+        <div class="raddrow"><input type="text" id="addRepoName" autocomplete="off" placeholder="owner/name" aria-describedby="addRepoErr" aria-controls="repoChoices"><button id="addRepo">Add</button></div>
+        <div class="err" id="addRepoErr" hidden></div><div class="rchoices" id="repoChoices" role="listbox" aria-label="Your repos" hidden></div></div></div>
+    <div class="repo-actions"><span id="teamBox"></span></div></div>
     <div class="field" id="permField"><span class="name">Permission rules</span>
       <div class="help">Only matter for Claude in auto mode (it acts without asking you): they let it install pr-watch or change its switches for you. The dashboard and the reviews do not need them.
         Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it.</div>
@@ -1611,8 +1663,9 @@ function drawConfig(cfg, errors) {                      // errors: {field: text}
     };
     try { navigator.clipboard.writeText(cfgPermissions.join(",\n")).then(done, fallback); } catch (e) { fallback(); }
   };
-  $("addRepo").onclick = () => { $("repoRows").insertAdjacentHTML("beforeend", repoRow({blocker: true})); wireRemove($("repoRows")); };
-  wireRemove($("repoRows"));
+  const drawn = new Set((cfg.repos || []).map(r => (r.repo || "").toLowerCase()));
+  stopped.filter(row => !drawn.has(row.dataset.repo.toLowerCase())).forEach(row => $("repoRows").append(row));
+  wireRepos();
   drawRefs();
   drawTeams();
   cfgEdited();
@@ -1657,9 +1710,11 @@ function markField(el, text) {                          // its rule or what the 
   el.setAttribute("aria-invalid", String(!!text));
 }
 function problems() {                                   // the fields marked red, in the sheet's order: what takes the cursor, and the name
-  return [...$("cfgForm").querySelectorAll(".field.bad, .repo-row.bad")].map(box => {
-    const el = box.querySelector("input:not([type=checkbox]), textarea, select") || $("addRepo");
-    return {el, name: box.classList.contains("repo-row") ? el.value.trim() || "a repo" : box.querySelector(".name").textContent.replace(/ \(.*\)$/, "")};
+  return [...$("cfgForm").querySelectorAll(".field.bad, .rline.bad")].map(box => {
+    if (box.classList.contains("rline"))                // its field in the details, else its ⋯
+      return {el: box.querySelector(".rdetails input.bad") || box.querySelector(".rmore"), name: box.dataset.repo || "a repo"};
+    const el = box.id === "repoField" ? $("addRepoName") : box.querySelector("input:not([type=checkbox]), textarea, select");
+    return {el, name: box.querySelector(".name").textContent.replace(/ \(.*\)$/, "")};
   });
 }
 function tellProblems() {
@@ -1678,12 +1733,15 @@ function showProblems() {                               // a Save with a problem
 }
 $("cfgForm").addEventListener("input", e => {
   if (e.target.dataset.key) markField(e.target, broken(e.target));
-  else if (e.target.closest(".repo-row.bad")) {         // an edited repo is checked again on Save
-    const row = e.target.closest(".repo-row"); row.classList.remove("bad"); row.querySelector(".err").remove();
+  else if (e.target.closest(".rline")) {
+    const row = e.target.closest(".rline");
+    if (row.classList.contains("bad")) clearLine(row);   // an edited repo is checked again on Save
+    nameLine(row);
   }
   if (e.target.closest("#repoRows") && $("repoField").classList.contains("bad") && readForm().repos.length) {   // "add at least one repo": done
-    $("repoField").classList.remove("bad"); $("repoField").querySelector(".err").remove();
+    $("repoField").classList.remove("bad"); $("repoField").querySelector(":scope > .err").remove();
   }
+  if (e.target.closest("#repoRows")) countRepos();
   cfgEdited();
 });
 $("cfgForm").addEventListener("keydown", e => {         // Enter in a one-line field saves, once Save shows
@@ -1944,6 +2002,108 @@ function repoRow(r, err, evidence) {                    // evidence: a row of th
 function wireRemove(rows) {                             // a repo taken out is an edit too (Settings shows Save)
   rows.querySelectorAll(".remove").forEach(b => b.onclick = () => { b.closest(".repo-row").remove(); rows.dispatchEvent(new Event("input", {bubbles: true})); });
 }
+// Settings → Repos: one line per repo (its short name, the full owner/name under it, its two switches with their
+// labels); ⋯ opens the rest in place. Stop watching greys the line with Undo; Save or Close decides, as every edit
+let lineSeq = 0;                                        // ids that tie a ⋯ to its details
+function repoLine(r, err, host) {                       // host: the default one, for the Host field's placeholder
+  const guard = r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false;
+  const id = "rl" + (++lineSeq), where = err ? lineField(err) : "";
+  const input = (key, label, placeholder, hint) => `<label for="${id}_${key}">${label}</label><div><input type="text" id="${id}_${key}" data-r="${key}"
+    value="${esc(r[key] || "")}" placeholder="${esc(placeholder)}" aria-describedby="${id}_err"${where === key ? ' class="bad" aria-invalid="true"' : ""}>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
+  return `<div class="rline ${err ? "bad" : ""}" data-repo="${esc(r.repo || "")}">
+    <div class="rrow"><div class="rid"><b class="rname"></b><span class="rtag" hidden>local folder</span><div class="rfull"></div></div>
+      <div class="rsw"><label class="switch small"><input type="checkbox" data-r="blocker" ${guard ? "checked" : ""}><span class="track"></span>Guard</label>
+        <label class="switch small"><input type="checkbox" data-r="auto_review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span>Auto review</label></div>
+      <button type="button" class="rmore" aria-expanded="${!!where}" aria-controls="${id}_d">⋯</button><button type="button" class="rundo" hidden>Undo</button></div>
+    <div class="rdetails" id="${id}_d" ${where ? "" : "hidden"}>
+      ${input("name", "Short name", (r.repo || "").split("/").pop(), "On cards, tabs and notifications.")}
+      ${input("host", "Host", `${host} (your default)`)}
+      ${input("folder", "Local folder", "none: reviews run in a copy pr-watch keeps", "Only if you want reviews to run in your own clone. Nothing is written in it.")}
+      <span></span><div><button type="button" class="danger rstop"></button></div></div>
+    <div class="err" id="${id}_err" ${err ? "" : "hidden"}>${esc(err || "")}</div></div>`;
+}
+function lineField(err) {                               // the detail a server's problem is about; "": the repo itself
+  return /^short name/.test(err) ? "name" : /^host/.test(err) ? "host" : /^local folder/.test(err) ? "folder" : "";
+}
+function defaultHost() { return ($("f_github_host") && $("f_github_host").value.trim()) || getKey(cfgDefaults, "github_host") || "github.com"; }
+function wireRepos() {
+  $("repoRows").querySelectorAll(".rline").forEach(wireLine);
+  countRepos();
+  const name = $("addRepoName");
+  name.oninput = () => { $("addRepoErr").hidden = true; repoChoices(); };
+  name.onkeydown = e => {                               // Enter adds; it does not save
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault(); e.stopPropagation(); addRepo(name.value);
+  };
+  $("addRepo").onclick = () => addRepo(name.value);
+}
+function wireLine(row) {
+  nameLine(row);
+  row.querySelector(".rmore").onclick = e => openLine(row, e.currentTarget.getAttribute("aria-expanded") !== "true");
+  row.querySelector(".rstop").onclick = () => { stopLine(row, true); row.querySelector(".rundo").focus(); };
+  row.querySelector(".rundo").onclick = () => { stopLine(row, false); row.querySelector(".rmore").focus(); };
+}
+function nameLine(row) {                                // what the line says follows its details as you type
+  const get = k => row.querySelector(`[data-r="${k}"]`).value.trim(), repo = row.dataset.repo;
+  const name = get("name") || repo.split("/").pop(), host = get("host");
+  row.querySelector(".rname").textContent = name;
+  row.querySelector(".rfull").textContent = repo + (host && host !== defaultHost() ? " · " + host : "");
+  row.querySelector(".rtag").hidden = !get("folder");
+  row.querySelector(".rmore").setAttribute("aria-label", `Details of ${name}`);
+  row.querySelector(".rstop").textContent = `Stop watching ${name}`;
+  row.querySelector(".rundo").setAttribute("aria-label", `Undo: watch ${name} again`);
+}
+function openLine(row, open) {
+  row.querySelector(".rmore").setAttribute("aria-expanded", String(open));
+  row.querySelector(".rdetails").hidden = !open;
+}
+function clearLine(row) {                               // its problem goes once it is edited: Save checks it again
+  row.classList.remove("bad");
+  const err = row.querySelector(":scope > .err"); err.hidden = true; err.textContent = "";
+  row.querySelectorAll(".rdetails input.bad").forEach(i => { i.classList.remove("bad"); i.removeAttribute("aria-invalid"); });
+}
+function stopLine(row, gone) {
+  row.classList.toggle("gone", gone);
+  if (gone) { openLine(row, false); clearLine(row); }
+  row.querySelectorAll(".rsw input").forEach(i => i.disabled = gone);
+  row.querySelector(".rmore").hidden = gone; row.querySelector(".rundo").hidden = !gone;
+  row.dispatchEvent(new Event("input", {bubbles: true}));
+}
+function watchedLines() { return [...document.querySelectorAll("#repoRows .rline:not(.gone)")]; }
+function countRepos() { $("repoCount").textContent = `${watchedLines().length} watched`; }
+function addRepo(typed) {                               // from the search or typed; checked against GitHub on Save
+  const full = typed.trim(), box = $("addRepoErr"), say = text => { box.textContent = text; box.hidden = !text; };
+  if (!/^[\w.-]+\/[\w.-]+$/.test(full)) { say("owner/name, e.g. acme/api"); $("addRepoName").focus(); return; }
+  const same = [...document.querySelectorAll("#repoRows .rline")].find(row => row.dataset.repo.toLowerCase() === full.toLowerCase());
+  if (same && !same.classList.contains("gone")) { say(`${same.dataset.repo} is watched already`); return; }
+  if (same) stopLine(same, false);                      // stopped a moment ago: back as it was
+  else {
+    const taken = new Set(watchedLines().map(row => row.querySelector(".rname").textContent));
+    $("repoRows").insertAdjacentHTML("beforeend", repoLine({repo: full, name: shortName(full, taken), blocker: true}, null, defaultHost()));
+    wireLine($("repoRows").lastElementChild);
+  }
+  say(""); $("addRepoName").value = ""; $("repoChoices").hidden = true; $("addRepoName").focus();
+  $("repoRows").dispatchEvent(new Event("input", {bubbles: true}));
+}
+let yourRepos = {};                                     // host: {repos: [owner/name]} as GitHub lists yours (the setup's list)
+function repoChoices() {                                // yours that match what is typed, up to 8, not the ones watched
+  const host = defaultHost(), q = $("addRepoName").value.trim().toLowerCase(), box = $("repoChoices");
+  if (!q) { box.hidden = true; return; }
+  if (!yourRepos[host]) {
+    yourRepos[host] = {loading: true};
+    fetch(`/api/setup/repos${Q}&host=${encodeURIComponent(host)}`, {cache: "no-store"}).then(a => a.json())
+      .then(r => { yourRepos[host] = {repos: Object.values(r.owners || {}).flat().map(x => x.repo), error: r.error}; },
+            () => { yourRepos[host] = {repos: [], error: "Your repos could not be read"}; })
+      .then(() => { if ($("addRepoName") && !$("repoChoices").hidden) repoChoices(); });
+  }
+  const known = yourRepos[host], watched = new Set(watchedLines().map(row => row.dataset.repo.toLowerCase()));
+  const found = (known.repos || []).filter(r => r.toLowerCase().includes(q) && !watched.has(r.toLowerCase())).slice(0, 8);
+  box.innerHTML = known.loading ? '<div class="meta">Loading your repos…</div>'
+    : found.map(r => `<button type="button" role="option" data-add="${esc(r)}">${esc(r)}</button>`).join("")
+      || `<div class="meta">${known.error ? esc(known.error) : "None of yours matches. Add takes it as typed."}</div>`;
+  box.hidden = false;
+  box.querySelectorAll("[data-add]").forEach(b => b.onclick = () => addRepo(b.dataset.add));
+}
 function readForm() {
   const cfg = Object.assign({}, cfgLoaded);
   document.querySelectorAll("#cfgForm [data-key]").forEach(el => {
@@ -1957,10 +2117,10 @@ function readForm() {
     setKey(cfg, key, value);
   });
   const old = {}; (cfgLoaded.repos || []).forEach(r => old[r.repo] = r);
-  cfg.repos = [...document.querySelectorAll("#repoRows .repo-row")].map(row => {
+  cfg.repos = [...document.querySelectorAll("#repoRows .rline:not(.gone)")].map(row => {   // Stop watching: out on Save
     const get = k => row.querySelector(`[data-r="${k}"]`);
-    const entry = Object.assign({}, old[get("repo").value.trim()] || {});
-    entry.repo = get("repo").value.trim(); entry.name = get("name").value.trim();
+    const entry = Object.assign({}, old[row.dataset.repo] || {});
+    entry.repo = row.dataset.repo; entry.name = get("name").value.trim();
     entry.blocker = get("blocker").checked; delete entry.stale_main_guard;
     if (get("auto_review").checked) delete entry.auto_review; else entry.auto_review = false;
     const host = get("host").value.trim(); if (host) entry.host = host; else delete entry.host;

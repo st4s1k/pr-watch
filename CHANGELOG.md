@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Settings: the repos, one line each
+
+- **Changed** ⚙ Settings → Repos lists each repo on one line: its short name, the full owner/name under it (never
+  cut), then the **Guard** and **Auto review** switches with their labels, lined up down the list. A line on top
+  says what each switch does.
+- **Changed** ⋯ on a line opens its short name, host, local folder and **Stop watching**. A stopped repo stays
+  greyed with Undo until you save. Escape closes the details first.
+- **Changed** Adding a repo searches your repos, as the setup does, or takes owner/name as you type it.
+
 ## v1.9.2 · 2026-09-28
 
 ### Nothing written into your repos, and a simpler Extras step

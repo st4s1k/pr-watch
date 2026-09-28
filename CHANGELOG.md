@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A triage note after every review again
+
+- **Changed** Every review pass ends with one triage note again, the last thing on the PR: what is still open, or
+  **Nothing outstanding** with how each earlier comment ended (fixed in which commit, resolved by the author,
+  withdrawn), a red check that is not the PR's fault, a released hold. Before, an approval came with no note, so a PR
+  approved while it still showed comments said nothing about why.
+
 ### The review never waits for CI
 
 - **Changed** A review posts its verdict as soon as it is done, and never waits for CI runs: a required check that

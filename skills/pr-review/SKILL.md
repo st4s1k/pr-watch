@@ -773,8 +773,10 @@ body. Re-compute anchors if the head moved since you read it.
 
 ## 6. Triage — say what CI cannot
 
-The triage note exists for one case: the build is **green and the PR is still wrong**. That is the gap
-CI cannot cover.
+**Every pass ends with one triage note**, the last thing in the timeline: what is still open, or "Nothing
+outstanding" and why the PR is fine as it stands. Why: the maintainer: "there are no triage notes anymore, saying
+that nothing is outstanding, or other stuff that was in triage" (a PR was approved while it still showed comments,
+and nothing said why). Its main job is still the gap CI cannot cover: the build is green and the PR is wrong.
 
 **Order is fixed: inline comments first, verdict, then the triage note last.** Why:
 "when reviewing, post comments with inline to code and suggested fix, then finally after review do
@@ -799,17 +801,17 @@ triage notes". So:
   approval withdrawn, a new review, a dismissal — means repost the note and delete the old one, so the
   latest note always sits at the end. "Remove old triage, only one triage at the end, the latest triage."
 
-**No triage note at all when:**
-- the build is red for a real reason — CI already says stop, and repeating it is noise. A build red on a
-  **flake** is the opposite case: CI is saying stop and it is wrong, which is exactly what CI cannot tell
-  the author. Post the failing test, the one-line reason it is not theirs, and "re-run the job";
-- nothing is wrong — silence is the message; an approval already carries it.
+**When nothing is open** (the approval): `**Triage — head \`abc1234\`.** Nothing outstanding.` Then, one short line
+each, only what a reader could take for open: each earlier comment of ours and how it ended (fixed in \`def5678\`,
+resolved by the author, withdrawn), a red check and why it is not the PR's (a flake: the failing test and "re-run
+the job"), a released hold. Nothing else: no recap of what the PR does or what was checked.
+**A build red for the PR's own code**: one line naming the check and what in the PR breaks it; do not repeat the
+log.
 
 **Never open it by describing the PR.** Not what it now does, not what is fixed, not what is correct.
 A note that starts "the guard is in and both beans are excluded" has told the author nothing they can
-act on before they reach the sentence that matters. Start at the problem. Never write "nothing blocks
-the merge": the build's colour is already visible, and a note headed by a non-statement trains the
-author to skip the next one.
+act on before they reach the sentence that matters. Start at the problem, or at "Nothing outstanding". Never write
+"nothing blocks the merge": the build's colour is already visible.
 
 Lead with, in this order of cost: a business rule misread (money, tenancy, access first); an
 architecture or contract violation (cite document and line); an operational consequence (an alert
@@ -825,7 +827,7 @@ does not contain is not.
 Follow-up, not worth a round trip: <the rest>
 ```
 
-If nothing is green-but-wrong, post no note. Then stop.
+If nothing is open, the note is the short "Nothing outstanding" form above. Then stop.
 
 Head the note with the commit it judges — `**Triage — head \`abc1234\`. …**` — so a reader can tell
 which push it describes. On any later round, post a fresh note and delete the previous one rather
@@ -979,8 +981,9 @@ zero and does not re-chase a ghost.
 - [ ] Every comment asks for a change; nothing repeats another reviewer or something already fixed
 - [ ] No comment explains the PR back to its author — strike the describing sentences, and if no ask
       is left, do not post it
-- [ ] Triage note only if the build is green and something is still wrong, and only for what the
-      inline comments do not already say; posted as a NEW comment headed by the head commit, previous one deleted
+- [ ] One triage note at the end of every pass: what is still open (only what the inline comments do not already
+      say), or "Nothing outstanding" with how earlier comments ended; a NEW comment headed by the head commit,
+      previous one deleted
 - [ ] Nothing on the PR lists what was checked and found correct, or recaps what the PR does — not in a
       comment, not in the triage note, not in the approval body; that lives in `WORK.md`
 - [ ] Every `CHANGES_REQUESTED` of ours listed, not just the latest; stale ones dismissed with the reason

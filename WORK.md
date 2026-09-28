@@ -66,6 +66,9 @@ come at the very end: every UI item above changes them.
    git, reading files) and writes only its findings into <state_dir>/self-review/. The page shows the findings per
    file (what is wrong, a small fix snippet, a link to the line on GitHub), each marked done or not relevant; after a
    push it says which are fixed and which are new. The pr-review skill gets a private mode (same method, local record).
+   Each finding has **Copy fix prompt**, and the panel **Copy prompt for all open**: a prompt ready to paste into a
+   coding assistant in that repo (repo, PR, branch, file and line, the problem in plain words, the fix snippet; change
+   only what this needs, add or fix the test, run the tests, do not push).
 7. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
    explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
    "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a

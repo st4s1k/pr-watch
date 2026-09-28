@@ -26,6 +26,7 @@ As a command (used by the shell scripts):
     prwatch.py pause-write <seconds>     write the pause file (0 = until resumed); prints when it ends
     prwatch.py pause-clear               remove the pause file
     prwatch.py pause-state               "since <iso> until <iso|resume>" while paused, else nothing
+    prwatch.py last-end                  when the last check ended (a stamp), else nothing
     prwatch.py guard-holds               the PRs the Stale-main guard holds now, read from GitHub, one per line
                                          ("web#80<tab><title>"); a repo that could not be read goes to stderr
     prwatch.py release-holds <why> [<name>#<pr> ...]   dismiss the guard's holds (only on the PRs listed, when
@@ -53,8 +54,8 @@ repos[].folder is the local clone it runs in (optional).
 Environment: PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one); PR_WATCH_NOTIFIER_LOG writes
 notifications to that file instead of showing them; PR_WATCH_NO_SYSTEM_NOTIFIER=1 ignores a
 terminal-notifier outside PATH, and the desktop app's own notifications; PR_WATCH_NOW (a stamp, or a file
-holding one) fixes the clock of claims, the watch owner, the working hours and when an update look or retry is due
-(tests; the hours read it in the local time zone, TZ).
+holding one) fixes the clock of claims, the watch owner, the working hours, when an update look or retry is due and
+when the next check is (tests; the hours read it in the local time zone, TZ).
 """
 import fcntl
 import hashlib
@@ -112,10 +113,18 @@ GUARD_HINT = "Holds a PR until its checks have run on the latest main."
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 LAUNCHCTL = os.environ.get("PR_WATCH_LAUNCHCTL") or "launchctl"
 PAUSE_FILE = ".pr-watchd.paused"
-CHECK_NOW_FILE = ".pr-watchd.check-now"                # Check now started this run: in Manual only such a run checks
-UPDATE_TICK = 300                                      # Manual: the watcher starts this often, for the update step
-                                                       # alone (the shortest update_check_interval: no look, and no
-                                                       # retry 30 min after a failed one, comes more than 5 min late)
+CHECK_NOW_FILE = ".pr-watchd.check-now"                # Check now asked for a check: the start that checks takes it
+                                                       # (in Manual only such a start checks)
+DONE_FILE = ".pr-watchd.done"                          # when the last check ended: the next is due check_interval later
+ALONE_FILE = ".pr-watchd.update-step"                  # when the update step last ran alone (paused, Manual)
+TICK = 10                                              # the LaunchAgent starts the watcher this often (not Manual): a
+                                                       # due check starts at most 10 s late, and launchd starts a job
+                                                       # no more often anyway (its default ThrottleInterval, which
+                                                       # holds a kickstart too: Check now waits up to 10 s for it)
+UPDATE_TICK = 300                                      # the update step alone runs this often, in Manual (the
+                                                       # LaunchAgent starts the watcher this often) and paused (the
+                                                       # shortest update_check_interval: no look, and no retry 30 min
+                                                       # after a failed one, comes more than 5 min late)
 HEALTH_FILE = "health.json"
 PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
 # The guard's own requests, word for word up to the first full stop (guard_plan writes them). A person's
@@ -296,6 +305,65 @@ def other_install():
                 and os.path.isfile(job["config"]):
             return job
     return None
+
+
+# ---------- the watcher's schedule ----------
+
+def tick_due():
+    """Whether a start of the LaunchAgent's tick (PR_WATCH_TICK=1: every TICK s; Manual: every UPDATE_TICK) has
+    anything to do. It runs every 10 s, so it reads config.json and one small file, nothing more. A PR check is due
+    check_interval after the end of the last one (DONE_FILE; none yet, or one in the future: due), and at once when
+    Check now asked for one (CHECK_NOW_FILE). Paused, the start runs the update step alone, every UPDATE_TICK
+    (ALONE_FILE). In Manual every start runs: pr-watchd.py decides (only Check now checks). A config.json it cannot
+    read, or a check_interval that is not a number: nothing, quietly (the Health panel's Config line says what is
+    wrong)."""
+    try:
+        config = load()
+        every = int(config["check_interval"])
+    except (Exception, SystemExit):                     # SystemExit: no config.json
+        return False
+    now = clock()
+    if not every:
+        return True
+    state = config["state_dir"]
+    if pause_state(config):
+        return not recent(state, ALONE_FILE, UPDATE_TICK, now)
+    if os.path.exists(os.path.join(state, CHECK_NOW_FILE)):
+        return True
+    return not recent(state, DONE_FILE, every, now)
+
+
+def interval_of(config):
+    """check_interval as the chip and the Health panel show it: one that is not a number (config.json edited by hand)
+    counts as its default, so they stay up. The watcher checks nothing then (tick_due): setup.stops_at_start says so."""
+    try:
+        return int(config["check_interval"])
+    except (TypeError, ValueError):
+        return DEFAULTS["check_interval"]
+
+
+def mark_of(state_dir, name):
+    """The stamp in one of the watcher's marks (".pr-watchd.last": when the last check started; DONE_FILE: when it
+    ended), or None."""
+    try:
+        with open(os.path.join(state_dir, name)) as mark:
+            stamp = mark.read().strip()
+        parse_stamp(stamp)
+        return stamp
+    except (OSError, ValueError):
+        return None
+
+
+def last_end(config):
+    """When the last check ended (DONE_FILE, written also after one that broke); from a version without that mark,
+    when the last one finished (health.json). None before the first."""
+    return mark_of(config["state_dir"], DONE_FILE) or read_health(config).get("finishedAt")
+
+
+def recent(state_dir, name, seconds, now):
+    """True while mark `name` is less than `seconds` old (one in the future is not: the clock was set back)."""
+    stamp = mark_of(state_dir, name)
+    return bool(stamp) and 0 <= (now - parse_stamp(stamp)).total_seconds() < seconds
 
 
 # ---------- pause ----------
@@ -1666,16 +1734,18 @@ def gh_path():
 
 
 def render_plist(config, repo_dir=REPO_DIR):
-    """The LaunchAgent plist for this config (same template install.sh uses; same gh as install.sh). Manual
-    (check_interval 0): no check at load, and a StartInterval of UPDATE_TICK whose starts only do the update step
-    (pr-watchd.py checks PRs only in a start Check now asked for), so only Check now checks. The dashboard tells
-    Manual by its RunAtLoad false.
+    """The LaunchAgent plist for this config (same template install.sh uses; same gh as install.sh). A start every
+    TICK s, which checks PRs only when a check is due (tick_due): the interval counts from the end of the last check,
+    so a long check never has the next one start right after it, and a new check_interval needs no reload (the tick
+    reads it). Manual (check_interval 0): no check at load, and a StartInterval of UPDATE_TICK whose starts only do
+    the update step (pr-watchd.py checks PRs only in a start Check now asked for), so only Check now checks. Only
+    the label, a path, or Manual or not change the plist.
     Why a tick in the one LaunchAgent, not a second agent or a timer in the dashboard: install, update, a move to
     another copy and uninstall already handle this job, and the dashboard and the app do not always run."""
     gh_found = gh_path()
     every = int(config["check_interval"])
     values = {
-        "__LABEL__": config["label"], "__REPO_DIR__": repo_dir, "__INTERVAL__": str(every or UPDATE_TICK),
+        "__LABEL__": config["label"], "__REPO_DIR__": repo_dir, "__INTERVAL__": str(TICK if every else UPDATE_TICK),
         "__RUN_AT_LOAD__": "true" if every else "false",
         "__PATH__": f"{os.path.dirname(gh_found)}:/usr/bin:/bin:/usr/sbin:/sbin", "__HOME__": os.path.expanduser("~"),
         "__USER__": os.environ.get("USER") or os.getlogin(), "__CONFIG__": config_path(),
@@ -1801,6 +1871,10 @@ def main():
         held = pause_state(config)
         if held:
             print(f"since {held['since']} until {held['until'] or 'resume'}")
+    elif action == "last-end":
+        end = last_end(config)
+        if end:
+            print(end)
     elif action == "guard-holds":
         holds, errors = guard_holds(config["repos"])
         for hold in holds:

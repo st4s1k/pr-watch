@@ -134,6 +134,22 @@ class Installer(unittest.TestCase):
             self.assertEqual(os.listdir(box.tmp), [], "install.sh leaves no temp files")
             self.assertEqual(box.unhandled(), [])
 
+    def test_the_watcher_starts_every_10_s_and_an_install_checks_at_once(self):
+        """The LaunchAgent starts the watcher every 10 s, and a start checks only check_interval after the end of the
+        last check (test_watcher.Schedule); install.sh asks for its first check as Check now does, so a second install
+        a moment after the first still shows it working."""
+        with Sandbox() as box:
+            first = box.run(["./install.sh", "--no-app"])
+            self.assertIn("first check OK: 2 repos, 8 open PRs", first.stdout, first.stdout + first.stderr)
+            with open(plist(box), "rb") as source:
+                job = plistlib.load(source)
+            self.assertEqual((job["StartInterval"], job["RunAtLoad"], job["EnvironmentVariables"]["PR_WATCH_TICK"]),
+                             (10, True, "1"))
+            self.assertTrue(box.wait_for(lambda: box.state_file(".pr-watchd.done")), "it ended a moment ago")
+            again = box.run(["./install.sh", "--no-app"])
+            self.assertIn("first check OK: 2 repos, 8 open PRs", again.stdout, again.stdout + again.stderr)
+            self.assertFalse(os.path.exists(os.path.join(box.state, ".pr-watchd.check-now")), "taken by that check")
+
     def test_a_desktop_app_that_does_not_build_does_not_stop_the_install(self):
         with Sandbox() as box:
             result = box.run(["./install.sh", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1", "FAKE_SWIFTC_FAIL": "1"})

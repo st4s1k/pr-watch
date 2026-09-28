@@ -16,6 +16,7 @@
     <key>HOME</key><string>__HOME__</string>
     <key>USER</key><string>__USER__</string>
     <key>PR_WATCH_CONFIG</key><string>__CONFIG__</string>
+    <key>PR_WATCH_TICK</key><string>1</string>
   </dict>
   <key>StandardOutPath</key><string>__STATE_DIR__/pr-watchd.out</string>
   <key>StandardErrorPath</key><string>__STATE_DIR__/pr-watchd.out</string>

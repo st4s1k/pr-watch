@@ -25,6 +25,9 @@ SHA-256), release edit (recorded), release download -p <name> -D <folder>; api r
 clone (a git clone of the local bare "remote" $HOME/remotes/<owner>/<name>.git, made empty the first time;
 Sandbox.push_to pushes to it).
 Anything else fails loudly and is logged as "unhandled".
+FAKE_GH_SLOW=<seconds>: each call moves the tests' clock (the file PR_WATCH_NOW names) on by that much: a check that
+takes long, on the injectable clock. FAKE_GH_GATE=<file>: each call waits while that file is there (30 s at most): a
+check held halfway until the test lets it go on.
 """
 import fcntl
 import hashlib
@@ -35,7 +38,7 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 HOME = os.path.expanduser("~")
 ROOT = os.environ.get("FAKE_GH_DIR") or os.path.join(HOME, ".fake-gh")
@@ -439,10 +442,31 @@ def clone():
     subprocess.run(["git", "clone", "-q", remote, ARGS[3]], check=True)
 
 
+def slow():
+    """FAKE_GH_SLOW: the tests' clock file moves on, written whole (the watcher reads it meanwhile)."""
+    step, clock = os.environ.get("FAKE_GH_SLOW"), os.environ.get("PR_WATCH_NOW")
+    if not (step and clock and os.path.isfile(clock)):
+        return
+    with open(clock) as source:
+        moment = datetime.strptime(source.read().strip(), "%Y-%m-%dT%H:%M:%SZ") + timedelta(seconds=float(step))
+    with open(clock + ".tmp", "w") as out:
+        out.write(moment.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    os.replace(clock + ".tmp", clock)
+
+
+def gate():
+    """FAKE_GH_GATE: waits while the test holds the gate (its file is there)."""
+    held, end = os.environ.get("FAKE_GH_GATE"), time.time() + 30
+    while held and os.path.exists(held) and time.time() < end:
+        time.sleep(0.05)
+
+
 def main():
     if not os.path.isdir(ROOT):
         die(f"fake gh: no {ROOT}: run it through tests/sandbox.sh or tests/run.sh", 2)
     log("calls.log", {"at": now(), "args": ARGS, "host": HOST})
+    slow()
+    gate()
     if not ARGS or ARGS[0] in ("--version", "version"):
         print("gh version 2.99.0-fake (2026-01-01)\nhttps://github.com/cli/cli/releases/tag/v2.99.0-fake")
         return

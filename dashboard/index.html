@@ -587,19 +587,21 @@ function renderChip() {
     checking = w.checking;                               // nothing counts down: the ring gives way to a still hand
     if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
   } else if (w.running && !w.paused) {
-    const period = w.interval || 60;
-    const left = w.lastCheck ? Math.round((Date.parse(w.lastCheck) + period * 1000 - Date.now()) / 1000) : 0;   // 0: due
-    // a check runs, or it is due and about to start: only an OK watcher is sure to start it (not a Stopped or Slow one)
-    checking = w.checking || h.kind === "ok" && left <= 0;
+    const period = w.interval || 60;                   // from the end of the last check, as the watcher counts
+    const left = w.lastEnd ? Math.round((Date.parse(w.lastEnd) + period * 1000 - Date.now()) / 1000) : 0;   // 0: due
+    // a check runs, or it is due (or Check now asked) and about to start: only an OK watcher is sure to start it (not
+    // a Stopped or Slow one)
+    checking = w.checking || h.kind === "ok" && (left <= 0 || w.asked);
     if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
     else if (left > 0) { offset = full * (1 - left / period); next = `next in ${left} s`; }
   }
-  if (checking && h.kind === "ok") text = "checking now";   // alone: an "OK · 2 min ago" next to it reads as stuck
-  else if (checking) next = "checking now";
+  const running = "checking now" + (w.checking && w.asked ? " · again right after" : "");   // Check now pressed during it
+  if (checking && h.kind === "ok") text = running;       // alone: an "OK · 2 min ago" next to it reads as stuck
+  else if (checking) next = "checking now";              // next to "GitHub down since …": the tooltip says the rest
   chip.className = "chip " + level + (manual && !checking ? " manual" : "");
   chip.parentElement.classList.toggle("manual", manual);   // the header: Buy me a coffee's cup alone, also while Check now runs
   $("chipText").textContent = text; $("chipNext").textContent = next || old;
-  chip.title = (h.detail || "") + (checking ? "\nChecking now" : next ? `\nNext check: ${next}` : "")
+  chip.title = (h.detail || "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next ? `\nNext check: ${next}` : "")
     + (manual ? "\nManual: checks only when you press Check now" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
 }
@@ -1059,6 +1061,7 @@ async function checkNow() {                            // spinner at once; the t
   runBusy = true;
   const b = $("runBtn");
   b.disabled = true; b.innerHTML = ICON.spinner + "Checking…";
+  if (state && state.watcher.checking) { state.watcher.asked = true; renderChip(); }   // it runs right after this one
   try {
     const body = await post("/api/action", {action: "run"});
     if (body.status) { state = body.status; }
@@ -1453,11 +1456,12 @@ setInterval(() => {                                   // keep the ages and the c
 }, 1000);
 setInterval(() => { if (!busy && !dialogBusy && !runBusy) load(); }, 10000);
 function refreshDue(w) {                              // a check runs or just landed: refresh at once, not in 10 s
-  const landed = Number(w.interval) !== 0 && !!w.lastCheck   // Manual: no check lands by itself
-    && Date.now() - Date.parse(w.lastCheck) > (w.interval || 60) * 1000 + 3000;
+  const landed = Number(w.interval) !== 0 && !!w.lastEnd   // Manual: no check lands by itself
+    && Date.now() - Date.parse(w.lastEnd) > (w.interval || 60) * 1000 + 3000;
   return !!w.running && (!!w.checking || landed);
 }
-setInterval(() => { if (!busy && !dialogBusy && !runBusy && state && refreshDue(state.watcher)) load(); }, 5000);
+// also while Check now waits for its answer: the chip follows the check that runs, then the one right after it
+setInterval(() => { if (!busy && !dialogBusy && state && refreshDue(state.watcher)) load(); }, 5000);
 load();
 
 // ---------- Settings: every key of config.json ----------
@@ -1465,10 +1469,10 @@ const FIELDS = [
   ["title", "Title", "text", "Name on this page, the notifications and the Desktop app."],
   ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host."],
   ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post a new hold every minute."],
-  ["check_interval", "Check every (s)", "number", "Seconds between checks, at least 30. 0 is Manual: checks only when you press Check now. Changing it reloads the watcher. The hand (Manual) and 1m to 1h buttons next to the countdown set it too."],
+  ["check_interval", "Check every (s)", "number", "Seconds from the end of one check to the start of the next, at least 30: checks never overlap. 0 is Manual: checks only when you press Check now. The hand (Manual) and 1m to 1h buttons next to the countdown set it too. A new value applies from the next check; only Manual on or off reloads the watcher."],
   ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off; Pause stops them all."],
   ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again."],
-  ["state_dir", "State folder", "text", "Logs and review state. A new folder starts empty."],
+  ["state_dir", "State folder", "text", "Logs and review state. A new folder starts empty. Changing it reloads the watcher."],
   ["label", "LaunchAgent name", "text", "The background job's name. Changing it reloads the watcher."],
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials."],
   ["jira_team", "Jira team", "text", "Your team's value in the Jira \"Team\" field. Optional."],
@@ -1900,9 +1904,11 @@ async function sendConfig(check) {
   bad.forEach(el => markField(el, broken(el)));
   if (bad.length) { $("cfgNote").textContent = ""; showProblems(); return; }   // nothing is sent: no half save
   let cfg = readForm();
-  const restarts = cfgLoaded && ["check_interval", "label"].some(key => String(inForce(cfg, key)) !== String(inForce(cfgLoaded, key)));
+  const manualNow = c => Number(inForce(c, "check_interval")) === 0;   // a new interval alone needs no reload
+  const restarts = cfgLoaded && (["label", "state_dir"].some(key => String(inForce(cfg, key)) !== String(inForce(cfgLoaded, key)))
+    || manualNow(cfg) !== manualNow(cfgLoaded));
   if (!check && restarts) {
-    const choice = await ask({title: "Reload the watcher?", sub: "The check interval or the LaunchAgent name changed, so the watcher restarts (a few seconds).",
+    const choice = await ask({title: "Reload the watcher?", sub: "Manual was switched on or off, or the state folder or the LaunchAgent name changed, so the watcher restarts (a few seconds).",
       body: staysHeld(cfg.check_interval),               // going Manual where the guard holds PRs: they stay held
       buttons: [{label: "Cancel", value: "cancel"}, {label: "Save and reload", value: "go", primary: true}], focus: "cancel"});
     if (choice !== "go") return;

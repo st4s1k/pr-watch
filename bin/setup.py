@@ -673,8 +673,9 @@ def watcher_line(config, now):
     app, or the app next to this checkout) checks with that copy's settings: amber, and the dashboard's banner has
     Run it from here, which moves it. Paused, it stays loaded and looks for updates (only a pause of an older
     version took it out of launchd: Resume loads it). In Manual it starts every 5 min for the update step alone,
-    which checks nothing and leaves no mark: only a Check now that started no check makes it late (manual_line)."""
-    every = int(config["check_interval"])
+    which checks nothing (its mark, .pr-watchd.update-step, is only for the update step): only a Check now that
+    started no check makes it late (manual_line)."""
+    every = prwatch.interval_of(config)
     held = prwatch.pause_state(config)
     finished = age_of(prwatch.read_health(config).get("finishedAt"), now)
     since = f"last check {span(finished)} ago" if finished is not None else "no check yet"
@@ -714,9 +715,10 @@ def watcher_line(config, now):
                                "A slow GitHub makes a check long: it ends by itself. If it stays so: press Pause, "
                                "then Resume.")
         return health_line("watcher", "Watcher", "green", f"checking now · {since} (every {span(every)})")
-    if late and raw_config()[1]:
-        return health_line("watcher", "Watcher", "red", f"{since}: each check stops at its start, as config.json "
-                           "cannot be read", "Fix config.json: the Config line says how.")
+    stops = late and stops_at_start(config)
+    if stops:
+        return health_line("watcher", "Watcher", "red", f"{since}: each check stops at its start, as {stops}",
+                           "Fix config.json: the Config line says how.")
     if late:
         return health_line("watcher", "Watcher", "red", f"{since}, but it checks every {span(every)}",
                            "Press Pause, then Resume. If no check follows: ⚙ Settings → Re-run setup → Install.",
@@ -728,9 +730,9 @@ def watcher_line(config, now):
 
 def manual_line(config, now, since):
     """Manual (check_interval 0): only Check now checks. It leaves .pr-watchd.check-now for the start it asks for;
-    any start takes it, the update tick every 5 min (prwatch.UPDATE_TICK) too, and then checks. One still there after
-    a tick is a Check now that started no check: late. The ticks themselves check nothing, so their times say
-    nothing about the PR checks."""
+    any start takes it and then checks: the update tick every 5 min (prwatch.UPDATE_TICK) too, and a start that runs
+    when it is pressed, at its end. One still there after a tick is a Check now that started no check: late. The
+    ticks themselves check nothing, so their times say nothing about the PR checks."""
     try:
         flag = os.path.getmtime(os.path.join(config["state_dir"], prwatch.CHECK_NOW_FILE))
         asked = (now - datetime.fromtimestamp(flag, timezone.utc)).total_seconds()
@@ -808,7 +810,7 @@ def repo_lines(config, now):
     pause (the watcher line says why; not in Manual or while paused), red or amber while the repo fails, by how bad
     (failure_advice)."""
     saved = prwatch.read_health(config)
-    every = int(config["check_interval"])
+    every = prwatch.interval_of(config)
     old = 3 * every if every and not prwatch.pause_state(config) else None
     lines = []
     for repo in config["repos"]:
@@ -872,6 +874,18 @@ def state_line(config):
                            f"{fix}, or choose another State folder in ⚙ Settings.",
                            ("critical", "State folder: cannot write to it"))
     return health_line("state", "State folder", "green", f"{folder} is writable")
+
+
+def stops_at_start(config):
+    """Why each start of the watcher stops before it checks (prwatch.tick_due), or None: config.json cannot be read,
+    or its check_interval is not a number. The Config line says how to fix it."""
+    if raw_config()[1]:
+        return "config.json cannot be read"
+    try:
+        int(config["check_interval"])
+        return None
+    except (TypeError, ValueError):
+        return "its check_interval is not a number"
 
 
 def raw_config():

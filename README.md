@@ -88,7 +88,7 @@ A git checkout gets the same window and menu bar, built on your Mac: `./install.
 
 ```
  GitHub (one or more hosts)
-        │  gh, every check_interval seconds (Manual: on Check now) — as you, nothing else is contacted
+        │  gh, check_interval seconds after the last check ended (Manual: on Check now) — as you, nothing else is contacted
         ▼
  watcher  (LaunchAgent: runs without any app open, survives restarts)
    ├── notifications ─────────── macOS (a click opens the PR)
@@ -139,7 +139,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | `github_host` | Default GitHub host — `github.com` or your Enterprise host | `github.com` |
 | `me` | The login `gh` posts as: your own PRs are skipped, your reviews recognised. Checked on save | — |
 | `repos` | `[{repo, name, blocker}]`; `blocker` is the Stale-main guard for that repo (`stale_main_guard` works too); add `host` / `me` for a repo on another host, and `folder` (your local clone) for where its background reviews run | — |
-| `check_interval` | Seconds between checks (30 or more). `0` is Manual: the watcher checks only when you press **Check now** (the Stale-main guard runs in that check too; the update check still runs by itself, every `update_check_interval`). The header's presets set Manual or 1 min to 1 h | `60` |
+| `check_interval` | Seconds from the end of one check to the start of the next (30 or more), so checks never overlap; a new value applies from the next check, with no reload. `0` is Manual: the watcher checks only when you press **Check now** (the Stale-main guard runs in that check too; the update check still runs by itself, every `update_check_interval`). The header's presets set Manual or 1 min to 1 h | `60` |
 | `notifications` | macOS notifications: PR events, and errors (see [Errors](#errors)); a critical error notifies also when this is off | `true` |
 | `errors` | `{still_failing_minutes}` — an error that goes on notifies again after this many minutes (`0`: only the first time and when it works again) | `{"still_failing_minutes": 30}` |
 | `state_dir` | Logs, review state, switches, your own team presets | `~/.pr-watch` (the app: `~/Library/Application Support/PR Watch/state`) |
@@ -152,7 +152,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | `reference_repos` | Local git folders the review skills read for decisions and contracts (e.g. an architecture repo, a shared library). Always at their latest main: `bin/refs.py sync` fetches them, and reads go to `origin/<default branch>` at the commit fetched, never to the folder's files; nothing there is pulled, checked out or reset. ⚙ Settings shows each one's last fetch ("fetched 5 min ago · main at abc1234") with **Fetch now** | — |
 | `approval_skip_checks` | Checks the review's approval does not wait for, e.g. a deploy job (a workflow or job name each); a red one blocks the merge anyway. A card names such a check while only it runs and no check is red ("Deploy running") | `[]`: wait for every check |
 
-**Everything is editable on the dashboard: ⚙ Settings.** A key missing from `config.json` shows its default, and a field you empty goes back to it (in grey). **Save** shows once something differs from what is saved (Enter in a field saves too). A value out of range turns its field red with its rule as you type (one already wrong in `config.json` is red when Settings opens); a Save with a problem saves nothing, puts the cursor in the first field to fix and names them all at the top. It checks each value (every repo must be readable with `gh`, and `gh` must be logged in as `me`), keeps the previous version as `config.json.bak` ("Undo last save"), and reloads the watcher when the interval or label changes.
+**Everything is editable on the dashboard: ⚙ Settings.** A key missing from `config.json` shows its default, and a field you empty goes back to it (in grey). **Save** shows once something differs from what is saved (Enter in a field saves too). A value out of range turns its field red with its rule as you type (one already wrong in `config.json` is red when Settings opens); a Save with a problem saves nothing, puts the cursor in the first field to fix and names them all at the top. It checks each value (every repo must be readable with `gh`, and `gh` must be logged in as `me`), keeps the previous version as `config.json.bak` ("Undo last save"), and reloads the watcher when Manual is switched on or off, or the state folder or label changes.
 
 ![Settings](docs/dashboard-settings.png)
 
@@ -174,9 +174,9 @@ A team preset is a team's repos with their switches (Stale-main guard, automatic
 |---|---|
 | See what needs you | Glance at the menu bar, or open the app. **Your turn** is on top, smallest first; each card says why, and how long ago that happened (amber after 3 h) |
 | Jump to a PR | Click the card title, a pill (CI red, the hold, a change request) or a row in **Recent** (5 a page, newest first; **Previous** / **Next**) |
-| Check more or less often | The hand (**Manual**) and **1m 5m 15m 30m 1h** next to the countdown; the current one is lit. It saves `check_interval` and reloads the watcher, like ⚙ Settings. Manual: no PR check by itself, not even at login; only **Check now** checks, and **Pause** turns that off too. Updates still run on their own schedule. Where the Stale-main guard holds PRs, Manual asks first: they stay blocked until you press **Check now** |
+| Check more or less often | The hand (**Manual**) and **1m 5m 15m 30m 1h** next to the countdown; the current one is lit. It saves `check_interval`, like ⚙ Settings: the next check counts from the end of the last one, no reload (switching Manual on or off reloads the watcher). Manual: no PR check by itself, not even at login; only **Check now** checks, and **Pause** turns that off too. Updates still run on their own schedule. Where the Stale-main guard holds PRs, Manual asks first: they stay blocked until you press **Check now** |
 | Change the look | The theme button next to ⚙ Settings, or ⚙ Settings → **Theme**, in two groups: **Default** (Auto, Light, Dark) and **Colour themes** (Ocean Breeze, Cosmic, Steampunk). Auto follows macOS and is the default. This browser keeps it |
-| Check right now | **Check now** — it says what it found ("held web #77", "nothing new"). Or `bin/pr-watch-ctl.sh run` |
+| Check right now | **Check now** — it says what it found ("held web #77", "nothing new"). Pressed while a check runs, it checks again right after that one (the chip says **checking now · again right after**). Or `bin/pr-watch-ctl.sh run` |
 | Stop the PR checks for a while | **Pause** → *1 hour* or *until I resume*: no PR checks, holds or PR notifications. It stays paused after a restart and after an update. Updates still run. `pr-watch-ctl.sh pause [seconds]` / `resume` |
 | Silence notifications | the **Notifications** switch, or `pr-watch-ctl.sh notify-off` (a critical error still notifies) |
 | Stop (or limit) automatic reviews | the **Automatic review** switch and its hours next to it, per repo **Auto review**, limits in ⚙ Settings, or `pr-watch-ctl.sh auto-review-off [repo]` / `auto-review-hours 08:00 19:00` — see [Automatic review](#automatic-review-on-off-or-limited) |
@@ -189,7 +189,7 @@ A team preset is a team's repos with their switches (Stale-main guard, automatic
 | Status in a terminal | `bin/pr-watch-ctl.sh status` (also shows the version and any update) |
 | Get the newest version | **Update** in the top bar — see [Updating](#updating) |
 
-The chip next to the title is the watcher's health: green **OK · 30 s ago** (counted from the end of the last check; **checking now** alone while a check runs; in Manual **manual · last check Sat 14:41**, with a still hand instead of the countdown), amber **GitHub down since 14:02** (no network, or GitHub answers 502–504), **GitHub error in api, web**, **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since Sat 03:11**. The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one "recovered" line when it works again; **Errors** counts it every time. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip keeps its state and adds **data from 12:04**, or **page not updated since 12:04** when the dashboard server stopped. Every time on the page and the setup page reads the same way: **14:41** today, **yesterday 14:41**, **Sat 14:41** within a week, then **26 Sept 14:41**. A notification link like `#api/209` opens that card on the dashboard.
+The chip next to the title is the watcher's health: green **OK · 30 s ago** (counted from the end of the last check, as is the countdown to the next one; **checking now** alone while a check runs; in Manual **manual · last check Sat 14:41**, with a still hand instead of the countdown), amber **GitHub down since 14:02** (no network, or GitHub answers 502–504), **GitHub error in api, web**, **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from the first failed check), red **Stopped** or **gh not logged in**, grey **Paused since Sat 03:11**. The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one "recovered" line when it works again; **Errors** counts it every time. When GitHub fails, the cards stay as they were, greyed, "as of 14:01" — also after the dashboard restarts. When the page's data is old, the cards turn grey and the chip keeps its state and adds **data from 12:04**, or **page not updated since 12:04** when the dashboard server stopped. Every time on the page and the setup page reads the same way: **14:41** today, **yesterday 14:41**, **Sat 14:41** within a week, then **26 Sept 14:41**. A notification link like `#api/209` opens that card on the dashboard.
 
 ![One repo's tab](docs/dashboard-tab.png)
 
@@ -309,7 +309,7 @@ Press **Resume**. Still stuck? `launchctl print gui/$(id -u)/<label>` shows the 
 A review session stopped without taking its lock off, so the PR cannot merge. Click the pill to open the lock on GitHub and dismiss it, or restart the review.
 
 **I edited config.json by hand and nothing changed.**
-The watcher reads it on every check. A new `check_interval` or `label` needs **Save** in Settings, or `./install.sh`.
+The watcher reads it at every start, `check_interval` too. A new `label` or `state_dir`, or Manual (`0`) switched on or off, needs **Save** in Settings, or `./install.sh`.
 
 **The banner says "GitHub unreachable" or a tab shows a red "!".**
 `gh` cannot read that repo: check the name, your access, and `gh auth status --hostname <host>`. The cards stay, greyed, "as of" the last good check.

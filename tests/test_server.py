@@ -94,11 +94,13 @@ def load_plist(box, plist):
 
 
 def checks(box, finished, started=None, repos=None):
-    """The watcher's marks: health.json (the last check that finished) and .pr-watchd.last (the last one started)."""
+    """The watcher's marks: health.json and .pr-watchd.done (the last check that finished), .pr-watchd.last (the last
+    one started)."""
     with open(os.path.join(box.state, "health.json"), "w") as out:
         json.dump({"finishedAt": stamp(finished), "repos": repos or {}}, out)
-    with open(os.path.join(box.state, ".pr-watchd.last"), "w") as out:
-        out.write(stamp(started or finished) + "\n")
+    for name, moment in ((".pr-watchd.done", finished), (".pr-watchd.last", started or finished)):
+        with open(os.path.join(box.state, name), "w") as out:
+            out.write(stamp(moment) + "\n")
 
 
 def pr(status, name, number):
@@ -639,9 +641,10 @@ class Changes(unittest.TestCase):
         self.assertIn("web #77 held: checks ran on old main", answer["message"])
         code, answer = self.api.call("/api/action", {"action": "run"})
         self.assertEqual(answer["message"], "nothing new")
-        finished = json.loads(self.box.state_file("health.json"))["finishedAt"]
         w = self.api.status()["watcher"]
-        self.assertEqual((w["lastFinished"], w["checking"]), (finished, False), "the chip's age: the last finished check")
+        self.assertEqual((w["lastFinished"], w["checking"], w["asked"]),
+                         (self.box.state_file(".pr-watchd.done").strip(), False, False),
+                         "the chip's age and its countdown: the end of the last check")
 
     def test_the_menu_bar_count_reads_no_github(self):
         """/api/summary, which the desktop app asks every 30 s: the PRs waiting for your pass at the last check,
@@ -834,6 +837,58 @@ class Health(unittest.TestCase):
         box.edit_config(lambda c: c.update(check_interval=60, errors={}))
         self.assertEqual(self.lines()["config"], ("green", "config.json is valid"))
         self.assertTrue(all(r["recoveredAt"] for message, r in errors(box).items() if message.startswith("Config:")))
+
+    def test_the_chip_counts_from_the_end_of_the_last_check(self):
+        """The countdown runs from the end of the last check (.pr-watchd.done), as the watcher counts: an hour between
+        two checks is not late, a watcher that stopped starting them is, a check longer than the interval that just
+        ended is not; a check that runs is not late either, and Check now pressed during it waits for its end (asked).
+        The age ("OK · 12 s ago") stays that of the last check that finished its work (health.json), and a version
+        from before the mark counted from that too."""
+        box = self.box
+        load_plist(box, install_plist(box))
+        box.edit_config(lambda c: c.update(check_interval=3600))
+        now = datetime.now(timezone.utc)
+        good = {"api": {"ok": True}, "web": {"ok": True}}
+
+        def chip(ended, started):
+            checks(box, finished=now - timedelta(minutes=ended), started=now - timedelta(minutes=started), repos=good)
+            answer = self.api.status()
+            return answer["health"]["level"], answer["health"]["text"], answer["watcher"]
+        level, text, w = chip(50, 51)
+        self.assertEqual((level, text, w["lastFinished"], w["interval"]), ("green", "OK", stamp(now - timedelta(minutes=50)), 3600))
+        self.assertEqual(chip(70, 71)[:2], ("red", "Stopped"), "no start 10 min after the next one was due")
+        with open(os.path.join(box.state, ".pr-watchd.lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)                # a check started 30 s ago and runs
+            open(os.path.join(box.state, prwatch.CHECK_NOW_FILE), "w").close()
+            level, text, w = chip(70, 0.5)
+            self.assertEqual((level, w["checking"], w["asked"]), ("green", True, True))
+        os.remove(os.path.join(box.state, prwatch.CHECK_NOW_FILE))
+        box.edit_config(lambda c: c.update(check_interval=60))
+        self.assertEqual(chip(0.5, 7)[:2], ("green", "OK"), "a 7 min check at 1 min, ended 30 s ago")
+        with open(os.path.join(box.state, prwatch.DONE_FILE), "w") as out:
+            out.write(stamp(now) + "\n")                  # a check that broke: it ended, health.json stayed
+        w = self.api.status()["watcher"]
+        self.assertEqual((w["lastEnd"], w["lastFinished"]), (stamp(now), stamp(now - timedelta(seconds=30))))
+        os.remove(os.path.join(box.state, prwatch.DONE_FILE))   # a version from before the mark
+        w = self.api.status()["watcher"]
+        self.assertEqual((w["lastEnd"], w["lastFinished"]), (stamp(now - timedelta(seconds=30)),) * 2)
+        self.assertIn("Last check: ended ", box.run(["bin/pr-watch-ctl.sh", "status"]).stdout)
+
+    def test_an_interval_that_is_not_a_number_keeps_the_page_up(self):
+        """Finding: check_interval "1m", written by hand, made /api/status fail: the page said "Dashboard server
+        stopped", and Settings, where the field shows red, could not be reached. The page counts it as its default;
+        the watcher checks nothing (test_watcher.Schedule), and the Config line says why."""
+        box = self.box
+        load_plist(box, install_plist(box))
+        box.edit_config(lambda c: c.update(check_interval="1m"))
+        checks(box, finished=datetime.now(timezone.utc) - timedelta(minutes=10))
+        self.assertEqual(self.api.status()["watcher"]["interval"], 60)
+        lines = self.lines()
+        self.assertEqual((lines["config"][0], lines["watcher"]),
+                         ("red", ("red", "last check 10 min ago: each check stops at its start, as its check_interval "
+                                         "is not a number")))
+        self.assertEqual([message for message in errors(box) if message.startswith("Watcher")], [],
+                         "no critical of its own: the Config line names the cause")
 
     def test_each_line_that_is_not_green_says_why(self):
         box = self.box
@@ -1096,25 +1151,34 @@ class Activity(unittest.TestCase):
 
 
 class Reload(unittest.TestCase):
-    def test_a_new_interval_keeps_the_fake_gh_first_in_the_job(self):
+    def test_a_new_interval_needs_no_reload_and_a_new_label_keeps_the_fake_gh_first_in_the_job(self):
+        """The watcher reads check_interval at each start (every 10 s): a Settings save of it alone reloads nothing."""
         with Sandbox() as box:
             box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
             proc, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
             api = Client(base, token)
             _, saved = api.call("/api/config")
+            before = len(box.launchctl())
             code, answer = api.call("/api/config", {"config": dict(saved["config"], check_interval=90)})
             self.assertEqual(code, 200, answer)
-            self.assertIn("watcher reloaded", " ".join(answer["applied"]))
-            path = os.path.join(box.home, "Library", "LaunchAgents", f"test.pr-watch.{box.id}.plist")
+            self.assertIn("checking every 90 s, no reload needed", answer["applied"])
+            self.assertEqual([call for call in box.launchctl()[before:] if call[0] in ("bootout", "bootstrap")], [])
+            self.assertEqual(api.status()["watcher"]["interval"], 90, "the countdown follows")
+            code, answer = api.call("/api/config", {"config": dict(saved["config"], check_interval=90, label="test.pr-watch.other")})
+            self.assertEqual(code, 200, answer)
+            self.assertIn("watcher reloaded (test.pr-watch.other, every 90 s)", answer["applied"])
+            path = os.path.join(box.home, "Library", "LaunchAgents", "test.pr-watch.other.plist")
             with open(path, "rb") as source:
                 job = plistlib.load(source)
-            self.assertEqual(job["StartInterval"], 90)
+            self.assertEqual((job["StartInterval"], job["RunAtLoad"], job["EnvironmentVariables"]["PR_WATCH_TICK"]),
+                             (10, True, "1"), "a start every 10 s, which checks only when a check is due")
             self.assertTrue(job["EnvironmentVariables"]["PATH"].startswith(os.path.join(os.path.dirname(TESTS), "tests", "fake-gh") + ":"),
                             job["EnvironmentVariables"]["PATH"])
 
 
 class IntervalPresets(unittest.TestCase):
-    """The header's 1m 5m 15m 30m 1h: config.json, then the LaunchAgent rewritten and reloaded (fake launchctl)."""
+    """The header's 1m 5m 15m 30m 1h: config.json, which the watcher reads at its next start; Manual or back also
+    rewrites and reloads the LaunchAgent (fake launchctl)."""
 
     def setUp(self):
         self.box = Sandbox()
@@ -1136,20 +1200,37 @@ class IntervalPresets(unittest.TestCase):
     def reloads(self, since):
         return [call[0] for call in self.box.launchctl()[since:] if call[0] in ("bootout", "bootstrap")]
 
-    def test_a_preset_rewrites_and_reloads_the_watcher(self):
+    def test_a_preset_saves_the_interval_and_reloads_nothing(self):
         before = len(self.box.launchctl())
         code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 300})
         self.assertEqual((code, answer["message"]), (200, "checking every 5 min"), answer)
-        self.assertEqual(self.reloads(before), ["bootout", "bootstrap"])
-        self.assertEqual((self.job()["StartInterval"], self.saved()), (300, 300))
-        self.assertTrue(self.job()["EnvironmentVariables"]["PATH"].startswith(os.path.join(os.path.dirname(TESTS), "tests", "fake-gh") + ":"))
+        self.assertEqual(self.reloads(before), [], "the watcher reads it at its next start")
+        self.assertEqual((self.job()["StartInterval"], self.saved()), (10, 300))
         self.assertEqual(answer["status"]["watcher"]["interval"], 300, "the countdown and the lit button follow")
         self.assertFalse(os.path.exists(self.box.config + ".bak"), "a preset is a switch: Undo keeps the last Settings save")
-        before = len(self.box.launchctl())                # the same preset again: nothing to reload
         code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 300})
         self.assertEqual((code, answer["message"], self.reloads(before)), (200, "checking every 5 min", []))
         code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 3600})
-        self.assertEqual((code, answer["message"], self.job()["StartInterval"]), (200, "checking every 1 h", 3600))
+        self.assertEqual((code, answer["message"], self.saved(), self.reloads(before)), (200, "checking every 1 h", 3600, []))
+
+    def test_a_plist_of_an_older_version_is_rewritten_by_a_new_interval(self):
+        """Finding: the plists the old and the new settings make were compared, not the file: a checkout pulled by hand
+        kept its older plist, a full check every 60 s, while the page counted down an hour."""
+        job = self.job()
+        job["StartInterval"] = 60
+        del job["EnvironmentVariables"]["PR_WATCH_TICK"]
+        with open(self.plist, "wb") as out:
+            plistlib.dump(job, out)
+        before = len(self.box.launchctl())
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 3600})
+        self.assertEqual((code, answer["message"], self.reloads(before)), (200, "checking every 1 h", ["bootout", "bootstrap"]))
+        self.assertEqual((self.job()["StartInterval"], self.job()["EnvironmentVariables"]["PR_WATCH_TICK"]), (10, "1"))
+
+    def test_a_preset_mends_an_interval_that_is_not_a_number(self):
+        self.box.edit_config(lambda c: c.update(check_interval="1m"))
+        before = len(self.box.launchctl())
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 60})
+        self.assertEqual((code, answer["message"], self.saved(), self.reloads(before)), (200, "checking every 1 min", 60, []))
 
     def test_only_the_presets_are_taken(self):
         before = len(self.box.launchctl())
@@ -1157,7 +1238,7 @@ class IntervalPresets(unittest.TestCase):
             code, answer = self.api.call("/api/action", {"action": "interval", "seconds": seconds})
             self.assertEqual(code, 400, (seconds, answer))
             self.assertIn("not a preset", answer["message"])
-        self.assertEqual((self.saved(), self.job()["StartInterval"], self.reloads(before)), (60, 60, []))
+        self.assertEqual((self.saved(), self.job()["StartInterval"], self.reloads(before)), (60, 10, []))
 
     def test_manual_takes_the_schedule_away_and_a_preset_brings_it_back(self):
         before = len(self.box.launchctl())
@@ -1172,9 +1253,11 @@ class IntervalPresets(unittest.TestCase):
         before = len(self.box.launchctl())                # Manual again: nothing to reload
         code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 0})
         self.assertEqual((code, answer["message"], self.reloads(before)), (200, "manual checking", []))
+        before = len(self.box.launchctl())
         code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 300})
         self.assertEqual((code, answer["message"]), (200, "checking every 5 min"), answer)
-        self.assertEqual((self.job()["StartInterval"], self.job()["RunAtLoad"]), (300, True))
+        self.assertEqual(self.reloads(before), ["bootout", "bootstrap"])
+        self.assertEqual((self.job()["StartInterval"], self.job()["RunAtLoad"]), (10, True))
         _, saved = self.api.call("/api/config")          # Settings: 0 is Manual, 10 is still too short
         for every, error in ((0, None), (10, "0 (manual) or at least 30 seconds")):
             code, answer = self.api.call("/api/config", {"config": dict(saved["config"], check_interval=every), "check": True})
@@ -1185,14 +1268,14 @@ class IntervalPresets(unittest.TestCase):
         self.assertIn(f"watcher reloaded (test.pr-watch.{self.box.id}, manual)", answer["applied"])
         self.assertEqual((self.reloads(before), self.job()["RunAtLoad"], self.saved()), (["bootout", "bootstrap"], False, 0))
 
-    def test_paused_until_resume_reloads_at_once_and_checks_once_you_resume(self):
-        """A paused watcher stays loaded (updates go on), so a new interval reloads it at once; the pause stays."""
+    def test_paused_until_resume_it_checks_at_the_new_interval_once_you_resume(self):
+        """A paused watcher stays loaded (updates go on) and reads the new interval itself; the pause stays."""
         code, answer = self.api.call("/api/action", {"action": "pause"})
         self.assertEqual(code, 200, answer)
         before = len(self.box.launchctl())
         code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 900})
         self.assertEqual((code, answer["message"]), (200, "checking every 15 min once you resume"), answer)
-        self.assertEqual((self.job()["StartInterval"], self.reloads(before)), (900, ["bootout", "bootstrap"]))
+        self.assertEqual((self.saved(), self.reloads(before)), (900, []))
         self.assertIsNotNone(self.api.status()["watcher"]["paused"])
 
     def test_a_pause_from_before_is_named_and_a_preset_loads_it_again(self):
@@ -1219,7 +1302,7 @@ class IntervalPresets(unittest.TestCase):
     def test_a_watcher_that_does_not_load_is_a_critical_error(self):
         refused = os.path.join(self.box.fake, "launchd", f"test.pr-watch.{self.box.id}.refused")
         open(refused, "w").close()
-        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 300})
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 0})   # Manual: a new plist
         self.assertEqual((code, answer["message"]), (400, "watcher not reloaded: launchctl bootstrap failed: Bootstrap "
                                                           "failed: 5: Input/output error"), answer)
         [record] = errors(self.box).values()
@@ -1360,6 +1443,9 @@ class Manual(unittest.TestCase):
             self.assertEqual(code, 200, answer)
             self.assertIn("web #77 held: checks ran on old main", answer["message"])
             self.assertEqual(len(box.jobs()), 1)
+            self.assertEqual([call for call in box.launchctl() if call[0] == "kickstart"],
+                             [["kickstart", f"gui/{os.getuid()}/test.pr-watch.{box.id}"]],
+                             "no -k: a start that runs goes on, and checks again at its end (test_watcher.Schedule)")
             held = answer["status"]["held"]
             self.assertGreater(held, 0)
             self.assertEqual(api.call("/api/setup/state")[1]["held"], held, "the setup page warns about the same holds")

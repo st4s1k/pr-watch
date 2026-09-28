@@ -455,6 +455,43 @@ class Background(unittest.TestCase):
         messages = [args[args.index("-message") + 1] for args in self.box.notifications()]
         return [message for message in messages if text in message]
 
+    def trusted(self):
+        """The folders ~/.claude.json marks trusted for Claude Code."""
+        try:
+            with open(os.path.join(self.box.home, ".claude.json")) as found:
+                projects = json.load(found).get("projects", {})
+        except FileNotFoundError:
+            return []
+        return sorted(folder for folder, entry in projects.items() if entry.get("hasTrustDialogAccepted") is True)
+
+    def test_its_own_copy_is_trusted_and_the_rest_of_claude_json_stays(self):
+        path = os.path.join(self.box.home, ".claude.json")
+        mine = {"numStartups": 7, "projects": {"/somewhere/else": {"allowedTools": [], "hasTrustDialogAccepted": False}}}
+        with open(path, "w") as out:
+            json.dump(mine, out)
+        os.chmod(path, 0o600)
+        self.cycle()
+        self.assertEqual(self.started(), ["pr-watch-api-215"])
+        copy = os.path.realpath(os.path.join(self.box.state, "checkouts", "api"))
+        with open(path) as found:
+            now = json.load(found)
+        self.assertEqual(now, {"numStartups": 7, "projects": {"/somewhere/else": mine["projects"]["/somewhere/else"],
+                                                              copy: {"hasTrustDialogAccepted": True}}})
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        [backup] = os.listdir(os.path.join(self.box.state, "backups"))
+        with open(os.path.join(self.box.state, "backups", backup)) as saved:
+            self.assertEqual(json.load(saved), mine)
+
+    def test_a_claude_json_that_does_not_read_is_left_alone(self):
+        path = os.path.join(self.box.home, ".claude.json")
+        with open(path, "w") as out:
+            out.write("{not json")
+        self.cycle()
+        self.assertEqual(self.started(), ["pr-watch-api-215"], "the review still starts; it asks, as before")
+        with open(path) as found:
+            self.assertEqual(found.read(), "{not json")
+        self.assertTrue([m for m in self.errors() if "not marked trusted for Claude Code" in m], self.errors())
+
     def errors(self):
         """errors.log (the dashboard's Errors panel): {message: record}."""
         return {record["message"]: record for record in prwatch.read_errors(self.box.state)}
@@ -470,6 +507,8 @@ class Background(unittest.TestCase):
                          "no folder in the config: a clone pr-watch keeps")
         self.assertTrue(os.path.isdir(os.path.join(self.box.state, "checkouts", "api", ".git")))
         self.assertEqual(run["cwd"], os.path.join(self.box.state, "checkouts", "api"))
+        self.assertEqual(self.trusted(), [os.path.realpath(os.path.join(self.box.state, "checkouts", "api"))],
+                         "its own copy: no \"Is this a project you trust?\" waiting for an answer")
         self.assertEqual((run["env"]["PR_WATCH_BACKGROUND"], run["env"]["PR_WATCH_CONFIG"]), ("pr-watch-api-215", self.box.config))
         prompt, session = run["args"][0], run["args"][run["args"].index("--session-id") + 1]
         self.assertTrue(prompt.startswith("Review PR 215 of acme/api (https://github.com/acme/api/pull/215) with the "
@@ -636,6 +675,7 @@ class Background(unittest.TestCase):
         [start] = [args for args in self.box.tmux() if args[0] == "new-session" and TIMER not in args]
         self.assertEqual(start[start.index("-c") + 1], folder)
         self.assertFalse(os.path.exists(os.path.join(self.box.state, "checkouts")), "no clone of its own")
+        self.assertEqual(self.trusted(), [], "your folder: the question stays yours")
         self.assertEqual((self.box.git(folder, "rev-parse", "origin/main"), self.box.git(folder, "rev-parse", "HEAD")),
                          (newer, first), "fetched; your branch stays where it was")
         self.assertEqual(self.box.git(folder, "status", "--porcelain"), "?? mine.txt")

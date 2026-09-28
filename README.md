@@ -2,14 +2,14 @@
 
 **Your team's pull requests, watched from your Mac — so reviews start on time and nothing merges on stale checks.**
 
-![The dashboard in each theme: Light, Ocean Breeze, Steampunk, Dark and Cosmic Purple](docs/themes.png)
+![The dashboard in each theme: Light, Ocean Breeze, Steampunk, Dark and Cosmic](docs/themes.png)
 
 - **Watches** every repo you list, every minute (or only when you press **Check now**), even when no app is open.
 - **Tells you** with a macOS notification when a PR is opened, pushed, answered, or someone else resolves one of your comments on it. A click opens the PR. When something of its own breaks, it tells you too, and again when it works.
 - **Puts your turn first**: one list, "Your turn" on top, one colour per card, the reason and how long it waited.
 - **Stale-main guard** (optional, per repo): holds a PR until its checks have run on the latest main, and lets it go once they have.
 - **Keeps itself current**: a new version shows up with its changelog; install it in one click, or let it install itself.
-- **Looks the way you like**: Light, Dark, Ocean Breeze, Cosmic Purple or Steampunk, or Auto to follow macOS.
+- **Looks the way you like**: Light, Dark, Ocean Breeze, Cosmic or Steampunk, or Auto to follow macOS.
 
 ## Quick start
 
@@ -175,7 +175,7 @@ A team preset is a team's repos with their switches (Stale-main guard, automatic
 | See what needs you | Glance at the menu bar, or open the app. **Your turn** is on top, smallest first; each card says why, and how long ago that happened (amber after 3 h) |
 | Jump to a PR | Click the card title, a pill (CI red, the hold, a change request) or a row in **Recent** (5 a page, newest first; **Previous** / **Next**) |
 | Check more or less often | The hand (**Manual**) and **1m 5m 15m 30m 1h** next to the countdown; the current one is lit. It saves `check_interval` and reloads the watcher, like ⚙ Settings. Manual: no PR check by itself, not even at login; only **Check now** checks, and **Pause** turns that off too. Updates still run on their own schedule. Where the Stale-main guard holds PRs, Manual asks first: they stay blocked until you press **Check now** |
-| Change the look | The theme button next to ⚙ Settings, or ⚙ Settings → **Theme**, in two groups: **Default** (Auto, Light, Dark) and **Colour themes** (Ocean Breeze, Cosmic Purple, Steampunk). Auto follows macOS and is the default. This browser keeps it |
+| Change the look | The theme button next to ⚙ Settings, or ⚙ Settings → **Theme**, in two groups: **Default** (Auto, Light, Dark) and **Colour themes** (Ocean Breeze, Cosmic, Steampunk). Auto follows macOS and is the default. This browser keeps it |
 | Check right now | **Check now** — it says what it found ("held web #77", "nothing new"). Or `bin/pr-watch-ctl.sh run` |
 | Stop the PR checks for a while | **Pause** → *1 hour* or *until I resume*: no PR checks, holds or PR notifications. It stays paused after a restart and after an update. Updates still run. `pr-watch-ctl.sh pause [seconds]` / `resume` |
 | Silence notifications | the **Notifications** switch, or `pr-watch-ctl.sh notify-off` (a critical error still notifies) |

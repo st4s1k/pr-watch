@@ -185,7 +185,7 @@ class Colours(unittest.TestCase):
                     self.assertGreaterEqual(contrast(tokens[text], background), 4.5)
 
     def test_cosmic_sky_keeps_the_headings_readable(self):
-        """The sky's gradient, also under the violet glows."""
+        """The sky's gradient, also under the faint violet glows."""
         self.page_is_readable("cosmic")
 
     def test_ocean_page_keeps_the_headings_readable(self):
@@ -984,13 +984,13 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(bg), "rgb(15, 17, 21)")
         page.click("#themeBtn")                           # the header menu: two headings, each group's themes under it
         self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu .menuhead, #themeMenu [role=menuitemradio] b')].map(e => e.textContent)"),
-                         ["Default", "Auto", "Light", "Dark", "Colour themes", "Ocean Breeze", "Cosmic Purple", "Steampunk"])
+                         ["Default", "Auto", "Light", "Dark", "Colour themes", "Ocean Breeze", "Cosmic", "Steampunk"])
         picked = "[document.getElementById('themeMenu').hidden, document.documentElement.dataset.theme," \
                  " [...document.querySelectorAll('#themeMenu [aria-checked=true]')].map(b => b.dataset.themePick)," \
                  " document.activeElement.dataset.themePick]"
         page.click('#themeMenu [data-theme-pick="cosmic"]')   # the menu stays open, the picked theme keeps the focus
         self.assertEqual(page.js(picked), [False, "cosmic", ["cosmic"], "cosmic"])
-        self.assertEqual(page.js(bg), "rgb(14, 10, 36)")
+        self.assertEqual(page.js(bg), "rgb(18, 20, 40)")
         self.assertIn("radial-gradient", page.js("getComputedStyle(document.body).backgroundImage"), "the starfield")
         page.key("ArrowUp", 38)                           # the keys too: Enter and Space pick, the menu stays
         page.key("Enter", 13)
@@ -1024,7 +1024,7 @@ class Pages(unittest.TestCase):
                                  " document.getElementById(g.getAttribute('aria-labelledby')).textContent,"
                                  " [...g.querySelectorAll('[role=menuitemradio] b')].map(b => b.textContent)])"),
                          [["group", "Default", ["Auto", "Light", "Dark"]],
-                          ["group", "Colour themes", ["Ocean Breeze", "Cosmic Purple", "Steampunk"]]])
+                          ["group", "Colour themes", ["Ocean Breeze", "Cosmic", "Steampunk"]]])
         heads = page.js("[...document.querySelectorAll('#themeMenu .menuhead')].map(h => [h.textContent,"
                         " h.matches('button, a[href], input, [role], [tabindex]') || (h.focus(), document.activeElement === h),"
                         " h.getClientRects().length > 0])")
@@ -1987,7 +1987,7 @@ class Pages(unittest.TestCase):
 
     def test_the_header_keeps_to_one_line_with_an_update_waiting(self):
         page, show_update, watched = self.header_page()
-        page.js("applyTheme('cosmic')")                   # the maintainer's theme, at his window's width and wider
+        page.js("applyTheme('cosmic')")                   # a sky theme, at the maintainer's window width and wider
         label = "getComputedStyle(document.querySelector('#coffeeBtn span')).display !== 'none'"
         for owner in self.OWNERS:                         # the owner line makes the title box wider, or taller
             watched(owner)

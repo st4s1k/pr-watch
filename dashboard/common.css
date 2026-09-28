@@ -1,5 +1,5 @@
 /* Shared by index.html (dashboard) and setup.html (wizard); the server inlines it into both pages. */
-/* Themes: Light, Dark, Ocean Breeze, Cosmic Purple, Steampunk, and Auto (no data-theme, or "auto": Light or Dark as
+/* Themes: Light, Dark, Ocean Breeze, Cosmic, Steampunk, and Auto (no data-theme, or "auto": Light or Dark as
    macOS is set). <html data-theme> is set by common.js before the page paints. Every theme defines the same tokens;
    the tests check that, the contrast of each text/background pair, and that both copies of Dark stay equal.
    --on-* is the text on a filled colour (buttons, badges); --hl is the highlight (current preset, page). */
@@ -79,16 +79,16 @@
 /* theme: cosmic */
 :root[data-theme="cosmic"] {
   color-scheme: dark;
-  --bg: #0e0a24; --panel: #1a1440; --line: #2f2766; --text: #eee9ff; --muted: #aea4dc;
-  --blue: #b9a2ff; --blue-bg: #2a2163; --amber: #fcd36a; --amber-bg: #3a2a17;
-  --green: #6ee7b7; --green-bg: #12353a; --red: #ff8fa3; --red-bg: #431a3d;
-  --me: #f58ee0; --me-bg: #3d1a4f; --focus: #5ee6f5; --hl: #6ff0ff; --hl-bg: #123a52;
-  --grey: #b3aad9; --grey-bg: #2a2256;
-  --shadow: 0 0 0 1px rgba(185,162,255,.13), 0 10px 30px rgba(4,2,16,.55);
-  --primary-bg: linear-gradient(135deg, #7c3aed, #b021c9); --primary-ink: #7c3aed; --on-primary: #ffffff;
+  --bg: #121428; --panel: #1b1e38; --line: #2e3256; --text: #e9eaf6; --muted: #a6a9c9;
+  --blue: #a9b0ee; --blue-bg: #262a55; --amber: #eccd7e; --amber-bg: #372e1e;
+  --green: #86d8b9; --green-bg: #183437; --red: #efa0ae; --red-bg: #3d2236;
+  --me: #d9a6dc; --me-bg: #362447; --focus: #95cfe6; --hl: #a3def0; --hl-bg: #1b3447;
+  --grey: #adb0d0; --grey-bg: #282b50;
+  --shadow: 0 0 0 1px rgba(169,176,238,.11), 0 10px 30px rgba(3,4,14,.5);
+  --primary-bg: linear-gradient(135deg, #5b63c9, #715cb4); --primary-ink: #5b63c9; --on-primary: #ffffff;
   --on-green: #07151a; --on-red: #1d0612; --on-me: #1d0620; --scrim: rgba(6,3,20,.62);
 }
-/* Cosmic Purple's sky: a violet/indigo gradient and three layers of faint stars (CSS only, fixed, no motion) */
+/* Cosmic's sky: a night-blue gradient with a hint of violet and three layers of faint stars (CSS only, fixed, no motion) */
 :root[data-theme="cosmic"] body {
   background-color: var(--bg);
   background-image:
@@ -99,10 +99,10 @@
     radial-gradient(1.5px 1.5px at 89px 97px, rgba(255,255,255,.7) 50%, transparent 52%),
     radial-gradient(1.5px 1.5px at 241px 263px, rgba(230,210,255,.6) 50%, transparent 52%),
     radial-gradient(2px 2px at 311px 59px, rgba(255,255,255,.55) 50%, transparent 52%),
-    radial-gradient(1200px 720px at 8% -12%, rgba(124,58,237,.34), transparent 62%),
-    radial-gradient(900px 640px at 105% 108%, rgba(192,38,211,.20), transparent 60%),
-    radial-gradient(700px 420px at 70% 30%, rgba(79,70,229,.14), transparent 70%),
-    linear-gradient(165deg, #171042 0%, #0e0a2a 45%, #080519 100%);
+    radial-gradient(1200px 720px at 8% -12%, rgba(124,58,237,.16), transparent 62%),
+    radial-gradient(900px 640px at 105% 108%, rgba(150,80,200,.08), transparent 60%),
+    radial-gradient(700px 420px at 70% 30%, rgba(79,70,229,.10), transparent 70%),
+    linear-gradient(165deg, #171a33 0%, #121428 45%, #0b0d1d 100%);
   background-size: 211px 211px, 211px 211px, 211px 211px, 211px 211px, 293px 293px, 293px 293px, 397px 397px,
     100% 100%, 100% 100%, 100% 100%, 100% 100%;
   background-attachment: fixed;

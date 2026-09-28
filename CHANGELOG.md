@@ -6,6 +6,28 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Background reviews: no refused steps, and the lock always folded away
+
+- **Fixed** A background review ran steps its "don't ask" mode refused: folding away its finished lock, a config
+  lookup written `~/.claude/...`, deleting its own status file, `FINAL=1 review-status.py`, a claim with
+  `; echo $?`. The finished lock then stayed on the PR in full. Each step now fits the session's list: one plain
+  command per call (the skill spells out every step so, with pr-watch's scripts as the prompt names them, also in
+  the desktop app), the `~/` spellings and `rm` in its own folder allowed,
+  `review-status.py --final`, and `watch-prs.py hide`, `resolve` and `threads` for the GitHub steps a plain `gh`
+  call cannot do.
+- **Added** The end of every pass (its release, a Stop, its time limit) folds away any of your dismissed review
+  locks on that PR still shown in full, while `gh` posts as you. A step a background review is refused anyway shows
+  in **Errors** once, with the command.
+- **Added** **Review now** on each **Your turn** card, also after a pass that was stopped or failed: the PR goes
+  first in line and starts at once when no other review runs. Outside the working hours it waits for them; with
+  nothing new since its last pass, over the size or the daily limit it does not start, and the card says why.
+  `pr-watch-ctl.sh review-now web 77` does the same.
+- **Changed** A pass stopped at its time limit is tried once more by itself, after the PRs that wait (in Manual, at
+  the next **Check now**); stopped there a second time, it only notifies. A pass you stop with **Stop** is not tried
+  again.
+
 ## v1.6.3 · 2026-09-28
 
 ### Long file paths no longer run off the page

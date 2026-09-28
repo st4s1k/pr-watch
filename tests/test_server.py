@@ -1848,6 +1848,33 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (400, "web #77: no background session"))
         self.assertEqual(self.api.call("/api/action", {"action": "review-stop", "repo": "web"})[1]["message"], "which PR?")
 
+    def test_review_now_puts_a_card_first_in_line_and_starts_it(self):
+        """Seen live: a PR whose pass was stopped had no way back from the dashboard; only a new event queued it."""
+        def review_now(repo, number):
+            code, answer = self.api.call("/api/action", {"action": "review-now", "repo": repo, "pr": number})
+            return code, answer["message"]
+        self.assertEqual(review_now("api", 209), (400, "api #209: its review runs already"))
+        self.assertEqual(review_now("api", 215), (200, "api #215 is in line already"))
+        self.assertEqual(review_now("web", 77), (400, "web #77: no review: nothing new since its last pass"),
+                         "its pass is over; the card may still show it in Your turn until the next refresh")
+        self.box.repo("acme/web", lambda data: [pr.update(headRefOid="8" * 40) for pr in data["prs"] if pr["number"] == 81])
+        self.assertEqual(review_now("web", 81),
+                         (200, "web #81 is first in line: it starts at the first check after the review that runs now"))
+        self.assertEqual(pr(self.api.status(), "web", 81)["queued"]["why"], "auto")
+        self.assertIn("web PR 81: background review asked for from the dashboard", self.box.state_file("actions.log"))
+        self.api.call("/api/action", {"action": "review-stop", "repo": "api", "pr": 209})    # stopped: nothing runs
+        self.assertEqual(review_now("api", 209), (200, "api #209: review starting in the background"))
+        started = lambda: [args[args.index("-s") + 1] for args in self.box.tmux()   # noqa: E731
+                           if args[0] == "new-session" and "pr-watch-timer" not in args]
+        self.assertEqual(self.box.wait_for(started), ["pr-watch-api-209"], "at once: the latest ask goes first")
+        waiting = lambda: sorted(entry["pr"] for entry in json.loads(self.box.state_file("background/queue.json")))  # noqa
+        self.assertTrue(self.box.wait_for(lambda: waiting() == [81, 215]), waiting())
+        self.box.repo("acme/web", lambda data: [pr.update(headRefOid="7" * 40) for pr in data["prs"] if pr["number"] == 77])
+        self.box.edit_config(lambda c: c["auto_review"].update(max_lines=100))
+        self.assertEqual(review_now("web", 77), (400, "web #77: no review: it has 320 lines, over automatic review's "
+                                                      "limit of 100 (⚙ Settings)"))
+        self.assertEqual(review_now("web", "x"), (400, "which PR?"))
+
     def test_the_setup_checks_tmux_and_claude_code_and_installs_them_with_brew(self):
         missing = {"PR_WATCH_TMUX": os.path.join(self.box.home, "no-tmux"),
                    "PR_WATCH_CLAUDE": os.path.join(self.box.home, "no-claude")}

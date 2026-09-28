@@ -24,6 +24,8 @@ echo "This session: $SESSION (claim and release a review pass with it)."
 if [ -n "${PR_WATCH_BACKGROUND:-}" ]; then
   echo "This is a background review session that $TITLE started (tmux session $PR_WATCH_BACKGROUND): review only"
   echo "the PR your prompt names, with the claim and release it gives. Do not arm the monitor."
+  echo "It runs in don't-ask mode: each Bash call is one plain command with its values written in (no ;, &&, \$(...)"
+  echo "or VAR=value in front), or it is refused. The pr-review skill's \"In a background session\" has each step."
   exit 0
 fi
 "$PY" "$HERE/prwatch.py" auto-review

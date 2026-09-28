@@ -474,6 +474,96 @@ class Watcher(unittest.TestCase):
             self.assertEqual(json.loads(box.state_file("review-count.json")).popitem()[1], 1)
 
 
+FINISHED = ("### \U0001F7E2 reviewed: all 6 steps done\n\n\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E9\n\n"
+            "| | Step | What it does | State |\n|---|---|---|---|\n\nFinished 10:40 UTC.")
+
+
+class PassSteps(unittest.TestCase):
+    """watch-prs.py release, hide, resolve and threads: a pass's GraphQL steps as one plain command each, and the
+    safety net at the end of every pass. Seen live: a background session's own fold step was refused (don't-ask
+    mode), and its finished lock stayed on the PR in full."""
+
+    def setUp(self):
+        self.box = Sandbox(seed=False)
+        self.addCleanup(self.box.close)
+
+        def review(id_, state, body, login="octo-reviewer", **more):
+            return dict({"id": id_, "user": {"login": login}, "state": state, "body": body,
+                         "submitted_at": "2026-09-25T10:00:00Z"}, **more)
+        self.box.repo("acme/api", lambda data: data["reviews"].update({"215": [
+            review(1, "DISMISSED", FINISHED),                                         # the finished lock, shown
+            review(2, "CHANGES_REQUESTED", "### \U0001F7E1 reviewing: step 2 of 6, Ticket"),   # a lock that holds
+            review(3, "DISMISSED", "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push "
+                                   "so they run again."),                             # a hold of the guard
+            review(4, "DISMISSED", "The header overlaps the menu. Please add a test."),   # a finding
+            review(5, "DISMISSED", FINISHED, login="anna"),                           # someone else's
+            review(6, "DISMISSED", "reviewing: starting.", minimized=True),           # folded already
+            review(7, "DISMISSED", "reviewing: starting.", node_id="PRR_kwDOseven"),  # a stopped pass's lock
+        ]}))
+
+    def folded(self):
+        return [m["fields"]["id"] for m in self.box.mutations()
+                if m["path"] == "graphql" and "minimizeComment" in m["fields"]["query"]]
+
+    def test_the_end_of_a_pass_folds_away_the_finished_lock_and_nothing_else(self):
+        release = self.box.run(WATCH + ["release", "api", "215", "session-a"])
+        self.assertEqual((release.returncode, release.stdout),
+                         (0, "nothing to release on api PR 215\nfolded away 2 finished locks on api PR 215\n"),
+                         release.stderr)
+        self.assertEqual(self.folded(), ["PRR_1", "PRR_kwDOseven"])
+        again = self.box.run(WATCH + ["release", "api", "215", "session-a"])
+        self.assertEqual((again.stdout, len(self.folded())), ("nothing to release on api PR 215\n", 2), "folded once")
+        self.assertEqual((errors(self.box) if self.box.state_file("errors.log") else {}, self.box.unhandled()), ({}, []))
+
+    def test_nothing_is_folded_while_gh_posts_as_someone_else_and_a_failure_never_stops_the_release(self):
+        self.box.hosts(lambda h: h["github.com"].update(login="someone-else"))
+        other = self.box.run(WATCH + ["release", "api", "215", "session-a"])
+        self.assertEqual((other.returncode, other.stdout.splitlines()[-1], self.folded()),
+                         (0, "lock not folded away: gh is logged in as someone-else, not octo-reviewer: nothing "
+                             "folded away on github.com", []))
+        self.box.hosts(lambda h: h["github.com"].update(login="octo-reviewer"))
+        self.box.repo("acme/api", lambda data: data.update(graphql_error="gh: API rate limit exceeded (HTTP 403)"))
+        failed = self.box.run(WATCH + ["release", "api", "215", "session-a"])
+        self.assertEqual((failed.returncode, self.folded()), (0, []), failed.stderr)
+        [record] = errors(self.box).values()
+        self.assertEqual((record["source"], record["severity"], record["message"], record["link"]),
+                         ("review passes", "warning", "api PR 215: finished review lock not folded away: gh api graphql: "
+                          "gh: API rate limit exceeded (HTTP 403)", "https://github.com/acme/api/pull/215"))
+        self.assertIn("Hide → Outdated", record["fixHint"])
+
+    def test_hide_resolve_and_threads(self):
+        def threads(data):
+            data["review_threads"] = {"215": [
+                {"id": "PRRT_1", "isResolved": False, "isOutdated": True, "resolvedBy": None, "path": "src/app.py",
+                 "line": 31, "comments": {"nodes": [
+                     {"databaseId": 7011, "author": {"login": "octo-reviewer"},
+                      "body": "The reminder is read first.\n\nExpected: send first."},
+                     {"databaseId": 7012, "author": {"login": "lena"}, "body": "done"}]}},
+                {"id": "PRRT_2", "isResolved": True, "resolvedBy": {"login": "lena"}, "path": "README.md", "line": 3,
+                 "comments": {"nodes": [{"databaseId": 7013, "author": {"login": "octo-reviewer"}, "body": "Typo."}]}}]}
+        self.box.repo("acme/api", threads)
+        hide = self.box.run(WATCH + ["hide", "api", "215", "4"])
+        self.assertEqual((hide.returncode, hide.stdout, self.folded()),
+                         (0, "folded away review 4 on api PR 215\n", ["PRR_4"]))
+        missing = self.box.run(WATCH + ["hide", "api", "215", "99"])
+        self.assertEqual((missing.returncode, missing.stderr),
+                         (1, "hide failed: gh api repos/acme/api/pulls/215/reviews/99: gh: Not Found (HTTP 404)\n"))
+        listed = self.box.run(WATCH + ["threads", "api", "215"])
+        self.assertEqual(listed.stdout, "PRRT_1 open outdated src/app.py:31 comment 7011\n"
+                                        "  octo-reviewer: The reminder is read first. Expected: send first.\n"
+                                        "  lena: done\n"
+                                        "PRRT_2 resolved by lena README.md:3 comment 7013\n"
+                                        "  octo-reviewer: Typo.\n")
+        resolved = self.box.run(WATCH + ["resolve", "api", "PRRT_1"])
+        self.assertEqual((resolved.returncode, resolved.stdout), (0, "resolved thread PRRT_1 on api\n"))
+        self.assertTrue(self.box.run(WATCH + ["threads", "api", "215"]).stdout.startswith(
+            "PRRT_1 resolved by octo-reviewer outdated src/app.py:31"))
+        self.assertEqual(self.box.run(WATCH + ["threads", "api", "209"]).stdout, "no review threads on api PR 209\n")
+        for wrong in (["hide", "api", "215"], ["hide", "api", "x", "4"], ["resolve", "api"], ["threads", "api", "PRRT_1"]):
+            self.assertTrue(self.box.run(WATCH + wrong).stderr.startswith("usage: watch-prs.py "), wrong)
+        self.assertEqual(self.box.unhandled(), [])
+
+
 class Schedule(unittest.TestCase):
     """The LaunchAgent starts the watcher every 10 s (PR_WATCH_TICK=1, as its plist sets it); such a start checks
     only check_interval (60 s here) after the end of the last check, or when Check now asked. On the test clock: a

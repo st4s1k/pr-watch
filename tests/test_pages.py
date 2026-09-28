@@ -1732,6 +1732,53 @@ class Pages(unittest.TestCase):
                          ["Background reviews need tmux", "/setup"])
         self.assertEqual(page.errors(), [])
 
+    def test_review_now_on_a_card_says_what_happens(self):
+        """Seen live: a PR whose background pass was stopped had no way back from the dashboard but a new event.
+        Review now is on each Your turn card while reviews run in the background; what stops it is said on the card."""
+        box = Sandbox()                                   # its own server: api #215 and #209 wait, nothing runs
+        self.addCleanup(box.close)
+        box.background_on()
+        box.edit_config(lambda c: c["auto_review"].update(max_lines=1))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-215') !== null")
+        buttons = "[...document.querySelectorAll('[data-revnow]')].map(b => b.closest('.card').id)"
+        self.assertEqual(page.js(buttons), ["pr-api-215", "pr-api-209"], "on the Your turn cards only")
+        page.click("#pr-api-215 [data-revnow]")
+        said = "api #215: no review: it has 2 lines, over automatic review's limit of 1 (⚙ Settings)"
+        self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
+                         said)
+        note = "document.querySelector('#pr-api-215 .pills .note').textContent"
+        self.assertEqual(page.wait(note), said[10:], "the card says why")
+        page.js("state.seen = true; load()")
+        self.assertEqual(page.wait(f"!state.seen && {note}"), said[10:], "a new status: nothing changed, it stays")
+        box.edit_config(lambda c: c["auto_review"].update(max_lines=None))
+        page.js("load()")
+        self.assertEqual(page.wait(f"{note} === 'review: auto' && {note}"), "review: auto", "a new limit: said no more")
+        page.js(f"reviewNowSaid['api#215'] = {{text: 'an old answer', facts: cardFacts(allPrs().find(p => p.number === 215))}}")
+        page.click("#pr-api-215 [data-revnow]")
+        page.wait("document.getElementById('toastText').textContent === 'api #215: review starting in the background'")
+        self.assertEqual(page.js("reviewNowSaid['api#215'] || null"), None, "a press that works says no more why not")
+        self.assertTrue(box.wait_for(lambda: "pr-watch-api-215" in box.state_file("background/sessions.json")))
+        page.js("load()")
+        page.wait("document.querySelector('#pr-api-215.card.reviewing') !== null")
+        self.assertEqual(page.js(buttons), ["pr-api-209"], "not on a card being reviewed")
+        for theme in ("light", "dark"):                   # a link like Unblock, readable on the card
+            page.js(f"applyTheme('{theme}')")
+            colour = page.js("getComputedStyle(document.querySelector('#pr-api-209 [data-revnow]')).color")
+            under = page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="
+                            " getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))")
+            self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, theme)
+        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # 209 waits in line
+            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": "2026-09-25T10:00:00Z"}], out)
+        page.js("load()")
+        page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === 'review: next in the background'")
+        self.assertEqual(page.js(buttons), [], "not on a card already in line")
+        box.edit_config(lambda c: c["auto_review"].update(enabled=False))
+        page.js("load()")
+        page.wait("state.background && state.background.active === false")
+        self.assertEqual(page.js(buttons), [], "automatic review off: no background pass to start")
+        self.assertEqual(page.errors(), [])
+
     def test_the_setup_saves_each_repos_local_folder(self):
         setup = self.page(f"{self.base}/setup?t={self.token}",
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")

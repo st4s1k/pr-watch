@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Your edits to a skill survive an update
+
+- **Fixed** An update replaced the skills without a word, so an edit made through `~/.claude/skills/<name>` was
+  lost. Now it first keeps every skill file you changed or added in `<state folder>/skill-edits/<time>/`, and says
+  which, and where, in Errors and in one notification.
+- **Changed** In a git checkout, an edited skill no longer holds the update back: the files the release changes are
+  kept that way and undone; the others stay as you left them.
+- **Added** Each skill's SKILL.md says in its first lines that it comes from PR Watch, and how to change it for good.
+
 ## v1.8.0 · 2026-09-28
 
 ### Stale guard messages fold away, one hold at a time

@@ -91,6 +91,8 @@ if [ -z "$LINK" ]; then
     while IFS= read -r -d '' file; do [ -e "$REPO_DIR/$file" ] && printf '%s\0' "$file"; done |
     tar -C "$REPO_DIR" --null -T - -cf - | tar -C "$RES" -xf -
   echo "$VERSION" > "$RES/VERSION"
+  # What it ships in skills/: an update keeps the files a person changed there before it swaps the app (update.py)
+  (cd "$RES" && find skills ! -type d ! -name .DS_Store -print0 | xargs -0 shasum -a 256) > "$RES/skills.sha256"
   UPSTREAM=${PR_WATCH_UPSTREAM:-}
   if [ -z "$UPSTREAM" ]; then
     origin=$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null) || origin=""

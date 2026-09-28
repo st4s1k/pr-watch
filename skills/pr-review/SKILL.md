@@ -7,6 +7,10 @@ metadata:
   skill-docs-version: "1"
 ---
 
+<!-- From PR Watch. An update replaces this folder: your edits are kept in pr-watch's state folder
+     (skill-edits/) and named in the dashboard's Errors panel. To change it for good, copy this folder to a
+     skill of your own under another name, or change skills/pr-review/ in the pr-watch repository. -->
+
 Works in whichever service repo you are standing in. Resolve the repo and the team's values once, one
 command per Bash call, and write what each prints into the commands below where they say `$REPO`, `$ME`,
 `$TICKETS` or `$PRW`. The values come from the pr-watch `config.json` (see its README; everything is

@@ -111,6 +111,11 @@ shipped is in `CHANGELOG.md`.
 - **Two ways to install, both kept: the DMG app, and a git checkout with `install.sh`** (or `Install PR Watch.command`).
   The DMG stays unsigned until there is an Apple Developer ID: macOS asks once (Open Anyway).
   Why: the maintainer wants both; signing costs a paid Apple account, left for later.
+- **pr-watch's skills are its own: an update replaces them, and keeps your edits aside first.** Files changed or
+  added in them go to `<state_dir>/skill-edits/<time>/`, named in Errors and in one notification; they are never
+  put back by themselves. A change for good goes into a skill of your own, or into pr-watch.
+  Why: the skills are links into the app, so an edit there changes pr-watch's copy; an update lost the
+  maintainer's jira-ticket edit without a word. Putting edits back into a new release could break its skill.
 - **Squashing is never an ask.**
 - **The maintainer's payment details show in every install**, read only from `support.json`.
 - **The theme preview has no lines between the slices**, only a slight shadow to the right of each cut, as if each

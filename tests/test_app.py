@@ -360,6 +360,33 @@ class Built(unittest.TestCase, App):
         with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist")) as plist:
             self.assertIn("<!-- v1.1.0 -->", plist.read())
 
+    def test_edits_to_a_skill_are_kept_before_the_swap(self):
+        """The app ships skills.sha256; a skill file changed through its link, and one added, are kept in the state
+        folder before the old app goes, named in the Errors panel and in one notification."""
+        skill = os.path.join(self.app, PART, "skills", "jira-ticket")
+        with open(os.path.join(self.app, PART, "skills.sha256")) as source:
+            self.assertIn("  skills/jira-ticket/SKILL.md\n", source.read())
+        with open(os.path.join(skill, "SKILL.md"), "a") as out:
+            out.write("\nmy edit\n")
+        with open(os.path.join(skill, "notes.md"), "w") as out:
+            out.write("my notes\n")
+        self.listing()
+        applied = self.py("update.py", "apply", env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        steps = json.loads(applied.stdout)["steps"]
+        edits = os.path.join(self.support, "state", "skill-edits")
+        [stamp] = os.listdir(edits)
+        where = os.path.join(edits, stamp)
+        self.assertEqual(steps[2], f"your edits to the skill jira-ticket kept in {where}", applied.stdout + applied.stderr)
+        self.assertEqual(sorted(os.listdir(os.path.join(where, "jira-ticket"))), ["SKILL.md", "notes.md"])
+        with open(os.path.join(where, "jira-ticket", "SKILL.md")) as source:
+            self.assertTrue(source.read().endswith("\nmy edit\n"))
+        self.assertFalse(os.path.exists(os.path.join(skill, "notes.md")), "the new app is as it shipped")
+        record = self.errors()[f"The update replaced your edits to the skill jira-ticket; kept in {where}"]
+        self.assertEqual((record["severity"], record["detail"]),
+                         ("warning", "skills/jira-ticket/SKILL.md\nskills/jira-ticket/notes.md"))
+        self.assertEqual([note[note.index("-message") + 1] for note in self.box.notifications()],
+                         [f"The update replaced your edits to the skill jira-ticket; kept in {where}."])
+
     def test_a_release_is_an_update_once_its_dmg_is_attached(self):
         """bin/release.sh and the workflow attach the DMG after the release exists: until both files are there it
         is no update. A DMG that does not match (yet) is tried again 30 min later, with no notification."""

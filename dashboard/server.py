@@ -33,15 +33,16 @@ while someone looks at it.
                            released, its lock dismissed), Close closes a finished pass's window now (DRY_RUN=1:
                            says it would), or
                            {"action": "interval", "seconds": 0|60|300|900|1800|3600}: a header preset; sets
-                           check_interval in config.json, then rewrites and reloads the LaunchAgent like a
-                           Settings save ("checking every 5 min"; one that runs another copy is left there).
-                           0 is Manual: the LaunchAgent gets no check at load, and its starts every 5 min only
-                           look for updates, so only Check now starts a check, or
+                           check_interval in config.json, which the watcher reads at its next start ("checking
+                           every 5 min"; one that runs another copy is left there). 0 is Manual, and a new plist
+                           reloaded like a Settings save: the LaunchAgent gets no check at load, and its starts
+                           every 5 min only look for updates, so only Check now starts a check, or
                            {"action": "take-watcher"}: the LaunchAgent ran another copy of pr-watch (watcher
                            "elsewhere" in the status); its plist is rewritten for this copy and reloaded
                            (only this and Install move the watcher between copies).
                            "run" waits for the check to finish and says what it did ("held web #77", "nothing
-                           new"); it is refused while paused. "release" also dismisses the Stale-main guard's
+                           new"); pressed while a check runs, it waits for the one right after that; it is refused
+                           while paused. "release" also dismisses the Stale-main guard's
                            holds on the PRs listed (the ones the dialog showed), in the repos switched off.
                            Unblock and release first check that gh posts as "me".
     GET  /api/config       config.json as saved (paths not expanded), the defaults of the keys it leaves out, the
@@ -51,7 +52,9 @@ while someone looks at it.
                            with gh on its host, and gh logged in as "me" there; a field left out, null or empty
                            takes its default and is saved with it); check=true stops there.
                            Otherwise the old file goes to config.json.bak, the new one is written atomically,
-                           and a changed check_interval or label rewrites the LaunchAgent plist and reloads it.
+                           and a change that changes the LaunchAgent plist (the label, the state folder, Manual
+                           or not) rewrites it and reloads it, as does a new interval with a plist an older
+                           version wrote; a new check_interval alone needs no reload.
                            A save that turns the Stale-main guard on somewhere answers {"needsGuard": true,
                            "guard": {"repos", "holds", "errors"}} (the PRs it would hold now) and saves nothing
                            until sent again with "guardConfirmed": [those repos]. A save that turns it off (or
@@ -131,7 +134,6 @@ setup request that breaks.
 import fcntl
 import json
 import os
-import plistlib
 import re
 import secrets
 import signal
@@ -175,6 +177,7 @@ ACTIONS = {"pause": "pause", "resume": "resume", "run": "run", "blocker-on": "bl
 REPO_ACTIONS = {"repo-blocker-on": "blocker-on", "repo-blocker-off": "blocker-off",
                 "repo-auto-review-on": "auto-review-on", "repo-auto-review-off": "auto-review-off"}
 INTERVAL_PRESETS = (0, 60, 300, 900, 1800, 3600)    # the header's Manual (0) 1m 5m 15m 30m 1h
+PLIST_KEYS = ("label", "state_dir", "check_interval")   # the settings the watcher's plist is made of (render_plist)
 SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
 PRESETS_FILE = os.environ.get("PR_WATCH_PRESETS") or os.path.join(REPO_DIR, "presets", "default-presets.json")
 NOT_CI = ("slack",)                                  # notification workflows are not checks
@@ -276,29 +279,20 @@ def repos_config():
     return prwatch.load(allow_missing=True)["repos"]
 
 
-def interval():
-    """The watcher's StartInterval from its plist, so the page can count down to the next check. 0: manual (a plist
-    with no check at load: only Check now starts a check; its StartInterval, if any, starts only the update step)."""
-    try:  # the plist is what launchd really uses; config.json is the fallback
-        with open(PLIST, "rb") as plist:
-            job = plistlib.load(plist)
-        return int(job.get("StartInterval", 0)) if job.get("RunAtLoad") else 0
-    except (OSError, ValueError, plistlib.InvalidFileException):
-        return int(SETTINGS.get("check_interval", 60))
-
-
 # ---------- watcher state and health ----------
 
 def watcher(config=None):
+    """The watcher's state for the chip. lastCheck: when the last check started; lastFinished: when the last one
+    finished its work (health.json), the age ("OK · 12 s ago"); lastEnd: when the last one ended, also one that broke
+    (prwatch.last_end), the countdown ("next in 48 s": that end + interval, the watcher's own rule); secondsAgo: since
+    the later of lastCheck and lastEnd, so a watcher idle between two checks an hour apart is not late, and one that
+    stopped starting them is; interval: check_interval (prwatch.interval_of); asked: Check now's flag waits (the
+    start that runs checks again at its end)."""
     config = config or prwatch.load(allow_missing=True)
     running = prwatch.agent_loaded(LABEL)
-    last, ago = None, None
-    try:
-        with open(os.path.join(WATCH_DIR, ".pr-watchd.last")) as mark:
-            last = mark.read().strip()
-        ago = int((datetime.now(timezone.utc) - utc(last)).total_seconds())
-    except (OSError, ValueError):
-        pass
+    last, end = prwatch.mark_of(WATCH_DIR, ".pr-watchd.last"), prwatch.last_end(config)
+    latest = max(filter(None, (last, end)), default=None)   # stamps sort as times
+    ago = int((datetime.now(timezone.utc) - utc(latest)).total_seconds()) if latest else None
     checking = False                                      # a cycle holds this lock while it runs
     try:
         with open(os.path.join(WATCH_DIR, ".pr-watchd.lock"), "a") as lock:
@@ -309,9 +303,10 @@ def watcher(config=None):
     except OSError:
         pass
     return {"running": running, "installed": os.path.exists(PLIST), "elsewhere": prwatch.watcher_elsewhere(config),
-            "lastCheck": last, "secondsAgo": ago,
-            "lastFinished": prwatch.read_health(config).get("finishedAt"),   # the chip's "OK · 30 s ago"
-            "interval": interval(), "checking": checking, "paused": prwatch.pause_state(config),
+            "lastCheck": last, "lastFinished": prwatch.read_health(config).get("finishedAt"), "lastEnd": end,
+            "secondsAgo": ago, "interval": prwatch.interval_of(config), "checking": checking,
+            "paused": prwatch.pause_state(config),
+            "asked": os.path.exists(os.path.join(WATCH_DIR, prwatch.CHECK_NOW_FILE)),
             "blocker": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-block")),
             "notify": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-notify"))}
 
@@ -328,7 +323,8 @@ def failing_text(names, kinds):
 def health_of(w, health, now=None, fetch=None, looks=False):
     """One chip for the header: {"level": green|amber|red|grey, "kind": ok|down|paused|plain, "text",
     "since", "detail"}. The page adds the times: "GitHub down since 14:02", and "OK · 30 s ago" from the
-    watcher's last finished check (lastFinished), or "checking now" alone while a check runs.
+    watcher's last finished check (lastFinished), or "checking now" alone while a check runs. Late: no check
+    started an interval after the last one ended (secondsAgo, watcher()).
     `fetch` is the dashboard's own GitHub error ({"repos", "kind", "detail"}, the banner): the chip is
     never green while a repo failed, in the watcher's last check or in the dashboard's own read.
     `looks`: the watcher looks for updates by itself (update_check_interval > 0), also while paused."""
@@ -1149,9 +1145,10 @@ def every_text(seconds):
 
 
 def set_interval(seconds):
-    """A header preset: check_interval in config.json, then the LaunchAgent rewritten and reloaded the way a
-    Settings save does it (reload_agent; paused: it checks at the new interval once you resume; not installed: only
-    the config; running another copy: left there). 0 is Manual. Returns (ok, message)."""
+    """A header preset: check_interval in config.json, which the watcher reads at its next start; Manual or back
+    rewrites and reloads the LaunchAgent the way a Settings save does it (follow_config; paused: it checks at the new
+    interval once you resume; not installed: only the config; running another copy: left there). 0 is Manual.
+    Returns (ok, message)."""
     if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in INTERVAL_PRESETS:
         return False, "not a preset: " + ", ".join(every_text(s) for s in INTERVAL_PRESETS)
     if not config_exists():
@@ -1159,7 +1156,7 @@ def set_interval(seconds):
     old = prwatch.load()
     every = f"checking every {every_text(seconds)}" if seconds else "manual checking"
     installed = os.path.exists(os.path.join(HOME, "Library", "LaunchAgents", old["label"] + ".plist"))
-    if int(old["check_interval"]) == seconds and (not installed or interval() == seconds):
+    if old["check_interval"] == seconds:                  # not int(): one written by hand may not be a number
         return True, every
     if DRY_RUN:
         return True, f"would be {every} (dry run)"
@@ -1169,7 +1166,7 @@ def set_interval(seconds):
     use_settings(prwatch.load())
     if not installed:
         return True, every + " once the watcher is installed"
-    done = reload_agent(old["label"], SETTINGS)
+    done = follow_config(old, SETTINGS)
     if any("left there" in line for line in done):
         return True, f"{every} saved here; {done[0]}"
     held = prwatch.pause_state(SETTINGS)
@@ -1271,6 +1268,23 @@ def release_answer(turning, request):
     return release(turning, listed)
 
 
+def follow_config(old, config):
+    """The LaunchAgent after a save that changed a setting its plist is made of (PLIST_KEYS), from config `old` to
+    `config`. The watcher reads check_interval at each start, so a new interval alone needs no reload. A plist on
+    disk that is not the one `config` renders (the label, the state folder, Manual or not changed; or an older
+    version wrote it, as update.reapply finds it), or a watcher that is not loaded (a pause of an older version took
+    it out of launchd), is rewritten and reloaded (reload_agent; one that runs another copy is left there). Returns
+    what it did."""
+    try:
+        with open(os.path.join(HOME, "Library", "LaunchAgents", old["label"] + ".plist")) as current:
+            same = current.read() == prwatch.render_plist(config)
+    except OSError:
+        same = False
+    if same and prwatch.agent_loaded(old["label"]):
+        return [f"checking every {every_text(config['check_interval'])}, no reload needed"]
+    return reload_agent(old["label"], config)
+
+
 def reload_agent(old_label, config, move=False):
     """Rewrites the plist for `config` and reloads the LaunchAgent. Returns what it did. A LaunchAgent that runs
     another copy stays there, unless `move` (Run it from here): a setting changed here must not take it."""
@@ -1324,9 +1338,9 @@ def apply_config(raw, check_only, request=None):
     released = release_answer(turning_off, request)
     if released:
         applied.append(said(released))
-    if existed and os.path.exists(os.path.join(HOME, "Library", "LaunchAgents", old["label"] + ".plist")) and (
-            SETTINGS["label"] != old["label"] or int(SETTINGS["check_interval"]) != int(old["check_interval"])):
-        applied += reload_agent(old["label"], SETTINGS)
+    if existed and os.path.exists(os.path.join(HOME, "Library", "LaunchAgents", old["label"] + ".plist")) \
+            and any(SETTINGS[key] != old[key] for key in PLIST_KEYS):
+        applied += follow_config(old, SETTINGS)
     os.makedirs(WATCH_DIR, exist_ok=True)
     save_address()
     cache["at"] = 0.0

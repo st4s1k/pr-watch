@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""The watcher: one cycle per call, started every check_interval seconds by a LaunchAgent (0 = manual: only
-Check now starts one, `pr-watch-ctl.sh run`; the other starts only look for updates, step 3).
+"""The watcher: one cycle per call. A LaunchAgent starts it every 10 s (prwatch.TICK), and such a start checks
+only when a check is due: check_interval seconds after the end of the last one, so checks never overlap and a long
+one does not have the next start right after it; or at once when Check now asked for one (prwatch.tick_due). A
+start with nothing due ends before it loads anything else. 0 = manual: only Check now starts a check,
+`pr-watch-ctl.sh run`; the other starts, every 5 min, only look for updates (step 3).
 
 Usage:
-    pr-watchd.py                              one cycle over every repo in config.json
+    pr-watchd.py                              one cycle over every repo in config.json, due or not
+    PR_WATCH_TICK=1 pr-watchd.py              a start of the LaunchAgent (its plist sets it): a cycle only when due
     DRY_RUN=1 pr-watchd.py                    print what it would do; post, log, notify and write nothing
     DRY_RUN=1 FORCE_BLOCK=1 pr-watchd.py      same, with the Stale-main guard on in every repo
 
@@ -47,9 +51,9 @@ it is not blocked again until a new push, which clears the entry.
    for a review to end (it tries again each cycle), one notification ("Update available: v1.2.0") and one
    line in events.log. A failing fetch is recorded in update.json and errors.log (the Errors panel, as is a
    refused automatic update), is tried again after 30 min at most, and never stops the PR checks. Pause and
-   Manual stop the PR checks, never this step: while paused, and in Manual (check_interval 0) on each start
-   Check now did not ask for (the LaunchAgent starts one every 5 min, prwatch.UPDATE_TICK), the watcher runs
-   step 3 alone. An update posts nothing on GitHub. The pause stays through an update and its reload.
+   Manual stop the PR checks, never this step: while paused (every 5 min, prwatch.UPDATE_TICK), and in Manual
+   (check_interval 0) on each start Check now did not ask for (the LaunchAgent starts one every 5 min), the
+   watcher runs step 3 alone. An update posts nothing on GitHub. The pause stays through an update and its reload.
 
 4. Background reviews (bin/background.py), while automatic review is on with auto_review.background (the
    default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
@@ -66,12 +70,15 @@ Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-block (no holds 
 .pr-watchd.no-notify (no notifications; events are still logged), .pr-watchd.paused ({"since", "until"}:
 only step 3 runs while it stands; a timed pause that has run out is removed and the cycle runs; set while a cycle
 runs, it skips the guard of the repos still to come and the start of a background pass),
-.pr-watchd.check-now (Check now started this run; taken at the start: in Manual only such a run checks PRs).
-Each cycle writes its start time to .pr-watchd.last (launchd counts the interval from the start), holds
-.pr-watchd.lock while it runs, and writes health.json at the end: startedAt, finishedAt, lastGoodAt (the
-last cycle in which every GitHub call worked), badSince, per repo ok / open PRs / the numbers of the PRs waiting for
-a review pass (a repo that failed keeps the last good list) / error / failures in a row / its own lastGoodAt, and
-"failing": each step that fails now ("api block") with its message and since when.
+.pr-watchd.check-now (Check now asked for a check; the start that checks takes it once it holds the lock. One
+pressed during a start, a check or the update step alone, has that start check again right after: launchd starts
+no second copy of a job that runs; in Manual only such a start checks PRs).
+Each cycle writes its start time to .pr-watchd.last, holds .pr-watchd.lock while it runs, writes its end to
+.pr-watchd.done (also after a failure: the next check is due check_interval after it), and health.json: startedAt,
+finishedAt, lastGoodAt (the last cycle in which every GitHub call worked), badSince, per repo ok / open PRs / the
+numbers of the PRs waiting for a review pass (a repo that failed keeps the last good list) / error / failures in a
+row / its own lastGoodAt, and "failing": each step that fails now ("api block") with its message and since when.
+A start that runs step 3 alone writes .pr-watchd.update-step: paused, the next one comes 5 min later.
 actions.log gets each failure once per (repo, step, message): "api block failed: <message>". While the
 same failure goes on, one "api block still failing since 14:02 UTC: <message>" at most every 30 min; when
 that step works again, one "api block recovered (failing since 14:02 UTC)". Each failure also goes to
@@ -96,8 +103,12 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import background  # noqa: E402
 import prwatch  # noqa: E402
+
+if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prwatch.tick_due():
+    sys.exit()                                         # nothing due: it ends here, every 10 s, loading nothing more
+
+import background  # noqa: E402
 import update  # noqa: E402
 
 dry_run = os.environ.get("DRY_RUN") == "1"
@@ -395,12 +406,17 @@ def paused_meanwhile():
 
 
 def check_now():
-    """True when Check now started this run (pr-watch-ctl.sh run leaves a flag for it, taken here)."""
-    try:
-        os.remove(os.path.join(STATE, prwatch.CHECK_NOW_FILE))
-        return True
-    except OSError:
-        return False
+    """True when Check now asked for a check (pr-watch-ctl.sh run leaves a flag for it)."""
+    return os.path.exists(os.path.join(STATE, prwatch.CHECK_NOW_FILE))
+
+
+def mark(name, stamp):
+    """One of the watcher's marks in the state folder (.pr-watchd.last, .pr-watchd.done, ...): a stamp, written
+    whole (the dashboard and the next start read it)."""
+    path = os.path.join(STATE, name)
+    with open(path + ".tmp", "w") as out:
+        out.write(stamp + "\n")
+    os.replace(path + ".tmp", path)
 
 
 def main():
@@ -412,63 +428,84 @@ def main():
     if pause_check() or not (int(CONFIG["check_interval"]) or asked or dry_run):
         # Paused, or a start in Manual that Check now did not ask for: step 3 alone. An update posts nothing on
         # GitHub, and a copy left paused or in Manual would stay on an old version for good.
-        check_for_update()
-        return
-    with open(os.path.join(STATE, ".pr-watchd.lock"), "w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return                                     # the previous cycle is still running
-        started = now()
         if not dry_run:
-            with open(os.path.join(STATE, ".pr-watchd.last"), "w") as last:
-                last.write(started + "\n")
-        last = prwatch.read_health(CONFIG)
-        HEALTH["previous"] = last.get("repos") or {}
-        HEALTH["was_failing"] = last.get("failing") or {}
-        reported_file = os.path.join(STATE, ".reported.json")
-        try:
-            with open(reported_file) as reported_in:
-                reported = json.load(reported_in)
-        except (OSError, ValueError):
-            reported = {}
-        UNBLOCKED.update(load_unblocked())
-        AUTO["today"] = prwatch.auto_today(CONFIG)
-        AUTO["background"] = background.active(CONFIG)[0]
-        blocking_off = os.path.exists(os.path.join(STATE, ".pr-watchd.no-block"))
-        if blocking_off and dry_run:
-            print("SKIP block in every repo (.pr-watchd.no-block)")
-        for repo in CONFIG["repos"]:                   # one failing repo must not stop the others
-            HEALTH["repos"][repo["name"]] = {"ok": True, "prs": None, "waiting": None, "error": None, "step": None,
-                                             "failures": 0}
+            mark(prwatch.ALONE_FILE, prwatch.clock().strftime(prwatch.STAMP))   # paused: again 5 min later
+        check_for_update()
+    else:
+        with open(os.path.join(STATE, ".pr-watchd.lock"), "w") as lock:
             try:
-                reported[repo["name"]] = watch(repo, reported)
-                RAN_OK.add(f"{repo['name']} watch")
-            except Exception as failure:
-                failed(repo, "watch", failure)
-                # the menu bar keeps its last good count, as the dashboard keeps its cards
-                HEALTH["repos"][repo["name"]]["waiting"] = (HEALTH["previous"].get(repo["name"]) or {}).get("waiting")
-            if (repo["blocker"] or force_block) and not blocking_off and not paused_meanwhile():
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return                                 # a check runs: it takes Check now's flag at its end
+            if not dry_run:
                 try:
-                    branch = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
-                    block(repo, branch)
-                    RAN_OK.add(f"{repo['name']} block")
-                except Exception as failure:
-                    failed(repo, "block", failure)
-        run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})
-        log_recoveries()
-        if CLEARED and not dry_run:
-            with open(os.path.join(STATE, "unblocked.json.lock"), "w") as held_lock:
-                fcntl.flock(held_lock, fcntl.LOCK_EX)  # the dashboard writes this file too
-                held = load_unblocked()
-                for key, head in CLEARED.items():
-                    if held.get(key) == head:
-                        del held[key]
-                write_json(os.path.join(STATE, "unblocked.json"), held)
-        if not dry_run:
-            write_json(reported_file, reported)
-        write_health(started)
-        check_for_update()
+                    os.remove(os.path.join(STATE, prwatch.CHECK_NOW_FILE))   # taken: this start checks
+                except FileNotFoundError:              # one that cannot be removed ends the start here: no loop
+                    pass
+            try:
+                check_prs()
+            finally:                                   # also after a failure: the next start is due an interval
+                if not dry_run:                        # after this end, not at the next tick
+                    mark(prwatch.DONE_FILE, prwatch.clock().strftime(prwatch.STAMP))
+            check_for_update()
+    if not dry_run and check_now() and not prwatch.pause_state(CONFIG):
+        # Check now pressed during this start: launchd starts no second copy of a job that runs (in Manual the next
+        # start is 5 min away), so it checks right after, as a new start (this one's per-check state is spent)
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
+
+
+def check_prs():
+    """Steps 1, 2 and 4 over every repo, then health.json."""
+    started = now()
+    if not dry_run:
+        mark(".pr-watchd.last", started)
+    last = prwatch.read_health(CONFIG)
+    HEALTH["previous"] = last.get("repos") or {}
+    HEALTH["was_failing"] = last.get("failing") or {}
+    reported_file = os.path.join(STATE, ".reported.json")
+    try:
+        with open(reported_file) as reported_in:
+            reported = json.load(reported_in)
+    except (OSError, ValueError):
+        reported = {}
+    UNBLOCKED.update(load_unblocked())
+    AUTO["today"] = prwatch.auto_today(CONFIG)
+    AUTO["background"] = background.active(CONFIG)[0]
+    blocking_off = os.path.exists(os.path.join(STATE, ".pr-watchd.no-block"))
+    if blocking_off and dry_run:
+        print("SKIP block in every repo (.pr-watchd.no-block)")
+    for repo in CONFIG["repos"]:                       # one failing repo must not stop the others
+        HEALTH["repos"][repo["name"]] = {"ok": True, "prs": None, "waiting": None, "error": None, "step": None,
+                                         "failures": 0}
+        try:
+            reported[repo["name"]] = watch(repo, reported)
+            RAN_OK.add(f"{repo['name']} watch")
+        except Exception as failure:
+            failed(repo, "watch", failure)
+            # the menu bar keeps its last good count, as the dashboard keeps its cards
+            HEALTH["repos"][repo["name"]]["waiting"] = (HEALTH["previous"].get(repo["name"]) or {}).get("waiting")
+        if (repo["blocker"] or force_block) and not blocking_off and not paused_meanwhile():
+            try:
+                branch = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
+                block(repo, branch)
+                RAN_OK.add(f"{repo['name']} block")
+            except Exception as failure:
+                failed(repo, "block", failure)
+    run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})
+    log_recoveries()
+    if CLEARED and not dry_run:
+        with open(os.path.join(STATE, "unblocked.json.lock"), "w") as held_lock:
+            fcntl.flock(held_lock, fcntl.LOCK_EX)      # the dashboard writes this file too
+            held = load_unblocked()
+            for key, head in CLEARED.items():
+                if held.get(key) == head:
+                    del held[key]
+            write_json(os.path.join(STATE, "unblocked.json"), held)
+    if not dry_run:
+        write_json(reported_file, reported)
+    write_health(started)
 
 
 def run_background(current):

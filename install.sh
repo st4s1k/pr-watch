@@ -119,13 +119,14 @@ done
 say "state folder: $STATE"
 run mkdir -p "$STATE"
 
-# 5. LaunchAgent: runs bin/pr-watchd.py every check_interval seconds, also after a restart or reboot. Manual
-#    (check_interval 0): no check at load, and a start every 5 min (prwatch.UPDATE_TICK) that only looks for
-#    updates, so only Check now checks PRs.
+# 5. LaunchAgent: starts bin/pr-watchd.py every 10 s (prwatch.TICK), also after a restart or reboot; a start checks
+#    only when a check is due, check_interval seconds after the end of the last one. Manual (check_interval 0): no
+#    check at load, and a start every 5 min (prwatch.UPDATE_TICK) that only looks for updates, so only Check now
+#    checks PRs.
 PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 PATH_FOR_AGENT="$(dirname "$GH"):/usr/bin:/bin:/usr/sbin:/sbin"
 if [ "$INTERVAL" = 0 ]; then SCHEDULE="s|__INTERVAL__|300|g"; RUN_AT_LOAD=false
-else SCHEDULE="s|__INTERVAL__|$INTERVAL|g"; RUN_AT_LOAD=true; fi
+else SCHEDULE="s|__INTERVAL__|10|g"; RUN_AT_LOAD=true; fi
 render_plist() {
   sed -e "s|__LABEL__|$LABEL|g" -e "s|__REPO_DIR__|$REPO_DIR|g" -e "$SCHEDULE" -e "s|__RUN_AT_LOAD__|$RUN_AT_LOAD|g" \
       -e "s|__PATH__|$PATH_FOR_AGENT|g" -e "s|__HOME__|$HOME|g" -e "s|__USER__|$USER|g" \
@@ -144,10 +145,12 @@ else
 fi
 DOMAIN=gui/$(id -u)
 START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+PAUSED=$("$PY" "$REPO_DIR/bin/prwatch.py" pause-state)           # "since <iso> until <iso|resume>"
+# the first check runs at load, as Check now's does, also when the last one ended less than an interval ago
+if [ "$INTERVAL" != 0 ] && [ -z "$PAUSED" ]; then run touch "$STATE/.pr-watchd.check-now"; fi
 if "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; then run "$LAUNCHCTL" bootout "$DOMAIN/$LABEL"; fi
 run "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
 run "$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST"
-PAUSED=$("$PY" "$REPO_DIR/bin/prwatch.py" pause-state)           # "since <iso> until <iso|resume>"
 if [ -n "$PAUSED" ]; then                                         # the pause stays: it stops the PR checks only
   END=${PAUSED##* until }
   if [ "$END" = resume ]; then END="until you press Resume on the dashboard"

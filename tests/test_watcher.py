@@ -1,8 +1,10 @@
 """One watcher cycle (bin/pr-watchd.py) at a time, in a sandbox with the fake gh."""
+import fcntl
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -470,6 +472,158 @@ class Watcher(unittest.TestCase):
             box.run(CYCLE)
             self.assertTrue(box.state_file("events.log").rstrip().endswith("api PR 220 (6 lines): new PR by mia: Later · review: auto"))
             self.assertEqual(json.loads(box.state_file("review-count.json")).popitem()[1], 1)
+
+
+class Schedule(unittest.TestCase):
+    """The LaunchAgent starts the watcher every 10 s (PR_WATCH_TICK=1, as its plist sets it); such a start checks
+    only check_interval (60 s here) after the end of the last check, or when Check now asked. On the test clock: a
+    file PR_WATCH_NOW names, which the fake gh moves on while a check runs when FAKE_GH_SLOW asks it to."""
+    T0 = datetime(2026, 9, 28, 10, 0, tzinfo=timezone.utc)
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.clock = os.path.join(self.box.home, "clock")
+        self.at(0)
+
+    def at(self, seconds):
+        """The test clock, `seconds` after T0."""
+        with open(self.clock, "w") as out:
+            out.write((self.T0 + timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+    def since(self, name):
+        """Seconds from T0 to one of the watcher's marks; None when it has none."""
+        stamp = self.box.state_file(name).strip()
+        return (datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) - self.T0).total_seconds() \
+            if stamp else None
+
+    def tick(self, **env):
+        """One start of the LaunchAgent. Returns how many gh calls it made."""
+        calls = len(self.box.calls())
+        started = self.box.run(CYCLE, env=dict({"PR_WATCH_TICK": "1", "PR_WATCH_NOW": self.clock}, **env))
+        self.assertEqual(started.returncode, 0, started.stderr)
+        return len(self.box.calls()) - calls
+
+    def test_a_start_checks_only_an_interval_after_the_last_check_ended(self):
+        self.assertGreater(self.tick(), 0, "no check yet: the first start checks")
+        self.assertEqual(self.since(".pr-watchd.done"), 0)
+        started = self.box.state_file(".pr-watchd.last")
+        self.at(59)
+        self.assertEqual(self.tick(), 0, "59 s after its end: nothing, not a gh call")
+        self.assertEqual((self.box.state_file(".pr-watchd.last"), self.since(".pr-watchd.done")), (started, 0))
+        self.at(60)
+        self.assertGreater(self.tick(), 0)
+        self.assertEqual(self.since(".pr-watchd.done"), 60)
+        self.box.edit_config(lambda c: c.update(check_interval=300))   # Settings: no reload, the next start reads it
+        self.at(120)
+        self.assertEqual(self.tick(), 0)
+        self.at(360)
+        self.assertGreater(self.tick(), 0)
+        with open(os.path.join(self.box.state, ".pr-watchd.done"), "w") as out:   # the clock was set back an hour
+            out.write((self.T0 + timedelta(seconds=360 + 3600)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        self.assertGreater(self.tick(), 0, "an end in the future does not hold the checks back for an hour")
+
+    def test_a_check_longer_than_the_interval_has_the_next_one_an_interval_after_its_end(self):
+        """Started at T0 and slow (each gh call 10 s on the test clock), it ends well after the old next start
+        (T0 + 60 s): the next check comes 60 s after its end, and the start at the old slot after it does nothing."""
+        self.assertGreater(self.tick(FAKE_GH_SLOW="10"), 0)
+        ended = self.since(".pr-watchd.done")
+        self.assertGreater(ended, 120, "the check took more than two intervals")
+        self.at(ended - ended % 60 + 60)                  # the old slot right after its end (T0 + 180 s, ...)
+        self.assertEqual(self.tick(), 0)
+        self.at(ended + 59)
+        self.assertEqual(self.tick(), 0)
+        self.at(ended + 60)
+        self.assertGreater(self.tick(), 0)
+
+    def test_two_starts_never_both_check_and_check_now_during_one_runs_right_after_it(self):
+        """A check runs (it holds .pr-watchd.lock): a start that would check leaves it alone, and Check now's flag waits
+        for the start after that check, which checks although the interval has not passed."""
+        self.tick()
+        flag = os.path.join(self.box.state, ".pr-watchd.check-now")
+        with open(os.path.join(self.box.state, ".pr-watchd.lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)              # a check runs
+            self.at(70)
+            self.assertEqual(self.tick(), 0, "due, but a check runs: none at the same time")
+            open(flag, "w").close()                       # Check now pressed meanwhile
+            self.assertEqual(self.tick(), 0)
+            self.assertTrue(os.path.exists(flag), "the flag waits")
+            with open(os.path.join(self.box.state, ".pr-watchd.done"), "w") as out:
+                out.write((self.T0 + timedelta(seconds=74)).strftime("%Y-%m-%dT%H:%M:%SZ"))   # that check ends
+        self.at(75)
+        self.assertGreater(self.tick(), 0, "the start right after that check (it ended 1 s ago) takes the flag")
+        self.assertFalse(os.path.exists(flag))
+        self.at(80)
+        self.assertEqual(self.tick(), 0, "taken: the next check an interval after this one")
+
+    def test_check_now_pressed_during_a_check_has_it_check_again_right_after(self):
+        """launchd starts no second copy of a job that runs, and in Manual the next start is 5 min away: the start that
+        checks finds Check now's flag again at its end and checks once more, at once. Each check asks gh once who it
+        is logged in as: two such calls, two checks."""
+        self.box.edit_config(lambda c: c.update(check_interval=0))
+        flag, gate = os.path.join(self.box.state, ".pr-watchd.check-now"), os.path.join(self.box.home, "gate")
+        open(flag, "w").close()                           # Check now: this start checks
+        open(gate, "w").close()                           # and waits at its first gh call
+        env = dict(self.box.env, PR_WATCH_TICK="1", PR_WATCH_NOW=self.clock, FAKE_GH_GATE=gate)
+        start = subprocess.Popen(CYCLE, cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(start.kill)
+        self.assertTrue(self.box.wait_for(self.box.calls), "the check runs")
+        self.assertFalse(os.path.exists(flag), "taken by it")
+        open(flag, "w").close()                           # Check now pressed during it
+        os.remove(gate)
+        _, err = start.communicate(timeout=60)
+        self.assertEqual(start.returncode, 0, err)
+        self.assertFalse(os.path.exists(flag), "taken by the check right after")
+        self.assertEqual(len([call for call in self.box.calls() if call["args"][:2] == ["api", "user"]]), 2)
+        self.assertEqual(self.tick(), 0, "and no third one")
+
+    def test_a_failed_check_counts_too(self):
+        """A check that breaks (here health.json cannot be written) still marks its end: the next start is an interval
+        later, not at the next tick."""
+        os.makedirs(os.path.join(self.box.state, "health.json"))
+        calls = len(self.box.calls())
+        broken = self.box.run(CYCLE, env={"PR_WATCH_TICK": "1", "PR_WATCH_NOW": self.clock})
+        self.assertNotEqual(broken.returncode, 0)
+        self.assertGreater(len(self.box.calls()), calls)
+        self.assertEqual(self.since(".pr-watchd.done"), 0)
+        self.at(10)
+        self.assertEqual(self.tick(), 0)
+
+    def test_manual_and_pause_keep_their_rules(self):
+        """Manual: a start (launchd's every 5 min) runs the update step alone; one Check now asked for checks. Paused:
+        the update step alone, every 5 min; a timed pause that ran out ends at the next start, which checks when due.
+        A config.json that cannot be read, or whose check_interval is not a number: nothing, quietly (it would say so
+        every 10 s)."""
+        self.box.edit_config(lambda c: c.update(check_interval=0))
+        self.assertEqual(self.tick(), 0)
+        self.assertEqual((self.since(".pr-watchd.update-step"), self.box.state_file(".pr-watchd.done")), (0, ""))
+        open(os.path.join(self.box.state, ".pr-watchd.check-now"), "w").close()
+        self.assertGreater(self.tick(), 0)
+        self.box.edit_config(lambda c: c.update(check_interval=60))
+        until = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with open(os.path.join(self.box.state, ".pr-watchd.paused"), "w") as out:
+            json.dump({"since": "2026-01-01T10:00:00Z", "until": until}, out)
+        self.at(600)
+        self.assertEqual(self.tick(), 0)
+        self.assertEqual(self.since(".pr-watchd.update-step"), 600)
+        self.at(899)
+        self.tick()
+        self.assertEqual(self.since(".pr-watchd.update-step"), 600, "not again within 5 min")
+        self.at(900)
+        self.tick()
+        self.assertEqual(self.since(".pr-watchd.update-step"), 900)
+        with open(os.path.join(self.box.state, ".pr-watchd.paused"), "w") as out:
+            json.dump({"since": "2026-01-01T10:00:00Z", "until": "2026-01-01T11:00:00Z"}, out)
+        self.assertGreater(self.tick(), 0, "the pause ran out: checks again")
+        self.assertIn("pr-watch resumed", self.box.state_file("events.log"))
+        self.box.edit_config(lambda c: c.update(check_interval="1m"))   # written by hand
+        quiet = self.box.run(CYCLE, env={"PR_WATCH_TICK": "1"})
+        self.assertEqual((quiet.returncode, quiet.stdout, quiet.stderr), (0, "", ""))
+        with open(self.box.config, "w") as out:
+            out.write("{ broken")
+        quiet = self.box.run(CYCLE, env={"PR_WATCH_TICK": "1"})
+        self.assertEqual((quiet.returncode, quiet.stdout, quiet.stderr), (0, "", ""))
+        self.assertIn("JSONDecodeError", self.box.run(CYCLE).stderr, "a run by hand says it")
 
 
 if __name__ == "__main__":

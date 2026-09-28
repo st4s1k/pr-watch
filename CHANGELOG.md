@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The next check counts from the end of the last one
+
+- **Changed** The next check starts **Check every** seconds after the last one ended, not after it started. A
+  check that takes 50 s at 1 min now has a full minute after it, and a check longer than the interval no longer
+  has the next one start right after it. Checks never overlap.
+- **Changed** The chip counts down from the end of the last check (**OK · 12 s ago · next in 48 s**). **Check now**
+  pressed while a check runs checks again right after it, and the chip says **checking now · again right after**.
+  Before, it stopped the check that ran and started a new one.
+- **Changed** A new interval, from the 1m to 1h buttons or ⚙ Settings, applies from the next check with no reload
+  of the watcher. Only Manual on or off, the state folder or the LaunchAgent name reload it. The watcher now starts
+  every 10 s and checks only when a check is due; a start with nothing to do ends at once.
+- **Fixed** A `check_interval` edited by hand into something that is not a number ("1m") no longer breaks the
+  Health panel: its Watcher line says each check stops at its start, and the Config line says how to fix it.
+
 ## v1.6.1 · 2026-09-28
 
 ### A background review no longer waits at "Is this a project you trust?"

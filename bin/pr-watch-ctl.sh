@@ -39,12 +39,12 @@ status() {
     elif looks; then end="$end (updates still run)"; fi
     echo "Watcher: paused since $(hhmm "$2"), $end"
   elif loaded && manual; then echo "Watcher: on, manual (checks only when you press Check now, or: $0 run$(looks && echo "; updates still run"))"
-  elif loaded; then echo "Watcher: running (checks every $(cfg check_interval) s)"
+  elif loaded; then echo "Watcher: running (checks $(cfg check_interval) s after the end of the last check)"
   else echo "Watcher: stopped (./install.sh or: $0 resume)"; fi
-  if [ -s "$STATE/.pr-watchd.last" ]; then
-    last=$(cat "$STATE/.pr-watchd.last")
+  last=$("$PY" "$HERE/prwatch.py" last-end)
+  if [ -n "$last" ]; then
     ago=$(( $(date -u +%s) - $(date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "$last" +%s) ))
-    echo "Last check: $(hhmm "$last"), ${ago}s ago"
+    echo "Last check: ended $(hhmm "$last"), ${ago}s ago"
   else
     echo "Last check: never"
   fi
@@ -101,7 +101,8 @@ resume() {
 run_now() {
   if [ -n "$(paused)" ] || ! loaded; then echo "Resume first"; exit 1; fi
   mkdir -p "$STATE" && : > "$STATE/.pr-watchd.check-now"       # this start checks PRs (Manual: the others do not)
-  out=$("$LAUNCHCTL" kickstart -k "$DOMAIN/$LABEL" 2>&1) && echo "Check started" \
+  # no -k: a start that runs goes on (launchd starts no second copy of it), and checks again at its end for the flag
+  out=$("$LAUNCHCTL" kickstart "$DOMAIN/$LABEL" 2>&1) && echo "Check started" \
     || { rm -f "$STATE/.pr-watchd.check-now"; echo "Could not start a check: $out"; exit 1; }
 }
 

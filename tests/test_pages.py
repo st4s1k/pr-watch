@@ -257,7 +257,8 @@ class Pages(unittest.TestCase):
         with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"), "rb") as source:
             return plistlib.load(source)
 
-    def test_check_presets_light_the_interval_and_reload_the_watcher(self):
+    def test_check_presets_light_the_interval_and_need_no_reload(self):
+        """The watcher reads check_interval at each start (every 10 s), so a preset only saves it."""
         page = self.page()
         pressed = "[...document.querySelectorAll('#presets [data-interval]')].map(b => (b.getAttribute('aria-label') || b.textContent) + '=' + b.getAttribute('aria-pressed'))"
         self.assertEqual(page.js(pressed), ["Manual=false", "1m=true", "5m=false", "15m=false", "30m=false", "1h=false"])
@@ -267,12 +268,12 @@ class Pages(unittest.TestCase):
                          "checking every 15 min")
         page.wait("document.querySelector('[data-interval=\"900\"]').getAttribute('aria-pressed') === 'true'")
         self.assertEqual(page.js("document.querySelectorAll('#presets .on').length"), 1)
-        calls = [call for call in self.box.launchctl()[before:] if call[0] in ("bootout", "bootstrap")]
-        self.assertEqual([call[0] for call in calls], ["bootout", "bootstrap"], "reloaded the way a Settings save does")
-        self.assertTrue(calls[1][-1].endswith(f"/LaunchAgents/test.pr-watch.{self.box.id}.plist"), calls)
-        self.assertEqual(self.plist()["StartInterval"], 900)
+        self.assertEqual([call for call in self.box.launchctl()[before:] if call[0] in ("bootout", "bootstrap")], [])
+        self.assertEqual(self.plist()["StartInterval"], 10)
         with open(self.box.config) as saved:
             self.assertEqual(json.load(saved)["check_interval"], 900)
+        page.click('#presets [data-interval="60"]')
+        page.wait("document.getElementById('toastText').textContent === 'checking every 1 min'")
         self.assertEqual(page.errors(), [])
 
     def test_manual_is_a_hand_in_the_presets_and_in_the_chip(self):
@@ -367,7 +368,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(setup.js("answers.interval = ''; buildConfig().check_interval"), 60, "empty: the default")
         page.click('#presets [data-interval="60"]')      # a preset brings the schedule back
         page.wait("document.getElementById('toastText').textContent === 'checking every 1 min'")
-        self.assertEqual((self.plist()["StartInterval"], self.plist()["RunAtLoad"]), (60, True))
+        self.assertEqual((self.plist()["StartInterval"], self.plist()["RunAtLoad"]), (10, True))
         page.wait("!document.getElementById('chip').classList.contains('manual')")
         self.assertEqual(page.errors() + setup.errors(), [])
 
@@ -375,22 +376,35 @@ class Pages(unittest.TestCase):
         page = self.page()
 
         def chip(health, watcher):                        # the chip for this health and watcher; `at(s)`: s seconds ago
-            return page.js("(at => { state.fetchedAt = at(0); state.health = " + health + ";"
-                           " Object.assign(state.watcher, {running: true, paused: null, interval: 60}, " + watcher + ");"
+            return page.js("(at => { state.fetchedAt = at(0); state.health = " + health + "; const given = " + watcher + ";"
+                           " Object.assign(state.watcher, {running: true, paused: null, interval: 60, asked: false},"
+                           " {lastEnd: given.lastFinished}, given);"   # lastEnd: the last finished check's, unless given
                            " renderChip(); return [$('chipText').textContent, $('chipNext').textContent,"
                            " $('ring').getAttribute('class')]; })(s => new Date(Date.now() - s * 1000).toISOString())")
         ok = "{level: 'green', kind: 'ok', text: 'OK', since: at(600)}"   # the OK state's own since is not the age
         self.assertEqual(chip(ok, "{checking: true, lastCheck: at(5), lastFinished: at(65)}"),
                          ["checking now", "", "ring checking"], "during a check: no age next to it")
-        self.assertEqual(chip(ok, "{checking: false, lastCheck: at(20), lastFinished: at(15)}"),
-                         ["OK · 15 s ago", "next in 40 s", "ring"], "after it: the age of the last finished check")
-        self.assertEqual(chip(ok, "{checking: false, lastCheck: at(61), lastFinished: at(56)}"),
+        self.assertEqual(chip(ok, "{checking: true, asked: true, lastCheck: at(5), lastFinished: at(65)}"),
+                         ["checking now · again right after", "", "ring checking"], "Check now pressed during it")
+        self.assertEqual(chip(ok, "{checking: false, lastCheck: at(80), lastFinished: at(15)}"),
+                         ["OK · 15 s ago", "next in 45 s", "ring"],
+                         "after it: the age and the countdown from its end, however long it ran")
+        self.assertEqual(chip(ok, "{checking: false, lastCheck: at(116), lastFinished: at(56)}"),
+                         ["OK · 56 s ago", "next in 4 s", "ring"], "a minute after its start, not due yet")
+        self.assertEqual(chip(ok, "{checking: false, lastCheck: at(20), lastFinished: at(300), lastEnd: at(15)}"),
+                         ["OK · 5 min ago", "next in 45 s", "ring"],
+                         "a check that broke: the next one counts from its end, the age stays the last finished one's")
+        self.assertEqual(chip(ok, "{checking: false, lastCheck: at(70), lastFinished: at(61)}"),
                          ["checking now", "", "ring checking"], "the countdown at zero, the check not started yet")
+        self.assertEqual(chip(ok, "{checking: false, asked: true, lastCheck: at(20), lastFinished: at(15)}"),
+                         ["checking now", "", "ring checking"], "Check now asked: it starts at once")
         self.assertEqual(chip(ok, "{checking: false, lastCheck: null, lastFinished: null}"),
                          ["checking now", "", "ring checking"], "before the first check")
         down = "{level: 'amber', kind: 'down', text: 'GitHub down', since: '2026-09-25T14:02:00Z'}"
-        self.assertEqual(chip(down, "{checking: true, lastCheck: at(5), lastFinished: at(65)}")[:2],
-                         ["GitHub down since " + page.js("when('2026-09-25T14:02:00Z')"), "checking now"], "kept")
+        self.assertEqual(chip(down, "{checking: true, asked: true, lastCheck: at(5), lastFinished: at(65)}")[:2],
+                         ["GitHub down since " + page.js("when('2026-09-25T14:02:00Z')"), "checking now"],
+                         "kept, and the header stays one line: again right after only in its tooltip")
+        self.assertTrue(page.js("$('chip').title").endswith("\nChecking now · again right after"))
         stopped = "{level: 'red', kind: 'plain', text: 'Stopped'}"
         self.assertEqual(chip(stopped, "{checking: false, lastCheck: at(420), lastFinished: at(415)}"),
                          ["Stopped", "", "ring"], "no check for 7 min and none running: not \"checking now\"")
@@ -408,12 +422,18 @@ class Pages(unittest.TestCase):
         def due(watcher):                                 # does the page refresh in 5 s, not 10?
             return page.js("(at => refreshDue(Object.assign({running: true, interval: 60}, " + watcher + ")))"
                            "(s => new Date(Date.now() - s * 1000).toISOString())")
-        self.assertTrue(due("{checking: true, lastCheck: at(5)}"), "a check runs: its end shows at once")
-        self.assertFalse(due("{checking: false, lastCheck: at(5)}"), "a check just finished")
-        self.assertTrue(due("{checking: false, lastCheck: at(64)}"), "the next one is due: it lands any moment")
-        self.assertFalse(due("{running: false, checking: true, lastCheck: at(5)}"), "the watcher is not loaded")
-        self.assertFalse(due("{interval: 0, checking: false, lastCheck: at(3600)}"), "Manual: nothing lands by itself")
-        self.assertTrue(due("{interval: 0, checking: true, lastCheck: at(5)}"), "Check now runs")
+        self.assertTrue(due("{checking: true, lastEnd: at(65)}"), "a check runs: its end shows at once")
+        self.assertFalse(due("{checking: false, lastEnd: at(5)}"), "a check just finished")
+        self.assertTrue(due("{checking: false, lastEnd: at(64)}"), "the next one is due: it lands any moment")
+        self.assertFalse(due("{running: false, checking: true, lastEnd: at(5)}"), "the watcher is not loaded")
+        self.assertFalse(due("{interval: 0, checking: false, lastEnd: at(3600)}"), "Manual: nothing lands by itself")
+        self.assertTrue(due("{interval: 0, checking: true, lastEnd: at(3600)}"), "Check now runs")
+        pressed = page.js("post = () => new Promise(() => {}); state.health = {level: 'green', kind: 'ok', text: 'OK'};"
+                          " Object.assign(state.watcher, {running: true, paused: null, interval: 60, checking: true, asked: false});"
+                          " checkNow(); $('chipText').textContent")
+        self.assertEqual(pressed, "checking now · again right after", "Check now during a check: said at once")
+        # no check runs in this sandbox: the 5 s refresh, which goes on while Check now waits, says so
+        page.wait("$('chipText').textContent !== 'checking now · again right after'", timeout=8)
         self.assertEqual(page.errors(), [])
 
     # stamps around Monday 28 Sept 2026, 12:00 in Tokyo: today, its midnight (the day before in UTC), yesterday, the
@@ -1109,11 +1129,8 @@ class Pages(unittest.TestCase):
         self.dialog(page, "Apply a team preset")
         page.click('#dlgBody [data-team="0"]')
         self.dialog(page, "Apply Rockets?")
-        page.click("#dlgB1")                              # Apply: the Save of Settings, with its questions
-        self.dialog(page, "Reload the watcher?")
-        self.assertEqual(box.read("config.json"), before, "nothing saved yet")
-        page.click("#dlgB1")
-        self.dialog(page, "Turn on the Stale-main guard for web, jobs?")
+        page.click("#dlgB1")                              # Apply: the Save of Settings, with its questions (1 min
+        self.dialog(page, "Turn on the Stale-main guard for web, jobs?")   # to 5 min needs no reload of the watcher)
         self.assertEqual(box.read("config.json"), before, "nothing saved before the guard's list")
         page.click("#dlgB2")
         page.wait("!document.getElementById('settings').classList.contains('open')")
@@ -2310,6 +2327,7 @@ class Pages(unittest.TestCase):
 
     # the chip's longest everyday texts: 30m and 1h count down in minutes; Manual has its hand and the time alone
     LONG_CHIPS = {"30m": ("OK · 12 min ago", "next in 18 min", ""),
+                  "again": ("checking now · again right after", "", ""),
                   "manual": ("manual · last check yesterday 14:41", "", " manual")}
 
     def test_the_header_keeps_to_one_line_with_the_longest_chips(self):

@@ -61,6 +61,11 @@ shipped is in `CHANGELOG.md`.
   login, at install or on Resume. Pause turns Check now off too. Updates still run on their own schedule.
   Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Resume would post
   holds and send notifications nobody asked for.
+- **The interval counts from the end of the last check; checks never overlap.** The next check starts
+  check_interval seconds after the last one ended. Check now pressed while a check runs waits for it, then checks
+  right after; it never stops the running check.
+  Why: the maintainer: "make sure the new countdown starts after the check is finished, to avoid parallel checks
+  overlapping because a check took more than a minute".
 - **Pause and Manual stop the PR checks, never updates.** While paused or in Manual the watcher still looks for a
   new release every `update_check_interval` (a failed look again after 30 min) and, with auto-update on, installs
   it. The pause stays through the update.

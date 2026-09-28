@@ -364,6 +364,8 @@ def start(config, repo, entry, where, now):
     number, name = int(entry["pr"]), session_name(repo["name"], entry["pr"])
     own = home(config, name)
     os.makedirs(own, exist_ok=True)
+    for left in glob.glob(os.path.join(own, "status*")):   # a new pass: the last pass's status and step counts go
+        os.remove(left)
     session, claude = str(uuid.uuid4()), tool("claude")
     try:
         logged_in = subprocess.run([claude, "auth", "status"], capture_output=True, timeout=30).returncode == 0

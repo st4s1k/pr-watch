@@ -148,11 +148,12 @@ def steps_table(current, calls_at_start, calls_now):
     for number, (name, what) in enumerate(REVIEW_STEPS, start=1):
         if number < current:
             began, ended = calls_at_start.get(number), calls_at_start.get(number + 1)
-            state = f"done, {plural(ended - began, 'step')}" if began is not None and ended is not None else "done"
+            state = (f"done, {plural(max(0, ended - began), 'step')}" if began is not None and ended is not None
+                     else "done")
             lines.append(f"| {DONE} | {number}. {name} | {what} | {coloured(state, 'green')} |")
         elif number == current:
             began = calls_at_start.get(number)
-            state = f"working, {plural(calls_now - began, 'step')}" if began is not None else "working"
+            state = f"working, {plural(max(0, calls_now - began), 'step')}" if began is not None else "working"
             lines.append(f"| {WORKING} | **{number}. {name}** | **{what}** | {coloured(state, 'orange')} |")
         else:
             lines.append(f"| {WAITING} | {number}. {name} | {what} | {coloured('waiting', 'gray')} |")
@@ -324,16 +325,34 @@ def clock(moment=None):
     return f"{moment:%H:%M} UTC ({local:%H:%M} GMT{'+' if minutes > 0 else '-'}{hours}{f':{rest:02d}' if rest else ''})"
 
 
+def load_starts():
+    """{step: tool calls when it began} from <status-file>.steps.json, only when it belongs to this session's log: a
+    new pass on the same PR reuses the pass folder, and its counts start again from 0. Seen: "working, -41 steps"
+    when a new pass read the step starts the previous pass had saved."""
+    try:
+        with open(status + ".steps.json") as starts:
+            saved = json.load(starts)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(saved, dict) or "starts" not in saved or (transcript and saved.get("log") != transcript):
+        return {}
+    return {int(step): calls for step, calls in saved["starts"].items()}
+
+
+def save_starts(starts):
+    try:
+        with open(status + ".steps.json", "w") as out:
+            json.dump({"log": transcript, "starts": starts}, out)
+    except OSError:
+        pass
+
+
 def plural(count, word):
     return f"{count} {word}" if count == 1 else f"{count} {word}s"
 
 
 def final_body(moment):
-    try:
-        with open(status + ".steps.json") as starts:
-            began = {int(step): calls for step, calls in json.load(starts).items()}
-    except (OSError, ValueError):
-        began = {}
+    began = load_starts()
     calls_now = SessionLog(transcript).calls()
     try:
         current, _, _ = read_status()       # the step the session is on now, even if the loop missed it
@@ -375,11 +394,7 @@ if final:
     sys.exit(0)
 
 session_log = SessionLog(transcript)
-try:                                            # a restarted loop keeps the counts of the steps before it
-    with open(status + ".steps.json") as starts:
-        calls_at_start = {int(step): calls for step, calls in json.load(starts).items()}
-except (OSError, ValueError):
-    calls_at_start = {}
+calls_at_start = load_starts()                  # a restarted loop keeps the counts of the steps before it
 last_key, next_at = None, 0.0
 while os.path.exists(status):
     try:
@@ -391,11 +406,7 @@ while os.path.exists(status):
         for number in range(current, len(REVIEW_STEPS) + 1):
             calls_at_start.pop(number + 1, None)
         calls_at_start[current] = calls_now
-        try:
-            with open(status + ".steps.json", "w") as starts:
-                json.dump(calls_at_start, starts)
-        except OSError:
-            pass
+        save_starts(calls_at_start)
     workflows, running, milestone = workflow_tables()
     now = time.time()
     if (current, detail, waiting, milestone) != last_key or now >= next_at:

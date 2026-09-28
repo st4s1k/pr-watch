@@ -181,6 +181,23 @@ class ReviewFacts(unittest.TestCase):
         self.assertTrue(prwatch.is_lock(given))
         self.assertTrue(body("github.com/acme/api", "7", "1", status).startswith("### \U0001F7E1 reviewing: step 6 of 6"))
 
+    def test_step_counts_of_another_pass_are_not_used(self):
+        """Seen on a PR: "working, -41 steps". A new pass on the same PR reused the pass folder, and read the step
+        starts the last pass had saved (from its own, longer session log). Counts belong to one session's log."""
+        folder = temp_folder(self)
+        status, session = os.path.join(folder, "status"), os.path.join(folder, "session")
+        with open(status, "w") as out:
+            out.write("4 checking the answered threads\n")
+        open(session + ".jsonl", "w").close()               # the new pass: no tool call yet
+        for saved in ({"3": 8, "4": 41}, {"log": "/an/older/session.jsonl", "starts": {"3": 8, "4": 41}}):
+            with open(status + ".steps.json", "w") as out:
+                json.dump(saved, out)
+            body = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), "github.com/acme/api",
+                                   "7", "1", status, session], env=dict(os.environ, DRY_RUN="1"),
+                                  capture_output=True, text=True).stdout
+            self.assertIn("working, 0 steps", body, saved)
+            self.assertNotIn(", -", body)
+
     def test_the_status_says_utc_and_the_macs_time(self):
         """"Updated 08:57 UTC (11:57 GMT+3)": UTC, which the dashboard reads back, then the Mac's own clock."""
         folder = temp_folder(self)

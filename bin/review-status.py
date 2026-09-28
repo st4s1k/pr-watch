@@ -308,6 +308,18 @@ def pr_open():
     return state == "OPEN"
 
 
+def clock(moment=None):
+    """"08:57 UTC (11:57 GMT+3)": UTC, the time every reader of the PR shares (the dashboard reads the "Updated HH:MM
+    UTC" part back), then the same moment on this Mac's clock. UTC alone when the Mac runs on UTC."""
+    moment = moment or datetime.now(timezone.utc)
+    local = moment.astimezone()
+    minutes = int(local.utcoffset().total_seconds() // 60)
+    if not minutes:
+        return f"{moment:%H:%M} UTC"
+    hours, rest = divmod(abs(minutes), 60)
+    return f"{moment:%H:%M} UTC ({local:%H:%M} GMT{'+' if minutes > 0 else '-'}{hours}{f':{rest:02d}' if rest else ''})"
+
+
 def plural(count, word):
     return f"{count} {word}" if count == 1 else f"{count} {word}s"
 
@@ -344,7 +356,7 @@ def final_body():
              else f"{len(REVIEW_STEPS) - skipped} steps done, {skipped} skipped")
     bar = "".join(BAR_WAITING if "skipped" in row else BAR_DONE for row in rows[2:])
     return (f"### {DONE} reviewed: {title}\n\n{bar}\n\n"
-            + "\n".join(rows) + f"\n\nFinished {datetime.now(timezone.utc):%H:%M} UTC.")
+            + "\n".join(rows) + f"\n\nFinished {clock()}.")
 
 
 if os.environ.get("FINAL") == "1":
@@ -388,7 +400,7 @@ while os.path.exists(status):
         if workflows:
             name = REVIEW_STEPS[current - 1][0] if current is not None else "Current step"
             body += f"\n\n#### {name}, in detail\n\n" + workflows
-        body += f"\n\nUpdated {datetime.now(timezone.utc):%H:%M} UTC."
+        body += f"\n\nUpdated {clock()}."
         wait = heartbeat(running)
         if dry_run:
             print(body)

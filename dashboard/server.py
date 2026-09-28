@@ -249,6 +249,13 @@ def report(source, severity, message, detail=None, fix_hint=None, link=None, rep
     return prwatch.report(source, severity, message, detail, fix_hint, link, state_dir=WATCH_DIR, repo=repo)
 
 
+def stopping(failure):
+    """True when a GitHub read failed only because this server is stopping (a restart after an update, the idle
+    stop): Python refuses new threads then ("cannot schedule new futures after interpreter shutdown"). Not an error:
+    the next server reads again at once. Seen once as three false errors, one per repo, at an automatic update."""
+    return RESTART["requested"].is_set() or "interpreter shutdown" in str(failure)
+
+
 class AgentNotLoaded(RuntimeError):
     """launchctl could not load the watcher (reload_agent has already reported it)."""
 
@@ -605,8 +612,9 @@ def github():
                 text = str(failure)[:200]
                 severity, hint, link = prwatch.failure_advice(text, config["host"],
                                                               f"https://{config['host']}/{config['repo']}")
-                report("dashboard", severity, f"{config['name']}: GitHub read failed: {text}", str(failure), hint, link,
-                       config["name"])
+                if not stopping(failure):
+                    report("dashboard", severity, f"{config['name']}: GitHub read failed: {text}", str(failure), hint,
+                           link, config["name"])
                 kept = LAST_GOOD.get(config["name"])
                 if kept:                                  # keep its last good PRs, greyed, "as of 14:01"
                     repos.append(dict(kept, error=text, errorKind=prwatch.failure_kind(text), stale=True,
@@ -770,8 +778,9 @@ def refresh():
             data, error = github(), None
         except Exception as failure:                     # keep the last good data, show the error
             data, error = None, str(failure)
-            report("dashboard", "error", f"GitHub read failed: {failure}", traceback.format_exc(),
-                   "It is read again in 20 s.")
+            if not stopping(failure):
+                report("dashboard", "error", f"GitHub read failed: {failure}", traceback.format_exc(),
+                       "It is read again in 20 s.")
         with cache_lock:
             if data is not None:
                 cache["data"] = data

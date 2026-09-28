@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### No false "GitHub read failed" at an update
+
+- **Fixed** When the dashboard restarted for an update while it was reading GitHub, each repo got a "GitHub read
+  failed: cannot schedule new futures after interpreter shutdown" error and its notification. A read cut short by
+  the dashboard stopping is no error now: the new dashboard reads again at once.
+
 ### The next check counts from the end of the last one
 
 - **Changed** The next check starts **Check every** seconds after the last one ended, not after it started. A

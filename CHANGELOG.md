@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The review status on the PR shows your time too
+
+- **Changed** The lock on the PR ends with **Updated 08:57 UTC (11:57 GMT+3)**, and the finished table with
+  **Finished 08:44 UTC (11:44 GMT+3)**: UTC for everyone who reads the PR, then your Mac's time and its offset. On
+  a Mac set to UTC it stays **08:57 UTC**.
+
 ### Automatic updates no longer wait for a review that is not running
 
 - **Fixed** With background reviews on, an automatic update could wait all day: its "is a review running?" check

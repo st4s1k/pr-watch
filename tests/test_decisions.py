@@ -6,6 +6,7 @@ import atexit
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -143,6 +144,24 @@ class ReviewFacts(unittest.TestCase):
         self.assertEqual(parsed["detail"], "reading the code, 9 of 19 files")
         self.assertEqual(parsed["waiting"], "the build")
         self.assertRegex(parsed["updated"], r"^\d\d:\d\d$")
+
+    def test_the_status_says_utc_and_the_macs_time(self):
+        """"Updated 08:57 UTC (11:57 GMT+3)": UTC, which the dashboard reads back, then the Mac's own clock."""
+        folder = temp_folder(self)
+        status = os.path.join(folder, "status")
+        with open(status, "w") as out:
+            out.write("4 checking 6 findings\n")
+        seen = {}
+        for zone in ("UTC", "Asia/Kolkata", "Asia/Tokyo", "America/Sao_Paulo"):
+            body = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), "github.com/acme/api",
+                                   "7", "1", status], env=dict(os.environ, DRY_RUN="1", TZ=zone),
+                                  capture_output=True, text=True).stdout
+            seen[zone] = re.search(r"Updated (\d\d:\d\d UTC.*)\.", body).group(1)
+            self.assertRegex(server.parse_lock(body)["updated"], r"^\d\d:\d\d$")
+        self.assertRegex(seen["UTC"], r"^\d\d:\d\d UTC$")
+        self.assertRegex(seen["Asia/Kolkata"], r"^\d\d:\d\d UTC \(\d\d:\d\d GMT\+5:30\)$")
+        self.assertRegex(seen["Asia/Tokyo"], r"^\d\d:\d\d UTC \(\d\d:\d\d GMT\+9\)$")
+        self.assertRegex(seen["America/Sao_Paulo"], r"^\d\d:\d\d UTC \(\d\d:\d\d GMT-3\)$")
 
     def test_lock_age_uses_the_updated_line(self):
         server.LOCK_SEEN.clear()

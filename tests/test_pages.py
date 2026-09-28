@@ -443,6 +443,24 @@ class Pages(unittest.TestCase):
              "2026-09-22T05:41:00Z", "2026-09-21T05:41:00Z", "2026-09-29T00:00:00Z", "2026-10-02T00:00:00Z",
              "2025-12-31T05:41:00Z"]
 
+    def test_a_long_file_path_shows_as_its_name_and_never_widens_the_page(self):
+        """Seen: "resolved your comment on <a path eleven folders deep>/<a long name>.java" ran off Recent's card
+        and the whole page scrolled sideways. The file's name alone, the full text on hover; a long word wraps."""
+        page = self.page()
+        path = "/".join(["infrastructure", "adapters", "clients", "src", "main", "java", "acme", "api", "adapter",
+                         "clients", "dto"]) + "/PlaceRequestWithAVeryLongNameThatKeepsGoing.java"
+        text = f"api #215: lena resolved your comment on {path}"
+        shown = page.js(f"""(() => {{ state.timeline = [{{kind: "resolved", repo: "api", text: {json.dumps(text)},
+            at: new Date().toISOString()}}]; recentPage = 1; renderTimeline();
+            const what = document.querySelector("#timeline .what");
+            return [what.textContent, what.title, document.documentElement.scrollWidth <= document.documentElement.clientWidth]; }})()""")
+        self.assertEqual(shown, ["api #215: lena resolved your comment on PlaceRequestWithAVeryLongNameThatKeepsGoing.java",
+                                 text, True])
+        self.assertEqual(page.js("['acme/api #7: new PR by lena', 'pushed 7052e4e -> 5cc0620', 'https://github.com/acme/api/pull/7']"
+                                 ".map(fileNames)"),
+                         ["acme/api #7: new PR by lena", "pushed 7052e4e -> 5cc0620", "https://github.com/acme/api/pull/7"],
+                         "owner/name, commits and links stay as they are")
+
     def test_every_time_on_the_page_follows_one_rule(self):
         """Today the time alone, then "yesterday 14:41" ("tomorrow 09:00"), the weekday within a week ("Sat 14:41"),
         then the date ("21 Sept 14:41", with the year when it is another). The dashboard's when() says each time as

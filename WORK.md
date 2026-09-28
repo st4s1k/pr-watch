@@ -64,7 +64,7 @@ are retaken at every release (item 2).
    with its label next to it; a one-line legend says what each does. Short name, host, local folder and "Stop
    watching" sit behind ⋯ on the row. Adding searches your repos like the setup does. Approved mockup: the list.
 5. **Settings: the technical fields under Advanced.** The maintainer, on "LaunchAgent name": "why does this say
-   billing?" (a name carried over from pr-watch's first, billing-only days). Fields nobody needs day to day
+   <the first repo's name>?" (a name carried over from pr-watch's first, one-repo days). Fields nobody needs day to day
    (LaunchAgent name, State folder, Update from branch) move to a collapsed "Advanced" part at the end of ⚙ Settings,
    each with its one-line why; a name that is not the default says what the default is.
 6. **Your team inside the repos step.** The maintainer: "it's weird that I choose repos and then I choose presets,

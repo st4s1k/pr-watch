@@ -170,11 +170,6 @@ document.addEventListener("keydown", e => {             // Escape: the question 
 $("dialog").addEventListener("click", e => { if (e.target.id === "dialog") finish("cancel"); });
 
 // ---------- state ----------
-function shortName(full, taken) {
-  let base = full.split("/")[1].replace(/[^A-Za-z0-9_-]/g, "-"), name = base, i = 2;
-  while (taken.has(name)) name = `${base}-${i++}`;
-  return name;
-}
 function initialAnswers() {
   const c = S.config || {}, d = S.defaults || {}, auto = (c.auto_review || {}).enabled !== false;
   const hosts = S.hosts || [];

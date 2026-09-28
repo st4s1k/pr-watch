@@ -123,3 +123,10 @@ function teamChanges(changes, escape) {                 // the repos it adds (an
 
 // ---------- a repo's local folder: the setup's Extras step and Settings say it the same way ----------
 const FOLDER_WHY = "Where the repo is on your Mac. Background reviews run there; without one, they run in a copy pr-watch keeps.";
+
+// ---------- a new repo's short name: its name, made unique (the setup's list and Settings → Repos) ----------
+function shortName(full, taken) {
+  let base = full.split("/")[1].replace(/[^A-Za-z0-9_-]/g, "-"), name = base, i = 2;
+  while (taken.has(name)) name = `${base}-${i++}`;
+  return name;
+}

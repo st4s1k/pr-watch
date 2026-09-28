@@ -88,6 +88,47 @@ class App:
         return os.path.join(folder, "acme__pr-watch.json")
 
 
+class Source(unittest.TestCase):
+    """app/PRWatch.swift itself, not built: what it asks the setup page before it leaves it, and that it typechecks."""
+
+    def setUp(self):
+        with open(os.path.join(REPO, "app", "PRWatch.swift")) as source:
+            self.swift = source.read()
+
+    def method(self, name):
+        """One method of the app: its line, or its lines up to its closing brace."""
+        start = self.swift.index(f"func {name}(")
+        line = self.swift[start:self.swift.index("\n", start)]
+        return line if line.rstrip().endswith("}") else self.swift[start:self.swift.index("\n    }\n", start)]
+
+    def test_closing_quitting_settings_and_update_ask_a_changed_setup_first(self):
+        leave = self.method("leaveSetup")
+        for line in ('web.url?.path == "/setup" else { go(true); return }', "window.makeKeyAndOrderFront(nil)",
+                     "await prwatchBeforeClose()", "!close { go(false); return }   // Keep editing", "go(true)"):
+            self.assertIn(line, leave)
+        self.assertIn("window.delegate = self", self.swift)
+        self.assertIn("leaveSetup { close in if close { sender.close() } }", self.method("windowShouldClose"))
+        quit = self.method("applicationShouldTerminate")
+        for line in ("if relaunching { return .terminateNow }", "leaveSetup { quit in sender.reply(toApplicationShouldTerminate: quit) }",
+                     "return .terminateLater"):
+            self.assertIn(line, quit)
+        # Settings… is in both menus, Update to … in the menu-bar menu
+        for name, where in (("showSettings", "settings"), ("showUpdate", "update")):
+            self.assertIn(f'leaveSetup {{ go in if go {{ self.show(hash: "{where}", activate: true) }} }}', self.method(name))
+        for item in ('item("Settings…", #selector(showSettings(_:))', '("Settings…", #selector(showSettings(_:))',
+                     "action: #selector(showUpdate(_:))"):
+            self.assertIn(item, self.swift)
+        relaunch = self.method("relaunch")
+        self.assertLess(relaunch.index("relaunching = true"), relaunch.index("NSApp.terminate(nil)"), "an update does not ask")
+
+    @unittest.skipUnless(SWIFTC, "no swiftc (Apple's Command Line Tools)")
+    def test_it_typechecks(self):
+        with Sandbox(config=False, seed=False) as box:    # swiftc leaves a folder in TMPDIR: the sandbox's
+            done = box.run([SWIFTC, "-typecheck", "-swift-version", "5", "-target", f"{os.uname().machine}-apple-macos13.0",
+                            os.path.join(REPO, "app", "PRWatch.swift")], timeout=600)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+
 @unittest.skipUnless(SWIFTC, "no swiftc (Apple's Command Line Tools)")
 class Built(unittest.TestCase, App):
     """One real build of v1.0.0 (this Mac's CPU), installed in the sandbox's Applications; and the v1.1.0 release

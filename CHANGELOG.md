@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The setup: skills with automatic review, rules with a button
+- **Changed** In the setup's **Extras** step, **Install the review skills** is now on whenever **Automatic review** is on, with a line under it that says it is on because automatic review reviews with these. Turn automatic review off and it goes off too (unless the skills are linked already), until you switch them yourself. Before, a first setup could turn on automatic review without the skill it reviews with.
+- **Added** Automatic review on but the review skills off: the Extras step says in red that it cannot review a PR without them, and the **Install** step warns, with an **Install them too** button. It does not block: Install goes on as you answered.
+- **Added** **Add them for me** next to **Copy rules** under **Permission rules**: it puts the rules into `permissions.allow` in `~/.claude/settings.json` for you. It adds each rule once, keeps the rest of the file as it was, and keeps the old file as `settings.json.bak-pr-watch-<time>`. The page then says what it added, or "Already there". A file that is not valid JSON is left alone; the page and **Errors** say why. The Edit rules, here and in `./install.sh --rules`, now read `~/...` under your home folder and `//...` for another folder, as Claude Code matches them; before, they started with a single `/` and never matched.
+- **Added** In the desktop app, quitting (⌘Q, the menu-bar menu, a logout), **Settings…** (in both menus) and the menu-bar menu's **Update to …** now ask **Discard your changes?** first during a setup run again with a change, as closing the window does. **Keep editing** keeps the app and the page as they were.
+
 ## v1.4.0 · 2026-09-28
 
 ### Cancel a setup run again

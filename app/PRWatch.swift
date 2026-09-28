@@ -146,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var loginLaunch = false
     var retried = false                                   // the page did not load once: the server was started again
     var failure: String?                                  // the server printed this instead of its address
+    var relaunching = false                               // an update swapped the app: it quits without asking
     let binary = Bundle.main.executablePath ?? ""
     lazy var binaryStamp = stamp(of: binary)
     let logFile = FileManager.default.homeDirectoryForCurrentUser
@@ -348,6 +349,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         task.executableURL = URL(fileURLWithPath: "/bin/sh")
         task.arguments = ["-c", wait, Bundle.main.bundlePath, window.isVisible ? "shown" : "hidden"]
         try? task.run()
+        relaunching = true                                // the old app goes now: its page cannot keep it
         NSApp.terminate(nil)
     }
 
@@ -395,20 +397,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
     }
 
-    /// Closing the window leaves a setup run again as its Cancel does: the page's prwatchBeforeClose() asks first
-    /// when an answer is not saved, and says whether to close (Keep editing: no). A page without it closes at once.
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
+    /// Leaving a setup run again (closing the window, Quit, Settings…, Update to …) is its Cancel: the page's
+    /// prwatchBeforeClose() asks first when an answer is not saved, in the window brought to the front, and says
+    /// whether to go (Keep editing: no). Any other page, and a page that cannot answer, goes at once.
+    func leaveSetup(then go: @escaping @MainActor (Bool) -> Void) {
+        guard let web = web, web.url?.path == "/setup" else { go(true); return }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
         let ask = "return typeof prwatchBeforeClose !== 'function' || await prwatchBeforeClose()"
         web.callAsyncJavaScript(ask, arguments: [:], in: nil, in: .page) { result in
-            if case .success(let close as Bool) = result, !close { return }   // Keep editing
-            sender.close()                                // close() does not ask again
+            if case .success(let close as Bool) = result, !close { go(false); return }   // Keep editing
+            go(true)
         }
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard web.url?.path == "/setup" else { return true }
+        leaveSetup { close in if close { sender.close() } }   // close() does not ask again
         return false
+    }
+
+    /// Quit (⌘Q, the menus, a logout) waits for the setup's answer. An update's relaunch does not ask.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if relaunching { return .terminateNow }
+        guard web?.url?.path == "/setup" else { return .terminateNow }
+        leaveSetup { quit in sender.reply(toApplicationShouldTerminate: quit) }
+        return .terminateLater
     }
 
     @objc func showDashboard(_ sender: Any?) { show(hash: nil, activate: true) }
 
-    @objc func showSettings(_ sender: Any?) { show(hash: "settings", activate: true) }
+    // Settings… (both menus) and Update to … (the menu-bar menu) load the dashboard over the page: a setup with
+    // changes asks first
+    @objc func showSettings(_ sender: Any?) { leaveSetup { go in if go { self.show(hash: "settings", activate: true) } } }
 
     func show(hash: String?, activate: Bool) {
         guard let base = dashboard else {
@@ -579,7 +600,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         menu.addItem(NSMenuItem(title: "Quit \(bundleName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
-    @objc func showUpdate(_ sender: Any?) { show(hash: "update", activate: true) }
+    @objc func showUpdate(_ sender: Any?) { leaveSetup { go in if go { self.show(hash: "update", activate: true) } } }
 
     @objc func checkNow(_ sender: Any?) {
         api("/api/action", post: ["action": "run"]) { data in

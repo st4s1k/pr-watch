@@ -28,7 +28,7 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
 2. **You & repos** — your GitHub host and login, and a list of your repos to tick.
 3. **Your team** — only with [team presets](#team-presets): pick your team, see what it adds and changes, **Apply** (or **Next** to skip).
 4. **Options** — Stale-main guard, notifications, automatic review and its hours, how often to check (`0`: only when you press **Check now**).
-5. **Extras** (optional) — the review skills (what Claude follows to review a PR: needed for automatic reviews and whenever you ask Claude to review one), each repo's local folder (where its background reviews run), the session hook (only for Claude sessions you open yourself in that repo) and a Jira token (so Claude can read the ticket behind a PR).
+5. **Extras** (optional) — the review skills (what Claude follows to review a PR: needed for automatic reviews and whenever you ask Claude to review one; on while automatic review is on, until you switch them, and **Install** warns when they are off), each repo's local folder (where its background reviews run), the session hook (only for Claude sessions you open yourself in that repo), a Jira token (so Claude can read the ticket behind a PR) and the [permission rules](#automatic-review-on-off-or-limited) (**Add them for me**).
 6. **Install** — one button. If the Stale-main guard would hold PRs at once, it lists them first: **Turn on**, or install with the guard off. It ends with **Installed and working** (the first check and a test notification), then the dashboard. In Manual it ends with **Installed** and a test notification; the first check waits for **Check now**.
 
 In a terminal instead: `./install.sh` (the first run asks three questions: host, login, repos; a fourth, with the list, only when the guard would hold PRs at once). `./install.sh --check` lists what is missing and the command that fixes it.
@@ -39,7 +39,7 @@ In a terminal instead: `./install.sh` (the first run asks three questions: host,
 > - **Open Anyway**, once, for a DMG that is not signed (see [Desktop app](#desktop-app)).
 > - **Desktop access**, once, when a checkout's Desktop app is built. No Gatekeeper prompt: that app is built on your Mac.
 
-You can change every setting later on the dashboard (⚙ Settings), or run the setup again from there. A setup run again has **✕ Cancel** at the top: back to the dashboard, nothing saved. After a change it asks first (**Keep editing** / **Discard**); Escape and closing the app's window ask the same, and the browser asks before its tab closes.
+You can change every setting later on the dashboard (⚙ Settings), or run the setup again from there. A setup run again has **✕ Cancel** at the top: back to the dashboard, nothing saved. After a change it asks first (**Keep editing** / **Discard**); Escape, closing the app's window, quitting the app, **Settings…** (in both its menus) and the menu-bar menu's **Update to …** ask the same, and the browser asks before its tab closes.
 
 ![The setup: check, repos, options, extras, install](docs/setup-wizard.png)
 
@@ -292,7 +292,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 
 Every event says what happens next — in the log, the notification and the PR card: **review: auto**, or **notify only** with the reason (off · repo off · outside 08:00–19:00 · over 400 lines · daily limit 5 reached). A review starts only for `review: auto`; with background sessions an event outside the working hours also gets its pass when they start (then its size and the daily limit are checked, and it is counted). A card that waits for a background pass says **review: next in the background** or **review: at 08:00, in the background**; a later event of that PR that only notifies (over 400 lines, the daily limit) takes it out of the line. When automatic review is off, the session hook tells it not to follow events at all. The first check of a repo lists its open PRs as **notify only (first look)**: none is reviewed by itself, and none counts toward the daily limit.
 
-**Permission rules.** If you do want a session to run the installer, add the rules `./install.sh --rules` prints to `permissions.allow` in `~/.claude/settings.json`: `launchctl`, `plutil`, this install's plist, `install.sh`, `pr-watch-ctl.sh`, and each hooked repo's `.claude/settings.local.json`.
+**Permission rules.** If you do want a session to run the installer, the rules go in `permissions.allow` in `~/.claude/settings.json`: `launchctl`, `plutil`, this install's plist, `install.sh`, `pr-watch-ctl.sh`, and each hooked repo's `.claude/settings.local.json`. **Add them for me** in the setup's Extras step puts them there: each rule once, the rest of the file as it was, the old file kept as `settings.json.bak-pr-watch-<time>`; a file that is not valid JSON is left alone (the page and **Errors** say why). Or copy the ones `./install.sh --rules` prints.
 
 ## Troubleshooting
 

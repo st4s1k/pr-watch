@@ -68,6 +68,9 @@ input[type=text], input[type=number], input[type=password], input[type=search], 
 @media (max-width: 620px) { .hookrow { grid-template-columns: 1fr; } .hookrow .hookon, .hookrow .note { grid-column: 1; } }
 .rules { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--grey-bg); border-radius: 10px; padding: 10px 12px;
   white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+.rulesdo { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#rulesResult { margin-top: 6px; overflow-wrap: anywhere; }
+.because { display: block; margin-top: 4px; } .because:empty { display: none; }
 .nav { display: flex; gap: 10px; align-items: center; margin-top: 16px; }
 .summary { list-style: none; padding: 0; margin: 6px 0 12px; }
 .summary li { padding: 5px 0; display: flex; gap: 10px; }
@@ -182,7 +185,7 @@ function shortName(full, taken) {
   return name;
 }
 function initialAnswers() {
-  const c = S.config || {}, d = S.defaults || {};
+  const c = S.config || {}, d = S.defaults || {}, auto = (c.auto_review || {}).enabled !== false;
   const hosts = S.hosts || [];
   const host = c.github_host || (hosts[0] && hosts[0].host) || "github.com";
   const known = hosts.find(h => h.host === host);
@@ -193,18 +196,24 @@ function initialAnswers() {
     // the guard: a re-run keeps each repo's own switch unless this one is changed (then it sets them all)
     guard: (c.repos || []).length ? (c.repos || []).some(guardOf) : true, guardTouched: false, guardOff: [],
     guardSaved: Object.fromEntries((c.repos || []).map(r => [r.repo, guardOf(r)])),
-    notifications: c.notifications !== false, autoReview: (c.auto_review || {}).enabled !== false,
+    notifications: c.notifications !== false, autoReview: auto,
     maxLines: (c.auto_review || {}).max_lines || "", maxPerDay: (c.auto_review || {}).max_per_day || "",
     hoursFrom: ((c.auto_review || {}).hours || {}).from || d.auto_review.hours.from,
     hoursTo: ((c.auto_review || {}).hours || {}).to || d.auto_review.hours.to,
     interval: c.check_interval ?? d.check_interval, autoUpdate: c.auto_update === true,   // 0: manual
     jira: {site: c.jira_site || "", email: (S.jira || {}).email || "", token: ""}, jiraTeam: c.jira_team || "",
-    skills: Object.values(S.skills || {}).some(Boolean),
+    skills: skillsFor(auto), skillsTouched: false,     // the review skills follow automatic review until switched
     // each repo's local folder (repos[].folder: where its background reviews run), and the session hook there
     hooks: Object.fromEntries((c.repos || []).filter(r => r.folder).map(r => [r.name || r.repo.split("/")[1], {on: false, dir: r.folder}])),
   };
 }
 function guardOf(r) { return r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false; }
+// the review skills switch: on with automatic review (it reviews with them), or when some are linked already
+function skillsFor(autoReview) { return autoReview || Object.values(S.skills || {}).some(Boolean); }
+function skillsMissing() {                              // automatic review on, its skills neither linked nor to install
+  const linked = Object.values(S.skills || {});
+  return answers.autoReview && !answers.skills && !(linked.length && linked.every(Boolean));
+}
 function guardFor(r) {                                  // this repo's Stale-main guard switch in the config to save
   const a = answers;
   if (a.guardOff.includes(r.name)) return false;        // "Install, guard off" in the preview
@@ -253,8 +262,8 @@ async function leave() {                                // back to the dashboard
   left = true; location.href = "/" + Q;
   return true;
 }
-// the desktop app calls it before it closes its window, and closes it on true: a setup run again leaves as Cancel
-// does; a first setup, or one (un)installing, stays in the window as before
+// the desktop app calls it before it closes its window, quits, or loads Settings or Update over the page, and goes
+// on true: a setup run again leaves as Cancel does; a first setup, or one (un)installing, stays in the window as before
 window.prwatchBeforeClose = () => canLeave() ? leave() : Promise.resolve(true);
 addEventListener("beforeunload", e => { if (!left && changed()) { e.preventDefault(); e.returnValue = true; } });
 
@@ -493,7 +502,7 @@ function stepOptions() {
   $("title").oninput = e => a.title = e.target.value;
   $("oGuard").onchange = e => { a.guard = e.target.checked; a.guardTouched = true; a.guardOff = []; $("oGuardMore").innerHTML = ""; };
   $("oNotify").onchange = e => a.notifications = e.target.checked;
-  $("oAuto").onchange = e => a.autoReview = e.target.checked;
+  $("oAuto").onchange = e => { a.autoReview = e.target.checked; if (!a.skillsTouched) a.skills = skillsFor(a.autoReview); };
   $("oUpdate").onchange = e => a.autoUpdate = e.target.checked;
   $("interval").oninput = e => a.interval = e.target.value;
   $("maxLines").oninput = e => a.maxLines = e.target.value;
@@ -515,13 +524,13 @@ function stepExtras() {
       ${note ? `<div class="note">${note}</div>` : ""}</div>`;
   }).join("") || '<p class="meta">No repos chosen.</p>';
   const dirs = Object.values(a.hooks).filter(h => h.on && h.dir && !(hookState[h.dir] && !hookState[h.dir].ok)).map(h => h.dir);
-  const rules = (S.rules || []).filter(r => !r.includes("<repo dir>")).concat(dirs.length ? dirs.map(d => `"Edit(${d.replace(/\/$/, "")}/.claude/settings.local.json)"`) : ['"Edit(<repo dir>/.claude/settings.local.json)"']);
+  const rules = (S.rules || []).filter(r => !r.includes("<repo dir>")).concat(dirs.length ? dirs.map(d => `"Edit(${rulePath(d)}/.claude/settings.local.json)"`) : ['"Edit(<repo dir>/.claude/settings.local.json)"']);
   $("step").innerHTML = `<h2>${at(stepExtras) + 1} · Extras</h2><p class="lead">Optional. What Claude needs to review PRs for you, and Jira for the tickets behind them. Skip what you do not use.</p>
     <div class="section">Claude Code</div>
     <div class="opt"><label class="switch"><input type="checkbox" id="oSkills" ${a.skills ? "checked" : ""}><span class="track"></span></label>
       <div class="text"><b>Install the review skills</b>
         <span class="why">What Claude follows to review a PR the pr-watch way: lock the PR, comment, approve. Needed for automatic reviews and whenever you ask Claude to review a PR.</span>
-        <span class="detail">Links pr-review, jira-ticket, simple-message and check-reference into ~/.claude/skills. Never overwrites your own folders.</span></div></div>
+        <span class="detail">Links pr-review, jira-ticket, simple-message and check-reference into ~/.claude/skills. Never overwrites your own folders.</span><span id="because"></span></div></div>
     <div class="block" id="folders"><b>Local folder of each repo</b>
       <span class="why">${esc(FOLDER_WHY)}</span>
       <span class="why">Tick the box under a folder only if you start Claude yourself in that repo. Background reviews do not need it.</span>
@@ -539,8 +548,10 @@ function stepExtras() {
     </div>
     <div class="section">Permission rules</div>
     <p class="why" style="margin:0">Only if you want Claude in auto mode (it acts without asking you) to install pr-watch or change its switches for you. The setup, the dashboard and the reviews do not need them.</p>
-    <p class="detail" style="margin:3px 0 0">Add them to permissions.allow in ~/.claude/settings.json.</p>
-    <div class="rules" id="rules">${rules.map(esc).join(",\n")}</div><button class="linkbtn" data-copy="${esc(rules.join(",\n"))}">Copy rules</button>`;
+    <p class="detail" style="margin:3px 0 0">Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it. Or copy them there yourself.</p>
+    <div class="rules" id="rules">${rules.map(esc).join(",\n")}</div>
+    <div class="rulesdo"><button id="addRules">Add them for me</button><button class="linkbtn" data-copy="${esc(rules.join(",\n"))}">Copy rules</button></div>
+    <div id="rulesResult">${rulesAnswer(dirs)}</div>`;
   $("jSite").oninput = e => a.jira.site = e.target.value.trim();
   $("jEmail").oninput = e => a.jira.email = e.target.value.trim();
   $("jToken").oninput = e => a.jira.token = e.target.value.trim();
@@ -550,7 +561,9 @@ function stepExtras() {
     const r = await post("/api/setup/jira", a.jira);
     jiraResult = `<span class="${r.ok ? "ok" : "err"}">${esc(r.message)}</span>`; $("jResult").innerHTML = jiraResult;
   };
-  $("oSkills").onchange = e => a.skills = e.target.checked;
+  $("oSkills").onchange = e => { a.skills = e.target.checked; a.skillsTouched = true; skillsBecause(); };
+  skillsBecause();
+  $("addRules").onclick = () => addRules(dirs);
   document.querySelectorAll("[data-hook]").forEach(b => b.onchange = () => { const n = b.dataset.hook; a.hooks[n] = Object.assign(a.hooks[n] || {dir: ""}, {on: b.checked}); delete hookState[a.hooks[n].dir]; render(); });
   document.querySelectorAll("[data-hookdir]").forEach(i => i.onchange = () => { const n = i.dataset.hookdir, dir = i.value.trim(); a.hooks[n] = Object.assign(a.hooks[n] || {on: false}, {dir}); delete hookState[dir]; render(); });
   checkHooks();
@@ -563,6 +576,36 @@ function stepExtras() {
       if (step === at(stepExtras)) render();
     });
   }
+}
+
+// a folder as Claude Code's Edit rules read it (bin/setup.py rule_path): "~/..." under your home folder, "//..." for
+// another absolute path; a single leading slash would be from the settings file's folder
+function rulePath(dir) {
+  const d = dir.replace(/\/+$/, "") || "/", home = S.home || "";
+  if (d === "~" || d.startsWith("~/")) return d;
+  if (home && (d === home || d.startsWith(home + "/"))) return "~" + d.slice(home.length);
+  return d.startsWith("/") ? "/" + d : d;
+}
+function skillsBecause() {                              // under the skills switch: why it is on, or why it should be
+  const line = $("because"), where = `(step ${at(stepOptions) + 1})`, missing = skillsMissing();
+  line.className = "because " + (missing ? "err" : "hint");
+  line.textContent = missing ? `Automatic review is on ${where}: without these it cannot review a PR.`
+    : answers.autoReview && answers.skills && !answers.skillsTouched ? `On because automatic review is on ${where}: it reviews with these.` : "";
+}
+let rulesDone = null;                                   // the last "Add them for me": {dirs, r}, shown while the folders stay
+async function addRules(dirs) {
+  const button = $("addRules");
+  button.disabled = true; button.innerHTML = ICON.spinner.replace("<svg", '<svg width="14" height="14"') + " Adding…";
+  rulesDone = {dirs: JSON.stringify(dirs), r: await post("/api/setup/rules", {dirs})};
+  if (step === at(stepExtras)) render();
+}
+function rulesAnswer(dirs) {                            // what "Add them for me" added, or why it did not
+  if (!rulesDone || rulesDone.dirs !== JSON.stringify(dirs)) return "";
+  const r = rulesDone.r, count = n => `${n} rule${n === 1 ? "" : "s"}`;
+  if (!r.ok) return `<span class="err">${esc(r.message || "Not added")}</span>`;
+  if (!r.added.length) return `<span class="ok">Already there: ${r.present.length === 1 ? "the rule is" : `all ${r.present.length} are`} in ${esc(r.path)}. Nothing changed.</span>`;
+  return `<span class="ok">${r.status === "would add" ? "Dry run: would add" : "Added"} ${count(r.added.length)} to ${esc(r.path)}${r.present.length ? `; ${r.present.length} already there` : ""}.</span>
+    <span class="detail">${r.added.map(esc).join(" · ")}${r.backup ? `<br>Backup: ${esc(r.backup)}` : ""}</span>`;
 }
 
 function hooksOn() {                                    // [[repo name, folder]] for every hook switched on
@@ -604,15 +647,18 @@ function stepInstall(job) {
   const held = manualChecks() && (S.config || {}).check_interval !== 0 ? S.held || 0 : 0;   // only Check now releases them
   $("step").innerHTML = `<h2>${at(stepInstall) + 1} · Install</h2><p class="lead">Writes config.json, starts the background watcher${S.app ? "" : ", builds the Desktop app"}${manualChecks() ? " (manual: no first check)" : ", runs a first check"}.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
     ${summary}${held ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you press Check now.</div>` : ""}
+    ${skillsMissing() ? `<div class="warnbox" id="skillsWarn">Automatic review is on, but the review skills are off: without them Claude cannot review a PR. <button id="skillsOn">Install them too</button></div>` : ""}
     ${S.watcherElsewhere ? `<div class="warnbox">The watcher runs ${esc(S.watcherElsewhere.where)} now. Install moves it here: that copy stops checking.</div>` : ""}
     <div id="errors"></div><div id="progress"></div>
     <div class="nav"><button class="primary" id="installBtn">${S.installed ? "Save and reinstall" : "Install"}</button></div>
     ${S.support ? `<p class="hint coffee-line">${COFFEE_ICON}<span>Like it?</span><button class="linkbtn" id="coffeeLink">${esc(S.support.label)}</button></p>` : ""}`;
   $("installBtn").onclick = install;
+  if (skillsMissing()) $("skillsOn").onclick = () => { answers.skills = answers.skillsTouched = true; render(); };
   if (S.support) $("coffeeLink").onclick = showCoffee;
 }
 function busy(on) {                                     // an install runs: no Back, no Cancel, no second Install
   installing = on; $("installBtn").disabled = on; $("cancel").disabled = on; $("back").style.visibility = on ? "hidden" : "visible";
+  if ($("skillsOn")) $("skillsOn").disabled = on;      // the install has its answer already
 }
 async function install() {
   const a = answers;

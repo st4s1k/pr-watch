@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -937,9 +938,37 @@ class Hook(unittest.TestCase):
         self.assertEqual(setup.merge_hook(folder)[0], "present")
 
     def test_rules_carry_the_real_paths(self):
-        rules = setup.rules({"label": "x.pr-watch"}, hook_dirs=["/tmp/some-repo"])
-        self.assertTrue(any("x.pr-watch.plist" in rule for rule in rules))
-        self.assertIn('"Edit(/tmp/some-repo/.claude/settings.local.json)"', rules)
+        # Edit rules are paths as Claude Code reads them: "~/..." under the home folder, "//..." for another absolute
+        # path (a single slash is from the settings file's folder); Bash rules are commands, the path as typed
+        rules = setup.rules({"label": "x.pr-watch"},
+                            hook_dirs=["/tmp/some-repo", os.path.join(setup.HOME, "code", "api") + "/", "~/code/web"])
+        self.assertEqual(rules, ['"Bash(launchctl:*)"', '"Bash(plutil:*)"', '"Edit(~/Library/LaunchAgents/x.pr-watch.plist)"',
+                                 f'"Bash({REPO}/install.sh:*)"', f'"Bash({REPO}/bin/pr-watch-ctl.sh:*)"',
+                                 '"Edit(//tmp/some-repo/.claude/settings.local.json)"',
+                                 '"Edit(~/code/api/.claude/settings.local.json)"', '"Edit(~/code/web/.claude/settings.local.json)"'])
+        self.assertEqual(setup.rules({"label": "x.pr-watch"})[-1], '"Edit(<repo dir>/.claude/settings.local.json)"')
+
+    def test_two_presses_in_one_second_keep_every_backup(self):
+        home = temp_folder(self)
+        os.makedirs(os.path.join(home, ".claude"))
+        path = os.path.join(home, ".claude", "settings.json")
+        with open(path, "w") as out:
+            json.dump({"a": 1}, out)
+
+        class Now(datetime):                              # the same second each time
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2026, 9, 26, 16, 30, 24)
+        with mock.patch.object(setup, "HOME", home), mock.patch.object(setup, "datetime", Now):
+            backups = [setup.merge_rules([rule])[2] for rule in ("Bash(a)", "Bash(b)", "Bash(c)")]
+        stamp = path + ".bak-pr-watch-20260926163024"
+        self.assertEqual(backups, [stamp, stamp + "-2", stamp + "-3"])
+        kept = []
+        for backup in backups:
+            with open(backup) as source:
+                kept.append(json.load(source))
+        self.assertEqual(kept, [{"a": 1}, {"a": 1, "permissions": {"allow": ["Bash(a)"]}},
+                                {"a": 1, "permissions": {"allow": ["Bash(a)", "Bash(b)"]}}], "the first one is the original")
 
 
 class Support(unittest.TestCase):

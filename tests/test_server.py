@@ -1776,6 +1776,110 @@ class Wizard(unittest.TestCase):
             self.assertFalse(os.path.exists(box.config), "nothing saved")
             self.assertEqual(api.call("/api/setup/progress")[1].get("idle"), True, "install.sh never ran")
 
+    def test_add_them_for_me_merges_the_rules_into_the_claude_settings_after_a_backup(self):
+        with Sandbox() as box:
+            proc, base, token = box.start_server("--setup")
+            api = Client(base, token)
+            settings = os.path.join(box.home, ".claude", "settings.json")
+            # Edit rules are paths as Claude Code reads them: "~/..." under the home folder, "//..." elsewhere
+            base_rules = ["Bash(launchctl:*)", "Bash(plutil:*)", f"Edit(~/Library/LaunchAgents/test.pr-watch.{box.id}.plist)",
+                          f"Bash({REPO}/install.sh:*)", f"Bash({REPO}/bin/pr-watch-ctl.sh:*)"]
+
+            def backups():
+                return sorted(name for name in os.listdir(os.path.dirname(settings)) if ".bak-pr-watch-" in name)
+
+            def saved(path=settings):
+                with open(path, encoding="utf-8") as source:
+                    return json.load(source)
+            self.assertEqual(api.call("/api/setup/rules", {"dirs": []}, token=False)[0], 403)
+            self.assertFalse(os.path.exists(settings))
+            code, answer = api.call("/api/setup/rules", {"dirs": []})   # no file yet: made, with no backup
+            self.assertEqual((code, answer["status"], answer["added"], answer["present"], answer["path"], answer["backup"]),
+                             (200, "added", base_rules, [], "~/.claude/settings.json", None))
+            self.assertEqual(saved(), {"permissions": {"allow": base_rules}})
+            self.assertEqual(backups(), [])
+            code, answer = api.call("/api/setup/rules", {"dirs": []})   # the second press changes nothing
+            self.assertEqual((code, answer["status"], answer["added"], answer["present"], answer["backup"]),
+                             (200, "present", [], base_rules, None))
+            self.assertEqual(backups(), [])
+            hook_dir = os.path.join(box.home, "code", "api")
+            mine = {"model": "opus", "env": {"TOKEN": "x", "NAME": "é"}, "statusLine": {"command": "echo → ✓ 😀"},
+                    "permissions": {"deny": ["Bash(rm:*)"]}}   # no allow key
+            for kept, allow in ((mine, []), ({"permissions": {"allow": ["Read(**)", "Bash(plutil:*)", "Read(**)"]}},
+                                              ["Read(**)", "Bash(plutil:*)", "Read(**)"])):
+                shutil.rmtree(os.path.dirname(settings))
+                os.makedirs(os.path.dirname(settings))
+                with open(settings, "w", encoding="utf-8") as out:
+                    json.dump(kept, out, ensure_ascii=False)
+                os.chmod(settings, 0o600)
+                before = box.read(".claude", "settings.json")
+                # the same folder typed twice, and one outside the home folder
+                code, answer = api.call("/api/setup/rules", {"dirs": [hook_dir, "~/code/api/", "/opt/some-repo", " "]})
+                wanted = base_rules + ["Edit(~/code/api/.claude/settings.local.json)",
+                                       "Edit(//opt/some-repo/.claude/settings.local.json)"]
+                self.assertEqual(code, 200, answer)
+                self.assertEqual(answer["added"], [rule for rule in wanted if rule not in allow], "each rule once")
+                self.assertEqual(answer["present"], [rule for rule in wanted if rule in allow])
+                expected = json.loads(json.dumps(kept))
+                expected.setdefault("permissions", {})["allow"] = allow + answer["added"]
+                self.assertEqual(saved(), expected, "the rest of the file as it was")
+                if kept is mine:                          # your own text as you wrote it, not \u escapes
+                    with open(settings, encoding="utf-8") as source:
+                        self.assertIn('"command": "echo → ✓ 😀"', source.read())
+                [backup] = backups()
+                self.assertEqual(answer["backup"], f"~/.claude/{backup}")
+                self.assertRegex(backup, r"^settings\.json\.bak-pr-watch-\d{14}$")
+                self.assertEqual(box.read(".claude", backup), before)
+                self.assertEqual(oct(os.stat(settings).st_mode & 0o777), "0o600", "as private as it was")
+            dotfiles = os.path.join(box.home, "dotfiles", "claude-settings.json")   # a linked settings file stays a link
+            os.makedirs(os.path.dirname(dotfiles))
+            with open(dotfiles, "w") as out:
+                out.write('{"model": "opus"}')
+            os.remove(settings)
+            os.symlink(dotfiles, settings)
+            had = backups()
+            code, answer = api.call("/api/setup/rules", {"dirs": []})
+            self.assertEqual((code, answer["status"], answer["added"]), (200, "added", base_rules), answer)
+            self.assertTrue(os.path.islink(settings), "still a link")
+            self.assertEqual(os.readlink(settings), dotfiles)
+            self.assertEqual(saved(dotfiles), {"model": "opus", "permissions": {"allow": base_rules}}, "its file has the rules")
+            [backup] = [name for name in backups() if name not in had]
+            self.assertFalse(os.path.islink(os.path.join(os.path.dirname(settings), backup)))
+            self.assertEqual(box.read(".claude", backup), '{"model": "opus"}')
+            self.assertEqual(os.listdir(os.path.dirname(dotfiles)), ["claude-settings.json"], "nothing left next to it")
+            self.assertEqual(errors(box), {})
+            for broken, why in (("{ not json", "is not valid JSON"), ("[]", "has no settings object with a permissions.allow list"),
+                                ('{"permissions": {"allow": "Bash(ls)"}}', "has no settings object")):
+                with open(settings, "w") as out:
+                    out.write(broken)
+                had = backups()
+                code, answer = api.call("/api/setup/rules", {"dirs": []})
+                self.assertEqual((code, answer["ok"]), (400, False), broken)
+                self.assertTrue(answer["message"].startswith(f"Not added: {settings} {why}"), answer["message"])
+                self.assertEqual(box.read(".claude", "settings.json"), broken, "refused: left as it is")
+                self.assertEqual(backups(), had)
+            record = errors(box)[f"Permission rules not added: {settings} is not valid JSON "
+                                 "(Expecting property name enclosed in double quotes: line 1 column 3 (char 2))"]
+            self.assertEqual((record["source"], record["severity"]), ("setup", "error"))
+            self.assertIn("press Add them for me again", record["fixHint"])
+
+    def test_add_them_for_me_in_a_dry_run_says_what_it_would_add_and_writes_nothing(self):
+        with Sandbox() as box:
+            proc, base, token = box.start_server("--setup", env={"DRY_RUN": "1"})
+            api = Client(base, token)
+            folder = os.path.join(box.home, ".claude")
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, "settings.json"), "w") as out:
+                out.write('{"model": "opus"}')
+            had = sorted(os.listdir(folder))
+            code, answer = api.call("/api/setup/rules", {"dirs": ["~/code/api"]})
+            self.assertEqual((code, answer["ok"], answer["status"], len(answer["added"]), answer["added"][-1], answer["backup"]),
+                             (200, True, "would add", 6, "Edit(~/code/api/.claude/settings.local.json)",
+                              "~/.claude/settings.json.bak-pr-watch-<time>"))
+            self.assertEqual(box.read(".claude", "settings.json"), '{"model": "opus"}', "unchanged")
+            self.assertEqual(sorted(os.listdir(folder)), had, "no backup")
+            self.assertEqual(errors(box), {})
+
     def test_rerun_with_the_guard_off_asks_to_release(self):
         with Sandbox() as box:
             box.edit_config(lambda c: c["repos"][1].update(blocker=True))

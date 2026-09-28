@@ -106,8 +106,9 @@ while someone looks at it.
                            "app": true in the desktop app (it has no Desktop app to build), "watcherElsewhere": the
                            job of this config's LaunchAgent when it runs another copy (Install moves it here), and in
                            the app before its first setup "importFrom": the job of another copy to import from
-    POST /api/setup/...    fix, login, repos, readable, jira, hook-preview, install, uninstall, import (see
-                           setup.html). import copies that copy's config.json here, keeping its state folder.
+    POST /api/setup/...    fix, login, repos, readable, jira, hook-preview, rules, install, uninstall, import (see
+                           setup.html). rules {"dirs": [...]} adds the permission rules to ~/.claude/settings.json
+                           (a backup first). import copies that copy's config.json here, keeping its state folder.
                            install refuses a session-hook folder that cannot take the hook ("hooks.<i>" errors)
                            before it saves anything. uninstall {"preview": true} lists the guard's standing holds;
                            {"release": ["web#77", ...]} dismisses those after the watcher is removed.
@@ -122,8 +123,8 @@ method, phone, note}; null when the file is missing or empty, and the button is 
 "support" too. Nothing is sent anywhere.
 
 What fails here goes to errors.log too (prwatch.report): a repo GitHub does not answer, a Settings save, launchctl
-(Pause, Resume, Check now, a reloaded watcher), the setup's install and uninstall, updates, and a setup request
-that breaks.
+(Pause, Resume, Check now, a reloaded watcher), the setup's install, uninstall and permission rules, updates, and a
+setup request that breaks.
 """
 import fcntl
 import json
@@ -1792,7 +1793,7 @@ def setup_state():
     cards = last_cards()
     return {"configured": raw is not None, "config": raw, "checks": setup.checks(raw),
             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS, errors=prwatch.ERRORS_DEFAULTS),
-            "hosts": setup.gh_hosts(), "repoDir": REPO_DIR, "configPath": prwatch.config_path(),
+            "hosts": setup.gh_hosts(), "repoDir": REPO_DIR, "home": HOME, "configPath": prwatch.config_path(),
             "installed": os.path.exists(PLIST), "label": config["label"], "stateDir": config["state_dir"],
             "jira": {"site": (raw or {}).get("jira_site") or "", "email": email, "hasToken": bool(token),
                      "mode": mode},
@@ -1959,6 +1960,27 @@ def hook_errors(folders):
         if status_text.startswith("failed"):
             errors[f"hooks.{index}"] = status_text[len("failed: "):] if status_text.startswith("failed: ") else status_text
     return errors
+
+
+def setup_rules(folders):
+    """The Extras step's "Add them for me": the permission rules it shows (this install's paths, and an Edit rule
+    for each session-hook folder) into permissions.allow in ~/.claude/settings.json, after a backup. Returns
+    {ok, status, added, present, path, backup, message}; a file it cannot use is left alone, and said in the
+    Errors panel too."""
+    rules = list(dict.fromkeys(rule[1:-1] for rule in setup.rules(prwatch.load(allow_missing=True), folders)
+                               if "<repo dir>" not in rule))   # without the quotes, each once
+    status_text, path, backup, added = setup.merge_rules(rules, dry=DRY_RUN)
+
+    def short(where):                                     # as the page says it: ~/.claude/settings.json
+        return "~" + where[len(HOME):] if where and where.startswith(HOME + "/") else where
+    if status_text.startswith("failed: "):
+        why = status_text[len("failed: "):]
+        report("setup", "error", f"Permission rules not added: {why}", None,
+               f"Nothing was changed. Make {short(path)} valid JSON you can write (or move it away), then press Add "
+               "them for me again.")
+        return {"ok": False, "status": status_text, "path": short(path), "message": f"Not added: {why}"}
+    return {"ok": True, "status": status_text, "added": added, "present": [rule for rule in rules if rule not in added],
+            "path": short(path), "backup": short(backup)}
 
 
 def setup_uninstall(purge=False, listed=None, preview=False):
@@ -2380,6 +2402,8 @@ class Handler(BaseHTTPRequestHandler):
                     else ("failed: no folder given", "", None, "")
                 result = {"ok": not status_text.startswith("failed"), "status": status_text, "path": path,
                           "backup": backup}
+            elif name == "rules":
+                result = setup_rules([str(folder) for folder in request.get("dirs") or [] if str(folder).strip()])
             elif name == "install":
                 result = setup_install(request)
             elif name == "import":

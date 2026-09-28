@@ -1452,7 +1452,8 @@ class Pages(unittest.TestCase):
                     "uses Jira."],
             ["why", "Only if you want Claude in auto mode (it acts without asking you) to install pr-watch or change its "
                     "switches for you. The setup, the dashboard and the reviews do not need them."],
-            ["detail", "Add them to permissions.allow in ~/.claude/settings.json."]],
+            ["detail", "Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it. "
+                       "Or copy them there yourself."]],
                          "each option: what it gives and when first, the paths after")
         self.assertEqual(setup.js("document.getElementById('oSkills').closest('.opt').querySelectorAll('.why, .detail').length"), 2)
         detail, why = setup.js("['.detail', '.why'].map(s => parseFloat(getComputedStyle(document.querySelector('#folders ' + s)).fontSize))")
@@ -1561,10 +1562,8 @@ class Pages(unittest.TestCase):
         self.dialog(page, "Uninstalled")                  # its result is read, then Cancel works again
         page.click("#dlgB0")
         page.wait("!uninstalling && !document.getElementById('cancel').disabled")
-        with open(os.path.join(REPO, "app", "PRWatch.swift")) as source:   # closing the app's window asks the page
-            swift = source.read()
-        for line in ("window.delegate = self", "func windowShouldClose(", "await prwatchBeforeClose()", ", !close { return }"):
-            self.assertIn(line, swift)
+        # the desktop app asks prwatchBeforeClose() before it closes the window, quits, or loads Settings or Update
+        # over the page (tests/test_app.py, Source)
         page.js("window.__first = null; ask({title: 'Another question', buttons: [{label: 'Close', value: 'close'}]})"
                 ".then(choice => window.__first = choice); null")
         self.dialog(page, "Another question")
@@ -1623,6 +1622,116 @@ class Pages(unittest.TestCase):
             self.assertEqual(page.errors(), [], name)
             page.click("#cancel")
             self.arrive(page, "/")
+
+    def test_the_review_skills_follow_automatic_review_until_switched(self):
+        """Automatic review needs the review skills: their switch is on with it (a line says why) and off without
+        it, until you switch it yourself. Off with automatic review on: a line says what it costs, and the Install
+        step warns, with a button to install them too, but installs as answered."""
+        ready = "typeof S !== 'undefined' && S && document.getElementById('stepper').children.length"
+        page = self.page(f"{self.base}/setup?t={self.token}", ready=ready)
+        self.assertEqual(page.js("[Object.values(S.skills).some(Boolean), answers.autoReview, answers.skills, changed()]"),
+                         [False, True, True, False], "not linked yet, on with automatic review: nothing to discard")
+        extras = ("(step = at(stepExtras), render(), (line => [document.getElementById('oSkills').checked, line.className,"
+                  " line.textContent, line.getClientRects().length > 0])(document.getElementById('because')))")
+        self.assertEqual(page.js(extras), [True, "because hint", "On because automatic review is on (step 3): it reviews with these.", True])
+        automatic = "step = at(stepOptions); render(); document.getElementById('oAuto').click()"
+        page.js(automatic)                                # off: the skills follow
+        self.assertEqual(page.js(extras), [False, "because hint", "", False])
+        page.js(automatic)
+        self.assertEqual(page.js(extras)[0], True)
+        page.click("#oSkills")                            # switched by hand: off, and it says what that costs
+        self.assertEqual(page.js("[document.getElementById('because').className, document.getElementById('because').textContent]"),
+                         ["because err", "Automatic review is on (step 3): without these it cannot review a PR."])
+        page.js(automatic)
+        page.js(automatic)
+        self.assertEqual(page.js("[answers.autoReview, answers.skills]"), [True, False], "it no longer follows")
+        page.js("step = at(stepInstall); render()")
+        warn = "(w => w && w.textContent.trim())(document.getElementById('skillsWarn'))"
+        self.assertEqual(page.js(warn), "Automatic review is on, but the review skills are off: without them Claude cannot "
+                                        "review a PR. Install them too")
+        page.js("post = (path, body) => new Promise(done => { window.sent = body; window.answer = done; }); install(); 0")
+        self.assertEqual(page.wait("window.sent && [installing, document.getElementById('skillsOn').disabled]"), [True, True],
+                         "the install has its answer already")
+        page.js("window.answer({ok: false, message: 'Not installed.'}); 0")
+        self.assertEqual(page.wait("!installing && [window.sent.skills, window.sent.config.auto_review.enabled,"
+                                   " document.getElementById('skillsOn').disabled]"), [False, True, False], "a warning, not a block")
+        page.click("#skillsOn")
+        self.assertEqual(page.js(f"[answers.skills, {warn}, document.querySelector('.summary li:last-child').textContent]"),
+                         [True, None, "Extrasreview skills"])
+        # some skills linked already: the switch stays on without automatic review
+        page.js("S.skills = Object.fromEntries(Object.keys(S.skills).map((name, i) => [name, i === 0])); answers = initialAnswers(); 0")
+        page.js(automatic)
+        self.assertEqual(page.js(extras), [True, "because hint", "", False])
+        page.js(automatic)
+        self.assertEqual(page.js(extras), [True, "because hint", "On because automatic review is on (step 3): it reviews with these.", True])
+        # all linked: off by hand costs nothing, so no warning here or at Install
+        page.js("S.skills = Object.fromEntries(Object.keys(S.skills).map(name => [name, true])); 0")
+        page.click("#oSkills")
+        self.assertEqual(page.js(extras), [False, "because hint", "", False])
+        page.js("step = at(stepInstall); render()")
+        self.assertEqual(page.js(f"[answers.autoReview, answers.skills, {warn}]"), [True, False, None])
+        self.assertEqual(page.errors(), [])
+        box = Sandbox(config=False, seed=False)           # a first setup installs automatic review with its skills
+        self.addCleanup(box.close)
+        first = self.page("{}/setup?t={}".format(*box.start_server("--setup")[1:]), box=box, ready=ready)
+        self.assertEqual(first.js("answers.repos = [{repo: 'acme/api', name: 'api'}]; step = at(stepInstall); render();"
+                                  " post = async (path, body) => { window.sent = body; return {ok: false}; }; install();"
+                                  " [answers.autoReview, answers.skills, !!document.getElementById('skillsWarn')]"),
+                         [True, True, False])
+        self.assertEqual(first.wait("window.sent && [window.sent.skills]"), [True])
+        self.assertEqual(first.errors(), [])
+
+    def test_add_them_for_me_puts_the_rules_in_the_claude_settings_and_says_what_it_added(self):
+        ready = "typeof S !== 'undefined' && S && document.getElementById('stepper').children.length"
+        page = self.page(f"{self.base}/setup?t={self.token}", ready=ready)
+        page.js("stepExtras.guessed = true; step = at(stepExtras); render()")   # no folder guessed here
+        self.assertEqual(page.js("[...document.querySelectorAll('.rulesdo button')].map(b => b.textContent)"),
+                         ["Add them for me", "Copy rules"])
+        settings = os.path.join(self.box.home, ".claude", "settings.json")
+        home, repo = self.box.home, REPO
+
+        def press():
+            page.js("rulesDone = null; render(); document.getElementById('addRules').click()")
+            return page.wait("(said => said.length && !document.getElementById('addRules').disabled && said)"
+                             "([...document.querySelectorAll('#rulesResult > span')].map(e => [e.className, e.textContent]))")
+        # Edit rules are paths as Claude Code reads them: "~/..." under the home folder (a single slash would be from
+        # the settings file's folder); Bash rules are commands
+        rules = ["Bash(launchctl:*)", "Bash(plutil:*)", f"Edit(~/Library/LaunchAgents/test.pr-watch.{self.box.id}.plist)",
+                 f"Bash({repo}/install.sh:*)", f"Bash({repo}/bin/pr-watch-ctl.sh:*)"]
+        self.assertEqual(press(), [["ok", "Added 5 rules to ~/.claude/settings.json."], ["detail", " · ".join(rules)]])
+        self.assertEqual(press(), [["ok", "Already there: all 5 are in ~/.claude/settings.json. Nothing changed."]])
+        folder = os.path.join(home, "code", "api")        # a session hook's folder: its Edit rule too
+        os.makedirs(folder)
+        page.js(f"(i => {{ i.value = {json.dumps(folder)}; i.dispatchEvent(new Event('change')); }})"
+                "(document.querySelector('[data-hookdir=\"api\"]')); document.querySelector('[data-hook=\"api\"]').click()")
+        self.assertEqual(page.js("document.getElementById('rulesResult').textContent"), "", "said for the rules shown before")
+        hooked = "Edit(~/code/api/.claude/settings.local.json)"
+        self.assertEqual(page.js("document.getElementById('rules').textContent"), ",\n".join(f'"{rule}"' for rule in rules + [hooked]),
+                         "shown as written")
+        [added, detail] = press()
+        self.assertEqual(added, ["ok", "Added 1 rule to ~/.claude/settings.json; 5 already there."])
+        self.assertRegex(detail[1], r"^" + re.escape(hooked) + r"Backup: ~/\.claude/settings\.json\.bak-pr-watch-\d{14}$")
+        with open(settings) as source:
+            self.assertEqual(json.load(source)["permissions"]["allow"], rules + [hooked])
+        # a folder outside the home folder: "//..." (bin/setup.py rule_path), as the page shows it and as it is added
+        outside = os.path.realpath(tempfile.mkdtemp(prefix="pr-watch-outside-", dir=os.path.dirname(home)))
+        self.addCleanup(shutil.rmtree, outside, True)
+        page.js(f"(i => {{ i.value = {json.dumps(outside)}; i.dispatchEvent(new Event('change')); }})"
+                "(document.querySelector('[data-hookdir=\"web\"]')); document.querySelector('[data-hook=\"web\"]').click()")
+        page.wait(f"hookState[{json.dumps(outside)}] && hookState[{json.dumps(outside)}].ok")
+        elsewhere = f"Edit(/{outside}/.claude/settings.local.json)"
+        self.assertTrue(elsewhere.startswith("Edit(//"), elsewhere)
+        self.assertEqual(page.js("document.getElementById('rules').textContent"),
+                         ",\n".join(f'"{rule}"' for rule in rules + [hooked, elsewhere]), "shown as written")
+        [added, detail] = press()
+        self.assertEqual(added, ["ok", "Added 1 rule to ~/.claude/settings.json; 6 already there."])
+        self.assertRegex(detail[1], r"^" + re.escape(elsewhere) + r"Backup: ~/\.claude/settings\.json\.bak-pr-watch-\d{14}(-\d+)?$")
+        with open(settings) as source:
+            self.assertEqual(json.load(source)["permissions"]["allow"], rules + [hooked, elsewhere])
+        # a file it refuses (test_server has them): said in red; not here, where errors.log is shared
+        page.js("post = async () => ({ok: false, message: 'Not added: ~/.claude/settings.json is not valid JSON'}); 0")
+        self.assertEqual(press(), [["err", "Not added: ~/.claude/settings.json is not valid JSON"]])
+        self.assertEqual(page.errors(), [])
 
     def test_health_sits_on_top_of_the_errors_panel_and_an_announced_error_is_a_toast(self):
         def moved(box, minutes=0):                          # the server's clock (PR_WATCH_NOW), a file the test moves

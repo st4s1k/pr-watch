@@ -17,8 +17,9 @@ Usage:
     setup.py first-check <since> [<timeout s>]   wait for the watcher's first check after <since> (UTC stamp)
     setup.py jira                    ask for your Jira email and API token, save them (mode 600)
 
-Everything here only reads, except: init (config.json), hook (the settings file, after a backup), jira
-(~/.config/jira/credentials) and health_report (errors.log). gh is called as the user; nothing is posted.
+Everything here only reads, except: init (config.json), hook (the settings file, after a backup), merge_rules
+(~/.claude/settings.json, after a backup; the setup page's "Add them for me"), jira (~/.config/jira/credentials)
+and health_report (errors.log). gh is called as the user; nothing is posted.
 """
 import errno
 import fcntl
@@ -1097,16 +1098,68 @@ def merge_hook(folder, dry=False):
     return "added", path, backup, text
 
 
+def rule_path(folder):
+    """A path as Claude Code's Edit and Read rules read it: "~/..." under your home folder, "//..." for another
+    absolute path. A single leading slash would be from the settings file's folder, so it would never match."""
+    folder = os.path.abspath(os.path.expanduser(folder))
+    if folder == HOME or folder.startswith(HOME + "/"):
+        return "~" + folder[len(HOME):]
+    return "/" + folder
+
+
 def rules(config=None, hook_dirs=()):
-    """The permission rules a coding agent in auto mode needs to install and run this, with real paths."""
+    """The permission rules a coding agent in auto mode needs to install and run this, with real paths. Bash rules
+    are commands (the path as typed); Edit rules are paths (rule_path)."""
     config = config or prwatch.load(allow_missing=True)
-    plist = os.path.join(HOME, "Library", "LaunchAgents", config["label"] + ".plist")
+    plist = rule_path(os.path.join(HOME, "Library", "LaunchAgents", config["label"] + ".plist"))
     found = ['"Bash(launchctl:*)"', '"Bash(plutil:*)"', f'"Edit({plist})"',
              f'"Bash({REPO_DIR}/install.sh:*)"', f'"Bash({REPO_DIR}/bin/pr-watch-ctl.sh:*)"']
     for folder in hook_dirs or ["<repo dir>"]:
-        found.append(f'"Edit({os.path.abspath(os.path.expanduser(folder)) if folder != "<repo dir>" else folder}'
-                     '/.claude/settings.local.json)"')
+        found.append(f'"Edit({rule_path(folder) if folder != "<repo dir>" else folder}/.claude/settings.local.json)"')
     return found
+
+
+def merge_rules(rules, dry=False):
+    """Adds the rules (without their quotes) to permissions.allow in ~/.claude/settings.json, keeping everything
+    else in it; a rule already there is not added twice. Returns (status, path, backup, added) with status "added",
+    "present", "would add" or "failed: <why>". A file that is not JSON, or not shaped as Claude Code's settings,
+    is left as it is."""
+    path = os.path.join(HOME, ".claude", "settings.json")
+    try:
+        with open(path, encoding="utf-8") as source:
+            settings = json.load(source)
+    except FileNotFoundError:
+        settings = {}
+    except (OSError, ValueError) as failure:
+        return f"failed: {path} is not valid JSON ({failure})", path, None, []
+    permissions = settings.get("permissions", {}) if isinstance(settings, dict) else None
+    if not isinstance(permissions, dict) or not isinstance(permissions.get("allow", []), list):
+        return f"failed: {path} has no settings object with a permissions.allow list", path, None, []
+    allow = settings.setdefault("permissions", permissions).setdefault("allow", [])
+    added = [rule for rule in rules if rule not in allow]
+    if not added:
+        return "present", path, None, []
+    if dry:
+        return "would add", path, (path + ".bak-pr-watch-<time>") if os.path.exists(path) else None, added
+    allow.extend(added)
+    real, backup = os.path.realpath(path), None          # a linked settings file (dotfiles) stays a link
+    try:
+        if os.path.exists(path):
+            backup = stamp = f"{path}.bak-pr-watch-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+            count = 1
+            while os.path.lexists(backup):                # two presses in one second: never over an older backup
+                count += 1
+                backup = f"{stamp}-{count}"
+            shutil.copy2(path, backup)
+        os.makedirs(os.path.dirname(real), exist_ok=True)
+        with open(real + ".tmp", "w", encoding="utf-8") as out:   # your own text as you wrote it, not \u escapes
+            out.write(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
+        if backup:
+            shutil.copymode(real, real + ".tmp")          # it may hold tokens (env): as private as it was
+        os.replace(real + ".tmp", real)
+    except OSError as failure:
+        return f"failed: cannot write {path} ({failure.strerror or failure})", path, backup, []
+    return "added", path, backup, added
 
 
 def guess_dirs(names):

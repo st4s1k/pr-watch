@@ -116,7 +116,7 @@ class Installer(unittest.TestCase):
             self.assertIn("first check OK: 2 repos, 8 open PRs", out)
             self.assertIn("test notification sent (terminal-notifier)", out)
             self.assertIn(f"hook: added to {hook_dir}/.claude/settings.local.json (backup:", out)
-            self.assertIn(f'"Edit({hook_dir}/.claude/settings.local.json)"', out)
+            self.assertIn('"Edit(~/code/api/.claude/settings.local.json)"', out)   # under the home folder: "~/..."
             self.assertTrue(os.path.exists(plist(box)))
             self.assertIn(["bootstrap", f"gui/{os.getuid()}", plist(box)], box.launchctl())
             for skill in ("pr-review", "check-reference"):

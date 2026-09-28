@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Automatic updates no longer wait for a review that is not running
+
+- **Fixed** With background reviews on, an automatic update could wait all day: its "is a review running?" check
+  also counted the tmux server and the review's Claude session, whose command lines name the review's status
+  script, and tmux stays up for its timer. It now waits only while a review's status loop really runs. Until you
+  have this version, press **Update**.
+
 ## v1.5.0 · 2026-09-28
 
 ### The chip tells the real time in Manual and paused

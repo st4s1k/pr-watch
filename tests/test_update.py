@@ -107,6 +107,32 @@ class Copies(unittest.TestCase):
         return [n[n.index("-message") + 1] for n in self.box.notifications() if "-message" in n and "pr-watch-update" in n]
 
 
+class ReviewLoops(unittest.TestCase):
+    """What counts as a review running, for the automatic update: only a status loop, never a process that names it."""
+
+    def test_only_python_running_the_status_script_counts(self):
+        import update
+        app = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
+        prompt = f"Review PR 7 ... keep the lock current with {app}/review-status.py ... --name review web #7"
+        listing = "\n".join([
+            f"/opt/homebrew/bin/tmux new-session -d -s pr-watch-web-7 -c /x claude {prompt}",   # the tmux server
+            f"/Users/me/.local/bin/claude {prompt}",
+            "/opt/homebrew/bin/tmux new-session -d -s pr-watch-timer sleep 60",
+            f"/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app"
+            f"/Contents/MacOS/Python {app}/review-status.py acme/web 7 9001 /tmp/status",
+            "/usr/bin/python3 /Users/me/pr-watch/bin/review-status.py acme/api 3 9002 /tmp/s2",
+            "/usr/bin/python3 /Users/me/pr-watch/bin/watch-prs.py check",
+        ])
+        loops = update.review_loops(listing)
+        self.assertEqual([line.split()[-3] for line in loops], ["7", "3"])
+        self.assertEqual(update.review_loops(listing.replace("review-status.py acme", "watch-prs.py acme")), [])
+
+    def test_a_pattern_matches_the_start_of_a_command(self):
+        import update
+        listing = "/bin/sleep 97531\n/bin/zsh -c sleep 97531\n/usr/bin/sleep 1"
+        self.assertEqual(update.review_loops(listing, "sleep 97531"), ["/bin/sleep 97531"])
+
+
 class AutoUpdate(Copies):
     """The remote has v1.1.0 and one commit after it on main; the installed copy runs v1.0.0."""
 

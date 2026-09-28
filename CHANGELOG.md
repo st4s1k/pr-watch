@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Long file paths no longer run off the page
+
+- **Fixed** "lena resolved your comment on src/…/a/very/long/path/Request.java" in **Recent** ran off its card and
+  made the whole page scroll sideways. Recent and the cards now show the file's name alone ("…comment on
+  Request.java"), with the full text when you point at it, and any long word wraps inside its row.
+
 ### Has a ticket changed? Without downloading it again
 
 - **Added** `jira-changes.py` in the jira-ticket skill: tells which tickets changed since you last looked, who

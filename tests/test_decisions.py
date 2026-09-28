@@ -390,6 +390,29 @@ class Age(unittest.TestCase):
         self.assertEqual(server.since_of({"waitingForReview": why}, "me", older, None), "2026-09-25T13:56:19Z",
                          "never marked: every line counts")
 
+    def test_a_read_cut_short_by_the_server_stopping_is_no_error(self):
+        """At an automatic update the old server stops while it reads GitHub: Python refuses new threads then. That
+        is not an error to show or notify (seen once as three, one per repo); a real failure still is."""
+        folder = temp_folder(self)
+        saved = (server.WATCH_DIR, server.repos_config, server.repo_data, dict(server.LAST_GOOD))
+        configs = [{"name": "api", "repo": "acme/api", "host": "github.com"},
+                   {"name": "web", "repo": "acme/web", "host": "github.com"}]
+        failures = {"api": RuntimeError("cannot schedule new futures after interpreter shutdown"),
+                    "web": RuntimeError("gh api repos/acme/web: HTTP 500")}
+
+        def fails(config, pool):
+            raise failures[config["name"]]
+        try:
+            server.WATCH_DIR, server.repos_config, server.repo_data = folder, lambda: configs, fails
+            server.LAST_GOOD.clear()                     # read again from the temp folder: none there
+            server.github()
+        finally:
+            server.WATCH_DIR, server.repos_config, server.repo_data = saved[:3]
+            server.LAST_GOOD.clear()
+            server.LAST_GOOD.update(saved[3])
+        self.assertEqual([record["message"] for record in prwatch.read_errors(folder)],
+                         ["web: GitHub read failed: gh api repos/acme/web: HTTP 500"])
+
     def test_the_status_reads_only_events_log(self):
         folder = temp_folder(self)
         saved = server.WATCH_DIR

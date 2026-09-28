@@ -298,8 +298,9 @@ class Sandbox:
 
     def background_on(self):
         """Background review sessions on: auto_review.background, and a pr-review skill in ~/.claude/skills (a stub:
-        the fake claude does the pass)."""
-        self.edit_config(lambda c: c["auto_review"].update(background=True))
+        the fake claude does the pass). No wait for a quiet PR (quiet_minutes 0): a pass starts at the check that
+        queued it; the tests of the wait set it."""
+        self.edit_config(lambda c: c["auto_review"].update(background=True, quiet_minutes=0))
         skill = os.path.join(self.home, ".claude", "skills", "pr-review")
         os.makedirs(skill, exist_ok=True)
         with open(os.path.join(skill, "SKILL.md"), "w") as out:

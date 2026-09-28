@@ -1001,7 +1001,8 @@ class Config(unittest.TestCase):
         self.assertEqual((config["check_interval"], config["label"], config["reference_repos"]), (60, "local.pr-watch", []))
         self.assertEqual(config["auto_review"], {"enabled": True, "max_lines": 400, "max_per_day": None,
                                                  "hours": {"from": "08:00", "to": "19:00"}, "background": True,
-                                                 "session_minutes": 30, "stay_open_minutes": 30})
+                                                 "session_minutes": 30, "stay_open_minutes": 30, "quiet_minutes": 5,
+                                                 "model": "", "effort": ""})
 
     def test_example_values_are_found(self):
         with open(os.path.join(REPO, "config.example.json")) as source:

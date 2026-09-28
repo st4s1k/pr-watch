@@ -102,7 +102,8 @@ DEFAULTS = {
     "repos": [],
 }
 AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "hours": {"from": "08:00", "to": "19:00"},
-                 "background": True, "session_minutes": 30, "stay_open_minutes": 30}
+                 "background": True, "session_minutes": 30, "stay_open_minutes": 30, "quiet_minutes": 5,
+                 "model": "", "effort": ""}               # model, effort: "" is Claude Code's own
 ERRORS_DEFAULTS = {"still_failing_minutes": 30}        # an error that goes on notifies again this often (0: never)
 HHMM = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])$")
 HOURS_RULE = "a time of day, 24 h (HH:MM, e.g. 08:00)"
@@ -117,6 +118,8 @@ CHECK_NOW_FILE = ".pr-watchd.check-now"                # Check now asked for a c
                                                        # (in Manual only such a start checks)
 DONE_FILE = ".pr-watchd.done"                          # when the last check ended: the next is due check_interval later
 ALONE_FILE = ".pr-watchd.update-step"                  # when the update step last ran alone (paused, Manual)
+QUIET_FILE = ".pr-watchd.quiet-step"                   # when a background pass last started alone, at the end of
+                                                       # a PR's quiet wait (quiet_due)
 TICK = 10                                              # the LaunchAgent starts the watcher this often (not Manual): a
                                                        # due check starts at most 10 s late, and launchd starts a job
                                                        # no more often anyway (its default ThrottleInterval, which
@@ -332,7 +335,42 @@ def tick_due():
         return not recent(state, ALONE_FILE, UPDATE_TICK, now)
     if os.path.exists(os.path.join(state, CHECK_NOW_FILE)):
         return True
-    return not recent(state, DONE_FILE, every, now)
+    return not recent(state, DONE_FILE, every, now) or quiet_due(config, now)
+
+
+def quiet_until(config, entry):
+    """When a queued PR's background pass may start: quiet_minutes after its newest event (its entry's "at"), or
+    None when it need not wait: quiet_minutes 0, Review now (asked), its one more try after its time limit (no new
+    event: retried)."""
+    try:
+        quiet = max(0, int(config["auto_review"].get("quiet_minutes")))
+    except (TypeError, ValueError):
+        quiet = AUTO_DEFAULTS["quiet_minutes"]
+    if not quiet or entry.get("asked") or entry.get("retried"):
+        return None
+    try:
+        return parse_stamp(entry["at"]) + timedelta(minutes=quiet)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def quiet_due(config, now):
+    """True when a queued PR's quiet wait ended since the last check and since the last start step alone: the tick
+    then starts it (pr-watchd.py), not the next check, which may be an hour away. Not in Manual or paused (only
+    Check now, or Resume and a check, starts it then)."""
+    state = config["state_dir"]
+    try:
+        with open(os.path.join(state, "background", "queue.json")) as source:
+            entries = json.load(source)
+    except (OSError, ValueError):
+        return False
+    marks = [parse_stamp(stamp) for stamp in (mark_of(state, DONE_FILE), mark_of(state, QUIET_FILE)) if stamp]
+    since = max(marks) if marks else None
+    for entry in entries if isinstance(entries, list) else []:
+        end = quiet_until(config, entry) if isinstance(entry, dict) else None
+        if end and end <= now and (since is None or end > since):
+            return True
+    return False
 
 
 def interval_of(config):

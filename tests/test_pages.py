@@ -885,6 +885,9 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('f_update_check_interval')")
         rules = page.js("cfgRules")
+        lists = sorted(key for key, rule in rules.items() if rule.get("choices"))   # a list: only its choices are typed
+        self.assertEqual(lists, ["auto_review.effort", "auto_review.model"])
+        rules = {key: rule for key, rule in rules.items() if key not in lists}
         both = """(async values => {
             drawConfig(cfgLoaded, {});
             Object.entries(values).forEach(([key, value]) => {
@@ -899,12 +902,13 @@ class Pages(unittest.TestCase):
                  "errors.still_failing_minutes": "-1", "jira_site": "acme.atlassian.net", "auto_review.max_lines": "-1",
                  "auto_review.max_per_day": "2.5", "auto_review.hours.from": "24:00", "auto_review.hours.to": "7pm",
                  "auto_review.session_minutes": "0", "auto_review.stay_open_minutes": "-1", "update_check_interval": "299",
-                 "update_branch": "no branch"}
+                 "update_branch": "no branch", "auto_review.quiet_minutes": "-1"}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         edge = {"check_interval": "30", "update_check_interval": "300", "errors.still_failing_minutes": "0",
                 "auto_review.max_lines": "1", "auto_review.max_per_day": "0", "auto_review.hours.from": "7:30",
                 "auto_review.hours.to": "23:59", "auto_review.session_minutes": "1", "auto_review.stay_open_minutes": "0",
-                "jira_site": "https://acme.atlassian.net/", "label": "my.label-2", "update_branch": ""}
+                "jira_site": "https://acme.atlassian.net/", "label": "my.label-2", "update_branch": "",
+                "auto_review.quiet_minutes": "0"}
         off = {"check_interval": "0", "update_check_interval": "0", "auto_review.max_lines": "0"}
         near = {"check_interval": "30.5", "update_check_interval": "3e2", "errors.still_failing_minutes": "-0",
                 "auto_review.max_lines": "1.0", "auto_review.max_per_day": "-1", "auto_review.hours.from": " 7:05 ",
@@ -918,6 +922,35 @@ class Pages(unittest.TestCase):
             self.assertEqual(typing, saving, f"{name}: as you type and on Save")
             self.assertEqual(typing, wanted, name)
         page.js("closeSettings()")
+        self.assertEqual(page.errors(), [])
+
+    def test_review_model_and_effort_are_lists_and_a_hand_written_value_is_red(self):
+        """Review with and Effort: Default or one of the choices setup.RULES sends; a value config.json has by hand
+        that is not one of them shows, red with its rule, and Save refuses it; a choice fixes it and saves."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c["auto_review"].update(model="gpt", effort=""))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('f_auto_review_model')")
+        self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_model option')].map(o => o.value + '=' + o.textContent)"),
+                         ["=Default", "sonnet=Sonnet", "opus=Opus", "gpt=gpt"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_effort option')].map(o => o.textContent)"),
+                         ["Default", "Low", "Medium", "High", "Extra high", "Max"])
+        self.assertEqual(page.js("[document.getElementById('f_auto_review_effort').value, "
+                                 "document.getElementById('e_f_auto_review_model').textContent]"),
+                         ["", "Default, sonnet or opus"])
+        self.assertEqual(page.js("(async () => (await post('/api/config', {config: readForm(), check: true})).errors)()"),
+                         {"auto_review.model": "Default, sonnet or opus"})
+        page.js("(() => { for (const [id, v] of [['f_auto_review_model', 'sonnet'], ['f_auto_review_effort', 'medium']]) {"
+                " const f = document.getElementById(id); f.value = v; f.dispatchEvent(new Event('input', {bubbles: true})); } })()")
+        self.assertEqual(page.js("[document.querySelectorAll('#cfgForm .field.bad').length, document.getElementById('cfgSave').hidden]"),
+                         [0, False])
+        page.click("#cfgSave")
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.assertEqual({k: json.loads(open(box.config).read())["auto_review"][k] for k in ("model", "effort")},
+                         {"model": "sonnet", "effort": "medium"})
         self.assertEqual(page.errors(), [])
 
     def test_settings_open_with_what_is_already_wrong_marked(self):
@@ -1773,6 +1806,15 @@ class Pages(unittest.TestCase):
         page.js("load()")
         page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === 'review: next in the background'")
         self.assertEqual(page.js(buttons), [], "not on a card already in line")
+        box.edit_config(lambda c: c["auto_review"].update(quiet_minutes=5))   # 209's last event 2 min ago
+        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
+            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": (datetime.now(timezone.utc)
+                        - timedelta(minutes=2, seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ")}], out)
+        page.js("load()")
+        page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === 'review in 3 min, after the PR is quiet'")
+        self.assertEqual(page.js(buttons), ["pr-api-209"], "Review now does not wait for a quiet PR")
+        page.js("document.querySelector('#pr-api-209 [data-quiet]').dataset.quiet = new Date(Date.now() - 1000).toISOString()")
+        page.wait("document.querySelector('#pr-api-209 .pills .note').textContent === 'review: next in the background'")   # the page's clock moves it
         box.edit_config(lambda c: c["auto_review"].update(enabled=False))
         page.js("load()")
         page.wait("state.background && state.background.active === false")

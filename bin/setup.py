@@ -423,7 +423,16 @@ BRANCH_OK = re.compile(r"^[A-Za-z0-9._/-]+$")
 # The rules of the fields Settings checks as you type (GET /api/config sends them) and validate() applies on Save:
 # one set, so the page and the server never disagree. "least": a whole number of at least this; "off": 0 too (Manual,
 # off, no limit); "match": a pattern the text matches; "required": not empty. An empty field is its default, which
-# is checked instead. "rule" is what the field says under it when its value breaks it.
+# is checked instead. "rule" is what the field says under it when its value breaks it. "choices": [value, label]
+# for a field the page shows as a list (empty: Default); its "match" takes only those values.
+MODELS = [["sonnet", "Sonnet"], ["opus", "Opus"]]           # claude --model: the aliases of the latest of each
+EFFORTS = [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high"], ["max", "Max"]]
+
+
+def one_of(choices):
+    return "^(" + "|".join(re.escape(value) for value, _ in choices) + ")$"
+
+
 RULES = {
     "github_host": {"match": HOST_OK.pattern, "rule": "a host name, e.g. github.com"},
     "me": {"required": True, "rule": "required"},
@@ -437,6 +446,11 @@ RULES = {
     "auto_review.hours.to": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE},
     "auto_review.session_minutes": {"least": 1, "rule": "a whole number of minutes, 1 or more"},
     "auto_review.stay_open_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
+    "auto_review.quiet_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
+    "auto_review.model": {"match": one_of(MODELS), "choices": MODELS,
+                          "rule": "Default, " + " or ".join(value for value, _ in MODELS)},
+    "auto_review.effort": {"match": one_of(EFFORTS), "choices": EFFORTS,
+                           "rule": "Default, " + ", ".join(value for value, _ in EFFORTS[:-1]) + " or " + EFFORTS[-1][0]},
     "update_check_interval": {"least": 300, "off": True, "rule": "0 (off) or at least 300 seconds"},
     "update_branch": {"match": BRANCH_OK.pattern, "rule": "a branch name, e.g. main or origin/main"},
 }
@@ -535,8 +549,12 @@ def validate(raw, remote=True):
         errors["approval_skip_checks"] = "check names, one per line"
     review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
     cleaned_review = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background")}
-    for key in ("session_minutes", "stay_open_minutes"):
+    for key in ("session_minutes", "stay_open_minutes", "quiet_minutes"):
         cleaned_review[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS)
+    for key in ("model", "effort"):                         # empty: Claude Code's own
+        value = str(review.get(key) or "").strip()
+        check(f"auto_review.{key}", value)
+        cleaned_review[key] = value
     for key in ("max_lines", "max_per_day"):                # empty or 0: no limit
         cleaned_review[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS) or None
     hours = review.get("hours") if isinstance(review.get("hours"), dict) else {}

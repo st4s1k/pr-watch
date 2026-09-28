@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Reviews wait for a quiet PR, and you choose their model and effort
+
+- A background review starts only once its PR has had no new push, reply or resolved comment for 5 minutes, so a burst
+  of events gets one review instead of three. Each new event starts the wait again. The card says "review in 3 min,
+  after the PR is quiet". **Review now** does not wait. ⚙ Settings → **Wait for a quiet PR** (0: start at once).
+- ⚙ Settings → **Review with** (Default, Sonnet, Opus) and **Effort** (Default, Low to Max): the model and effort
+  background reviews run with. Sonnet or a lower effort uses less of your plan. Default is Claude Code's own, as before.
+
 ## v1.9.0 · 2026-09-28
 
 ### Your edits to a skill survive an update

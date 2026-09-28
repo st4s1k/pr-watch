@@ -23,6 +23,10 @@ Usage:
 The watcher (pr-watchd.py) queues each new event decided "review: auto", and, while background sessions are on, each
 one outside the working hours (automatic review is only paused then: those get their pass when the hours start).
 A newer event of a queued PR that is neither (over max_lines, the daily limit, its repo off) takes it off the queue.
+A queued PR waits until its PR is quiet: no new event for auto_review.quiet_minutes (default 5; 0: no wait), so a
+burst of events (a push, a resolved comment, a push) gets one pass over all of it. Each newer event starts the wait
+again. Review now, and the one more try after a time limit, do not wait. When the wait ends between two checks, the
+watcher's next tick (10 s) starts the pass (prwatch.quiet_due); in Manual, the next Check now.
 At the end of each cycle, tick():
   - a pass is over when its session runs `watch-prs.py release` with its session id (the prompt asks for that on
     every stop). Its window stays open stay_open_minutes (default 30) for questions, then its tmux session closes;
@@ -45,7 +49,8 @@ At the end of each cycle, tick():
   - when no pass runs, the smallest queued PR starts, in its working hours, with automatic review and its repo on
     (a PR that waited for the hours is decided again then: size and daily limit, and counted). The session:
         tmux new-session -d -s pr-watch-<repo>-<pr> -c <folder> -e ... claude "<prompt>" --session-id <uuid>
-            --name "review <repo> #<pr>" --permission-mode dontAsk --allowedTools <the fixed list: gh, git,
+            --name "review <repo> #<pr>" --permission-mode dontAsk [--model <auto_review.model>]
+            [--effort <auto_review.effort>] --allowedTools <the fixed list: gh, git,
             reading files, the skill, pr-watch's scripts, the skills' helpers, writing only in tickets_dir and the
             session's own folder, rm only there>
     (dontAsk: what is not on the list is refused, nothing waits for a person; so is a compound command, and the
@@ -380,12 +385,22 @@ def start(config, repo, entry, where, now):
                 "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}",
                 claude, prompt_of(config, repo, number, session, own), "--session-id", session,
                 "--name", f"review {repo['name']} #{number}", "--permission-mode", "dontAsk",
-                "--allowedTools", *allowed_tools(config, own))
+                *chosen(config), "--allowedTools", *allowed_tools(config, own))
     if done.returncode != 0:
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     return dict({"name": name, "repo": repo["name"], "pr": number, "session": session, "startedAt": stamp(now),
                  "limit": limit, "stay": stay, "lines": entry.get("lines")},
                 **({"retried": True} if entry.get("retried") else {}))   # its second try, after its time limit
+
+
+def chosen(config):
+    """--model and --effort, each only when Settings chose one (empty: Claude Code's own)."""
+    settings, given = config["auto_review"], []
+    for key in ("model", "effort"):
+        value = str(settings.get(key) or "").strip()
+        if value:
+            given += [f"--{key}", value]
+    return given
 
 
 def prompt_of(config, repo, number, session, own):
@@ -634,6 +649,9 @@ def take_next(config, needs, now, pick=True, skip=()):
             for entry in line:
                 if entry["repo"] in skip:
                     continue
+                quiet = prwatch.quiet_until(config, entry)
+                if quiet and quiet > now:                 # its PR is not quiet yet: a burst of events, one pass
+                    continue
                 repo = by_name[entry["repo"]]
                 decision = start_decision(config, repo, entry, now)
                 if decision == "drop":
@@ -878,11 +896,19 @@ def review_now(config, repo, number, by="the dashboard"):
     found, key = listing(config), f"{repo['name']}#{number}"
     if (found["sessions"].get(key) or {}).get("phase") == "reviewing":
         return False, f"{short}: its review runs already", False
-    if key in found["queue"]:
+    if key in found["queue"] and not found["queue"][key].get("quietUntil"):
         return True, f"{short} is in line already", False
     claim = prwatch.live_claims(config).get((repo["name"], number))
     if claim:
         return False, f"{short}: session {str(claim.get('session'))[:8]} reviews it now", False
+    if (found["queue"].get(key) or {}).get("why") == "auto":
+        # in line and counted, waiting for its PR to be quiet: Review now does not wait (one that waits for the
+        # hours is decided below, as a new ask, and counted then)
+        hurry(config, repo, number)
+        prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
+        if not prwatch.working_hours(config, prwatch.clock().astimezone())["active"]:   # the hours ended meanwhile
+            return True, f"{short} waits for the working hours: its review starts at {hours_start(config, first)}", False
+        return (True, *next_start(config, found, short, first))
     pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "state,isDraft,author",
                     timeout=60)
     if pr["state"] != "OPEN" or pr["isDraft"] or pr["author"]["login"] == repo["me"]:
@@ -900,16 +926,36 @@ def review_now(config, repo, number, by="the dashboard"):
         prwatch.count_auto(config)
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
     if not auto:
-        start = config["auto_review"]["hours"]["from"]
-        when = start if prwatch.interval_of(config) else f"{first} from {start}"
-        return True, f"{short} waits for the working hours: its review starts at {when}", False
+        return True, f"{short} waits for the working hours: its review starts at {hours_start(config, first)}", False
+    return (True, *next_start(config, found, short, first))
+
+
+def hours_start(config, first):
+    start = config["auto_review"]["hours"]["from"]
+    return start if prwatch.interval_of(config) else f"{first} from {start}"
+
+
+def next_start(config, found, short, first):
+    """Review now's (message, start) for a PR first in line."""
     if prwatch.pause_state(config):
-        return True, f"{short} is in line: its review starts at {first} after you resume", False
+        return f"{short} is in line: its review starts at {first} after you resume", False
     if any(entry["phase"] == "reviewing" for entry in found["sessions"].values()):
-        return True, f"{short} is first in line: it starts at {first} after the review that runs now", False
+        return f"{short} is first in line: it starts at {first} after the review that runs now", False
     if starting(config):                                  # another PR's start: its clone or fetch runs
-        return True, f"{short} is first in line: it starts at {first} after the review starting now", False
-    return True, f"{short}: review starting in the background", True
+        return f"{short} is first in line: it starts at {first} after the review starting now", False
+    return f"{short}: review starting in the background", True
+
+
+def hurry(config, repo, number):
+    """Review now on a PR in its quiet wait: its entry is asked for (first in line, no wait), and stays counted as
+    it was."""
+    path = home(config, "queue.json")
+    with locked(path):
+        entries = load(path, [])
+        for entry in entries:
+            if (entry.get("repo"), entry.get("pr")) == (repo["name"], number):
+                entry.update(asked=True, at=stamp(prwatch.clock()))
+        prwatch.write_json(path, entries)
 
 
 def waiting_line(repo, number):
@@ -957,7 +1003,7 @@ def listing(config):
     """{"active", "why", "failing": {why, since} while no PR can start (not logged in, tmux) else None,
     "sessions": {"web#77": {name, phase "reviewing"|"open", startedAt, endsAt, closesAt, asking (since when it may
     wait for an answer, or None), attach}}, "queue": {"web#78": {why "auto"|"hours", at, retried (its one more try
-    after its time limit: only then)}}}: the files as the last turn (a cycle, the time keeper) left them."""
+    after its time limit: only then), quietUntil (while it waits for its PR to be quiet: only then)}}}: the files as the last turn (a cycle, the time keeper) left them."""
     sessions = {}
     for name, record in load(home(config, "sessions.json"), {}).items():
         try:
@@ -969,9 +1015,12 @@ def listing(config):
                 "asking": None if done else record.get("asking"), "attach": f"tmux attach -t {name}"}
         except (KeyError, TypeError, ValueError):         # a record written by hand: the watcher's next turn drops it
             continue
-    waiting = {f"{entry['repo']}#{entry['pr']}": dict({"why": entry.get("why"), "at": entry.get("at")},
-                                                      **({"retried": True} if entry.get("retried") else {}))
-               for entry in load(home(config, "queue.json"), [])}
+    waiting = {}
+    for entry in load(home(config, "queue.json"), []):
+        quiet = prwatch.quiet_until(config, entry)
+        waiting[f"{entry['repo']}#{entry['pr']}"] = dict(
+            {"why": entry.get("why"), "at": entry.get("at")}, **({"retried": True} if entry.get("retried") else {}),
+            **({"quietUntil": stamp(quiet)} if quiet and quiet > prwatch.clock() else {}))
     on, why = active(config)
     failing = load(home(config, "failing.json"), {}).get("") if on else None
     return {"active": on, "why": why, "failing": failing, "sessions": sessions, "queue": waiting}
@@ -1004,6 +1053,7 @@ def main():
             print(f"  {key}: {when} ({entry['attach']})")
         for key, entry in sorted(found["queue"].items()):
             print(f"  {key}: waiting" + (" for the working hours" if entry["why"] == "hours" else "")
+                  + (f" for the PR to be quiet, until {hhmm(entry['quietUntil'])}" if entry.get("quietUntil") else "")
                   + (", its one more try after its time limit" if entry.get("retried") else ""))
         return
     if args[0] == "end-all":

@@ -1201,6 +1201,102 @@ class Background(unittest.TestCase):
                                           "review starting now\n", starting.stderr)
         self.assertEqual((self.box.tmux(), self.queued()), ([], [209, 215, 220]))
 
+    def quiet(self, minutes=5, **more):
+        self.box.edit_config(lambda c: c["auto_review"].update(quiet_minutes=minutes, **more))
+
+    def args(self):
+        """The arguments of each claude the fake tmux started, in order."""
+        return [entry["args"] for entry in self.box.wait_for(
+            lambda: [entry for entry in self.box.lines("claude.log") if "args" in entry], step=0.1)]
+
+    def test_a_burst_of_events_gets_one_pass_once_the_pr_is_quiet(self):
+        """Seen live: one PR got three passes in ten minutes (a push, a resolved comment, a push). A pass starts
+        only once its PR has had no new event for quiet_minutes; each new event starts the wait again."""
+        self.quiet(5)
+        self.mark(215, HEAD)                                                # reviewed before: its pushes are news
+        self.push(215, "2" * 40)
+        self.cycle()
+        self.assertEqual((self.started(), self.queued()), ([], [215]), "its event is news: in line, quiet wait")
+        listed = self.box.run([CTL, "status"], env={"PR_WATCH_NOW": self.clock, "TZ": "UTC"}).stdout
+        self.assertIn("api#215: waiting for the PR to be quiet, until 10:05", listed)
+        self.set_clock(minutes=3)
+        self.push(215, "3" * 40)                                            # a new event: the wait starts again
+        self.cycle()
+        self.assertIn("pushed 2150000 -> 3333333", self.box.state_file("events.log"))
+        self.set_clock(minutes=6)
+        self.cycle()
+        self.assertEqual((self.started(), self.queued()), ([], [215]), "3 min after the push: still waiting")
+        self.set_clock(minutes=8)
+        self.cycle()
+        self.assertEqual(self.started(), ["pr-watch-api-215"], "5 min after the last event: one pass over all of it")
+        self.assertEqual(self.queued(), [])
+
+    def test_a_quiet_wait_that_ends_between_checks_starts_at_the_next_tick_not_the_next_check(self):
+        """With an hour between checks the pass must not wait an hour: the tick (every 10 s) starts it alone when
+        its wait ends, once. In Manual only Check now starts what waits; paused, nothing."""
+        self.quiet(5)
+        self.box.edit_config(lambda c: c.update(check_interval=3600))
+        self.cycle()
+        self.assertEqual(self.box.state_file(".pr-watchd.done").strip(), at()["PR_WATCH_NOW"])
+        tick = {"PR_WATCH_TICK": "1"}
+        self.set_clock(minutes=4)
+        self.cycle(**tick)
+        self.assertEqual((self.started(), self.queued()), ([], [215]), "still in its wait: the tick does nothing")
+        self.set_clock(minutes=5, seconds=10)
+        self.cycle(**tick)
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []), "its wait is over: it starts")
+        self.assertEqual(self.box.state_file(".pr-watchd.done").strip(), at()["PR_WATCH_NOW"],
+                         "no check ran: the start step alone")
+        self.assertEqual(self.box.state_file(".pr-watchd.quiet-step").strip(), at(minutes=5, seconds=10)["PR_WATCH_NOW"])
+
+    def test_in_manual_or_paused_the_end_of_the_wait_starts_nothing_by_itself(self):
+        self.quiet(5)
+        self.cycle()
+        self.box.edit_config(lambda c: c.update(check_interval=0))           # Manual
+        self.set_clock(minutes=6)
+        self.cycle(PR_WATCH_TICK="1")
+        self.assertEqual((self.started(), self.queued()), ([], [215]), "Manual: it waits for Check now")
+        self.box.edit_config(lambda c: c.update(check_interval=60))
+        with open(os.path.join(self.box.state, ".pr-watchd.paused"), "w") as out:
+            json.dump({"since": "2026-09-25T10:01:00Z", "until": None}, out)
+        self.cycle(PR_WATCH_TICK="1")
+        self.assertEqual((self.started(), self.queued()), ([], [215]), "paused: nothing starts")
+
+    def test_review_now_does_not_wait_for_a_quiet_pr(self):
+        self.quiet(5)
+        self.cycle()
+        before = self.counted()
+        now = self.review_now(215, FAKE_CLAUDE="hang")
+        self.assertEqual((now.returncode, now.stdout), (0, "api #215: review starting in the background\n"), now.stderr)
+        self.assertEqual((self.started(), self.queued(), self.counted()), (["pr-watch-api-215"], [], before),
+                         "it starts now, counted once as its event was")
+
+    def test_review_now_in_the_quiet_wait_after_the_hours_ended_says_it_waits_for_them(self):
+        self.quiet(15)
+        self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "10:05"}))
+        self.cycle(TZ="UTC")                                                # 10:00: in the hours, in line
+        self.set_clock(minutes=6)                                           # 10:06: the hours ended, still quiet-waiting
+        late = self.review_now(215, TZ="UTC")
+        self.assertEqual((late.returncode, late.stdout),
+                         (0, "api #215 waits for the working hours: its review starts at 08:00\n"), late.stderr)
+        self.assertEqual((self.started(), self.queued()), ([], [215]))
+
+    def test_model_and_effort_reach_claude_only_when_chosen(self):
+        self.quiet(0, model="sonnet", effort="low")
+        self.cycle()
+        [run] = self.args()
+        self.assertEqual(run[run.index("--model"):run.index("--model") + 4], ["--model", "sonnet", "--effort", "low"])
+        self.assertLess(run.index("--effort"), run.index("--allowedTools"), "not taken as an allowed tool")
+
+    def test_an_older_config_without_the_new_keys_passes_no_model_or_effort_and_waits_5_min(self):
+        self.box.edit_config(lambda c: [c["auto_review"].pop(key, None) for key in ("quiet_minutes", "model", "effort")])
+        self.cycle()
+        self.assertEqual(self.started(), [], "the default wait: 5 min")
+        self.set_clock(minutes=5)
+        self.cycle()
+        [run] = self.args()
+        self.assertFalse({"--model", "--effort"} & set(run), "Claude Code's own model and effort")
+
     def test_without_the_review_skill_nothing_starts_and_a_session_follows_the_events(self):
         os.remove(os.path.join(self.box.home, ".claude", "skills", "pr-review", "SKILL.md"))
         os.remove(os.path.join(self.box.state, "watch-owner.json"))        # nobody watches yet

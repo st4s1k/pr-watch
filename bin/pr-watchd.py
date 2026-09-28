@@ -65,7 +65,9 @@ it is not blocked again until a new push, which clears the entry.
 4. Background reviews (bin/background.py), while automatic review is on with auto_review.background (the
    default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
    hours, queues its PR (any other decision takes it off the queue); at the end of the cycle the next one starts
-   in a tmux session of its own (pr-watch-<repo>-<pr>), smallest first, one pass at a time, in its working hours.
+   in a tmux session of its own (pr-watch-<repo>-<pr>), smallest first, one pass at a time, in its working hours,
+   once its PR has been quiet for auto_review.quiet_minutes (a wait that ends between two checks: the next tick
+   starts it alone, prwatch.quiet_due; not in Manual or paused).
    A pass over its time limit is stopped (and put back in line once), and a finished one's window closes after its
    time open for questions; between two cycles (Manual, a pause) the time keeper in tmux session pr-watch-timer does
    that. Review now on a card puts a PR first in line and starts it at once when none runs. Lines in actions.log:
@@ -540,6 +542,8 @@ def main():
         if not dry_run:
             mark(prwatch.ALONE_FILE, prwatch.clock().strftime(prwatch.STAMP))   # paused: again 5 min later
         check_for_update()
+    elif quiet_only(asked):
+        start_after_quiet()
     else:
         with open(os.path.join(STATE, ".pr-watchd.lock"), "w") as lock:
             try:
@@ -563,6 +567,30 @@ def main():
         sys.stdout.flush()
         sys.stderr.flush()
         os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
+
+
+def quiet_only(asked):
+    """True for a start of the tick that is here only because a queued PR's quiet wait ended (prwatch.quiet_due):
+    no check is due, and Check now did not ask for one."""
+    if os.environ.get("PR_WATCH_TICK") != "1" or asked or dry_run:
+        return False
+    every = prwatch.interval_of(CONFIG)
+    return bool(every) and prwatch.recent(STATE, prwatch.DONE_FILE, every, prwatch.clock())
+
+
+def start_after_quiet():
+    """Step 4's start alone: a PR whose quiet wait just ended starts now when no pass runs, not at the next check.
+    Nothing is checked on GitHub, so nothing leaves the line. A running check does it at its end instead."""
+    mark(prwatch.QUIET_FILE, prwatch.clock().strftime(prwatch.STAMP))   # once per quiet end (quiet_due)
+    with open(os.path.join(STATE, ".pr-watchd.lock"), "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        try:
+            background.start_now(CONFIG)
+        except Exception as failure:                   # the next check tries again, and says it there
+            prwatch.log_action(STATE, f"background start after the quiet wait failed: {prwatch.one_line(failure)}")
 
 
 def check_prs():

@@ -95,6 +95,10 @@ shipped is in `CHANGELOG.md`.
   Why: those limits are how a person keeps automatic review within their usage plan; the button must not be a way
   around them. A card can still show Your turn for a moment after its pass: pressed then, it would be counted and
   then dropped without a word. The person asked for that PR, so it goes before the ones that only came in.
+- **A background pass waits until its PR is quiet** (`auto_review.quiet_minutes`, default 5): each new event of the
+  PR starts the wait again; Review now does not wait, Check now does. The daily limit still counts each event.
+  Why: the maintainer: "is there a way to be more conservative on the token usage?"; one PR got three passes in ten
+  minutes (a push, a resolved comment, a push), each reading the whole PR again.
 - **A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact
   spelling on the list, never a broader rule.**
   Why: the session runs with nobody watching; a broad rule (any Bash, rm anywhere) would let a review do anything on

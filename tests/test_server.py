@@ -218,11 +218,13 @@ class Dashboard(unittest.TestCase):
                 self.assertEqual({key: answer["config"][key] for key in keys}, {key: defaults[key] for key in keys})
         nulls = dict(saved["config"], auto_review={"enabled": None, "max_lines": None, "max_per_day": " ",
                                                    "hours": {"from": None, "to": " "}, "background": None,
-                                                   "session_minutes": "", "stay_open_minutes": None})
+                                                   "session_minutes": "", "stay_open_minutes": None,
+                                                   "quiet_minutes": " ", "model": None, "effort": ""})
         code, answer = self.api.call("/api/config", {"config": nulls, "check": True})
         self.assertEqual(answer["config"]["auto_review"], {"enabled": True, "max_lines": None, "max_per_day": None,
                                                            "hours": {"from": "08:00", "to": "19:00"}, "background": True,
-                                                           "session_minutes": 30, "stay_open_minutes": 30})
+                                                           "session_minutes": 30, "stay_open_minutes": 30,
+                                                           "quiet_minutes": 5, "model": "", "effort": ""})
         spelled = dict(saved["config"], check_interval="600", update_check_interval=3600.0,
                        auto_review=dict(nulls["auto_review"], session_minutes=" 45 "))
         code, answer = self.api.call("/api/config", {"config": spelled, "check": True})
@@ -230,7 +232,8 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(json.dumps([cleaned["check_interval"], cleaned["update_check_interval"],
                                     cleaned["auto_review"]["session_minutes"]]), "[600, 3600, 45]", "saved as whole numbers")
         wrong = dict(saved["config"], check_interval="soon", update_check_interval=100, label="a label", me="",
-                     auto_review={"hours": {"from": "25:00", "to": "7:30"}, "session_minutes": 0, "stay_open_minutes": "x"},
+                     auto_review={"hours": {"from": "25:00", "to": "7:30"}, "session_minutes": 0, "stay_open_minutes": "x",
+                                  "quiet_minutes": -1, "model": "gpt", "effort": "extreme"},
                      repos=[dict(saved["config"]["repos"][0], folder=self.box.home)], errors={"still_failing_minutes": -5})
         code, answer = self.api.call("/api/config", {"config": wrong, "check": True})
         self.assertEqual(answer["errors"], {"check_interval": "0 (manual) or at least 30 seconds",
@@ -239,6 +242,9 @@ class Dashboard(unittest.TestCase):
                                             "auto_review.hours.from": "a time of day, 24 h (HH:MM, e.g. 08:00)",
                                             "auto_review.session_minutes": "a whole number of minutes, 1 or more",
                                             "auto_review.stay_open_minutes": "a whole number of minutes, 0 or more",
+                                            "auto_review.quiet_minutes": "a whole number of minutes, 0 or more",
+                                            "auto_review.model": "Default, sonnet or opus",
+                                            "auto_review.effort": "Default, low, medium, high, xhigh or max",
                                             "repos.0": f"local folder: {self.box.home} is not a git folder",
                                             "errors.still_failing_minutes": "a whole number of minutes, 0 or more"})
         self.assertEqual(answer["config"]["auto_review"]["hours"]["to"], "07:30", "a right one is written as HH:MM")
@@ -264,14 +270,16 @@ class Dashboard(unittest.TestCase):
                  "errors.still_failing_minutes": -1, "jira_site": "http://acme.atlassian.net", "auto_review.max_lines": -1,
                  "auto_review.max_per_day": 2.5, "auto_review.hours.from": "24:00", "auto_review.hours.to": "7pm",
                  "auto_review.session_minutes": 0, "auto_review.stay_open_minutes": -1, "update_check_interval": 299,
-                 "update_branch": "no branch"}
+                 "update_branch": "no branch", "auto_review.quiet_minutes": -1, "auto_review.model": "Opus",
+                 "auto_review.effort": "extreme"}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         code, answer = self.api.call("/api/config", {"config": config(wrong), "check": True})
         self.assertEqual((code, answer["errors"]), (400, {key: rule["rule"] for key, rule in rules.items()}))
         for edge in ({"check_interval": 30, "update_check_interval": 300, "errors.still_failing_minutes": 0,
                       "auto_review.max_lines": 1, "auto_review.max_per_day": 0, "auto_review.hours.from": "7:30",
                       "auto_review.hours.to": "23:59", "auto_review.session_minutes": 1, "auto_review.stay_open_minutes": 0,
-                      "jira_site": "https://acme.atlassian.net", "label": "my.label-2", "update_branch": ""},
+                      "jira_site": "https://acme.atlassian.net", "label": "my.label-2", "update_branch": "",
+                      "auto_review.quiet_minutes": 0, "auto_review.model": "sonnet", "auto_review.effort": "max"},
                      {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0}):
             code, answer = self.api.call("/api/config", {"config": config(edge), "check": True})
             self.assertEqual((code, answer["errors"]), (200, {}), edge)

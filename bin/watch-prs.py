@@ -25,13 +25,19 @@ Usage:
                                               background session (bin/background.py) it also says its pass is
                                               over, also when it held no claim: its window then stays open for
                                               questions until it closes. Then the safety net: the reviewer's own
-                                              dismissed review locks still shown in full on <pr> (a pass whose
-                                              own fold step was refused) are folded away, while gh posts as "me";
+                                              dismissed review locks and Stale-main guard holds still shown in
+                                              full on <pr> (a pass whose own fold step was refused, a hold the
+                                              pass released) are folded away, while gh posts as "me";
                                               a failure goes to the Errors panel and never stops the release.
     watch-prs.py hide <repo> <pr> <review-id> fold one review away on GitHub (minimized as outdated, one click
                                               opens it): the finished lock, a duplicate pass's lock, a round's
                                               COMMENT review once its comments are gone. <review-id>: the REST id.
     watch-prs.py resolve <repo> <thread-id>   resolve one review thread (its GraphQL id, PRRT_...).
+    watch-prs.py tidy <repo>                  on every open PR of <repo>, fold away what of pr-watch's no longer
+                                              holds: your released Stale-main guard holds, released review locks,
+                                              and the guard's plain comments a push or a check on the latest main
+                                              made old. Nothing else, nothing while gh posts as someone else.
+                                              The watcher does it once by itself after an update.
     watch-prs.py threads <repo> <pr>          the PR's review threads: per thread its id, open or "resolved by
                                               <login>", outdated, path:line and its first comment's id, then each
                                               comment ("<author>: <text>", cut to 200).
@@ -469,7 +475,7 @@ def claims_main(config, action, args):
         print(f"released {repo['name']} PR {number}" if found else f"nothing to release on {repo['name']} PR {number}")
         folded, problem = prwatch.fold_finished(repo, number, "review passes")
         if folded or problem:
-            locks = f"{folded} finished lock{'s' if folded > 1 else ''}"
+            locks = f"{folded} released lock{'s' if folded > 1 else ''} or hold{'s' if folded > 1 else ''}"
             print(problem or f"folded away {locks} on {repo['name']} PR {number}")
     else:                                                 # heartbeat takes the watch, owner only asks
         if not (len(args) == 1 or (action == "heartbeat" and len(args) == 2 and args[1].isdigit())):
@@ -492,13 +498,27 @@ def claims_main(config, action, args):
 
 def main():
     if len(sys.argv) < 2 or sys.argv[1] not in ("check", "waiting", "mark", "claim", "release", "heartbeat", "owner",
-                                                "hide", "resolve", "threads"):
+                                                "hide", "resolve", "threads", "tidy"):
         sys.exit(__doc__)
     config = prwatch.load()
     if sys.argv[1] in ("claim", "release", "heartbeat", "owner"):
         claims_main(config, sys.argv[1], sys.argv[2:])
     elif sys.argv[1] in ("hide", "resolve", "threads"):
         steps_main(config, sys.argv[1], sys.argv[2:])
+    elif sys.argv[1] == "tidy":
+        if len(sys.argv) != 3:
+            sys.exit("usage: watch-prs.py tidy <repo>")
+        repo = prwatch.find_repo(config, sys.argv[2])
+        try:
+            lines, failures, problem = prwatch.tidy(repo, config["state_dir"])
+        except RuntimeError as failure:
+            sys.exit(f"tidy failed: {prwatch.one_line(failure)}")
+        if problem:
+            sys.exit(f"nothing folded away: {problem}")
+        print("\n".join(lines + [f"not folded away: {failure}" for failure in failures])
+              or f"nothing to fold away on {repo['name']}")
+        if failures:
+            sys.exit(1)
     elif sys.argv[1] == "check":
         if len(sys.argv) > 2:
             lines, count = check_with_count(config, prwatch.find_repo(config, sys.argv[2]))

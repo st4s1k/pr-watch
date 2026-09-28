@@ -522,6 +522,7 @@ def review_facts(config, number, reviews, url=""):
     return {"liveLock": bool(locks), "lock": lock, "rebaseBlock": hold is not None,
             "holdOverFinding": hold is not None and own is not None,   # no Unblock: it would lift your finding
             "rebaseKind": ("conflicts" if (hold.get("body") or "").startswith("The branch conflicts")
+                           else "waiting" if (hold.get("body") or "").startswith("Checks have not run")
                            else "old-main") if hold else None,
             "rebaseUrl": f"{url}#pullrequestreview-{hold['id']}" if hold and url else None,
             "holdAt": hold.get("submitted_at") if hold else None,
@@ -702,6 +703,8 @@ def reason_of(pr, turn):
         return why or "Needs your review"
     if turn == "author":
         if pr.get("rebaseBlock") and not pr.get("holdOverFinding"):   # your own finding comes first
+            if pr.get("rebaseKind") == "waiting":
+                return f"Held until checks run on the latest {branch}"
             return f"Author must rebase: conflicts with {branch}" if pr.get("rebaseKind") == "conflicts" \
                 else f"Author must rebase: CI ran on old {branch}"
         if pr.get("mergeable") == "CONFLICTING":
@@ -979,7 +982,8 @@ def holds_on(config, number):
 
 
 def dismiss(config, number, holds, message):
-    return prwatch.dismiss_reviews(config, number, holds, message)
+    """Dismisses these holds and folds each one away (a failure to fold goes to the Errors panel)."""
+    return prwatch.dismiss_reviews(config, number, holds, message, prwatch.GUARD, WATCH_DIR)
 
 
 def log_action(line):

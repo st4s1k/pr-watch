@@ -795,7 +795,7 @@ function bgHtml(pr) {                                   // the tmux session the 
 }
 function cardOf(pr) {
   const ci = pr.ci || {state: "none"}, pills = [];
-  if (pr.rebaseBlock) pills.push(pill("amber", "Held: " + (pr.rebaseKind === "conflicts" ? "conflicts" : "CI on old " + (pr.defaultBranch || "main")), "lock", pr.rebaseUrl,
+  if (pr.rebaseBlock) pills.push(pill("amber", "Held: " + (pr.rebaseKind === "conflicts" ? "conflicts" : pr.rebaseKind === "waiting" ? "checks not run yet" : "CI on old " + (pr.defaultBranch || "main")), "lock", pr.rebaseUrl,
     pr.holdOverFinding ? "The Stale-main guard's hold, on top of your own change request: it stays, so your finding keeps blocking" : "The Stale-main guard's hold, on GitHub"));
   if (pr.changesRequested) pills.push(pill("", "Changes requested", "cross", pr.changesUrl, "The change request, on GitHub"));
   if (pr.mergeable === "CONFLICTING" && !(pr.rebaseBlock && pr.rebaseKind === "conflicts")) pills.push(pill("red", "Conflicts", "cross"));

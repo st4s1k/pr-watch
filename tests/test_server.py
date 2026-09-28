@@ -366,6 +366,8 @@ class Changes(unittest.TestCase):
         self.assertEqual(code, 200, answer)
         dismissals = [m for m in self.box.mutations() if m["path"].endswith("/dismissals")]
         self.assertEqual([m["path"] for m in dismissals], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+        self.assertEqual([m["fields"]["id"] for m in self.box.mutations() if m["path"] == "graphql"], ["PRR_8002"],
+                         "and folded away at once")
         self.assertIn("web#80", json.loads(self.box.state_file("unblocked.json")))
         self.assertIn("web PR 80: unblocked from the dashboard", self.box.state_file("actions.log"))
 
@@ -375,7 +377,7 @@ class Changes(unittest.TestCase):
         self.assertEqual(code, 200, answer)
         self.assertIn("released web #80", answer["message"])
         paths = [m["path"] for m in self.box.mutations()]
-        self.assertEqual(paths, ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+        self.assertEqual(paths, ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
         with open(self.box.config) as saved:
             self.assertFalse(json.load(saved)["repos"][1]["blocker"])
 
@@ -394,13 +396,13 @@ class Changes(unittest.TestCase):
         self.hold_api_215()
         code, answer = self.api.call("/api/action", {"action": "blocker-off", "release": ["api#215"]})
         self.assertEqual(code, 200, answer)
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/api/pulls/215/reviews/21577/dismissals"])
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/api/pulls/215/reviews/21577/dismissals", "graphql"])
         self.assertNotIn("web #80", answer["message"])
 
     def test_release_true_keeps_to_the_repos_whose_switch_is_on(self):
         self.hold_api_215()
         self.api.call("/api/action", {"action": "blocker-off", "release": True})
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/api/pulls/215/reviews/21577/dismissals"])
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/api/pulls/215/reviews/21577/dismissals", "graphql"])
 
     def test_unblock_and_release_check_the_login_first(self):
         self.box.hosts(lambda h: h["github.com"].update(login="someone-else"))
@@ -484,7 +486,7 @@ class Changes(unittest.TestCase):
         code, answer = self.api.call("/api/config", {"config": config, "releaseDecided": True, "release": ["web#80"]})
         self.assertEqual(code, 200, answer)
         self.assertIn("released web #80", " · ".join(answer["applied"]))
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
         with open(self.box.config) as current:
             self.assertFalse(json.load(current)["repos"][1]["blocker"])
 
@@ -502,7 +504,7 @@ class Changes(unittest.TestCase):
         self.assertTrue(answer.get("needsRelease"), answer)
         code, answer = self.api.call("/api/config", {"config": config, "releaseDecided": True, "release": ["web#80"]})
         self.assertEqual(code, 200, answer)
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
 
     def test_undo_that_turns_the_guard_off_asks_to_release(self):
         _, saved = self.api.call("/api/config")
@@ -514,7 +516,7 @@ class Changes(unittest.TestCase):
         self.assertTrue(answer.get("needsRelease"), answer)
         code, answer = self.api.call("/api/config/rollback", {"releaseDecided": True, "release": ["web#80"]})
         self.assertEqual(code, 200, answer)
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
 
     def test_a_finding_that_starts_like_a_hold_is_never_dismissed(self):
         finding = "Checks ran against the old schema only. Please add a migration test."
@@ -561,7 +563,7 @@ class Changes(unittest.TestCase):
         self.assertEqual(code, 200, answer)
         self.assertIn("released web #80", answer["message"])
         self.assertIn("kept web #81: your own change request is under the hold", answer["message"])
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
         code, answer = self.api.call("/api/setup/uninstall", {"preview": True})
         self.assertEqual([(h["repo"], h["number"]) for h in answer["holds"]], [], "not offered for release")
 
@@ -2072,7 +2074,7 @@ class Wizard(unittest.TestCase):
             job = box.wait_for(lambda: (lambda d: d if d["done"] else None)(api.call("/api/setup/progress")[1]), 120, 1)
             self.assertEqual(job["lines"][0], "released web #80")
             self.assertEqual([m["path"] for m in box.mutations() if m["method"] != "AUTH"],
-                             ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+                             ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
 
     def test_uninstall_offers_to_release(self):
         with Sandbox() as box:
@@ -2085,7 +2087,7 @@ class Wizard(unittest.TestCase):
             code, answer = api.call("/api/setup/uninstall", {"release": ["web#80"]})
             self.assertEqual(code, 200, answer)
             self.assertIn("released web #80", answer["lines"])
-            self.assertEqual([m["path"] for m in box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
+            self.assertEqual([m["path"] for m in box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
             self.assertIn("web PR 80: released from the dashboard (watcher removed)", box.state_file("actions.log"))
 
     def test_a_failed_uninstall_is_in_the_errors_panel(self):

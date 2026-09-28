@@ -478,6 +478,196 @@ FINISHED = ("### \U0001F7E2 reviewed: all 6 steps done\n\n\U0001F7E9\U0001F7E9\U
             "| | Step | What it does | State |\n|---|---|---|---|\n\nFinished 10:40 UTC.")
 
 
+def web(box):
+    """The web repo's fixture as the fake gh keeps it now."""
+    with open(os.path.join(box.fake, "fixtures", "repos", "acme__web.json")) as found:
+        return json.load(found)
+
+
+def folded(box):
+    """The GraphQL ids folded away (minimizeComment), in order."""
+    return [m["fields"]["id"] for m in box.mutations()
+            if m["path"] == "graphql" and "minimizeComment" in m["fields"]["query"]]
+
+
+STALE_77 = "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again."
+HEAD_77, PUSHED_77 = "0770000000000000000000000000000000000077", "0771000000000000000000000000000000000077"
+MAIN, OLD_MAIN = "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0", "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+
+
+def run_on(base):
+    return [{"name": "test", "status": "completed", "conclusion": "success",
+             "html_url": "https://github.com/acme/web/actions/runs/1", "pull_requests": [{"base": {"sha": base}}]}]
+
+
+class StaleMessages(unittest.TestCase):
+    """The maintainer: "stale messages, like the progress in lock, or stale main, are not hidden", and "can't have old
+    locks hanging around". What the guard released, or no longer holds, folds away at once; one hold at a time."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.box.edit_config(lambda c: c["repos"][1].update(blocker=True))
+
+    def mine(self, number):
+        """octo-reviewer's reviews on one web PR: [(id, state, minimized, body start)]."""
+        return [(r["id"], r["state"], bool(r.get("minimized")), r["body"][:30])
+                for r in web(self.box)["reviews"].get(str(number), []) if r["user"]["login"] == "octo-reviewer"]
+
+    def test_a_released_hold_folds_away_and_a_standing_one_stays(self):
+        self.box.repo("acme/web", lambda r: r["runs"].update({"0800000000000000000000000000000000000080": run_on(MAIN)}))
+        result = self.box.run(CYCLE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.mine(80), [(8002, "DISMISSED", True, STALE_77[:30])], "released and folded at once")
+        self.assertEqual(folded(self.box), ["PRR_8002"], "the new holds on #77 and #81 stay shown")
+        self.assertEqual([state for _, state, _, _ in self.mine(77) + self.mine(81)], ["CHANGES_REQUESTED"] * 2)
+        self.assertEqual(self.box.unhandled(), [])
+
+    def test_a_second_copy_of_a_standing_hold_goes(self):
+        self.box.repo("acme/web", lambda r: r["reviews"]["80"].insert(1, dict(r["reviews"]["80"][1], id=7999,
+                                                                              submitted_at="2026-01-01T09:00:00Z")))
+        self.box.run(CYCLE)
+        self.assertEqual(self.mine(80), [(7999, "DISMISSED", True, STALE_77[:30]),
+                                         (8002, "CHANGES_REQUESTED", False, STALE_77[:30])], "one hold at a time")
+        self.assertEqual(folded(self.box), ["PRR_7999"])
+
+    def test_a_rebase_after_a_conflict_hold_swaps_it_for_one_hold_that_waits_for_the_checks(self):
+        self.box.run(CYCLE)
+        [(conflict, _, _, words)] = self.mine(81)
+        self.assertTrue(words.startswith("The branch conflicts"))
+        pushed = "0811000000000000000000000000000000000081"
+        self.box.repo("acme/web", lambda r: r["prs"][2].update(headRefOid=pushed, mergeable="MERGEABLE"))
+        self.box.run(CYCLE)
+        [old, new] = self.mine(81)
+        self.assertEqual(old, (conflict, "DISMISSED", True, words), "released and folded in the same cycle")
+        self.assertEqual(new[1:3], ("CHANGES_REQUESTED", False))
+        body = web(self.box)["reviews"]["81"][-1]["body"]
+        self.assertEqual(body, "Checks have not run on 0811000 against main@b0b0b0b yet. The hold goes once they have.")
+        self.assertTrue(any("web #81 held: checks not run on the latest main yet" in n for n in self.box.notifications()))
+        self.box.run(CYCLE)
+        self.assertEqual(len(self.mine(81)), 2, "one hold at a time, not posted again")
+        self.box.repo("acme/web", lambda r: r["runs"].update({pushed: run_on(MAIN)}))
+        self.box.run(CYCLE)
+        self.assertEqual([(state, shown) for _, state, shown, _ in self.mine(81)], [("DISMISSED", True)] * 2,
+                         "its checks ran on the latest main: nothing left, nothing shown")
+
+    def test_a_hold_posted_meanwhile_is_not_posted_again(self):
+        """Seen: the same hold posted twice in the same second. The reviews are read again right before posting."""
+        other = {"id": 7790, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED",
+                 "submitted_at": "2026-01-01T09:00:00Z", "body": STALE_77}
+        # the cycle reads #77's reviews for the watch step, then for the guard; the third read is the one right
+        # before posting: another poster's hold lands just before it
+        self.box.repo("acme/web", lambda r: r.update(later_reviews={"77": {"read": 3, "reviews": [other]}}))
+        result = self.box.run(CYCLE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.mine(77), [(7790, "CHANGES_REQUESTED", False, STALE_77[:30])], "one hold")
+        self.assertNotIn("repos/acme/web/pulls/77/reviews", [m["path"] for m in self.box.mutations()])
+        self.assertIn("repos/acme/web/pulls/81/reviews", [m["path"] for m in self.box.mutations()])
+
+    def test_the_guard_note_folds_away_once_it_no_longer_holds(self):
+        """After a push, and after checks on the latest main; never someone else's comment or review."""
+        def setup(r):
+            r["reviews"]["77"] = [
+                {"id": 7701, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED",
+                 "submitted_at": "2026-01-01T09:00:00Z", "body": "Please split this PR."},
+                {"id": 7702, "user": {"login": "anna"}, "state": "DISMISSED", "submitted_at": "2026-01-01T09:00:00Z",
+                 "body": STALE_77}]
+            r["issue_comments"]["77"] = [{"id": 4001, "user": {"login": "anna"}, "created_at": "2026-01-01T09:00:00Z",
+                                          "body": f"> quoted\n<!-- pr-watch:stale-main {HEAD_77} -->"}]
+        self.box.repo("acme/web", setup)
+        self.box.run(CYCLE)
+        notes = [c for c in web(self.box)["issue_comments"]["77"] if c["user"]["login"] == "octo-reviewer"]
+        self.assertEqual(len(notes), 1)
+        self.box.run(CYCLE)
+        self.assertEqual(folded(self.box), [], "it still holds: it stays")
+        self.box.repo("acme/web", lambda r: (r["prs"][0].update(headRefOid=PUSHED_77),
+                                             r["runs"].update({PUSHED_77: run_on(OLD_MAIN)})))
+        self.box.run(CYCLE)
+        self.assertEqual(folded(self.box), [f"IC_{notes[0]['id']}"], "a push came after it")
+        now = [c for c in web(self.box)["issue_comments"]["77"] if c["user"]["login"] == "octo-reviewer"]
+        self.assertEqual(len(now), 2, "a new note at the new head, still stale")
+        self.box.repo("acme/web", lambda r: r["runs"].update({PUSHED_77: run_on(MAIN)}))
+        self.box.run(CYCLE)
+        self.assertEqual(folded(self.box), [f"IC_{notes[0]['id']}", f"IC_{now[1]['id']}"], "checks on the latest main")
+        self.box.run(CYCLE)
+        self.assertEqual(len(folded(self.box)), 2, "once")
+        self.assertFalse(web(self.box)["issue_comments"]["77"][0].get("minimized"), "anna's comment is hers")
+        self.assertFalse(web(self.box)["reviews"]["77"][1].get("minimized"), "and so is her review")
+        self.assertIn("web PR 77: folded away the guard's old note (a push came after it)", self.box.state_file("actions.log"))
+
+
+class Tidy(unittest.TestCase):
+    """The sweep: once after an update, and `watch-prs.py tidy <repo>`: only pr-watch's own, only what no longer holds."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+
+        def review(id_, state, body, login="octo-reviewer", **more):
+            return dict({"id": id_, "user": {"login": login}, "state": state, "body": body,
+                         "submitted_at": "2026-09-25T10:00:00Z"}, **more)
+
+        def note(id_, head, login="octo-reviewer"):
+            return {"id": id_, "user": {"login": login}, "created_at": "2026-09-25T10:00:00Z",
+                    "body": f"{STALE_77}\n\n<!-- pr-watch:stale-main {head} -->"}
+        self.box.repo("acme/web", lambda r: (r["reviews"].update({"77": [
+            review(1, "DISMISSED", STALE_77),                                  # a released hold: folds
+            review(2, "DISMISSED", "reviewing: starting."),                    # a released lock: folds
+            review(3, "DISMISSED", STALE_77, login="anna"),                    # someone else's
+            review(4, "DISMISSED", "Please add a test."),                      # a finding
+            review(5, "DISMISSED", STALE_77, minimized=True),                  # folded already
+            review(6, "CHANGES_REQUESTED", STALE_77)]}),                       # a hold that stands
+            r["issue_comments"].update({"77": [
+                note(11, "0" * 40),                                            # an older head: folds
+                note(12, HEAD_77),                                             # this head, still stale: stays
+                note(13, "0" * 40, login="anna"),                              # someone else's
+                {"id": 14, "user": {"login": "octo-reviewer"}, "created_at": "2026-09-25T10:00:00Z",
+                 "body": "Thanks, looks good."}]})))                           # a comment of yours, not the guard's
+
+    def test_the_sweep_folds_only_what_of_pr_watch_no_longer_holds(self):
+        tidy = self.box.run(WATCH + ["tidy", "web"])
+        self.assertEqual((tidy.returncode, tidy.stdout),
+                         (0, "web PR 77: folded away 1 released hold, 1 released lock, 1 old note\n"), tidy.stderr)
+        self.assertEqual(folded(self.box), ["PRR_1", "PRR_2", "IC_11"])
+        self.box.repo("acme/web", lambda r: r["runs"].update({HEAD_77: run_on(MAIN)}))
+        again = self.box.run(WATCH + ["tidy", "web"])
+        self.assertEqual((again.stdout, folded(self.box)[3:]), ("web PR 77: folded away 1 old note\n", ["IC_12"]),
+                         "its checks ran on the latest main: the note no longer holds")
+        self.assertEqual(self.box.run(WATCH + ["tidy", "web"]).stdout, "nothing to fold away on web\n")
+        self.assertEqual(self.box.unhandled(), [])
+
+    def test_nothing_while_gh_posts_as_someone_else_and_a_failure_goes_to_errors(self):
+        self.box.hosts(lambda h: h["github.com"].update(login="someone-else"))
+        other = self.box.run(WATCH + ["tidy", "web"])
+        self.assertEqual((other.returncode, other.stderr, folded(self.box)),
+                         (1, "nothing folded away: gh is logged in as someone-else, not octo-reviewer: nothing folded "
+                             "away on github.com\n", []))
+        self.box.hosts(lambda h: h["github.com"].update(login="octo-reviewer"))
+        self.box.repo("acme/web", lambda r: r.update(graphql_error="gh: Server Error (HTTP 502)"))
+        failed = self.box.run(WATCH + ["tidy", "web"])
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn("not folded away: PR 77: gh api graphql: gh: Server Error (HTTP 502)", failed.stdout)
+        [record] = errors(self.box).values()               # one record for the three PRs, the last one's link
+        self.assertEqual((record["source"], record["count"], record["message"], record["link"]),
+                         ("Stale-main guard", 3, "web PR 81: stale guard messages not folded away: gh api graphql: gh: "
+                          "Server Error (HTTP 502)", "https://github.com/acme/web/pull/81"))
+
+    def test_the_watcher_sweeps_once_after_an_update(self):
+        os.remove(os.path.join(self.box.state, ".pr-watchd.tidied"))
+        self.box.run(CYCLE)
+        self.assertEqual(folded(self.box), ["PRR_1", "PRR_2", "IC_11"], "the guard is off in web: the sweep still runs")
+        self.assertIn("web PR 77: folded away 1 released hold, 1 released lock, 1 old note",
+                      self.box.state_file("actions.log"))
+        self.assertEqual(json.loads(self.box.state_file(".pr-watchd.tidied")), {"round": "1", "left": []})
+        queries = lambda: [c for c in self.box.calls() if c["args"][:2] == ["api", "graphql"]]
+        before = len(queries())
+        self.box.repo("acme/web", lambda r: r["reviews"]["77"].append(
+            {"id": 7, "user": {"login": "octo-reviewer"}, "state": "DISMISSED", "body": STALE_77,
+             "submitted_at": "2026-09-25T11:00:00Z"}))
+        self.box.run(CYCLE)
+        self.assertEqual(len(queries()), before, "once")
+
+
 class PassSteps(unittest.TestCase):
     """watch-prs.py release, hide, resolve and threads: a pass's GraphQL steps as one plain command each, and the
     safety net at the end of every pass. Seen live: a background session's own fold step was refused (don't-ask
@@ -508,11 +698,11 @@ class PassSteps(unittest.TestCase):
     def test_the_end_of_a_pass_folds_away_the_finished_lock_and_nothing_else(self):
         release = self.box.run(WATCH + ["release", "api", "215", "session-a"])
         self.assertEqual((release.returncode, release.stdout),
-                         (0, "nothing to release on api PR 215\nfolded away 2 finished locks on api PR 215\n"),
+                         (0, "nothing to release on api PR 215\nfolded away 3 released locks or holds on api PR 215\n"),
                          release.stderr)
-        self.assertEqual(self.folded(), ["PRR_1", "PRR_kwDOseven"])
+        self.assertEqual(self.folded(), ["PRR_1", "PRR_3", "PRR_kwDOseven"], "the guard's released hold too")
         again = self.box.run(WATCH + ["release", "api", "215", "session-a"])
-        self.assertEqual((again.stdout, len(self.folded())), ("nothing to release on api PR 215\n", 2), "folded once")
+        self.assertEqual((again.stdout, len(self.folded())), ("nothing to release on api PR 215\n", 3), "folded once")
         self.assertEqual((errors(self.box) if self.box.state_file("errors.log") else {}, self.box.unhandled()), ({}, []))
 
     def test_nothing_is_folded_while_gh_posts_as_someone_else_and_a_failure_never_stops_the_release(self):

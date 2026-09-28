@@ -290,7 +290,7 @@ class Installer(unittest.TestCase):
             self.assertFalse(os.path.exists(plist(box)))
             later = box.run(["./uninstall.sh", "--release-holds"])       # config.json is still there
             self.assertIn("released web #80", later.stdout)
-            self.assertEqual([m["path"] for m in box.mutations()], [DISMISS_80])
+            self.assertEqual([m["path"] for m in box.mutations()], [DISMISS_80, "graphql"])
 
     def test_uninstall_release_holds(self):
         with Sandbox() as box:
@@ -301,7 +301,7 @@ class Installer(unittest.TestCase):
             result = box.run(["./uninstall.sh", "--release-holds"])
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("released web #80", result.stdout)
-            self.assertEqual([m["path"] for m in box.mutations()], [DISMISS_80], "only the guard's hold")
+            self.assertEqual([m["path"] for m in box.mutations()], [DISMISS_80, "graphql"], "only the guard's hold")
             self.assertIn("web PR 80: released from the terminal (watcher removed)", box.state_file("actions.log"))
             calls = [args[0] for args in box.launchctl()]
             self.assertIn("bootout", calls, "the watcher goes first, so it cannot hold the PR again")
@@ -316,7 +316,7 @@ class Installer(unittest.TestCase):
             self.assertEqual(box.mutations(), [])
             code, out, err = in_a_terminal(box, ["./uninstall.sh"], "y\n")
             self.assertIn("released web #80", out)
-            self.assertEqual([m["path"] for m in box.mutations()], [DISMISS_80])
+            self.assertEqual([m["path"] for m in box.mutations()], [DISMISS_80, "graphql"])
             code, out, err = in_a_terminal(box, ["./uninstall.sh", "--keep-holds"], "")
             self.assertNotIn("Release them now?", out, "--keep-holds does not ask")
 

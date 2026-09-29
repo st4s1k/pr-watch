@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### No more "prevented from modifying apps" pop-ups
+- **Fixed** macOS no longer says "PR Watch (or tmux) was prevented from modifying apps on your Mac". Python tried to
+  save compiled files next to pr-watch's scripts inside the app when the watcher or a background review ran them;
+  every script now tells Python not to, and the watcher and the review sessions carry the same setting.
+
 ## v1.11.0 · 2026-09-30
 
 ### Shut down / Power on for the watcher

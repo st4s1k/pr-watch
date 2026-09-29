@@ -18,6 +18,8 @@ import os
 import sys
 import time
 
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+
 
 def load(path):
     try:

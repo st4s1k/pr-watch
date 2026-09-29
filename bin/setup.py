@@ -444,12 +444,13 @@ RULES = {
     "me": {"required": True, "rule": "required"},
     "label": {"match": LABEL_OK.pattern, "rule": "letters, digits, dots, dashes only"},
     "check_interval": {"least": 30, "off": True, "rule": "at least 30 seconds, or Manual"},
+    "working_hours.from": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE},
+    "working_hours.to": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE},
+    "after_hours_interval": {"least": 300, "off": True, "rule": "at least 5 min, or Off"},
     "errors.still_failing_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
     "jira_site": {"match": "^https://[^/]", "rule": "starts with https://"},   # and a site after it: Save drops a last /
     "auto_review.max_lines": {"least": 1, "off": True, "rule": "a whole number of 1 or more, or empty for no limit"},
     "auto_review.max_per_day": {"least": 1, "off": True, "rule": "a whole number of 1 or more, or empty for no limit"},
-    "auto_review.hours.from": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE},
-    "auto_review.hours.to": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE},
     "auto_review.session_minutes": {"least": 1, "rule": "a whole number of minutes, 1 or more"},
     "auto_review.stay_open_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
     "auto_review.quiet_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
@@ -564,13 +565,14 @@ def validate(raw, remote=True):
         cleaned_review[key] = value
     for key in ("max_lines", "max_per_day"):                # empty or 0: no limit
         cleaned_review[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS) or None
-    hours = review.get("hours") if isinstance(review.get("hours"), dict) else {}
-    cleaned_review["hours"] = {}
-    for key in ("from", "to"):
-        value = given(key, hours, prwatch.AUTO_DEFAULTS["hours"])
-        cleaned_review["hours"][key] = prwatch.hhmm(value) or value
-        check(f"auto_review.hours.{key}", value)
     clean["auto_review"] = cleaned_review
+    hours = prwatch.hours_of(raw)                           # a config from before: auto_review.hours, moved here
+    clean["working_hours"] = {}
+    for key in ("from", "to"):
+        value = given(key, hours, prwatch.DEFAULTS["working_hours"])
+        clean["working_hours"][key] = prwatch.hhmm(value) or value
+        check(f"working_hours.{key}", value)
+    clean["after_hours_interval"] = number("after_hours_interval")
     told = raw.get("errors") if isinstance(raw.get("errors"), dict) else {}
     minutes = number("errors.still_failing_minutes", told, prwatch.ERRORS_DEFAULTS)
     clean["errors"] = dict(told, still_failing_minutes=minutes)
@@ -701,6 +703,8 @@ def watcher_line(config, now):
     which checks nothing (its mark, .pr-watchd.update-step, is only for the update step): only a Check now that
     started no check makes it late (manual_line)."""
     every = prwatch.interval_of(config)
+    slow = every and prwatch.after_hours(config, now)      # outside the working hours: the slow check, or none
+    every = prwatch.check_every(config, now) if slow else every
     held = prwatch.pause_state(config)
     finished = age_of(prwatch.read_health(config).get("finishedAt"), now)
     since = f"last check {span(finished)} ago" if finished is not None else "no check yet"
@@ -725,6 +729,9 @@ def watcher_line(config, now):
         return health_line("watcher", "Watcher", "red", "not loaded: nothing is checked",
                            "Press Resume. If it stays so: ⚙ Settings → Re-run setup → Install.",
                            ("critical", "Watcher: not loaded"))
+    if slow and not every:
+        start = prwatch.working_hours(config, now.astimezone())["from"]
+        return health_line("watcher", "Watcher", "green", f"after hours: no check until {start} · {since}")
     if not every:
         return manual_line(config, now, since)
     try:
@@ -750,7 +757,8 @@ def watcher_line(config, now):
                            ("critical", "Watcher: no check for 3 intervals"))
     if finished is None:
         return health_line("watcher", "Watcher", "amber", "loaded, no check yet", "The first check starts by itself.")
-    return health_line("watcher", "Watcher", "green", f"running · {since} (every {span(every)})")
+    return health_line("watcher", "Watcher", "green", ("after hours" if slow else "running")
+                       + f" · {since} (every {span(every)})")
 
 
 def manual_line(config, now, since):
@@ -810,11 +818,16 @@ def age_of(stamp, now):
 
 
 def unchecked_for(age, config, now):
-    """How long checks have been due: `age` (seconds since the last one), or since a timed pause ran out, when that
-    is later. Its file stays until the watcher's next tick, up to an interval later, which ends it and checks."""
+    """How long checks have been due: `age` (seconds since the last one), or since a timed pause ran out or the
+    working hours began, when that is later. Its file stays until the watcher's next tick, up to an interval
+    later, which ends it and checks."""
     held = prwatch.pause_state(config, raw=True)
+    began = prwatch.hours_edge(config, now)             # the first check of the morning follows a long night
     ended = age_of(held["until"], now) if held and held["until"] else None
-    return ended if age is None else age if ended is None else min(age, ended)
+    if age is None:                                     # no check yet: only a pause that ran out makes it late
+        return ended
+    began = age_of(began.strftime(prwatch.STAMP), now) if began else None
+    return min(seconds for seconds in (age, ended, began) if seconds is not None)
 
 
 def check_running(state_dir):
@@ -835,7 +848,7 @@ def repo_lines(config, now):
     pause (the watcher line says why; not in Manual or while paused), red or amber while the repo fails, by how bad
     (failure_advice)."""
     saved = prwatch.read_health(config)
-    every = prwatch.interval_of(config)
+    every = prwatch.check_every(config, now)
     old = 3 * every if every and not prwatch.pause_state(config) else None
     lines = []
     for repo in config["repos"]:

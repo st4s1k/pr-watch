@@ -758,7 +758,7 @@ def auto(config):
         prwatch.report("updates", "warning", f"Automatic update not installed: {reason}", state_dir=config["state_dir"],
                        fix_hint="Open Update on the dashboard: it says what to fix first.")
     remember(config, autoTried=release, notified=release, autoResult={"ok": done, "message": message, "at": now()})
-    if not os.environ.get("DRY_RUN") == "1":
+    if not os.environ.get("DRY_RUN") == "1" and not prwatch.after_hours(config):   # at night: the dialog says it
         prwatch.notify(dict(config, title=title), text, group="pr-watch-update",
                        subtitle=None if done else "Use Update on the dashboard")
     return {"action": "updated" if done else "refused", "message": message}
@@ -877,7 +877,7 @@ def keep_skill_edits(config, folder, files, revert=False):
                    detail="\n".join(files), state_dir=config["state_dir"],
                    fix_hint="Copy back what you still need. To change a skill for good, copy its folder to a skill "
                             "of your own under another name: an update replaces pr-watch's skills.")
-    if not prwatch.pause_state(config) and prwatch.notifications_on(config):
+    if not prwatch.pause_state(config) and prwatch.notifications_on(config) and not prwatch.after_hours(config):
         prwatch.notify(config, f"The update replaced your edits to the {which}; {where}.", group="pr-watch-skill-edits")
     return [f"your edits to the {which} {where}"]
 

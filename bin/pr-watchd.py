@@ -62,6 +62,12 @@ it is not blocked again until a new push, which clears the entry.
    (check_interval 0) on each start Check now did not ask for (the LaunchAgent starts one every 5 min), the
    watcher runs step 3 alone. An update posts nothing on GitHub. The pause stays through an update and its reload.
 
+Working hours ("working_hours", local time): outside them a start checks only after_hours_interval after the end
+of the last check (Off: none until the hours start, whose first check comes at once), and runs step 3 alone between
+two; Check now still checks. Such a check holds and releases as any, queues background reviews for the morning,
+and sends no notification: only a critical error notifies then (prwatch.announce); "Update available" waits for
+the hours.
+
 4. Background reviews (bin/background.py), while automatic review is on with auto_review.background (the
    default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
    hours, queues its PR (any other decision takes it off the queue); at the end of the cycle the next one starts
@@ -149,7 +155,8 @@ def append(name, line):
 
 
 def notify(text, url=None, group=None, subtitle=None):
-    if not prwatch.notifications_on(CONFIG, STATE):
+    """Outside the working hours none: only a critical error notifies then (prwatch.announce)."""
+    if not prwatch.notifications_on(CONFIG, STATE) or prwatch.after_hours(CONFIG):
         return
     if dry_run:
         print(f"NOTIFY {text}" + (f" · {subtitle}" if subtitle else "") + (f" -> {url}" if url else ""))
@@ -536,9 +543,10 @@ def main():
     STATE = CONFIG["state_dir"]
     os.makedirs(STATE, exist_ok=True)
     asked = not dry_run and check_now()                # a dry run is by hand: it leaves Check now's flag alone
-    if pause_check() or not (int(CONFIG["check_interval"]) or asked or dry_run):
-        # Paused, or a start in Manual that Check now did not ask for: step 3 alone. An update posts nothing on
-        # GitHub, and a copy left paused or in Manual would stay on an old version for good.
+    if pause_check() or not (int(CONFIG["check_interval"]) or asked or dry_run) or slow_idle(asked):
+        # Paused, a start in Manual that Check now did not ask for, or one outside the working hours between two
+        # slow checks: step 3 alone. An update posts nothing on GitHub, and a copy left paused or in Manual would
+        # stay on an old version for good.
         if not dry_run:
             mark(prwatch.ALONE_FILE, prwatch.clock().strftime(prwatch.STAMP))   # paused: again 5 min later
         check_for_update()
@@ -569,12 +577,18 @@ def main():
         os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
 
 
+def slow_idle(asked):
+    """True for a start of the tick outside the working hours when no slow check is due (after_hours_interval
+    after the last one; Off: none until the hours start), and Check now did not ask for one."""
+    return os.environ.get("PR_WATCH_TICK") == "1" and not asked and not dry_run and prwatch.after_hours_idle(CONFIG)
+
+
 def quiet_only(asked):
     """True for a start of the tick that is here only because a queued PR's quiet wait ended (prwatch.quiet_due):
     no check is due, and Check now did not ask for one."""
     if os.environ.get("PR_WATCH_TICK") != "1" or asked or dry_run:
         return False
-    every = prwatch.interval_of(CONFIG)
+    every = prwatch.check_every(CONFIG)
     return bool(every) and prwatch.recent(STATE, prwatch.DONE_FILE, every, prwatch.clock())
 
 
@@ -705,7 +719,7 @@ def check_for_update():
             if automatic and automatic.get("action") in ("updated", "refused", "busy"):
                 return                                 # update.py auto sent the one notification, or another
                                                        # install (Update on the dashboard) runs and says it
-        if info.get("notified") != release:
+        if info.get("notified") != release and not prwatch.after_hours(CONFIG):   # else when the hours start
             line = f"pr-watch update available: {release}"
             if dry_run:
                 print(f"EVENT {line}")

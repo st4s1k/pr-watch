@@ -300,11 +300,18 @@ def watcher(config=None):
     (prwatch.last_end), the countdown ("next in 48 s": that end + interval, the watcher's own rule); secondsAgo: since
     the later of lastCheck and lastEnd, so a watcher idle between two checks an hour apart is not late, and one that
     stopped starting them is; interval: check_interval (prwatch.interval_of); asked: Check now's flag waits (the
-    start that runs checks again at its end)."""
+    start that runs checks again at its end). Outside the working hours afterHours is {"every":
+    after_hours_interval (0: Off), "next": when the next check starts, "from": when the hours start}, and
+    secondsAgo counts from the later of the last check and the start of the hours (a long night is not late)."""
     config = config or prwatch.load(allow_missing=True)
     running = prwatch.agent_loaded(LABEL)
     last, end = prwatch.mark_of(WATCH_DIR, ".pr-watchd.last"), prwatch.last_end(config)
     latest = max(filter(None, (last, end)), default=None)   # stamps sort as times
+    latest = latest and prwatch.checks_due_since(config, latest)
+    slow = None
+    if prwatch.interval_of(config) and prwatch.after_hours(config):
+        slow = {"every": prwatch.after_hours_every(config), "next": prwatch.next_check(config),
+                "from": prwatch.working_hours(config)["from"]}
     ago = int((datetime.now(timezone.utc) - utc(latest)).total_seconds()) if latest else None
     checking = False                                      # a cycle holds this lock while it runs
     try:
@@ -317,7 +324,7 @@ def watcher(config=None):
         pass
     return {"running": running, "installed": os.path.exists(PLIST), "elsewhere": prwatch.watcher_elsewhere(config),
             "lastCheck": last, "lastFinished": prwatch.read_health(config).get("finishedAt"), "lastEnd": end,
-            "secondsAgo": ago, "interval": prwatch.interval_of(config), "checking": checking,
+            "secondsAgo": ago, "interval": prwatch.interval_of(config), "checking": checking, "afterHours": slow,
             "paused": prwatch.pause_state(config),
             "asked": os.path.exists(os.path.join(WATCH_DIR, prwatch.CHECK_NOW_FILE)),
             "blocker": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-block")),
@@ -365,7 +372,9 @@ def health_of(w, health, now=None, fetch=None, looks=False):
         return {"level": "red", "kind": "plain", "text": "gh not logged in",
                 "detail": f"{', '.join(auth)}: {failing[auth[0]].get('error')}"}
     late, every = None, w.get("interval", 60)
-    if w.get("secondsAgo") is not None and every:          # manual (0): no check is ever late
+    if w.get("afterHours"):                               # outside the working hours: the slow check, or none (Off)
+        every = w["afterHours"]["every"]
+    if w.get("secondsAgo") is not None and every:          # manual (0), after hours Off: no check is ever late
         late = w["secondsAgo"] - every
     if late is not None and late > 300:
         return {"level": "red", "kind": "plain", "text": "Stopped",
@@ -854,7 +863,7 @@ def status(fresh=False):
     settings = config["auto_review"]
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
-                          "hours": prwatch.working_hours(config)}
+                          "hours": dict(prwatch.working_hours(config), afterEvery=prwatch.after_hours_every(config))}
     data["background"] = {"active": sessions["active"], "why": sessions["why"], "failing": sessions["failing"],
                           "wanted": bool(settings.get("enabled", True) and settings.get("background", True))}
     urls = {repo["name"]: f"https://{repo['host']}/{repo['repo']}" for repo in config["repos"]}
@@ -1243,7 +1252,7 @@ def set_interval(seconds):
 
 
 def set_hours(start, end):
-    """The from / to fields next to the Automatic review switch: auto_review.hours in config.json, checked by the
+    """The Working hours fields next to the Automatic review switch: working_hours in config.json, checked by the
     same rule as Settings. The watcher reads it on its next cycle: nothing to reload. Returns (ok, message)."""
     if not config_exists():
         return False, "no config.json yet: run the setup first"
@@ -1693,12 +1702,14 @@ def apply_preset(config, preset):
     kept = [entry.get("name") or str(entry.get("repo") or "").split("/")[-1] for entry in repos
             if where(entry) not in listed]
     if preset.get("hours"):
-        review = dict(merged.get("auto_review") or {})
-        before = prwatch.expand({"auto_review": review})["auto_review"]["hours"]
+        before = prwatch.working_hours(merged)
+        before = {end: before[end] for end in ("from", "to")}
         after = {end: prwatch.hhmm(preset["hours"][end]) for end in ("from", "to")}
         if before != after:
-            settings.append({"what": "Automatic review hours", "from": window_text(before), "to": window_text(after)})
-            merged["auto_review"] = dict(review, hours=after)
+            settings.append({"what": "Working hours", "from": window_text(before), "to": window_text(after)})
+            merged["working_hours"] = after
+            if isinstance(merged.get("auto_review"), dict):   # the key before them goes
+                merged["auto_review"] = {key: value for key, value in merged["auto_review"].items() if key != "hours"}
     if preset.get("check_interval") is not None:
         before = merged.get("check_interval")
         before = prwatch.DEFAULTS["check_interval"] if before in (None, "") else before
@@ -2286,7 +2297,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, menu_summary())
         elif path == "/api/config":
             raw = prwatch.read_raw() if config_exists() else None
-            self.send(200, {"config": raw, "path": prwatch.config_path(), "home": HOME,
+            self.send(200, {"config": prwatch.hours_moved(raw), "path": prwatch.config_path(), "home": HOME,
                             "hasBackup": os.path.exists(prwatch.config_path() + ".bak"),
                             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS,
                                              errors=prwatch.ERRORS_DEFAULTS), "rules": setup.RULES,

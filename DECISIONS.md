@@ -86,9 +86,13 @@ shipped is in `CHANGELOG.md`.
   14:41", "Paused since Sat 03:11"); a page with old data adds "data from …" next to it, one that lost its server
   "page not updated since …".
   Why: in Manual the chip said "data from 09:53" (the page's own last read) while the last check was two days old.
-- **Automatic review keeps working hours; the Stale-main guard does not.** Default 08:00–19:00 local time; outside,
-  events only notify. The same time twice means all day.
-  Why: a pass nobody reads until morning only uses usage; the stale-main check is cheap and must hold a PR at any hour.
+- **The working hours are the whole checker's.** Default 08:00–19:00 local time (`working_hours`); the same time
+  twice means all day. Inside: checks every interval, notifications, automatic review. Outside: a slow check
+  (`after_hours_interval`, default 1 h; Off: none until the hours start) that still holds and releases for the
+  Stale-main guard and queues reviews for the morning, with no notifications but critical ones. Manual, Pause,
+  Check now and updates keep their own rules.
+  Why: the maintainer: "the time interval we set should be for the whole checker, I don't need checks every minute
+  after hours", and chose a slow check over none; the stale-main check is cheap and must still hold a PR at night.
 - **A PR whose event came outside the working hours gets its background pass when the hours start**, one at a
   time, smallest first; its size and the daily limit are checked then, and it is counted then.
   Why: outside the hours automatic review is only paused, not off; a PR opened at night still needs its review in

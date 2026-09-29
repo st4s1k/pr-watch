@@ -337,7 +337,7 @@ class WatchOwner(unittest.TestCase):
         self.assertTrue(self.printed(a_out, "web PR 77"))
         result = self.box.run(["/usr/bin/python3", "bin/prwatch.py", "set-auto-review-hours", "09:00", "18:00"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("config changed: auto_review.hours.from, auto_review.hours.to", self.box.state_file("settings.log"))
+        self.assertIn("config changed: working_hours.from, working_hours.to", self.box.state_file("settings.log"))
         self.event("web PR 81 (12 lines): pushed · review: auto")
         self.assertTrue(self.printed(a_out, "web PR 81"))
         self.assertNotIn("config changed", self.box.read("tmp", os.path.basename(a_out)))
@@ -361,7 +361,7 @@ class WatchOwner(unittest.TestCase):
         self.assertIn("Automatic review: on · all day · PRs up to 400 lines\n", self.start("session-a", clock),
                       "the fixture's 00:00 to 00:00")
         done = self.box.run([CTL, "auto-review-hours", "8:00", "19:00"], env=clock)
-        self.assertEqual((done.returncode, done.stdout), (0, "Automatic review hours: 08:00–19:00 (active now)\n"))
+        self.assertEqual((done.returncode, done.stdout), (0, "Working hours: 08:00–19:00 (active now)\n"))
         refused = self.box.run([CTL, "auto-review-hours", "8:00", "7pm"], env=clock)
         self.assertEqual((refused.returncode, refused.stderr),
                          (1, "Not saved: 7pm is not a time of day, 24 h (HH:MM, e.g. 08:00)\n"))

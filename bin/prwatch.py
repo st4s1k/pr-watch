@@ -14,7 +14,7 @@ As a command (used by the shell scripts):
     prwatch.py set-blocker <name> <true|false>   the Stale-main guard of one repo (config key "blocker")
     prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
-    prwatch.py set-auto-review-hours <from> <to>   its working hours, local time, 24 h ("08:00 19:00")
+    prwatch.py set-auto-review-hours <from> <to>   the working hours, local time, 24 h ("08:00 19:00")
     prwatch.py auto-review               one line on automatic review: on/off, hours, limits, today's count
     prwatch.py session-repo <folder>     the watched repo a Claude session opened in <folder> works on (its git
                                          origin, host and owner/name, is a watched repo), with session_list on;
@@ -49,9 +49,14 @@ until its checks have run on the latest default branch.
 
 Automatic review ("auto_review" in config.json, per-repo "auto_review": false to exclude a repo) decides
 for each new event whether a coding-agent session should start a review pass ("auto") or only tell
-you ("notify only (<reason>)"): off, repo off, outside its working hours (auto_review.hours, local time,
-08:00-19:00 by default), over max_lines, or max_per_day reached. The "auto" decisions are counted per local
-day in <state_dir>/review-count.json. The Stale-main guard does not look at the hours: it runs around the clock.
+you ("notify only (<reason>)"): off, repo off, outside the working hours, over max_lines, or max_per_day
+reached. The "auto" decisions are counted per local day in <state_dir>/review-count.json.
+
+The working hours ("working_hours" {from, to}, local time, 08:00-19:00 by default; a config from before reads
+auto_review.hours, and Save moves it) are the whole checker's: inside them the watcher checks every
+check_interval; outside every after_hours_interval (default 1 h; 0: none until the hours start), with no
+notifications but critical ones. Such a check still holds and releases for the Stale-main guard, and queues
+background reviews for the morning.
 With auto_review.background (on by default) the watcher starts that session itself, in tmux (bin/background.py);
 repos[].folder is the local clone it runs in (optional).
 
@@ -91,6 +96,8 @@ DEFAULTS = {
     "me": "",
     "state_dir": "~/Library/Application Support/PR Watch/state" if APP else "~/.pr-watch",
     "check_interval": 60,
+    "working_hours": {"from": "08:00", "to": "19:00"},
+    "after_hours_interval": 3600,
     "notifications": True,
     "label": "local.pr-watch",
     "jira_site": "",
@@ -106,9 +113,8 @@ DEFAULTS = {
     "errors": {},
     "repos": [],
 }
-AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "hours": {"from": "08:00", "to": "19:00"},
-                 "background": True, "session_minutes": 30, "stay_open_minutes": 30, "quiet_minutes": 5,
-                 "model": "", "effort": ""}               # model, effort: "" is Claude Code's own
+AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,
+                 "stay_open_minutes": 30, "quiet_minutes": 5, "model": "", "effort": ""}   # model, effort: "": Claude Code's
 ERRORS_DEFAULTS = {"still_failing_minutes": 30}        # an error that goes on notifies again this often (0: never)
 HHMM = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])$")
 HOURS_RULE = "a time of day, 24 h (HH:MM, e.g. 08:00)"
@@ -213,15 +219,35 @@ def expand(raw):
     for key in PATH_KEYS:
         config[key] = os.path.expanduser(config[key])
     config["reference_repos"] = [os.path.expanduser(path) for path in config["reference_repos"]]
-    review = {key: value for key, value in (config["auto_review"] or {}).items() if value is not None}
+    review = {key: value for key, value in (config["auto_review"] or {}).items()
+              if value is not None and key != "hours"}  # the working hours before they were the whole checker's
     config["auto_review"] = dict(AUTO_DEFAULTS, **review)
-    hours = config["auto_review"]["hours"] if isinstance(config["auto_review"]["hours"], dict) else {}
-    config["auto_review"]["hours"] = {end: hhmm(hours.get(end)) or AUTO_DEFAULTS["hours"][end]
-                                      for end in ("from", "to")}
+    config["working_hours"] = {end: hhmm(hours_of(raw).get(end)) or DEFAULTS["working_hours"][end]
+                               for end in ("from", "to")}
     errors = config["errors"] if isinstance(config["errors"], dict) else {}
     config["errors"] = dict(ERRORS_DEFAULTS, **{key: value for key, value in errors.items() if value not in (None, "")})
     config["repos"] = [repo_entry(config, entry) for entry in config["repos"]]
     return config
+
+
+def hours_of(raw):
+    """The working hours as saved: "working_hours", or from a config before it, "auto_review.hours" ({} for none)."""
+    review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
+    for hours in (raw.get("working_hours"), review.get("hours")):
+        if isinstance(hours, dict) and hours:
+            return hours
+    return {}
+
+
+def hours_moved(raw):
+    """A raw config with the working hours of a config from before (auto_review.hours) under "working_hours", as
+    Settings shows them and Save writes them."""
+    review = raw.get("auto_review") if isinstance(raw, dict) else None
+    if not isinstance(review, dict) or "hours" not in review:
+        return raw
+    moved = dict(raw, auto_review={key: value for key, value in review.items() if key != "hours"})
+    moved["working_hours"] = hours_of(raw)
+    return moved
 
 
 def hhmm(text):
@@ -352,10 +378,11 @@ def tick_due():
     """Whether a start of the LaunchAgent's tick (PR_WATCH_TICK=1: every TICK s; Manual: every UPDATE_TICK) has
     anything to do. It runs every 10 s, so it reads config.json and one small file, nothing more. A PR check is due
     check_interval after the end of the last one (DONE_FILE; none yet, or one in the future: due), and at once when
-    Check now asked for one (CHECK_NOW_FILE). Paused, the start runs the update step alone, every UPDATE_TICK
-    (ALONE_FILE). In Manual every start runs: pr-watchd.py decides (only Check now checks). A config.json it cannot
-    read, or a check_interval that is not a number: nothing, quietly (the Health panel's Config line says what is
-    wrong)."""
+    Check now asked for one (CHECK_NOW_FILE). Outside the working hours after_hours_interval after it (Off: none),
+    and between two the update step alone, every UPDATE_TICK (ALONE_FILE). Paused, the start runs the update step
+    alone, every UPDATE_TICK (ALONE_FILE). In Manual every start runs: pr-watchd.py decides (only Check now checks).
+    A config.json it cannot read, or a check_interval that is not a number: nothing, quietly (the Health panel's
+    Config line says what is wrong)."""
     try:
         config = load()
         every = int(config["check_interval"])
@@ -369,6 +396,8 @@ def tick_due():
         return not recent(state, ALONE_FILE, UPDATE_TICK, now)
     if os.path.exists(os.path.join(state, CHECK_NOW_FILE)):
         return True
+    if after_hours(config, now):                        # the slow check, and the update step alone between two
+        return not after_hours_idle(config, now) or not recent(state, ALONE_FILE, UPDATE_TICK, now)
     return not recent(state, DONE_FILE, every, now) or quiet_due(config, now)
 
 
@@ -416,6 +445,75 @@ def interval_of(config):
         return DEFAULTS["check_interval"]
 
 
+def after_hours_every(config):
+    """after_hours_interval: seconds between PR checks outside the working hours (0: Off, none until they start). One
+    that is not a number counts as its default."""
+    try:
+        return max(0, int(config.get("after_hours_interval")))
+    except (TypeError, ValueError):
+        return DEFAULTS["after_hours_interval"]
+
+
+def after_hours(config, now=None):
+    """True outside the working hours at `now` (default: the clock), in the local time zone."""
+    return not working_hours(config, (now or clock()).astimezone())["active"]
+
+
+def check_every(config, now=None):
+    """The seconds between two PR checks in force at `now`: check_interval in the working hours, after_hours_interval
+    outside them (None: Off, no check until they start). 0 is Manual (only Check now checks), day and night."""
+    every = interval_of(config)
+    if every and after_hours(config, now):
+        return after_hours_every(config) or None
+    return every
+
+
+def after_hours_idle(config, now=None):
+    """True outside the working hours when no slow check is due: Off, or the last check ended less than
+    after_hours_interval ago. A start of the tick then runs the update step alone (pr-watchd.py)."""
+    now = now or clock()
+    if not after_hours(config, now):
+        return False
+    every = after_hours_every(config)
+    return not every or recent(config["state_dir"], DONE_FILE, every, now)
+
+
+def hours_edge(config, now=None, began=True):
+    """began: when the working hours in force at `now` began; else the next time they start. UTC; None when that is
+    not so (outside them, or inside them for the next start) or when they are all day."""
+    local = (now or clock()).astimezone()
+    hours = working_hours(config, local)
+    if hours["from"] == hours["to"] or hours["active"] != began:
+        return None
+    hour, minute = map(int, hours["from"].split(":"))
+    edge = local.replace(tzinfo=None, hour=hour, minute=minute, second=0, microsecond=0)   # a wall-clock time
+    if began and edge > local.replace(tzinfo=None):
+        edge -= timedelta(days=1)
+    elif not began and edge <= local.replace(tzinfo=None):
+        edge += timedelta(days=1)
+    return edge.astimezone().astimezone(timezone.utc)  # its own offset: a day that changes the clocks is right
+
+
+def checks_due_since(config, stamp, now=None):
+    """How far back checks are counted as due, for "late": the later of `stamp` (the last check) and the start of
+    the working hours in force (the first check of the morning follows a long night). A stamp, or None."""
+    began = hours_edge(config, now)
+    began = began.strftime(STAMP) if began else None
+    return max(filter(None, (stamp, began)), default=None)
+
+
+def next_check(config, now=None):
+    """Outside the working hours: when the next PR check starts (a stamp): after_hours_interval after the end of the
+    last one, at the latest the start of the hours (Off: that start). None inside them and in Manual."""
+    now = now or clock()
+    if not interval_of(config) or not after_hours(config, now):
+        return None
+    start = hours_edge(config, now, began=False)
+    every, end = after_hours_every(config), last_end(config)
+    slow = parse_stamp(end) + timedelta(seconds=every) if every and end else now if every else None
+    return min(filter(None, (slow, start))).strftime(STAMP)
+
+
 def mark_of(state_dir, name):
     """The stamp in one of the watcher's marks (".pr-watchd.last": when the last check started; DONE_FILE: when it
     ended), or None."""
@@ -457,7 +555,7 @@ def pause_state(config, raw=False):
     info = {"since": info.get("since"), "until": info.get("until")}
     if not raw and info["until"]:
         try:
-            if parse_stamp(info["until"]) <= datetime.now(timezone.utc):
+            if parse_stamp(info["until"]) <= clock():
                 return None
         except ValueError:
             return None
@@ -899,13 +997,13 @@ def notifications_on(config, state_dir=None):
 
 
 def announce(record, state_dir, config):
-    """One notification for a record's announcement, while the Notifications switch is on; a critical error also
-    with it off. None while paused (Pause: no notifications until you resume). A newer one about the same error
-    replaces the older (terminal-notifier's group); a click opens its link."""
+    """One notification for a record's announcement, while the Notifications switch is on and in the working hours;
+    a critical error also with it off, and at night. None while paused (Pause: no notifications until you resume).
+    A newer one about the same error replaces the older (terminal-notifier's group); a click opens its link."""
     if pause_state(dict(config, state_dir=state_dir or config["state_dir"])):
         return
-    if record.get("severity") != "critical" and not notifications_on(config, state_dir):
-        return
+    if record.get("severity") != "critical" and (not notifications_on(config, state_dir) or after_hours(config)):
+        return                                         # outside the working hours only a critical one
     text, subtitle = notice_text(record)
     notify(config, text, url=record.get("link"), group=f"pr-watch-error-{record['id']}", subtitle=subtitle)
 
@@ -1594,7 +1692,7 @@ def activity(text):
 
 def config_changes(old, new):
     """The keys a save of config.json changes, compared as the watcher reads them (a default written out is no
-    change; a repo by its own keys): "check_interval", "auto_review.hours.from", "repos.web.blocker",
+    change; a repo by its own keys): "check_interval", "working_hours.from", "repos.web.blocker",
     "repos.web added"."""
     before, after = expand(old), expand(new)
     changes = []
@@ -1777,12 +1875,11 @@ def count_auto(config):
 
 
 def working_hours(config, now=None):
-    """Automatic review's working hours at `now` (local time; default: the clock in the local time zone):
+    """The working hours at `now` (local time; default: the clock in the local time zone):
     {"from", "to", "window" ("08:00–19:00", or "all day" when both ends are the same), "active", "text" ("active
     now", "paused until 08:00", "paused until tomorrow 08:00", "all day")}. A window may run across midnight
     (22:00–06:00)."""
-    hours = config["auto_review"]["hours"]
-    start, end = hours["from"], hours["to"]
+    start, end = (hhmm(hours_of(config).get(end)) or DEFAULTS["working_hours"][end] for end in ("from", "to"))
     at = (now or clock().astimezone()).strftime("%H:%M")
     if start == end:
         active = True
@@ -1835,21 +1932,21 @@ def auto_review_line(config):
 
 
 def set_auto_review_hours(start, end):
-    """Writes auto_review.hours to config.json (the watcher reads it on its next cycle); an empty end takes its
-    default. Returns (ok, message); a wrong time writes nothing."""
+    """Writes working_hours to config.json (an older auto_review.hours goes; the watcher reads it on its next
+    cycle); an empty end takes its default. Returns (ok, message); a wrong time writes nothing."""
     given = {"from": start, "to": end}
-    hours = {key: hhmm(value) if str(value or "").strip() else AUTO_DEFAULTS["hours"][key]
+    hours = {key: hhmm(value) if str(value or "").strip() else DEFAULTS["working_hours"][key]
              for key, value in given.items()}
     wrong = [str(given[key]).strip() for key in ("from", "to") if not hours[key]]
     if wrong:
         return False, f"Not saved: {wrong[0]} is not {HOURS_RULE}"
     raw = read_raw()
-    raw["auto_review"] = dict(raw.get("auto_review") or {}, hours=hours)
+    if isinstance(raw.get("auto_review"), dict):
+        raw["auto_review"] = {key: value for key, value in raw["auto_review"].items() if key != "hours"}
+    raw["working_hours"] = hours
     save_config(raw)
-    config = expand(raw)
-    hours = working_hours(config)
-    state = hours["text"] if config["auto_review"].get("enabled", True) else "automatic review is off"
-    return True, f"Automatic review hours: {hours['window']} ({state})"
+    hours = working_hours(expand(raw))
+    return True, f"Working hours: {hours['window']} ({hours['text']})"
 
 
 def review_state_file(config, repo):

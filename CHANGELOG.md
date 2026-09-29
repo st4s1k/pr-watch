@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Working hours for the whole checker
+
+- **Changed:** the hours next to Automatic review are now the **Working hours** of the whole app. Inside them all
+  stays as before. Outside them the watcher checks once an hour, not every minute, and sends no notifications, only
+  critical errors. That check still holds and releases PRs for the Stale-main guard; reviews wait for the morning.
+- **Added:** ⚙ Settings → **Outside the hours, check every**: Off, 30m, 1h (default) or 2h. Off means no check
+  until the hours start; the first check of the day then comes at once.
+- **Added:** outside the hours the chip says "after hours · next check 01:00". Manual, Pause, Check now and
+  updates keep their rules.
+- **Changed:** `config.json` keeps the hours in `working_hours`; an older `auto_review.hours` still works and
+  moves there on the next save. The new key `after_hours_interval` is in seconds (0: Off).
+
 ## v1.9.7 · 2026-09-29
 
 ### Background reviews look for files with Glob

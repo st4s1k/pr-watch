@@ -107,7 +107,9 @@ while someone looks at it.
                            the filters
     POST /api/update/check fetches the upstream branch and its release tags now (bin/update.py check) and returns
                            the update info; a new release found this way needs no notification (the person saw
-                           it). The server also looks once when it starts, unless update_check_interval is 0 (in
+                           it). With auto_update on and a newer release: "install": true (the page then
+                           installs it through POST /api/update), or "notNow": why not now (a review or an update
+                           runs, local changes, diverged), and the Update button stays. The server also looks once when it starts, unless update_check_interval is 0 (in
                            Manual too); the watcher announces what that finds, at its next start (also while
                            paused, and in Manual).
     POST /api/update       fast-forwards this repo to the newest release (bin/update.py apply; the desktop app:
@@ -2392,15 +2394,22 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200 if result.get("ok") else 400, result)
             return
         if path == "/api/update/check":
+            install, later = False, None
             try:
-                info = update.check(prwatch.load(), write=not DRY_RUN, seen=True)
+                config = prwatch.load()
+                info = update.check(config, write=not DRY_RUN, seen=True)
                 ok, message = not info.get("error"), info.get("error") or (
                     f"{info['newVersion']} is available" if info.get("behind")
                     else "up to date" if info.get("newVersion") else f"no release on {info.get('ref')} yet")
+                if ok and info.get("behind") and config.get("auto_update"):   # the page installs it at once
+                    later = update.not_now(config, info)
+                    install = not later
+                    message += f"; not installed now: {later}" if later else "; installing it now"
             except Exception as failure:
                 ok, message = False, f"check failed: {str(failure)[:200]}"
                 report("updates", "error", f"Update check failed: {failure}", traceback.format_exc())
-            self.send(200 if ok else 500, {"ok": ok, "message": message, "update": update_info()})
+            self.send(200 if ok else 500, {"ok": ok, "message": message, "install": install, "notNow": later,
+                                           "update": update_info()})
             return
         if path == "/api/refs/fetch":
             try:

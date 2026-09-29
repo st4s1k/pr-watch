@@ -437,7 +437,36 @@ class AutoUpdate(Copies):
         _, base, token = self.box.start_server(repo=self.installed)
         code, answer = Client(base, token).call("/api/update/check", {})
         self.assertEqual((code, answer["message"], answer["update"]["newVersion"]), (200, "v1.1.0 is available", "v1.1.0"))
+        self.assertEqual((answer["install"], answer["notNow"]), (False, None), "auto-update off: the Update button")
         self.cycle()
+        self.assertEqual(self.texts(), [])
+
+    def test_check_for_updates_with_auto_update_on_installs_at_once(self):
+        """Auto-update on: a check that finds a release tells the page to install it now (Update now's path); a
+        review running here, or local changes, say why not and leave the Update button."""
+        self.box.edit_config(lambda c: c.update(auto_update=True, update_check_interval=0))
+        review = subprocess.Popen(["/bin/sleep", "97532"])
+        try:
+            _, base, token = self.box.start_server(repo=self.installed, env={"PR_WATCH_REVIEW_PATTERN": "sleep 97532"})
+            code, answer = Client(base, token).call("/api/update/check", {})
+        finally:
+            review.kill()
+            review.wait()
+        self.assertEqual((code, answer["install"], answer["notNow"], answer["message"]),
+                         (200, False, "a review is running", "v1.1.0 is available; not installed now: a review is running"))
+        self.assertEqual(answer["update"]["behind"], 1, "the Update button stays")
+        code, answer = Client(base, token).call("/api/update/check", {})
+        self.assertEqual((code, answer["install"], answer["notNow"], answer["message"]),
+                         (200, True, None, "v1.1.0 is available; installing it now"))
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v1, "the page installs it, not the look")
+        with open(os.path.join(self.box.state, ".update.lock"), "w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)              # the watcher's automatic update installs it
+            code, answer = Client(base, token).call("/api/update/check", {})
+        self.assertEqual((answer["install"], answer["notNow"]), (False, "an update is already running"))
+        with open(os.path.join(self.installed, "README.md"), "a") as out:
+            out.write("\nlocal edit\n")
+        code, answer = Client(base, token).call("/api/update/check", {})
+        self.assertEqual((answer["install"], answer["notNow"]), (False, "this copy has local changes"))
         self.assertEqual(self.texts(), [])
 
     def test_check_for_updates_at_once_after_the_start(self):

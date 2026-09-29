@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Check for updates installs at once when auto-update is on
+- **Changed** With auto-update on, a Check for updates that finds a new release installs it right away, on the
+  Update button's safe path: the dialog opens as "Installing v1.2.0…" and shows the usual result. When that is not
+  safe now (a review or another update is running, local changes, a copy that diverged) the message says why and the Update button
+  stays; its dialog says it too. A download that fails says so and leaves the button, as Update now does.
+  Auto-update off: as before.
+
 ## v1.10.0 · 2026-09-29
 
 ### What the review did, on the PR

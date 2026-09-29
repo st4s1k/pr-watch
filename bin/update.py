@@ -701,6 +701,23 @@ def apply(config, how="updated"):
                 "from": info["version"], "to": release, "updated": True}
 
 
+def not_now(config, info):
+    """Why a release that Check for updates found (auto_update on) cannot be installed at once, or None: then the
+    page installs it on the Update button's safe path. `info` is the check's."""
+    if review_running():
+        return "a review is running"
+    with open(os.path.join(config["state_dir"], ".update.lock"), "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)      # released when the file closes
+        except BlockingIOError:
+            return "an update is already running"                # e.g. the watcher's automatic one
+    if info.get("dirty"):
+        return "this copy has local changes"
+    if info.get("ahead"):
+        return f"this copy and {info.get('newVersion')} have diverged"
+    return None
+
+
 def review_running():
     """True while a review pass runs on this machine (its status loop keeps the lock on GitHub current)."""
     listing = subprocess.run(["ps", "-Ao", "args="], capture_output=True, text=True).stdout

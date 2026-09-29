@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: the pagers on top of their lists (item 1), then Shut down / Power on.
+The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: Shut down / Power on (item 1), then no writes into the app.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -40,65 +40,62 @@ One feature per commit, pushed to `main` as soon as its tests pass.
 By use: faster builds, reviews that are right, reviews that run by themselves, errors, teams. The README pictures
 are retaken at every release (item 2).
 
-1. **The pagers sit on top of their lists.** The maintainer: "move this to the top, it moves around when I click
-   next because the size of the card changes". Recent's and Activity's Previous / 1 2 3 / Next go above the list,
-   so a shorter page does not move them. Spec: `~/Workspace/pr-watch-tools/specs/pagertop.md`.
-2. **Shut down / Power on for the watcher.** The maintainer: "I want a power up / shut down button for the watcher".
+1. **Shut down / Power on for the watcher.** The maintainer: "I want a power up / shut down button for the watcher".
    First in the controls row; Shut down stops everything (checks, reviews, updates) and stays off after a restart;
    one dialog for a running review and the guard's holds; the dashboard stays up with Power on. Approved mockups
    in `~/Workspace/pr-watch-tools/mockups/power-*.png`. Spec: `~/Workspace/pr-watch-tools/specs/power.md`.
-3. **No writes into the app: the App Management pop-ups stop.** macOS said "PR Watch (or tmux) was prevented from
+2. **No writes into the app: the App Management pop-ups stop.** macOS said "PR Watch (or tmux) was prevented from
    modifying apps on your Mac": Python tried to save compiled files next to pr-watch's scripts inside the app when
    the watcher or a background review ran them. Every script now tells Python not to, and the watcher and review
    sessions carry the same setting. Spec: `~/Workspace/pr-watch-tools/specs/bytecode.md`.
-4. **The author's name on every card.** The maintainer: "need author's name in the UI as well". Each card's title
+3. **The author's name on every card.** The maintainer: "need author's name in the UI as well". Each card's title
    line ends with the author's GitHub display name (the login when there is none, the login on hover); Recent and
    the menu-bar panel the same. Spec: `~/Workspace/pr-watch-tools/specs/author.md`.
-5. **Jira team and tickets folder in the setup.** The setup's Jira block also asks for the Jira team (your team's value
+4. **Jira team and tickets folder in the setup.** The setup's Jira block also asks for the Jira team (your team's value
    in the Team field, e.g. to tell your team's tickets from others') and the tickets folder (where Claude keeps ticket
    notes, default ~/tickets), each with its one-line why; today only Settings or a team preset set them.
    Also: each repo's optional local folder (Settings and the setup) shows its default when empty, in grey: "a copy
    pr-watch keeps in <state folder>/checkouts/<repo>", where background reviews run without one.
-6. **Review now on several cards at once.** The maintainer: "I had multiple YOUR TURN and I couldn't press both
+5. **Review now on several cards at once.** The maintainer: "I had multiple YOUR TURN and I couldn't press both
    review now until one is reviewing now". A press only puts the PR in line and answers at once; no page-wide lock;
    each card says its place ("2nd in line"). Spec: `~/Workspace/pr-watch-tools/specs/reviewmany.md`.
-7. **The reviewing card follows the review live.** The maintainer: "UI was out of date showing your turn, and not
+6. **The reviewing card follows the review live.** The maintainer: "UI was out of date showing your turn, and not
    showing same steps in sync with github lock progress". A started background review is "Reviewing now" at once,
    and its step and detail come from the same local status the GitHub lock is made from, refreshed every 3 s.
    Spec: `~/Workspace/pr-watch-tools/specs/livecard.md`.
-8. **A review pass does its bookkeeping in two commands.** The maintainer: "bookkeeping takes a lot of actions, I
+7. **A review pass does its bookkeeping in two commands.** The maintainer: "bookkeeping takes a lot of actions, I
    wonder why". About 20 of a pass's actions were pr-watch scaffolding (5 settings lookups, claim, lock, status,
    notes, mark, release, fold). `start-pass` and `end-pass` do each phase in one call: fewer model turns, cheaper and
    faster reviews. Spec: `~/Workspace/pr-watch-tools/specs/passcmds.md`.
-9. **Open the dashboard from your phone (Tailscale).** The maintainer: "I want to be able to open the dashboard from
+8. **Open the dashboard from your phone (Tailscale).** The maintainer: "I want to be able to open the dashboard from
    the phone". A Settings switch adds one Tailscale serve rule on this Mac (never Funnel, nothing tailnet-wide),
    shows the address and a QR code; token still required, only your own Tailscale user; each missing piece said
    in one line. Spec: `~/Workspace/pr-watch-tools/specs/phone.md`.
-10. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
-    edge. Wrap them; no sideways scroll.
-11. **A new release arrives within 5 minutes.** The maintainer asked for a push from GitHub; a push needs a public
+9. **Phone-friendly dashboard.** At phone width the header controls, repo tabs and repo switches run off the right
+   edge. Wrap them; no sideways scroll.
+10. **A new release arrives within 5 minutes.** The maintainer asked for a push from GitHub; a push needs a public
     address or Apple's push service, so instead: a conditional request (ETag / If-None-Match) to the releases API every
     5 minutes and on wake from sleep. An unchanged answer is a 304: tiny, and it does not count against the API limit.
     A new tag then goes through the normal look (notification once, auto-install when on). The full look's 6 h timer
     and the 30-min retry stay. Works for app installs and checkouts, on the Enterprise host too; tests with the fake gh
     answering 304 and a new tag, on the injectable clock.
-12. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
+11. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
     light page and on a dark one). Inspiration only, not a copy: take the palette from spring.io when built and tune
     it with the contrast checks. They go under "Colour themes" in the picker and into `docs/themes.png`. Names to
     settle when built: the brand name, or a neutral one as with Ocean Breeze.
-13. **Skill edits stay active.** The maintainer: "other sessions can edit skills, pay attention to that in the
+12. **Skill edits stay active.** The maintainer: "other sessions can edit skills, pay attention to that in the
     process". The installed skills become a writable copy outside the app (today a link into it, so every edit is
     lost at the next update, or blocked by macOS); an update merges the edits with the new release, and a real
     conflict keeps yours, puts the new one next to it and says so. Spec: `~/Workspace/pr-watch-tools/specs/skillsync.md`.
-14. **Events log and Actions log open in a window, not as a file.** Today they open the file in another app. A Logs
+13. **Events log and Actions log open in a window, not as a file.** Today they open the file in another app. A Logs
     window instead: Events / Actions tabs, a filter, lines grouped by day with the page's date rule, the repo tag and
     the PR number as a link, holds amber and errors red, newest at the bottom, new lines appear live (Follow new
     lines). In the desktop app it is its own app window (the app opens its own 127.0.0.1 pages in a new window
     instead of the browser); in a browser a popup window. "Show the file in Finder" stays as the second way.
-15. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
+14. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
     page: xterm.js (vendored, MIT) talks to a PTY on the local server running `tmux attach`. Type into it and answer
     permission prompts there. Safety: localhost only, token required, Origin checked on every terminal request.
-16. **A panel from the menu-bar icon.** The maintainer asked for "a tray app with a view and some controls". Today
+15. **A panel from the menu-bar icon.** The maintainer asked for "a tray app with a view and some controls". Today
     the icon opens a plain menu. Click it: a small panel in the page's theme with the chip's state and time, Check now,
     Pause / Resume, Manual and 1m to 1h, the switches (Stale-main guard, Automatic review, Notifications), then Your
     turn, Reviewing now (step and progress) and Held by the guard, up to 5 rows each ("and 3 more" opens the
@@ -106,13 +103,13 @@ are retaken at every release (item 2).
     at the foot Dashboard, Logs, Errors (with its count), Settings, Quit. The icon keeps its count, greys when paused
     or Manual, and gets a red dot on a critical error. The panel is a page of the local server in the app's popover,
     so it reuses the themes; the plain menu stays on right-click.
-17. **Whose PRs get reviewed: Allow list or Deny list.** One switch in Settings between two modes (the maintainer's
+16. **Whose PRs get reviewed: Allow list or Deny list.** One switch in Settings between two modes (the maintainer's
     words: "a whitelist and a blacklist, two switchable modes, for whose PRs to review"): Deny list (default; review
     everyone but these people; empty = everyone, as today) or Allow list (review only these people). A PR left out gets
     no Your turn card, no automatic review, no review notifications, but is not invisible: a collapsed "Not reviewed
     (Deny list): 3" line. The stale-main guard ignores the lists (merge safety, not reviews). Setup page and Settings;
     the watcher, the dashboard and the background sessions read the same rule.
-18. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
+17. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
     explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
     "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
     moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
@@ -123,7 +120,7 @@ are retaken at every release (item 2).
     a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
     is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
     Readable in every theme and at phone width. A test checks every step points at an element that exists.
-19. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
+18. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
     words: "all I care is that those agents and other apps and processes are stopped"): the watcher's launchd job
     (booted out, plist deleted), the tmux review sessions (a running pass stopped, its lock off the PR), every dashboard
     server of this install, the login item, and the app itself; at the end it checks and shows "Nothing of PR Watch is
@@ -135,11 +132,11 @@ are retaken at every release (item 2).
     touches the user's own files (ticket notes, review records in the tickets folder). The app then moves itself to the
     Trash and quits; a checkout removes its Desktop app instead. Dragging the app to the Trash without Uninstall: the
     watcher notices its scripts are gone and says so once (Errors), instead of failing every minute.
-20. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+19. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
     per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
     and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
     broken state, read-only folders, launchctl and notification failures).
-21. **My PRs: a private review of your own PRs.** A separate My PRs view (the maintainer: "a separate review page for
+20. **My PRs: a private review of your own PRs.** A separate My PRs view (the maintainer: "a separate review page for
     the user itself, that won't display comments or status in the GitHub PR, all will happen in that separate view,
     otherwise it would look like the user is leaving themselves comments"). It lists your open PRs with Review now;
     with automatic review on, a new push is reviewed again (in the working hours). Nothing goes to GitHub: no lock, no

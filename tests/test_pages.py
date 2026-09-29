@@ -717,8 +717,13 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[...document.querySelectorAll('#pager .nums button')].map(b => b.textContent)"),
                          [str(n) for n in range(1, (total + 4) // 5 + 1)])
         self.assertTrue(page.js("document.querySelector('#pager [data-page=\"prev\"]').disabled"))
+        above = ("$('pager').compareDocumentPosition($('timeline')) & Node.DOCUMENT_POSITION_FOLLOWING"
+                 " && $('pager').getBoundingClientRect().bottom <= $('timeline').getBoundingClientRect().top")
+        self.assertTrue(page.js(above), "the pager sits on top of the list: a shorter page does not move it")
+        where = page.js("$('pager').getBoundingClientRect().top")
         page.click('#pager [data-page="next"]')
         self.assertEqual(page.js("document.querySelector('#pager [aria-current=\"page\"]').textContent"), "2")
+        self.assertEqual(page.js("$('pager').getBoundingClientRect().top"), where)
         second = page.js("[...document.querySelectorAll('#timeline [data-at]')].map(e => e.dataset.at)")
         self.assertEqual(len(second), min(5, total - 5))
         self.assertLess(second[0], times[-1])
@@ -2581,6 +2586,9 @@ class Pages(unittest.TestCase):
         link = page.js("[...document.querySelectorAll('#actList a.item')].find(a => a.textContent.includes('web #80 held')).href")
         self.assertEqual(link, "https://github.com/acme/web/pull/80")
         self.assertEqual(page.js("[...document.querySelectorAll('#actPager .nums button')].map(b => b.textContent)"), ["1", "2"])
+        self.assertTrue(page.js("$('actPager').compareDocumentPosition($('actList')) & Node.DOCUMENT_POSITION_FOLLOWING"
+                                " && $('actPager').getBoundingClientRect().bottom <= $('actList').getBoundingClientRect().top"),
+                        "the pager sits on top of the list")
         page.js("document.querySelector('#actPager [data-act-page=\"next\"]').focus()")
         page.key("Enter", 13)
         page.wait("activityData.page === 2")

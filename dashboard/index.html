@@ -326,7 +326,7 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
 .themeopt .sw { width: 100%; height: 40px; }
 .themeopt.on { border-color: var(--hl); box-shadow: 0 0 0 1px var(--hl); }
 .themeopt:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
-.pager { display: flex; align-items: center; gap: 4px; padding: 7px 10px; border-top: 1px solid var(--line); }
+.pager { display: flex; align-items: center; gap: 4px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
 .pager[hidden] { display: none; }
 .pager .nums { display: flex; gap: 2px; margin: 0 auto; }
 .pager button { border: 0; background: none; padding: 3px 7px; min-width: 26px; border-radius: 8px; font-size: 12.5px;
@@ -377,7 +377,7 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
 #actList .item { padding: 9px 4px; border-radius: 8px; }
 #actList .item .what { overflow-wrap: anywhere; }
 #actList .item .when { font-variant-numeric: tabular-nums; }
-#activityPanel .pager { padding: 8px 0 0; }
+#activityPanel .pager { padding: 8px 0; border-bottom: 0; }
 </style>
 <script>/*{{COMMON_JS}}*/</script>
 </head>
@@ -443,7 +443,7 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
     <section id="prs" aria-label="Open PRs"></section>
     <div class="side">
       <section><h2>Repos</h2><div class="panel repos" id="repoList"></div></section>
-      <section><h2>Recent</h2><div class="panel"><div class="timeline" id="timeline"></div><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav></div></section>
+      <section><h2>Recent</h2><div class="panel"><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav><div class="timeline" id="timeline"></div></div></section>
     </div>
   </div>
 </div>
@@ -501,8 +501,8 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
       <label>Kind <select id="actKind"><option value="">All</option></select></label>
       <label>Repo <select id="actRepo"><option value="">All</option></select></label>
     </div>
-    <div id="actList" aria-live="polite"></div>
     <nav class="pager" id="actPager" aria-label="Activity pages" hidden></nav>
+    <div id="actList" aria-live="polite"></div>
   </div>
 </div>
 <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">

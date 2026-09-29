@@ -4,7 +4,7 @@
 #                   pause [seconds]      no seconds: until you resume (also after a restart); seconds: a timed
 #                                        pause, the watcher starts again by itself when it ends. Either way it
 #                                        stays loaded: a pause stops the PR checks, never updates
-#                   resume
+#                   resume               and a check at once, as Check now (Manual: none)
 #                   blocker-on [repo] | blocker-off [repo]   the Stale-main guard ("Holds a PR until its checks
 #                                        have run on the latest main."): no repo = the top switch, repo = its short name
 #                   notify-on | notify-off
@@ -89,15 +89,23 @@ pause() {
 }
 
 resume() {
+  # a check at once, as Check now asks for one (the flag): the last one may have ended a minute ago, and the next
+  # would come only an interval after it. Manual: no check by itself
   "$PY" "$HERE/prwatch.py" pause-clear
   "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
-  if manual; then running="Watcher on, manual: checks only when you press Check now"; else running="Watcher running"; fi
+  if manual; then
+    check=; running="Watcher on, manual: checks only when you press Check now"
+  else
+    check=1; running="Watcher running, checking now"
+    mkdir -p "$STATE" && : > "$STATE/.pr-watchd.check-now"
+  fi
   if loaded; then
-    manual || "$LAUNCHCTL" kickstart "$DOMAIN/$LABEL" > /dev/null 2>&1      # manual: no check by itself
+    [ -n "$check" ] && "$LAUNCHCTL" kickstart "$DOMAIN/$LABEL" > /dev/null 2>&1
     echo "$running"; return
   fi
-  [ -f "$PLIST" ] || { echo "Watcher not installed: run ./install.sh"; exit 1; }
-  out=$("$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST" 2>&1) && echo "$running" || { echo "Could not start the watcher: $out"; exit 1; }
+  [ -f "$PLIST" ] || { rm -f "$STATE/.pr-watchd.check-now"; echo "Watcher not installed: run ./install.sh"; exit 1; }
+  out=$("$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST" 2>&1) && echo "$running" \
+    || { rm -f "$STATE/.pr-watchd.check-now"; echo "Could not start the watcher: $out"; exit 1; }
 }
 
 run_now() {

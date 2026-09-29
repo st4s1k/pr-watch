@@ -276,6 +276,49 @@ class Pages(unittest.TestCase):
         page.wait("document.getElementById('toastText').textContent === 'checking every 1 min'")
         self.assertEqual(page.errors(), [])
 
+    def test_pause_resume_and_the_presets_answer_at_once(self):
+        """The button, the chip and the presets change the moment they are pressed, not when the server answers
+        (its launchctl step takes about a second; here 3 s); its answer then keeps them. Resume asks for a check
+        (not in Manual): the chip says so until it starts. A press the server refuses puts back what it says."""
+        page = self.page()
+        flag = os.path.join(self.box.state, ".pr-watchd.check-now")
+        self.addCleanup(lambda: os.path.exists(flag) and os.remove(flag))   # nothing takes it here (no job runs)
+        page.js("window.slow = post; post = (path, body) => new Promise(go => setTimeout(go, 3000)).then(() => slow(path, body)); 0")
+        seen = "[$('pauseBtn').textContent, $('chipText').textContent]"
+        page.click("#pauseBtn")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        page.click("#dlgB2")                               # Until I resume
+        button, chip = page.js(seen)
+        self.assertEqual(button, "Resume")
+        self.assertRegex(chip, r"^Paused since ")
+        page.wait("document.getElementById('toastText').textContent === 'Watcher paused until you resume'")
+        self.assertEqual(page.js(seen)[0], "Resume", "the answer keeps it")
+        page.js("window.plain = fetch; fetch = (url, how) => new Promise(go => setTimeout(go, 1000)).then(() => plain(url, how))"
+                ".then(answer => { setTimeout(() => window.landed = true, 200); return answer; }); load(); fetch = plain; 0")
+        page.click("#pauseBtn")                            # Resume, while a status asked before it is on its way
+        self.assertEqual(page.js(seen), ["Pause", "resumed · checking now"])
+        page.wait("window.landed")
+        self.assertEqual(page.js(seen), ["Pause", "resumed · checking now"], "the older status (paused) is dropped")
+        page.wait("document.getElementById('toastText').textContent === 'Watcher running, checking now'")
+        self.assertEqual(page.js("[$('pauseBtn').textContent, state.watcher.paused, state.watcher.asked]"), ["Pause", None, True])
+        self.assertTrue(os.path.exists(flag), "Resume asked for a check")
+        page.click('#presets [data-interval="900"]')
+        self.assertEqual(page.js("document.querySelector('[data-interval=\"900\"]').getAttribute('aria-pressed')"), "true")
+        page.wait("document.getElementById('toastText').textContent === 'checking every 15 min'")
+        page.click('#presets [data-interval="60"]')
+        page.wait("document.getElementById('toastText').textContent === 'checking every 1 min'")
+        page.js("post = async () => ({ok: false, message: 'refused'}); 0")   # no state in the answer: back to the server's
+        page.click("#pauseBtn")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        page.click("#dlgB2")
+        page.wait("document.getElementById('toastText').textContent === 'refused'")
+        page.wait("document.getElementById('pauseBtn').textContent === 'Pause'")
+        page.js("post = () => new Promise(() => {}); Object.assign(state.watcher, {interval: 0, paused: {since: new Date().toISOString(),"
+                " until: null}}); state.health = {level: 'grey', kind: 'paused', text: 'Paused', since: state.watcher.paused.since}; resume()")
+        self.assertEqual(page.js("[state.watcher.asked, $('pauseBtn').textContent]"), [False, "Pause"], "Manual: no check asked")
+        self.assertRegex(page.js("$('chipText').textContent"), r"^manual · ")
+        self.assertEqual(page.errors(), [])
+
     def test_manual_is_a_hand_in_the_presets_and_in_the_chip(self):
         """Manual: the first button of the presets, a hand as tall as the others, lit when on. Where the guard holds
         PRs it asks first: they stay blocked until Check now (a Settings save to 0 and the setup page say so too).

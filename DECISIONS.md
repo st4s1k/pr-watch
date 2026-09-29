@@ -69,6 +69,10 @@ shipped is in `CHANGELOG.md`.
   login, at install or on Resume. Pause turns Check now off too. Updates still run on their own schedule.
   Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Resume would post
   holds and send notifications nobody asked for.
+- **Every control shows its change on the page at once; Resume starts a check at once, as Check now does** (also
+  outside the working hours). Manual: Resume starts none. The server's answer carries the state after the change.
+  Why: the maintainer: "I press resume, nothing happens ... and then it's resumed"; the next check would have come
+  an interval after the last one.
 - **The interval counts from the end of the last check; checks never overlap.** The next check starts
   check_interval seconds after the last one ended. Check now pressed while a check runs waits for it, then checks
   right after; it never stops the running check.

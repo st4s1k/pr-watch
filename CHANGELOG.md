@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Pause and Resume answer at once
+
+Pause, Resume and the interval presets change the page the moment you press them: the button flips, the chip says
+"Paused since …" or "resumed · checking now", the preset lights up. The watcher's answer then confirms it, or puts
+back what is true when it refused. Resume now starts a check right away, as Check now does (not in Manual); before,
+the next check came only an interval after the last one.
+
 ## v1.9.8 · 2026-09-29
 
 ### Working hours for the whole checker

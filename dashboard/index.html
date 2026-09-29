@@ -534,7 +534,7 @@ const ICON = {
 const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], resolved: ["me", "check"], main: ["me", "main"],
   held: ["amber", "lock"], released: ["green", "unlock"], replaced: ["", "lock"], failed: ["red", "error"],
   recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
-let state = null, busy = false, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
+let state = null, busy = false, acted = 0, resumedAt = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
 const OPEN_SETTINGS = location.hash === "#settings";
 let tab = "all";
 let recentPage = 1;                                     // Recent's page: kept across the 10 s refresh, 1 on a new tab
@@ -662,7 +662,9 @@ function renderChip() {
     if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
     else if (left > 0) { offset = full * (1 - left / period); next = `next in ${left} s`; }
   }
-  const running = "checking now" + (w.checking && w.asked ? " · again right after" : "");   // Check now pressed during it
+  if (w.checking || !w.asked) resumedAt = 0;             // Resume's check started (or none was asked)
+  const running = (w.asked && Date.now() - resumedAt < 60000 ? "resumed · " : "")   // Resume just pressed
+    + "checking now" + (w.checking && w.asked ? " · again right after" : "");   // Check now pressed during it
   if (checking && h.kind === "ok") text = running;       // alone: an "OK · 2 min ago" next to it reads as stuck
   else if (checking) next = "checking now";              // next to "GitHub down since …": the tooltip says the rest
   chip.className = "chip " + level + (manual && !checking ? " manual" : "");
@@ -1004,10 +1006,13 @@ function render() {
 }
 
 async function load() {
+  const seen = acted;                                  // a control pressed meanwhile: its answer is newer than this one
   try {
     const answer = await fetch("/api/status" + Q, {cache: "no-store"});
     if (!answer.ok) throw new Error("HTTP " + answer.status);
-    state = await answer.json(); serverDown = false; lastOk = Date.now();
+    const data = await answer.json(); serverDown = false; lastOk = Date.now();
+    if (seen !== acted || busy) return;
+    state = data;
     if (state.configured === false) { location.href = "/setup" + Q; return; }
     const local = state.update && state.update.local;       // new code on disk (e.g. an automatic update): reload
     if (local && !firstLocal) firstLocal = local;
@@ -1131,13 +1136,17 @@ async function post(path, body) {
   try { data = await answer.json(); } catch (e) { data = {ok: false, message: "HTTP " + answer.status}; }
   return data;
 }
-async function act(action, control, extra = {}) {
+// early: the change as the page shows it at once (Pause, Resume, an interval preset); the server's answer, with the
+// state after the change, then replaces it, and an answer without one puts back what the server says
+async function act(action, control, extra = {}, early = null) {
   if (busy) return;
-  busy = true;
+  busy = true; acted++;
   if (control) control.classList.add("busy");
+  if (early && state) { early(state.watcher); render(); }
+  let undo = !!early;
   try {
     const body = await post("/api/action", Object.assign({action}, extra));
-    if (body.status) { state = body.status; render(); }
+    if (body.status) { state = body.status; render(); undo = false; }
     toast(body.message || action, !body.ok);
     return body;
   } catch (failure) {
@@ -1145,6 +1154,7 @@ async function act(action, control, extra = {}) {
   } finally {
     busy = false;
     if (control) control.classList.remove("busy");
+    if (undo) load();
   }
 }
 
@@ -1166,18 +1176,34 @@ async function checkNow() {                            // spinner at once; the t
   }
 }
 
+function resume() {                                   // the button and the chip change at once; a check starts (not in Manual)
+  act("resume", $("pauseBtn"), {}, w => {
+    const manual = Number(w.interval) === 0;
+    Object.assign(w, {paused: null, running: true, asked: !manual});
+    if (state.health && state.health.kind === "paused")   // how GitHub was is not known here: grey until the answer
+      state.health = {level: "grey", kind: "ok", text: "OK", detail: ""};
+    resumedAt = Date.now();
+  });
+}
+function pausing(seconds) {                            // the pause as the page shows it at once
+  return w => {
+    const since = new Date().toISOString(), until = seconds ? new Date(Date.now() + seconds * 1000).toISOString() : null;
+    w.paused = {since, until};
+    state.health = {level: "grey", kind: "paused", text: "Paused", since, until, detail: ""};
+  };
+}
 async function pauseOrResume() {
   const w = state && state.watcher;
   if (!w) return;
-  if (w.paused || !w.running) { act("resume", $("pauseBtn")); return; }
+  if (w.paused || !w.running) { resume(); return; }
   const held = state.held || 0;
   const choice = await ask({title: "Pause the watcher?", sub: Number(w.interval) === 0
     ? "Manual: Check now stays off while paused. No holds, no PR notifications." : "No PR checks, no holds, no PR notifications while paused.",
     body: held ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you resume.</div>` : "",
     buttons: [{label: "Cancel", value: "cancel"}, {label: "1 hour", value: "hour"}, {label: "Until I resume", value: "until", primary: true}],
     focus: "cancel"});
-  if (choice === "hour") act("pause", $("pauseBtn"), {seconds: 3600});
-  else if (choice === "until") act("pause", $("pauseBtn"));
+  if (choice === "hour") act("pause", $("pauseBtn"), {seconds: 3600}, pausing(3600));
+  else if (choice === "until") act("pause", $("pauseBtn"), {}, pausing(0));
 }
 
 function staysHeld(seconds) {                           // going Manual: only Check now releases what the guard holds
@@ -1192,7 +1218,7 @@ async function setEvery(seconds) {                     // a preset: rewrites and
       body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Manual", value: "manual", primary: true}], focus: "cancel"});
     if (choice !== "manual") return;
   }
-  act("interval", $("presets"), {seconds});
+  act("interval", $("presets"), {seconds}, w => { w.interval = seconds; });
 }
 
 // The Stale-main guard: say what switching it will do on GitHub, before it happens.
@@ -1282,7 +1308,7 @@ async function unblockPr(repo, pr) {                    // only the guard's own 
 }
 
 $("pauseBtn").onclick = pauseOrResume;
-$("stripResume").onclick = () => act("resume", $("pauseBtn"));
+$("stripResume").onclick = resume;
 $("runBtn").onclick = checkNow;
 $("blocker").onchange = e => guardSwitch(e.target, null);
 $("notify").onchange = e => act(e.target.checked ? "notify-on" : "notify-off", $("notifySw"));
@@ -1562,7 +1588,7 @@ function refreshDue(w) {                              // a check runs or just la
   const every = w.afterHours ? w.afterHours.every : w.interval;   // after hours: the slow check (Off: none lands)
   const landed = Number(every) !== 0 && !!w.lastEnd   // Manual: no check lands by itself
     && Date.now() - Date.parse(w.lastEnd) > (every || 60) * 1000 + 3000;
-  return !!w.running && (!!w.checking || landed);
+  return !!w.running && (!!w.checking || !w.paused && !!w.asked || landed);   // asked: Resume or Check now, about to start
 }
 // also while Check now waits for its answer: the chip follows the check that runs, then the one right after it
 setInterval(() => { if (!busy && !dialogBusy && state && refreshDue(state.watcher)) load(); }, 5000);

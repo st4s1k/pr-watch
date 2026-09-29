@@ -21,6 +21,7 @@ The message must work with zero context.
 - Short words, short sentences. One idea per sentence.
 - No code identifiers, no file paths, no local document names, no ADR numbers. Event and API
   names from shared contracts (e.g. `OrderPlaced`) are allowed — they are the shared language.
+  Questions to the architect are the exception: see "Cite the architecture as named links" below.
 - No jargon, no abbreviations the reader may not know. If a term is unavoidable, explain it in
   five words the first time ("PARTIAL means some items shipped and some did not").
 - Every problem item shows two things: **what happens now** and **what is expected**. Nothing else.
@@ -43,7 +44,7 @@ The message must work with zero context.
 - **Jira**: plain text only. Jira markup does NOT render in comments — no `*bold*`, no `# ` lists,
   no `{{monospace}}`. Use `1.` `2.` for numbered lines, a plain heading line for each section, and
   double quotes around literal values.
-- **Slack / chat**: plain text, no markup, max ~10 lines.
+- **Slack / chat**: max ~10 lines, written as the user types. See "Slack is compact and casual" below.
 - Always write the result **to a file** so it can be copied, and say the path. When working a
   ticket, put it in the ticket folder: `<tickets_dir>/<service>/<STORY-KEY>/` (`tickets_dir` from the pr-watch
   config, `~/.claude/skills/simple-message/config.sh tickets_dir`; e.g. `JIRA-COMMENT.md`,
@@ -94,9 +95,33 @@ Say plainly, in the reply, that the skill was updated and what changed, so the u
 still worth raising rather than deciding alone: a new rule that contradicts one already written here, and
 anything that would rewrite an instruction the user gave in their own words.
 
+**Where a correction goes.** Every correction from the user becomes an entry in `## Learned rules` at the end of
+this file, the moment they make it: the rule in one bold line, then what to do, then **Why:** with their words and
+the date. If it contradicts a rule above, change that rule to point at the learned one, so the file never says
+two things.
+
+PR Watch keeps edits made here when it updates, so after editing this file just say what changed.
+
 ## Learned rules
 
 - **No colons as connectors; write whole sentences joined by words.** Use "because", "but", "so",
   "which", "while", "if … then" instead of "X: Y" or "e.g." fragments. Start an example with "Take an
   order of 10.00 for…". Why: colon-packed one-liners were rejected as hard to read — "use words,
   grammar, make it easy to read, tie together parts of the sentence".
+
+- **Only ask what the reader must decide.** Anything their own docs already settle, or that we will do anyway,
+  is an FYI ("we'll do X; nothing needed unless you disagree"), not a question. Open with the count ("one
+  question and two fyis") and put each ask first in its item. **Why:** 2026-09-29, three questions to the
+  architect got no reply; two were already answered by the architect's own docs, and every ask sat at the end
+  of a long paragraph. The maintainer: "maybe the points are too obfuscated?"
+
+- **Cite the architecture as named links.** In a question to the architect, name the rule it rests on as a
+  link whose words say what it is, "[the refund cut-off rule](…#when-a-refund-is-allowed)",
+  "[ADR-0012 on retries](…)", pinned to the commit you read. Never a bare "§4.2". **Why:** 2026-09-29,
+  "if you have references include them in text" and "unclear what are you referencing with 4.2".
+
+- **Slack is compact and casual.** Mostly lowercase, no bold, no headings, one short numbered paragraph per
+  item ending in the plain question. Links as markdown `[what it is](url)`, so they survive a copy from the
+  rendered preview. When the same questions also live in a file (`ARCHITECT-QUESTIONS.md`), the Slack message
+  is its own shorter file (`SLACK-ARCHITECT.md`), never that file pasted. **Why:** 2026-09-29, the structured
+  file offered as the Slack message: "it's supposed to be a compact slack message".

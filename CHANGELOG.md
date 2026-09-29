@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Your edits to the pr-review and simple-message skills are kept
+
+- **Changed** Edits other Claude sessions made to pr-watch's pr-review and simple-message skills, kept aside by an update, are now part of pr-watch, so every install has them again.
+- **Fixed** A review you ask for on a repo that is not in your config no longer stops at the claim: it goes on without one and folds its own lock.
+- **Changed** simple-message: a question to the architect names the rule it rests on as a link and asks only what the reader must decide; a Slack message is short and casual, in its own file.
+
 ## v1.9.12 · 2026-09-29
 
 ### Review now answers at once, and a hold's words follow the push

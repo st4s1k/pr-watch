@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The countdown in minutes
+
+The chip's countdown no longer counts seconds at long intervals ("next in 3533 s"). It says seconds only in the last
+minute ("next in 42 s"), then whole minutes ("next in 59 min"), then hours and minutes ("next in 1 h 5 min"). Before
+the last minute the text and the ring move once a minute.
+
 ## v1.9.9 · 2026-09-29
 
 ### Pause and Resume answer at once

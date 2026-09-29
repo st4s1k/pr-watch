@@ -579,6 +579,11 @@ function span(s) {                                      // 48 min, 3 h, 2 d
   if (s < 86400) return Math.round(s / 3600) + " h";
   return Math.round(s / 86400) + " d";
 }
+function countdown(s) {                                 // 42 s in the last minute, then 59 min, 1 h 5 min (whole minutes, up)
+  if (s < 60) return s + " s";
+  const m = Math.ceil(s / 60), h = Math.floor(m / 60);
+  return h ? `${h} h` + (m % 60 ? ` ${m % 60} min` : "") : `${m} min`;
+}
 function ago(iso) { const s = secondsSince(iso); return s === null ? "" : s < 10 ? "just now" : span(s) + " ago"; }
 // every time the pages write, by one rule (prwatch.when() is the same): 14:41 today, yesterday 14:41 (tomorrow 08:00),
 // Sat 14:41 within a week, then 26 Sept 14:41, with the year when it is another. From fixed parts, as prwatch.when(),
@@ -660,7 +665,10 @@ function renderChip() {
     // a Stopped or Slow one)
     checking = w.checking || h.kind === "ok" && (left <= 0 || w.asked);
     if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
-    else if (left > 0) { offset = full * (1 - left / period); next = `next in ${left} s`; }
+    else if (left > 0) {                                // before the last minute the ring and the text step once a minute
+      const shown = left < 60 ? left : Math.ceil(left / 60) * 60;
+      offset = full * (1 - Math.min(1, shown / period)); next = "next in " + countdown(left);
+    }
   }
   if (w.checking || !w.asked) resumedAt = 0;             // Resume's check started (or none was asked)
   const running = (w.asked && Date.now() - resumedAt < 60000 ? "resumed · " : "")   // Resume just pressed

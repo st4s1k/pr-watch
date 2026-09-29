@@ -437,6 +437,25 @@ class Pages(unittest.TestCase):
         self.assertEqual(chip(ok, "{checking: false, lastCheck: at(20), lastFinished: at(300), lastEnd: at(15)}"),
                          ["OK · 5 min ago", "next in 45 s", "ring"],
                          "a check that broke: the next one counts from its end, the age stays the last finished one's")
+        self.assertEqual(chip(ok, "{checking: false, interval: 3600, lastCheck: at(80), lastFinished: at(67)}"),
+                         ["OK · 1 min ago", "next in 59 min", "ring"], "an hour's interval: whole minutes, not 3533 s")
+        self.assertEqual(chip(ok, "{checking: false, interval: 3600, lastCheck: at(3570), lastFinished: at(3558)}"),
+                         ["OK · 59 min ago", "next in 42 s", "ring"], "seconds only in the last minute")
+        self.assertEqual(chip(ok, "{checking: false, interval: 7200, lastCheck: at(3310), lastFinished: at(3300)}"),
+                         ["OK · 55 min ago", "next in 1 h 5 min", "ring"], "over an hour: hours and minutes")
+        self.assertEqual(chip(ok, "{checking: false, interval: 7200, lastCheck: at(10), lastFinished: at(0)}"),
+                         ["OK · just now", "next in 2 h", "ring"], "whole hours alone")
+        ring = lambda: page.js("$('ringFg').style.strokeDashoffset")
+        chip(ok, "{checking: false, interval: 3600, lastCheck: at(80), lastFinished: at(67)}")
+        first = ring()
+        chip(ok, "{checking: false, interval: 3600, lastCheck: at(90), lastFinished: at(77)}")
+        self.assertEqual(ring(), first, "before the last minute the ring moves once a minute, not once a second")
+        chip(ok, "{checking: false, interval: 3600, lastCheck: at(140), lastFinished: at(127)}")
+        self.assertNotEqual(ring(), first, "a minute later it has moved")
+        last = chip(ok, "{checking: false, interval: 3600, lastCheck: at(3570), lastFinished: at(3558)}"), ring()
+        chip(ok, "{checking: false, interval: 3600, lastCheck: at(3580), lastFinished: at(3568)}")
+        self.assertNotEqual(ring(), last[1], "in the last minute it moves every second")
+        self.assertEqual(page.js("[59, 60, 61, 3600, 3601].map(countdown)"), ["59 s", "1 min", "2 min", "1 h", "1 h 1 min"])
         self.assertEqual(chip(ok, "{checking: false, lastCheck: at(70), lastFinished: at(61)}"),
                          ["checking now", "", "ring checking"], "the countdown at zero, the check not started yet")
         self.assertEqual(chip(ok, "{checking: false, asked: true, lastCheck: at(20), lastFinished: at(15)}"),

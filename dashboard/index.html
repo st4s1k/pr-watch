@@ -354,6 +354,10 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
 .eitem summary { cursor: pointer; font-weight: 600; width: fit-content; }
 .eitem pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--grey-bg); color: var(--text);
   font: 12px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
+.eresolved { border-top: 1px solid var(--line); margin-top: 4px; }
+.eresolved > summary { cursor: pointer; padding: 12px 0; color: var(--muted); font-weight: 600; width: fit-content; }
+.eresolved:not([open]) > summary { padding-bottom: 4px; }
+.eresolved > .eitem:first-of-type { padding-top: 0; }
 .errempty, .preempty { color: var(--muted); padding: 22px 0 8px; text-align: center; }
 /* Health, on top of the Errors panel: one line per part, a dot in its level's colour, the fix under a problem */
 .health { padding: 0 0 10px; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
@@ -480,7 +484,6 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
       <label>Severity <select id="errSeverity"><option value="">All</option><option value="critical">Critical</option>
         <option value="error">Error</option><option value="warning">Warning</option><option value="info">Info</option></select></label>
       <label>Source <select id="errSource"><option value="">All</option></select></label>
-      <label class="switch small"><input type="checkbox" id="errAcked"><span class="track"></span>Acknowledged too</label>
       <span class="spacer"></span>
       <button id="errAckAll">Acknowledge all</button>
     </div>
@@ -677,8 +680,9 @@ function renderChip() {
   else if (checking) next = "checking now";              // next to "GitHub down since …": the tooltip says the rest
   chip.className = "chip " + level + (manual && !checking ? " manual" : "");
   chip.parentElement.classList.toggle("manual", manual);   // the header: Buy me a coffee's cup alone, also while Check now runs
-  $("chipText").textContent = text; $("chipNext").textContent = next || old;
-  chip.title = (h.detail || "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next ? `\nNext check: ${next.replace(/^next check /, "")}` : "")
+  const long = h.kind === "offline";                     // its words fill the chip: what comes next only in the tooltip
+  $("chipText").textContent = text; $("chipNext").textContent = (long ? "" : next) || old;
+  chip.title = (h.detail || "") + (h.kind === "offline" && h.since ? "\nSince " + when(h.since) : "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next ? `\nNext check: ${next.replace(/^next check /, "")}` : "")
     + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "no checks until they start") : "")
     + (manual ? "\nManual: checks only when you press Check now" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
@@ -788,11 +792,13 @@ function renderBanner() {                              // one short line, never 
     html = `The watcher runs ${esc(away.where)}, with its settings, not this copy. <button class="linkbtn" id="takeWatcher">Run it from here</button>`;
     amber = true;
   } else if (state.github) {
-    const g = state.github, list = g.repos.join(", ");
-    const what = g.kind === "auth" ? "gh not logged in for " + list : g.kind === "down" ? "GitHub unreachable for " + list
+    const g = state.github, list = g.every ? "every repo" : g.repos.join(", ");   // every repo alike: one line, no names
+    const what = g.kind === "offline"                     // the Mac cannot reach the host: the VPN or the network, not GitHub
+      ? `Can't reach ${(g.hosts || []).join(", ") || "GitHub"} from this Mac${g.since ? " since " + when(g.since) : ""} · check the VPN or the network`
+      : g.kind === "auth" ? "gh not logged in for " + list : g.kind === "down" ? "GitHub down for " + list
       : g.kind === "repo" ? list + ": repo not found or no access" : "GitHub error in " + list;
     html = esc(what) + (g.asOf ? ` · cards as of ${esc(when(g.asOf))}` : "") + `<span class="detail" title="${esc(g.detail)}">details</span>`;
-    amber = g.kind === "down";
+    amber = g.kind === "down" || g.kind === "offline";
   } else if (state.error) html = "GitHub unreachable · cards as of " + esc(when(state.fetchedAt));
   b.className = "banner" + (html ? " show" : "") + (amber ? " amber" : "");
   b.innerHTML = html;
@@ -1385,13 +1391,15 @@ renderThemePickers();
 const SEVERITY = {critical: ["crit", "Critical"], error: ["red", "Error"], warning: ["amber", "Warning"], info: ["", "Info"]};
 let errorsData = null, errorsReturn = null, errBusy = false;
 const errOpenDetails = new Set();                       // the rows whose Details are open: a refresh keeps them open
+let errResolvedOpen = false;                            // the Resolved (N) fold, kept open across a refresh
+const isResolved = r => !!(r.acknowledged || r.recoveredAt);   // needs nothing from you: acknowledged, or works again
 function errorsOpen() { return $("errorsPanel").classList.contains("open"); }
-function renderErrorsBtn() {                            // "Errors", and a badge while some are not acknowledged
+function renderErrorsBtn() {                            // "Errors", and a badge while some are open (not resolved)
   const e = state.errors || {open: 0}, b = $("errorsBtn");
   const colour = ["critical", "error"].includes(e.worst) ? "err" : e.worst === "warning" ? "warn" : "quiet";
   const html = "Errors" + (e.open ? `<span class="badge ${colour}">${e.open}</span>` : "");
   if (b.innerHTML !== html) b.innerHTML = html;
-  b.setAttribute("aria-label", e.open ? `Errors: ${e.open} not acknowledged` : "Errors");
+  b.setAttribute("aria-label", e.open ? `Errors: ${e.open} open` : "Errors");
 }
 function openErrors() {
   if (!errorsOpen()) errorsReturn = remember();
@@ -1419,7 +1427,7 @@ function errorRow(r) {
   const times = (r.count === 1 ? `once · ${when(r.lastSeen)}` : `${r.count} times · first ${when(r.firstSeen)} · last ${when(r.lastSeen)}`)
     + (r.recoveredAt ? ` · works again since ${when(r.recoveredAt)}` : "") + (r.acknowledged ? ` · acknowledged ${when(r.acknowledgedAt)}` : "");
   const link = r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link.replace(/^https?:\/\//, "").replace(/\/$/, ""))}${ICON.ext}</a>` : "";
-  return `<div class="eitem${r.acknowledged ? " acked" : ""}" id="err-${esc(r.id)}">
+  return `<div class="eitem${isResolved(r) ? " acked" : ""}" id="err-${esc(r.id)}">
     <div class="etop"><span class="pill ${colour}">${name}</span><span class="tag">${esc(r.source)}</span><span class="emsg">${esc(r.message)}</span></div>
     <div class="etimes" title="First ${esc(r.firstSeen)}, last ${esc(r.lastSeen)} (UTC)">${esc(times)}</div>
     ${r.fixHint ? `<div class="efix"><b>Fix:</b> ${esc(r.fixHint)}</div>` : ""}
@@ -1437,24 +1445,26 @@ function drawErrors() {
     pick.innerHTML = '<option value="">All</option>' + sources.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("");
     pick.value = sources.includes(chosen) ? chosen : ""; pick.dataset.list = sources.join("\n");
   }
-  const severity = $("errSeverity").value, source = pick.value, acked = $("errAcked").checked;
-  const open = all.filter(r => !r.acknowledged).length;
-  const shown = all.filter(r => (acked || !r.acknowledged) && (!severity || r.severity === severity) && (!source || r.source === source));
-  const filtered = !!(severity || source), openShown = shown.filter(r => !r.acknowledged).map(r => r.id);
+  const severity = $("errSeverity").value, source = pick.value;
+  const shown = all.filter(r => (!severity || r.severity === severity) && (!source || r.source === source));
+  const opened = shown.filter(r => !isResolved(r)), done = shown.filter(isResolved);   // open first; the rest folded
+  const filtered = !!(severity || source), openShown = opened.map(r => r.id);
   $("errAckAll").textContent = filtered ? "Acknowledge shown" : "Acknowledge all";   // never the rows a filter hides
   $("errAckAll").disabled = !openShown.length;
   $("errAckAll").onclick = () => ackErrors(filtered ? openShown : null);
   const saved = remember();
-  $("errList").innerHTML = shown.length ? shown.map(errorRow).join("") : `<div class="errempty">${!all.length
+  $("errList").innerHTML = (opened.length ? opened.map(errorRow).join("") : `<div class="errempty">${!all.length
     ? "No errors so far. Each one pr-watch runs into shows here once, with how often and when."
-    : !open && !acked ? `No open errors. ${all.length} acknowledged: switch on Acknowledged too to see them.` : "Nothing matches these filters."}</div>`;
+    : !shown.length ? "Nothing matches these filters." : "No open errors."}</div>`)
+    + (done.length ? `<details class="eresolved" id="errResolved"${errResolvedOpen ? " open" : ""}><summary>Resolved (${done.length})</summary>${done.map(errorRow).join("")}</details>` : "");
+  if ($("errResolved")) $("errResolved").ontoggle = () => { errResolvedOpen = $("errResolved").open; };
   $("errList").querySelectorAll("[data-err-ack]").forEach(b => b.onclick = () => ackErrors([b.dataset.errAck]));
   $("errList").querySelectorAll("[data-err-copy]").forEach(b => b.onclick = () => copyError(b.dataset.errCopy));
   $("errList").querySelectorAll("[data-err-details]").forEach(d => d.ontoggle = () =>
     d.open ? errOpenDetails.add(d.dataset.errDetails) : errOpenDetails.delete(d.dataset.errDetails));
   keepFocus(saved);
   if (errorsOpen() && !$("errorsPanel").contains(document.activeElement))   // its button went with the row it acknowledged
-    (document.querySelector("#errList [data-err-ack]") || ($("errAckAll").disabled ? $("errClose") : $("errAckAll"))).focus();
+    (document.querySelector("#errList > .eitem [data-err-ack]") || ($("errAckAll").disabled ? $("errClose") : $("errAckAll"))).focus();
 }
 async function ackErrors(ids) {                         // ids: those rows; null: every open one
   if (errBusy) return;
@@ -1501,7 +1511,7 @@ function healthRow(h) {
 $("healthAgain").onclick = () => loadHealth(true);
 $("errorsBtn").onclick = openErrors;
 $("errClose").onclick = closeErrors;
-["errSeverity", "errSource", "errAcked"].forEach(id => $(id).onchange = drawErrors);
+["errSeverity", "errSource"].forEach(id => $(id).onchange = drawErrors);
 $("errorsPanel").addEventListener("click", e => { if (e.target.id === "errorsPanel") closeErrors(); });
 if (location.hash === "#errors") openErrors();
 

@@ -322,10 +322,9 @@ def download(asset, release, folder):
     host, repo = app_upstream()
     target = os.path.join(folder, asset["name"])
     try:
-        subprocess.run(["gh", "release", "download", release, "-R", f"{host}/{repo}", "-p", asset["name"],
-                        "-D", folder, "--clobber"], capture_output=True, text=True, timeout=900, check=True,
-                       env=prwatch.gh_env(host))
-    except (OSError, subprocess.SubprocessError) as failure:
+        prwatch.gh_run(host, ["release", "download", release, "-R", f"{host}/{repo}", "-p", asset["name"],
+                              "-D", folder, "--clobber"], timeout=900)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as failure:
         if not asset.get("url"):
             raise RuntimeError(f"could not download {asset['name']}: {failure}") from None
         read_url(asset["url"], target)
@@ -438,7 +437,9 @@ def install_app(config, info, how):
     steps = ["downloaded, SHA-256 and signature checked", f"{name} swapped"] + steps
     ok = result.returncode == 0
     log_action(config, f"{how} {span} (app): " + "; ".join(steps))
-    if not ok:
+    if ok:
+        steps_may_work(config)
+    else:
         prwatch.report("updates", "error", f"Updated {span}, but re-applying it failed",
                        detail="\n".join(steps + [result.stderr.strip()]), state_dir=config["state_dir"],
                        fix_hint="⚙ Settings → Re-run setup → Install applies it again.")
@@ -556,18 +557,42 @@ def check(config, write=True, seen=False):
 NO_RELEASE = "No release to update to yet"             # the Errors panel's record while the upstream branch has none
 
 
+def steps_may_work(config):
+    """After an update: the steps background reviews were refused may be allowed now; their records close."""
+    for name in [repo.get("name") for repo in config.get("repos") or [] if isinstance(repo, dict)]:
+        if name:
+            prwatch.recovered("background reviews", f"Background review of {name} #", state_dir=config["state_dir"],
+                              prefix=True, repo=name)
+
+
+def update_host(config):
+    """The host updates come from (the app's releases, or the checkout's remote), or None (a local folder)."""
+    if APP:
+        found = app_upstream()
+        return found[0] if found else None
+    try:
+        found = prwatch.remote_address(git("remote", "get-url", upstream(config)[0], check=False))
+    except Exception:
+        return None
+    return found[0] if found else None
+
+
 def report_look(config, info, previous, detail=None):
     """A look in the Errors panel (errors.log): a failed one, tried again in RETRY at most, marked recovered once a
     look works again; and a look that found no release on the upstream branch (this copy never updates then),
     marked recovered once one is there."""
-    state = config["state_dir"]
+    state, host = config["state_dir"], update_host(config)
     if info.get("error"):
+        if host and prwatch.network_failure(info["error"], host, "update check", detail=detail, state_dir=state):
+            return                                     # one record with the repos that cannot reach that host either
         prwatch.report("updates", "warning", f"Update check failed: {info['error']}", detail=detail or info["error"],
                        fix_hint="It is tried again in 30 min at most. Check for updates on the dashboard tries now.",
                        state_dir=state)
         return
     if previous.get("error"):
         prwatch.recovered("updates", f"Update check failed: {previous['error']}", state_dir=state)
+    if host:
+        prwatch.network_recovered(host, state_dir=state)
     if not info.get("newVersion") and info.get("app"):  # the desktop app follows releases with a DMG, no branch
         prwatch.report("updates", "info", NO_RELEASE, detail=f"{info.get('ref')} has no release with its DMG yet.",
                        fix_hint="Nothing to do: Update offers the first release once its DMG is attached.",
@@ -665,7 +690,9 @@ def apply(config, how="updated"):
             steps = kept + [f"re-apply failed: {(result.stderr or result.stdout).strip()[:200]}"]
         ok = result.returncode == 0
         log_action(config, f"{how} {span} ({old[:7]} -> {new[:7]}): " + "; ".join(steps))
-        if not ok:
+        if ok:
+            steps_may_work(config)
+        else:
             prwatch.report("updates", "error", f"Updated {span}, but re-applying it failed",
                            detail="\n".join(steps + [result.stderr.strip()]), state_dir=config["state_dir"],
                            fix_hint="⚙ Settings → Re-run setup → Install applies it again.")

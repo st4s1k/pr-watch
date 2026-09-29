@@ -11,11 +11,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 BIN = os.path.join(REPO, "bin")
 sys.path.insert(0, BIN)
+sys.path.insert(0, TESTS)
 UNIT_HOME = tempfile.mkdtemp(prefix="pr-watch-errors-")
 atexit.register(shutil.rmtree, UNIT_HOME, True)
 os.environ["HOME"] = UNIT_HOME                         # nothing here may read or write the real home folder
@@ -456,6 +458,173 @@ class Notices(unittest.TestCase):
         before = os.stat(prwatch.errors_path(self.state)).st_mtime_ns
         prwatch.recovered("dashboard", "api: GitHub read failed", state_dir=self.state, at=at(2), repo="api", prefix=True)
         self.assertEqual(os.stat(prwatch.errors_path(self.state)).st_mtime_ns, before, "nothing to mark: nothing written")
+
+
+class SpottyNetwork(unittest.TestCase):
+    """Item: "the internet is spotty ... retry with exponential backoff". Every GitHub call ran once, so each hiccup
+    became errors in every repo, and the chip said "GitHub down" all night while the Mac could not reach GitHub."""
+    TIMEOUT = "Get \"https://api.github.com/repos/acme/api\": dial tcp 10.0.0.1:443: i/o timeout"
+    SENT = "Post \"https://api.github.com/graphql\": read tcp 10.0.0.2:5000->10.0.0.1:443: i/o timeout"
+    REFUSED = "Post \"https://api.github.com/repos\": dial tcp 10.0.0.1:443: connect: connection refused"
+
+    def setUp(self):
+        from sandbox import Sandbox                     # noqa: E402 (its fake gh answers; nothing reaches GitHub)
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        env = {name: self.box.env[name] for name in ("HOME", "PATH")}
+        patched = mock.patch.dict(os.environ, env)
+        patched.start()
+        self.addCleanup(patched.stop)
+        os.environ.pop("PR_WATCH_BACKOFF", None)        # the real waits: 2, 4 and 8 s, not slept but recorded
+        self.slept = []
+        unreached = mock.patch.dict(prwatch.UNREACHED, clear=True)
+        unreached.start()
+        self.addCleanup(unreached.stop)
+        slept = mock.patch.object(prwatch, "sleep", self.slept.append)
+        slept.start()
+        self.addCleanup(slept.stop)
+        self.state = tempfile.mkdtemp(dir=UNIT_HOME)
+        self.addCleanup(shutil.rmtree, self.state, True)
+
+    def flaky(self, match, times, error):
+        with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "flaky.json"), "w") as out:
+            json.dump([{"match": match, "times": times, "error": error}], out)
+
+    def tries(self, words):
+        with open(os.path.join(self.box.home, ".fake-gh", "calls.log")) as log:
+            return sum(1 for line in log if words in " ".join(json.loads(line)["args"]) and "flaky" not in line)
+
+    def assert_waits(self, waits):
+        self.assertEqual(len(self.slept), len(waits), self.slept)
+        for slept, wait in zip(self.slept, waits):
+            self.assertTrue(wait * 0.75 <= slept <= wait * 1.25, (slept, wait))
+
+    def test_a_read_that_times_out_twice_then_answers(self):
+        self.flaky("repos/acme/api", 2, self.TIMEOUT)
+        answer = prwatch.gh("github.com", "api", "repos/acme/api", "--jq", "{b: .default_branch}")
+        self.assertEqual(answer, {"b": "main"})
+        self.assert_waits([2, 4])
+        self.assertEqual(self.tries("repos/acme/api"), 3)
+
+    def test_four_timeouts_fail_once_after_2_4_and_8_s(self):
+        self.flaky("repos/acme/api", 9, self.TIMEOUT)
+        with self.assertRaises(RuntimeError) as failed:
+            prwatch.gh("github.com", "api", "repos/acme/api")
+        self.assertIn("i/o timeout", str(failed.exception))
+        self.assert_waits([2, 4, 8])
+        self.assertEqual(self.tries("repos/acme/api"), 4)
+        self.flaky("repos/acme/web", 1, self.TIMEOUT)     # the host just out of reach: the next calls try once
+        self.slept.clear()
+        with self.assertRaises(RuntimeError):
+            prwatch.gh("github.com", "api", "repos/acme/web")
+        self.assertEqual(self.slept, [], "a cycle of many calls does not wait 14 s for each")
+        prwatch.UNREACHED["github.com"] -= prwatch.UNREACHED_FOR
+        self.flaky("repos/acme/web", 1, self.TIMEOUT)
+        self.assertEqual(prwatch.gh("github.com", "api", "repos/acme/web", "--jq", "{b: .default_branch}"), {"b": "main"})
+        self.assertEqual(len(self.slept), 1, "a minute later: tried again")
+
+    def test_an_answer_from_github_is_not_tried_again(self):
+        for error in ("gh: Not Found (HTTP 404)", "GraphQL: Something went wrong: timeout (a query GitHub gave up on)",
+                      "gh: Validation Failed (HTTP 422)"):
+            self.flaky("repos/acme/api", 1, error)
+            self.slept.clear()
+            with self.assertRaises(RuntimeError):
+                prwatch.gh("github.com", "api", "repos/acme/api")
+            self.assertEqual(self.slept, [], error)
+
+    def test_a_write_is_tried_again_only_when_it_never_reached_github(self):
+        write = ("api", "repos/acme/api/issues/215/comments", "-f", "body=hello")
+        self.flaky("issues/215/comments", 1, self.SENT)
+        with self.assertRaises(RuntimeError):
+            prwatch.gh("github.com", *write)            # it may have landed: the next check sees what is there
+        self.assertEqual(self.slept, [])
+        self.flaky("issues/215/comments", 2, self.REFUSED)
+        self.assertIn("html_url", prwatch.gh("github.com", *write))
+        self.assert_waits([2, 4])
+
+    def test_what_is_a_write(self):
+        self.assertFalse(prwatch.is_write(["api", "repos/a/b/pulls/1/reviews"]))
+        self.assertTrue(prwatch.is_write(["api", "repos/a/b/pulls/1/reviews", "-f", "event=COMMENT"]))
+        self.assertTrue(prwatch.is_write(["api", "-X", "PUT", "repos/a/b/pulls/1/reviews/2/dismissals"]))
+        self.assertFalse(prwatch.is_write(["api", "-X", "GET", "search/issues", "-f", "q=x"]))
+        self.assertFalse(prwatch.is_write(["api", "graphql", "-f", "query=query { viewer { login } }"]))
+        self.assertTrue(prwatch.is_write(["api", "graphql", "-f", "query=mutation { minimizeComment }"]))
+        self.assertTrue(prwatch.is_write(["api", "repos/a/b/issues/1/comments", "--field=body=hi"]))
+        self.assertTrue(prwatch.is_write(["api", "repos/a/b/issues/1/comments", "-fbody=hi"]))
+        self.assertTrue(prwatch.is_write(["api", "-XPOST", "repos/a/b/issues/1/comments"]))
+        self.assertTrue(prwatch.is_write(["api", "graphql", "--input", "query.json"]), "its body unknown: a write")
+        self.assertFalse(prwatch.is_write(["pr", "list", "-R", "a/b"]))
+        self.assertTrue(prwatch.is_write(["pr", "review", "1", "--approve"]))
+
+    def test_one_record_for_one_host_with_the_repos_and_the_update_check_that_met_it(self):
+        for minute, place in enumerate(("api", "web", "docs", "infra", "app", "update check", "api")):
+            self.assertTrue(prwatch.network_failure(self.TIMEOUT, "github.example.com", place, state_dir=self.state,
+                                                    at=at(minute)))
+        prwatch.network_failure("gh: HTTP 502: Bad Gateway", "github.example.com", "api", state_dir=self.state, at=at(8))
+        self.assertFalse(prwatch.network_failure("gh: Not Found (HTTP 404)", "github.example.com", "api",
+                                                 state_dir=self.state))
+        offline, down = prwatch.read_errors(self.state)
+        self.assertEqual((offline["source"], offline["severity"], offline["count"], offline["message"]),
+                         ("network", "warning", 7, "Can't reach github.example.com from this Mac · check the VPN or the "
+                                               "network (api, web, docs, infra, app, update check)"))
+        self.assertEqual(offline["fixHint"], "Check the VPN or the network; it is tried again at the next check.")
+        self.assertEqual(down["message"], "GitHub down on github.example.com (api)", "a 5xx is GitHub's side")
+        self.assertEqual(prwatch.errors_summary(self.state), {"open": 2, "worst": "warning"})
+        prwatch.network_recovered("github.example.com", state_dir=self.state, at=at(20))
+        self.assertTrue(all(record["recoveredAt"] == at(20) for record in prwatch.read_errors(self.state)))
+        self.assertEqual(prwatch.errors_summary(self.state), {"open": 0, "worst": None},
+                         "the badge counts open ones: a record that works again is resolved")
+        prwatch.network_failure(self.TIMEOUT, "github.example.com", "web", state_dir=self.state, at=at(200))
+        self.assertTrue(prwatch.read_errors(self.state)[-1]["message"].endswith("(web)"),
+                        "a new stretch names only the repos that meet it now")
+        for host in ("ghe-1.example.com", "ghe-2.example.com"):
+            prwatch.network_failure(self.TIMEOUT, host, "api", state_dir=self.state, at=at(201))
+        prwatch.network_recovered("ghe-1.example.com", state_dir=self.state, at=at(202))
+        self.assertEqual({r["message"].split()[2]: bool(r["recoveredAt"]) for r in prwatch.read_errors(self.state)
+                          if "ghe-" in r["message"]}, {"ghe-1.example.com": True, "ghe-2.example.com": False},
+                         "two hosts whose names differ by a number are two records")
+
+    def test_the_words_say_what_failed(self):
+        self.assertEqual(prwatch.failure_kind(self.TIMEOUT), "offline")
+        self.assertEqual(prwatch.failure_kind("lookup github.example.com: no such host"), "offline")
+        self.assertEqual(prwatch.failure_kind("gh: HTTP 502: Bad Gateway"), "down")
+        self.assertEqual(prwatch.failure_kind("gh: HTTP 504: Gateway Timeout"), "down")
+        self.assertEqual(prwatch.failure_kind("gh: Bad credentials (HTTP 401)"), "auth")
+
+
+class StaleRecords(unittest.TestCase):
+    """Item: errors.log had 35 records, 23 not acknowledged, 27 of them working again. A record whose cause is gone
+    closes by itself."""
+    def setUp(self):
+        self.state = tempfile.mkdtemp(dir=UNIT_HOME)
+        self.addCleanup(shutil.rmtree, self.state, True)
+        self.config = {"state_dir": self.state, "repos": [{"name": "api"}, {"name": "web"}]}
+
+    def refusal(self, repo, pr, what):
+        prwatch.report("background reviews", "warning", f"Background review of {repo} #{pr}: a step was refused: {what}",
+                       state_dir=self.state, repo=repo)
+
+    def open(self):
+        return sorted(record["message"].split(": a step")[0] for record in prwatch.read_errors(self.state)
+                      if not record.get("recoveredAt"))
+
+    def test_a_refused_step_closes_after_a_clean_pass_in_its_repo_or_an_update(self):
+        import background
+        import update
+        self.refusal("api", 215, "rm /state/status")
+        self.refusal("api", 209, "Write /etc/hosts")
+        self.refusal("web", 77, "rm /state/status")
+        base = tempfile.mkdtemp(dir=UNIT_HOME)
+        os.makedirs(os.path.join(base, "projects", "code"))
+        with open(os.path.join(base, "projects", "code", "s-1.jsonl"), "w") as log:
+            log.write(json.dumps({"message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash",
+                                                           "input": {"command": "gh pr view 214"}}]}}) + "\n")
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": base}):
+            background.refused(self.config, {"session": "s-1", "repo": "api", "pr": "214"})
+        self.assertEqual(self.open(), ["Background review of web #77"], "api's pass had no refusal")
+        update.steps_may_work(self.config)
+        self.assertEqual(self.open(), [], "an update may have allowed the step")
+        self.assertEqual(prwatch.errors_summary(self.state), {"open": 0, "worst": None})
 
 
 if __name__ == "__main__":

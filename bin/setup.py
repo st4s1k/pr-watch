@@ -884,7 +884,8 @@ def login_lines(config, fresh=False):
             lines.append(health_line(part, name, "red", f"not logged in: {why}", prwatch.failure_advice(why, host)[1],
                                      ("critical", f"{name}: not logged in")))
         elif not login:                                 # GitHub or the network down (a VPN off): the checks report it
-            said = f"cannot reach {host}" if kind == "down" else "cannot tell who gh is logged in as"
+            said = f"Can't reach {host} from this Mac" if kind == "offline" else f"GitHub down on {host}" \
+                if kind == "down" else "cannot tell who gh is logged in as"
             lines.append(health_line(part, name, "amber", f"{said}: {why}", prwatch.failure_advice(why, host)[1]))
         elif login not in logins:
             text = f"gh is logged in as {login}, not {mine}"

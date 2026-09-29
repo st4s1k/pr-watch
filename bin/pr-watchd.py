@@ -425,10 +425,12 @@ def failed(repo, step, failure):
         return
     if line:
         append("actions.log", line)
+    detail = f"{repo['repo']} on {repo['host']}, step {step}:\n{failure}"
+    if prwatch.network_failure(failure, repo["host"], repo["name"], detail=detail, state_dir=STATE, at=now()):
+        return                                         # the host's one record, naming the repos that met it
     severity, hint, link = prwatch.failure_advice(text, repo["host"], f"https://{repo['host']}/{repo['repo']}")
     prwatch.report("watcher", severity, f"{repo['name']} {step} failed: {text}", fix_hint=hint, link=link,
-                   detail=f"{repo['repo']} on {repo['host']}, step {step}:\n{failure}", state_dir=STATE, at=now(),
-                   repo=repo["name"], recovers=True)
+                   detail=detail, state_dir=STATE, at=now(), repo=repo["name"], recovers=True)
 
 
 def failure_line(failing, previous, key, text, at):
@@ -459,7 +461,18 @@ def log_recoveries():
         prwatch.recovered("watcher", f"{key} failed: {HEALTH['was_failing'][key].get('error')}", state_dir=STATE,
                           at=now(), repo=key.split(" ", 1)[0] if " " in key else None)
     if not dry_run:
+        for host in reached_hosts(CONFIG.get("repos") or [], RAN_OK, HEALTH["failing"]):
+            prwatch.network_recovered(host, STATE, at=now())
         prwatch.announce_recovered(STATE, at=now())
+
+
+def reached_hosts(repos, ran_ok, failing):
+    """The hosts a step reached this cycle (it ran fine) and none failed to reach (offline or down)."""
+    host_of = {repo["name"]: repo["host"] for repo in repos}
+    reached = {host_of.get(key.split(" ", 1)[0]) for key in ran_ok}
+    missed = {host_of.get(key.split(" ", 1)[0]) for key, record in failing.items()
+              if prwatch.failure_kind(record.get("error") or "") in ("offline", "down")}
+    return sorted(host for host in reached - missed if host)
 
 
 def recovery_lines(previous, failing, ran_ok):
@@ -542,6 +555,8 @@ def main():
     CONFIG = prwatch.load()
     STATE = CONFIG["state_dir"]
     os.makedirs(STATE, exist_ok=True)
+    if not dry_run:                                    # launchd runs this: the watcher is loaded again
+        prwatch.recovered("background job", "The watcher is not loaded", state_dir=STATE, prefix=True)
     asked = not dry_run and check_now()                # a dry run is by hand: it leaves Check now's flag alone
     if pause_check() or not (int(CONFIG["check_interval"]) or asked or dry_run) or slow_idle(asked):
         # Paused, a start in Manual that Check now did not ask for, or one outside the working hours between two

@@ -764,7 +764,11 @@ def refused(config, record):
     window closes, never while it runs; record["refused"] keeps what was said."""
     path = transcript(record["session"])
     said = record.get("refused") or []
-    new = [what for what in refused_steps(path) if what not in said] if path else []
+    steps = refused_steps(path) if path else []
+    new = [what for what in steps if what not in said]
+    if path and not steps:                             # a pass in this repo with no refusal: the old ones close
+        prwatch.recovered(SOURCE, f"Background review of {record['repo']} #", state_dir=config["state_dir"],
+                          prefix=True, repo=record["repo"])
     if not new:
         return
     record["refused"] = said + new

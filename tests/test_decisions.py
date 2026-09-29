@@ -629,13 +629,33 @@ class Health(unittest.TestCase):
                              "web": {"ok": True}}}
         self.assertEqual(server.health_of(self.W, failing)["text"], "api: block failed 3 times")
 
+    def test_a_mac_that_cannot_reach_github_is_not_github_down(self):
+        """Item: the chip said "GitHub down for api, web, ..." all night while the Mac could not reach the
+        Enterprise host (a VPN off). A timeout says "Can't reach"; a 502 still "GitHub down"; one line for all."""
+        names = ("api", "web", "docs", "infra", "app")
+        timeout = "gh pr list: dial tcp 10.0.0.1:443: i/o timeout"
+        cut = {"badSince": stamp(10), "repos": {name: {"ok": False, "kind": prwatch.failure_kind(timeout), "step": "watch",
+                                                        "error": timeout} for name in names}}
+        chip = server.health_of(self.W, cut, hosts={name: "github.example.com" for name in names})
+        self.assertEqual((chip["level"], chip["kind"], chip["text"], chip["since"]),
+                         ("amber", "offline", "Can't reach GitHub · VPN?", cut["badSince"]))
+        self.assertTrue(chip["detail"].startswith("Can't reach github.example.com from this Mac · check the VPN or the network\n"))
+        bad = "gh api: HTTP 502: Bad Gateway"
+        down = {"repos": {name: {"ok": False, "kind": prwatch.failure_kind(bad), "error": bad} for name in names}}
+        self.assertEqual(server.health_of(self.W, down)["text"], "GitHub down")
+        some = {"repos": dict({name: {"ok": True} for name in names}, api=cut["repos"]["api"], web=cut["repos"]["web"])}
+        self.assertEqual(server.health_of(self.W, some)["text"], "Can't reach GitHub for api, web")
+        fetch = {"repos": list(names), "kind": "error", "every": True, "detail": "x"}
+        fine = {"repos": {name: {"ok": True} for name in names}}
+        self.assertEqual(server.health_of(self.W, fine, fetch=fetch)["text"], "GitHub error in every repo")
+
     def test_one_failed_check_is_never_ok(self):
         http500 = {"ok": False, "kind": "error", "step": "watch", "failures": 1, "error": "gh api: HTTP 500"}
         both = server.health_of(self.W, {"lastGoodAt": stamp(5), "repos": {"api": dict(http500), "web": dict(http500)}})
-        self.assertEqual((both["level"], both["text"]), ("amber", "GitHub error in api, web"))
+        self.assertEqual((both["level"], both["text"]), ("amber", "GitHub error in every repo"))
         mixed = {"repos": {"api": {"ok": False, "kind": "down", "step": "watch", "failures": 1, "error": "error connecting"},
                            "web": dict(http500)}}
-        self.assertEqual(server.health_of(self.W, mixed)["text"], "GitHub error in api, web")
+        self.assertEqual(server.health_of(self.W, mixed)["text"], "GitHub error in every repo")
         one = server.health_of(self.W, {"repos": {"api": dict(http500), "web": {"ok": True}}})
         self.assertEqual((one["level"], one["text"]), ("amber", "api: watch failed"))
         fetch = {"repos": ["web"], "kind": "error", "detail": "web: HTTP 500"}
@@ -648,7 +668,7 @@ class Health(unittest.TestCase):
         gone = "gh api: GraphQL: Could not resolve to a Repository with the name 'acme/api'. (repository)"
         self.assertEqual(prwatch.failure_kind(gone), "repo")
         self.assertEqual(prwatch.failure_kind("gh: Not Found (HTTP 404)"), "repo")
-        self.assertEqual(prwatch.failure_kind("could not resolve host: api.github.com"), "down")
+        self.assertEqual(prwatch.failure_kind("could not resolve host: api.github.com"), "offline")
         self.assertEqual(prwatch.failure_kind("gh: HTTP 503: Service Unavailable"), "down")
         both = {"badSince": stamp(10), "repos": {"api": {"ok": False, "kind": "repo", "step": "watch", "error": gone},
                                                   "web": {"ok": False, "kind": "repo", "step": "watch", "error": gone}}}
@@ -736,7 +756,7 @@ class Words(unittest.TestCase):
         self.assertEqual([item["short"] for item in items], ["api: block failed", "web #77 held: checks ran on old main"])
 
     def test_failure_kinds(self):
-        self.assertEqual(prwatch.failure_kind("error connecting to api.github.com"), "down")
+        self.assertEqual(prwatch.failure_kind("error connecting to api.github.com"), "offline")
         self.assertEqual(prwatch.failure_kind("To get started with GitHub CLI, please run:  gh auth login"), "auth")
         self.assertEqual(prwatch.failure_kind("HTTP 404: Not Found"), "repo")
 
@@ -861,6 +881,7 @@ class FailureLog(unittest.TestCase):
         Returns actions.log lines."""
         wd = watcher_module()
         wd.STATE, wd.dry_run = temp_folder(self), False
+        wd.CONFIG = {"repos": [{"name": name, "host": "github.com"} for name in {key.split()[0] for key in self.STEPS}]}
         self.state = wd.STATE
         start = datetime(2026, 9, 25, 14, 0, tzinfo=timezone.utc)
         previous = {}
@@ -897,13 +918,12 @@ class FailureLog(unittest.TestCase):
             f"2026-09-25T15:00:00Z api block still failing since 14:00 UTC: {down}",
             "2026-09-25T15:30:00Z api block recovered (failing since 14:00 UTC)",
             "2026-09-25T15:30:00Z api watch recovered (failing since 14:00 UTC)"])
-        records = {record["message"]: record for record in prwatch.read_errors(self.state)}
-        self.assertEqual(sorted(records), [f"api block failed: {down}", f"api watch failed: {down}"])
-        record = records[f"api block failed: {down}"]
+        [record] = prwatch.read_errors(self.state)      # the Mac cannot reach the host: one record for its steps
+        self.assertEqual(record["message"], "Can't reach github.com from this Mac · check the VPN or the network (api)")
         self.assertEqual((record["source"], record["severity"], record["count"], record["firstSeen"], record["lastSeen"],
                           record["recoveredAt"], record["link"]),
-                         ("watcher", "warning", 90, "2026-09-25T14:00:00Z", "2026-09-25T15:29:00Z", "2026-09-25T15:30:00Z",
-                          "https://www.githubstatus.com"))
+                         ("network", "warning", 180, "2026-09-25T14:00:00Z", "2026-09-25T15:29:00Z", "2026-09-25T15:30:00Z",
+                          None))
         self.assertEqual(record["detail"], f"acme/api on github.com, step block:\n{down}")
 
     def sent(self):
@@ -937,11 +957,20 @@ class FailureLog(unittest.TestCase):
                                        ("web watch works again", "Recovered · watcher")],
                          "at 14:00 and 14:30 while it comes and goes; 15:09, 10 min after it last worked again")
 
+    def test_a_host_is_reached_only_when_no_step_failed_to_reach_it(self):
+        wd = watcher_module()
+        repos = [{"name": "api", "host": "a.example"}, {"name": "web", "host": "a.example"},
+                 {"name": "ops", "host": "b.example"}]
+        failing = {"web watch": {"error": "gh pr list: dial tcp 10.0.0.1:443: i/o timeout"},
+                   "ops block": {"error": "gh api: HTTP 500"}}
+        self.assertEqual(wd.reached_hosts(repos, {"api watch", "ops watch", "background"}, failing), ["b.example"],
+                         "web could not reach a.example: its record stays open; a 500 is no network failure")
+
     def test_a_new_message_is_a_new_line(self):
-        lines = self.run_cycles(10, lambda m: {"web block": "HTTP 500" if m < 5 else "HTTP 502"})
-        self.assertEqual([line.split(" ", 1)[1] for line in lines], ["web block failed: HTTP 500", "web block failed: HTTP 502"])
+        lines = self.run_cycles(10, lambda m: {"web block": "HTTP 500" if m < 5 else "HTTP 422"})
+        self.assertEqual([line.split(" ", 1)[1] for line in lines], ["web block failed: HTTP 500", "web block failed: HTTP 422"])
         self.assertEqual([(r["message"], r["count"]) for r in prwatch.read_errors(self.state)],
-                         [("web block failed: HTTP 500", 5), ("web block failed: HTTP 502", 5)])
+                         [("web block failed: HTTP 500", 5), ("web block failed: HTTP 422", 5)])
 
     def test_an_hourly_check_keeps_an_acknowledged_failure_acknowledged(self):
         """Finding: with the 1 h check interval an acknowledged failure that never stopped came back at every
@@ -977,8 +1006,8 @@ class FailureLog(unittest.TestCase):
             unsure + "To get started with GitHub CLI, please run:  gh auth login")}
         self.assertEqual([(severity, link) for severity, _, link in advice.values()],
                          [("critical", None), ("critical", None), ("error", "https://github.com/acme/api"),
-                          ("warning", "https://www.githubstatus.com"), ("error", "https://github.com/acme/api"),
-                          ("warning", "https://www.githubstatus.com"), ("warning", "https://www.githubstatus.com"),
+                          ("warning", None), ("error", "https://github.com/acme/api"),   # the network: no status page
+                          ("warning", None), ("warning", "https://www.githubstatus.com"),
                           ("critical", None)])
         self.assertTrue(all(hint for _, hint, _ in advice.values()))
         self.assertEqual([hint.split(" to ")[0] for severity, hint, _ in advice.values() if severity == "critical"],

@@ -241,6 +241,7 @@ cache_lock = threading.Lock()
 refreshing = threading.Lock()
 START_HEAD = None                                    # the commit (the app: the version) this server's code came from
 LAST_GOOD = {}                                       # repo name -> its last good data (kept when GitHub fails)
+FAILED_AT = {}                                       # repo name -> when its reads began to fail (this server)
 CARDS_FILE = "dashboard-cards.json"                  # LAST_GOOD on disk: a restarted server still has it
 LOCK_SEEN = {}                                       # (repo, pr, review id) -> (body, when the body last changed)
 check_running = threading.Lock()
@@ -331,23 +332,32 @@ def watcher(config=None):
             "notify": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-notify"))}
 
 
-def failing_text(names, kinds):
-    """"GitHub down for api, web", "api, web: repo not found or no access" or "GitHub error in api, web"."""
+CANT_REACH = "Can't reach GitHub · VPN?"      # the chip, when this Mac cannot reach the host: short, the header keeps
+                                             # to one line; its tooltip and the banner say "check the VPN or the network"
+
+
+def failing_text(names, kinds, every=False):
+    """"GitHub down for api, web", "Can't reach GitHub for api, web", "api, web: repo not found or no access" or
+    "GitHub error in api, web". every: every repo fails the same way, and one line says it without their names."""
+    listed = "every repo" if every else ", ".join(names)
     if kinds == {"auth"}:
-        return "gh not logged in for " + ", ".join(names)
+        return "gh not logged in for " + listed
     if kinds == {"repo"}:                                 # a renamed or missing repo is not a GitHub outage
-        return ", ".join(names) + ": " + prwatch.REPO_MISSING
-    return ("GitHub down for " if kinds == {"down"} else "GitHub error in ") + ", ".join(names)
+        return ", ".join(names) + ": " + prwatch.REPO_MISSING     # each one to fix in Settings: named
+    if kinds == {"offline"}:
+        return CANT_REACH if every else "Can't reach GitHub for " + listed
+    return ("GitHub down for " if kinds <= {"down", "offline"} else "GitHub error in ") + listed
 
 
-def health_of(w, health, now=None, fetch=None, looks=False):
+def health_of(w, health, now=None, fetch=None, looks=False, hosts=None):
     """One chip for the header: {"level": green|amber|red|grey, "kind": ok|down|paused|plain, "text",
     "since", "detail"}. The page adds the times: "GitHub down since 14:02", and "OK · 30 s ago" from the
     watcher's last finished check (lastFinished), or "checking now" alone while a check runs. Late: no check
     started an interval after the last one ended (secondsAgo, watcher()).
     `fetch` is the dashboard's own GitHub error ({"repos", "kind", "detail"}, the banner): the chip is
     never green while a repo failed, in the watcher's last check or in the dashboard's own read.
-    `looks`: the watcher looks for updates by itself (update_check_interval > 0), also while paused."""
+    `looks`: the watcher looks for updates by itself (update_check_interval > 0), also while paused.
+    `hosts`: each repo's host, named in the tooltip of a chip that cannot reach it."""
     now = now or datetime.now(timezone.utc)
     if w.get("paused"):
         stops = "No PR checks, no holds, no PR notifications until you resume."
@@ -379,7 +389,12 @@ def health_of(w, health, now=None, fetch=None, looks=False):
     if late is not None and late > 300:
         return {"level": "red", "kind": "plain", "text": "Stopped",
                 "detail": f"No check for {w['secondsAgo'] // 60} min. See <state_dir>/pr-watchd.out."}
-    if repos and len(failing) == len(repos) and all(e.get("kind") == "down" for e in failing.values()):
+    kinds = {entry.get("kind") for entry in failing.values()}
+    if repos and len(failing) == len(repos) and kinds == {"offline"}:   # the Mac, not GitHub: a VPN off, no network
+        where = sorted({(hosts or {}).get(name) for name in failing} - {None}) or ["GitHub"]
+        return {"level": "amber", "kind": "offline", "text": CANT_REACH, "since": health.get("badSince"),
+                "detail": prwatch.unreachable_text(", ".join(where)) + "\n" + (next(iter(failing.values())).get("error") or "")}
+    if repos and len(failing) == len(repos) and kinds <= {"down", "offline"}:
         return {"level": "amber", "kind": "down", "text": "GitHub down", "since": health.get("badSince"),
                 "detail": next(iter(failing.values())).get("error")}
     if failing:                                           # one failed check is enough: never "OK" then
@@ -391,11 +406,12 @@ def health_of(w, health, now=None, fetch=None, looks=False):
             count = entry.get("failures") or 1
             text = f"{names[0]}: {entry.get('step') or 'check'} failed" + (f" {count} times" if count >= 2 else "")
         else:
-            text = failing_text(names, {entry.get("kind") for entry in failing.values()})
+            text = failing_text(names, kinds, every=len(names) == len(repos))
         return {"level": "amber", "kind": "plain", "text": text,
                 "detail": "; ".join(f"{name}: {failing[name].get('error')}" for name in names)[:400]}
     if fetch and fetch.get("repos"):                      # the watcher was fine, the dashboard's own read failed
-        return {"level": "amber", "kind": "plain", "text": failing_text(fetch["repos"], {fetch.get("kind")}),
+        return {"level": "amber", "kind": "plain",
+                "text": failing_text(fetch["repos"], {fetch.get("kind")}, every=fetch.get("every")),
                 "detail": fetch.get("detail")}
     if late is not None and late > 120:
         return {"level": "amber", "kind": "plain", "text": "Slow", "detail": f"The last check was {w['secondsAgo']} s ago."}
@@ -627,7 +643,7 @@ def github():
     configs = repos_config()
     if not LAST_GOOD:
         LAST_GOOD.update(load_last_good())
-    fresh = False
+    fresh, reached, missed = False, set(), set()
     with ThreadPoolExecutor(max_workers=12) as pool, ThreadPoolExecutor(max_workers=len(configs) or 1) as outer:
         futures = [(config, outer.submit(repo_data, config, pool)) for config in configs]
         repos = []
@@ -635,29 +651,42 @@ def github():
             try:
                 data = future.result()
                 LAST_GOOD[config["name"]] = data
+                FAILED_AT.pop(config["name"], None)
                 fresh = True
                 repos.append(data)
                 prwatch.recovered("dashboard", f"{config['name']}: GitHub read failed", state_dir=WATCH_DIR,
                                   repo=config["name"], prefix=True)
+                reached.add(config["host"])
             except Exception as failure:                 # one repo failing must not hide the others
                 text = str(failure)[:200]
                 severity, hint, link = prwatch.failure_advice(text, config["host"],
                                                               f"https://{config['host']}/{config['repo']}")
-                if not stopping(failure):
+                if prwatch.failure_kind(text) in ("offline", "down"):
+                    missed.add(config["host"])
+                if not stopping(failure) and not prwatch.network_failure(failure, config["host"], config["name"],
+                                                                         state_dir=WATCH_DIR):
                     report("dashboard", severity, f"{config['name']}: GitHub read failed: {text}", str(failure), hint,
                            link, config["name"])
                 kept = LAST_GOOD.get(config["name"])
+                failed_at = FAILED_AT.setdefault(config["name"], stamp())
                 if kept:                                  # keep its last good PRs, greyed, "as of 14:01"
                     repos.append(dict(kept, error=text, errorKind=prwatch.failure_kind(text), stale=True,
-                                      asOf=kept["fetchedAt"]))
+                                      asOf=kept["fetchedAt"], host=config["host"], failedAt=failed_at))
                 else:
                     repos.append({"name": config["name"], "repo": config["repo"], "host": config["host"],
                                   "branch": None, "main": None, "url": f"https://{config['host']}/{config['repo']}/pulls",
                                   "prs": [], "error": text, "errorKind": prwatch.failure_kind(text), "stale": True,
-                                  "asOf": None})
+                                  "asOf": None, "failedAt": failed_at})
+    for host in sorted(reached - missed):               # a host another repo failed to reach stays out of reach
+        prwatch.network_recovered(host, state_dir=WATCH_DIR)
     if fresh:
         save_last_good({config["name"] for config in configs})
     return {"repos": repos, "fetchedAt": stamp()}
+
+
+def failing_since(broken):
+    """When the first of these repos began to fail to read (this server's reads), or None."""
+    return min((repo.get("failedAt") or "" for repo in broken), default="") or None
 
 
 def unblocked():
@@ -872,11 +901,15 @@ def status(fresh=False):
     w = watcher(config)
     broken = [repo for repo in repos if repo.get("error")]
     kinds = {repo.get("errorKind") for repo in broken}
-    fetch = {"repos": [repo["name"] for repo in broken], "kind": kinds.pop() if len(kinds) == 1 else "error",
-             "detail": "; ".join(f"{repo['name']}: {repo['error']}" for repo in broken)[:400]}
+    kind = kinds.pop() if len(kinds) == 1 else "down" if kinds <= {"down", "offline"} else "error"
+    fetch = {"repos": [repo["name"] for repo in broken], "kind": kind,
+             "detail": "; ".join(f"{repo['name']}: {repo['error']}" for repo in broken)[:400],
+             "every": len(broken) == len(repos) > 1,     # one line then, not every repo's name
+             "hosts": sorted({repo.get("host") for repo in broken} - {None}), "since": failing_since(broken)}
     data.update({"title": config["title"], "watcher": w,
                  "health": health_of(w, prwatch.read_health(config), fetch=fetch,
-                                     looks=int(config.get("update_check_interval") or 0) > 0),
+                                     looks=int(config.get("update_check_interval") or 0) > 0,
+                                     hosts={repo["name"]: repo["host"] for repo in config["repos"]}),
                  "timeline": timeline[:80], "now": stamp(), "update": new_code_check(update_info()),
                  "configured": config_exists(),
                  "held": held_in(repos),

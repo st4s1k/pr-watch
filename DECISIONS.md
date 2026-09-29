@@ -55,6 +55,14 @@ shipped is in `CHANGELOG.md`.
   infos never notify; they stay in the Errors panel.
   Why: a critical error means nothing is checked or posted (the watcher stopped, gh logged out or as someone else);
   switching off the noise must not hide that. Pause says "no notifications until you resume", and keeps its word.
+- **A GitHub call that fails on the network is tried again after about 2, 4 and 8 s; a change on GitHub only when
+  it never reached GitHub.** A 4xx or a GraphQL error is never tried again.
+  Why: the maintainer: "the internet is spotty ... retry with exponential backoff"; a change that timed out after it
+  was sent may have landed, and a second try would post it twice.
+- **A Mac that cannot reach GitHub says "Can't reach", never "GitHub down"; one failure to one host is one error
+  record.** It names the repos that met it and closes once the host answers.
+  Why: the chip said "GitHub down" all night while the VPN was off, and the log held one record per repo for one
+  cause.
 - **A comment of yours that someone else resolves is a change: the PR needs a pass.** The card says who
   resolved which file's comment.
   Why: resolving is how the author overrules a finding; without a pass nobody checks what is left, and the

@@ -138,6 +138,7 @@ class Sandbox:
             "PR_WATCH_NO_SYSTEM_NOTIFIER": "1", "PR_WATCH_LOCAL_REMOTES_ONLY": "1",
             "PR_WATCH_REVIEW_PATTERN": "no-review-runs-in-the-sandbox-" + self.id,
             "PR_WATCH_FIRST_CHECK_TIMEOUT": "30", "FAKE_GH_LOGIN_DELAY": "0.5",
+            "PR_WATCH_BACKOFF": "0",                    # a GitHub call that fails on the network is tried again at once
             "PR_WATCH_DASH_PORTS": f"{first + 1}-{first + 9}",
             "PR_WATCH_PRESETS": os.path.join(self.home, "presets.json"),   # no team presets unless a test puts some
             "PYTHONDONTWRITEBYTECODE": "1",             # no late ~/Library/Caches/com.apple.python write

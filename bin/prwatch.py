@@ -71,6 +71,7 @@ import hashlib
 import json
 import os
 import plistlib
+import random
 import re
 import shutil
 import subprocess
@@ -606,19 +607,53 @@ def write_json(path, data):
 
 
 def failure_kind(text):
-    """"auth" (gh not logged in), "repo" (the repo is not there, or this login cannot see it), "down" (the
-    network, or GitHub answers 502/503/504) or "error" (anything else), from an error text."""
+    """"auth" (gh not logged in), "repo" (the repo is not there, or this login cannot see it), "down" (GitHub
+    answers 502/503/504: its side), "offline" (this Mac cannot reach the host: a timeout, a refused or reset
+    connection, a DNS failure; the VPN or the network) or "error" (anything else), from an error text."""
     low = str(text).lower()
     if any(word in low for word in ("not logged in", "gh auth login", "authentication", "http 401", "bad credentials",
                                     "requires authentication")):
         return "auth"
     if any(word in low for word in ("could not resolve to a", "http 404", "repository not found")):
         return "repo"                                   # GraphQL "Could not resolve to a Repository", REST 404
-    if any(word in low for word in ("could not resolve host", "connection", "connecting", "timeout", "timed out",
-                                    "network", "no such host", "unreachable", "dial tcp", "http 502", "http 503",
-                                    "http 504", "tls handshake", "eof")):
+    if any(word in low for word in ("http 502", "http 503", "http 504", "bad gateway", "service unavailable",
+                                    "gateway timeout")):
         return "down"
+    if any(word in low for word in ("could not resolve host", "connection", "connecting", "timeout", "timed out",
+                                    "network", "no such host", "unreachable", "dial tcp", "tls handshake", "eof",
+                                    "deadline exceeded")):
+        return "offline"
     return "error"
+
+
+def unreachable_text(host, since=None):
+    """What an "offline" failure says: the host this Mac cannot reach, and what to check."""
+    return f"Can't reach {host} from this Mac" + (f" since {since}" if since else "") + " · check the VPN or the network"
+
+
+NETWORK = "network"                                    # the Errors panel's source of a host this Mac cannot reach
+
+
+def network_failure(failure, host, place, detail=None, state_dir=None, at=None):
+    """A failure on the way to `host` ("offline": the network or the VPN; "down": GitHub's 5xx) is one record for
+    every repo and the update check that meet it (report's group "<kind>:<host>"), naming them; `place` is the
+    one that met it now. Returns True when it was one (recorded), False for any other failure (the caller reports
+    it as before)."""
+    text = one_line(failure)
+    kind = failure_kind(text)
+    if kind not in ("offline", "down"):
+        return False
+    severity, hint, link = failure_advice(text, host)
+    message = unreachable_text(host) if kind == "offline" else f"GitHub down on {host}"
+    report(NETWORK, severity, message, detail=detail or f"{place}: {text}", fix_hint=hint, link=link,
+           state_dir=state_dir, at=at, repo=place, recovers=True, group=f"{kind}:{host}")
+    return True
+
+
+def network_recovered(host, state_dir=None, at=None):
+    """`host` answered: its "can't reach" and "GitHub down" records work again."""
+    for kind in ("offline", "down"):
+        recovered(NETWORK, "", state_dir=state_dir, at=at, group=f"{kind}:{host}")
 
 
 REPO_MISSING = "repo not found or no access"          # what a "repo" failure says on the chip and the banner
@@ -635,6 +670,8 @@ def failure_advice(text, host="github.com", repo_url=None):
                             f"(or gh auth login --hostname {host}).", None)
     if kind == "repo":
         return "error", "Check the repo's name in ⚙ Settings, and that your login can open it on GitHub.", repo_url
+    if kind == "offline":
+        return "warning", "Check the VPN or the network; it is tried again at the next check.", None
     if kind == "down":
         return ("warning", "Nothing to do: it is tried again at the next check.",
                 "https://www.githubstatus.com" if host == "github.com" else None)
@@ -682,6 +719,11 @@ def error_key(source, message, repo=None):
     for pattern, same in VARYING:
         text = pattern.sub(same, text)
     return f"{source}|" + (f"{repo}|" if repo else "") + text.lower()
+
+
+def group_key(source, group):
+    """The key of a group's one record (report): whole, as a host's name keeps its numbers (ghe-1 and ghe-2)."""
+    return f"{source}|group|{str(group).lower()}"
 
 
 def errors_path(state_dir, older=False):
@@ -771,7 +813,7 @@ def change_errors(state_dir, change):
 
 
 def report(source, severity, message, detail=None, fix_hint=None, link=None, state_dir=None, at=None, repo=None,
-           recovers=False, quiet=False):
+           recovers=False, quiet=False, group=None):
     """Records one error in <state_dir>/errors.log (the dashboard's Errors panel) and returns its record, or None
     when it could not be written. Never raises: a failure to report must not stop what failed.
 
@@ -792,7 +834,10 @@ def report(source, severity, message, detail=None, fix_hint=None, link=None, sta
     announcement (notice, noticeAt), written under the same lock as the count, so the watcher and the dashboard
     never announce one event twice; the dashboard shows it as a toast too. A critical error of the health check
     that errors.log cannot take is announced all the same (unwritten). quiet=True: recorded, not announced (an
-    automatic update that failed is tried again by itself 30 min later, without a notification)."""
+    automatic update that failed is tried again by itself 30 min later, without a notification).
+
+    group: one record for one failure met in several places (network_failure: "offline:<host>"), whatever the
+    message: `repo` then names the place, and the record lists the places of this stretch after its message."""
     try:
         at = at or clock().strftime(STAMP)
         config = settings_or_defaults()
@@ -801,7 +846,7 @@ def report(source, severity, message, detail=None, fix_hint=None, link=None, sta
         detail = redact(str(detail)).strip() if detail else None
         if detail and len(detail) > DETAIL_MAX:
             detail = "…" + detail[-DETAIL_MAX:]              # a traceback ends with what matters
-        key = error_key(source, message, repo)
+        key = group_key(source, group) if group else error_key(source, message, repo)
         fields = {"severity": severity if severity in SEVERITIES else "error", "message": message, "detail": detail,
                   "fixHint": one_line(redact(fix_hint)) if fix_hint else None, "lastSeen": at,
                   "link": redact(link) if isinstance(link, str) and re.match(r"https?://", link) else None}
@@ -817,8 +862,15 @@ def report(source, severity, message, detail=None, fix_hint=None, link=None, sta
                 new = (record.get("recoveredAt") or "") >= record["lastSeen"] \
                     or not recovers and parse_stamp(at) - parse_stamp(record["lastSeen"]) > REOPEN_AFTER
             if new and not fixing(record, at):          # a new stretch: announced afresh, and no longer acknowledged
-                record.update(acknowledged=False, acknowledgedAt=None, notice=None, noticeAt=None, failingSince=at)
+                record.update(acknowledged=False, acknowledgedAt=None, notice=None, noticeAt=None, failingSince=at,
+                              places=[])
             record.update(fields, count=int(record.get("count") or 0) + 1, recoveredAt=None)
+            if group:
+                places = record.get("places")
+                places = [place for place in places if isinstance(place, str)] if isinstance(places, list) else []
+                record["places"] = places + [repo] if repo and repo not in places else places
+                if record["places"]:
+                    record["message"] = f"{message} ({', '.join(record['places'])})"
             notice = None if quiet else next_notice(record, at, config)
             if notice:
                 record.update(notice=notice, noticeAt=at)
@@ -834,12 +886,13 @@ def report(source, severity, message, detail=None, fix_hint=None, link=None, sta
         return None
 
 
-def recovered(source, message, state_dir=None, at=None, repo=None, prefix=False, but=None):
+def recovered(source, message, state_dir=None, at=None, repo=None, prefix=False, but=None, group=None):
     """The error `message` of `source` (about `repo`) works again (the watcher saw that step run fine): its record
     says since when, and once acknowledged it comes back the next time it happens. prefix=True: every error of
     `source` whose message starts with `message`, but the one whose message is `but` (a part that fails in another
-    way now). One that was announced is announced again once it stays fixed (announce_recovered). Never raises."""
-    key = error_key(source, one_line(redact(str(message))), repo)
+    way now). group: the record of that group (report), whatever the message. One that was announced is announced
+    again once it stays fixed (announce_recovered). Never raises."""
+    key = group_key(source, group) if group else error_key(source, one_line(redact(str(message))), repo)
     kept = error_key(source, one_line(redact(str(but))), repo) if but else None
 
     def matches(found):
@@ -962,7 +1015,7 @@ def cause(record):
     list: X", "web: GitHub read failed: gh api repos/acme/web: X"). A fix hint that fits any error ("It is tried
     again at the next check.") joins nothing."""
     message = record.get("message") or ""
-    if failure_kind(message) in ("auth", "down") and record.get("fixHint"):
+    if failure_kind(message) in ("auth", "down", "offline") and record.get("fixHint"):
         return record["fixHint"]
     return error_key("", GH_COMMAND.sub("", message.split(" failed: ", 1)[-1]))
 
@@ -1030,10 +1083,16 @@ def acknowledge(state_dir, ids=None, at=None):
     return change_errors(state_dir, mark) or 0
 
 
+def resolved(record):
+    """True once a record needs nothing from you: acknowledged, or working again (recovered)."""
+    return bool(record.get("acknowledged") or record.get("recoveredAt"))
+
+
 def errors_summary(state_dir):
-    """{"open": how many records are not acknowledged, "worst": their highest severity or None}: the Errors badge."""
+    """{"open": how many records are open (not resolved), "worst": their highest severity or None}: the Errors
+    badge."""
     ranks = [SEVERITIES.index(record["severity"]) if record.get("severity") in SEVERITIES else 2
-             for record in read_errors(state_dir) if not record.get("acknowledged")]
+             for record in read_errors(state_dir) if not resolved(record)]
     return {"open": len(ranks), "worst": SEVERITIES[max(ranks)] if ranks else None}
 
 
@@ -1066,21 +1125,98 @@ def one_line(text, limit=300):
     return " ".join(str(text).split())[:limit]
 
 
+# A failure on the way to GitHub, not an answer from it: tried again. "dial tcp …: i/o timeout", a reset, a DNS
+# failure, gh's "error connecting to", GitHub's 502/503/504.
+TRANSIENT = re.compile(r"timeout|timed out|deadline exceeded|connection reset|connection refused|no such host"
+                       r"|could not resolve host|\beof\b|error connecting to|network is unreachable|dial tcp"
+                       r"|http 50[234]\b", re.I)
+NEVER_SENT = re.compile(r"dial tcp|no such host|could not resolve host|connection refused|error connecting to"
+                        r"|network is unreachable|tls handshake", re.I)   # the request never reached GitHub
+READS = {("pr", "list"), ("pr", "view"), ("pr", "diff"), ("pr", "checks"), ("pr", "status"), ("release", "list"),
+         ("release", "view"), ("release", "download"), ("run", "list"), ("run", "view"), ("repo", "view"),
+         ("auth", "status")}                           # gh commands that change nothing (api: by its method)
+sleep = time.sleep                                     # the wait between tries; the tests replace it
+UNREACHED = {}                                         # host -> when a call to it failed after all its tries
+UNREACHED_FOR = 60                                     # seconds the other calls to that host try once: a cycle of
+                                                       # many calls does not wait 14 s for each
+
+
+def transient(text):
+    """True when a gh failure is the network's, worth another try: never a 4xx, a GraphQL error answer or bad JSON."""
+    text = str(text)
+    return bool(TRANSIENT.search(text)) and not re.search(r"(?i)http 4\d\d\b|graphql:", text)
+
+
+def is_write(args):
+    """True when a gh call may change something on GitHub: an api call that is not a GET (gh posts when it has
+    fields), a GraphQL mutation, any command not in READS."""
+    args = [str(arg) for arg in args]
+    if args[:1] != ["api"]:
+        return tuple(args[:2]) not in READS
+    method, fields, query, body = None, False, "", False
+    for i, arg in enumerate(args):
+        following = args[i + 1] if i + 1 < len(args) else ""
+        if arg in ("-X", "--method"):
+            method = following.upper()
+        elif re.match(r"-X\w|--method=", arg):         # -XPOST, --method=POST
+            method = re.sub(r"^(-X|--method=)", "", arg).upper()
+        elif arg in ("-f", "-F", "--field", "--raw-field"):
+            fields = True
+            query = following[6:] if following.startswith("query=") else query
+        elif re.match(r"-[fF]\w|--(raw-)?field=", arg):  # -fbody=x, --field=body=x
+            fields = True
+            value = re.sub(r"^(-[fF]|--(raw-)?field=)", "", arg)
+            query = value[6:] if value.startswith("query=") else query
+        elif arg == "--input" or arg.startswith("--input="):
+            fields = body = True                          # a body read from a file: what it asks is unknown
+    if "graphql" in args[1:2]:
+        return body or not query or bool(re.match(r"\s*mutation\b", query))
+    return (method or ("POST" if fields else "GET")) != "GET"
+
+
+def backoff():
+    """The waits before the 2nd, 3rd and 4th try: 2, 4 and 8 s, each ±25 %. PR_WATCH_BACKOFF: the first one
+    (the tests: 0)."""
+    try:
+        first = float(os.environ.get("PR_WATCH_BACKOFF", 2))
+    except ValueError:
+        first = 2.0
+    return [first * 2 ** i * random.uniform(0.75, 1.25) for i in range(3)]
+
+
+def gh_run(host, args, payload=None, timeout=120):
+    """Runs gh against one GitHub host and returns its finished process. A call that fails on the network
+    (transient) is tried again after about 2, 4 and 8 s: a read always, a write only when it never reached GitHub
+    (NEVER_SENT; one that timed out after it was sent may have landed: the next check sees what is there). The
+    timeout counts for all the tries. Raises RuntimeError with gh's error when the last try fails."""
+    deadline, waits = time.monotonic() + timeout, backoff()
+    if time.monotonic() - UNREACHED.get(host, -UNREACHED_FOR) < UNREACHED_FOR:
+        waits = []                                     # just out of reach after all its tries: once, then the error
+    write = is_write(args)
+    while True:
+        result = subprocess.run(["gh", *args], input=payload, capture_output=True, text=True, env=gh_env(host),
+                                timeout=max(1.0, deadline - time.monotonic()))
+        if result.returncode == 0:
+            UNREACHED.pop(host, None)
+            return result
+        failure = result.stderr
+        again = transient(failure) and not (write and not NEVER_SENT.search(failure))
+        if not again or not waits or time.monotonic() + waits[0] >= deadline:
+            if again:                                  # out of tries on the network: the host is out of reach
+                UNREACHED[host] = time.monotonic()
+            raise RuntimeError(f"gh {' '.join(args[:2])}: {one_line(failure)}")
+        sleep(waits.pop(0))
+
+
 def gh(host, *args, payload=None, timeout=120):
-    """Runs gh against one GitHub host and returns parsed JSON (or None for an empty answer)."""
-    result = subprocess.run(["gh", *args], input=payload, capture_output=True, text=True,
-                            env=gh_env(host), timeout=timeout)
-    if result.returncode != 0:
-        raise RuntimeError(f"gh {' '.join(args[:2])}: {one_line(result.stderr)}")
+    """Runs gh against one GitHub host and returns parsed JSON (or None for an empty answer); gh_run's retries."""
+    result = gh_run(host, args, payload=payload, timeout=timeout)
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
 def gh_text(host, *args, timeout=30):
-    """Runs gh against one host and returns its plain output (for --jq answers that are not JSON)."""
-    result = subprocess.run(["gh", *args], capture_output=True, text=True, env=gh_env(host), timeout=timeout)
-    if result.returncode != 0:
-        raise RuntimeError(f"gh {' '.join(args[:2])}: {one_line(result.stderr)}")
-    return result.stdout.strip()
+    """Runs gh against one host and returns its plain output (for --jq answers that are not JSON); gh_run's retries."""
+    return gh_run(host, args, timeout=timeout).stdout.strip()
 
 
 def gh_login(host):

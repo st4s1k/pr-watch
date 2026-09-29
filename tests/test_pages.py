@@ -467,6 +467,13 @@ class Pages(unittest.TestCase):
                          ["GitHub down since " + page.js("when('2026-09-25T14:02:00Z')"), "checking now"],
                          "kept, and the header stays one line: again right after only in its tooltip")
         self.assertTrue(page.js("$('chip').title").endswith("\nChecking now · again right after"))
+        offline = ("{level: 'amber', kind: 'offline', text: \"Can't reach GitHub · VPN?\", since: '2026-09-25T14:02:00Z',"
+                   " detail: \"Can't reach github.example.com from this Mac · check the VPN or the network\"}")
+        self.assertEqual(chip(offline, "{checking: true, lastCheck: at(5), lastFinished: at(65)}")[:2],
+                         ["Can't reach GitHub · VPN?", ""], "the Mac, not GitHub: no \"down\"; one line")
+        self.assertTrue(page.js("$('chip').title").endswith("\nChecking now"), "what comes next is in its tooltip")
+        self.assertTrue(page.js("$('chip').title").startswith("Can't reach github.example.com from this Mac · check the VPN"
+                                                              " or the network\nSince " + page.js("when('2026-09-25T14:02:00Z')")))
         stopped = "{level: 'red', kind: 'plain', text: 'Stopped'}"
         self.assertEqual(chip(stopped, "{checking: false, lastCheck: at(420), lastFinished: at(415)}"),
                          ["Stopped", "", "ring"], "no check for 7 min and none running: not \"checking now\"")
@@ -1871,14 +1878,14 @@ class Pages(unittest.TestCase):
         proc, base, token = box.start_server(env=env(box) if env else None)
         return self.page(f"{base}/?t={token}{url_extra}", box=box, ready=ready), box
 
-    ROWS = ("[...document.querySelectorAll('#errList .eitem')].map(e => [e.querySelector('.pill').textContent,"
+    ROWS = ("[...document.querySelectorAll('#errList > .eitem')].map(e => [e.querySelector('.pill').textContent,"
             " e.querySelector('.tag').textContent, e.querySelector('.emsg').textContent])")
 
     def test_the_errors_panel_lists_filters_acknowledges_and_copies(self):
         page, box = self.errors_page()
         button = "[$('errorsBtn').textContent, $('errorsBtn').querySelector('.badge') && $('errorsBtn').querySelector('.badge')" \
                  ".className, $('errorsBtn').getAttribute('aria-label')]"
-        self.assertEqual(page.js(button), ["Errors3", "badge err", "Errors: 3 not acknowledged"], "red: the worst is critical")
+        self.assertEqual(page.js(button), ["Errors3", "badge err", "Errors: 3 open"], "red: the worst is critical")
         rows, right = self.rows_at(page, 1240)
         self.assertEqual(len(rows["controls"]), 1, "the controls row keeps to one line")
         self.assertEqual(list(rows["tabs"][0])[-1], "errorsBtn", "the Errors button, with its count, ends the tabs' line")
@@ -1909,13 +1916,16 @@ class Pages(unittest.TestCase):
         choose("errSeverity", "")
         self.assertEqual(choose("errSource", "watcher"), ["api watch failed", "web block failed"])
         choose("errSource", "")
-        page.click("#errAcked")                             # acknowledged too: greyed, with when
-        self.assertEqual(page.js(self.ROWS)[-1], ["Warning", "updates", "Update check failed: no network"])
+        self.assertEqual(page.js("$('errResolved').open + ' ' + $('errResolved').querySelector('summary').textContent"),
+                         "false Resolved (1)", "the acknowledged one folds under the open ones")
+        page.click("#errResolved > summary")                # opened: greyed, with when
+        self.assertEqual(page.js("[...document.querySelectorAll('#errResolved .eitem .emsg')].map(e => e.textContent)"),
+                         ["Update check failed: no network"])
         record = page.js("errorsData.errors.find(r => r.acknowledged)")
-        self.assertEqual(page.js("document.querySelector('#errList .eitem.acked .etimes').textContent"),
+        self.assertEqual(page.js("document.querySelector('#errResolved .eitem.acked .etimes').textContent"),
                          f"once · {prwatch.when(record['lastSeen'])} · acknowledged {prwatch.when(record['acknowledgedAt'])}")
         self.assertFalse(page.js("!!document.querySelector('#errList .eitem.acked [data-err-ack]')"))
-        page.click("#errAcked")
+        page.click("#errResolved > summary")
         page.call("Browser.grantPermissions", {"permissions": ["clipboardReadWrite", "clipboardSanitizedWrite"],
                                                "origin": page.js("location.origin")}, browser=True)
         page.click("#errList [data-err-copy]")
@@ -1943,20 +1953,21 @@ class Pages(unittest.TestCase):
         page.click("#errAckAll")
         page.wait("$('errorsBtn').textContent === 'Errors'")
         self.assertEqual(page.js("$('errorsBtn').getAttribute('aria-label')"), "Errors")
-        self.assertEqual(page.js("$('errList').textContent.trim()"),
-                         "No open errors. 4 acknowledged: switch on Acknowledged too to see them.")
+        self.assertEqual(page.js("$('errList').querySelector('.errempty').textContent + ' · '"
+                                 " + $('errResolved').querySelector('summary').textContent"), "No open errors. · Resolved (4)")
         self.assertTrue(page.js("$('errAckAll').disabled"))
         self.assertEqual(prwatch.errors_summary(box.state), {"open": 0, "worst": None})
-        page.click("#errAcked")
-        page.click("#errList .eitem summary")
-        [opened] = page.js("[...document.querySelectorAll('#errList details[open]')].map(d => d.dataset.errDetails)")
+        page.click("#errResolved > summary")
+        page.click("#errResolved .eitem summary")
+        [opened] = page.js("[...document.querySelectorAll('#errList details[open][data-err-details]')].map(d => d.dataset.errDetails)")
         prwatch.report("setup", "error", "Install failed: no output", state_dir=box.state)
         page.js("load()")                                   # what the page does every 10 s: the open panel follows
         page.wait("document.querySelectorAll('#errList .eitem').length === 5")
         self.assertEqual(page.js(self.ROWS)[0], ["Error", "setup", "Install failed: no output"])
         self.assertEqual(page.js("$('errorsBtn').textContent"), "Errors1")
-        self.assertEqual(page.js("[...document.querySelectorAll('#errList details[open]')].map(d => d.dataset.errDetails)"),
+        self.assertEqual(page.js("[...document.querySelectorAll('#errList details[open][data-err-details]')].map(d => d.dataset.errDetails)"),
                          [opened], "the Details that were open stay open")
+        self.assertTrue(page.js("$('errResolved').open"), "and so does the Resolved fold")
         page.js("focusables($('errorsPanel')).pop().focus()")
         page.key("Tab", 9)
         self.assertTrue(page.js("$('errorsPanel').contains(document.activeElement) && $('page').inert"),
@@ -1969,8 +1980,8 @@ class Pages(unittest.TestCase):
     def test_the_errors_panel_is_readable_in_every_theme(self):
         """Each severity pill, message, time, fix, link and button in the panel, and the button's badge, stand out
         4.5:1 from what they sit on, in every theme; #errors opens the panel."""
-        page, _ = self.errors_page("#errors", ready="document.querySelectorAll('#errList .eitem').length === 3")
-        page.click("#errAcked")
+        page, _ = self.errors_page("#errors", ready="document.querySelectorAll('#errList .eitem').length === 4")
+        page.click("#errResolved > summary")
         page.wait("document.querySelectorAll('#healthList .hline b').length > 5")
         seen = ("[...document.querySelectorAll('#errList .pill, #errList .tag, #errList .emsg, #errList .etimes, #errList .efix,"
                 " #errList .eacts a, #errList button, #errList summary, .errbar label, .errbar select, #errorsBtn,"
@@ -2733,7 +2744,8 @@ class Pages(unittest.TestCase):
     # the chip's longest everyday texts: 30m and 1h count down in minutes; Manual has its hand and the time alone
     LONG_CHIPS = {"30m": ("OK · 12 min ago", "next in 18 min", ""),
                   "again": ("checking now · again right after", "", ""),
-                  "manual": ("manual · last check yesterday 14:41", "", " manual")}
+                  "manual": ("manual · last check yesterday 14:41", "", " manual"),
+                  "offline": ("Can't reach GitHub · VPN?", "", "")}
 
     def test_the_header_keeps_to_one_line_with_the_longest_chips(self):
         """Next to the widest owner line and the widest version (v1.10.0+12), with and without an update waiting:
@@ -2742,7 +2754,7 @@ class Pages(unittest.TestCase):
         page.js("applyTheme('cosmic')")
         watched("watched")
         for chip, (text, left, manual) in self.LONG_CHIPS.items():
-            page.js(f"$('chipText').textContent = '{text}'; $('chipNext').textContent = '{left}';"
+            page.js(f"$('chipText').textContent = {json.dumps(text)}; $('chipNext').textContent = '{left}';"
                     f" $('chip').className = 'chip green{manual}';"
                     f" document.querySelector('header').classList.toggle('manual', {str(bool(manual)).lower()})")
             for offer in (None, "v1.11.0"):
@@ -2971,6 +2983,14 @@ class Pages(unittest.TestCase):
                          "The watcher runs /Applications/PR Watch.app, with its settings, not this copy. Run it from here")
         page.click("#takeWatcher")
         self.assertEqual(page.js("window.acted"), "take-watcher")
+        banner = "(g => { state.watcher.elsewhere = null; state.github = Object.assign({repos: ['api', 'web'], detail: 'x'," \
+                 " asOf: null}, g); renderBanner(); return [$('banner').textContent, $('banner').className]; })"
+        self.assertEqual(page.js(banner + "({kind: 'offline', every: true, hosts: ['github.example.com'], since: '2026-09-25T01:38:00Z'})"),
+                         ["Can't reach github.example.com from this Mac since " + page.js("when('2026-09-25T01:38:00Z')")
+                          + " · check the VPN or the networkdetails", "banner show amber"])
+        self.assertEqual(page.js(banner + "({kind: 'down', every: true})")[0], "GitHub down for every repodetails",
+                         "every repo alike: one line, not their names")
+        self.assertEqual(page.js(banner + "({kind: 'error', every: false})")[0], "GitHub error in api, webdetails")
         setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         setup.js("S.importFrom = {where: '/Users/me/pr-watch'}; S.configured = false; step = 0; render();"
                  " post = async path => { window.posted = path; return {ok: true, message: 'imported'}; }; 0")

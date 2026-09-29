@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A spotty network: calls tried again, and errors that say what is wrong now
+
+- **Fixed** A GitHub call that fails on the network (a timeout, a reset or refused connection, a DNS failure, GitHub's 502/503/504) is tried again after about 2, 4 and 8 s before it counts as an error, so a short hiccup no longer turns into errors in every repo. A change on GitHub (a comment, a hold, an approval) is tried again only when it never reached GitHub, so nothing is posted twice. A 4xx or a GraphQL error is not tried again. Right after a host ran out of tries, the other calls to it try once for a minute, so a check with the VPN off does not wait 14 s per call.
+- **Changed** When this Mac cannot reach GitHub (the VPN off, no network), the chip says "Can't reach GitHub · VPN?" and the banner "Can't reach github.example.com from this Mac since 01:38 · check the VPN or the network", instead of "GitHub down". A 5xx from GitHub still says "GitHub down". When every repo fails the same way, one line says so, without every repo's name.
+- **Changed** The Errors panel: the same failure to one host is one record naming the repos (and the update check) that met it, closed once that host answers again. "The watcher is not loaded" closes once the watcher runs again; a step a background review was refused closes after a later pass in that repo without one, or after an update.
+- **Changed** The Errors panel lists the open errors first; the acknowledged ones and those that work again fold under "Resolved (N)". The Errors badge counts the open ones only.
+
 ## v1.9.10 · 2026-09-29
 
 ### The countdown in minutes

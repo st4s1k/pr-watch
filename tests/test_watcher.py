@@ -183,7 +183,7 @@ class Watcher(unittest.TestCase):
             self.assertEqual(state["lastGoodAt"], good)
             self.assertEqual({name: entry["waiting"] for name, entry in state["repos"].items()}, waiting)
             self.assertIsNotNone(state["badSince"])
-            self.assertEqual({e["kind"] for e in state["repos"].values()}, {"down"})
+            self.assertEqual({e["kind"] for e in state["repos"].values()}, {"offline"})
             for line in box.state_file("actions.log").splitlines():   # gh's hint lines stay on the same line
                 self.assertRegex(line, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ ")
 
@@ -199,11 +199,10 @@ class Watcher(unittest.TestCase):
             self.assertEqual(sorted(line.split(" failed: ")[0] for line in lines),
                              ["api block", "api watch", "web block", "web watch"], lines)
             self.assertEqual(sorted(health(box)["failing"]), ["api block", "api watch", "web block", "web watch"])
-            down = errors(box)
-            self.assertEqual(sorted(message.split(" failed: ")[0] for message in down),
-                             ["api block", "api watch", "web block", "web watch"])
-            self.assertEqual({(r["source"], r["severity"], r["count"], r["link"], r["recoveredAt"]) for r in down.values()},
-                             {("watcher", "warning", 3, "https://www.githubstatus.com", None)})
+            down = errors(box)                          # one record for the host, naming the repos
+            self.assertEqual([(r["source"], r["severity"], r["count"], r["link"], r["recoveredAt"]) for r in down.values()],
+                             [("network", "warning", 12, None, None)])
+            self.assertEqual(list(down), ["Can't reach github.com from this Mac · check the VPN or the network (api, web)"])
             box.hosts(lambda h: h["github.com"].update(state="ok"))
             box.run(CYCLE)
             box.run(CYCLE)
@@ -211,11 +210,25 @@ class Watcher(unittest.TestCase):
             self.assertEqual(sorted(line.split(" recovered ")[0] for line in back),
                              ["api block", "api watch", "web block", "web watch"], back)
             self.assertEqual(health(box)["failing"], {})
-            self.assertTrue(all(r["recoveredAt"] and r["count"] == 3 for r in errors(box).values()), errors(box))
+            self.assertTrue(all(r["recoveredAt"] and r["count"] == 12 for r in errors(box).values()), errors(box))
             self.assertEqual(box.run(CYCLE, env={"DRY_RUN": "1"}).returncode, 0)
             box.hosts(lambda h: h["github.com"].update(state="down"))
             box.run(CYCLE, env={"DRY_RUN": "1"})
-            self.assertEqual({r["count"] for r in errors(box).values()}, {3}, "a dry run writes nothing")
+            self.assertEqual({r["count"] for r in errors(box).values()}, {12}, "a dry run writes nothing")
+
+    def test_the_watcher_not_loaded_closes_once_it_runs_again(self):
+        """Item: the critical "The watcher is not loaded: launchctl bootstrap failed" stayed open after the watcher ran
+        again."""
+        with Sandbox() as box:
+            with open(os.path.join(box.state, "errors.log"), "w") as out:
+                out.write(json.dumps({"id": "b1", "key": "background job|the watcher is not loaded: launchctl bootstrap "
+                                      "failed: bootstrap failed: #: input/output error", "source": "background job",
+                                      "severity": "critical", "count": 1, "firstSeen": "2026-09-28T10:00:00Z",
+                                      "lastSeen": "2026-09-28T10:00:00Z", "message": "The watcher is not loaded: "
+                                      "launchctl bootstrap failed: Bootstrap failed: 5: Input/output error"}) + "\n")
+            box.run(CYCLE)
+            [record] = [r for m, r in errors(box).items() if m.startswith("The watcher is not loaded")]
+            self.assertIsNotNone(record.get("recoveredAt"), record)
 
     def test_what_was_posted_is_linked_in_actions_log_and_each_repo_keeps_its_last_good_check(self):
         with Sandbox() as box:

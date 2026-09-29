@@ -744,7 +744,7 @@ class Changes(unittest.TestCase):
         self.box.run(["/usr/bin/python3", os.path.join(os.path.dirname(TESTS), "bin", "pr-watchd.py")])
         d = self.api.status()
         self.assertEqual(d["health"]["level"], "amber", d["health"])
-        self.assertEqual(d["health"]["text"], "GitHub error in api, web")
+        self.assertEqual(d["health"]["text"], "GitHub error in every repo", "one line, not every repo's name")
         for item in d["timeline"]:
             self.assertRegex(item["at"], r"^\d{4}-\d\d-\d\dT")
         self.assertTrue(any(item["short"] == "api: watch failed" for item in d["timeline"]), d["timeline"][:3])
@@ -755,8 +755,9 @@ class Changes(unittest.TestCase):
         proc, base, token = self.box.start_server()
         d = Client(base, token).status()
         counts = {r["name"]: (len(r["prs"]), r["stale"], r["errorKind"]) for r in d["repos"]}
-        self.assertEqual(counts, {"api": (5, True, "down"), "web": (3, True, "down")})
-        self.assertEqual(d["github"]["kind"], "down")
+        self.assertEqual(counts, {"api": (5, True, "offline"), "web": (3, True, "offline")})
+        self.assertEqual((d["github"]["kind"], d["github"]["every"], d["github"]["hosts"]), ("offline", True, ["github.com"]))
+        self.assertIsNotNone(d["github"]["since"])
         self.assertIsNotNone(d["github"]["asOf"])
         mode = oct(os.stat(os.path.join(self.box.state, "dashboard-cards.json")).st_mode & 0o777)
         self.assertEqual(mode, "0o600")
@@ -773,10 +774,10 @@ class Changes(unittest.TestCase):
         self.assertTrue(web["stale"])
         self.assertEqual(len(web["prs"]), 3, "the last good PRs stay")
         self.assertEqual(d["github"]["repos"], ["web"])
-        self.assertEqual(d["github"]["kind"], "down")
-        [record] = [r for message, r in errors(self.box).items() if message.startswith("web: GitHub read failed: ")]
-        self.assertEqual((record["source"], record["severity"], record["link"]), ("dashboard", "warning",
-                                                                                  "https://www.githubstatus.com"))
+        self.assertEqual((d["github"]["kind"], d["github"]["every"]), ("offline", False))
+        [record] = [r for message, r in errors(self.box).items() if message.startswith("Can't reach github.com")]
+        self.assertEqual((record["source"], record["severity"], record["link"], record["message"]),
+                         ("network", "warning", None, "Can't reach github.com from this Mac · check the VPN or the network (web)"))
         self.assertEqual(self.api.status()["errors"], {"open": 1, "worst": "warning"}, "the Errors button's badge")
         self.box.repo("acme/web", lambda r: r.pop("error"))
         self.assertTrue(self.box.wait_for(lambda: not next(r for r in self.api.status()["repos"] if r["name"] == "web")
@@ -972,7 +973,7 @@ class Health(unittest.TestCase):
         box = self.box
         box.hosts(lambda h: h["github.com"].update(state="down"))
         level, text = self.lines(fresh=True)["login:github.com"]
-        self.assertEqual((level, text), ("amber", "cannot reach github.com: error connecting to api.github.com check "
+        self.assertEqual((level, text), ("amber", "Can't reach github.com from this Mac: error connecting to api.github.com check "
                                                   "your internet connection or https://githubstatus.com"))
         self.assertEqual([message for message in errors(box) if message.startswith("gh on")], [])
         self.assertEqual(self.notified("gh on github.com: not logged in"), [])

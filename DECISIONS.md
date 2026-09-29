@@ -160,6 +160,24 @@ shipped is in `CHANGELOG.md`.
 - **The update check runs when the dashboard starts and then every 6 hours** (`update_check_interval` 21600). A
   config with its own value keeps it; **Check for updates** stays; one notification per new release.
   Why: that is how normal apps do it: look at launch, then on a long timer.
+- **A review shows on the PR what it did.** The lock's status names the six steps ("Step 4 of 6") and counts what the
+  review did in each as actions ("done, 14 actions"); a folded "What the review did" lists them per step in a table
+  whose counts add up (the review's own words for each command, files read, searches, one row for pr-watch's
+  bookkeeping), never a finding or a local path. The finished status stays shown, one line with the rest folded;
+  only the latest pass's; the dismissal says "Lock off: this review no longer holds the merge." Spec and accepted
+  examples: `~/Workspace/pr-watch-tools/specs/actions.md` (the maintainer's tools folder).
+  Why: the maintainer: "for transparency, for the author to understand what is being checked"; "steps" meant two
+  things; the old dismissal repeated the finish time.
+- **Every review pass ends with one triage note**, the last thing on the PR: what is still open, or "Nothing
+  outstanding" and how each earlier comment ended.
+  Why: the maintainer: "there are no triage notes anymore, saying that nothing is outstanding" (a PR was approved
+  while it still showed comments, and nothing said why).
+- **Whose PRs get reviewed is a rule per repo, with a global default, and team presets carry it.** Everyone, Only
+  these, or Everyone but these; a repo's own rule replaces the global one; a preset sets the lists (e.g. a shared
+  platform repo: only the team's members). A PR left out is shown folded, never hidden; the Stale-main guard ignores
+  the rule.
+  Why: the maintainer: "white/black lists per repo", "and global", "members of each team should be allowed to review
+  each other's PRs in platform repo", "populated in presets".
 
 ## How we build
 
@@ -188,3 +206,10 @@ shipped is in `CHANGELOG.md`.
   panel; the chip, the banners and actions.log keep working beside it. A new failure path reports there too.
   Why: failures were handled in several places, and some left no trace the user could find.
 - **The public copy keeps the presets out of it, not changed.** The presets in this repo stay as they are.
+- **The queue runner builds the queue, one fresh session per item** (`~/Workspace/pr-watch-tools/run-queue.sh`, in
+  tmux): a session builds and commits; the script runs the full suite (6 jobs), pushes and releases, without tokens;
+  the next item builds while the one before is tested; a lost network waits and retries. Every session and helper
+  runs on Opus. A usage gate pauses builds while the week's use runs 15 points ahead of the calendar. Other Claude
+  sessions' edits to the installed skills are brought into the repo first, made neutral.
+  Why: the maintainer wanted work "done" while away, usage kept down ("more conservative on the token usage"), no
+  Sonnet ("I don't trust sonnet"), and edits from other sessions kept ("pay attention to that in the process").

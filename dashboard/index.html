@@ -85,6 +85,9 @@
 .card .acts .busy { opacity: .5; pointer-events: none; }
 .card .unblock { color: var(--muted); }
 .card .unblock:hover { color: var(--red); }
+.card .acts .revnow:disabled { color: var(--muted); cursor: default; text-decoration: none; }   /* Queued ✓, Queuing… */
+.card > .bgline.queued .meta { color: var(--blue); font-weight: 550; } .card > .bgline.refused .meta { color: var(--red); }
+.card .acts .revnow svg, .card > .bgline.queued svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
 .card .why { margin: 4px 0 8px; font-size: 13.5px; font-weight: 550; }
 .card.me .why { color: var(--me); }
 .card.author .why { color: var(--muted); font-weight: 500; }
@@ -891,12 +894,16 @@ function cardOf(pr) {
   const bg = state.background || {}, key = `${pr.repo}#${pr.number}`;
   if (reviewNowSaid[key] && reviewNowSaid[key].facts !== cardFacts(pr)) delete reviewNowSaid[key];   // a push, a pass, a new limit: said no more
   const quiet = pr.queued && pr.queued.quietUntil;       // waits for its PR to be quiet: counted down each second
-  if (pr.queued && bg.active && pr.turn !== "reviewing") notes.push(quiet ? {quiet} : pr.queued.why === "hours"   // waits for a background pass
+  const asked = pr.queued && pr.queued.asked && !quiet && bg.active && pr.turn !== "reviewing";   // Review now put it in line
+  if (pr.queued && !asked && bg.active && pr.turn !== "reviewing") notes.push(quiet ? {quiet} : pr.queued.why === "hours"   // waits for a background pass
     ? `review: at ${((state.autoReview || {}).hours || {}).from || "the start of the hours"}, in the background`
     : pr.queued.retried ? "review: once more in the background (stopped at its time limit)" : "review: next in the background");
-  else if (reviewNowSaid[key]) notes.push(reviewNowSaid[key].text);   // why Review now did not start it
-  else if (pr.review && pr.turn !== "reviewing") notes.push(pr.review.auto ? "review: auto" : pr.review.text);
-  const reviewNow = bg.active && pr.turn === "me" && (!pr.queued || quiet) && !pr.claim   // also after a pass that was stopped or failed; in the quiet wait: no wait
+  else if (pr.review && pr.turn !== "reviewing" && !reviewNowSaid[key]) notes.push(pr.review.auto ? "review: auto" : pr.review.text);
+  const said = reviewNowSaid[key] && !asked   // why Review now did not start it: in red, where Queued would say when
+    ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
+  const reviewNow = asked ? `<button class="linkbtn revnow" disabled title="In line for a background review: the line under the title says when it starts">Queued ✓</button>`
+    : reviewNowPending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
+    : bg.active && pr.turn === "me" && (!pr.queued || quiet) && !pr.claim   // also after a pass that was stopped or failed; in the quiet wait: no wait
     ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this PR in the background now: it goes first in line, and starts at once when no other review runs">Review now</button>` : "";
   const unblock = pr.rebaseBlock && !pr.liveLock && !pr.holdOverFinding   // dismissing it would lift your finding
     ? `<button class="linkbtn unblock" data-unblock="${esc(key)}" title="Dismiss the Stale-main guard's hold on this PR">Unblock</button>` : "";
@@ -907,9 +914,21 @@ function cardOf(pr) {
   return `<div class="card ${pr.turn}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">
     <div class="top"><span class="tag">${esc(pr.repo)}</span><span class="num">#${pr.number}</span>
       <a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${esc(pr.author)} · ${pr.lines} lines">${esc(pr.title)}</a>${acts}</div>
-    ${pr.turn === "reviewing" ? lockHtml(pr) : why + bgHtml(pr)}
+    ${pr.turn === "reviewing" ? lockHtml(pr) : why + (asked ? queuedHtml(pr) : said) + bgHtml(pr)}
     ${pills.length || notes.length ? `<div class="pills">${pills.join("")}${notes.map(n => n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}">${esc(quietText(n.quiet))}</span>` : `<span class="note">${esc(n)}</span>`).join(" · ")}</div>` : ""}</div>`;
 }
+function queuedHtml(pr) {                               // Review now's answer, on its card at once: when its pass starts
+  const bg = state.background || {}, q = pr.queued, running = (bg.running || []).map(k => k.replace("#", " #"));
+  const hours = (state.autoReview || {}).hours || {}, manual = Number((state.watcher || {}).interval) === 0;
+  const place = q.place > 1 ? `${ordinal(q.place)} in line · ` : "";
+  const text = q.why === "hours" || hours.active === false ? `Review queued · starts at ${hours.from || "the start of the hours"}`
+    : (state.watcher || {}).paused ? `Review queued · starts when you resume`
+    : running.length ? `Review queued · ${place}starts ${manual ? "at the first Check now " : ""}after ${running.join(", ")}`
+    : bg.failing ? `Review queued · can't start yet: ${bg.failing.why}`
+    : q.place > 1 ? `Review queued · ${place}starts after the one before it` : "";
+  return `<div class="bgline queued"><span class="meta">${text ? esc(text) : ICON.spinner + "Review starting…"}</span></div>`;
+}
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 function quietText(until) {                            // "review in 3 min, after the PR is quiet"; Manual: at Check now
   const left = Math.ceil((Date.parse(until) - Date.now()) / 60000);
   if (left <= 0) return "review: next in the background";
@@ -923,6 +942,7 @@ function quietRow(pr) {
 }
 let quietOpen = false;
 const reviewNowSaid = {};                              // "web#77": {text, facts}: why Review now did not start it, on its card
+const reviewNowPending = new Set();                    // "web#77": pressed, the answer not in yet
 const cardFacts = pr => [pr.turn, pr.head, pr.reason, !!pr.queued, (pr.review || {}).text].join(" ");   // ... while these stay
 function renderPrs() {
   const repos = state.repos || [];
@@ -1292,9 +1312,11 @@ async function endSession(button) {                     // Stop asks first: the 
 }
 async function reviewNow(button) {                      // in line for a background pass; the toast and the card say what next
   const key = button.dataset.revnow, [repo, pr] = key.split("#");
-  const body = await act("review-now", button, {repo, pr: Number(pr)});
-  if (!body) return;
-  delete reviewNowSaid[key];
+  reviewNowPending.add(key); delete reviewNowSaid[key]; renderPrs();   // the button answers at once
+  while (busy) await new Promise(done => setTimeout(done, 100));   // another control's answer first
+  const body = await act("review-now", null, {repo, pr: Number(pr)});
+  reviewNowPending.delete(key);
+  if (!body) { renderPrs(); return; }
   const card = allPrs().find(p => p.repo === repo && p.number === Number(pr));
   if (!body.ok && card) reviewNowSaid[key] = {text: body.message.replace(/^\S+ #\d+: /, ""), facts: cardFacts(card)};
   renderPrs();

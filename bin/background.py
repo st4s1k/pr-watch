@@ -659,11 +659,7 @@ def take_next(config, needs, now, pick=True, skip=()):
                    and (entry["repo"] not in needs or entry.get("pr") in needs[entry["repo"]])]
         if pick and on:
             claims = prwatch.live_claims(config, now)
-            asked = sorted((e for e in reversed(entries) if e.get("asked")), key=lambda e: e.get("at") or "",
-                           reverse=True)                  # a tie: the one put in line last
-            line = asked + sorted((e for e in entries if not e.get("asked")),
-                                  key=lambda e: (bool(e.get("retried")), e.get("lines") or 0, e.get("at") or ""))
-            for entry in line:
+            for entry in in_order(entries):
                 if entry["repo"] in skip:
                     continue
                 quiet = prwatch.quiet_until(config, entry)
@@ -679,6 +675,14 @@ def take_next(config, needs, now, pick=True, skip=()):
         if len(entries) != count:
             prwatch.write_json(path, entries)
     return picked
+
+
+def in_order(entries):
+    """The line's order: the ones asked for with Review now first (the latest ask first; a tie: the one put in line
+    last), then smallest first, a retry after its time limit last."""
+    asked = sorted((e for e in reversed(entries) if e.get("asked")), key=lambda e: e.get("at") or "", reverse=True)
+    return asked + sorted((e for e in entries if not e.get("asked")),
+                          key=lambda e: (bool(e.get("retried")), e.get("lines") or 0, e.get("at") or ""))
 
 
 def settle(config, sessions, now):
@@ -1024,7 +1028,9 @@ def listing(config):
     """{"active", "why", "failing": {why, since} while no PR can start (not logged in, tmux) else None,
     "sessions": {"web#77": {name, phase "reviewing"|"open", startedAt, endsAt, closesAt, asking (since when it may
     wait for an answer, or None), attach}}, "queue": {"web#78": {why "auto"|"hours", at, retried (its one more try
-    after its time limit: only then), quietUntil (while it waits for its PR to be quiet: only then)}}}: the files as the last turn (a cycle, the time keeper) left them."""
+    after its time limit: only then), asked (Review now: only then), place (1 = next to start, among the ones that may
+    start now: only for those), quietUntil (while it waits for its PR to be quiet: only then)}}, "running": ["web#77"]
+    (the passes that run)}: the files as the last turn (a cycle, the time keeper) left them."""
     sessions = {}
     for name, record in load(home(config, "sessions.json"), {}).items():
         try:
@@ -1036,15 +1042,24 @@ def listing(config):
                 "asking": None if done else record.get("asking"), "attach": f"tmux attach -t {name}"}
         except (KeyError, TypeError, ValueError):         # a record written by hand: the watcher's next turn drops it
             continue
-    waiting = {}
-    for entry in load(home(config, "queue.json"), []):
+    waiting, place = {}, 0
+    by_name, claims = {repo["name"]: repo for repo in config["repos"]}, prwatch.live_claims(config)
+    for entry in in_order(load(home(config, "queue.json"), [])):
         quiet = prwatch.quiet_until(config, entry)
+        quiet = quiet if quiet and quiet > prwatch.clock() else None
+        repo = by_name.get(entry.get("repo")) or {}
+        ready = entry.get("why") == "auto" and not quiet and repo.get("auto_review", True) and bool(repo) \
+            and (entry["repo"], entry.get("pr")) not in claims   # may start at the next free turn
+        if ready:
+            place += 1
         waiting[f"{entry['repo']}#{entry['pr']}"] = dict(
             {"why": entry.get("why"), "at": entry.get("at")}, **({"retried": True} if entry.get("retried") else {}),
-            **({"quietUntil": stamp(quiet)} if quiet and quiet > prwatch.clock() else {}))
+            **({"asked": True} if entry.get("asked") else {}), **({"place": place} if ready else {}),
+            **({"quietUntil": stamp(quiet)} if quiet else {}))
     on, why = active(config)
     failing = load(home(config, "failing.json"), {}).get("") if on else None
-    return {"active": on, "why": why, "failing": failing, "sessions": sessions, "queue": waiting}
+    running = sorted(key for key, entry in sessions.items() if entry["phase"] == "reviewing")
+    return {"active": on, "why": why, "failing": failing, "sessions": sessions, "queue": waiting, "running": running}
 
 
 def hhmm(text):

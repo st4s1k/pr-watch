@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Review now answers at once, and a hold's words follow the push
+
+- **Changed** Review now answers the moment you press it: the button says "Queuing…", then "Queued ✓", and the card gets its own line: "Review queued · starts after orders #142" (with its place in line when others go first), "starts at 08:00" outside the working hours, "starts when you resume" when paused, or "Review starting…" when nothing else runs. The line comes from the server's answer and stays after a reload. A refusal (over a limit, nothing new since the last pass) shows in red on the card at once, with the reason.
+- **Fixed** A Stale-main guard hold kept its old words ("Checks ran against main@a1b2c3d; main is now e4f5a6b") for minutes after the author's rebase, while GitHub had not yet worked out the merge of the new head. It is now released at the first check that sees the checks ran on the latest main: GitHub runs a PR's checks only when it merges clean.
+
 ## v1.9.11 · 2026-09-29
 
 ### A spotty network: calls tried again, and errors that say what is wrong now

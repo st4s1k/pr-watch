@@ -1873,7 +1873,8 @@ class BackgroundSessions(unittest.TestCase):
 
     def test_the_cards_show_each_session_and_what_waits(self):
         data = self.api.status()
-        self.assertEqual(data["background"], {"active": True, "why": None, "failing": None, "wanted": True})
+        self.assertEqual(data["background"], {"active": True, "why": None, "failing": None, "wanted": True,
+                                              "running": ["api#209"]})
         running = pr(data, "api", 209)
         self.assertEqual((running["turn"], running["reason"], running["since"]),
                          ("reviewing", "Starting in the background", self.started), "no lock posted yet")
@@ -1898,10 +1899,12 @@ class BackgroundSessions(unittest.TestCase):
                          {"why": "Claude Code is not logged in (claude auth login)", "since": self.ended})
         os.remove(os.path.join(self.box.home, ".claude", "skills", "pr-review", "SKILL.md"))
         self.assertEqual(self.api.call("/api/status")[1]["background"],
-                         {"active": False, "why": "the pr-review skill is not installed", "failing": None, "wanted": True})
+                         {"active": False, "why": "the pr-review skill is not installed", "failing": None, "wanted": True,
+                          "running": ["api#209"]})
         self.box.edit_config(lambda c: c["auto_review"].update(enabled=False))
         self.assertEqual(self.api.call("/api/status")[1]["background"],
-                         {"active": False, "why": "automatic review is off", "failing": None, "wanted": False})
+                         {"active": False, "why": "automatic review is off", "failing": None, "wanted": False,
+                          "running": ["api#209"]})
 
     def test_stop_ends_the_pass_and_close_the_window(self):
         self.assertEqual(pr(self.api.status(), "api", 209)["turn"], "reviewing")
@@ -1932,6 +1935,14 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual(review_now("web", 81),
                          (200, "web #81 is first in line: it starts at the first check after the review that runs now"))
         self.assertEqual(pr(self.api.status(), "web", 81)["queued"]["why"], "auto")
+        code, answer = self.api.call("/api/action", {"action": "review-now", "repo": "web", "pr": 81})
+        self.assertEqual((pr(answer["status"], "web", 81)["queued"], answer["status"]["background"]["running"]),
+                         ({"why": "auto", "at": pr(answer["status"], "web", 81)["queued"]["at"], "asked": True,
+                           "place": 1}, ["api#209"]), "the answer says where it stands: its card shows it at once")
+        self.assertNotIn("place", pr(self.api.status(), "api", 215)["queued"], "it waits for the working hours")
+        self.box.edit_config(lambda c: [repo.update(auto_review=False) for repo in c["repos"] if repo["name"] == "web"])
+        self.assertNotIn("place", pr(self.api.status(), "web", 81)["queued"], "its repo off: it will not start")
+        self.box.edit_config(lambda c: [repo.update(auto_review=True) for repo in c["repos"] if repo["name"] == "web"])
         self.assertIn("web PR 81: background review asked for from the dashboard", self.box.state_file("actions.log"))
         self.api.call("/api/action", {"action": "review-stop", "repo": "api", "pr": 209})    # stopped: nothing runs
         self.assertEqual(review_now("api", 209), (200, "api #209: review starting in the background"))
@@ -1957,7 +1968,8 @@ class BackgroundSessions(unittest.TestCase):
                          [("optional", "brew install tmux", "brew-tmux"),     # Homebrew (the fake) is there
                           ("optional", "brew install --cask claude-code", "brew-claude")])
         self.assertEqual(api.call("/api/status")[1]["background"],
-                         {"active": False, "why": "tmux is not installed", "failing": None, "wanted": True})
+                         {"active": False, "why": "tmux is not installed", "failing": None, "wanted": True,
+                          "running": ["api#209"]})
         code, answer = api.call("/api/setup/fix", {"action": "brew-tmux"})
         self.assertEqual(code, 200, answer)
         self.assertEqual(self.box.lines("brew.log"), [["install", "tmux"]])
@@ -1975,6 +1987,7 @@ class Wizard(unittest.TestCase):
             config = dict(state["defaults"], github_host="github.com", me="octo-reviewer", title="Wizard PR watch",
                           state_dir=box.state, label=f"test.pr-watch.{box.id}", tickets_dir=os.path.join(box.home, "t"),
                           update_check_interval=0, session_list=True,
+                          working_hours={"from": "00:00", "to": "00:00"},   # all day: its PRs notify at any hour
                           repos=[{"repo": "acme/api", "name": "api", "blocker": True},
                                  {"repo": "acme/web", "name": "web", "blocker": True}])
             hook_dir = os.path.join(box.home, "code", "api")

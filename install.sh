@@ -138,6 +138,8 @@ else
 fi
 DOMAIN=gui/$(id -u)
 START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+# Install turns a watcher you shut down on again
+[ -z "$("$PY" "$REPO_DIR/bin/prwatch.py" off-state)" ] || run "$PY" "$REPO_DIR/bin/prwatch.py" off-clear
 PAUSED=$("$PY" "$REPO_DIR/bin/prwatch.py" pause-state)           # "since <iso> until <iso|resume>"
 # the first check runs at load, as Check now's does, also when the last one ended less than an interval ago
 if [ "$INTERVAL" != 0 ] && [ -z "$PAUSED" ]; then run touch "$STATE/.pr-watchd.check-now"; fi

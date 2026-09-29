@@ -127,6 +127,7 @@ struct Summary: Decodable {
     let configured: Bool
     let yourTurn: Int
     let paused: Bool
+    let off: Bool?                         // Shut down on the dashboard (an older server leaves it out)
     let checking: Bool
     let update: String?
 }
@@ -556,11 +557,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func rebuildMenu() {
         let count = summary?.yourTurn ?? 0
         status.button?.title = count > 0 ? " \(count)" : ""
-        status.button?.appearsDisabled = summary == nil || summary?.paused == true
+        let off = summary?.off == true
+        status.button?.appearsDisabled = summary == nil || summary?.paused == true || off
         NSApp.dockTile.badgeLabel = count > 0 ? "\(count)" : nil
         let line: String
         if let found = summary {
             line = !found.configured ? "Not set up yet"
+                : off ? "Watcher off"
                 : found.paused ? "Paused"
                 : count == 0 ? "Nothing waits for you"
                 : count == 1 ? "1 PR: your turn" : "\(count) PRs: your turn"
@@ -581,14 +584,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let items: [(String, Selector, String)] = [
             ("Open Dashboard", #selector(showDashboard(_:)), "0"),
             (summary?.checking == true ? "Checking…" : "Check Now", #selector(checkNow(_:)), ""),
-            (summary?.paused == true ? "Resume" : "Pause", #selector(pauseOrResume(_:)), ""),
+            off ? ("Power On", #selector(powerOn(_:)), "")
+                : (summary?.paused == true ? "Resume" : "Pause", #selector(pauseOrResume(_:)), ""),
             ("Settings…", #selector(showSettings(_:)), ","),
         ]
         for (title, action, key) in items {
             let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
             entry.target = self
             entry.isEnabled = action == #selector(showDashboard(_:)) || action == #selector(showSettings(_:))
-                || summary?.configured == true
+                || summary?.configured == true && !(off && action == #selector(checkNow(_:)))
             menu.addItem(entry)
         }
         menu.addItem(.separator())
@@ -613,6 +617,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     @objc func pauseOrResume(_ sender: Any?) {
         api("/api/action", post: ["action": summary?.paused == true ? "resume" : "pause"]) { _ in self.poll() }
+    }
+
+    @objc func powerOn(_ sender: Any?) {
+        api("/api/action", post: ["action": "power-on"]) { _ in self.poll() }
     }
 
     @objc func toggleLogin(_ sender: Any?) {

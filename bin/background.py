@@ -551,6 +551,8 @@ def start_next(config, needs, now):
             said += not_started(config, failing, repo, entry, failure, now)
             continue
         started_again(config, failing, repo["name"])
+        if prwatch.off_state(config) or prwatch.pause_state(config):   # Shut down or Pause during the clone or
+            break                                                      # fetch: it stays in line, nothing starts
         try:
             with locked(path):
                 sessions = load(path, {})
@@ -962,6 +964,8 @@ def hours_start(config, first):
 
 def next_start(config, found, short, first):
     """Review now's (message, start) for a PR first in line."""
+    if prwatch.off_state(config):
+        return f"{short} is in line: its review starts at {first} after you power the watcher on", False
     if prwatch.pause_state(config):
         return f"{short} is in line: its review starts at {first} after you resume", False
     if any(entry["phase"] == "reviewing" for entry in found["sessions"].values()):

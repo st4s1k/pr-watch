@@ -257,6 +257,44 @@ class Pages(unittest.TestCase):
         with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"), "rb") as source:
             return plistlib.load(source)
 
+    def test_shut_down_greys_the_row_and_power_on_brings_it_back(self):
+        """Shut down, first in the row: one dialog with only what applies (a running review: Let it finish or Stop
+        it; the guard's holds with Release them, ticked); then the chip says "Off since", every other control and
+        the presets are greyed and cannot be used, and a strip says what stops, with its own Power on."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}", box=box)
+        self.assertEqual(page.js("[$('controls').firstElementChild.id, $('powerBtn').textContent, $('powerBtn').querySelector('span').offsetWidth > 0]"),
+                         ["powerBtn", "Shut down", True], "with its words where the row has room")
+        page.js("state.background = Object.assign({}, state.background, {running: ['api#214']}); 0")
+        page.click("#powerBtn")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        body = page.js("$('dlgBody').textContent")
+        self.assertIn("api#214 Split the ledger writer is being reviewed.", body)
+        self.assertIn("Let it finish", body)
+        self.assertIn("web#80", body)
+        self.assertEqual(page.js("[document.querySelector('input[name=dlgReview]:checked').value, $('dlgRelease').checked]"),
+                         ["finish", True])
+        page.js("$('dlgRelease').checked = false; 0")      # keep the holds
+        page.click("#dlgB1")                               # Shut down
+        self.assertRegex(page.js("$('chipText').textContent"), r"^Off since \d\d:\d\d$")
+        page.wait("document.getElementById('toastText').textContent.startsWith('Watcher off')")
+        self.assertEqual(box.mutations(), [], "Release them unticked: the holds stay")
+        self.assertRegex(page.js("$('offText').textContent"), r"^The watcher is off since \d\d:\d\d: no PR checks, no reviews, "
+                         r"no updates, and nobody releases (the hold on your PR|the \d+ holds on your PRs)\.$")
+        self.assertEqual(page.js("[$('powerBtn').textContent, $('offStrip').classList.contains('show'), "
+                                 "$('pausedStrip').classList.contains('show'), $('chip').classList.contains('manual')]"),
+                         ["Power on", True, False, True])
+        greyed = "[...document.querySelectorAll('#controls > :not(#powerBtn):not(.sep), #presets')].map(e => e.inert && getComputedStyle(e).opacity)"
+        self.assertEqual(set(page.js(greyed)), {"0.45"})
+        page.click("#stripPower")
+        page.wait("document.getElementById('toastText').textContent === 'Watcher on, checking now'")
+        self.assertEqual(page.js("[$('powerBtn').textContent, $('offStrip').classList.contains('show')]"), ["Shut down", False])
+        self.assertEqual(set(page.js(greyed)), {False})
+        self.assertEqual(page.errors(), [])
+
     def test_check_presets_light_the_interval_and_need_no_reload(self):
         """The watcher reads check_interval at each start (every 10 s), so a preset only saves it."""
         page = self.page()

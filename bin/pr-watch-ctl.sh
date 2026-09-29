@@ -5,6 +5,9 @@
 #                                        pause, the watcher starts again by itself when it ends. Either way it
 #                                        stays loaded: a pause stops the PR checks, never updates
 #                   resume               and a check at once, as Check now (Manual: none)
+#                   shutdown             stops everything (PR checks, reviews, updates): the job is disabled and
+#                                        booted out, and stays off after a login or a restart until power-on
+#                   power-on             loads it again and checks at once, as resume (Manual or paused: none)
 #                   blocker-on [repo] | blocker-off [repo]   the Stale-main guard ("Holds a PR until its checks
 #                                        have run on the latest main."): no repo = the top switch, repo = its short name
 #                   notify-on | notify-off
@@ -28,13 +31,17 @@ PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 loaded() { "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; }
 on_off() { [ -e "$STATE/$1" ] && echo off || echo on; }
 paused() { "$PY" "$HERE/prwatch.py" pause-state; }
+off() { "$PY" "$HERE/prwatch.py" off-state; }                   # "since <iso>" while shut down
 manual() { [ "$(cfg check_interval)" = 0 ]; }                   # check_interval 0: only Check now checks
 hhmm() { date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$1" +%s 2>/dev/null | xargs -I{} date -r {} "+%H:%M"; }
 looks() { [ "$(cfg update_check_interval)" != 0 ]; }            # update_check_interval 0: no update look by itself
 
 status() {
-  held=$(paused)
-  if [ -n "$held" ]; then
+  held=$(paused); down=$(off)
+  if [ -n "$down" ]; then
+    set -- $down
+    echo "Watcher: off since $(hhmm "$2"): no PR checks, no reviews, no updates ($0 power-on)"
+  elif [ -n "$held" ]; then
     set -- $held
     if [ "$4" = resume ]; then end="until you resume"; else end="until $(hhmm "$4")"; fi
     if ! loaded; then end="$end (not loaded, so no update runs either: $0 resume)"   # a pause of an older version
@@ -75,7 +82,53 @@ open_log() {
   if [ -d "/Applications/Visual Studio Code.app" ]; then open -a "Visual Studio Code" "$STATE/$1"; else open -t "$STATE/$1"; fi
 }
 
+off_first() { [ -z "$(off)" ] || { echo "The watcher is off: Power on first"; exit 1; }; }
+
+shutdown() {
+  # the marker first: a start that comes meanwhile does nothing (pr-watchd.py, tick_due), and a check that runs skips
+  # what is left of it; it is waited for (up to 45 s), so no review starts half recorded and no update stops half way.
+  # disable keeps launchd from loading the job at the next login, bootout ends it
+  "$PY" "$HERE/prwatch.py" off-write || exit 1
+  rm -f "$STATE/.pr-watchd.check-now"
+  "$PY" "$HERE/prwatch.py" wait-idle 45 || true
+  "$LAUNCHCTL" disable "$DOMAIN/$LABEL"
+  out=$("$LAUNCHCTL" bootout "$DOMAIN/$LABEL" 2>&1)
+  for _ in 1 2 3 4 5 6 7 8 9 10; do loaded || break; sleep 0.5; done
+  if loaded; then                                    # the marker stays: every start does nothing while it is there
+    echo "Watcher off, but launchd still lists it: ${out:-still loaded}"; exit 1
+  fi
+  echo "Watcher off: no PR checks, no reviews, no updates until you power it on"
+}
+
+power_on() {
+  # a Power on that fails leaves it off, as it was (the marker put back, the job disabled again)
+  since=$(off); since=${since#since }
+  "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
+  if [ -n "$(paused)" ]; then check=; running="Watcher on, still paused: Resume to check PRs"
+  elif manual; then check=; running="Watcher on, manual: checks only when you press Check now"
+  else
+    check=1; running="Watcher on, checking now"
+    mkdir -p "$STATE" && : > "$STATE/.pr-watchd.check-now"
+  fi
+  if loaded; then
+    "$PY" "$HERE/prwatch.py" off-clear
+    [ -n "$check" ] && "$LAUNCHCTL" kickstart "$DOMAIN/$LABEL" > /dev/null 2>&1
+    echo "$running"; return
+  fi
+  failed() {
+    rm -f "$STATE/.pr-watchd.check-now"
+    [ -z "$since" ] || "$LAUNCHCTL" disable "$DOMAIN/$LABEL"      # still off: also after a restart
+    echo "$1"; exit 1
+  }
+  [ -f "$PLIST" ] || failed "Watcher not installed: run the setup's Install"
+  "$PY" "$HERE/prwatch.py" off-clear               # RunAtLoad: the start the bootstrap makes must find it gone
+  out=$("$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST" 2>&1) && { echo "$running"; return; }
+  [ -z "$since" ] || "$PY" "$HERE/prwatch.py" off-write "$since"
+  failed "Could not start the watcher: $out"
+}
+
 pause() {
+  off_first
   # the pause file stops the PR checks, also after a restart; the watcher stays loaded, so updates go on
   # (pr-watchd.py runs only its update step while paused), and a timed pause ends by itself
   if [ -n "${1:-}" ] && [ "$1" -gt 0 ] 2>/dev/null; then
@@ -89,6 +142,7 @@ pause() {
 }
 
 resume() {
+  off_first
   # a check at once, as Check now asks for one (the flag): the last one may have ended a minute ago, and the next
   # would come only an interval after it. Manual: no check by itself
   "$PY" "$HERE/prwatch.py" pause-clear
@@ -109,6 +163,7 @@ resume() {
 }
 
 run_now() {
+  off_first
   if [ -n "$(paused)" ] || ! loaded; then echo "Resume first"; exit 1; fi
   mkdir -p "$STATE" && : > "$STATE/.pr-watchd.check-now"       # this start checks PRs (Manual: the others do not)
   # no -k: a start that runs goes on (launchd starts no second copy of it), and checks again at its end for the flag
@@ -120,6 +175,8 @@ case "$1" in
   status)      status ;;
   pause)       pause "${2:-}" ;;
   resume)      resume ;;
+  shutdown)    shutdown ;;
+  power-on)    power_on ;;
   run)         run_now ;;
   blocker-on)  if [ -n "$2" ]; then "$PY" "$HERE/prwatch.py" set-blocker "$2" true; else rm -f "$STATE/.pr-watchd.no-block" && echo "Stale-main guard on"; fi ;;
   blocker-off) if [ -n "$2" ]; then "$PY" "$HERE/prwatch.py" set-blocker "$2" false; else mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-block" && echo "Stale-main guard off"; fi ;;
@@ -136,6 +193,7 @@ case "$1" in
   *)           me=$(basename "$0")
                echo "usage: $me status | run | events | log | notify-test"
                echo "       $me pause [seconds] | resume"
+               echo "       $me shutdown | power-on    off: no checks, reviews or updates, also after a restart"
                echo "       $me blocker-on [repo] | blocker-off [repo]    Stale-main guard: holds a PR until its checks"
                echo "                                                     have run on the latest main (no repo: top switch)"
                echo "       $me notify-on | notify-off"

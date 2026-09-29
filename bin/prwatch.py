@@ -30,6 +30,9 @@ As a command (used by the shell scripts):
     prwatch.py pause-write <seconds>     write the pause file (0 = until resumed); prints when it ends
     prwatch.py pause-clear               remove the pause file
     prwatch.py pause-state               "since <iso> until <iso|resume>" while paused, else nothing
+    prwatch.py off-write [<since>] | off-clear | off-state   the Shut down marker: write it, remove it, or
+                                         print its "since <iso>" while the watcher is off (nothing when on)
+    prwatch.py wait-idle [<seconds>]     waits (45 s) for a running check or update step to end; exit 1: still runs
     prwatch.py last-end                  when the last check ended (a stamp), else nothing
     prwatch.py guard-holds               the PRs the Stale-main guard holds now, read from GitHub, one per line
                                          ("web#80<tab><title>"); a repo that could not be read goes to stderr
@@ -126,6 +129,7 @@ GUARD_HINT = "Holds a PR until its checks have run on the latest main."
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 LAUNCHCTL = os.environ.get("PR_WATCH_LAUNCHCTL") or "launchctl"
 PAUSE_FILE = ".pr-watchd.paused"
+OFF_FILE = ".pr-watchd.off"                            # Shut down: the watcher is out of launchd until Power on
 CHECK_NOW_FILE = ".pr-watchd.check-now"                # Check now asked for a check: the start that checks takes it
                                                        # (in Manual only such a start checks)
 DONE_FILE = ".pr-watchd.done"                          # when the last check ended: the next is due check_interval later
@@ -383,12 +387,15 @@ def tick_due():
     Check now asked for one (CHECK_NOW_FILE). Outside the working hours after_hours_interval after it (Off: none),
     and between two the update step alone, every UPDATE_TICK (ALONE_FILE). Paused, the start runs the update step
     alone, every UPDATE_TICK (ALONE_FILE). In Manual every start runs: pr-watchd.py decides (only Check now checks).
+    Shut down (off_state): nothing, also no update step.
     A config.json it cannot read, or a check_interval that is not a number: nothing, quietly (the Health panel's
     Config line says what is wrong)."""
     try:
         config = load()
         every = int(config["check_interval"])
     except (Exception, SystemExit):                     # SystemExit: no config.json
+        return False
+    if off_state(config):                               # Shut down: nothing at all until Power on
         return False
     now = clock()
     if not every:
@@ -580,6 +587,58 @@ def set_paused(config, seconds=0):
 def clear_paused(config):
     try:
         os.remove(pause_path(config))
+        return True
+    except OSError:
+        return False
+
+
+# ---------- shut down (off until Power on) ----------
+
+def off_path(config):
+    return os.path.join(config["state_dir"], OFF_FILE)
+
+
+def off_state(config):
+    """{"since"} while the watcher is shut down (Shut down on the dashboard: out of launchd, disabled, also after a
+    restart), else None. Pause stops only the PR checks; off stops everything, updates too."""
+    try:
+        with open(off_path(config)) as off:
+            info = json.load(off)
+    except (OSError, ValueError):
+        return None
+    return {"since": info.get("since") if isinstance(info, dict) else None}
+
+
+def set_off(config, since=None):
+    os.makedirs(config["state_dir"], exist_ok=True)
+    write_json(off_path(config), {"since": since or now()})
+
+
+def wait_idle(config, seconds):
+    """Waits up to `seconds` for a running check (and an update step) to end: each holds its lock file for its whole
+    run. Shut down writes its marker first, so a check that runs skips what is left of it (paused_meanwhile) and ends
+    soon; stopping it in the middle could leave a review started with no record, or an update half applied.
+    Returns True when none runs."""
+    end = time.time() + seconds
+    while True:
+        busy = False
+        for name in (".pr-watchd.lock", ".update.lock"):
+            try:
+                with open(os.path.join(config["state_dir"], name)) as lock:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.flock(lock, fcntl.LOCK_UN)
+            except BlockingIOError:
+                busy = True
+            except OSError:                             # no lock file: nothing of that kind ran here yet
+                pass
+        if not busy or time.time() >= end:
+            return not busy
+        time.sleep(0.5)
+
+
+def clear_off(config):
+    try:
+        os.remove(off_path(config))
         return True
     except OSError:
         return False
@@ -1055,7 +1114,8 @@ def announce(record, state_dir, config):
     (at the announcement's time); a critical error also with it off, and at night. None while paused (Pause: no
     notifications until you resume). A newer one about the same error replaces the older (terminal-notifier's
     group); a click opens its link."""
-    if pause_state(dict(config, state_dir=state_dir or config["state_dir"])):
+    here = dict(config, state_dir=state_dir or config["state_dir"])
+    if pause_state(here) or off_state(here):           # off: as Pause, no notification at all
         return
     when = parse_stamp(record["noticeAt"]) if record.get("noticeAt") else None
     if record.get("severity") != "critical" and (not notifications_on(config, state_dir)
@@ -2363,6 +2423,16 @@ def main():
         print(until or "resume")
     elif action == "pause-clear":
         clear_paused(config)
+    elif action == "off-write":
+        set_off(config, sys.argv[2] if len(sys.argv) > 2 else None)
+    elif action == "wait-idle":
+        sys.exit(0 if wait_idle(config, int(sys.argv[2]) if len(sys.argv) > 2 else 45) else 1)
+    elif action == "off-clear":
+        clear_off(config)
+    elif action == "off-state":
+        off = off_state(config)
+        if off:
+            print(f"since {off['since']}")
     elif action == "pause-state":
         held = pause_state(config)
         if held:

@@ -315,7 +315,7 @@ class Built(unittest.TestCase, App):
         _, base, token = self.box.start_server(env=self.env, repo=os.path.dirname(server))
         client = Client(base, token)
         code, summary = client.call("/api/summary")
-        self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "checking": False,
+        self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "checking": False,
                                                  "yourTurn": waiting, "update": None}))
         self.assertEqual(client.call("/api/status")[1]["update"]["version"], "v1.0.0")
         self.assertEqual(files_in(self.app), before, "nothing is written into the app (no __pycache__)")

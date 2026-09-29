@@ -51,6 +51,10 @@ if "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; then run "$LAUNCHCTL" b
 if [ -s "$STATE/background/sessions.json" ]; then
   run /usr/bin/python3 "$REPO_DIR/bin/background.py" end-all | sed 's/^/  /' || echo "  closing the review sessions failed"
 fi
+if [ -e "$STATE/.pr-watchd.off" ]; then                    # Shut down disabled the job
+  run "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
+  run rm -f "$STATE/.pr-watchd.off"
+fi
 if [ -e "$STATE/.pr-watchd.paused" ]; then
   run "$LAUNCHCTL" enable "$DOMAIN/$LABEL"                # a pause of an older version disabled the job
   run rm -f "$STATE/.pr-watchd.paused"

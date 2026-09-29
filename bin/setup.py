@@ -311,6 +311,9 @@ def config_checks(raw, gh):
         items.append(item("required", "missing", f"watcher runs {away['where']}, not this copy ({config['label']})",
                           "the Install step of the setup" if prwatch.APP else "./install.sh", "install",
                           key="watcher"))
+    elif prwatch.off_state(config):                      # shut down by you: a choice, not a missing piece
+        items.append(item("required", "ok", f"watcher off ({config['label']}): Power on on the dashboard",
+                          key="watcher"))
     elif not prwatch.agent_loaded(config["label"]):      # paused too: a pause of an older version took it out
         items.append(item("required", "missing", f"watcher not loaded ({config['label']})" + (", paused" if held else ""),
                           "./install.sh", "install", key="watcher"))
@@ -716,6 +719,11 @@ def watcher_line(config, now):
         return health_line("watcher", "Watcher", "amber", f"runs {away['where']}, with its settings, not this copy",
                            "Press Run it from here, on top of the dashboard.")
     loaded = prwatch.agent_loaded(config["label"])
+    off = prwatch.off_state(config)
+    if off:                                             # shut down by you: said, never an error
+        return health_line("watcher", "Watcher", "amber",
+                           f"off since {prwatch.when(off['since'], now)}: no PR checks, no reviews, no updates",
+                           "Press Power on.")
     if held:
         until = f"until {prwatch.when(held['until'], now)}" if held["until"] else "until you resume"
         paused = f"paused since {prwatch.when(held['since'], now)}, {until}"
@@ -849,7 +857,7 @@ def repo_lines(config, now):
     (failure_advice)."""
     saved = prwatch.read_health(config)
     every = prwatch.check_every(config, now)
-    old = 3 * every if every and not prwatch.pause_state(config) else None
+    old = 3 * every if every and not (prwatch.pause_state(config) or prwatch.off_state(config)) else None
     lines = []
     for repo in config["repos"]:
         entry = (saved.get("repos") or {}).get(repo["name"])

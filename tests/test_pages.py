@@ -2964,6 +2964,35 @@ class Pages(unittest.TestCase):
 
     # ---------- the update dialog and What's new ----------
 
+    def test_check_for_updates_with_auto_update_on_installs_at_once(self):
+        """The check says install: the dialog opens as "Installing v1.1.0…" and runs Update now's path at once. Not
+        now: the toast says why, the Update button stays and its dialog says it too."""
+        page = self.page()
+        page.js("window.found = {version: 'v1.0.0', release: 'v1.0.0', newVersion: 'v1.1.0', behind: 1, ahead: 0, dirty: [],"
+                " ref: 'origin/main', autoUpdate: true, changes: [], commits: [{sha: 'def5678', title: 'Release v1.1.0'}]};"
+                " window.answer = {ok: true, install: true, notNow: null}; window.updated = []; load = () => {};"
+                " post = async path => Object.assign({update: Object.assign({}, found)}, answer);"
+                " window.plainFetch = fetch; fetch = (url, how) => url.startsWith('/api/update?')"
+                " ? (updated.push(document.getElementById('dlgTitle').textContent), Promise.resolve(new Response(JSON.stringify({ok: true, updated: false, message: 'already up to date'}))))"
+                " : plainFetch(url, how); 0")
+        page.click(".tabrow #checkUpd")
+        self.assertEqual(page.wait("updated.length && updated"), ["Installing v1.1.0…"], "Update now's path, at once")
+        self.assertEqual(page.wait("document.querySelector('#dlgBody .what') && [document.getElementById('dlgTitle').textContent,"
+                                   " document.querySelector('#dlgBody .what').textContent]"),
+                         ["Update available", "Nothing to update"])
+        page.click("#dlgClose")
+        page.js("answer = {ok: true, install: false, notNow: 'a review is running'}; 0")
+        page.click(".tabrow #checkUpd")
+        self.assertEqual(page.wait("document.getElementById('toastText').textContent.includes('not installed')"
+                                   " && document.getElementById('toastText').textContent"),
+                         "Update available: v1.1.0 · not installed now: a review is running")
+        self.assertEqual(page.js("[updated.length, document.getElementById('updBtn').classList.contains('show')]"), [1, True])
+        page.click("#updBtn")
+        self.assertEqual(page.wait("document.getElementById('dialog').classList.contains('open')"
+                                   " && document.querySelector('#dlgBody .warnbox').textContent"),
+                         "Not installed at once: a review is running.")
+        self.assertEqual(page.errors(), [])
+
     def test_the_update_dialog_shows_every_release_with_its_changes(self):
         """Two releases behind: the dialog goes from the version here to the newest release and shows both releases,
         each with its changes (the ### sections of CHANGELOG.md). What's new still shows a section from before

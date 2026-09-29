@@ -2353,9 +2353,19 @@ function showUpdate() {
     : `<div class="entry"><div class="etitle">Changes</div><ul>${fallback}</ul></div>`;
   if (u.dirty && u.dirty.length) body = `<div class="warnbox bad">This copy has local changes (${esc(u.dirty.slice(0, 3).join(", "))}${u.dirty.length > 3 ? " …" : ""}). The update will be refused until they are committed or reverted.</div>` + body;
   else if (u.ahead > 0) body = `<div class="warnbox bad">This copy has ${u.ahead} local commit(s) that are not in ${esc(u.newVersion)}. Only a fast-forward is safe, so the update will be refused.</div>` + body;
+  else if (notNow) body = `<div class="warnbox">Not installed at once: ${esc(notNow)}.</div>` + body;
   if (u.autoResult && !u.autoResult.ok) body = `<div class="warnbox">${esc(u.autoResult.message)}</div>` + body;
-  const sub = `<span class="sha">${esc(u.version)}</span> → <span class="sha">${esc(u.newVersion)}</span> · the newest release on ${esc(u.ref)}`;
-  ask({title: "Update available", sub, body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Update now", primary: true, onclick: runUpdate}], focus: "cancel"});
+  ask({title: "Update available", sub: updateSub(u), body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Update now", primary: true, onclick: runUpdate}], focus: "cancel"});
+}
+
+function updateSub(u) {
+  return `<span class="sha">${esc(u.version)}</span> → <span class="sha">${esc(u.newVersion)}</span> · the newest release on ${esc(u.ref)}`;
+}
+
+function installFound() {                               // Check for updates with auto-update on: Update now, at once
+  const u = state.update;
+  ask({title: `Installing ${u.newVersion}…`, sub: updateSub(u), buttons: []});
+  runUpdate();
 }
 
 function progress(rows) {
@@ -2380,6 +2390,7 @@ async function runUpdate() {
   const closeButton = () => { $("dlgFoot").innerHTML = '<button id="dlgClose" class="primary">Close</button>'; $("dlgClose").onclick = () => finish("close"); $("dlgClose").focus(); };
   if (!result.ok || !result.updated) {
     dialogBusy = false;
+    $("dlgTitle").textContent = "Update available";       // not "Installing …" any more
     const colour = result.ok ? "green" : "red", icon = result.ok ? "check" : "cross";
     $("dlgBody").innerHTML = `<div class="done-big"><div class="icon ${colour}">${ICON[icon]}</div>
       <div class="what">${esc(result.ok ? "Nothing to update" : "Not updated")}</div></div>
@@ -2411,13 +2422,17 @@ async function runUpdate() {
   closeButton();
 }
 
+let notNow = null;                                      // why the last Check for updates did not install at once
 async function checkForUpdates() {
   toast("Looking for updates…");
   try {
     const body = await post("/api/update/check");
     if (state && body.update) { state.update = body.update; renderVersion(); }
     const u = body.update || {};
-    toast(body.ok ? (u.behind > 0 ? `Update available: ${u.newVersion}` : u.newVersion ? "You have the latest version" : `No release on ${u.ref} yet`)
+    notNow = u.dirty && u.dirty.length || u.ahead > 0 ? null : body.notNow || null;   // those the dialog says itself
+    if (state && body.ok && body.install && u.behind > 0) { $("toast").className = "toast"; installFound(); return; }
+    toast(body.ok ? (u.behind > 0 ? `Update available: ${u.newVersion}${notNow ? ` · not installed now: ${notNow}` : ""}`
+                                  : u.newVersion ? "You have the latest version" : `No release on ${u.ref} yet`)
                   : body.message || "Check failed", !body.ok);
   } catch (failure) {
     toast("Check failed", true);

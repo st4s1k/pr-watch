@@ -165,6 +165,11 @@ shipped is in `CHANGELOG.md`.
 - **The update check runs when the dashboard starts and then every 6 hours** (`update_check_interval` 21600). A
   config with its own value keeps it; **Check for updates** stays; one notification per new release.
   Why: that is how normal apps do it: look at launch, then on a long timer.
+- **With auto-update on, Check for updates installs what it finds at once**, on the Update button's safe path. When
+  that is not safe now (a review or another update runs, local changes, diverged) it says why and the Update button
+  stays.
+  Why: the maintainer: "if I press check updates with autoupdate on, I want it to autoupdate, not show the update
+  button".
 - **A review shows on the PR what it did.** The lock's status names the six steps ("Step 4 of 6") and counts what the
   review did in each as actions ("done, 14 actions"); a folded "What the review did" lists them per step in a table
   whose counts add up (the review's own words for each command, files read, searches, one row for pr-watch's

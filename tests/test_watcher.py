@@ -145,6 +145,26 @@ class Watcher(unittest.TestCase):
             self.assertEqual(len(box.calls()), calls)
             self.assertEqual(box.state_file(".pr-watchd.last"), "")
 
+    def test_a_cycle_while_off_does_nothing_at_all(self):
+        """Shut down: no PR check, not even the update step a pause keeps; the tick has nothing to do either."""
+        with Sandbox() as box:
+            box.run([os.path.join(REPO, "bin", "prwatch.py"), "off-write"])
+            open(os.path.join(box.state, ".pr-watchd.check-now"), "w").close()
+            box.run(CYCLE)
+            self.assertEqual((box.calls(), box.state_file(".pr-watchd.last"), box.state_file(".pr-watchd.update-step")),
+                             ([], "", ""))
+            self.assertIn("since ", box.run([os.path.join(REPO, "bin", "prwatch.py"), "off-state"]).stdout)
+
+    def test_shut_down_waits_for_the_check_that_runs(self):
+        """Stopped in the middle, a check could leave a review started with no record: Shut down waits (45 s at
+        most) while a check holds its lock."""
+        with Sandbox() as box:
+            wait = [os.path.join(REPO, "bin", "prwatch.py"), "wait-idle", "1"]
+            with open(os.path.join(box.state, ".pr-watchd.lock"), "a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                self.assertEqual(box.run(wait).returncode, 1, "a check runs")
+            self.assertEqual(box.run(wait).returncode, 0)
+
     def test_manual_checks_prs_only_when_check_now_asked(self):
         """Manual (check_interval 0): a start of the LaunchAgent (every 5 min, for updates) checks no PR; a start Check
         now asked for does (it takes the flag pr-watch-ctl.sh run left), and so does a dry run by hand."""

@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Shut down / Power on for the watcher
+- **Added** A Shut down button, first in the controls row. It stops everything: PR checks, reviews and updates,
+  also after a login or a restart, until you press Power on. Pause still stops only the PR checks.
+- **Added** Before it goes off, one dialog asks only what applies: a review that runs (let it finish or stop it)
+  and the Stale-main guard's holds on your PRs (Release them, ticked). A check that runs is let finish first.
+- **Added** While off, the chip says "Off since 14:41", the other controls are greyed, and a strip says what stops,
+  with its own Power on. Power on checks at once (not in Manual or while paused). The menu-bar icon greys and
+  its menu says "Watcher off" with Power On.
+- **Changed** A watcher you shut down is not an error: no "not loaded" alert. Settings, the interval presets and
+  an update keep it off; Install turns it on again; Uninstall removes it as before.
+
 ## v1.10.2 · 2026-09-30
 
 ### The pagers sit on top of their lists

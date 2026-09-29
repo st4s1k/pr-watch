@@ -359,6 +359,9 @@ class Changes(unittest.TestCase):
         self.api = Client(base, token)
         self.api.status()
 
+    def plist(self):
+        return os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist")
+
     def restart(self):
         """A new server reads the cards afresh."""
         self.box.stop(self.proc)
@@ -685,6 +688,110 @@ class Changes(unittest.TestCase):
         self.assertEqual(code, 200, answer)
         self.assertIsNotNone(self.api.status()["watcher"]["paused"]["until"])
 
+    def test_shut_down_stops_everything_and_power_on_checks_at_once(self):
+        """Shut down: the job disabled and booted out, so it stays off after a login or a restart (the marker in the
+        state folder, not config.json); Pause, Resume and Check now wait for Power on; off by choice is no error.
+        Power on: enabled, loaded again, and a check at once, as Resume."""
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        os.remove(os.path.join(self.box.state, ".pr-watchd.check-now"))     # install's own first check
+        target = f"gui/{os.getuid()}/test.pr-watch.{self.box.id}"
+        before = len(self.box.launchctl())
+        code, answer = self.api.call("/api/action", {"action": "shutdown"})
+        self.assertEqual(code, 200, answer)
+        self.assertEqual([call for call in self.box.launchctl()[before:] if call[0] != "print"],
+                         [["disable", target], ["bootout", target]])
+        w, health = answer["status"]["watcher"], answer["status"]["health"]
+        self.assertEqual((w["running"], (health["level"], health["kind"]), health["since"]),
+                         (False, ("grey", "off"), w["off"]["since"]), "the answer carries the state after it")
+        with open(self.box.config) as saved:
+            self.assertNotIn("off", json.dumps(json.load(saved)).lower().replace("offline", ""))
+        d = self.restart()
+        self.assertEqual((bool(d["watcher"]["off"]), d["watcher"]["running"]), (True, False), "off after a restart")
+        for action in ("run", "pause", "resume"):
+            code, answer = self.api.call("/api/action", {"action": action})
+            self.assertEqual((code, answer["message"]), (409, "The watcher is off: Power on first"), action)
+        self.assertNotEqual(self.box.run([os.path.join(REPO, "bin", "pr-watch-ctl.sh"), "resume"]).returncode, 0)
+        self.assertFalse(self.box.launchctl()[-1][0] in ("enable", "bootstrap"), "Resume by hand loads nothing")
+        self.assertEqual(self.api.call("/api/summary")[1]["off"], True)
+        self.assertEqual([r for r in errors(self.box).values() if r["severity"] == "critical"], [])
+        before = len(self.box.launchctl())
+        code, answer = self.api.call("/api/action", {"action": "power-on"})
+        self.assertEqual((code, answer["message"]), (200, "Watcher on, checking now"), answer)
+        self.assertEqual([call for call in self.box.launchctl()[before:] if call[0] != "print"],
+                         [["enable", target], ["bootstrap", f"gui/{os.getuid()}", self.plist()]])
+        w = answer["status"]["watcher"]
+        self.assertEqual((w["off"], w["running"], w["asked"]), (None, True, True), "a check at once")
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.off")))
+
+    def test_power_on_in_manual_or_paused_starts_no_check(self):
+        self.box.edit_config(lambda c: c.update(check_interval=0))
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertEqual(self.api.call("/api/action", {"action": "shutdown"})[0], 200)
+        code, answer = self.api.call("/api/action", {"action": "power-on"})
+        self.assertEqual((code, answer["message"]), (200, "Watcher on, manual: checks only when you press Check now"))
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.check-now")))
+        self.box.edit_config(lambda c: c.update(check_interval=60))
+        self.assertEqual(self.api.call("/api/action", {"action": "pause"})[0], 200)
+        self.assertEqual(self.api.call("/api/action", {"action": "shutdown"})[0], 200)
+        code, answer = self.api.call("/api/action", {"action": "power-on"})
+        self.assertEqual((code, answer["message"]), (200, "Watcher on, still paused: Resume to check PRs"))
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.check-now")))
+        self.assertTrue(answer["status"]["watcher"]["paused"], "the pause stays")
+
+    def test_shut_down_releases_only_what_the_dialog_listed(self):
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertTrue(pr(self.api.status(), "web", 80)["rebaseBlock"])
+        code, answer = self.api.call("/api/action", {"action": "shutdown"})     # Release them unticked
+        self.assertEqual(code, 200, answer)
+        self.assertEqual(self.box.mutations(), [])
+        self.api.call("/api/action", {"action": "power-on"})
+        code, answer = self.api.call("/api/action", {"action": "shutdown", "release": ["web#80"]})
+        self.assertEqual(code, 200, answer)
+        self.assertIn("released web #80", answer["message"])
+        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
+        self.assertIn("released: watcher shut down", json.dumps(self.box.mutations()[0]))
+
+    def test_a_power_on_that_fails_stays_off_and_install_or_uninstall_clear_it(self):
+        """launchd refuses the job: Power on says so and leaves it off (since as before, disabled again). Install
+        powers it on; Uninstall leaves no disabled job and no marker behind."""
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertEqual(self.api.call("/api/action", {"action": "shutdown"})[0], 200)
+        marker = os.path.join(self.box.state, ".pr-watchd.off")
+        label = f"test.pr-watch.{self.box.id}"
+        since = self.box.state_file(".pr-watchd.off")
+        open(os.path.join(self.box.fake, "launchd", label + ".refused"), "w").close()
+        code, answer = self.api.call("/api/action", {"action": "power-on"})
+        self.assertEqual(code, 500, answer)
+        self.assertRegex(answer["message"], r"^Could not start the watcher: ")
+        self.assertEqual((self.box.state_file(".pr-watchd.off"), [c for c in self.box.launchctl() if c[0] != "print"][-1][0]),
+                         (since, "disable"))
+        self.assertEqual(answer["status"]["health"]["kind"], "off")
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.check-now")))
+        os.remove(os.path.join(self.box.fake, "launchd", label + ".refused"))
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertFalse(os.path.exists(marker), "Install powers it on")
+        self.assertTrue(self.api.status()["watcher"]["running"])
+        self.assertEqual(self.api.call("/api/action", {"action": "shutdown"})[0], 200)
+        removed = self.box.run(["./uninstall.sh", "--keep-holds"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
+        self.assertFalse(os.path.exists(marker))
+        self.assertFalse(os.path.exists(os.path.join(self.box.fake, "launchd", label + ".disabled")))
+
+    def test_a_settings_change_while_off_keeps_it_off(self):
+        """A new interval (Manual on: the plist changes) or an update's reapply rewrites the plist, and loads nothing."""
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertEqual(self.api.call("/api/action", {"action": "shutdown"})[0], 200)
+        with open(self.plist()) as written:
+            old = written.read()
+        before = len(self.box.launchctl())
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 0})
+        self.assertEqual(code, 200, answer)
+        self.assertIn("once you power the watcher on", answer["message"])
+        self.assertNotIn("bootstrap", [call[0] for call in self.box.launchctl()[before:]])
+        self.assertTrue(answer["status"]["watcher"]["off"])
+        with open(self.plist()) as written:
+            self.assertNotEqual(written.read(), old, "the plist is the new one")
+
     def test_check_now_says_what_it_did(self):
         self.box.edit_config(lambda c: c["repos"][1].update(blocker=True))
         self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
@@ -719,7 +826,7 @@ class Changes(unittest.TestCase):
         offered = status["update"]["newVersion"] if status["update"].get("behind") else None   # this copy's tags
         calls = len(self.box.calls())
         code, summary = self.api.call("/api/summary")
-        self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "checking": False,
+        self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "checking": False,
                                                  "yourTurn": len(me), "update": offered}))
         self.assertEqual(len(self.box.calls()), calls, "no gh call")
         claims = os.path.join(self.box.state, "claims")
@@ -1004,6 +1111,22 @@ class Health(unittest.TestCase):
         os.remove(os.path.join(box.fake, "launchd", os.path.basename(plist)[:-len(".plist")] + ".loaded"))
         self.assertEqual(self.lines()["watcher"], ("amber", paused + "; not loaded, so no update runs either"),
                          "a pause of an older version took it out of launchd: Resume loads it")
+        self.assertEqual(errors(box), {})
+
+    def test_off_is_a_choice_not_a_problem(self):
+        """Shut down: the job is not loaded, and that is no critical "not loaded" (no error at all), and no repo is
+        late."""
+        box = self.box
+        install_plist(box)
+        old = datetime.now(timezone.utc) - timedelta(hours=5)
+        checks(box, finished=old, repos={"api": {"ok": True, "lastGoodAt": stamp(old)},
+                                         "web": {"ok": True, "lastGoodAt": stamp(old)}})
+        with open(os.path.join(box.state, prwatch.OFF_FILE), "w") as out:
+            json.dump({"since": stamp(old)}, out)
+        lines = self.lines()
+        self.assertEqual((lines["watcher"], lines["repo:api"][0]),
+                         (("amber", f"off since {prwatch.when(stamp(old))}: no PR checks, no reviews, no updates"),
+                          "green"))
         self.assertEqual(errors(box), {})
 
     def test_its_times_name_their_day_as_the_pages_do(self):
@@ -1921,6 +2044,28 @@ class BackgroundSessions(unittest.TestCase):
         code, answer = self.api.call("/api/action", {"action": "review-close", "repo": "web", "pr": 77})
         self.assertEqual((code, answer["message"]), (400, "web #77: no background session"))
         self.assertEqual(self.api.call("/api/action", {"action": "review-stop", "repo": "web"})[1]["message"], "which PR?")
+
+    def test_shut_down_lets_the_running_review_finish_or_stops_it(self):
+        """The Shut down dialog: Let it finish leaves api #209's session running; Stop it ends it as Stop does (claim
+        released, lock dismissed); a finished pass's open window (web #77) is left alone. Review now waits for Power on."""
+        self.assertEqual(pr(self.api.status(), "api", 209)["turn"], "reviewing")
+        code, answer = self.api.call("/api/action", {"action": "shutdown", "review": "finish"})
+        self.assertEqual(code, 200, answer)
+        self.assertEqual([args for args in self.box.tmux() if args[0] == "kill-session"], [])
+        self.assertEqual(pr(self.api.status(), "api", 209)["turn"], "reviewing")
+        self.box.repo("acme/web", lambda data: [pr.update(headRefOid="8" * 40) for pr in data["prs"] if pr["number"] == 81])
+        code, answer = self.api.call("/api/action", {"action": "review-now", "repo": "web", "pr": 81})
+        self.assertEqual((code, answer["message"]),
+                         (200, "web #81 is in line: its review starts at the first check after you power the watcher on"))
+        os.remove(os.path.join(self.box.state, ".pr-watchd.off"))
+        code, answer = self.api.call("/api/action", {"action": "shutdown", "review": "stop"})
+        self.assertEqual(code, 200, answer)
+        self.assertIn("api #209: review stopped", answer["message"])
+        self.assertEqual([args for args in self.box.tmux() if args[0] == "kill-session"],
+                         [["kill-session", "-t", "=pr-watch-api-209"]])
+        self.assertEqual(os.listdir(os.path.join(self.box.state, "claims")), ["api.214.2140000.json"], "its claim released")
+        self.assertIn("api PR 209: background review stopped from Shut down", self.box.state_file("actions.log"))
+        self.assertEqual(list(json.loads(self.box.state_file("background/sessions.json"))), ["pr-watch-web-77"])
 
     def test_review_now_puts_a_card_first_in_line_and_starts_it(self):
         """Seen live: a PR whose pass was stopped had no way back from the dashboard; only a new event queued it."""

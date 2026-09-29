@@ -797,6 +797,27 @@ class PausedOrManual(Copies):
         self.assertFalse(self.loaded(), "an update does not start a watcher someone stopped")
 
 
+    def test_an_update_keeps_a_watcher_you_shut_down_off(self):
+        """Shut down stops updates too, but an update by hand (Update, or the app's own) must not power it on: the new
+        plist is written and nothing is loaded; the off marker stays."""
+        quiet = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
+        self.install()
+        off = self.box.run([os.path.join(self.installed, "bin", "pr-watch-ctl.sh"), "shutdown"], env=quiet)
+        self.assertEqual(off.stdout.strip(), "Watcher off: no PR checks, no reviews, no updates until you power it on")
+        self.assertFalse(self.loaded())
+        since = self.box.state_file(".pr-watchd.off")
+        with open(os.path.join(self.src, "launchd", "pr-watch.plist.template"), "a") as out:
+            out.write("<!-- v1.2.0 -->\n")                # the release changes the LaunchAgent
+        self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
+        before = len(self.box.launchctl())
+        done = self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "apply"], env=quiet,
+                            cwd=self.installed)
+        self.assertIn("watcher plist rewritten; it stays off until you power it on", json.loads(done.stdout)["steps"])
+        self.assertEqual([call[0] for call in self.box.launchctl()[before:] if call[0] != "print"], [])
+        self.assertEqual((self.loaded(), self.box.state_file(".pr-watchd.off")), (False, since))
+        on = self.box.run([os.path.join(self.installed, "bin", "pr-watch-ctl.sh"), "power-on"], env=quiet)
+        self.assertEqual((on.returncode, self.loaded()), (0, True), on.stdout + on.stderr)
+
 class Release(Copies):
     """bin/release.sh in src, with two changes under "## Unreleased": its checks, a dry run, a release. The README
     pictures come from a stub (RELEASE_PICTURES, or stubs of the picture scripts): themes.png with the version in it,

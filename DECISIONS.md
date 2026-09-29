@@ -95,6 +95,12 @@ shipped is in `CHANGELOG.md`.
   new release every `update_check_interval` (a failed look again after 30 min) and, with auto-update on, installs
   it. The pause stays through the update.
   Why: an update posts nothing on GitHub; an install paused with auto-update on stayed 17 commits behind.
+- **Shut down stops everything; Pause stops only the PR checks.** Shut down takes the watcher out of launchd
+  (disabled, so it stays off after a login or a restart) until Power on: no checks, no reviews, no updates. It
+  asks first about a running review and the guard's holds. The dashboard stays up, so Power on is always there.
+  An update or a Settings change keeps it off; Install turns it on. Off by choice is never an error.
+  Why: the maintainer: "I want a power up / shut down button for the watcher"; Pause keeps updates going on
+  purpose, so "off" needed its own control.
 - **Every time on the pages reads the same way: "14:41" today, "yesterday 14:41", "Sat 14:41" within a week, then
   "26 Sept 14:41".** 24 h, whatever the Mac's language. The dashboard's `when()` and `prwatch.when()` (the setup page,
   the Health lines, notifications) keep the same rule.

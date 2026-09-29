@@ -533,7 +533,7 @@ def paused_meanwhile():
     """True when Pause was pressed while this cycle runs. A pause leaves the watcher loaded (updates go on), so it
     no longer ends a check that runs: the guard of each repo still to come and the start of a background pass are
     skipped instead (what waits stays queued until you resume)."""
-    return bool(prwatch.pause_state(CONFIG))
+    return bool(prwatch.pause_state(CONFIG) or prwatch.off_state(CONFIG))
 
 
 def check_now():
@@ -555,6 +555,8 @@ def main():
     CONFIG = prwatch.load()
     STATE = CONFIG["state_dir"]
     os.makedirs(STATE, exist_ok=True)
+    if prwatch.off_state(CONFIG) and not dry_run:      # Shut down: no check, no review, no update until Power on
+        return
     if not dry_run:                                    # launchd runs this: the watcher is loaded again
         prwatch.recovered("background job", "The watcher is not loaded", state_dir=STATE, prefix=True)
     asked = not dry_run and check_now()                # a dry run is by hand: it leaves Check now's flag alone
@@ -711,7 +713,9 @@ def run_background(current):
 
 def check_for_update():
     """Step 3: a look for a new release when one is due, then the announcement of a new release, also of one the
-    dashboard found when it started. Never raises."""
+    dashboard found when it started. Never raises. Shut down meanwhile: none (off: no updates)."""
+    if prwatch.off_state(CONFIG) and not dry_run:
+        return
     try:
         if update.due(CONFIG):
             info = update.check(CONFIG, write=not dry_run)

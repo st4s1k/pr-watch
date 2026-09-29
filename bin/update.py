@@ -954,6 +954,11 @@ def reapply(config, before, after, commits=None):
             steps.append("watcher unchanged")
         elif dry:
             steps.append(f"would rewrite {os.path.basename(plist)} and reload the watcher")
+        elif prwatch.off_state(config):                  # shut down: the new plist waits for Power on
+            with open(plist + ".tmp", "w") as out:
+                out.write(rendered)
+            os.replace(plist + ".tmp", plist)
+            steps.append("watcher plist rewritten; it stays off until you power it on")
         else:
             domain = f"gui/{os.getuid()}"
             prwatch.launchctl("bootout", f"{domain}/{config['label']}")

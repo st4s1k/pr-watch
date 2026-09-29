@@ -39,7 +39,21 @@
 .strip { display: none; margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; background: var(--amber-bg); color: var(--amber);
   font-weight: 600; align-items: center; gap: 10px; }
 .strip.show { display: flex; }
-.strip button { padding: 4px 12px; }
+.strip.off { background: var(--grey-bg); color: var(--text); font-weight: 450; } .strip.off b { font-weight: 700; }
+button.power { display: inline-flex; align-items: center; gap: 7px; color: var(--red); }
+button.power svg { width: 14px; height: 14px; flex: none; }
+button.power.on { color: var(--green); border-color: var(--green); }
+/* a row that would take two lines (fitPower): the button is its icon alone (its name in the tooltip), then the gaps
+   narrow and the separators go; the strip's Power on keeps its words */
+.controls.tight #powerBtn { padding-left: 7px; padding-right: 7px; } .controls.tight #powerBtn span { display: none; }
+.controls.tight #powerBtn + .sep { display: none; }
+.controls.tighter { gap: 7px; } .controls.tighter > .sep { display: none; }
+/* Shut down: every other control waits for Power on */
+.controls.off > :not(#powerBtn):not(.sep), .presets.off { opacity: .45; pointer-events: none; }
+.dialog .pick { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
+.dialog .pick label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
+.dialog .pick .meta { color: var(--muted); font-size: 12.5px; }
+.strip button { padding: 4px 12px; flex: none; white-space: nowrap; }
 .banner { display: none; margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; background: var(--red-bg); color: var(--red); font-weight: 600; }
 .banner.show { display: block; } .banner.amber { background: var(--amber-bg); color: var(--amber); }
 .banner .detail { font-weight: 450; font-size: 12.5px; opacity: .85; margin-left: 6px; }
@@ -405,7 +419,9 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
     </div>
   </header>
 
-  <div class="controls">
+  <div class="controls" id="controls">
+    <button id="powerBtn" class="power"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg><span>Shut down</span></button>
+    <span class="sep"></span>
     <button id="pauseBtn">Pause</button>
     <button id="runBtn" class="primary">Check now</button>
     <span class="sep"></span>
@@ -428,6 +444,7 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
     </span>
   </div>
 
+  <div class="strip off" id="offStrip"><span id="offText"></span><span class="spacer"></span><button id="stripPower" class="power on"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg><span>Power on</span></button></div>
   <div class="strip" id="pausedStrip"><span id="pausedText"></span><span class="spacer"></span><button id="stripResume">Resume</button></div>
   <div class="banner" id="banner"></div>
   <div class="tabrow"><nav class="tabs" id="tabs" aria-label="Repos"></nav>
@@ -648,6 +665,7 @@ function renderChip() {
   else if (h.kind === "ok" && manual) text = "manual · " + (w.lastFinished ? "last check " + when(w.lastFinished) : "no check yet");
   else if (h.kind === "ok") text = w.lastFinished ? "OK · " + ago(w.lastFinished) : "OK";   // from the last finished check
   if (h.kind === "down") text = "GitHub down since " + when(h.since);
+  if (h.kind === "off") text = "Off since " + when(h.since);
   if (h.kind === "paused") text = "Paused since " + when(h.since) + (h.until ? " · until " + when(h.until) : "");
   let ringClass = "ring", offset = full, checking = false, old = "";
   if (dataStale()) {                                     // stop the countdown; the state stays, how old the page is next to it
@@ -681,7 +699,7 @@ function renderChip() {
     + "checking now" + (w.checking && w.asked ? " · again right after" : "");   // Check now pressed during it
   if (checking && h.kind === "ok") text = running;       // alone: an "OK · 2 min ago" next to it reads as stuck
   else if (checking) next = "checking now";              // next to "GitHub down since …": the tooltip says the rest
-  chip.className = "chip " + level + (manual && !checking ? " manual" : "");
+  chip.className = "chip " + level + ((manual || w.off) && !checking ? " manual" : "");   // off: the still hand too
   chip.parentElement.classList.toggle("manual", manual);   // the header: Buy me a coffee's cup alone, also while Check now runs
   const long = h.kind === "offline";                     // its words fill the chip: what comes next only in the tooltip
   $("chipText").textContent = text; $("chipNext").textContent = (long ? "" : next) || old;
@@ -710,13 +728,14 @@ function renderHeader() {
       : o ? `Nobody is watching\n(last seen ${when(o.heartbeat)})` : "Nobody is watching";   // two lines: the header keeps one row
     $("owner").title = o ? `Session ${o.session}, pid ${o.pid}, last heartbeat ${when(o.heartbeat)}` : "No coding-agent session follows the events";
   }
-  const paused = !!w.paused;
-  $("pauseBtn").textContent = paused || !w.running ? "Resume" : "Pause";
-  $("pauseBtn").className = paused || !w.running ? "primary" : "";
+  const paused = !!w.paused, off = !!w.off, stopped = !w.running && !off;
+  renderPower(off);
+  $("pauseBtn").textContent = paused || stopped ? "Resume" : "Pause";
+  $("pauseBtn").className = paused || stopped ? "primary" : "";
   if (!runBusy) {
     $("runBtn").disabled = paused || !w.running;
-    $("runBtn").title = paused || !w.running ? "Resume first" : "Check GitHub now and say what changed";
-    $("runBtn").className = paused || !w.running ? "" : "primary";
+    $("runBtn").title = off ? "Power on first" : paused || !w.running ? "Resume first" : "Check GitHub now and say what changed";
+    $("runBtn").className = (paused || !w.running) && !off ? "" : "primary";   // off: the whole row is greyed
   }
   $("blocker").checked = w.blocker;
   $("blockerSw").title = (state.guardHint || "") + " Top switch: every repo whose own switch is on.";
@@ -732,18 +751,44 @@ function renderHeader() {
   count.textContent = ar.enabled && ar.maxPerDay ? `${ar.today} / ${ar.maxPerDay} today` : "";
   count.className = "autocount" + (ar.enabled && ar.maxPerDay && ar.today >= ar.maxPerDay ? " full" : "");
   const strip = $("pausedStrip");                     // while paused: how long, and what stays held
-  if (paused) {
+  if (paused && !off) {
     const held = state.held || 0;
     $("pausedText").textContent = `Paused ${span(secondsSince(w.paused.since) || 0)}` + (w.paused.until ? ` (until ${when(w.paused.until)})` : "")
       + (held ? `, ${held} PR${held === 1 ? "" : "s"} still blocked by you` : "") + (updatesGoOn() ? `; ${updatesGoOn()}` : "");
     strip.classList.add("show");
   } else strip.classList.remove("show");
   renderPresets();
+  fitPower();
   renderCoffee();
   renderBanner();
   renderVersion();
   renderErrorsBtn();
 }
+
+function renderPower(off) {                           // Shut down / Power on, first in the row; off: the rest greyed
+  const w = state.watcher, held = state.held || 0;
+  $("powerBtn").classList.toggle("on", off);
+  $("powerBtn").querySelector("span").textContent = off ? "Power on" : "Shut down";
+  $("powerBtn").setAttribute("aria-label", off ? "Power on" : "Shut down");
+  $("powerBtn").title = off ? "Start the watcher again: PR checks, reviews and updates" + (Number(w.interval) === 0 || w.paused ? "" : ", and a check at once")
+    : "Stop everything: PR checks, reviews and updates, also after a restart, until you power it on";
+  $("controls").classList.toggle("off", off); $("presets").classList.toggle("off", off);
+  document.querySelectorAll("#controls > :not(#powerBtn):not(.sep), #presets").forEach(el => {
+    el.inert = off;
+    if (off) el.setAttribute("aria-disabled", "true"); else el.removeAttribute("aria-disabled");
+  });
+  $("offText").innerHTML = off ? `<b>The watcher is off</b> since ${esc(when(w.off.since))}: no PR checks, no reviews, no updates`
+    + (held ? `, and nobody releases ${held === 1 ? "the hold on your PR" : `the ${held} holds on your PRs`}` : "") + "." : "";
+  $("offStrip").classList.toggle("show", off);
+}
+
+function fitPower() {                                 // the row keeps to one line where it can: see .controls.tight
+  const row = $("controls"), wraps = () => row.lastElementChild.getBoundingClientRect().top >= $("powerBtn").getBoundingClientRect().bottom;
+  row.classList.remove("tight", "tighter");
+  if (wraps()) row.classList.add("tight");
+  if (wraps()) row.classList.add("tighter");
+}
+addEventListener("resize", () => { if (state) fitPower(); });
 
 function showHours(force) {                           // the from / to fields keep what is typed in them until it is saved
   const h = (state.autoReview || {}).hours;
@@ -1219,6 +1264,42 @@ function resume() {                                   // the button and the chip
     resumedAt = Date.now();
   });
 }
+function powerOn() {                                  // the page shows it on at once; a check starts (not in Manual or paused)
+  act("power-on", $("powerBtn"), {}, w => {
+    const quiet = Number(w.interval) === 0 || !!w.paused;
+    Object.assign(w, {off: null, running: true, asked: !quiet});
+    if (state.health && state.health.kind === "off")      // how GitHub is is not known here: grey until the answer
+      state.health = w.paused ? {level: "grey", kind: "paused", text: "Paused", since: w.paused.since, until: w.paused.until, detail: ""}
+        : {level: "grey", kind: "ok", text: "OK", detail: ""};
+    resumedAt = quiet ? 0 : Date.now();
+  });
+}
+async function shutDown() {                            // one dialog, only what applies: a running review, the guard's holds
+  const running = (state.background || {}).running || [], prs = allPrs();
+  const held = prs.filter(p => p.rebaseBlock && !p.holdOverFinding);
+  const name = key => { const [repo, n] = key.split("#"), p = prs.find(x => x.repo === repo && x.number === Number(n));
+    return `<span class="tag">${esc(repo)}</span><b>#${esc(n)}</b>` + (p ? ` <span class="meta">${esc(p.title)}</span>` : ""); };
+  let body = "";
+  if (running.length) body += `<p>${running.map(name).join(", ")} ${running.length === 1 ? "is" : "are"} being reviewed.</p>`
+    + `<div class="pick"><label><input type="radio" name="dlgReview" value="finish" checked><span>Let ${running.length === 1 ? "it" : "them"} finish <span class="meta">the session ends by itself</span></span></label>`
+    + `<label><input type="radio" name="dlgReview" value="stop"><span>Stop ${running.length === 1 ? "it" : "them"} <span class="meta">as Stop on the card: the lock comes off</span></span></label></div>`;
+  if (held.length) body += `<p>The Stale-main guard holds ${held.length === 1 ? "this PR" : `these ${held.length} PRs`} under your name; nobody releases ${held.length === 1 ? "it" : "them"} while the watcher is off:</p>`
+    + `<ul class="plain">${held.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.title)}</span></li>`).join("")}</ul>`
+    + `<div class="pick"><label><input type="checkbox" id="dlgRelease" checked><span>Release them</span></label></div>`;
+  const choice = await ask({title: "Shut down the watcher?",
+    sub: "No PR checks, no reviews, no updates until you press Power on, also after a restart. The dashboard stays open.",
+    body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Shut down", value: "off", danger: true}], focus: "cancel"});
+  if (choice !== "off") return;
+  const extra = {};
+  if (running.length) extra.review = (document.querySelector('input[name="dlgReview"]:checked') || {}).value || "finish";
+  if (held.length && $("dlgRelease").checked) extra.release = held.map(p => `${p.repo}#${p.number}`);
+  act("shutdown", $("powerBtn"), extra, w => {
+    const since = new Date().toISOString();
+    Object.assign(w, {off: {since}, running: false, asked: false, checking: false});
+    state.health = {level: "grey", kind: "off", text: "Off", since, detail: ""};
+  });
+}
+function powerOrShutDown() { if (state && state.watcher) (state.watcher.off ? powerOn : shutDown)(); }
 function pausing(seconds) {                            // the pause as the page shows it at once
   return w => {
     const since = new Date().toISOString(), until = seconds ? new Date(Date.now() + seconds * 1000).toISOString() : null;
@@ -1343,6 +1424,8 @@ async function unblockPr(repo, pr) {                    // only the guard's own 
   } finally { busy = false; }
 }
 
+$("powerBtn").onclick = powerOrShutDown;
+$("stripPower").onclick = powerOn;
 $("pauseBtn").onclick = pauseOrResume;
 $("stripResume").onclick = resume;
 $("runBtn").onclick = checkNow;

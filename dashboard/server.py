@@ -23,7 +23,12 @@ while someone looks at it.
     GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age,
                            and the session that claimed its review pass), the session that watches the events,
                            timeline (GitHub data cached for 20 s; a repo that fails keeps its last good PRs)
-    POST /api/action       {"action": "pause" [, "seconds": 3600] | "resume" | "run" | "blocker-on" |
+    POST /api/action       {"action": "shutdown" [, "review": "finish"|"stop", "release": [...]] | "power-on"}:
+                           Shut down stops everything (PR checks, reviews, updates; the job disabled and booted
+                           out, off after a restart too, <state_dir>/.pr-watchd.off); "stop" ends the running
+                           background passes as Stop does, "release" dismisses the guard's holds on the PRs
+                           listed. Power on loads it again and checks at once (Manual or paused: none), or
+                           {"action": "pause" [, "seconds": 3600] | "resume" | "run" | "blocker-on" |
                                       "blocker-off" [, "release": [...]] | notify-on|notify-off|auto-review-on|
                                       auto-review-off|open-events|open-log}, or
                            {"action": "repo-blocker-on|repo-blocker-off|repo-auto-review-on|repo-auto-review-off",
@@ -180,7 +185,8 @@ CACHE_SECONDS = 20
 STALE_SECONDS = 120                                  # the page greys out data older than this
 LOCK_SLOW, LOCK_STUCK = 300, 600                     # a "reviewing" lock with no update for this long
 AGE_OLD = 3 * 3600                                   # a card's age turns amber after this
-ACTIONS = {"pause": "pause", "resume": "resume", "run": "run", "blocker-on": "blocker-on",
+ACTIONS = {"pause": "pause", "resume": "resume", "run": "run", "shutdown": "shutdown", "power-on": "power-on",
+           "blocker-on": "blocker-on",
            "blocker-off": "blocker-off", "notify-on": "notify-on", "notify-off": "notify-off",
            "auto-review-on": "auto-review-on", "auto-review-off": "auto-review-off",
            "open-events": "events", "open-log": "log"}
@@ -330,7 +336,7 @@ def watcher(config=None):
     return {"running": running, "installed": os.path.exists(PLIST), "elsewhere": prwatch.watcher_elsewhere(config),
             "lastCheck": last, "lastFinished": prwatch.read_health(config).get("finishedAt"), "lastEnd": end,
             "secondsAgo": ago, "interval": prwatch.interval_of(config), "checking": checking, "afterHours": slow,
-            "paused": prwatch.pause_state(config),
+            "paused": prwatch.pause_state(config), "off": prwatch.off_state(config),
             "asked": os.path.exists(os.path.join(WATCH_DIR, prwatch.CHECK_NOW_FILE)),
             "blocker": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-block")),
             "notify": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-notify"))}
@@ -363,6 +369,9 @@ def health_of(w, health, now=None, fetch=None, looks=False, hosts=None):
     `looks`: the watcher looks for updates by itself (update_check_interval > 0), also while paused.
     `hosts`: each repo's host, named in the tooltip of a chip that cannot reach it."""
     now = now or datetime.now(timezone.utc)
+    if w.get("off"):                                      # shut down by you: a choice, never an error
+        return {"level": "grey", "kind": "off", "text": "Off", "since": w["off"]["since"],
+                "detail": "Shut down: no PR checks, no reviews, no updates until you press Power on."}
     if w.get("paused"):
         stops = "No PR checks, no holds, no PR notifications until you resume."
         if not w.get("running"):                          # a pause of an older version took it out of launchd
@@ -981,7 +990,8 @@ def menu_summary():
     info = new_code_check(update_info())
     waiting = [(repo["name"], number) for repo in config["repos"]
                for number in (health.get(repo["name"]) or {}).get("waiting") or []]
-    return {"configured": config_exists(), "paused": bool(w["paused"]), "checking": w["checking"],
+    return {"configured": config_exists(), "paused": bool(w["paused"]), "off": bool(w["off"]),
+            "checking": w["checking"],
             "yourTurn": sum(1 for key in waiting if key not in reviewing),
             "update": info.get("newVersion") if info.get("behind") else None}
 
@@ -1013,7 +1023,7 @@ def look_for_update():
     except Exception:                                     # e.g. a config.json that does not parse: no look
         return
     try:
-        if int(config.get("update_check_interval") or 0) > 0:
+        if int(config.get("update_check_interval") or 0) > 0 and not prwatch.off_state(config):   # off: no updates
             update.check(config, write=not DRY_RUN)
     except Exception as failure:
         report("updates", "error", f"Update check failed: {failure}", traceback.format_exc(),
@@ -1126,6 +1136,31 @@ def release(configs, only=None, why="guard turned off"):
     return done
 
 
+def after_shutdown(request):
+    """What the Shut down dialog chose, done once the watcher is off (so no check holds a PR again meanwhile):
+    "review": "stop" ends each running background pass as its Stop does (session closed, claim released, lock
+    dismissed); "release": the guard's holds on the PRs the dialog listed are dismissed. Returns [what it did]."""
+    done = []
+    if request.get("review") == "stop":
+        config = prwatch.load()
+        for key in background.listing(config)["running"]:
+            name, number = key.rsplit("#", 1)
+            if DRY_RUN:
+                done.append(f"{name} #{number}: would stop its review (dry run)")
+                continue
+            try:
+                done.append(background.end(config, name, int(number), by="Shut down")[1])
+            except Exception as failure:
+                done.append(f"{name} #{number}: not stopped: {prwatch.one_line(failure, 160)}")
+                report("background reviews", "error", f"Shut down: {name} #{number}'s review not stopped: {failure}",
+                       traceback.format_exc(), "Press Stop on its card.")
+    listed = request.get("release")
+    if isinstance(listed, list) and listed:
+        done += release(repos_config(), listed, why="watcher shut down")
+    cache["at"] = 0.0
+    return done
+
+
 def said(results, limit=4):
     return ", ".join(results[:limit]) + (f" +{len(results) - limit} more" if len(results) > limit else "")
 
@@ -1171,6 +1206,8 @@ def summary(lines):
 def run_check(timeout=150):
     """Starts a check now and waits until it ends. Returns (ok, what it did)."""
     config = prwatch.load()
+    if prwatch.off_state(config):
+        return False, "The watcher is off: Power on first"
     if prwatch.pause_state(config):
         return False, "Resume first"
     if not prwatch.agent_loaded(LABEL):
@@ -1187,6 +1224,8 @@ def run_check(timeout=150):
             return False, why
         end = time.time() + timeout
         while time.time() < end:
+            if prwatch.off_state(config):                 # Shut down meanwhile: the check ends early, or never ends
+                return True, "The watcher was shut down during the check"
             health = prwatch.read_health(config)
             if (health.get("startedAt") or "") >= started and (health.get("finishedAt") or "") >= health["startedAt"]:
                 break
@@ -1288,6 +1327,8 @@ def set_interval(seconds):
     if any("left there" in line for line in done):
         return True, f"{every} saved here; {done[0]}"
     held = prwatch.pause_state(SETTINGS)
+    if prwatch.off_state(SETTINGS):
+        return True, every + " once you power the watcher on"
     return True, every + (" once you resume" if held and held["until"] is None else "")
 
 
@@ -1393,12 +1434,15 @@ def follow_config(old, config):
     version wrote it, as update.reapply finds it), or a watcher that is not loaded (a pause of an older version took
     it out of launchd), is rewritten and reloaded (reload_agent; one that runs another copy is left there). Returns
     what it did."""
+    off = prwatch.off_state(old)
+    if off and not prwatch.off_state(config):             # a new state folder: the watcher stays off there too
+        prwatch.set_off(config, off["since"])
     try:
         with open(os.path.join(HOME, "Library", "LaunchAgents", old["label"] + ".plist")) as current:
             same = current.read() == prwatch.render_plist(config)
     except OSError:
         same = False
-    if same and prwatch.agent_loaded(old["label"]):
+    if same and (prwatch.agent_loaded(old["label"]) or prwatch.off_state(config)):
         return [f"checking every {every_text(config['check_interval'])}, no reload needed"]
     return reload_agent(old["label"], config)
 
@@ -1424,6 +1468,11 @@ def reload_agent(old_label, config, move=False):
     with open(plist + ".tmp", "w") as out:
         out.write(prwatch.render_plist(config))
     os.replace(plist + ".tmp", plist)
+    if prwatch.off_state(config):                                       # shut down: it stays off until Power on
+        prwatch.launchctl("disable", f"{domain}/{config['label']}")     # also under a new label
+        if old_label != config["label"]:
+            prwatch.launchctl("enable", f"{domain}/{old_label}")         # no disabled record left for the old one
+        return [f"plist rewritten ({config['label']}); the watcher stays off until you power it on"]
     prwatch.launchctl("enable", f"{domain}/{config['label']}")          # a pause of an older version disabled it
     loaded = prwatch.launchctl("bootstrap", domain, plist)             # also while paused: updates go on
     if loaded.returncode != 0:
@@ -2518,6 +2567,9 @@ class Handler(BaseHTTPRequestHandler):
                     report("settings", "error", f"Check interval not set: {failure}", traceback.format_exc())
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
+        if action in ("pause", "resume") and prwatch.off_state(SETTINGS):   # the page greys them: a stale menu
+            self.send(409, {"ok": False, "message": "The watcher is off: Power on first", "status": status()})
+            return
         if action in REPO_ACTIONS and repo in {config["name"] for config in repos_config()}:
             command = [CTL, REPO_ACTIONS[action], repo]
         elif action in ACTIONS:
@@ -2527,13 +2579,18 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send(400, {"error": "unknown action"})
             return
-        result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+        result = subprocess.run(command, capture_output=True, text=True, timeout=90 if action == "shutdown" else 60)
         message = (result.stdout.strip() or result.stderr.strip() or action).splitlines()[-1]
         ok = result.returncode == 0
         if not ok:                                        # Pause and Resume are launchctl; the others write files
             what = action.replace("-", " ").capitalize() + (f" ({repo})" if action in REPO_ACTIONS else "")
-            report("background job" if action in ("pause", "resume") else "dashboard", "error", f"{what}: {message}",
+            report("background job" if action in ("pause", "resume", "shutdown", "power-on") else "dashboard", "error",
+                   f"{what}: {message}",
                    result.stdout + result.stderr)
+        if ok and action == "shutdown":
+            done = after_shutdown(request)
+            if done:
+                message += " · " + said(done)
         listed = request.get("release")
         if ok and listed and action in ("blocker-off", "repo-blocker-off"):
             # the dialog's scope: that repo, or (top switch) the repos whose own switch is on

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.10.1 · 2026-09-30
 
 ### Check for updates installs at once when auto-update is on
 - **Changed** With auto-update on, a Check for updates that finds a new release installs it right away, on the

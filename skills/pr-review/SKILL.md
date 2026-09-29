@@ -197,8 +197,9 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
    the person asked for: tell them who holds it and stop. Any other exit (a bad argument, a broken config): stop
    and tell the person — never read it as "skip". One exception: `unknown repo <x>; known: …` (exit 1) on a
    pass asked for by hand means the repo is not in the config, so no watcher runs there and nothing can
-   collide: go on without the claim, skip `mark`/`release`, and fold the lock with GraphQL `minimizeComment`
-   (classifier `OUTDATED`) on the review's `node_id`, since `watch-prs.py hide` refuses that repo too. Why:
+   collide: go on without the claim, skip `mark`/`release`, and fold your older finished locks there with GraphQL
+   `minimizeComment` (classifier `OUTDATED`) on each review's `node_id` (the release would have), since
+   `watch-prs.py hide` refuses that repo too. Why:
    a hand-asked review of a repo not in the config hit this; stopping there would have dropped a pass the
    person asked for. A claim is one file in `<state_dir>/claims/`, made with
    `O_EXCL`, so of two sessions exactly one gets it; it expires after 2 h and is then taken over.
@@ -232,7 +233,7 @@ refused this way; the session found another way for five, but its finished lock 
 call is one command with its values written in: `<owner/repo>`, `<pr>` and `<session>` from the prompt, `<repo>`
 its short name there, `<watch-prs.py>`, `<review-status.py>` and `<refs.py>` the paths the prompt gives for
 pr-watch's scripts, written exactly as it spells them (quoted when they have a space; never a path built from a
-folder: the list does not match it), and what an earlier call printed (`<head>`, `<marker-id>`, `<finished-at>`).
+folder: the list does not match it), and what an earlier call printed (`<head>`, `<marker-id>`).
 Its exit code shows in the result: no `echo $?`. Write files with the Write tool, only in the two folders the
 prompt names: the status file is the one it names, and a review, a reply or a note to post is a file you write
 there first. Search with the Grep tool; look for files and folders with the Glob tool (a pattern like
@@ -286,14 +287,13 @@ gh api -X DELETE repos/<owner/repo>/pulls/comments/<comment-id>
 <watch-prs.py> hide <repo> <pr> <review-id>
 ```
 
-The end of the pass: stop the loop (`rm`, then TaskStop its task), push the finished table (it prints `finished
-<finished-at>`), dismiss the lock with that time, fold it away.
+The end of the pass: stop the loop (`rm`, then TaskStop its task), push the finished body, dismiss the lock. Do not
+fold it: it stays shown as the record of what the review did; the release folds older ones away.
 <!-- one plain command per Bash call -->
 ```bash
 rm <status-file>
 <review-status.py> --final <owner/repo> <pr> <marker-id> <status-file> <session-dir>
-gh api -X PUT repos/<owner/repo>/pulls/<pr>/reviews/<marker-id>/dismissals -f event=DISMISS -f "message=reviewed <finished-at>"
-<watch-prs.py> hide <repo> <pr> <marker-id>
+gh api -X PUT repos/<owner/repo>/pulls/<pr>/reviews/<marker-id>/dismissals -f event=DISMISS -f "message=Lock off: this review no longer holds the merge."
 ```
 
 The verdict (an approval, or the findings' review above and the triage note, a file; the old note deleted after
@@ -307,9 +307,8 @@ gh api -X DELETE repos/<owner/repo>/issues/comments/<old-note-id>
 <watch-prs.py> release <repo> <pr> <session>
 ```
 
-The release also folds away a finished lock, or a guard hold you dismissed, still shown in full on the PR
-(pr-watch's safety net), and
-pr-watch lists every refused step in its Errors panel; still, fold the lock yourself.
+The release folds away your older finished locks on the PR (only the latest stays shown), a stopped pass's lock
+and a guard hold you dismissed; pr-watch lists every refused step in its Errors panel.
 
 - **Automatic review decides what wakes the session.** Every event line ends with `· review: auto` or
   `· review: notify only (<reason>)`: off, repo off, outside its working hours (`outside 08:00–19:00`),
@@ -617,9 +616,17 @@ runs.
   `gh api markdown`: `<span style=…>` loses its style and `<font color>` is dropped entirely, so HTML
   cannot colour text; `<details>` and math `\color` both survive.
 - **Always:** a table of the six review steps — Lock, Ticket, Code, Find, Comments, Verdict — each
-  `done, N steps` / `working, N steps` / `waiting`, the current row in bold. N is the tool calls the
-  session made in that step, read from its own log, so a solo review shows movement too.
-- **Counts are only what is known.** `k of n done` and `step 4 of 6` are exact; a step count is how
+  `done, N actions` / `working, N actions so far` / `waiting`, the current row in bold. N is the tool calls
+  the session made in that step ("actions"; "step" means only the six), read from its own log, so a solo
+  review shows movement too. Why: the maintainer: "what do steps mean? is it unknown how many steps are there?"
+- **Under it, folded: "What the review did (N actions)"**, one fold per step (the running one open, orange; the
+  others folded, green), each a table `What it did | Kind | ×`: the session's own description of each command
+  (it is shown on the PR, so write a plain one about what the command does, "read the PR's check states",
+  never what it checks for or found), files read by their repo-relative path, searches by
+  their pattern, what it posted in fixed words, and pr-watch's own bookkeeping as one row per step. Its ×
+  column adds up to the step's count. Never a finding's text, never this Mac's paths or user name. Why: "for
+  the author to understand what is being checked", folded so it is not noisy.
+- **Counts are only what is known.** `k of n done` and `step 4 of 6` are exact; an action count is how
   many tool calls happened so far. There is no "N / total": an agent's total is not known in advance,
   and an estimate from past runs is a guess (why: "don't guess … I asked if you know precisely").
 - **While a workflow runs:** "<step>, in detail", each phase a table — Check · What it does · State.
@@ -691,25 +698,26 @@ the lock". So the last status is pushed by hand, the finished table is kept, and
 comes off:
 
 1. Stop the loop — `rm "$STATUS"`, then `TaskStop` its task — so it cannot write over the final body.
-2. Push the finished body once: every step green, `reviewed: all 6 steps done`, the finish time. It prints
-   `finished <UTC time>`: the time for the dismissal.
-3. Dismiss; the dismissal message is permanent, so it says when the pass finished.
-4. Fold the entry away (`watch-prs.py hide`: GitHub's Hide → Outdated). **Do not blank it**: the finished table
-   is the record of the pass, folded away.
-5. After the verdict and `mark`: `<watch-prs.py> release <repo> <pr> <session>`. The release also folds away
-   a finished lock of yours still shown in full on the PR (a pass whose own step 4 failed), but do step 4.
+2. Push the finished body once: one line, `### 🟢 reviewed: all 6 steps done · Finished <time>`, and under it
+   one fold, "Steps and what the review did (N actions)": the steps table, and in it the folded "What the
+   review did".
+3. Dismiss with `Lock off: this review no longer holds the merge.` (GitHub needs a message; the time is in the
+   body already).
+4. **Leave it shown; do not fold or blank it**: dismissed, it blocks nothing, and it is the record of what
+   this pass did. Why: "for transparency, for the author to understand what is being checked".
+5. After the verdict and `mark`: `<watch-prs.py> release <repo> <pr> <session>`. The release folds away your
+   older finished locks on this PR, so only the latest pass's stays shown.
 
 <!-- one plain command per Bash call -->
 ```bash
 rm <status-file>
 <review-status.py> --final <owner/repo> <pr> <marker-id> <status-file> <session-dir>
-gh api -X PUT repos/<owner/repo>/pulls/<pr>/reviews/<marker-id>/dismissals -f event=DISMISS -f "message=reviewed <finished-at>"
-<watch-prs.py> hide <repo> <pr> <marker-id>
+gh api -X PUT repos/<owner/repo>/pulls/<pr>/reviews/<marker-id>/dismissals -f event=DISMISS -f "message=Lock off: this review no longer holds the merge."
 ```
 
 `--final` reads the step counts from `$STATUS.steps.json`, which the loop keeps, so run it before
-deleting that file. That leaves one timeline line — `reviewed 2026-09-17T16:40:02Z` — and a folded
-review whose body is the finished table.
+deleting that file. That leaves one timeline line — the dismissal — and the finished review, one line with
+the rest folded.
 
 What GitHub allows, tested on Enterprise 3.17:
 
@@ -1009,7 +1017,7 @@ zero and does not re-chase a ghost.
       old threads resolved, deleted, or edited in place — never narrated
 - [ ] Every comment left on the PR still asks for something; fixed, withdrawn and informational ones deleted
 - [ ] Status loop stopped first; finished body pushed (`--final`); marker dismissed with
-      `reviewed <UTC timestamp>` and folded away (`watch-prs.py hide`), not blanked; then the real verdict
+      `Lock off: this review no longer holds the merge.` and left shown, not folded or blanked; then the verdict
 - [ ] A background session: one plain command per Bash call, the values written in, pr-watch's scripts as the
       prompt spells them; files and folders found with the Glob tool, never `ls` or `find`
 - [ ] `WORK.md` updated

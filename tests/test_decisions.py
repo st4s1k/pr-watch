@@ -195,7 +195,7 @@ class ReviewFacts(unittest.TestCase):
             body = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), "github.com/acme/api",
                                    "7", "1", status, session], env=dict(os.environ, DRY_RUN="1"),
                                   capture_output=True, text=True).stdout
-            self.assertIn("working, 0 steps", body, saved)
+            self.assertIn("working, 0 actions so far", body, saved)
             self.assertNotIn(", -", body)
 
     def test_the_status_says_utc_and_the_macs_time(self):
@@ -226,6 +226,200 @@ class ReviewFacts(unittest.TestCase):
         self.assertEqual(server.lock_state(age), "stuck")
         self.assertEqual(server.lock_state(400), "slow")
         self.assertEqual(server.lock_state(30), "ok")
+
+
+def status_body(status, session=None, final=False, **env):
+    """What review-status.py would push (DRY_RUN=1): the running body, or with `final` the finished one."""
+    args = ["--final"] if final else []
+    found = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), *args, "github.com/acme/api",
+                            "7", "1", status] + ([session] if session else []), env=dict(os.environ, DRY_RUN="1", **env),
+                           capture_output=True, text=True)
+    return found.stdout
+
+
+class WhatTheReviewDid(unittest.TestCase):
+    """The lock shows what the review did, per step, for the author: "done, 14 actions" and a folded table under the
+    steps whose × adds up. The maintainer: "for the author to understand what is being checked"; "what do steps mean?"
+    ("step" is only one of the six)."""
+
+    def setUp(self):
+        self.folder = temp_folder(self)
+        self.checkout = os.path.join(self.folder, "checkout")
+        os.makedirs(self.checkout)
+
+    def pass_log(self, calls, starts, before=()):
+        """A session log in a checkout folder, with `before` (an earlier pass in the same session) ahead of `calls`,
+        and the step starts the loop saved (counted from the first of `calls`)."""
+        folder = self.folder
+        session, status = os.path.join(folder, "session"), os.path.join(folder, "status")
+        with open(session + ".jsonl", "w") as log:
+            for index, (name, given) in enumerate(list(before) + list(calls)):
+                block = {"type": "tool_use", "id": f"toolu_{index}", "name": name, "input": given}
+                row = json.dumps({"type": "assistant", "cwd": self.checkout, "message": {"content": [block]}})
+                log.write(row + "\n" + (row + "\n" if index % 5 == 0 else ""))     # a call's line written twice
+        with open(status + ".steps.json", "w") as out:
+            json.dump({"log": session + ".jsonl", "starts": {str(k): v + len(before) for k, v in starts.items()}}, out)
+        return session, status
+
+    def calls(self):
+        inside = lambda path: os.path.join(self.checkout, path)
+        return [
+            ("Bash", {"command": "'/x/bin/config.sh' me", "description": "Read my login"}),               # step 1
+            ("Bash", {"command": "gh pr view 7 -R acme/api --json state,author", "description": "Read PR 7 gate fields"}),
+            ("Bash", {"command": "'/x/bin/watch-prs.py' claim api 7 abc s1"}),
+            ("Bash", {"command": "gh api repos/acme/api/pulls/7/reviews -f event=REQUEST_CHANGES -f 'body=reviewing: "
+                                 "starting.' --jq .id"}),
+            ("Read", {"file_path": os.path.join(UNIT_HOME, "tickets", "api", "ABC-1", "ABC-12.xml")}),     # step 2
+            ("Write", {"file_path": os.path.join(UNIT_HOME, "tickets", "api", "ABC-1", "WORK.md")}),
+            ("Read", {"file_path": inside("src/Order.java")}),                                              # step 3
+            ("Read", {"file_path": inside("src/Order.java")}),
+            ("Read", {"file_path": inside("src/Price.java")}),
+            ("Grep", {"pattern": "cancel|refund<T>", "path": self.checkout}),
+            ("Bash", {"command": "cat x", "description": f"Read {UNIT_HOME}/notes/secret.md and /Users/someone/x.md"}),
+            ("Agent", {"description": "Verify finding 3: the null check on refund is missing"}),            # step 4
+            ("Agent", {"description": "Read the adapters"}),
+            ("Bash", {"command": "gh api repos/acme/api/pulls/7/comments -F body=@c.md -f path=src/Order.java",   # step 5
+                      "description": "Post comment: the null check on refund is missing"}),
+            ("Bash", {"command": "gh api repos/acme/api/pulls/7/comments -F body=@d.md -f path=src/Price.java"}),
+            ("Bash", {"command": "gh api repos/acme/api/pulls/7/reviews -f event=APPROVE"}),                 # step 6
+            ("Bash", {"command": "gh api repos/acme/api/issues/7/comments -F body=@note.md"}),
+            ("Bash", {"command": "rm /x/status"}),
+            ("Bash", {"command": "'/x/bin/review-status.py' --final acme/api 7 1 /x/status /x/s"}),
+        ], {2: 4, 3: 6, 4: 11, 5: 13, 6: 15}
+
+    def tables(self, body):
+        """{step title: [(what it did, kind, ×)]} from the folded tables."""
+        found = {}
+        for title, table in re.findall(r"<summary><b>(\d\. \w+)</b>[^\n]*</summary>\n<dl><dd>\n<br>\n\n(\| What it did.*?)"
+                                       r"\n\n</dd></dl>", body, re.S):
+            rows = [line.strip("|").rsplit(" | ", 2) for line in table.splitlines()[2:]]
+            found[title] = [(what.strip(), kind.strip(), int(count)) for what, kind, count in rows]
+        return found
+
+    def test_the_finished_body_is_one_line_with_the_rest_folded(self):
+        session, status = self.pass_log(*self.calls())
+        body = status_body(status, session, final=True)
+        first, rest = body.split("\n", 1)
+        self.assertRegex(first, r"^### \U0001F7E2 reviewed: all 6 steps done · Finished \d\d:\d\d UTC")
+        self.assertTrue(rest.startswith("\n<details><summary><b>Steps and what the review did</b> (19 actions)</summary>"
+                                        "\n<dl><dd>\n<br>\n\n| | Step |"), rest[:200])
+        self.assertIn("<details><summary><b>What the review did</b> (19 actions)</summary>\n<dl><dd>\n<br>", body)
+        self.assertNotIn("<details open>", body, "a finished pass has nothing open")
+        self.assertNotIn(">", body.replace("<details>", "").replace("</details>", "").replace("<summary>", "").replace(
+            "</summary>", "").replace("<dl><dd>", "").replace("</dd></dl>", "").replace("<br>", "").replace("<b>", "")
+            .replace("</b>", "").replace("&gt;", ""), "no quote block (it greys the text) and no other HTML")
+        self.assertEqual(body.count("<details>"), body.count("</details>"))
+        tables = self.tables(body)
+        self.assertEqual(list(tables), ["1. Lock", "2. Ticket", "3. Code", "4. Find", "5. Comments", "6. Verdict"])
+        for title, rows in tables.items():
+            count = int(re.search(re.escape(title) + r"</b> · \$\\color\{green\}\{\\textsf\{done, (\d+) actions?",
+                                  body).group(1))
+            self.assertEqual(sum(n for _, _, n in rows), count, f"{title}: the × column adds up to its count")
+            self.assertIn(f"| {title} |", body)
+        self.assertEqual(tables["1. Lock"], [("read PR 7 gate fields", "check", 1),
+                                             ("pr-watch bookkeeping (setup, claim, lock)", "bookkeeping", 3)])
+        self.assertEqual(tables["2. Ticket"], [("read the ticket ABC-12", "ticket", 1),
+                                               ("pr-watch bookkeeping (status)", "bookkeeping", 1)])
+        self.assertEqual(tables["3. Code"][:3], [("read `src/Order.java`", "read", 2), ("read `src/Price.java`", "read", 1),
+                                                 ('searched the code for "cancel\\|refund&lt;T&gt;"', "search", 1)])
+        self.assertEqual(tables["3. Code"][3], ("read a local file and a local file", "check", 1))
+        self.assertEqual(tables["4. Find"], [("a helper agent: checks one finding", "helper", 1),
+                                             ("a helper agent: read the adapters", "helper", 1)])
+        self.assertEqual(tables["5. Comments"], [("post a comment on a line", "post", 2)])
+        self.assertEqual(tables["6. Verdict"], [("approve the PR", "post", 1), ("post the triage note", "post", 1),
+                                                ("pr-watch bookkeeping (status)", "bookkeeping", 2)])
+        for private in (UNIT_HOME, os.path.basename(UNIT_HOME), "/Users/", self.checkout, "null check"):
+            self.assertNotIn(private, body, "never this Mac's paths or user name, never a finding's text")
+        self.assertTrue(prwatch.is_lock(body) and prwatch.is_finished_lock(body))
+        parsed = server.parse_lock(body)
+        self.assertEqual((parsed["step"], parsed["detail"]), (None, "all 6 steps done"))
+
+    def test_the_running_body_keeps_the_table_open_and_the_actions_folded_but_the_running_step(self):
+        """The maintainer: "keep the main spoiler closed, but the inner current step unfolded"."""
+        calls, starts = self.calls()
+        session, status = self.pass_log(calls[:14], {k: v for k, v in starts.items() if k <= 5})
+        with open(status, "w") as out:
+            out.write("5 posting comments\n")
+        body = status_body(status, session)
+        head, fold_part = body.split("<details><summary><b>What the review did</b> (14 actions)</summary>")
+        self.assertIn("| 🟡 | **5. Comments** |", head, "the steps table stays open")
+        self.assertIn("$\\color{green}{\\textsf{done, 5 actions}}$", head)
+        self.assertIn("$\\color{orange}{\\textsf{working, 1 action so far}}$", head)
+        self.assertEqual(re.findall(r"<details( open)?><summary><b>\d\. (\w+)", fold_part),
+                         [("", "Lock"), ("", "Ticket"), ("", "Code"), ("", "Find"), (" open", "Comments")])
+        self.assertIn("<b>5. Comments</b> · $\\color{orange}{\\textsf{working, 1 action so far}}$", fold_part)
+        self.assertNotIn("6. Verdict</b>", fold_part)
+        parsed = server.parse_lock(body)
+        self.assertEqual((parsed["step"], parsed["name"], parsed["detail"]), (5, "Comments", "posting comments"))
+        self.assertRegex(parsed["updated"], r"^\d\d:\d\d$")
+
+    def test_an_earlier_pass_in_the_same_session_is_not_counted(self):
+        """A session a person opened may review one PR after another: step 1 begins after the last pass's end."""
+        before = [("Read", {"file_path": os.path.join(self.checkout, "before.java")}),
+                  ("Bash", {"command": "'/x/bin/watch-prs.py' release api 6 s1"}),
+                  ("Bash", {"command": "mvn test", "description": "Run my own tests for the salary fix"})]
+        calls, starts = self.calls()
+        session, status = self.pass_log(calls, starts, before=before)
+        body = status_body(status, session, final=True)
+        self.assertIn("(19 actions)", body)
+        self.assertIn("<b>1. Lock</b> · $\\color{green}{\\textsf{done, 4 actions}}$", body)
+        for other in ("before.java", "salary"):
+            self.assertNotIn(other, body, "the person's own work before the pass is not the review's")
+
+    def test_what_could_mislead_on_the_pr_is_written_plainly(self):
+        """A command's description that names a finding, a GraphQL read (a "query" field is no post), a search for
+        an annotation (no @mention) and a pattern with a backslash and a pipe (no extra column)."""
+        calls = [("Bash", {"command": "'/x/bin/config.sh' me"}),
+                 ("Bash", {"command": "'/x/bin/watch-prs.py' claim api 7 abc s1"}),
+                 ("Bash", {"command": "gh api repos/acme/api/pulls/7/reviews -f event=REQUEST_CHANGES -f body=x"}),
+                 ("Bash", {"command": "gh pr diff 7", "description": "Confirm mapper ignores archived flag (finding 2)"}),
+                 ("Bash", {"command": "gh api graphql -f query='query { repository { pullRequest { reviewThreads } } }'",
+                           "description": "Read the review threads"}),
+                 ("Bash", {"command": "gh api graphql -f query='mutation { resolveReviewThread }' -f id=PRRT_1"}),
+                 ("Bash", {"command": "gh api repos/acme/api/pulls/7/reviews -X GET -f per_page=100",
+                           "description": "List the reviews"}),
+                 ("Grep", {"pattern": "@Transactional", "path": self.checkout}),
+                 ("Grep", {"pattern": "a\\|b", "path": self.checkout})]
+        session, status = self.pass_log(calls, {2: 3})
+        rows = self.tables(status_body(status, session, final=True))["2. Ticket"]
+        self.assertEqual(rows, [("checked a finding", "check", 1), ("read the review threads", "check", 1),
+                                ("resolve a thread", "post", 1), ("list the reviews", "check", 1),
+                                ('searched the code for "@\u2060Transactional"', "search", 1),
+                                ('searched the code for "a\\\\\\|b"', "search", 1)])
+
+    def test_without_saved_step_starts_no_counts_are_made_up(self):
+        """The loop never saved where each step began (or saved it for another log): the steps say "done", with no
+        count, and no list; the session's own --final in the log is no earlier pass."""
+        calls, _ = self.calls()
+        session, status = self.pass_log(calls, {})
+        os.remove(status + ".steps.json")
+        body = status_body(status, session, final=True)
+        self.assertTrue(body.startswith("### \U0001F7E2 reviewed: all 6 steps done · Finished"), body)
+        self.assertNotIn("action", body)
+        self.assertEqual(body.count("$\\color{green}{\\textsf{done}}$"), 6)
+
+    def test_a_long_pass_stays_within_githubs_size_limit(self):
+        calls = [("Read", {"file_path": f"/nowhere/{n}"}) for n in range(3)]
+        session, status = self.pass_log(calls, {2: 3})
+        with open(session + ".jsonl", "a") as log:
+            for n in range(4000):
+                block = {"type": "tool_use", "id": f"many_{n}", "name": "Read",
+                         "input": {"file_path": os.path.join(self.checkout, "src", f"{'deep/' * 12}File{n}.java")}}
+                log.write(json.dumps({"type": "assistant", "cwd": self.checkout, "message": {"content": [block]}}) + "\n")
+        body = status_body(status, session, final=True)
+        self.assertLess(len(body), 65536)
+        rows = self.tables(body)["2. Ticket"]
+        self.assertLessEqual(len(rows), 15)
+        self.assertEqual(rows[-1][0], f"and {4000 - len(rows) + 1} more")
+        self.assertEqual(sum(n for _, _, n in rows), 4000, "the × still adds up")
+
+    def test_the_finished_lock_of_an_older_body_is_read_too(self):
+        new = "### \U0001F7E2 reviewed: 4 steps done, 2 skipped · Finished 18:59 UTC (21:59 GMT+3)\n\n<details>…"
+        for body, detail in ((FINISHED, "all 6 steps done"), (new, "4 steps done, 2 skipped")):
+            self.assertEqual(server.parse_lock(body)["detail"], detail)
+            self.assertTrue(prwatch.is_finished_lock(body))
+        self.assertFalse(prwatch.is_finished_lock("### \U0001F7E1 reviewing: step 2 of 6, Ticket"))
+        self.assertFalse(prwatch.is_finished_lock("I reviewed: the footer breaks."))
 
 
 class Turns(unittest.TestCase):

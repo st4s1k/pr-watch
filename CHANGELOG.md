@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### What the review did, on the PR
+
+- **Changed** The review's status on the PR says "actions" for what it did in a step ("done, 14 actions", "working, 6 actions so far"); "step" now means only the six stages (Lock, Ticket, Code, Find, Comments, Verdict).
+- **Added** Under the steps table, a folded **What the review did** lists, per step, what the review read (repo-relative paths), searched, checked and posted, repeats merged ("× 3"), with pr-watch's own bookkeeping as one row; each step's rows add up to its count. While a pass runs, the step it is on is open. Never a finding's text, never your Mac's paths or user name; a long pass is cut to "and 12 more" to stay within GitHub's size limit.
+- **Changed** The finished status stays shown on the PR as one line, "reviewed: all 6 steps done · Finished 18:59 UTC", with the steps and what the review did folded under it. It is dismissed, so it no longer holds the merge ("Lock off: this review no longer holds the merge."). Only the latest pass's stays shown: the release and the tidy sweep fold older ones away, and a stopped pass's lock too ("Lock off: the review pass was stopped; it no longer holds the merge.").
+
 ### Your edits to the pr-review and simple-message skills are kept
 
 - **Changed** Edits other Claude sessions made to pr-watch's pr-review and simple-message skills, kept aside by an update, are now part of pr-watch, so every install has them again.

@@ -8,8 +8,9 @@ Usage (run in the background, keep the task id):
 <repo>                  owner/repo, host/owner/repo, or a short name from config.json.
 
 <status-file>           line 1: "<step number> <what is happening>", e.g. "3 reading the code, 9 of 19
-                        files". Line 2, optional: what the pass is waiting for, shown as "Waiting for:". Rewrite it at every change; rm it to stop. The number picks the row of
-                        REVIEW_STEPS marked working; rows before it are done, rows after it waiting.
+                        files". Line 2, optional: what the pass is waiting for, shown as "Waiting for:". Rewrite it
+                        at every change; rm it to stop. The number picks the row of REVIEW_STEPS marked working;
+                        rows before it are done, rows after it waiting.
 <status-file>.interval  optional: seconds between heartbeats, overrides the computed value.
 <status-file>.agents.json  optional: {"<agent label>": ["short name", "what it does"]}, written by the
                         session when it launches a workflow. Labels "verify:<lens>:<n>" and "critic"
@@ -17,7 +18,9 @@ Usage (run in the background, keep the task id):
                         body of a REQUEST_CHANGES reads as an objection.
 [session-dir]           ~/.claude/projects/<project>/<session-id>. Gives two things:
                         - <session-dir>.jsonl, the session's own log: each review step shows how many
-                          tool calls ("steps") it took, so a solo review shows movement too;
+                          tool calls ("actions") it took, so a solo review shows movement too, and a folded
+                          "What the review did" lists them per step (repo-relative paths only; pr-watch's own
+                          bookkeeping one row per step; never a finding or this Mac's paths);
                         - <session-dir>/subagents/workflows: for the workflow runs attached to this
                           review only, one more table per phase ("k of n done").
 <status-file>.workflows optional: one workflow run id (wf_…) per line, attached to this review. Other
@@ -32,14 +35,15 @@ When to push:
     More checks or a build means a longer step, so fewer refreshes are needed to show it moving.
 Stops by itself when the PR is no longer OPEN. DRY_RUN=1 prints the body once and exits.
 
---final pushes the finished body once, every step done, prints the time it finished (UTC, for the
-dismissal's message) and exits. Run it after stopping the loop and right before the lock is dismissed:
+--final pushes the finished body once, every step done, one line with the rest folded, prints the time it
+finished and exits. Run it after stopping the loop and right before the lock is dismissed:
 the lock is taken off in the last step, so the loop itself can never show that step done. The step
 counts come from <status-file>.steps.json, which the loop keeps. FINAL=1 does the same (older callers).
 """
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -80,21 +84,33 @@ REVIEW_STEPS = [
 PHASE_NAMES = {"Find": "Looking for problems", "Verify": "Checking each finding", "Critic": "Looking for gaps"}
 
 
-def count_tool_calls(lines):
-    count = 0
+def tool_calls(lines, seen=None):
+    """[(tool name, its input, the session's folder)] of every tool call in these log lines, each once (a call's line
+    can be written again: it is known by its id)."""
+    seen = set() if seen is None else seen
+    calls = []
     for line in lines:
         if '"tool_use"' not in line:
             continue
         try:
-            content = (json.loads(line).get("message") or {}).get("content")
+            row = json.loads(line)
         except ValueError:
             continue
-        if isinstance(content, list):
-            count += sum(1 for block in content if isinstance(block, dict) and block.get("type") == "tool_use")
-    return count
+        content = (row.get("message") or {}).get("content")
+        for block in content if isinstance(content, list) else []:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                if block.get("id") is not None and block["id"] in seen:
+                    continue
+                seen.add(block.get("id"))
+                calls.append((block.get("name") or "", block.get("input") or {}, row.get("cwd") or ""))
+    return calls
 
 
-def steps(agent_file):
+def count_tool_calls(lines):
+    return len(tool_calls(lines))
+
+
+def agent_calls(agent_file):
     try:
         with open(agent_file) as lines:
             return count_tool_calls(lines)
@@ -103,24 +119,256 @@ def steps(agent_file):
 
 
 class SessionLog:
-    """Counts the session's own tool calls, reading only what was appended since the last look."""
+    """The session's own tool calls (`listed`), reading only what was appended since the last look."""
 
     def __init__(self, path):
-        self.path, self.offset, self.total = path, 0, 0
+        self.path, self.offset, self.listed, self.seen = path, 0, [], set()
 
     def calls(self):
         if not self.path:
             return 0
         try:
-            with open(self.path) as log:
+            with open(self.path, errors="replace") as log:
                 log.seek(self.offset)
                 chunk = log.read()
         except OSError:
-            return self.total
+            return len(self.listed)
         complete = chunk[:chunk.rfind("\n") + 1]
         self.offset += len(complete.encode())
-        self.total += count_tool_calls(complete.splitlines())
-        return self.total
+        self.listed += tool_calls(complete.splitlines(), self.seen)
+        return len(self.listed)
+
+
+# ---------- what the review did: every action of the pass, in plain words, per step ----------
+BOOK = "bookkeeping"
+HOME = os.path.expanduser("~").rstrip("/")
+USER = os.path.basename(HOME)
+TICKET_FILE = re.compile(r"/([A-Z][A-Z0-9]+-\d+)\.xml$")
+PASS_END = re.compile(r"watch-prs\.py['\"]?\s+release\b|review-status\.py['\"]?\s+--final\b")
+WRITES = re.compile(r"\s(?:-f|-F|--field|--raw-field|--input)\s|-X\s*(?:POST|PATCH|PUT|DELETE)\b")
+FINDING_CHECK = re.compile(r"\b(?:verify|verifies|disprove|finding|critic)", re.I)
+LOCAL_PATH = re.compile(r"(?:~|/(?:Users|home|private|var|tmp|Applications|Volumes|opt|Library))/[^\s'\"`,;)]*")
+MAX_ROWS = 15
+BODY_LIMIT = 60000                                     # GitHub refuses a review body over 65536 characters
+_TOPLEVEL = {}
+
+
+def checkout_root(folder):
+    """The top of the git checkout a session runs in (its folder itself when it is none); never the home folder or
+    one above it, where every path of this Mac would look repo-relative."""
+    folder = os.path.normpath(folder or "/")
+    if folder not in _TOPLEVEL:
+        found = subprocess.run(["git", "-C", folder, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+        top = found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else folder
+        _TOPLEVEL[folder] = None if (HOME + "/").startswith(top.rstrip("/") + "/") else top
+    return _TOPLEVEL[folder]
+
+
+def repo_path(path, roots):
+    """A path inside the checkout, repo-relative; None for any other (it would name this Mac's folders)."""
+    path = os.path.normpath(str(path or ""))
+    for root in roots:
+        if path.startswith(root.rstrip("/") + "/"):
+            return path[len(root.rstrip("/")) + 1:]
+    return None
+
+
+def plain(said, roots):
+    """The session's own words for a command, with this Mac's paths and user name taken out."""
+    said = LOCAL_PATH.sub(lambda found: repo_path(found.group(0).replace("~", HOME, 1), roots) or "a local file", said)
+    if len(USER) > 2:
+        said = re.sub(re.escape(USER), "…", said, flags=re.I)
+    said = " ".join(said.split())[:90]
+    return said[:1].lower() + said[1:]
+
+
+def posted(command):
+    """What a command that writes on GitHub posted, in fixed words (never the text it posted: a finding's text
+    belongs on its line)."""
+    if "event=APPROVE" in command:
+        return "approve the PR"
+    if "/replies" in command:
+        return "reply to a comment"
+    if re.search(r"\bresolve\b|resolveReviewThread", command):
+        return "resolve a thread"
+    if re.search(r"-X\s*DELETE", command):
+        return "delete an old comment"
+    if re.search(r"issues/\d+/comments", command):
+        return "post the triage note"
+    if re.search(r"pulls/\d+/reviews\b", command):
+        return "post the review with its comments"
+    if re.search(r"pulls/\d+/comments", command):
+        return "post a comment on a line"
+    return None
+
+
+def action(name, given, roots):
+    """(kind, what it did) for one tool call. Kinds: read, search, check, post, helper, ticket, and BOOK for
+    pr-watch's own bookkeeping (setup lookups, claim, lock, status, review notes, end of pass)."""
+    if name in ("Read", "NotebookRead"):
+        path = str(given.get("file_path") or given.get("notebook_path") or "")
+        key = TICKET_FILE.search(path)
+        if key:
+            return "ticket", f"read the ticket {key.group(1)}"
+        inside = repo_path(path, roots)
+        if inside:
+            return "read", f"read `{inside}`"
+        if "/tool-results/" in path:
+            return "check", "read a long command output again"
+        return BOOK, "review notes"
+    if name in ("Grep", "Glob"):
+        pattern, folder = str(given.get("pattern") or ""), given.get("path") or ""
+        where = repo_path(folder, roots) if folder else ""
+        if where is None and os.path.normpath(folder) not in roots or LOCAL_PATH.search(pattern) or HOME in pattern:
+            return BOOK, "review notes"
+        verb = "searched the code for" if name == "Grep" else "looked for files named"
+        return "search", f'{verb} "{pattern[:60]}"' + (f" in {where}" if where else "")
+    if name in ("Agent", "Task"):
+        said = str(given.get("description") or "")
+        if not said or FINDING_CHECK.search(said):
+            return "helper", "a helper agent: checks one finding" if said else "a helper agent"
+        return "helper", "a helper agent: " + plain(said, roots)
+    if name == "Workflow":
+        return "helper", "a workflow of helper agents"
+    if name == "Skill":
+        return ("ticket", "used the jira-ticket skill") if "jira" in str(given.get("skill")) else (BOOK, "session")
+    if name in ("WebFetch", "WebSearch"):
+        return "check", "looked something up on the web"
+    if name != "Bash":
+        return BOOK, "status" if name in ("Write", "Edit", "MultiEdit", "TaskStop") else "session"
+    command, said = str(given.get("command") or ""), str(given.get("description") or "").strip()
+    for pattern, what in ((r"watch-prs\.py['\"]?\s+claim\b", "claim"),
+                          (r"watch-prs\.py['\"]?\s+(?:release|mark)\b", "end of pass"),
+                          (r"watch-prs\.py['\"]?\s+(?:hide|tidy)\b|/dismissals|minimizeComment|REQUEST_CHANGES",
+                           "lock"),
+                          (r"review-status\.py|^\s*rm\s|\.workflows\b|\.agents\.json", "status"),
+                          (r"config\.sh|gh\s+repo\s+view|gh\s+auth\b", "setup")):
+        if re.search(pattern, command):
+            return BOOK, what
+    if re.search(r"watch-prs\.py['\"]?\s+threads\b", command):
+        return "check", "read the review threads"
+    if re.search(r"watch-prs\.py['\"]?\s+resolve\b", command) or writes(command):
+        return "post", posted(command) or "post on the PR"
+    if said and FINDING_CHECK.search(said):
+        return "check", "checked a finding"               # the session's words may carry the finding: not shown
+    if said:
+        return "check", plain(said, roots)
+    if re.search(r"gh pr diff|git diff", command):
+        return "check", "read the diff"
+    if "gh pr checks" in command:
+        return "check", "read the CI checks"
+    return "check", "ran a command"
+
+
+def writes(command):
+    """True for a gh api call that changes something on GitHub: fields without -X GET, and a GraphQL call only
+    when it is a mutation (a GraphQL read passes its query as a field too)."""
+    if not re.search(r"\bgh\s+api\b", command):
+        return False
+    if re.search(r"\bgh\s+api\s+graphql\b", command):
+        return "mutation" in command
+    return bool(WRITES.search(command)) and not re.search(r"(?:-X|--method)\s*GET\b", command)
+
+
+def pass_start(calls, before):
+    """Where this pass began in the session log, before its loop started at `before`: the pr-review skill loaded, or
+    else its first settings lookup, or else its claim or lock; never before the last pass that ended in the session.
+    A session a person opened holds their own work too, and may review one PR after another."""
+    command = lambda index: str(calls[index][1].get("command") or "") if calls[index][0] == "Bash" else ""
+    anchor = next((index for index in range(before - 1, -1, -1)
+                   if re.search(r"watch-prs\.py['\"]?\s+claim\b|REQUEST_CHANGES", command(index))), None)
+    if anchor is None:
+        return before
+    ended = max((index + 1 for index in range(anchor) if PASS_END.search(command(index))), default=0)
+    skill = [index for index in range(ended, anchor)
+             if calls[index][0] == "Skill" and "pr-review" in str(calls[index][1].get("skill"))]
+    lookup = [index for index in range(ended, anchor) if re.search(r"config\.sh", command(index))]
+    if skill:
+        return skill[-1]
+    return lookup[0] if lookup else anchor
+
+
+def per_step(calls, starts):
+    """{step: [(kind, what it did)]}: each call in the step it happened in. Step 1 begins where the pass did (the
+    loop starts after the lock, so it never saw step 1 begin); a call in a step the status never named counts in
+    the step before it."""
+    begins = dict(starts)
+    begins[1] = pass_start(calls, min(begins.values(), default=len(calls)))
+    order = sorted(begins)
+    roots = {root for root in {checkout_root(folder) for _, _, folder in calls if folder} if root}
+    steps = {number: [] for number in begins}
+    for index, (name, given, _) in enumerate(calls):
+        if index < begins[1]:
+            continue
+        step = max(number for number in order if index >= begins[number] or number == 1)
+        steps[step].append(action(name, given, roots))
+    if not steps[1]:
+        del steps[1]                        # no claim or lock in the log before the loop: step 1 is not known
+    return steps
+
+
+def cell_text(text):
+    """Text for a table cell that renders as written: a backslash or pipe cannot break the row, HTML or math cannot
+    start, and "@Transactional" is no mention of a GitHub user."""
+    return (str(text).replace("\\", "\\\\").replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
+            .replace("$", "&#36;").replace("@", "@\u2060").replace("\n", " "))
+
+
+def actions_table(done, limit):
+    """One step's actions: "What it did | Kind | ×", repeats merged, pr-watch's bookkeeping one row, at most `limit`
+    rows then "and N more". The × column adds up to the step's count."""
+    rows, book = {}, {}
+    for kind, text in done:
+        if kind == BOOK:
+            book[text] = book.get(text, 0) + 1
+        else:
+            rows.setdefault(text, [kind, 0])[1] += 1
+    lines = ["| What it did | Kind | × |", "|---|---|---|"]
+    listed = list(rows.items())
+    shown = listed if len(listed) <= limit else listed[:max(0, limit - 1)]
+    lines += [f"| {cell_text(text)} | {kind} | {count} |" for text, (kind, count) in shown]
+    rest = listed[len(shown):]
+    if rest:
+        lines.append(f"| and {len(rest)} more | … | {sum(count for _, (_, count) in rest)} |")
+    if book:
+        lines.append(f"| pr-watch bookkeeping ({', '.join(book)}) | {BOOK} | {sum(book.values())} |")
+    return "\n".join(lines)
+
+
+def fold(summary, inner, is_open=False):
+    """A fold GitHub keeps: each level indented with <dl><dd> (a quote block greys the text), a <br> gap first."""
+    return (f"<details{' open' if is_open else ''}><summary>{summary}</summary>\n<dl><dd>\n<br>\n\n{inner}\n\n"
+            f"</dd></dl>\n</details>")
+
+
+def step_state(number, steps, current):
+    """The words of a step's state: "done, 11 actions", "working, 6 actions so far"."""
+    count = len(steps.get(number, []))
+    if number == current:
+        return f"working, {plural(count, 'action')} so far"
+    return f"done, {plural(count, 'action')}"
+
+
+def actions_fold(steps, current=None, limit=MAX_ROWS):
+    """The folded "What the review did": one fold per step that had actions, the running step's open."""
+    parts = []
+    for number, (name, _) in enumerate(REVIEW_STEPS, start=1):
+        if not steps.get(number):
+            continue
+        state = coloured(step_state(number, steps, current), "orange" if number == current else "green")
+        parts.append(fold(f"<b>{number}. {name}</b> · {state}", actions_table(steps[number], limit),
+                          is_open=number == current))
+    total = sum(len(done) for done in steps.values())
+    return fold(f"<b>What the review did</b> ({plural(total, 'action')})", "\n\n".join(parts)) if parts else ""
+
+
+def within_limit(build):
+    """build(limit) at the most rows per step that keeps the body within GitHub's size limit."""
+    for limit in (MAX_ROWS, 6, 1):
+        body = build(limit)
+        if len(body) <= BODY_LIMIT:
+            return body
+    return body
 
 
 def read_status():
@@ -143,17 +391,15 @@ def coloured(text, colour):
     return f"$\\color{{{colour}}}{{\\textsf{{{text}}}}}$"
 
 
-def steps_table(current, calls_at_start, calls_now):
+def steps_table(current, steps):
+    """The six steps while a pass runs; `steps`: per_step() of the session log so far ({} without one)."""
     lines = ["| | Step | What it does | State |", "|---|---|---|---|"]
     for number, (name, what) in enumerate(REVIEW_STEPS, start=1):
         if number < current:
-            began, ended = calls_at_start.get(number), calls_at_start.get(number + 1)
-            state = (f"done, {plural(max(0, ended - began), 'step')}" if began is not None and ended is not None
-                     else "done")
+            state = step_state(number, steps, current) if number in steps else "done"
             lines.append(f"| {DONE} | {number}. {name} | {what} | {coloured(state, 'green')} |")
         elif number == current:
-            began = calls_at_start.get(number)
-            state = f"working, {plural(max(0, calls_now - began), 'step')}" if began is not None else "working"
+            state = step_state(number, steps, current) if number in steps else "working"
             lines.append(f"| {WORKING} | **{number}. {name}** | **{what}** | {coloured(state, 'orange')} |")
         else:
             lines.append(f"| {WAITING} | {number}. {name} | {what} | {coloured('waiting', 'gray')} |")
@@ -276,17 +522,18 @@ def grouped(members):
 
 
 def row(label, group, names):
-    total_steps = sum(steps(agent["file"]) for agent in group)
+    total = sum(agent_calls(agent["file"]) for agent in group)
     done = sum(agent["done"] for agent in group)
     marker = DONE if done == len(group) else WORKING
     if label.startswith("verify:") and label.count(":") == 1:
         lens = names.get(f"find:{label.split(':')[1]}", [label.split(":")[1]])[0]
         found = len(group)
         what = f"Tries to disprove the {found} finding{'s' if found > 1 else ''} of the {lens} check"
-        state = f"done, {total_steps} steps" if done == found else f"{done} of {found} done, {total_steps} steps"
+        state = (f"done, {plural(total, 'action')}" if done == found
+                 else f"{done} of {found} done, {plural(total, 'action')}")
         return f"| {marker} | {cell(lens)} | {cell(what)} | {coloured(state, 'green' if done == found else 'orange')} |"
     name, what = describe(label, names)
-    state = f"{'done' if done else 'working'}, {total_steps} steps"
+    state = f"{'done' if done else 'working'}, {plural(total, 'action')}"
     return f"| {marker} | {cell(name)} | {cell(what)} | {coloured(state, 'green' if done else 'orange')} |"
 
 
@@ -352,24 +599,25 @@ def plural(count, word):
 
 
 def final_body(moment):
+    """One line, the rest folded: the steps table, and under it the folded "What the review did"."""
     began = load_starts()
-    calls_now = SessionLog(transcript).calls()
+    saved = bool(began)                     # no saved step starts: which step an action was in is not known
+    log = SessionLog(transcript)
+    calls_now = log.calls()
     try:
         current, _, _ = read_status()       # the step the session is on now, even if the loop missed it
         if current is not None and current not in began:
             began[current] = calls_now
     except OSError:
         pass
-    rows = ["| | Step | What it does | State |", "|---|---|---|---|"]
     first_seen = min(began, default=len(REVIEW_STEPS) + 1)
+    steps = per_step(log.listed, began) if transcript and saved else {}
+    rows = ["| | Step | What it does | State |", "|---|---|---|---|"]
     for number, (name, what) in enumerate(REVIEW_STEPS, start=1):
-        start = began.get(number)
-        later = [step for step in began if step > number]
-        end = began[min(later)] if later else calls_now
-        if start is not None:
-            state = f"done, {plural(max(0, end - start), 'step')}"
-        elif number < first_seen:
-            state = "done"          # happened before the loop started
+        if number in steps:
+            state = step_state(number, steps, None)
+        elif number < first_seen or number in began:
+            state = "done"          # happened before the loop started, or no session log to count in
         else:
             state = "skipped"       # this pass never entered the step
         rows.append(f"| {DONE if state != 'skipped' else WAITING} | {number}. {name} | {what} | "
@@ -377,9 +625,10 @@ def final_body(moment):
     skipped = sum("skipped" in row for row in rows)
     title = (f"all {len(REVIEW_STEPS)} steps done" if not skipped
              else f"{len(REVIEW_STEPS) - skipped} steps done, {skipped} skipped")
-    bar = "".join(BAR_WAITING if "skipped" in row else BAR_DONE for row in rows[2:])
-    return (f"### {DONE} reviewed: {title}\n\n{bar}\n\n"
-            + "\n".join(rows) + f"\n\nFinished {clock(moment)}.")
+    total = sum(len(done) for done in steps.values())
+    summary = f"<b>Steps and what the review did</b> ({plural(total, 'action')})" if total else "<b>Steps</b>"
+    return within_limit(lambda limit: f"### {DONE} reviewed: {title} · Finished {clock(moment)}\n\n" + fold(
+        summary, "\n".join(rows) + (f"\n\n{actions_fold(steps, None, limit)}" if total else "")))
 
 
 if final:
@@ -410,13 +659,20 @@ while os.path.exists(status):
     workflows, running, milestone = workflow_tables()
     now = time.time()
     if (current, detail, waiting, milestone) != last_key or now >= next_at:
-        body = headline(current, detail, waiting)
-        if current is not None:
-            body += "\n\n" + steps_table(current, calls_at_start, calls_now)
-        if workflows:
-            name = REVIEW_STEPS[current - 1][0] if current is not None else "Current step"
-            body += f"\n\n#### {name}, in detail\n\n" + workflows
-        body += f"\n\nUpdated {clock()}."
+        steps = (per_step(session_log.listed, {step: at for step, at in calls_at_start.items() if step <= current})
+                 if transcript and current is not None and current in calls_at_start else {})
+
+        def running_body(limit):
+            body = headline(current, detail, waiting)
+            if current is not None:
+                body += "\n\n" + steps_table(current, steps)
+                done = actions_fold(steps, current, limit)
+                body += f"\n\n{done}" if done else ""
+            if workflows:
+                name = REVIEW_STEPS[current - 1][0] if current is not None else "Current step"
+                body += f"\n\n#### {name}, in detail\n\n" + workflows
+            return body + f"\n\nUpdated {clock()}."
+        body = within_limit(running_body)
         wait = heartbeat(running)
         if dry_run:
             print(body)

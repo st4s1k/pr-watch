@@ -640,7 +640,8 @@ class Background(unittest.TestCase):
                   if entry.get("step") == "lock" and "/pull/215#" in entry["out"]]
         dismissed = [m for m in self.box.mutations() if m["path"] == f"repos/acme/api/pulls/215/reviews/{lock}/dismissals"]
         self.assertEqual(len(dismissed), 1, self.box.mutations())
-        self.assertTrue(dismissed[0]["fields"]["message"].startswith("review pass stopped 2026-09-25T10:10:00Z"), dismissed)
+        self.assertEqual(dismissed[0]["fields"]["message"],
+                         "Lock off: the review pass was stopped; it no longer holds the merge.", dismissed)
         self.assertEqual(self.folded(), [f"PRR_{lock}"], "the stopped pass's lock is folded away too")
         self.assertEqual(self.said()[-2:], ["api PR 215: background review stopped: over its 10 min limit (tmux "
                                             "pr-watch-api-215); in line again, once",
@@ -716,7 +717,7 @@ class Background(unittest.TestCase):
         self.assertEqual((stopped.returncode, stopped.stdout), (0, "api #215: review stopped\n"))
         self.assertEqual((self.closed(), self.sessions(), self.claims()), (["pr-watch-api-215"], {}, []))
         self.assertTrue([m for m in self.box.mutations() if m["path"].endswith("/dismissals")
-                         and m["fields"]["message"].startswith("review pass stopped")])
+                         and m["fields"]["message"] == "Lock off: the review pass was stopped; it no longer holds the merge."])
         self.assertIn("api PR 215: background review stopped from the terminal", self.said())
         self.assertEqual(self.queued(), [220], "a Stop you press is not tried again")
         self.cycle()                                                        # the next one

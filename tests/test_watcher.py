@@ -660,6 +660,26 @@ class Tidy(unittest.TestCase):
         self.assertEqual((again.stdout, folded(self.box)[3:]), ("web PR 77: folded away 1 old note\n", ["IC_12"]),
                          "its checks ran on the latest main: the note no longer holds")
         self.assertEqual(self.box.run(WATCH + ["tidy", "web"]).stdout, "nothing to fold away on web\n")
+
+    def test_the_latest_finished_lock_stays_shown_and_older_ones_fold(self):
+        """The finished lock is the record of what the review did: only the latest pass's stays shown. An older
+        finished one, and a stopped pass's lock (it never says "reviewed:"), fold away; one still standing never."""
+        done = "### \U0001F7E2 reviewed: all 6 steps done · Finished 10:40 UTC\n\n<details>…</details>"
+
+        def review(id_, state, body):
+            return {"id": id_, "user": {"login": "octo-reviewer"}, "state": state, "body": body,
+                    "submitted_at": "2026-09-25T10:00:00Z"}
+        self.box.repo("acme/web", lambda r: (r["reviews"].update({"77": [
+            review(21, "DISMISSED", done),                                     # an older pass: folds
+            review(22, "DISMISSED", "### \U0001F7E1 reviewing: step 3 of 6, Code"),   # a stopped pass: folds
+            review(23, "DISMISSED", done)]}), r["issue_comments"].update({"77": []})))  # the latest: stays
+        tidy = self.box.run(WATCH + ["tidy", "web"])
+        self.assertEqual((tidy.returncode, tidy.stdout), (0, "web PR 77: folded away 2 released locks\n"), tidy.stderr)
+        self.assertEqual(folded(self.box), ["PRR_21", "PRR_22"])
+        self.box.repo("acme/web", lambda r: r["reviews"]["77"].append(review(24, "CHANGES_REQUESTED", done)))
+        self.assertEqual(self.box.run(WATCH + ["tidy", "web"]).stdout, "web PR 77: folded away 1 released lock\n",
+                         "a newer pass pushed its finished body: the one before it folds, the new one holds the merge")
+        self.assertEqual(folded(self.box), ["PRR_21", "PRR_22", "PRR_23"])
         self.assertEqual(self.box.unhandled(), [])
 
     def test_nothing_while_gh_posts_as_someone_else_and_a_failure_goes_to_errors(self):
@@ -707,7 +727,7 @@ class PassSteps(unittest.TestCase):
             return dict({"id": id_, "user": {"login": login}, "state": state, "body": body,
                          "submitted_at": "2026-09-25T10:00:00Z"}, **more)
         self.box.repo("acme/api", lambda data: data["reviews"].update({"215": [
-            review(1, "DISMISSED", FINISHED),                                         # the finished lock, shown
+            review(1, "DISMISSED", FINISHED),                                         # the latest finished lock: stays
             review(2, "CHANGES_REQUESTED", "### \U0001F7E1 reviewing: step 2 of 6, Ticket"),   # a lock that holds
             review(3, "DISMISSED", "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push "
                                    "so they run again."),                             # a hold of the guard
@@ -721,14 +741,15 @@ class PassSteps(unittest.TestCase):
         return [m["fields"]["id"] for m in self.box.mutations()
                 if m["path"] == "graphql" and "minimizeComment" in m["fields"]["query"]]
 
-    def test_the_end_of_a_pass_folds_away_the_finished_lock_and_nothing_else(self):
+    def test_the_end_of_a_pass_folds_away_what_no_longer_holds_but_the_latest_finished_lock(self):
         release = self.box.run(WATCH + ["release", "api", "215", "session-a"])
         self.assertEqual((release.returncode, release.stdout),
-                         (0, "nothing to release on api PR 215\nfolded away 3 released locks or holds on api PR 215\n"),
+                         (0, "nothing to release on api PR 215\nfolded away 2 released locks or holds on api PR 215\n"),
                          release.stderr)
-        self.assertEqual(self.folded(), ["PRR_1", "PRR_3", "PRR_kwDOseven"], "the guard's released hold too")
+        self.assertEqual(self.folded(), ["PRR_3", "PRR_kwDOseven"], "the guard's released hold too; the latest "
+                                                                     "finished lock stays shown: what the review did")
         again = self.box.run(WATCH + ["release", "api", "215", "session-a"])
-        self.assertEqual((again.stdout, len(self.folded())), ("nothing to release on api PR 215\n", 3), "folded once")
+        self.assertEqual((again.stdout, len(self.folded())), ("nothing to release on api PR 215\n", 2), "folded once")
         self.assertEqual((errors(self.box) if self.box.state_file("errors.log") else {}, self.box.unhandled()), ({}, []))
 
     def test_nothing_is_folded_while_gh_posts_as_someone_else_and_a_failure_never_stops_the_release(self):

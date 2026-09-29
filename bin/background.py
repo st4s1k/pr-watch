@@ -462,7 +462,7 @@ def drop_lock(repo, number, why):
     reviews = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100", timeout=60) or []
     locks = [review for review in reviews if review["user"]["login"] == repo["me"]
              and review["state"] == "CHANGES_REQUESTED" and prwatch.is_lock(review)]
-    failures = prwatch.dismiss_reviews(repo, number, locks, f"review pass {why} {stamp(prwatch.clock())}")
+    failures = prwatch.dismiss_reviews(repo, number, locks, f"Lock off: the review pass was {why}; it no longer holds the merge.")
     return "; ".join(failures)
 
 

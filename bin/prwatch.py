@@ -152,6 +152,7 @@ GUARD_ASK = re.compile(r"^(Checks ran against \S+@[0-9a-f]{7}; \S+ is now [0-9a-
 # table it pushes at the end ("### 🟢 reviewed: all 6 steps done"). A finding that only uses the word ("While
 # reviewing the footer I found ...") is not one.
 LOCK_HEAD = re.compile(r"(?:reviewing:|###[ \t]+[^\w\s]+[ \t]+review(?:ing|ed):)")
+FINISHED_HEAD = re.compile(r"###[ \t]+[^\w\s]+[ \t]+reviewed:")
 DECISIVE = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")   # the review states GitHub counts; COMMENTED is not one
 # The guard's plain comment on a PR your own change request blocks ("note"), hidden at its end: one per push.
 NOTE_MARK = "<!-- pr-watch:stale-main {head} -->"
@@ -1259,6 +1260,13 @@ def is_guard_ask(review):
     return bool(GUARD_ASK.match(body or ""))
 
 
+def is_finished_lock(review):
+    """True for a lock whose pass finished (review-status.py --final): its body starts "### 🟢 reviewed:". The
+    latest one stays shown on the PR as the record of what the review did; a stopped pass's lock never says it."""
+    body = review.get("body") if isinstance(review, dict) else review
+    return bool(FINISHED_HEAD.match((body or "").lstrip()))
+
+
 def is_lock(review):
     """True for a review (or a review body) that is a pr-review lock, by its exact format (LOCK_HEAD): running or
     finished, it is scaffolding, never a finding."""
@@ -1515,7 +1523,8 @@ def fold_review(repo, number, review, source, state_dir=None):
 
 def fold_nodes(repo, number, notes=None):
     """Folds away, on one PR, what of `me`'s pr-watch scaffolding no longer holds and is still shown in full: dismissed
-    review locks and dismissed Stale-main guard holds, and, with `notes` (a function: does the guard's note at this
+    review locks (all but the latest finished one: the record of what the last pass did stays shown; an older
+    finished one, or a stopped pass's lock, folds) and dismissed Stale-main guard holds, and, with `notes` (a function: does the guard's note at this
     head still hold?), the guard's plain comments that no longer do. By their exact formats only: never a lock or
     hold that still blocks, a finding, a person's comment, or someone else's. The caller checks the login. Returns
     {"locks", "holds", "notes"}: the ids folded; raises when GitHub fails."""
@@ -1524,7 +1533,12 @@ def fold_nodes(repo, number, notes=None):
                "-f", f"name={name}", "-F", f"number={number}", timeout=60)["data"]["repository"]["pullRequest"]
     mine = lambda node: (node.get("author") or {}).get("login") == repo["me"] and not node["isMinimized"]
     folded = {"locks": [], "holds": [], "notes": []}
+    finished = [node["databaseId"] for node in found["reviews"]["nodes"]
+                if (node.get("author") or {}).get("login") == repo["me"] and is_finished_lock(node)]
+    latest = max(finished, default=None)
     for node in found["reviews"]["nodes"]:
+        if node["databaseId"] == latest:
+            continue
         if mine(node) and node["state"] == "DISMISSED" and (is_lock(node) or is_guard_ask(node)):
             minimize(repo, node["id"])
             folded["locks" if is_lock(node) else "holds"].append(node["databaseId"])
@@ -1537,9 +1551,8 @@ def fold_nodes(repo, number, notes=None):
 
 
 def fold_locks(repo, number):
-    """`me`'s dismissed review locks and guard holds on one PR still shown in full (the finished table of a pass whose
-    own fold step was refused or skipped, a lock a stopped pass left, a hold a pass released), folded away as the
-    pr-review skill does itself (fold_nodes). Nothing while gh posts as someone else. Returns (the ids folded, why
+    """`me`'s dismissed review locks and guard holds on one PR still shown in full (an older pass's finished table, a
+    lock a stopped pass left, a hold a pass released), folded away (fold_nodes; the latest finished table stays). Nothing while gh posts as someone else. Returns (the ids folded, why
     nothing was tried or None); raises when GitHub fails."""
     problem = login_problem(repo["host"], repo["me"], "folded away")
     if problem:

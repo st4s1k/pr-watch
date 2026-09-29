@@ -464,7 +464,8 @@ is_lock = prwatch.is_lock                             # the lock's exact format,
 
 
 def parse_lock(body):
-    """What a "reviewing" lock body says: {step, of, name, detail, waiting, updated (HH:MM UTC or None)}."""
+    """What a "reviewing" lock body says: {step, of, name, detail, waiting, updated (HH:MM UTC or None)}. Old bodies
+    ("done, 9 steps", a bar and "Finished …" under the table) and new ones ("actions", one line, the rest folded) alike."""
     body = body or ""
     found = LOCK_STEP.search(body)
     lines = [line.strip() for line in body.splitlines() if line.strip()]
@@ -475,6 +476,7 @@ def parse_lock(body):
             detail = BAR.sub("", after[0]).strip()
     elif lines:
         detail = re.sub(r"^[#\s\U0001F7E1\U0001F7E2]*review(?:ing|ed):?\s*", "", lines[0]).strip().rstrip(".")
+        detail = detail.split(" · Finished ")[0]          # the finished lock's one line: "all 6 steps done · Finished …"
     waiting = LOCK_WAITING.search(body)
     updated = LOCK_UPDATED.search(body)
     return {"step": int(found.group(1)) if found else None, "of": int(found.group(2)) if found else 6,

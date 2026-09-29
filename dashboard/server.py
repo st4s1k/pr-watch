@@ -124,10 +124,12 @@ while someone looks at it.
                            anything. uninstall {"preview": true} lists the guard's standing holds;
                            {"release": ["web#77", ...]} dismisses those after the watcher is removed.
 
-/api/status also carries "background" ({"active", "why", "failing", "wanted"}: whether the watcher starts the review
-sessions itself, and {why, since} while no PR can start (not logged in); each PR has its "background" session {name,
-phase reviewing|open, startedAt, endsAt, closesAt, asking, attach} (asking: since when a pass with no claim may wait
-for an answer) and its "queued" entry {why auto|hours, at}), "version" and "update" (see bin/update.py), "errors"
+/api/status also carries "background" ({"active", "why", "failing", "wanted", "running"}: whether the watcher starts
+the review sessions itself, {why, since} while no PR can start (not logged in), and the passes that run ["web#77"];
+each PR has its "background" session {name, phase reviewing|open, startedAt, endsAt, closesAt, asking, attach}
+(asking: since when a pass with no claim may wait for an answer) and its "queued" entry {why auto|hours, at, asked,
+place}: Review now's answer carries it, so its card says at once where it stands),
+"version" and "update" (see bin/update.py), "errors"
 ({open, worst}: the Errors button's badge), "notices" (the errors announced in the last 15 minutes: the page toasts
 the new ones), and "support": the maintainer's details from the tracked support.json for "Buy me a coffee" ({label,
 method, phone, note}; null when the file is missing or empty, and the button is hidden). /api/setup/state carries
@@ -894,6 +896,7 @@ def status(fresh=False):
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
                           "hours": dict(prwatch.working_hours(config), afterEvery=prwatch.after_hours_every(config))}
     data["background"] = {"active": sessions["active"], "why": sessions["why"], "failing": sessions["failing"],
+                          "running": sessions["running"],
                           "wanted": bool(settings.get("enabled", True) and settings.get("background", True))}
     urls = {repo["name"]: f"https://{repo['host']}/{repo['repo']}" for repo in config["repos"]}
     timeline = tail("events.log", "event", urls) + tail("actions.log", "action", urls)

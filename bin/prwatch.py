@@ -1050,12 +1050,15 @@ def notifications_on(config, state_dir=None):
 
 
 def announce(record, state_dir, config):
-    """One notification for a record's announcement, while the Notifications switch is on and in the working hours;
-    a critical error also with it off, and at night. None while paused (Pause: no notifications until you resume).
-    A newer one about the same error replaces the older (terminal-notifier's group); a click opens its link."""
+    """One notification for a record's announcement, while the Notifications switch is on and in the working hours
+    (at the announcement's time); a critical error also with it off, and at night. None while paused (Pause: no
+    notifications until you resume). A newer one about the same error replaces the older (terminal-notifier's
+    group); a click opens its link."""
     if pause_state(dict(config, state_dir=state_dir or config["state_dir"])):
         return
-    if record.get("severity") != "critical" and (not notifications_on(config, state_dir) or after_hours(config)):
+    when = parse_stamp(record["noticeAt"]) if record.get("noticeAt") else None
+    if record.get("severity") != "critical" and (not notifications_on(config, state_dir)
+                                                 or after_hours(config, when)):
         return                                         # outside the working hours only a critical one
     text, subtitle = notice_text(record)
     notify(config, text, url=record.get("link"), group=f"pr-watch-error-{record['id']}", subtitle=subtitle)
@@ -1349,7 +1352,8 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
                A hold whose conflict a rebase fixed, with no check on the latest branch yet, becomes "Checks have
                not run on <head> against <branch>@<sha> yet": one hold at a time, never an old one left standing
       hold     post a request
-      release  checks ran on the latest branch and it merges clean, or our old requests block nothing any more
+      release  checks ran on the latest branch and it merges clean (a hold that stands: also while GitHub has not
+               worked out the merge yet), or our old requests block nothing any more
                (a later review of ours): dismiss them
       fine     nothing to do
     drop: the requests of ours to dismiss and fold away. noted: our earlier note at this head (an issue
@@ -1397,7 +1401,11 @@ def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=Non
                     why=why if not standing else f"{why}; the hold's words no longer held")
     if body:
         return dict(plan, action="hold", why=why)
-    if asks and base == head_of_branch and pr.get("mergeable") == "MERGEABLE":
+    if asks and base == head_of_branch and (pr.get("mergeable") == "MERGEABLE"
+                                            or standing and pr.get("mergeable") == "UNKNOWN"):
+        # a hold that stands is never left with words that no longer hold: right after a push GitHub may not have
+        # worked out the merge yet (UNKNOWN), but it runs a PR's checks only when it merges clean, so checks on
+        # this head against the latest branch say it does
         return dict(plan, action="release", drop=asks, why=f"checks now run on {branch} {latest}")
     if asks and not blocked:
         return dict(plan, action="release", drop=asks, why="our old holds block nothing (a later review of ours)")

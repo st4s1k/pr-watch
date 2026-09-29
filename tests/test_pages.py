@@ -2110,13 +2110,15 @@ class Pages(unittest.TestCase):
         said = "api #215: no review: it has 2 lines, over automatic review's limit of 1 (⚙ Settings)"
         self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
                          said)
+        refused = "(document.querySelector('#pr-api-215 .bgline.refused') || {}).textContent"
         note = "document.querySelector('#pr-api-215 .pills .note').textContent"
-        self.assertEqual(page.wait(note), said[10:], "the card says why")
+        self.assertEqual(page.wait(refused), said[10:], "the card says why, under its title")
         page.js("state.seen = true; load()")
-        self.assertEqual(page.wait(f"!state.seen && {note}"), said[10:], "a new status: nothing changed, it stays")
+        self.assertEqual(page.wait(f"!state.seen && {refused}"), said[10:], "a new status: nothing changed, it stays")
         box.edit_config(lambda c: c["auto_review"].update(max_lines=None))
         page.js("load()")
         self.assertEqual(page.wait(f"{note} === 'review: auto' && {note}"), "review: auto", "a new limit: said no more")
+        self.assertIsNone(page.js(refused))
         page.js(f"reviewNowSaid['api#215'] = {{text: 'an old answer', facts: cardFacts(allPrs().find(p => p.number === 215))}}")
         page.click("#pr-api-215 [data-revnow]")
         page.wait("document.getElementById('toastText').textContent === 'api #215: review starting in the background'")
@@ -2149,6 +2151,69 @@ class Pages(unittest.TestCase):
         page.js("load()")
         page.wait("state.background && state.background.active === false")
         self.assertEqual(page.js(buttons), [], "automatic review off: no background pass to start")
+        self.assertEqual(page.errors(), [])
+
+    def test_review_now_answers_at_once_on_its_card(self):
+        """The maintainer pressed Review now and nothing on the page changed for four minutes, until the pass started:
+        "otherwise it seems like the app ignored my input". The press answers at once: Queuing…, then Queued ✓ and
+        when it starts, from the server's answer; a refusal says why in red; a reload keeps the queued line."""
+        box = Sandbox()                                   # its own server: api #209 in its pass, #215 waits
+        self.addCleanup(box.close)
+        box.background_on()
+        os.remove(os.path.join(box.state, "watch-owner.json"))
+        now = datetime.now(timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+        os.makedirs(os.path.join(box.state, "background"))
+        with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-209": {"session": "s-209", "limit": 30, "stay": 30, "startedAt": now,
+                                            "name": "pr-watch-api-209", "repo": "api", "pr": 209}}, out)
+        box.edit_config(lambda c: c["auto_review"].update(max_lines=1))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-215') !== null")
+        button = "(b => b && [b.textContent, b.disabled])(document.querySelector('#pr-api-215 .acts .revnow'))"
+        line = "(document.querySelector('#pr-api-215 .bgline.queued') || {}).textContent"
+        refused = "(document.querySelector('#pr-api-215 .bgline.refused') || {}).textContent"
+        page.js("window.realPost = post; post = (...a) => new Promise(r => setTimeout(() => r(realPost(...a)), 1500))")
+        page.click("#pr-api-215 [data-revnow]")
+        self.assertEqual(page.js(button), ["Queuing…", True], "at once, before the server answers")
+        self.assertEqual(page.wait(refused), "no review: it has 2 lines, over automatic review's limit of 1 (⚙ Settings)")
+        self.assertEqual(page.js(button), ["Review now", False], "refused: it can be pressed again")
+        self.assertIsNone(page.js(line))
+        box.edit_config(lambda c: c["auto_review"].update(max_lines=None))
+        page.js("post = realPost")
+        page.click("#pr-api-215 [data-revnow]")
+        self.assertEqual(page.wait(f"{line} && {line}"), "Review queued · starts after api #209")
+        self.assertEqual(page.js(button), ["Queued ✓", True])
+        self.assertIsNone(page.js(refused), "a press that works says no more why not")
+        entry = json.loads(box.state_file("background/queue.json"))
+        self.assertEqual([(e["pr"], e.get("asked")) for e in entry], [(215, True)])
+        page.js("window.before = true; location.reload()")   # the queue entry is on the server; the new page, not this one
+        self.assertEqual(page.wait(f"!window.before && document.getElementById('pr-api-215') && {line}"),
+                         "Review queued · starts after api #209")
+        self.assertEqual(page.js(button), ["Queued ✓", True])
+        for change, said in (("state.watcher.paused = {since: 'x'}", "Review queued · starts when you resume"),
+                             ("state.autoReview.hours = {active: false, from: '08:00'}", "Review queued · starts at 08:00")):
+            page.js(f"window.kept = JSON.stringify(state); {change}; renderPrs()")
+            self.assertEqual(page.js(line), said)
+            page.js("state = JSON.parse(kept); renderPrs()")
+        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # web #81 asked for later: 215 is 2nd
+            json.dump(entry + [dict(entry[0], repo="web", pr=81, at="2999-01-01T00:00:00Z")], out)
+        page.js("load()")
+        self.assertEqual(page.wait(f"{line}.includes('2nd') && {line}"), "Review queued · 2nd in line · starts after api #209")
+        with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:   # nothing runs: it starts
+            json.dump({}, out)
+        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
+            json.dump(entry, out)
+        page.js("load()")
+        self.assertEqual(page.wait(f"{line} === 'Review starting…' && {line}"), "Review starting…")
+        self.assertEqual(page.js("document.querySelectorAll('#pr-api-215 .bgline.queued svg.spin').length"), 1)
+        for theme in ("light", "dark"):                   # the line and the refusal, readable on the card
+            page.js(f"applyTheme('{theme}')")
+            under = page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="
+                            " getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))")
+            for colour in ("var(--blue)", "var(--red)"):
+                shown = page.js(f"(e => {{ e.style.color = '{colour}'; document.body.append(e); const c ="
+                                " getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))")
+                self.assertGreaterEqual(contrast(hexed(shown), hexed(under)), 4.5, (theme, colour))
         self.assertEqual(page.errors(), [])
 
     def test_the_setup_keeps_each_repos_local_folder_and_asks_for_none(self):

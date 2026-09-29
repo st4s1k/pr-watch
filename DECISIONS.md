@@ -46,6 +46,11 @@ shipped is in `CHANGELOG.md`.
   main (or that conflicts), the guard leaves one plain comment per push saying so instead of a hold.
   Why: GitHub counts only your latest review, so a hold on top would lift your finding when it is released; the
   author still learns to rebase.
+- **A hold never stands with words that no longer hold.** After a push, checks that ran on the latest main release
+  it, also while GitHub has not worked out the merge yet; no check on the new head yet: one hold with the current
+  reason replaces it.
+  Why: a hold kept "main is now e4f5a6b" for minutes after the author's rebase; GitHub runs a PR's checks only when
+  it merges clean.
 - **Authors can overrule any finding by resolving its thread.** A resolved thread is never raised again.
 - **Leaving a setup run again saves nothing; a first setup has no Cancel.** Cancel, Escape and closing the app's
   window go back to the dashboard, and ask first only when something changed. Only Install saves.

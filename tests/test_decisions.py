@@ -455,10 +455,33 @@ class GuardPlan(unittest.TestCase):
         # main moved again: the old words say an old sha, so a new hold replaces them
         moved = self.plan([review(3, "CHANGES_REQUESTED", self.plan()["body"])], main="d" * 40)
         self.assertEqual((moved["action"], moved["body"][:53]), ("replace", "Checks ran against main@ccccccc; main is now ddddddd."))
-        # checks ran on the latest main but GitHub has not worked out the merge yet: wait a cycle
-        self.assertEqual(self.plan([held], base=MAIN, headRefOid="8" * 40, mergeable="UNKNOWN")["action"], "fine")
+        # checks ran on the latest main but GitHub has not worked out the merge yet: they run only on a clean
+        # merge, so the hold goes now, not with its old words left standing
+        self.assertEqual(self.plan([held], base=MAIN, headRefOid="8" * 40, mergeable="UNKNOWN")["action"], "release")
         # no hold stands: nothing to say about checks not run yet
         self.assertEqual(self.plan(base=None)["action"], "fine")
+
+    def test_a_push_after_a_stale_main_hold_changes_it_within_one_check(self):
+        """Seen on 2026-09-29: "Checks ran against main@a1b2c3d; main is now e4f5a6b" still stood minutes after the
+        author's rebase, while GitHub had not worked out the merge of the new head yet."""
+        held = review(1, "CHANGES_REQUESTED", self.plan()["body"])
+        pushed = dict(headRefOid="8" * 40, mergeable="UNKNOWN")
+        # no check on the new head yet: one hold with the current reason replaces the old one
+        plan = self.plan([held], base=None, **pushed)
+        self.assertEqual((plan["action"], [a["id"] for a in plan["drop"]]), ("replace", [1]))
+        self.assertTrue(plan["body"].startswith("Checks have not run on 8888888 against main@bbbbbbb yet."))
+        # its checks run on the latest main: released and folded, also before GitHub has worked out the merge
+        for mergeable in ("UNKNOWN", "MERGEABLE"):
+            waiting = [dict(held, state="DISMISSED"), review(2, "CHANGES_REQUESTED", plan["body"])]
+            done = self.plan(waiting, base=MAIN, headRefOid="8" * 40, mergeable=mergeable)
+            self.assertEqual((done["action"], [a["id"] for a in done["drop"]]), ("release", [2]), mergeable)
+        # checks already ran on the latest main at the first check after the push: the old hold goes at once
+        now = self.plan([held], base=MAIN, **pushed)
+        self.assertEqual((now["action"], [a["id"] for a in now["drop"]]), ("release", [1]))
+        # the new head's checks still ran on the old main (not rebased on the latest): the words still hold
+        self.assertEqual(self.plan([held], headRefOid="8" * 40)["action"], "already")
+        # no hold stands: an unknown merge is still no reason to say anything
+        self.assertEqual(self.plan(base=MAIN, mergeable="UNKNOWN")["action"], "fine")
 
     def test_one_hold_at_a_time_and_none_left_that_blocks_nothing(self):
         words = self.plan()["body"]
@@ -854,8 +877,9 @@ class HealthReport(unittest.TestCase):
         wrong = "check_interval: at least 30 seconds, or Manual"
         lines = [setup.health_line("repo:config", "config", "green", "last good check 1 min ago"),
                  setup.health_line("config", "Config", "red", wrong, "Open ⚙ Settings.", ("error", f"Config: {wrong}"))]
-        for _ in range(3):
-            setup.health_report(lines, state)
+        with mock.patch.dict(os.environ, {"PR_WATCH_NOW": "2026-09-26T12:00:00Z"}):   # in the working hours
+            for _ in range(3):
+                setup.health_report(lines, state)
         [record] = prwatch.read_errors(state)
         self.assertEqual((record["message"], record["count"], record["recoveredAt"]), (f"Config: {wrong}", 3, None))
         with open(NOTIFIED) as log:

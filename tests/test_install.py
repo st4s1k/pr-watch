@@ -158,6 +158,7 @@ class Installer(unittest.TestCase):
                 job = plistlib.load(source)
             self.assertEqual((job["StartInterval"], job["RunAtLoad"], job["EnvironmentVariables"]["PR_WATCH_TICK"]),
                              (10, True, "1"))
+            self.assertEqual(job["EnvironmentVariables"]["PYTHONDONTWRITEBYTECODE"], "1", "no __pycache__ in an app")
             self.assertTrue(box.wait_for(lambda: box.state_file(".pr-watchd.done")), "it ended a moment ago")
             again = box.run(["./install.sh", "--no-app"])
             self.assertIn("first check OK: 2 repos, 8 open PRs", again.stdout, again.stdout + again.stderr)

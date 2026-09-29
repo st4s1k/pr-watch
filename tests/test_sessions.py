@@ -545,6 +545,9 @@ class Background(unittest.TestCase):
         self.cycle()
         self.assertEqual(self.started(), ["pr-watch-api-215"], "the smallest first, one at a time")
         [start] = [args for args in self.box.tmux() if args[0] == "new-session" and TIMER not in args]
+        [timer] = [args for args in self.box.tmux() if args[0] == "new-session" and TIMER in args]
+        for started in (start, timer):                    # the scripts they run write no __pycache__ into the app
+            self.assertIn("PYTHONDONTWRITEBYTECODE=1", [started[at + 1] for at, arg in enumerate(started) if arg == "-e"])
         [run] = self.box.wait_for(lambda: [entry for entry in self.box.lines("claude.log") if "args" in entry], step=0.1)
         self.assertEqual(start[start.index("-c") + 1], os.path.join(self.box.state, "checkouts", "api"),
                          "no folder in the config: a clone pr-watch keeps")

@@ -82,6 +82,8 @@ import sys
 import time
 from datetime import date, datetime, timedelta, timezone
 
+sys.dont_write_bytecode = True                         # `prwatch.py health` imports setup: no __pycache__ in an app
+
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_PART = os.path.join("Contents", "Resources", "pr-watch")
 

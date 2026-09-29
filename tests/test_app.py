@@ -588,6 +588,36 @@ class Unbuilt(unittest.TestCase, App):
         os.chmod(binary, 0o755)
         self.configure()
 
+    def test_nothing_it_runs_writes_into_the_app(self):
+        """Item: macOS said "PR Watch was prevented from modifying apps on your Mac" (and the same for tmux): Python
+        saved __pycache__ next to the scripts inside the app when the watcher or a background review ran them.
+        Every script sets it itself, whatever the environment and the python3 (Apple's keeps its cache in
+        ~/Library/Caches, a Homebrew one next to the code: the probe runs as the latter, with nothing set)."""
+        inside = os.path.join(self.app, PART)
+        env = dict(self.env, PYTHONDONTWRITEBYTECODE="", PR_WATCH_CONFIG=self.config)
+        probe = ("import os, runpy, sys; sys.pycache_prefix = None; sys.dont_write_bytecode = False; "
+                 "name, sys.argv = sys.argv[1], sys.argv[2:]; sys.path[0] = os.path.dirname(sys.argv[0]); "
+                 "runpy.run_path(sys.argv[0], run_name=name)")               # as `python3 <script>` starts it
+
+        def run(name, script, *args, **more):
+            done = self.box.run(["/usr/bin/python3", "-c", probe, name, script, *args], env=dict(env, **more),
+                                cwd=self.box.home)
+            self.assertEqual(done.returncode, 0, script + "\n" + done.stdout + done.stderr)
+            return done
+        scripts = sorted(os.path.join(where, name) for part in ("bin", "dashboard", "skills")
+                         for where, _, names in os.walk(os.path.join(inside, part)) for name in names
+                         if name.endswith(".py"))
+        self.assertIn(os.path.join(inside, "bin", "pr-watchd.py"), scripts)
+        for script in scripts:                                # its imports, not its main: nothing else happens
+            if os.path.basename(script) != "review-status.py":
+                run("probe", script)
+        run("__main__", os.path.join(inside, "bin", "review-status.py"), "api", "215", "1",
+            os.path.join(self.box.home, "none"), DRY_RUN="1")    # no main of its own: one dry run
+        health = self.box.run(["/usr/bin/python3", "-c", probe, "__main__", os.path.join(inside, "bin", "prwatch.py"),
+                               "health"], env=env, cwd=self.box.home)   # imports setup, background and update
+        self.assertIn("gh", health.stdout + health.stderr)
+        self.assertEqual([where for where, folders, _ in os.walk(self.app) if "__pycache__" in folders], [])
+
     def test_the_app_installs_the_watcher_from_inside_itself(self):
         installed = self.box.run([os.path.join(self.app, PART, "install.sh"), "--no-wait"],
                                  env=dict(self.env, FAKE_LAUNCHCTL_NO_RUN="1"))

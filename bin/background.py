@@ -105,6 +105,7 @@ import refs  # noqa: E402
 SOURCE = "background reviews"                          # in the Errors panel
 PREFIX = "pr-watch-"
 TIMER = PREFIX + "timer"                               # a review session's name always ends in -<pr>
+NO_BYTECODE = "PYTHONDONTWRITEBYTECODE=1"              # the scripts a session runs write no __pycache__ into the app
 ASK_MINUTES = 3                                        # no claim this long after the start: it may wait for an answer
 TOOL_DIRS = ("/opt/homebrew/bin", "/usr/local/bin", os.path.join(os.path.expanduser("~"), ".local", "bin"))
 WATCH = os.path.join(HERE, "watch-prs.py")
@@ -399,7 +400,7 @@ def start(config, repo, entry, where, now):
     if alive(name):                                       # an older window of this PR, still open for questions
         kill(name)
     done = tmux("new-session", "-d", "-s", name, "-c", where, "-e", f"PR_WATCH_BACKGROUND={name}",
-                "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}",
+                "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}", "-e", NO_BYTECODE,
                 claude, prompt_of(config, repo, number, session, own), "--session-id", session,
                 "--name", f"review {repo['name']} #{number}", "--permission-mode", "dontAsk",
                 *chosen(config), "--allowedTools", *allowed_tools(config, own))
@@ -436,7 +437,8 @@ def keep_timer():
     under the sessions lock: the keeper ends under it too, so it is never found running just before it ends."""
     if not alive(TIMER):
         tmux("new-session", "-d", "-s", TIMER, "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}",
-             "-e", f"PATH={pane_path(tool('claude') or '')}", sys.executable, os.path.abspath(__file__), "timer")
+             "-e", f"PATH={pane_path(tool('claude') or '')}", "-e", NO_BYTECODE, sys.executable, os.path.abspath(__file__),
+             "timer")
 
 
 def claims_of(config, session):

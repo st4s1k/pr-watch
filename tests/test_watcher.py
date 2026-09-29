@@ -80,21 +80,21 @@ class Watcher(unittest.TestCase):
             self.assertEqual(notes[0][notes[0].index("-open") + 1], "https://github.com/acme/api/pull/215")
             self.assertEqual(notes[0][notes[0].index("-subtitle") + 1], "review: auto")
 
-    def test_outside_the_working_hours_events_only_notify_and_the_guard_still_holds(self):
+    def test_outside_the_working_hours_nothing_notifies_and_the_guard_still_holds(self):
         with Sandbox() as box:
             def setup(config):
                 config["repos"][1]["blocker"] = True
                 config["auto_review"]["hours"] = {"from": "08:00", "to": "19:00"}
             box.edit_config(setup)
             before = len(box.state_file("events.log").splitlines())
+            notes = len(box.notifications())
             night = {"TZ": "Asia/Tokyo", "PR_WATCH_NOW": "2026-09-25T12:30:00Z"}      # 21:30 local time
             result = box.run(CYCLE, env=night)
             self.assertEqual(result.returncode, 0, result.stderr)
             events = box.state_file("events.log").splitlines()[before:]
             self.assertTrue(events, "the cycle found news")
             self.assertTrue(all(line.endswith("review: notify only (outside 08:00–19:00)") for line in events), events)
-            notes = [n for n in box.notifications() if "api #215: new PR by lena" in n]
-            self.assertEqual(notes[0][notes[0].index("-subtitle") + 1], "review: notify only (outside 08:00–19:00)")
+            self.assertEqual(box.notifications()[notes:], [], "no notification at night: not the events, not the holds")
             self.assertEqual(box.state_file("review-count.json"), "", "nothing counted")
             posted = sorted(m["path"] for m in box.mutations() if m["method"] == "POST")
             self.assertEqual(posted, ["repos/acme/web/pulls/77/reviews", "repos/acme/web/pulls/81/reviews"],
@@ -103,6 +103,19 @@ class Watcher(unittest.TestCase):
                                                               "headRefOid": "2" * 40, "additions": 5, "deletions": 1}))
             box.run(CYCLE, env=dict(night, PR_WATCH_NOW="2026-09-26T00:30:00Z"))      # 09:30 the next morning
             self.assertTrue(box.state_file("events.log").rstrip().endswith("api PR 220 (6 lines): new PR by mia: Later · review: auto"))
+            self.assertTrue([n for n in box.notifications() if "api #220: new PR by mia" in n], "in the hours again")
+
+    def test_at_night_only_a_critical_error_notifies(self):
+        with Sandbox() as box:
+            box.edit_config(lambda c: c.update(working_hours={"from": "08:00", "to": "19:00"}))
+            report = ["/usr/bin/python3", "bin/prwatch.py", "report", "health"]
+            night = {"TZ": "Asia/Tokyo", "PR_WATCH_NOW": "2026-09-25T12:30:00Z"}      # 21:30 local time
+            box.run(report + ["error", "Something failed"], env=night)
+            self.assertEqual(box.notifications(), [], "an error waits in the Errors panel")
+            box.run(report + ["critical", "Watcher: not loaded"], env=night)
+            self.assertEqual(len(box.notifications()), 1, "a critical one notifies at any hour")
+            box.run(report + ["error", "Something else failed"], env=dict(night, PR_WATCH_NOW="2026-09-26T00:30:00Z"))
+            self.assertEqual(len(box.notifications()), 2, "in the hours an error notifies")
 
     def test_a_broken_background_folder_never_stops_the_cycle(self):
         with Sandbox() as box:
@@ -868,6 +881,36 @@ class Schedule(unittest.TestCase):
         self.assertEqual(self.since(".pr-watchd.done"), 0)
         self.at(10)
         self.assertEqual(self.tick(), 0)
+
+    def test_outside_the_working_hours_a_check_every_after_hours_interval(self):
+        """Tokyo, working hours 08:00-19:00: T0 is 19:00 there, the hours start at T0 + 13 h. Outside them a check every
+        after_hours_interval (1 h by default) and the update step alone between two; Off: none until the hours start,
+        whose first check comes at once. Check now checks at night too; Manual keeps its rule."""
+        self.box.edit_config(lambda c: c.update(working_hours={"from": "08:00", "to": "19:00"}))
+        tokyo = {"TZ": "Asia/Tokyo"}
+        self.assertGreater(self.tick(**tokyo), 0, "no check yet: the first start checks")
+        self.at(60)
+        self.assertEqual(self.tick(**tokyo), 0, "a minute later: nothing at night")
+        self.assertEqual(self.since(".pr-watchd.update-step"), 60, "the update step alone, on its own schedule")
+        self.at(3599)
+        self.assertEqual(self.tick(**tokyo), 0)
+        self.at(3600)
+        self.assertGreater(self.tick(**tokyo), 0, "an hour after the last one")
+        self.box.edit_config(lambda c: c.update(after_hours_interval=0))   # Off
+        self.at(3600 * 3)
+        self.assertEqual(self.tick(**tokyo), 0)
+        open(os.path.join(self.box.state, ".pr-watchd.check-now"), "w").close()
+        self.assertGreater(self.tick(**tokyo), 0, "Check now checks at night")
+        self.at(13 * 3600 - 1)
+        self.assertEqual(self.tick(**tokyo), 0, "07:59: still none")
+        self.at(13 * 3600)
+        self.assertGreater(self.tick(**tokyo), 0, "08:00: the first check of the hours, at once")
+        self.at(13 * 3600 + 60)
+        self.assertGreater(self.tick(**tokyo), 0, "then every check_interval")
+        self.box.edit_config(lambda c: c.update(check_interval=0, after_hours_interval=3600))
+        self.at(3600 * 20)                                # 03:00 the next night, in Manual
+        self.assertEqual(self.tick(**tokyo), 0, "Manual: only Check now, day and night")
+        self.assertEqual(self.since(".pr-watchd.update-step"), 3600 * 20)
 
     def test_manual_and_pause_keep_their_rules(self):
         """Manual: a start (launchd's every 5 min) runs the update step alone; one Check now asked for checks. Paused:

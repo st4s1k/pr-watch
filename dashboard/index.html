@@ -412,10 +412,10 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
       <label class="switch" id="autoSw">
         <input type="checkbox" id="autoReview"><span class="track"></span><span>Automatic review<span class="autocount" id="autoCount"></span></span>
       </label>
-      <span class="hours" id="autoHours" role="group" aria-label="Automatic review hours">
-        <input id="hoursFrom" aria-label="Automatic review from (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
+      <span class="hours" id="autoHours" role="group" aria-label="Working hours">
+        <input id="hoursFrom" aria-label="Working hours from (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
         <span aria-hidden="true">–</span>
-        <input id="hoursTo" aria-label="Automatic review to (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
+        <input id="hoursTo" aria-label="Working hours to (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
         <span class="state" id="hoursState"></span>
       </span>
     </span>
@@ -622,13 +622,19 @@ function updatesGoOn() {                               // Pause and Manual stop 
   if (!(state.watcher || {}).running) return "";       // not loaded: nothing runs (the chip says so)
   return u.autoUpdate ? "updates still install" : "updates are still looked for";
 }
+function clockTime(iso) {                              // "01:00": local time, 24 h (the next check is always within a day)
+  const d = new Date(iso);
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
 function renderChip() {
   if (!state) return;
   const h = state.health || {level: "grey", kind: "plain", text: "…"}, w = state.watcher;
   const chip = $("chip"), ring = $("ring"), fg = $("ringFg"), full = 50.27;
   const manual = Number(w.interval) === 0;               // Manual: only Check now starts a check
+  const slow = !manual && w.afterHours;                  // outside the working hours: a slow check, or none (Off)
   let level = h.level, text = h.text, next = "";
-  if (h.kind === "ok" && manual) text = "manual · " + (w.lastFinished ? "last check " + when(w.lastFinished) : "no check yet");
+  if (h.kind === "ok" && slow) text = "after hours";
+  else if (h.kind === "ok" && manual) text = "manual · " + (w.lastFinished ? "last check " + when(w.lastFinished) : "no check yet");
   else if (h.kind === "ok") text = w.lastFinished ? "OK · " + ago(w.lastFinished) : "OK";   // from the last finished check
   if (h.kind === "down") text = "GitHub down since " + when(h.since);
   if (h.kind === "paused") text = "Paused since " + when(h.since) + (h.until ? " · until " + when(h.until) : "");
@@ -639,6 +645,14 @@ function renderChip() {
   } else if (w.running && !w.paused && manual) {
     checking = w.checking;                               // nothing counts down: the ring gives way to a still hand
     if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
+  } else if (w.running && !w.paused && slow) {
+    checking = w.checking || h.kind === "ok" && w.asked;
+    if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
+    else {
+      const due = slow.next ? Date.parse(slow.next) : 0, left = Math.round((due - Date.now()) / 1000);
+      if (slow.every && left > 0) offset = full * (1 - Math.min(1, left / slow.every));
+      next = slow.next ? "next check " + clockTime(slow.next) : "";
+    }
   } else if (w.running && !w.paused) {
     const period = w.interval || 60;                   // from the end of the last check, as the watcher counts
     const left = w.lastEnd ? Math.round((Date.parse(w.lastEnd) + period * 1000 - Date.now()) / 1000) : 0;   // 0: due
@@ -654,7 +668,8 @@ function renderChip() {
   chip.className = "chip " + level + (manual && !checking ? " manual" : "");
   chip.parentElement.classList.toggle("manual", manual);   // the header: Buy me a coffee's cup alone, also while Check now runs
   $("chipText").textContent = text; $("chipNext").textContent = next || old;
-  chip.title = (h.detail || "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next ? `\nNext check: ${next}` : "")
+  chip.title = (h.detail || "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next ? `\nNext check: ${next.replace(/^next check /, "")}` : "")
+    + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "no checks until they start") : "")
     + (manual ? "\nManual: checks only when you press Check now" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
 }
@@ -717,10 +732,13 @@ function showHours(force) {                           // the from / to fields ke
   const h = (state.autoReview || {}).hours;
   if (!h) return;
   [["hoursFrom", h.from], ["hoursTo", h.to]].forEach(([id, value]) => { if (force || document.activeElement !== $(id)) $(id).value = value; });
-  $("hoursState").textContent = state.autoReview.enabled ? h.text : "";
+  $("hoursState").textContent = h.text;
   $("hoursState").className = "state" + (h.active ? " on" : "");
-  $("autoHours").title = `Automatic review runs ${h.window === "all day" ? "all day" : "from " + h.from + " to " + h.to} (local time, 24 h; `
-    + "the same time twice: all day). Outside, events only notify you. The Stale-main guard runs around the clock.";
+  const slow = Number(h.afterEvery ?? 3600);
+  $("autoHours").title = `Working hours: ${h.window === "all day" ? "all day" : "from " + h.from + " to " + h.to} (local time, 24 h; `
+    + "the same time twice: all day). Inside: checks, notifications and automatic review as set. Outside: "
+    + (slow ? `a check every ${timeText(slow)}, no notifications; set it to Off for none (⚙ Settings).` : "no checks until the hours start (Off in ⚙ Settings).")
+    + " The Stale-main guard still holds at night.";
 }
 async function saveHours() {                           // on change (Enter or leaving the field); a wrong time is refused
   const body = await act("hours", $("autoHours"), {from: $("hoursFrom").value.trim(), to: $("hoursTo").value.trim()});
@@ -1541,8 +1559,9 @@ setInterval(() => {                                   // keep the ages and the c
 }, 1000);
 setInterval(() => { if (!busy && !dialogBusy && !runBusy) load(); }, 10000);
 function refreshDue(w) {                              // a check runs or just landed: refresh at once, not in 10 s
-  const landed = Number(w.interval) !== 0 && !!w.lastEnd   // Manual: no check lands by itself
-    && Date.now() - Date.parse(w.lastEnd) > (w.interval || 60) * 1000 + 3000;
+  const every = w.afterHours ? w.afterHours.every : w.interval;   // after hours: the slow check (Off: none lands)
+  const landed = Number(every) !== 0 && !!w.lastEnd   // Manual: no check lands by itself
+    && Date.now() - Date.parse(w.lastEnd) > (every || 60) * 1000 + 3000;
   return !!w.running && (!!w.checking || landed);
 }
 // also while Check now waits for its answer: the chip follows the check that runs, then the one right after it
@@ -1555,6 +1574,9 @@ const FIELDS = [
   ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host."],
   ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post a new hold every minute."],
   ["check_interval", "Check PRs every", "time", "How often the watcher looks at your PRs on GitHub (new events, holds, your turn). It counts from the end of one check, so checks never overlap. Manual: only when you press Check now. The same buttons sit next to the countdown. A new value applies from the next check; only Manual on or off reloads the watcher."],
+  ["working_hours.from", "Working hours from", "text", "When pr-watch works for you: checks every interval above, notifications, automatic review. Local time, 24 h (HH:MM). The fields next to the Automatic review switch set them too."],
+  ["working_hours.to", "Working hours to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day."],
+  ["after_hours_interval", "Outside the hours, check every", "time", "Outside: a check every hour, no notifications; set it to Off for none. That check still holds and releases PRs for the Stale-main guard, and PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night."],
   ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off; Pause stops them all."],
   ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again."],
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials."],
@@ -1564,8 +1586,6 @@ const FIELDS = [
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage); a background pass already running finishes (Stop on its card ends it)."],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit."],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit."],
-  ["auto_review.hours.from", "Auto review from", "text", "Local time, 24 h (HH:MM). Outside the hours, events only notify you; the Stale-main guard runs around the clock. The fields next to the Automatic review switch set them too."],
-  ["auto_review.hours.to", "Auto review to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day."],
   ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, one at a time, in the repo's local folder (below; without one, in a copy it keeps). Needs tmux, Claude Code and the review skills. Off: a session you open follows the events."],
   ["auto_review.session_minutes", "Time limit per pass (min)", "number", "A background review still running after this is stopped: its claim and its lock come off."],
   ["auto_review.stay_open_minutes", "Open for questions (min)", "number", "After its pass a background session stays open this long for your questions (e.g. tmux attach -t pr-watch-web-77), then closes. 0: it closes at once."],
@@ -1629,7 +1649,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
       if (value && !choices.some(([v]) => v === value)) choices.push([value, value]);   // a hand-written one: shown, and red
       input = `<select id="${id}" data-key="${key}" ${told}>${choices.map(([v, name]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(name)}</option>`).join("")}</select>`;
     } else if (kind === "time") {                       // presets, or a number in min / h (common.js); the value in seconds
-      input = timeField({id, key, kind: key === "check_interval" ? "check" : "update", value: getKey(cfg, key) ?? "", fallback: fallback ?? null,
+      input = timeField({id, key, kind: {check_interval: "check", after_hours_interval: "after"}[key] || "update", value: getKey(cfg, key) ?? "", fallback: fallback ?? null,
         label, escape: esc, described: `e_${id}`});
     } else if (kind === "textarea") input = `<textarea id="${id}" data-key="${key}" ${told}>${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
     else input = `<input id="${id}" type="${kind}" data-key="${key}" ${told} value="${esc(String(value))}"${fallback ? ` placeholder="${esc(String(fallback))}"` : ""}>`;
@@ -1861,7 +1881,7 @@ function drawPresets() {
 function presetFromConfig(cfg) {                        // your saved config: the repos you watch with their switches, your hours, interval, Jira team
   const host = inForce(cfg, "github_host");
   return {title: "", host, jira_team: cfg.jira_team || "", check_interval: inForce(cfg, "check_interval"),
-    hours: {from: inForce(cfg, "auto_review.hours.from"), to: inForce(cfg, "auto_review.hours.to")},
+    hours: {from: inForce(cfg, "working_hours.from"), to: inForce(cfg, "working_hours.to")},
     repos: (cfg.repos || []).map(r => ({repo: r.repo, name: r.name || "", host: r.host && r.host !== host ? r.host : "",
       blocker: r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false, auto_review: r.auto_review !== false}))};
 }
@@ -1883,8 +1903,8 @@ function drawPresetEditor(p, errors) {                  // Settings' fields and 
     + presetField("title", "Title", text("title", p.title, "e.g. your team's name"), "What the chooser shows. No other preset may have it.", errors)
     + presetField("host", "GitHub host", text("host", p.host, inForce(cfgLoaded || {}, "github_host")), "Where its repos are. A repo on another host names its own below.", errors)
     + presetField("jira_team", "Jira team", text("jira_team", p.jira_team), 'The team\'s value in the Jira "Team" field. Applying fills yours only when yours is empty. Optional.', errors)
-    + presetField("hours", "Automatic review hours", `<div class="hourpair">${text("hours", hours.from, "from", "Automatic review from (24 h)")}<span aria-hidden="true">–</span>`
-      + `${text("hours_to", hours.to, "to", "Automatic review to (24 h)")}</div>`, "Local time, 24 h (HH:MM). Applying sets yours to these; empty: yours stay.", errors)
+    + presetField("hours", "Working hours", `<div class="hourpair">${text("hours", hours.from, "from", "Working hours from (24 h)")}<span aria-hidden="true">–</span>`
+      + `${text("hours_to", hours.to, "to", "Working hours to (24 h)")}</div>`, "Local time, 24 h (HH:MM). Applying sets yours to these; empty: yours stay.", errors)
     + presetField("check_interval", "Check PRs every", timeField({id: "p_check_interval", kind: "check", value: p.check_interval ?? "", fallback: null,
         label: "Check PRs every", escape: esc}), "How often the watcher looks at the PRs: Manual, or at least 30 seconds. Applying sets yours to it; none chosen: yours stays.", errors, "p_check_interval_n")
     + `<div class="field ${errors.repos ? "bad" : ""}"><label class="name">Repos</label><div class="help">One row per repo with its switches, and under it why the repo is the team's (optional). Host empty = the preset's host.</div>

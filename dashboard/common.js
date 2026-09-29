@@ -132,13 +132,15 @@ function shortName(full, taken) {
 }
 
 // ---------- a time field: presets like the header's, then "or" a number in min or h; config.json keeps seconds ----------
-// (Settings' Check PRs every and Look for updates every, the setup's interval, the preset editor's)
+// (Settings' Check PRs every, Outside the hours and Look for updates every, the setup's interval, the preset editor's)
 const HAND_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
   + '<path d="M6.5 7.5V3.8a1 1 0 0 0-2 0v6.7M8.5 7.5V2.8a1 1 0 0 0-2 0M10.5 7.5V3.8a1 1 0 0 0-2 0"/>'
   + '<path d="M10.5 8V5.8a1 1 0 0 1 2 0V10a4.5 4.5 0 0 1-4.5 4.5H7.6c-1.3 0-2.2-.5-3-1.3L2.4 11a1 1 0 0 1 1.4-1.4l.7.7"/></svg>';
 const TIME_PRESETS = {                                  // [seconds, button, tooltip]
   check: [[0, "Manual", "Manual: checks only when you press Check now"], [60, "1m", "Every minute"], [300, "5m", "Every 5 minutes"],
           [900, "15m", "Every 15 minutes"], [1800, "30m", "Every 30 minutes"], [3600, "1h", "Every hour"]],
+  after: [[0, "Off", "Off: no check until the working hours start"], [1800, "30m", "Every 30 minutes"], [3600, "1h", "Every hour"],
+          [7200, "2h", "Every 2 hours"]],
   update: [[0, "Off", "Off: no look by itself; Check for updates still works"], [300, "5m", "Every 5 minutes"], [1800, "30m", "Every 30 minutes"],
            [3600, "1h", "Every hour"], [21600, "6h", "Every 6 hours"], [86400, "1 day", "Once a day"]],
 };
@@ -153,7 +155,7 @@ function timeText(seconds) {                            // 30 s, 1.5 min, 5 min,
   const t = timeShown(seconds);
   return `${t.number} ${t.unit === 3600 ? "h" : "min"}`;
 }
-// o: {id, key (Settings' data-key), kind ("check" / "update"), value (seconds; "" or null: empty), fallback (the seconds
+// o: {id, key (Settings' data-key), kind ("check" / "after" / "update"), value (seconds; "" or null: empty), fallback (the seconds
 // an empty field means, lit; null: none), label, escape, described (aria-describedby of its number)}
 function timeField(o) {
   const escape = o.escape, value = o.value === "" || o.value == null ? "" : o.value === "?" ? "?" : Number(o.value);   // "?": not a number

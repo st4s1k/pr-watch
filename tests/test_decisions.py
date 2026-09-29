@@ -804,11 +804,11 @@ class Activity(unittest.TestCase):
     def test_a_save_names_the_keys_it_changes_and_logs_them(self):
         old = {"me": "octo", "check_interval": 60, "repos": [
             {"repo": "acme/api", "name": "api"}, {"repo": "acme/web", "name": "web", "stale_main_guard": False}]}
-        new = dict(old, check_interval=300, update_check_interval=21600, auto_review={"hours": {"from": "09:00"}},
+        new = dict(old, check_interval=300, update_check_interval=21600, auto_review={"hours": {"from": "09:00"}},   # from before
                    repos=[{"repo": "acme/web", "name": "web", "blocker": False, "auto_review": False},
                           {"repo": "acme/docs", "name": "docs"}])
         self.assertEqual(prwatch.config_changes(old, new), [
-            "auto_review.hours.from", "check_interval", "repos.api removed", "repos.docs added", "repos.web.auto_review"],
+            "check_interval", "working_hours.from", "repos.api removed", "repos.docs added", "repos.web.auto_review"],
             "a default written out (update_check_interval) or an alias (stale_main_guard) is no change")
         self.assertEqual(prwatch.config_changes(old, dict(old, me="other")), ["me"], "not each repo's me too")
         self.assertEqual(prwatch.config_changes(old, dict(old, github_host="ghe.example.com")), ["github_host"])
@@ -999,8 +999,8 @@ class Config(unittest.TestCase):
         config = prwatch.expand({"check_interval": None, "label": "", "reference_repos": None,
                                  "auto_review": {"enabled": None, "max_lines": 400}})
         self.assertEqual((config["check_interval"], config["label"], config["reference_repos"]), (60, "local.pr-watch", []))
-        self.assertEqual(config["auto_review"], {"enabled": True, "max_lines": 400, "max_per_day": None,
-                                                 "hours": {"from": "08:00", "to": "19:00"}, "background": True,
+        self.assertEqual(config["working_hours"], {"from": "08:00", "to": "19:00"})
+        self.assertEqual(config["auto_review"], {"enabled": True, "max_lines": 400, "max_per_day": None, "background": True,
                                                  "session_minutes": 30, "stay_open_minutes": 30, "quiet_minutes": 5,
                                                  "model": "", "effort": ""})
 
@@ -1028,7 +1028,8 @@ class Config(unittest.TestCase):
 
 
 class WorkingHours(unittest.TestCase):
-    """auto_review.hours on a fake local clock: the `now` the decision takes (the watcher and the dashboard pass
+    """The working hours on a fake local clock (here from auto_review.hours, as a config from before has them): the
+    `now` the decision takes (the watcher and the dashboard pass
     none: they read the clock, PR_WATCH_NOW in the tests, in the local time zone)."""
     REPO = {"name": "api", "auto_review": True}
 
@@ -1041,7 +1042,7 @@ class WorkingHours(unittest.TestCase):
 
     def test_default_08_to_19_local_time(self):
         config = self.hours()
-        self.assertEqual(config["auto_review"]["hours"], {"from": "08:00", "to": "19:00"}, "none set: the default")
+        self.assertEqual(config["working_hours"], {"from": "08:00", "to": "19:00"}, "none set: the default")
         outside = (False, "notify only (outside 08:00–19:00)")
         self.assertEqual(self.at(config, "07:59"), ("paused until 08:00", outside))
         self.assertEqual(self.at(config, "08:00"), ("active now", (True, "auto")))
@@ -1051,7 +1052,7 @@ class WorkingHours(unittest.TestCase):
 
     def test_a_window_across_midnight(self):
         config = self.hours(**{"from": "22:00", "to": "6:30"})
-        self.assertEqual(config["auto_review"]["hours"], {"from": "22:00", "to": "06:30"}, "written as HH:MM")
+        self.assertEqual(config["working_hours"], {"from": "22:00", "to": "06:30"}, "written as HH:MM")
         outside = (False, "notify only (outside 22:00–06:30)")
         self.assertEqual(self.at(config, "21:59"), ("paused until 22:00", outside))
         self.assertEqual(self.at(config, "22:00"), ("active now", (True, "auto")))
@@ -1078,9 +1079,52 @@ class WorkingHours(unittest.TestCase):
 
     def test_a_wrong_time_in_config_json_takes_the_default(self):   # edited by hand; Settings refuses it
         config = self.hours(**{"from": "7pm", "to": "24:00"})
-        self.assertEqual(config["auto_review"]["hours"], {"from": "08:00", "to": "19:00"})
+        self.assertEqual(config["working_hours"], {"from": "08:00", "to": "19:00"})
         self.assertEqual([prwatch.hhmm(text) for text in ("8:05", "08:05", "23:59", " 07:30 ", "24:00", "8:5", "0800", 8, None)],
                          ["08:05", "08:05", "23:59", "07:30", None, None, None, None, None])
+
+
+class AfterHours(unittest.TestCase):
+    """Outside the working hours (here 22:00-06:30 in Tokyo, across midnight): the interval in force, when the
+    next check starts, and what counts as late for the Health panel and the chip."""
+    def setUp(self):
+        local_zone(self, "Asia/Tokyo")
+        self.state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.state, True)
+        self.config = prwatch.expand({"state_dir": self.state, "working_hours": {"from": "22:00", "to": "06:30"}})
+
+    def test_the_interval_and_the_next_check(self):
+        night, day = prwatch.parse_stamp("2026-09-28T14:00:00Z"), prwatch.parse_stamp("2026-09-27T22:00:00Z")
+        self.assertEqual((prwatch.after_hours(self.config, night), prwatch.check_every(self.config, night)), (False, 60),
+                         "23:00: inside, across midnight")
+        self.assertEqual(prwatch.hours_edge(self.config, night), prwatch.parse_stamp("2026-09-28T13:00:00Z"))
+        self.assertEqual((prwatch.after_hours(self.config, day), prwatch.check_every(self.config, day)), (True, 3600),
+                         "07:00: outside, a check every hour")
+        self.assertEqual(prwatch.hours_edge(self.config, day, began=False), prwatch.parse_stamp("2026-09-28T13:00:00Z"),
+                         "they start again at 22:00 the same day")
+        with open(os.path.join(self.state, prwatch.DONE_FILE), "w") as out:
+            out.write("2026-09-27T21:40:00Z\n")                    # 06:40
+        self.assertEqual(prwatch.next_check(self.config, day), "2026-09-27T22:40:00Z")
+        off = dict(self.config, after_hours_interval=0)
+        self.assertEqual((prwatch.check_every(off, day), prwatch.next_check(off, day)), (None, "2026-09-28T13:00:00Z"),
+                         "Off: none until the hours start")
+        manual = dict(self.config, check_interval=0)
+        self.assertEqual((prwatch.check_every(manual, day), prwatch.next_check(manual, day)), (0, None), "Manual")
+        self.assertIsNone(prwatch.next_check(self.config, night), "inside: the normal countdown")
+
+    def test_a_long_night_is_not_late(self):
+        start = prwatch.parse_stamp("2026-09-28T13:00:05Z")        # 22:00:05, the hours just began
+        self.assertEqual(setup.unchecked_for(3605, self.config, start), 5, "counted from the start of the hours")
+        self.assertEqual(prwatch.checks_due_since(self.config, "2026-09-28T12:00:00Z", start), "2026-09-28T13:00:00Z")
+        self.assertIsNone(setup.unchecked_for(None, self.config, start), "no check yet: not late")
+        day = prwatch.parse_stamp("2026-09-27T22:00:00Z")
+        self.assertEqual(setup.unchecked_for(1800, self.config, day), 1800, "outside: from the last check")
+
+    def test_a_config_from_before_keeps_its_hours_and_save_moves_them(self):
+        before = {"auto_review": {"enabled": True, "hours": {"from": "09:00", "to": "17:00"}}}
+        self.assertEqual(prwatch.expand(before)["working_hours"], {"from": "09:00", "to": "17:00"})
+        self.assertEqual(prwatch.hours_moved(before), {"auto_review": {"enabled": True},
+                                                       "working_hours": {"from": "09:00", "to": "17:00"}})
 
 
 class Times(unittest.TestCase):
@@ -1416,11 +1460,12 @@ class TeamPresets(unittest.TestCase):
                          [("web", ["Stale-main guard off → on", "automatic review on → off"])])
         self.assertEqual((changes["same"], changes["kept"]), (["api"], ["tools"]))
         self.assertEqual(changes["settings"], [
-            {"what": "Automatic review hours", "from": "all day", "to": "09:00–17:00"},
+            {"what": "Working hours", "from": "all day", "to": "09:00–17:00"},
             {"what": "Check PRs every", "from": "1 min", "to": "5 min"},
             {"what": "Jira team", "from": "none", "to": "ACME-Rockets"}])
         self.assertEqual((merged["check_interval"], merged["auto_review"], merged["jira_team"]),
-                         (300, {"enabled": True, "hours": {"from": "09:00", "to": "17:00"}}, "ACME-Rockets"))
+                         (300, {"enabled": True}, "ACME-Rockets"))
+        self.assertEqual(merged["working_hours"], {"from": "09:00", "to": "17:00"}, "the hours of before move here")
         again, changes = server.apply_preset(merged, self.preset("Rockets"))
         self.assertEqual((again, [changes[key] for key in ("added", "changed", "settings")]), (merged, [[], [], []]),
                          "applied twice: nothing more to change")

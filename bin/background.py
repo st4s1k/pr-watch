@@ -861,7 +861,7 @@ def tell(config, said):
     """What tick() or settle() said: each line in actions.log, each note a notification (a click opens the PR). What
     failed is in errors.log already (prwatch.report, where it was found), and an error there was announced by
     report() itself: its line has no note, so it is not said twice."""
-    quiet = not prwatch.notifications_on(config)
+    quiet = not prwatch.notifications_on(config) or prwatch.after_hours(config)   # none outside the working hours
     for line, note in said:
         prwatch.log_action(config["state_dir"], line)
         found = prwatch.PR_LINE.match(line)
@@ -948,7 +948,7 @@ def review_now(config, repo, number, by="the dashboard"):
 
 
 def hours_start(config, first):
-    start = config["auto_review"]["hours"]["from"]
+    start = config["working_hours"]["from"]
     return start if prwatch.interval_of(config) else f"{first} from {start}"
 
 

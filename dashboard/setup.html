@@ -196,8 +196,8 @@ function initialAnswers() {
     guardSaved: Object.fromEntries((c.repos || []).map(r => [r.repo, guardOf(r)])),
     notifications: c.notifications !== false, autoReview: auto,
     maxLines: (c.auto_review || {}).max_lines || "", maxPerDay: (c.auto_review || {}).max_per_day || "",
-    hoursFrom: ((c.auto_review || {}).hours || {}).from || d.auto_review.hours.from,
-    hoursTo: ((c.auto_review || {}).hours || {}).to || d.auto_review.hours.to,
+    hoursFrom: savedHours(c).from || d.working_hours.from,   // a config from before: auto_review.hours
+    hoursTo: savedHours(c).to || d.working_hours.to,
     interval: c.check_interval ?? d.check_interval, autoUpdate: c.auto_update === true,   // 0: manual
     jira: {site: c.jira_site || "", email: (S.jira || {}).email || "", token: ""}, jiraTeam: c.jira_team || "",
     jiraOn: !!c.jira_site,
@@ -219,6 +219,7 @@ function guardFor(r) {                                  // this repo's Stale-mai
   if (!a.guardTouched && r.repo in a.guardSaved) return a.guardSaved[r.repo];
   return a.guard;
 }
+function savedHours(c) { return c.working_hours || (c.auto_review || {}).hours || {}; }
 function buildConfig() {
   const c = Object.assign({}, S.config || {}), a = answers, d = S.defaults || {};
   for (const k of Object.keys(c)) if (k.startsWith("_")) delete c[k];
@@ -227,8 +228,8 @@ function buildConfig() {
     notifications: a.notifications, auto_update: a.autoUpdate, session_list: a.sessionList,
     jira_site: a.jiraOn ? (a.jira.site || "").replace(/\/$/, "") : "", jira_team: a.jiraTeam,
     auto_review: Object.assign({}, c.auto_review, {enabled: a.autoReview,   // keys this page does not ask (background, ...) stay
-                  max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null,
-                  hours: {from: a.hoursFrom.trim(), to: a.hoursTo.trim()}}),
+                  max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null}),
+    working_hours: {from: a.hoursFrom.trim(), to: a.hoursTo.trim()},
     repos: a.repos.map(r => {
       const e = Object.assign({}, r, {blocker: guardFor(r)});   // its local folder, if any, stays (⚙ Settings sets it)
       delete e.stale_main_guard;
@@ -473,7 +474,7 @@ async function useTeam(preset) {                        // it adds, never remove
   const c = r.changes;
   if (!teamChanged(c)) { toast(`${preset.title}: nothing to change, you watch its repos with these switches already`); return; }
   const count = (n, done) => n ? `${n} repo${n === 1 ? "" : "s"} ${done}` : "";
-  const said = {"Automatic review hours": "hours", "Check PRs every": "checks PRs every"};
+  const said = {"Working hours": "working hours", "Check PRs every": "checks PRs every"};
   const what = [count(c.added.length, "ticked"), count(c.changed.length, "switched")]
     .concat(c.settings.map(x => `${said[x.what] || x.what} ${x.to}`)).filter(Boolean).join(", ");
   const under = teamUsed.length ? ` on top of ${teamUsed[teamUsed.length - 1].title}` : "";
@@ -496,7 +497,7 @@ function takeConfig(c) {                                // an applied preset's c
   a.host = c.github_host; a.repos = c.repos.map(r => Object.assign({}, r));
   a.guardSaved = Object.fromEntries(c.repos.map(r => [r.repo, guardOf(r)]));   // each repo keeps its own switch
   a.guard = c.repos.some(guardOf); a.guardTouched = false; a.guardOff = [];
-  a.hoursFrom = c.auto_review.hours.from; a.hoursTo = c.auto_review.hours.to;
+  a.hoursFrom = savedHours(c).from || a.hoursFrom; a.hoursTo = savedHours(c).to || a.hoursTo;
   a.interval = c.check_interval; a.jiraTeam = c.jira_team;
   if (a.host === before) { checkReadable(); return; }
   const known = (S.hosts || []).find(h => h.host === a.host);   // the preset's host: your login there
@@ -526,12 +527,12 @@ function stepOptions() {
   const on = saved.filter(r => a.guardSaved[r.repo]).map(r => r.name), off = saved.filter(r => !a.guardSaved[r.repo]).map(r => r.name);
   if (!a.guardTouched && on.length && off.length)
     $("oGuardMore").innerHTML = `<span class="meta">Now on in ${esc(on.join(", "))}, off in ${esc(off.join(", "))}. Kept unless you switch it.</span>`;
-  const hours = S.defaults.auto_review.hours;
+  const hours = S.defaults.working_hours;
   $("oAutoMore").innerHTML = `<label>up to <input id="maxLines" type="number" min="1" placeholder="any" value="${esc(a.maxLines)}"> lines</label>
     <label><input id="maxPerDay" type="number" min="1" placeholder="any" value="${esc(a.maxPerDay)}"> a day</label>
     <label>from <input id="hoursFrom" type="text" inputmode="numeric" maxlength="5" placeholder="${esc(hours.from)}" value="${esc(a.hoursFrom)}"></label>
     <label>to <input id="hoursTo" type="text" inputmode="numeric" maxlength="5" placeholder="${esc(hours.to)}" value="${esc(a.hoursTo)}"></label>
-    <span class="hint">Local time, 24 h. Outside, events only notify you; the ${esc(S.guardName || "Stale-main guard")} runs around the clock.</span>`;
+    <span class="hint">Your working hours, local time, 24 h. Outside: a slow check (every hour; ⚙ Settings changes it), no notifications, reviews wait for the morning; the ${esc(S.guardName || "Stale-main guard")} still holds.</span>`;
   $("title").oninput = e => a.title = e.target.value;
   $("oGuard").onchange = e => { a.guard = e.target.checked; a.guardTouched = true; a.guardOff = []; $("oGuardMore").innerHTML = ""; };
   $("oNotify").onchange = e => a.notifications = e.target.checked;
@@ -599,7 +600,7 @@ function skillsBecause() {                              // under the skills swit
 }
 function manualChecks() { return answers.interval !== "" && Number(answers.interval) === 0; }   // check_interval 0
 function hoursText() {                                 // as the dashboard says it: "08:00–19:00", or "all day"
-  const hours = S.defaults.auto_review.hours, from = answers.hoursFrom.trim() || hours.from, to = answers.hoursTo.trim() || hours.to;
+  const hours = S.defaults.working_hours, from = answers.hoursFrom.trim() || hours.from, to = answers.hoursTo.trim() || hours.to;
   return from === to ? "all day" : `${from}–${to}`;
 }
 function guardSummary() {

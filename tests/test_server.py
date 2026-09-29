@@ -216,22 +216,25 @@ class Dashboard(unittest.TestCase):
                 code, answer = self.api.call("/api/config", {"config": config, "check": True})
                 self.assertEqual((code, answer["errors"]), (200, {}))
                 self.assertEqual({key: answer["config"][key] for key in keys}, {key: defaults[key] for key in keys})
-        nulls = dict(saved["config"], auto_review={"enabled": None, "max_lines": None, "max_per_day": " ",
-                                                   "hours": {"from": None, "to": " "}, "background": None,
+        nulls = dict(saved["config"], working_hours={"from": None, "to": " "}, after_hours_interval=" ",
+                     auto_review={"enabled": None, "max_lines": None, "max_per_day": " ", "background": None,
                                                    "session_minutes": "", "stay_open_minutes": None,
                                                    "quiet_minutes": " ", "model": None, "effort": ""})
         code, answer = self.api.call("/api/config", {"config": nulls, "check": True})
         self.assertEqual(answer["config"]["auto_review"], {"enabled": True, "max_lines": None, "max_per_day": None,
-                                                           "hours": {"from": "08:00", "to": "19:00"}, "background": True,
+                                                           "background": True,
                                                            "session_minutes": 30, "stay_open_minutes": 30,
                                                            "quiet_minutes": 5, "model": "", "effort": ""})
+        self.assertEqual((answer["config"]["working_hours"], answer["config"]["after_hours_interval"]),
+                         ({"from": "08:00", "to": "19:00"}, 3600))
         spelled = dict(saved["config"], check_interval="600", update_check_interval=3600.0,
                        auto_review=dict(nulls["auto_review"], session_minutes=" 45 "))
         code, answer = self.api.call("/api/config", {"config": spelled, "check": True})
         cleaned = answer["config"]
         self.assertEqual(json.dumps([cleaned["check_interval"], cleaned["update_check_interval"],
                                     cleaned["auto_review"]["session_minutes"]]), "[600, 3600, 45]", "saved as whole numbers")
-        wrong = dict(saved["config"], check_interval="soon", update_check_interval=100, label="a label", me="",
+        before = {key: value for key, value in saved["config"].items() if key != "working_hours"}   # a config from before
+        wrong = dict(before, check_interval="soon", update_check_interval=100, label="a label", me="",
                      auto_review={"hours": {"from": "25:00", "to": "7:30"}, "session_minutes": 0, "stay_open_minutes": "x",
                                   "quiet_minutes": -1, "model": "gpt", "effort": "extreme"},
                      repos=[dict(saved["config"]["repos"][0], folder=self.box.home)], errors={"still_failing_minutes": -5})
@@ -239,7 +242,7 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(answer["errors"], {"check_interval": "at least 30 seconds, or Manual",
                                             "update_check_interval": "at least 5 min, or Off",
                                             "label": "letters, digits, dots, dashes only", "me": "required",
-                                            "auto_review.hours.from": "a time of day, 24 h (HH:MM, e.g. 08:00)",
+                                            "working_hours.from": "a time of day, 24 h (HH:MM, e.g. 08:00)",
                                             "auto_review.session_minutes": "a whole number of minutes, 1 or more",
                                             "auto_review.stay_open_minutes": "a whole number of minutes, 0 or more",
                                             "auto_review.quiet_minutes": "a whole number of minutes, 0 or more",
@@ -247,7 +250,9 @@ class Dashboard(unittest.TestCase):
                                             "auto_review.effort": "Default, low, medium, high, xhigh or max",
                                             "repos.0": f"local folder: {self.box.home} is not a git folder",
                                             "errors.still_failing_minutes": "a whole number of minutes, 0 or more"})
-        self.assertEqual(answer["config"]["auto_review"]["hours"]["to"], "07:30", "a right one is written as HH:MM")
+        self.assertEqual(answer["config"]["working_hours"]["to"], "07:30",
+                         "a right one is written as HH:MM, and the hours of a config from before move to working_hours")
+        self.assertNotIn("hours", answer["config"]["auto_review"])
 
     def test_settings_gets_the_rules_save_applies(self):
         """Settings checks each field as you type with the rules GET /api/config sends; Save applies the same ones:
@@ -268,7 +273,8 @@ class Dashboard(unittest.TestCase):
             return config
         wrong = {"github_host": "git hub", "me": "", "label": "a label", "check_interval": 29,
                  "errors.still_failing_minutes": -1, "jira_site": "http://acme.atlassian.net", "auto_review.max_lines": -1,
-                 "auto_review.max_per_day": 2.5, "auto_review.hours.from": "24:00", "auto_review.hours.to": "7pm",
+                 "auto_review.max_per_day": 2.5, "working_hours.from": "24:00", "working_hours.to": "7pm",
+                 "after_hours_interval": 299,
                  "auto_review.session_minutes": 0, "auto_review.stay_open_minutes": -1, "update_check_interval": 299,
                  "update_branch": "no branch", "auto_review.quiet_minutes": -1, "auto_review.model": "Opus",
                  "auto_review.effort": "extreme"}
@@ -276,11 +282,11 @@ class Dashboard(unittest.TestCase):
         code, answer = self.api.call("/api/config", {"config": config(wrong), "check": True})
         self.assertEqual((code, answer["errors"]), (400, {key: rule["rule"] for key, rule in rules.items()}))
         for edge in ({"check_interval": 30, "update_check_interval": 300, "errors.still_failing_minutes": 0,
-                      "auto_review.max_lines": 1, "auto_review.max_per_day": 0, "auto_review.hours.from": "7:30",
-                      "auto_review.hours.to": "23:59", "auto_review.session_minutes": 1, "auto_review.stay_open_minutes": 0,
+                      "auto_review.max_lines": 1, "auto_review.max_per_day": 0, "working_hours.from": "7:30",
+                      "working_hours.to": "23:59", "after_hours_interval": 300, "auto_review.session_minutes": 1, "auto_review.stay_open_minutes": 0,
                       "jira_site": "https://acme.atlassian.net", "label": "my.label-2", "update_branch": "",
                       "auto_review.quiet_minutes": 0, "auto_review.model": "sonnet", "auto_review.effort": "max"},
-                     {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0}):
+                     {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0, "after_hours_interval": 0}):
             code, answer = self.api.call("/api/config", {"config": config(edge), "check": True})
             self.assertEqual((code, answer["errors"]), (200, {}), edge)
 
@@ -1489,7 +1495,7 @@ class Manual(unittest.TestCase):
 
 
 class WorkingHours(unittest.TestCase):
-    """auto_review.hours in the status and the fields next to the Automatic review switch (action "hours"), on a
+    """The working hours in the status and the fields next to the Automatic review switch (action "hours"), on a
     clock the test moves (PR_WATCH_NOW, a file the server reads) in one time zone (TZ)."""
 
     def setUp(self):
@@ -1509,10 +1515,15 @@ class WorkingHours(unittest.TestCase):
         with open(self.box.config) as source:
             return json.load(source)["auto_review"]
 
+    def hours(self):
+        with open(self.box.config) as source:
+            return json.load(source)["working_hours"]
+
     def test_the_status_says_active_or_paused_and_each_card_why(self):
         data = self.api.status()
         self.assertEqual(data["autoReview"]["hours"], {"from": "08:00", "to": "19:00", "window": "08:00–19:00",
-                                                       "active": False, "text": "paused until tomorrow 08:00"})
+                                                       "active": False, "text": "paused until tomorrow 08:00",
+                                                       "afterEvery": 3600})
         self.assertEqual(pr(data, "api", 215)["review"], {"auto": False, "text": "notify only (outside 08:00–19:00)"})
         self.now("2026-09-25T22:59:00Z")                  # 07:59 the next day
         data = self.api.call("/api/status")[1]
@@ -1522,26 +1533,36 @@ class WorkingHours(unittest.TestCase):
         self.assertEqual(data["autoReview"]["hours"]["text"], "active now")
         self.assertEqual(pr(data, "api", 215)["review"], {"auto": True, "text": "auto"})
 
+    def test_outside_the_hours_the_chip_gets_the_next_slow_check(self):
+        checks(self.box, finished=utc("2026-09-25T12:00:00Z"))   # 21:00 in Tokyo
+        self.assertEqual(self.api.status()["watcher"]["afterHours"],
+                         {"every": 3600, "next": "2026-09-25T13:00:00Z", "from": "08:00"}, "an hour after the last check")
+        self.box.edit_config(lambda c: c.update(after_hours_interval=0))
+        self.assertEqual(self.api.call("/api/status")[1]["watcher"]["afterHours"]["next"], "2026-09-25T23:00:00Z",
+                         "Off: the start of the hours, 08:00 in Tokyo")
+        self.now("2026-09-25T23:00:00Z")
+        self.assertIsNone(self.api.call("/api/status")[1]["watcher"]["afterHours"], "in the hours: the normal countdown")
+        self.box.edit_config(lambda c: c.update(check_interval=0))
+        self.now("2026-09-25T12:30:00Z")
+        self.assertIsNone(self.api.call("/api/status")[1]["watcher"]["afterHours"], "Manual keeps its rule, day and night")
+
     def test_the_fields_next_to_the_switch_save_and_refuse_a_wrong_time(self):
         code, answer = self.api.call("/api/action", {"action": "hours", "from": "20:00", "to": "7:00"})
-        self.assertEqual((code, answer["message"]), (200, "Automatic review hours: 20:00–07:00 (active now)"), answer)
-        self.assertEqual(self.saved(), {"enabled": True, "max_lines": 400, "max_per_day": None, "background": False,
-                                        "hours": {"from": "20:00", "to": "07:00"}}, "the rest of auto_review is kept")
+        self.assertEqual((code, answer["message"]), (200, "Working hours: 20:00–07:00 (active now)"), answer)
+        self.assertEqual(self.saved(), {"enabled": True, "max_lines": 400, "max_per_day": None, "background": False},
+                         "the rest of auto_review is kept; its hours of before move to working_hours")
+        self.assertEqual(self.hours(), {"from": "20:00", "to": "07:00"})
         self.assertEqual(answer["status"]["autoReview"]["hours"]["text"], "active now", "the page shows it at once")
         self.assertFalse(os.path.exists(self.box.config + ".bak"), "like a switch: Undo keeps the last Settings save")
         for start, end in (("25:00", "19:00"), ("08:00", "7pm"), ("8", "19:00"), (None, 800)):
             code, answer = self.api.call("/api/action", {"action": "hours", "from": start, "to": end})
             self.assertEqual(code, 400, answer)
             self.assertRegex(answer["message"], r"^Not saved: \S+ is not a time of day, 24 h \(HH:MM, e\.g\. 08:00\)$")
-        self.assertEqual(self.saved()["hours"], {"from": "20:00", "to": "07:00"}, "nothing written")
+        self.assertEqual(self.hours(), {"from": "20:00", "to": "07:00"}, "nothing written")
         code, answer = self.api.call("/api/action", {"action": "hours", "from": "", "to": " "})
-        self.assertEqual((code, answer["message"]), (200, "Automatic review hours: 08:00–19:00 (paused until tomorrow 08:00)"),
+        self.assertEqual((code, answer["message"]), (200, "Working hours: 08:00–19:00 (paused until tomorrow 08:00)"),
                          "an empty field takes its default, as in Settings")
-        self.assertEqual(self.saved()["hours"], {"from": "08:00", "to": "19:00"})
-        self.assertEqual(self.api.call("/api/action", {"action": "auto-review-off"})[0], 200)
-        code, answer = self.api.call("/api/action", {"action": "hours", "from": "08:00", "to": "22:00"})
-        self.assertEqual((code, answer["message"]), (200, "Automatic review hours: 08:00–22:00 (automatic review is off)"),
-                         "not 'active now' while nothing runs")
+        self.assertEqual(self.hours(), {"from": "08:00", "to": "19:00"})
 
 
 class TeamPresets(unittest.TestCase):
@@ -1569,7 +1590,7 @@ class TeamPresets(unittest.TestCase):
             box.presets()
             proc, base, token = box.start_server()
             api = Client(base, token)
-            code, answer = api.call("/api/presets/preview", {"title": "Rockets", "config": {"repos": [], "auto_review": "x"}})
+            code, answer = api.call("/api/presets/preview", {"title": "Rockets", "config": {"repos": [], "check_interval": float("inf")}})
             self.assertEqual((code, answer["ok"]), (400, False), answer)
             self.assertTrue(answer["message"].startswith("preset not applied: "), answer["message"])
             [record] = errors(box).values()
@@ -1592,7 +1613,7 @@ class TeamPresets(unittest.TestCase):
             changes = answer["changes"]
             self.assertEqual(([e["name"] for e in changes["added"]], changes["same"], changes["kept"]), (["jobs"], ["api"], []))
             self.assertEqual(changes["changed"][0]["what"], ["Stale-main guard off → on", "automatic review on → off"])
-            self.assertEqual([s["what"] for s in changes["settings"]], ["Automatic review hours", "Check PRs every", "Jira team"])
+            self.assertEqual([s["what"] for s in changes["settings"]], ["Working hours", "Check PRs every", "Jira team"])
             self.assertEqual(box.read("config.json"), before, "a preview writes nothing")
             code, saved = api.call("/api/config", {"config": answer["config"]})
             self.assertEqual((code, saved.get("needsGuard"), saved["guard"]["repos"]), (400, True, ["web", "jobs"]))
@@ -1603,7 +1624,7 @@ class TeamPresets(unittest.TestCase):
                 config = json.load(current)
             self.assertEqual([(r["name"], r["blocker"], r.get("auto_review", True)) for r in config["repos"]],
                              [("api", True, True), ("web", True, False), ("jobs", True, True)])
-            self.assertEqual((config["check_interval"], config["auto_review"]["hours"], config["jira_team"]),
+            self.assertEqual((config["check_interval"], config["working_hours"], config["jira_team"]),
                              (300, {"from": "09:00", "to": "17:00"}, "ACME-Rockets"))
             self.assertEqual(box.mutations(), [], "nothing posted on GitHub")
 

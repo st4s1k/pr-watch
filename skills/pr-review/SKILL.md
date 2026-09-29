@@ -195,7 +195,12 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
    (`<watch-prs.py>`: `"$PRW/bin/watch-prs.py"`; in a background session the path its prompt gives.) Its exit
    code shows in the result. Exit 0: yours. Exit 3 (it prints the holder): skip the event, post nothing; a pass
    the person asked for: tell them who holds it and stop. Any other exit (a bad argument, a broken config): stop
-   and tell the person — never read it as "skip". A claim is one file in `<state_dir>/claims/`, made with
+   and tell the person — never read it as "skip". One exception: `unknown repo <x>; known: …` (exit 1) on a
+   pass asked for by hand means the repo is not in the config, so no watcher runs there and nothing can
+   collide: go on without the claim, skip `mark`/`release`, and fold the lock with GraphQL `minimizeComment`
+   (classifier `OUTDATED`) on the review's `node_id`, since `watch-prs.py hide` refuses that repo too. Why:
+   a hand-asked review of a repo not in the config hit this; stopping there would have dropped a pass the
+   person asked for. A claim is one file in `<state_dir>/claims/`, made with
    `O_EXCL`, so of two sessions exactly one gets it; it expires after 2 h and is then taken over.
 3. **Live lock or finished record** (§1) stays as the second guard, after the claim.
 

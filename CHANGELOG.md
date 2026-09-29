@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.11.0 · 2026-09-30
 
 ### Shut down / Power on for the watcher
 - **Added** A Shut down button, first in the controls row. It stops everything: PR checks, reviews and updates,

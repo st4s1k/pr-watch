@@ -664,6 +664,22 @@ class Changes(unittest.TestCase):
         self.assertEqual(code, 200, answer)
         self.assertIsNone(self.api.status()["watcher"]["paused"])
 
+    def test_resume_checks_at_once(self):
+        """Resume a moment after a check: a check starts at once, as Check now does, not an interval after the last
+        one; the answer already says resumed. Manual: none (Manual.test_only_check_now_checks_and_pause_still_stops_it)."""
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertEqual(self.api.call("/api/action", {"action": "run"})[0], 200)   # a check that just ended
+        last = self.api.status()["watcher"]["lastEnd"]
+        self.assertEqual(self.api.call("/api/action", {"action": "pause"})[0], 200)
+        code, answer = self.api.call("/api/action", {"action": "resume"})
+        self.assertEqual((code, answer["message"]), (200, "Watcher running, checking now"), answer)
+        w = answer["status"]["watcher"]
+        self.assertIsNone(w["paused"])
+        self.assertTrue(w["asked"] or w["checking"] or w["lastEnd"] != last, w)
+        self.assertTrue(self.box.wait_for(lambda: self.api.status()["watcher"]["lastEnd"] != last),
+                        "no check after Resume: the next would have come an interval after the last one")
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.check-now")), "the check took the flag")
+
     def test_timed_pause(self):
         code, answer = self.api.call("/api/action", {"action": "pause", "seconds": 3600})
         self.assertEqual(code, 200, answer)
@@ -1369,6 +1385,8 @@ class IntervalPresets(unittest.TestCase):
         self.box.run([self.box.env["PR_WATCH_LAUNCHCTL"], "bootout", f"gui/{os.getuid()}/test.pr-watch.{self.box.id}"])
         code, answer = self.api.call("/api/action", {"action": "resume"})   # not loaded: Resume loads it, refused
         self.assertEqual(code, 500, answer)
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.check-now")),
+                         "no flag left behind by a Resume that failed")
         self.assertEqual(sorted((r["source"], r["message"].split(": fake launchctl: ")[0]) for r in errors(self.box).values()),
                          [("background job", "Check now failed: Could not start a check"),
                           ("background job", "Resume: Could not start the watcher")])
@@ -1491,6 +1509,7 @@ class Manual(unittest.TestCase):
             code, answer = api.call("/api/action", {"action": "resume"})
             self.assertEqual((code, answer["message"]), (200, "Watcher on, manual: checks only when you press Check now"))
             self.assertEqual(len(box.jobs()), 1, "Resume started no check")
+            self.assertFalse(os.path.exists(os.path.join(box.state, ".pr-watchd.check-now")), "nor asked for one")
             self.assertEqual(answer["status"]["health"]["level"], "green", answer["status"]["health"])
 
 

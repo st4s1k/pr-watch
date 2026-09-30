@@ -91,11 +91,12 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .card .top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 1px 7px; border-radius: 6px;
   background: var(--grey-bg); color: var(--muted); }
-.card .num { font-weight: 700; color: var(--muted); flex: none; }
-.card .head, .row .head { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }   /* the name wraps under a title that fills the line */
+.card .head { flex: 1 1 0; min-width: 0; display: flex; }
+.row .head { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }   /* the title, "#81 by Lena Kim" under it */
 .card .title { font-weight: 600; text-decoration: none; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100%; }
 .row .head a { max-width: 100%; }
-.card .by, .row .by { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.card > .byline, .row .byline { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.card > .byline { margin-top: 1px; }
 .card .title:hover { color: var(--blue); }
 .card .acts { margin-left: auto; flex: none; display: inline-flex; gap: 12px; }   /* Review now, Unblock */
 .card .acts .linkbtn { font-size: 12.5px; padding: 0 2px; }
@@ -135,6 +136,7 @@ header { gap: 12px; }
 .bgline button.linkbtn { padding: 0 2px; font-size: 12.5px; }
 .bgline button.stop { color: var(--red); }
 .bgline.busy { opacity: .5; pointer-events: none; }
+.bgline .dot { color: var(--muted); }
 .modal.term { align-items: center; padding: 20px 16px; }   /* a background session's terminal */
 #termPanel .sheet { max-width: 1120px; height: min(88vh, 940px); display: flex; flex-direction: column; }
 .termscreen { flex: 1; min-height: 0; background: #0f1115; border-radius: 10px; padding: 8px 4px 8px 10px; overflow: hidden; }
@@ -168,7 +170,7 @@ details.quiet[open] > summary h2::before { transform: rotate(90deg); }
 a.item:hover { background: var(--grey-bg); }
 .item + .item { border-top: 1px solid var(--line); }
 .item .what { font-weight: 550; } .item .when { color: var(--muted); font-size: 12px; }
-.item .by { color: var(--muted); font-weight: 400; white-space: nowrap; }
+.item .by { white-space: nowrap; }
 .item > div { min-width: 0; }                          /* a long word wraps in its row, never widens the page */
 .item .what, .card .why { overflow-wrap: anywhere; }
 .gear { border: 0; background: var(--panel); box-shadow: var(--shadow); border-radius: 999px; padding: 7px 14px;
@@ -1015,21 +1017,26 @@ function lockHtml(pr) {
     <span class="bar">${segs}</span><span class="age" data-age="${esc(changed || "")}">${esc(ago(changed))}</span>
     ${lock.detail || lock.actions != null ? `<span class="meta">${esc([lock.detail, lock.actions != null
       ? `${lock.actions} action${lock.actions === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · "))}</span>` : ""}
-    ${pr.claim ? `<span class="meta" title="Session ${esc(pr.claim.session)} claimed this pass at ${esc(when(pr.claim.at))}">by session ${esc(pr.claim.session.slice(0, 8))}</span>` : ""}
+    ${pr.claim && !pr.background ? claimHtml(pr) : ""}
     ${lock.waiting ? `<span class="waiting">Waiting for: ${esc(lock.waiting)}</span>` : ""}${bgHtml(pr)}</div>`;
+}
+function claimHtml(pr) {                                // "by session 35fba710", the full id on hover
+  return `<span class="meta" title="Session ${esc(pr.claim.session)} claimed this pass at ${esc(when(pr.claim.at))}">by session ${esc(pr.claim.session.slice(0, 8))}</span>`;
 }
 function bgHtml(pr) {                                   // the tmux session the watcher started for this PR: Stop or Close
   const b = pr.background;
   if (!b) return "";
   const running = b.phase === "reviewing";
-  const what = running && b.asking ? (LOCAL_PAGE ? `open the terminal to answer (tmux ${b.name})` : `open it to answer: ${b.attach}`)
-    : running ? `running in background (tmux ${b.name})` : `review done · open for questions until ${when(b.closesAt)} (tmux ${b.name})`;
   const tip = `${b.attach} in a terminal opens it` + (running ? `; stopped at ${when(b.endsAt)} if still running` : "");
-  const term = LOCAL_PAGE ? `<button class="linkbtn" data-term="${esc(pr.repo)}#${pr.number}" data-term-name="${esc(b.name)}"`
-    + ` title="Open this Claude session here: type into it, answer its questions and permission prompts. Close leaves it running">Open terminal</button>` : "";
-  return `<div class="bgline"><span class="meta" title="${esc(tip)}">${esc(what)}</span>${term}`
-    + `<button class="linkbtn${running ? " stop" : ""}" data-bg="${esc(pr.repo)}#${pr.number}" data-bg-act="${running ? "review-stop" : "review-close"}"`
-    + ` title="${running ? "End this review now: its session closes, its claim and its lock come off" : "Close this session now"}">${running ? "Stop" : "Close"}</button></div>`;
+  const what = running && b.asking ? (LOCAL_PAGE ? `open the terminal to answer (tmux ${b.name})` : `open it to answer: ${b.attach}`)
+    : running ? "" : `review done · open for questions until ${when(b.closesAt)} (tmux ${b.name})`;
+  const parts = [what ? `<span class="meta" title="${esc(tip)}">${esc(what)}</span>` : "",
+    pr.claim ? claimHtml(pr) : "",                     // "by session 35fba710 · Open terminal · Stop": one line
+    LOCAL_PAGE ? `<button class="linkbtn" data-term="${esc(pr.repo)}#${pr.number}" data-term-name="${esc(b.name)}"`
+      + ` title="Open the review's terminal: tmux ${esc(b.name)} (${esc(b.attach)} in a terminal opens it too). Type into it, answer its questions and permission prompts; Close leaves it running">Open terminal</button>` : "",
+    `<button class="linkbtn${running ? " stop" : ""}" data-bg="${esc(pr.repo)}#${pr.number}" data-bg-act="${running ? "review-stop" : "review-close"}"`
+    + ` title="${running ? `End this review now: its session closes, its claim and its lock come off (it stops by itself at ${esc(when(b.endsAt))})` : "Close this session now"}">${running ? "Stop" : "Close"}</button>`];
+  return `<div class="bgline">${parts.filter(Boolean).join('<span class="dot" aria-hidden="true">·</span>')}</div>`;
 }
 function cardOf(pr) {
   const ci = pr.ci || {state: "none"}, pills = [];
@@ -1063,8 +1070,9 @@ function cardOf(pr) {
   const short = fileNames(pr.reason), full = short !== String(pr.reason ?? "") ? ` title="${esc(pr.reason)}"` : "";
   const why = pr.turn === "reviewing" ? "" : `<div class="why"${full}>${esc(short)}${ageHtml(pr)}${stale}</div>`;
   return `<div class="card ${pr.turn}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">
-    <div class="top"><span class="tag">${esc(pr.repo)}</span><span class="num">#${pr.number}</span>
-      <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a>${byHtml(pr.authorName, pr.author)}</span>${acts}</div>
+    <div class="top"><span class="tag">${esc(pr.repo)}</span>
+      <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>${acts}</div>
+    ${byline(pr)}
     ${pr.turn === "reviewing" ? lockHtml(pr) : why + (asked ? queuedHtml(pr) : said) + bgHtml(pr)}
     ${pills.length || notes.length ? `<div class="pills">${pills.join("")}${notes.map(n => n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}">${esc(quietText(n.quiet))}</span>` : `<span class="note">${esc(n)}</span>`).join(" · ")}</div>` : ""}</div>`;
 }
@@ -1083,8 +1091,8 @@ function unblockHtml(pr) {
   return pr.rebaseBlock && !pr.liveLock && !pr.holdOverFinding   // dismissing it would lift your finding
     ? `<button class="linkbtn unblock" data-unblock="${esc(pr.repo)}#${pr.number}" title="Dismiss the Stale-main guard's hold on this PR">Unblock</button>` : "";
 }
-function byHtml(name, login) {                         // "· Lena Kim" after a PR's title, the login on hover
-  return login ? `<span class="by" title="${esc(login)}">· ${esc(name || login)}</span>` : "";
+function byline(pr) {                                  // "#215 by Lena Kim" under a PR's title, the login on hover
+  return `<div class="byline"${pr.author ? ` title="${esc(pr.author)}"` : ""}>#${pr.number}${pr.author ? " by " + esc(pr.authorName || pr.author) : ""}</div>`;
 }
 function queuedHtml(pr) {                               // Review now's answer, on its card at once: when its pass starts
   const bg = state.background || {}, q = pr.queued, running = (bg.running || []).map(k => k.replace("#", " #"));
@@ -1107,8 +1115,8 @@ function quietText(until) {                            // "review in 3 min, afte
   return `review in ${left} min, after the PR is quiet`;
 }
 function quietRow(pr) {
-  return `<div class="row${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}"><span class="tag">${esc(pr.repo)}</span><span class="meta">#${pr.number}</span>
-    <span class="head"><a href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)}">${esc(pr.title)}</a>${byHtml(pr.authorName, pr.author)}</span>
+  return `<div class="row${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}"><span class="tag">${esc(pr.repo)}</span>
+    <span class="head"><a href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)}">${esc(pr.title)}</a>${byline(pr)}</span>
     <span class="state ${pr.draft ? "draft" : ""}">${esc(pr.reason)}</span></div>`;
 }
 let quietOpen = false;
@@ -1184,7 +1192,8 @@ function renderTimeline() {                           // newest first (the serve
   $("timeline").innerHTML = items.map(item => {
     const [colour, icon] = KIND[item.kind] || KIND.other;
     const inner = `<span class="icon ${colour}">${ICON[icon]}</span>
-      <div><div class="what"${fileNames(item.short || item.text) !== (item.short || item.text) ? ` title="${esc(item.short || item.text)}"` : ""}>${esc(fileNames(item.short || item.text))}${item.author && !item.author.said ? " " + byHtml(item.author.name, item.author.login) : ""}</div><div class="when" data-at="${esc(item.at)}">${esc(whenAgo(item.at))}</div></div>`;
+      <div><div class="what"${fileNames(item.short || item.text) !== (item.short || item.text) ? ` title="${esc(item.short || item.text)}"` : ""}>${esc(fileNames(item.short || item.text))}</div><div class="when"><span data-at="${esc(item.at)}">${esc(whenAgo(item.at))}</span>${item.author && !item.author.said   // "· by James Okafor" unless its text names them
+        ? `<span class="by" title="${esc(item.author.login)}"> · by ${esc(item.author.name || item.author.login)}</span>` : ""}</div></div>`;
     return item.url ? `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener" title="Open the PR">${inner}</a>` : `<div class="item">${inner}</div>`;
   }).join("");
 }

@@ -2296,8 +2296,37 @@ class Pages(unittest.TestCase):
         setup.js("answers.repos[0].folder = '~/code/api'; step = at(stepExtras); render()")
         self.assertEqual(setup.js("buildConfig().repos.map(r => r.folder || null)"), ["~/code/api", None],
                          "a folder set in ⚙ Settings stays")
-        self.assertEqual(setup.js("document.querySelectorAll('#step input[type=text], #step .rules, [data-hookdir], [data-hook]').length"),
+        self.assertEqual(setup.js("document.querySelectorAll('#step input[type=text]:not(#jTickets), #step .rules, [data-hookdir], [data-hook]').length"),
                          0, "no folder field, no per-repo box, no permission rules in the setup")
+        self.assertEqual(setup.errors(), [])
+
+    def test_the_setup_asks_for_the_jira_team_and_the_tickets_folder(self):
+        setup = self.page(f"{self.base}/setup?t={self.token}",
+                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        setup.js("S.config = Object.assign({}, S.config); delete S.config.tickets_dir; delete S.config.jira_team;"
+                 " delete S.config.jira_site; answers = initialAnswers(); step = at(stepExtras); render()")
+        rows = ("[...document.querySelectorAll('.jirabox > label')].map(l => [l.textContent, document.getElementById(l.htmlFor).placeholder,"
+                " document.getElementById(l.htmlFor).value, (n => n && n.classList.contains('help') ? n.textContent : '')"
+                "(document.getElementById(l.htmlFor).nextElementSibling)])")
+        tickets = ["Tickets folder", "~/tickets", "", "Where Claude keeps its notes on each ticket and its review records."]
+        self.assertEqual(setup.js(rows), [tickets], "Jira off: the tickets folder still (the review records go there)")
+        self.assertEqual(setup.js("[buildConfig().tickets_dir, buildConfig().jira_team]"), ["~/tickets", ""], "empty: the default")
+        setup.click("#oJira")
+        self.assertEqual(setup.js(rows)[-2:], [
+            ["Jira team", "optional", "", "Your team's value in the ticket's Team field, so Claude can tell your team's "
+                                          "tickets from others'."], tickets])
+        for field, value in (("jTeam", " Rockets "), ("jTickets", " ~/notes/tickets ")):
+            setup.js(f"(i => {{ i.value = {json.dumps(value)}; i.dispatchEvent(new Event('input')); }})(document.getElementById('{field}'))")
+        self.assertEqual(setup.js("[buildConfig().jira_team, buildConfig().tickets_dir]"), ["Rockets", "~/notes/tickets"])
+        self.assertTrue(setup.js("changed()"), "a change: Cancel asks first")
+        setup.click("#oJira")                             # off: the team is kept, as a preset's is
+        self.assertEqual(setup.js("[!!document.getElementById('jTeam'), document.getElementById('jTickets').value,"
+                                  " buildConfig().tickets_dir]"), [False, " ~/notes/tickets ", "~/notes/tickets"])
+        setup.js("S.config = Object.assign({}, S.config, {tickets_dir: '~/t', jira_team: 'Owls', jira_site: 'https://acme.atlassian.net'});"
+                 " answers = initialAnswers(); render()")   # a setup run again shows what is saved
+        self.assertEqual(setup.js("[document.getElementById('jTeam').value, document.getElementById('jTickets').value]"), ["Owls", "~/t"])
+        self.assertEqual(setup.js("['tickets_dir', 'jira_team'].map(k => [problemLabel(k), problemStep(k) === at(stepExtras)])"),
+                         [["Tickets folder", True], ["Jira team", True]], "an Install problem with them: Fix in the Extras step")
         self.assertEqual(setup.errors(), [])
 
     def test_the_setup_extras_are_three_switches_that_say_what_each_gives(self):
@@ -2317,9 +2346,11 @@ class Pages(unittest.TestCase):
             ["detail", "Adds one hook to ~/.claude/settings.json; it finds the repo by its GitHub address."],
             ["why", "Lets Claude read the ticket behind a PR. Needs your Jira site and a token."]],
                          "each option: what it gives first, the paths after")
+        state = setup.js("tilde(S.stateDir)")
         self.assertEqual(setup.js("document.getElementById('where').textContent"),
-                         "Where reviews run: in copies pr-watch keeps of your repos, so your own clones and branches are "
-                         "never touched. To use your own clone instead: ⚙ Settings → Repos → a repo → Local folder.")
+                         f"Where reviews run: in copies pr-watch keeps of your repos ({state}/checkouts/<repo>), so your "
+                         "own clones and branches are never touched. To use your own clone instead: ⚙ Settings → Repos → "
+                         "a repo → Local folder.")
         detail, why = setup.js("['.detail', '.why'].map(s => parseFloat(getComputedStyle(document.getElementById('oSessions')"
                                ".closest('.opt').querySelector(s)).fontSize))")
         self.assertLess(detail, why, "the detail smaller")
@@ -2346,10 +2377,19 @@ class Pages(unittest.TestCase):
         page = self.page()                                # Settings keeps the folder, and has the one switch
         page.click("#gearBtn")
         page.wait("cfgLoaded && !!document.getElementById('repoRows')")
-        self.assertEqual(page.js("(i => [i.placeholder, i.closest('div').querySelector('.hint').textContent])"
-                                 "(document.querySelector('#repoRows [data-r=folder]'))"),
-                         ["none: reviews run in a copy pr-watch keeps",
-                          "Only if you want reviews to run in your own clone. Nothing is written in it."])
+        folder = "document.querySelector('#repoRows [data-r=folder]')"
+        shown, hint = page.js(f"(i => [i.placeholder, i.closest('div').querySelector('.hint').textContent])({folder})")
+        self.assertRegex(shown, r"^a copy pr-watch keeps in \S.*/checkouts/api$", "empty: its default, in grey")
+        self.assertEqual(hint, "Only if you want reviews to run in your own clone. Nothing is written in it.")
+        self.assertEqual(page.js(f"getComputedStyle({folder}, '::placeholder').color === getComputedStyle({folder}).color"), False)
+        page.js("(i => { i.value = 'core'; i.dispatchEvent(new Event('input', {bubbles: true})); })"
+                "(document.querySelector('#repoRows [data-r=name]'))")   # the short name names the copy
+        page.js("(i => { i.value = cfgHome + '/elsewhere/'; i.dispatchEvent(new Event('input', {bubbles: true})); })"
+                "(document.getElementById('f_state_dir'))")    # so does the state folder, under ~ as ~
+        self.assertEqual(page.js(f"{folder}.placeholder"), "a copy pr-watch keeps in ~/elsewhere/checkouts/core")
+        page.js("(i => { i.value = ''; i.dispatchEvent(new Event('input', {bubbles: true})); })(document.getElementById('f_state_dir'))")
+        self.assertEqual(page.js(f"{folder}.placeholder"),
+                         f"a copy pr-watch keeps in {page.js('cfgDefaults.state_dir')}/checkouts/core", "emptied: the default, as Save stores it")
         self.assertEqual(page.js("(i => [i.type, i.checked, i.closest('.field').querySelector('.name').textContent])"
                                  "(document.getElementById('f_session_list'))"),
                          ["checkbox", False, "Show waiting PRs when you start Claude"])
@@ -2798,6 +2838,9 @@ class Pages(unittest.TestCase):
         [left, top, width, height]. Checks that none of them overlap and nothing scrolls sideways."""
         page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1,
                                                          "mobile": False})
+        # the page's resize handlers (fitPower) run a frame later: under load a measurement could come first
+        page.js(f"new Promise(done => {{ const wait = () => innerWidth === {width}"
+                " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
         height, rows, overlaps, scroll = page.js(
             "(() => { const h = document.querySelector('header'), rows = [], seen = [], overlaps = [];"
             " for (const e of h.querySelectorAll(':scope > *, .hright > *')) {"
@@ -2961,6 +3004,9 @@ class Pages(unittest.TestCase):
         row's right end. Checks nothing scrolls sideways."""
         page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1,
                                                          "mobile": False})
+        # the page's resize handlers (fitPower) run a frame later: under load a measurement could come first
+        page.js(f"new Promise(done => {{ const wait = () => innerWidth === {width}"
+                " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
         rows, right, scroll = page.js(
             "(() => { const lines = selector => { const found = [];"
             " for (const e of document.querySelectorAll(selector)) { const b = e.getBoundingClientRect(), mid = b.top + b.height / 2;"

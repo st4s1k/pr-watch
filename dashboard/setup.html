@@ -64,6 +64,7 @@ input[type=text], input[type=number], input[type=password], input[type=search], 
 .detail { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
 .jirabox { margin: 4px 0 6px; }
 .where { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
+.where .path { color: var(--muted); }
 .because { display: block; margin-top: 4px; } .because:empty { display: none; }
 .nav { display: flex; gap: 10px; align-items: center; margin-top: 16px; }
 .summary { list-style: none; padding: 0; margin: 6px 0 12px; }
@@ -200,7 +201,7 @@ function initialAnswers() {
     hoursTo: savedHours(c).to || d.working_hours.to,
     interval: c.check_interval ?? d.check_interval, autoUpdate: c.auto_update === true,   // 0: manual
     jira: {site: c.jira_site || "", email: (S.jira || {}).email || "", token: ""}, jiraTeam: c.jira_team || "",
-    jiraOn: !!c.jira_site,
+    jiraOn: !!c.jira_site, ticketsDir: c.tickets_dir || "",   // empty: its default
     // one switch for every watched repo; an older install that hooked a repo's folder had it on (S.oldHooks)
     sessionList: c.session_list === undefined ? !!S.oldHooks : c.session_list === true,
     skills: skillsFor(auto), skillsTouched: false,     // the review skills follow automatic review until switched
@@ -226,7 +227,8 @@ function buildConfig() {
   Object.assign(c, {
     title: a.title || d.title, github_host: a.host, me: a.me, check_interval: a.interval === "" ? d.check_interval : a.interval === "?" ? "?" : Number(a.interval),   // "?": Install says why
     notifications: a.notifications, auto_update: a.autoUpdate, session_list: a.sessionList,
-    jira_site: a.jiraOn ? (a.jira.site || "").replace(/\/$/, "") : "", jira_team: a.jiraTeam,
+    jira_site: a.jiraOn ? (a.jira.site || "").replace(/\/$/, "") : "", jira_team: (a.jiraTeam || "").trim(),
+    tickets_dir: (a.ticketsDir || "").trim() || d.tickets_dir,
     auto_review: Object.assign({}, c.auto_review, {enabled: a.autoReview,   // keys this page does not ask (background, ...) stay
                   max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null}),
     working_hours: {from: a.hoursFrom.trim(), to: a.hoursTo.trim()},
@@ -566,21 +568,27 @@ function stepExtras() {
     <div class="opt"><label class="switch"><input type="checkbox" id="oJira" ${a.jiraOn ? "checked" : ""}><span class="track"></span></label>
       <div class="text"><b>Jira</b>
         <span class="why">Lets Claude read the ticket behind a PR. Needs your Jira site and a token.</span>
-        ${a.jiraOn ? `<div class="form jirabox">
+        <div class="form jirabox">${a.jiraOn ? `
           <label for="jSite">Site</label><input id="jSite" type="text" placeholder="https://acme.atlassian.net" value="${esc(a.jira.site)}">
           <label for="jEmail">Work email</label><input id="jEmail" type="text" value="${esc(a.jira.email)}" autocomplete="off">
           <label for="jToken">API token</label><input id="jToken" type="password" placeholder="${(S.jira || {}).hasToken ? "saved (leave empty to keep)" : "from id.atlassian.com"}" value="${esc(a.jira.token)}" autocomplete="off">
           <div class="help"><a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">Create a token</a>. Saved to ~/.config/jira/credentials, readable only by you.</div>
           <span></span><div><button id="jTest">Test</button> <span id="jResult">${jiraResult}</span></div>
-        </div>` : ""}</div></div>
-    <p class="where" id="where"><b>Where reviews run:</b> in copies pr-watch keeps of your repos, so your own clones and branches are never touched. To use your own clone instead: ⚙ Settings → Repos → a repo → Local folder.</p>`;
+          <label for="jTeam">Jira team</label><input id="jTeam" type="text" placeholder="optional" value="${esc(a.jiraTeam)}" autocomplete="off">
+          <div class="help">Your team's value in the ticket's Team field, so Claude can tell your team's tickets from others'.</div>` : ""}
+          <label for="jTickets">Tickets folder</label><input id="jTickets" type="text" placeholder="${esc((S.defaults || {}).tickets_dir || "")}" value="${esc(a.ticketsDir)}" autocomplete="off">
+          <div class="help">Where Claude keeps its notes on each ticket and its review records.</div>
+        </div></div></div>
+    <p class="where" id="where"><b>Where reviews run:</b> in copies pr-watch keeps of your repos (<span class="path">${esc(tilde(S.stateDir || "").replace(/\/$/, ""))}/checkouts/&lt;repo&gt;</span>), so your own clones and branches are never touched. To use your own clone instead: ⚙ Settings → Repos → a repo → Local folder.</p>`;
   $("oSkills").onchange = e => { a.skills = e.target.checked; a.skillsTouched = true; skillsBecause(); };
   $("oSessions").onchange = e => a.sessionList = e.target.checked;
   $("oJira").onchange = e => { a.jiraOn = e.target.checked; render(); };
+  $("jTickets").oninput = e => a.ticketsDir = e.target.value;
   if (a.jiraOn) {
     $("jSite").oninput = e => a.jira.site = e.target.value.trim();
     $("jEmail").oninput = e => a.jira.email = e.target.value.trim();
     $("jToken").oninput = e => a.jira.token = e.target.value.trim();
+    $("jTeam").oninput = e => a.jiraTeam = e.target.value;
     $("jTest").onclick = async () => {
       if (!a.jira.token) { toast("Enter the token to test it", true); return; }
       $("jResult").innerHTML = ICON.spinner.replace("<svg", '<svg width="14" height="14"');
@@ -590,6 +598,19 @@ function stepExtras() {
   }
   skillsBecause();
   wireCommon();
+}
+
+function problemStep(k) {                               // the step whose field an Install problem is about
+  return at(k === "session_list" || k.startsWith("jira") || k === "tickets_dir" ? stepExtras
+    : k === "me" || k === "github_host" || k.startsWith("repos") ? stepRepos : stepOptions);
+}
+function problemLabel(k) {
+  return k.startsWith("repos.") ? (answers.repos[Number(k.split(".")[1])] || {}).repo || k
+    : {session_list: "Show waiting PRs when you start Claude", tickets_dir: "Tickets folder", jira_team: "Jira team"}[k] || k;
+}
+function tilde(path) {                                 // a path under your home, as ~/…
+  const home = S.home || "";
+  return home && String(path).startsWith(home + "/") ? "~" + String(path).slice(home.length) : String(path || "");
 }
 
 function skillsBecause() {                              // under the skills switch: why it is on, or why it should be
@@ -660,10 +681,7 @@ async function install() {
   if (!r.ok) {
     busy(false); $("progress").innerHTML = "";
     const errs = r.errors || {};
-    const where = k => at(k === "session_list" || k.startsWith("jira") ? stepExtras
-      : k === "me" || k === "github_host" || k.startsWith("repos") ? stepRepos : stepOptions);
-    const label = k => k.startsWith("repos.") ? (a.repos[Number(k.split(".")[1])] || {}).repo || k
-      : k === "session_list" ? "Show waiting PRs when you start Claude" : k;
+    const where = problemStep, label = problemLabel;
     $("errors").innerHTML = `<div class="warnbox bad">${esc(r.message || "Not installed.")}<ul class="plain">${Object.entries(errs).map(([k, v]) =>
       `<li><b>${esc(label(k))}</b> ${esc(v)} <button class="linkbtn" data-goto="${where(k, v)}">Fix in step ${where(k, v) + 1}</button></li>`).join("")}</ul></div>`;
     document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { step = Number(b.dataset.goto); render(); });

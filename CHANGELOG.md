@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.11.1 · 2026-09-30
 
 ### No more "prevented from modifying apps" pop-ups
 - **Fixed** macOS no longer says "PR Watch (or tmux) was prevented from modifying apps on your Mac". Python tried to

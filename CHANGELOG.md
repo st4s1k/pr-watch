@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The README is short; the details moved to docs/
+- **Changed** The README is short: what PR watch does, how to install it in three steps, the most used actions and
+  links. The rest moved, in short paragraphs and lists, to docs/: install, using, configuration, reviews, how it
+  works, troubleshooting and development. Nothing was dropped.
+- **Added** A picture of the menu-bar panel, in the README and in docs/using.md, taken again at each release with the
+  others.
+- **Changed** The README and docs pictures are taken in the Spring Night theme; themes.png still shows every theme.
+
 ## v1.21.5 · 2026-09-30
 
 ### Can't reach GitHub, never "Stopped": a check gives up on a host at once

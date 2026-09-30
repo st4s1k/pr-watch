@@ -1,0 +1,247 @@
+# Reviews with Claude Code
+
+Automatic reviews (optional): the skills, background sessions, a session you open, the limits and the permission rules.
+Back to the [README](../README.md).
+
+**Run `./install.sh` in your own terminal**, not from inside a coding-agent session: in auto mode Claude Code refuses
+to install background jobs ("Unauthorized Persistence").
+
+## The skills
+
+The repo ships the skills an automatic review uses. They read your `config.json`, so nothing personal lives in them.
+
+| Skill | What it does |
+|---|---|
+| `pr-review` | Reviews one PR end to end: locks it, reads the ticket and the code, comments each problem with a fix, gives the verdict |
+| `jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps a `WORK.md` per ticket |
+| `simple-message` | Writes plain, short messages for people without context (Jira comments, questions) |
+| `check-reference` | Answers from the reference repos at their latest main, with links at the commit read |
+
+`check-reference` reads decision records, service docs, event schemas and API contracts; `pr-review` reads them the
+same way.
+
+Set it up (the setup page's Extras step does the same):
+
+```bash
+./install.sh --skills                          # installs the skills for Claude (a copy you may edit)
+./install.sh --session-list                    # new Claude sessions in a clone of a watched repo list the PRs waiting
+./install.sh --rules                           # the permission rules, with this install's real paths
+```
+
+### Your copy of the skills
+
+`--skills` puts a copy of each skill in `<state_dir>/skills/`, linked from `~/.claude/skills/`.
+
+- It never overwrites a folder you already have there. `--force-skills` moves it to `~/.claude/skill-backups/` first.
+- The skills edit themselves as they learn, and any Claude session may edit them: those edits stay.
+- Each update merges them with the new release, file by file (`bin/skillsync.py`, against the release's copy in
+  `<state_dir>/skills-base/`):
+  - A file you did not edit takes the release's; one the release did not change stays yours.
+  - When both changed, a clean merge is written.
+  - When both changed the same lines, yours stays active and the release's goes next to it as `<file>.new`, named once
+    in the Errors panel.
+- An older install's links into the app or the checkout are copied out at the next update, with the edits made
+  through them.
+- The Health line **Skills** lists the files you edited.
+- To change a skill for everyone, change it in this repo.
+
+### The list of waiting PRs in your sessions
+
+`--session-list` (config `session_list`, the Extras switch **Show waiting PRs when you start Claude**) adds one
+SessionStart hook to `~/.claude/settings.json`.
+
+- A copy of the old file goes to `<state_dir>/backups/` first; `--dry-run` says what it would do.
+- It runs in every Claude session you start, and speaks only when the session's folder is a clone of a watched repo:
+  its git `origin`, https or ssh, on github.com or your Enterprise host; a subfolder or a worktree counts. Anywhere else
+  it prints nothing.
+- Nothing is ever written in a repo. An update takes out the per-repo hooks and backups an older version left in
+  `.claude/` (only its own; never a file git tracks), and pr-watch's own copies keep `.claude/` out of git
+  (`.git/info/exclude`).
+
+## Background review sessions
+
+With automatic review on, the watcher starts the review itself: one Claude Code session per PR that needs a pass,
+inside tmux, so it survives a dashboard restart and you can open it.
+
+- One pass at a time, smallest PR first, in the working hours; the next starts when the pass ends.
+- A PR whose event came outside the working hours gets its pass when they start.
+
+**Wait while the author answers.** A new PR, or a push, reply or resolve with none of your comments open, starts its
+pass at once.
+
+- A pass waits only while some of your review comments on the PR are still open and unanswered (no reply since yours,
+  not resolved) and the author keeps pushing or replying.
+- It starts as soon as all are answered (seen at the next check), after `quiet_minutes` (5) with no new event, or at
+  3 × `quiet_minutes` at most. So the author's round of fixes gets one pass, not three.
+- The card says **waits: 2 of your 3 comments unanswered · starts by 10:52 at the latest**; actions.log says when a
+  wait starts and why it ended.
+- **Review now** does not wait; **Check now** does. A wait that ends between two checks starts its pass within 10 s
+  (in Manual, at the next **Check now**). `0`: never wait.
+
+**Model and effort.** ⚙ Settings → **Review with** (Default, Sonnet, Opus) and **Effort** (Default, Low to Max).
+
+- Passed to `claude` as `--model` and `--effort` only when chosen. Default: what Claude Code uses when you open it.
+- Sonnet or a lower effort uses less of your plan; Opus or a higher effort finds more in large or tricky PRs.
+
+**Where.** In the repo's local folder (`folder` in ⚙ Settings → Repos).
+
+- Without one, in a clone pr-watch keeps in `<state_dir>/checkouts/`. Your own folders are never touched.
+- Before each pass it runs `git fetch origin` there, so the review compares with today's main. A fetch moves only
+  origin's branches, never your files or your branches.
+
+**What it runs.** `claude "<prompt>"` in tmux session `pr-watch-<repo>-<pr>`. The prompt: the `pr-review` skill on
+that PR, with the claim and release steps and the session's id.
+
+- **Open terminal** on its card opens it in the page: the dashboard's server runs `tmux attach` on a pseudo-terminal,
+  and the page shows it with xterm.js (MIT, in `dashboard/vendor/`). Closing the panel detaches.
+- Only on the Mac itself (never through the phone's address), with the page's token and its own Origin on every
+  request.
+- `tmux attach -t pr-watch-web-77` in a terminal opens it too (**Open terminal**'s hover has the command); detach with
+  Ctrl-b d.
+
+**What it may do without asking.** `--allowedTools`, a fixed list:
+
+- The skill; reading files (Read, Grep, Glob); `gh`; `git`.
+- pr-watch's own scripts (`watch-prs.py`, `review-status.py`, `refs.py`) and the skills' helpers (also written
+  `~/.claude/skills/...`).
+- Writing only in `tickets_dir` (the review record) and its own folder in `<state_dir>/background/`; `rm` only in that
+  folder.
+- While the skill runs, its own list (`allowed-tools` in `skills/pr-review/SKILL.md`) counts too, and so do the allow
+  rules in your own `~/.claude/settings.json`.
+- Anything else is refused (`--permission-mode dontAsk`): nothing waits for an answer while nobody watches.
+- A compound command (`;`, `&&`, `$(...)`, `VAR=value` in front) never matches the list. So the prompt and the skill
+  say one plain command per call, and the GraphQL steps are pr-watch commands (`watch-prs.py hide`, `resolve`,
+  `threads`).
+- A step it was refused anyway is in **Errors** once, with the command, when its pass ends.
+- In the desktop app the scripts and the state folder have spaces in their paths (`/Applications/PR Watch.app/…`,
+  `~/Library/Application Support/PR Watch/state`): the session's prompt and its allowed list give them quoted.
+
+**How long.**
+
+- A pass still running after `session_minutes` (30) is stopped, and put back in line once, behind the PRs that wait.
+  Stopped there a second time, it only notifies, and **Review now** on its card starts another.
+- After its pass, a session stays open `stay_open_minutes` (30) for your questions, then closes.
+- Between two checks (Manual, a pause) a small time keeper, tmux session `pr-watch-timer`, does this. It ends when no
+  session is left.
+
+**Stop and Close** on its card (**Reviewing now**: "by session 35fba710 · Open terminal · Stop"):
+
+- **Stop** ends the pass now, releases its claim and takes its reviewing lock off the PR (dismissed and folded away),
+  so the PR is not left blocked. A session that claimed the PR since keeps its lock.
+- A stopped pass is not tried again by itself: its next event, or **Review now**, starts a new pass.
+- **Close** closes a finished session's window. A recheck you asked for in that window is ended the same way when the
+  window closes, by Close or after its time open for questions.
+- `pr-watch-ctl.sh review-stop <repo> <pr>` does the same.
+- Each start, finish, stop and failure is a line in **Recent** and the actions log.
+
+**Cost.** Each pass uses your Claude usage like a session you open; a session waiting for questions uses none. The
+limits below (hours, size, per day) and the switch keep it in check.
+
+### What background sessions need
+
+tmux, Claude Code and the `pr-review` skill.
+
+- The setup's Check step has a **Fix** button for tmux (`brew install tmux`); its Extras step installs the skills
+  (**Install the review skills**).
+- The dashboard header says **Background reviews need tmux** (or **the pr-review skill**) until they are there.
+- **Review in the background** off in ⚙ Settings (`auto_review.background: false`), or one of the three missing,
+  brings back [the session you open yourself](#a-session-you-open-without-background-sessions).
+
+When a pass cannot start:
+
+- Claude Code must be logged in (`claude auth login`; the Check step says so). Else no pass starts: the PRs wait in line
+  and are tried again at each check, one notification says why, and the header says **Background reviews not
+  starting** until one starts.
+- A repo whose folder, clone or fetch fails holds back only its own PRs.
+- The first session in a new folder may ask whether you trust the folder. A pass with no claim 3 min after its start
+  says **May be waiting for your answer** on its card and in a notification: open it (**Open terminal**, or `tmux
+  attach`) and answer, or **Stop** it.
+- Each of these failures, a pass stopped at its time limit and a session that died are in **Errors** too, with what
+  to do. Each is marked recovered once that works again (the tool is there, a PR starts, a pass of that repo
+  finishes).
+
+## A session you open *(without background sessions)*
+
+While a session runs, it follows the watcher live with a background monitor on `<state_dir>/events.log` and
+`<state_dir>/actions.log` (`bin/watch-events.sh`).
+
+- After a review, mark the PR seen: `bin/watch-prs.py mark <repo> <pr> <head>`.
+- The dashboard shows a running review on its card (step, progress bar, what it waits for) and turns it red when the
+  lock has not moved for 10 minutes.
+- The card of a running review shows who claimed it.
+
+**One session per review pass.** Only one session follows the events: the watch owner.
+
+- The dashboard header says **Watched by session 5e55a0b1** while its heartbeat is at most 3 minutes old, else
+  **Nobody is watching (last seen 14:02)**.
+- When nobody watches, the hook tells a new session to arm the monitor `bin/watch-events.sh <session>`. It follows the
+  two logs and sends a heartbeat every minute.
+- When another session watches, the hook says `another session is watching (<session>) - do not arm`, and tells it to
+  run `bin/watch-events.sh --wait <session>` in the background instead: silent, no usage.
+- When the owner closes, its heartbeat stops. A monitor left running by a session that was killed, or whose terminal
+  was closed, stops by itself at its next beat. 3 minutes later the waiting session prints one line and arms the
+  monitor.
+- A monitor that takes the watch first prints the PRs waiting for a pass (the same list as the hook), so an event
+  logged while nobody watched is not lost.
+
+**A pass does its bookkeeping in two calls**, so it spends fewer model turns on it:
+
+- `bin/watch-prs.py start-pass <repo> <pr> <session>` claims the PR, posts the reviewing lock, starts its status loop
+  and prints what the pass needs.
+- `bin/watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve] [--note <file>]` pushes the finished
+  status, takes the lock off, posts the verdict and the triage note, marks the head and releases the claim.
+- A second session is refused (exit 3, with the holder) and skips the event.
+- A claim expires after 2 hours. `bin/watch-prs.py release <repo> <pr> <session>` drops it on a stop before the lock
+  (only its holder can). `claim`, `mark` and `release` stay as single steps.
+
+**The finished lock** stays on the PR, dismissed so it holds nothing.
+
+- One line ("reviewed: all 6 steps done · Finished 18:59 UTC"), with the steps and **What the review did** folded
+  under it: per step what it read, searched, checked and posted ("done, 14 actions").
+- The release folds away (GitHub's Hide → Outdated) your older finished locks on that PR, so only the latest pass's
+  stays shown, and a stopped pass's lock, while `gh` posts as `me`.
+
+## Automatic review: on, off, or limited
+
+Not everyone has a large usage plan. So you decide how much the coding agent does by itself:
+
+| Setting | Effect |
+|---|---|
+| **Automatic review** switch (top bar) | Off: every event only notifies you. Zero usage |
+| **Auto review** switch per repo | The same, for one repo |
+| Working hours, the two fields next to the switch | Outside them, no review starts; it waits for the morning |
+| Auto review up to *N* lines (`auto_review.max_lines`) | Bigger PRs only notify you |
+| Auto reviews per day (`auto_review.max_per_day`) | After *N* in a day, events only notify you until tomorrow |
+
+- **The switch off**: no session starts or is woken. A background pass already running finishes; **Stop** on its card
+  ends it. The session hook tells a session not to follow events at all.
+- **The working hours** (`working_hours`): local time, 24 h, 08:00–19:00 by default.
+  - Outside them, no notifications but critical ones, and the list of PRs waiting that a session reads says it is
+    for reference only. With background sessions, a PR's pass waits for the hours to start.
+  - Next to the fields: **active now**, **paused until 08:00** or **paused until tomorrow 08:00**.
+  - A window across midnight works (22:00–06:00); the same time twice means all day.
+  - The Stale-main guard still holds and releases in the slow check outside them (`after_hours_interval`; Off: no
+    check until the hours start). See [Configuration](configuration.md#the-keys).
+- **The daily limit**: under the **Automatic review** switch, "3 / 5 today".
+
+**Every event says what happens next**, in the log, the notification and the PR card:
+
+- **review: auto**, or **notify only** with the reason: off · repo off · outside 08:00–19:00 · over 400 lines · daily
+  limit 5 reached.
+- A review starts only for `review: auto`. With background sessions, an event outside the working hours also gets its
+  pass when they start; then its size and the daily limit are checked, and it is counted.
+- A card that waits for a background pass says **review: next in the background**, **review: at 08:00, in the
+  background** or, after a pass stopped at its time limit, **review: once more in the background**.
+- A later event of that PR that only notifies (over 400 lines, the daily limit) takes it out of the line.
+- The first check of a repo lists its open PRs as **notify only (first look)**: none is reviewed by itself, and none
+  counts toward the daily limit.
+
+## Permission rules
+
+If you do want a session to run the installer, the rules go in `permissions.allow` in `~/.claude/settings.json`:
+`launchctl`, `plutil`, this install's plist, `install.sh` and `pr-watch-ctl.sh`.
+
+- **Add them for me** in ⚙ Settings → Permission rules puts them there: each rule once, the rest of the file as it
+  was, the old file kept in `<state_dir>/backups/`.
+- A file that is not valid JSON is left alone; the page and **Errors** say why.
+- Or copy the ones `./install.sh --rules` prints.

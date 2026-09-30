@@ -1,0 +1,109 @@
+# Development
+
+The tests, trying the pages by hand, the pictures, building the app, and releases. Back to the [README](../README.md).
+
+> Working on pr-watch itself? Start with [`WORK.md`](../WORK.md): status, queue and rules, so any session can pick up.
+
+## Tests
+
+Nothing in the tests reaches GitHub or launchd, and nothing is left behind: `tests/run.sh` gives the tests their own
+temp folder and fails if anything is left in it.
+
+```bash
+tests/run.sh                      # everything: decisions, errors, server API, pages, installer, watcher, updates, reference repos, the app (about 2 min)
+tests/run.sh test_server          # one module; also e.g. test_install.Installer.test_dry_run_changes_nothing
+TEST_JOBS=1 tests/run.sh          # one job at a time (about 7 min)
+```
+
+- **Side by side**: each test class runs in parts of a few tests, one job per part, as many jobs at once as the Mac
+  has CPU cores minus one (`TEST_JOBS` sets another number). Each job's output comes whole, in a fixed order; a failed
+  one's at the end.
+- **Sandboxes**: each test runs in a new temporary HOME (`tests/sandbox.py`), with dashboard ports of its own.
+- **The fake gh** (`tests/fake-gh/`) answers from the JSON in `tests/fixtures/`, and writes every change it would make
+  (reviews, dismissals, logins, releases) to a log instead of sending it.
+- **Other fakes** there: `launchctl`, `osascript`, `swiftc`, `lipo`, `terminal-notifier`, `open`, `brew`, `tmux`, and
+  `claude` (it plays a background review pass: done, hung, waiting at a question, or failed; or a Claude Code that is
+  not logged in). `codesign` is the real one, but can name a signing team.
+- **The app**: `tests/test_app.py` builds the real app with `/usr/bin/swiftc` (skipped without it).
+- **The pages**: `tests/test_pages.py` runs the dashboard pages in headless Google Chrome (its own profile folder, a
+  mock keychain); without Chrome they are skipped.
+
+## Trying the pages by hand
+
+Against the fixtures:
+
+```bash
+tests/sandbox.py --keep -- /usr/bin/python3 dashboard/server.py                          # dashboard
+tests/sandbox.py --keep --no-config -- /usr/bin/python3 dashboard/server.py --setup      # setup page
+```
+
+- Each prints its URL; open it in a browser, stop with Ctrl-C.
+- `--keep` leaves the temporary HOME (its path is printed first). The fake gh's log of would-be changes is
+  `.fake-gh/mutations.log` there.
+- The fixtures are described in `tests/fixtures/default/README.md`.
+
+## The pictures
+
+The README and docs pictures are taken in headless Chrome, from the fixtures, and again at each release
+(`bin/release.sh`).
+
+- `docs/make-theme-preview.sh` builds `docs/themes.png`: one shot per theme, cut into diagonal slices by an HTML page.
+- `docs/make-screenshots.sh` takes the other six, in the Spring Night theme: the dashboard, one repo's tab, Settings,
+  the update dialog, the setup page and the menu-bar panel.
+- Both show the version given in the header (default: the last release tag). For the same version, they give the
+  same pictures again when nothing on the pages changed.
+
+By hand, after a change to the pages:
+
+```bash
+docs/make-theme-preview.sh --version v1.2.0          # docs/themes.png
+docs/make-screenshots.sh --version v1.2.0            # the other six into docs/
+```
+
+## Building the app
+
+`bin/build-app.sh` builds the app and the DMG into `dist/` and prints the SHA-256.
+
+Each release gets its DMG twice over:
+
+- `bin/release.sh` builds it on the maintainer's Mac and attaches it.
+- `.github/workflows/release-dmg.yml` builds it on a macOS runner (`macos-latest`, or the label in the repo variable
+  `MACOS_RUNNER`), signed and notarized when the Developer ID secrets are set, and replaces it.
+
+## The changelog
+
+Every change adds a `### <title>` under `## Unreleased` at the top of `CHANGELOG.md`, then one to four bullets
+starting with **Added**, **Changed** or **Fixed**. That is what people read before they update. The sections from
+before releases (`## <date> · <title>`) stay as they are.
+
+## Releases
+
+`bin/release.sh v1.2.0` cuts a release.
+
+**It checks first:**
+
+- The working tree is clean, and this copy is level with the upstream branch.
+- `v1.2.0` is newer than the last release, and `## Unreleased` says something.
+- `gh` is logged in to the remote's host.
+
+**Then:**
+
+1. It runs `tests/run.sh`.
+2. It takes the pictures again (`docs/make-theme-preview.sh` and `docs/make-screenshots.sh`, with `v1.2.0` in the
+   header). Without Google Chrome they stay as they are. A picture script that fails stops the release like a failing
+   test, with its log.
+3. It checks that the upstream branch did not move meanwhile.
+4. It turns the heading into `## v1.2.0 · <date>` and commits it with the pictures that changed (the five with the
+   header every time: it shows the new version) as "Release v1.2.0", and tags that commit `v1.2.0`.
+5. It builds the desktop app from it, and pushes both.
+6. It creates the GitHub release (`gh release create`) with that section as its notes, as a draft until the DMG and
+   its `.sha256` are attached (`gh release upload`), then publishes it.
+
+If the build or the push fails, it takes the commit and the tag back: nothing is released; run it again.
+
+**Options:**
+
+- `--dry-run` does every check, the pictures (into a temp folder: it lists the ones that would change) and the DMG
+  build too, and changes nothing.
+- `--no-dmg` releases without the app (published at once; the workflow attaches the DMG).
+- `--no-pictures` keeps the pictures as they are.

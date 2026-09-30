@@ -96,7 +96,7 @@ import subprocess
 import sys
 import time
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -1058,13 +1058,35 @@ def start_now(config):
 
 # ---------- what the dashboard shows ----------
 
+def progress(config, name):
+    """What a running pass's lock says, read here from the files it is made of (review-status.py): {step, of, name,
+    detail, waiting, actions (the running step's count the lock shows, or None), changedAt (when the status file or
+    the lock last changed here)}; None before the pass wrote its status file, or while it is half written."""
+    status = home(config, name, "status")
+    try:                                                  # written while read, or gone at a new pass: nothing shown
+        step, detail, waiting = prwatch.read_review_status(status)
+        changed = os.path.getmtime(status)
+        shown = load(status + ".steps.json", {}).get("shown")
+        if isinstance(shown, dict):
+            changed = max(changed, os.path.getmtime(status + ".steps.json"))
+    except (OSError, ValueError):
+        return None
+    if step is None and not detail:
+        return None
+    actions = shown.get("actions") if isinstance(shown, dict) and step is not None and shown.get("step") == step else None
+    return {"step": step, "of": len(prwatch.REVIEW_STEPS), "name": prwatch.REVIEW_STEPS[step - 1][0] if step else None,
+            "detail": detail[:120], "waiting": waiting[:120] or None,
+            "actions": actions if isinstance(actions, int) else None,
+            "changedAt": stamp(datetime.fromtimestamp(changed, timezone.utc))}
+
+
 def listing(config):
     """{"active", "why", "failing": {why, since} while no PR can start (not logged in, tmux) else None,
     "sessions": {"web#77": {name, phase "reviewing"|"open", startedAt, endsAt, closesAt, asking (since when it may
-    wait for an answer, or None), attach}}, "queue": {"web#78": {why "auto"|"hours", at, retried (its one more try
-    after its time limit: only then), asked (Review now: only then), place (1 = next to start, among the ones that may
-    start now: only for those), quietUntil (while it waits for its PR to be quiet: only then)}}, "running": ["web#77"]
-    (the passes that run)}: the files as the last turn (a cycle, the time keeper) left them."""
+    wait for an answer, or None), attach, progress (a running pass's progress())}}, "queue": {"web#78": {why
+    "auto"|"hours", at, retried (its one more try after its time limit: only then), asked (Review now: only then), place
+    (1 = next to start, among the ones that may start now: only for those), quietUntil (while it waits for its PR to be
+    quiet: only then)}}, "running": ["web#77"] (the passes that run)}: the files as the last turn (a cycle, the time keeper) left them."""
     sessions = {}
     for name, record in load(home(config, "sessions.json"), {}).items():
         try:
@@ -1073,7 +1095,8 @@ def listing(config):
                 "name": name, "phase": "open" if done else "reviewing", "startedAt": record["startedAt"],
                 "endsAt": None if done else stamp(started + timedelta(minutes=int(record["limit"]))),
                 "closesAt": stamp(prwatch.parse_stamp(done) + timedelta(minutes=int(record["stay"]))) if done else None,
-                "asking": None if done else record.get("asking"), "attach": f"tmux attach -t {name}"}
+                "asking": None if done else record.get("asking"), "attach": f"tmux attach -t {name}",
+                "progress": None if done else progress(config, name)}
         except (KeyError, TypeError, ValueError):         # a record written by hand: the watcher's next turn drops it
             continue
     waiting, place = {}, 0

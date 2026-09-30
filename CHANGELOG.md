@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The reviewing card follows the review live
+- **Fixed** A review that starts in the background moves its card to Reviewing now within 3 seconds, before its lock
+  shows on GitHub. The menu bar's count leaves it out at once too.
+- **Changed** The reviewing card reads its step, what the review is doing, its action count ("15 actions") and what
+  it waits for from the same files the GitHub lock is made from, so the card and the lock say the same. A new step
+  shows within 3 seconds, without asking GitHub. A review run by hand in your own Claude session still shows from its
+  lock on GitHub, as before.
+
 ## v1.13.1 · 2026-09-30
 
 ### Review now on several cards at once

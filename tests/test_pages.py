@@ -2169,6 +2169,44 @@ class Pages(unittest.TestCase):
                          ["Background reviews need tmux", "/setup"])
         self.assertEqual(page.errors(), [])
 
+    def test_the_reviewing_card_follows_the_pass_live(self):
+        """The maintainer: "UI was out of date showing your turn, and not showing same steps in sync with github lock
+        progress". A pass that starts is Reviewing now within one 3 s refresh, not the next 10 s one; its step, detail,
+        actions and what it waits for come from its status file, as the lock's do, and follow each change."""
+        box = Sandbox()                                   # its own server: nothing runs when the page opens
+        self.addCleanup(box.close)
+        box.background_on()
+        os.remove(os.path.join(box.state, "watch-owner.json"))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
+        page.wait("state.background.active")
+        # only the 3 s refresh may load the page from here on: the 10 s one does nothing
+        page.js("(real => { load = () => /loadLive/.test(new Error().stack) ? real() : Promise.resolve(); })(load)")
+        self.assertNotIn("reviewing", page.js("document.getElementById('pr-api-209').className"))
+        name = "pr-watch-api-209"
+        own = os.path.join(box.state, "background", name)
+        os.makedirs(own)
+        with open(os.path.join(own, "status"), "w") as out:
+            out.write("3 reading the code, 9 of 19 files\n")
+        with open(os.path.join(own, "status.steps.json"), "w") as out:
+            json.dump({"log": None, "starts": {"3": 4}, "shown": {"step": 3, "actions": 15}}, out)
+        at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:
+            json.dump({name: {"name": name, "repo": "api", "pr": 209, "session": "s-209", "limit": 30, "stay": 30,
+                              "startedAt": at}}, out)
+        box_text = "(b => b && [b.querySelector('.what').textContent, [...b.querySelectorAll('.meta')].map(e => e.textContent)," \
+                   " (b.querySelector('.waiting') || {}).textContent || ''])(document.querySelector('#pr-api-209.reviewing .lockbox'))"
+        what, meta, waiting = page.wait(box_text, timeout=5)
+        self.assertEqual(what, "Reviewing · 3/6 Code")
+        self.assertIn("reading the code, 9 of 19 files · 15 actions", meta)
+        self.assertEqual(waiting, "")
+        with open(os.path.join(own, "status"), "w") as out:   # the next step: no count until the lock has one
+            out.write("4 looking for problems\nthe architecture check\n")
+        what, meta, waiting = page.wait(f"(r => r && r[0] !== {json.dumps(what)} && r)({box_text})", timeout=5)
+        self.assertEqual((what, waiting), ("Reviewing · 4/6 Find", "Waiting for: the architecture check"))
+        self.assertIn("looking for problems", meta)
+        self.assertEqual(page.errors(), [])
+
     def test_review_now_on_a_card_says_what_happens(self):
         """Seen live: a PR whose background pass was stopped had no way back from the dashboard but a new event.
         Review now is on each Your turn card while reviews run in the background; what stops it is said on the card."""
@@ -2248,7 +2286,7 @@ class Pages(unittest.TestCase):
         proc, base, token = box.start_server(env={"PATH": f"{slow}:{box.env['PATH']}", "FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
         button = lambda n: f"(document.querySelector('#pr-api-{n} .acts .revnow') || {{}}).textContent"  # noqa: E731
-        line = lambda n: f"(document.querySelector('#pr-api-{n} .bgline.queued') || {{}}).textContent"   # noqa: E731
+        line = lambda n: f"((document.querySelector('#pr-api-{n} .bgline.queued') || {{}}).textContent || '')"   # noqa: E731
         page.js("window.realPost = post; post = (path, body) => body.action === 'review-now' ? new Promise(go =>"
                 " setTimeout(go, 3000)).then(() => realPost(path, body)) : realPost(path, body); 0")
         page.click("#pr-api-215 [data-revnow]")           # on its way for 3 s: Pause meanwhile

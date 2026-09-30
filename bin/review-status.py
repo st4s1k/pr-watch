@@ -53,13 +53,13 @@ args = [arg for arg in sys.argv[1:] if arg != "--final"]
 final = "--final" in sys.argv[1:] or os.environ.get("FINAL") == "1"
 repo, pr, marker, status = args[0:4]
 # <owner/repo> may also be a short name from config.json, or host/owner/repo; the host goes to gh via GH_HOST.
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import prwatch  # noqa: E402
 if repo.count("/") == 2:
     os.environ["GH_HOST"], repo = repo.split("/", 1)
 else:
     try:
-        sys.dont_write_bytecode = True                 # no __pycache__ next to the code
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import prwatch
         _config = prwatch.load()
         _match = next((r for r in _config["repos"] if repo in (r["name"], r["repo"])), None)
         if _match:
@@ -73,14 +73,7 @@ wf_dir = os.path.join(session_dir, "subagents", "workflows") if session_dir else
 transcript = session_dir + ".jsonl" if session_dir else None
 dry_run = os.environ.get("DRY_RUN") == "1"
 
-REVIEW_STEPS = [
-    ("Lock", "Holds the merge while the review runs"),
-    ("Ticket", "Reads the story and its acceptance criteria"),
-    ("Code", "Reads every changed file at the PR head"),
-    ("Find", "Looks for problems and tries to disprove each one"),
-    ("Comments", "Posts one comment per problem, on its line, with a fix"),
-    ("Verdict", "Posts the verdict and takes the lock off"),
-]
+REVIEW_STEPS = prwatch.REVIEW_STEPS
 PHASE_NAMES = {"Find": "Looking for problems", "Verify": "Checking each finding", "Critic": "Looking for gaps"}
 
 
@@ -373,13 +366,7 @@ def within_limit(build):
 
 def read_status():
     """Line 1: "<step number> <what is happening>". Line 2, optional: what the pass is waiting for."""
-    with open(status) as status_file:
-        line = status_file.readline().strip().rstrip(".")
-        waiting = status_file.readline().strip()
-    number, _, detail = line.partition(" ")
-    if number.isdigit() and 1 <= int(number) <= len(REVIEW_STEPS):
-        return int(number), detail, waiting
-    return None, line, waiting
+    return prwatch.read_review_status(status)
 
 
 DONE, WORKING, WAITING = "\U0001F7E2", "\U0001F7E1", "\u26AA"          # green, yellow, white circles
@@ -586,10 +573,13 @@ def load_starts():
     return {int(step): calls for step, calls in saved["starts"].items()}
 
 
-def save_starts(starts):
-    try:
-        with open(status + ".steps.json", "w") as out:
-            json.dump({"log": transcript, "starts": starts}, out)
+def save_starts(starts, shown=None):
+    """`shown`: {step, actions} the running lock shows now; the dashboard's reviewing card reads it, so the page and
+    the lock count the same."""
+    try:                                    # whole or not at all: the dashboard reads it every 3 s
+        with open(status + ".steps.json.tmp", "w") as out:
+            json.dump(dict({"log": transcript, "starts": starts}, **({"shown": shown} if shown else {})), out)
+        os.replace(status + ".steps.json.tmp", status + ".steps.json")
     except OSError:
         pass
 
@@ -673,6 +663,8 @@ while os.path.exists(status):
                 body += f"\n\n#### {name}, in detail\n\n" + workflows
             return body + f"\n\nUpdated {clock()}."
         body = within_limit(running_body)
+        if current is not None:
+            save_starts(calls_at_start, {"step": current, "actions": len(steps.get(current, []))} if steps else None)
         wait = heartbeat(running)
         if dry_run:
             print(body)

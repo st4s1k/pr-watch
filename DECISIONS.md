@@ -130,6 +130,11 @@ shipped is in `CHANGELOG.md`.
   Why: those limits are how a person keeps automatic review within their usage plan; the button must not be a way
   around them. A card can still show Your turn for a moment after its pass: pressed then, it would be counted and
   then dropped without a word. The person asked for that PR, so it goes before the ones that only came in.
+- **A pass run on this Mac shows on its card from its own files, not from GitHub.** Its step, detail, action count
+  and what it waits for come from the status file and steps.json the lock is made from, read every 3 s; a pass run
+  by hand elsewhere shows from its lock on GitHub.
+  Why: the maintainer: "UI was out of date showing your turn, and not showing same steps in sync with github lock
+  progress"; the GitHub data is read every 20 s or slower, the local files at no cost.
 - **A background pass waits until its PR is quiet** (`auto_review.quiet_minutes`, default 5): each new event of the
   PR starts the wait again; Review now does not wait, Check now does. The daily limit still counts each event.
   Why: the maintainer: "is there a way to be more conservative on the token usage?"; one PR got three passes in ten

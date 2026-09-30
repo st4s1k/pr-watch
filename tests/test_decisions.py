@@ -353,6 +353,48 @@ class WhatTheReviewDid(unittest.TestCase):
         self.assertEqual((parsed["step"], parsed["name"], parsed["detail"]), (5, "Comments", "posting comments"))
         self.assertRegex(parsed["updated"], r"^\d\d:\d\d$")
 
+    def test_the_reviewing_card_says_what_the_lock_says(self):
+        """The maintainer: "not showing same steps in sync with github lock progress". The card reads the files the
+        lock is made of: step, name, detail, waiting, and the running step's action count the lock shows."""
+        import background
+        state, name = self.folder, "pr-watch-api-7"
+        self.folder = os.path.join(state, "background", name)     # where a background pass keeps its status file
+        os.makedirs(self.folder)
+        calls, starts = self.calls()
+        session, status = self.pass_log(calls[:14], {k: v for k, v in starts.items() if k <= 5})
+        config = {"state_dir": state}
+        with open(status, "w") as out:
+            out.write("5 posting comments, 1 of 2\nthe architecture check\n")
+        self.assertIsNone(background.progress(config, name)["actions"], "no count before the lock shows one")
+        body = status_body(status, session)
+        lock, card = server.parse_lock(body), background.progress(config, name)
+        same = ("step", "of", "name", "detail", "waiting")
+        self.assertEqual({key: card[key] for key in same}, {key: lock[key] for key in same})
+        self.assertEqual(card["name"], "Comments")
+        self.assertEqual(card["actions"], 1)
+        self.assertIn("working, 1 action so far", body)
+        with open(status, "w") as out:
+            out.write("6 posting the verdict\n")
+        card = background.progress(config, name)
+        self.assertEqual((card["step"], card["name"], card["detail"], card["waiting"], card["actions"]),
+                         (6, "Verdict", "posting the verdict", None, None), "a new step: no count until the lock has one")
+        self.assertIsNone(background.progress(config, "pr-watch-web-1"), "no status file: nothing to show")
+        for steps in ("", '{"log": null, "shown": null}', '{"shown": [3]}', '{"shown": {"step": 6, "actions": "7"}}'):
+            with open(status + ".steps.json", "w") as out:                 # half written, or not ours
+                out.write(steps)
+            self.assertEqual(background.progress(config, name)["actions"], None, steps)
+        open(status, "w").close()                                          # the session rewrites it
+        self.assertIsNone(background.progress(config, name), "an empty status file: the lock stays as it is")
+        with open(status, "wb") as out:
+            out.write(b"4 \xff\xfe broken\n")
+        self.assertIsNone(background.progress(config, name))
+        with open(os.path.join(state, "background", "sessions.json"), "w") as out:
+            json.dump({name: {"name": name, "repo": "api", "pr": 7, "session": "s", "limit": 30, "stay": 30,
+                              "startedAt": stamp(1)}}, out)
+        with mock.patch.object(prwatch, "live_claims", return_value={}):
+            self.assertEqual(background.listing(dict(config, repos=[], auto_review={}))["running"], ["api#7"],
+                             "a status file it cannot read never hides the pass")
+
     def test_an_earlier_pass_in_the_same_session_is_not_counted(self):
         """A session a person opened may review one PR after another: step 1 begins after the last pass's end."""
         before = [("Read", {"file_path": os.path.join(self.checkout, "before.java")}),
@@ -465,6 +507,28 @@ class Turns(unittest.TestCase):
         self.assertEqual(server.reason_of(self.pr(background=running), "reviewing"), "Starting in the background")
         self.assertEqual(server.since_of(self.pr(background=running), "reviewing", []), running["startedAt"])
         self.assertEqual(server.turn_of(self.pr(background=done)), "author", "a finished pass: the PR's own turn")
+
+    def test_a_pass_run_here_shows_its_status_file_ahead_of_the_lock(self):
+        github = {"step": 2, "of": 6, "name": "Ticket", "detail": "reading the ticket", "waiting": None,
+                  "changedAt": stamp(4), "url": "https://github.com/acme/web/pull/1#pullrequestreview-5"}
+        progress = {"step": 4, "of": 6, "name": "Find", "detail": "looking for problems", "waiting": "the build",
+                    "actions": 15, "changedAt": stamp(0)}
+        running = {"phase": "reviewing", "startedAt": stamp(9), "progress": progress}
+        card = server.with_progress(self.pr(liveLock=True, lock=github, background=running))
+        self.assertEqual(server.reason_of(card, server.turn_of(card)), "Reviewing · step 4 of 6 · Find")
+        self.assertEqual({key: card["lock"][key] for key in progress}, progress)
+        self.assertEqual((card["lock"]["url"], card["lock"]["state"]), (github["url"], "ok"))
+        early = server.with_progress(self.pr(background=running, waitingForReview="new PR by james: t"))
+        self.assertEqual(server.reason_of(early, server.turn_of(early)), "Reviewing · step 4 of 6 · Find",
+                         "before its lock shows on GitHub")
+        stale = server.with_progress(self.pr(lock=github, background=dict(running, progress=dict(
+            progress, changedAt=stamp(8)))))
+        self.assertEqual(stale["lock"]["changedAt"], github["changedAt"], "the later of the two")
+        by_hand = self.pr(liveLock=True, lock=github)             # a pass run by hand: no session of the watcher
+        self.assertIs(server.with_progress(by_hand), by_hand)
+        self.assertEqual(server.reason_of(by_hand, "reviewing"), "Reviewing · step 2 of 6 · Ticket")
+        ended = self.pr(lock=github, background={"phase": "open", "progress": None})
+        self.assertIs(server.with_progress(ended), ended)
 
     def test_reasons_are_one_plain_sentence(self):
         said = lambda **kw: server.reason_of(self.pr(**kw), server.turn_of(self.pr(**kw)))

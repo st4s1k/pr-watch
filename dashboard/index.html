@@ -92,7 +92,10 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 1px 7px; border-radius: 6px;
   background: var(--grey-bg); color: var(--muted); }
 .card .num { font-weight: 700; color: var(--muted); flex: none; }
-.card .title { font-weight: 600; text-decoration: none; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.card .head, .row .head { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }   /* the name wraps under a title that fills the line */
+.card .title { font-weight: 600; text-decoration: none; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100%; }
+.row .head a { max-width: 100%; }
+.card .by, .row .by { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .card .title:hover { color: var(--blue); }
 .card .acts { margin-left: auto; flex: none; display: inline-flex; gap: 12px; }   /* Review now, Unblock */
 .card .acts .linkbtn { font-size: 12.5px; padding: 0 2px; }
@@ -159,6 +162,7 @@ details.quiet[open] > summary h2::before { transform: rotate(90deg); }
 a.item:hover { background: var(--grey-bg); }
 .item + .item { border-top: 1px solid var(--line); }
 .item .what { font-weight: 550; } .item .when { color: var(--muted); font-size: 12px; }
+.item .by { color: var(--muted); font-weight: 400; white-space: nowrap; }
 .item > div { min-width: 0; }                          /* a long word wraps in its row, never widens the page */
 .item .what, .card .why { overflow-wrap: anywhere; }
 .gear { border: 0; background: var(--panel); box-shadow: var(--shadow); border-radius: 999px; padding: 7px 14px;
@@ -958,9 +962,12 @@ function cardOf(pr) {
   const why = pr.turn === "reviewing" ? "" : `<div class="why"${full}>${esc(short)}${ageHtml(pr)}${stale}</div>`;
   return `<div class="card ${pr.turn}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">
     <div class="top"><span class="tag">${esc(pr.repo)}</span><span class="num">#${pr.number}</span>
-      <a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${esc(pr.author)} · ${pr.lines} lines">${esc(pr.title)}</a>${acts}</div>
+      <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a>${byHtml(pr.authorName, pr.author)}</span>${acts}</div>
     ${pr.turn === "reviewing" ? lockHtml(pr) : why + (asked ? queuedHtml(pr) : said) + bgHtml(pr)}
     ${pills.length || notes.length ? `<div class="pills">${pills.join("")}${notes.map(n => n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}">${esc(quietText(n.quiet))}</span>` : `<span class="note">${esc(n)}</span>`).join(" · ")}</div>` : ""}</div>`;
+}
+function byHtml(name, login) {                         // "· Lena Kim" after a PR's title, the login on hover
+  return login ? `<span class="by" title="${esc(login)}">· ${esc(name || login)}</span>` : "";
 }
 function queuedHtml(pr) {                               // Review now's answer, on its card at once: when its pass starts
   const bg = state.background || {}, q = pr.queued, running = (bg.running || []).map(k => k.replace("#", " #"));
@@ -982,7 +989,7 @@ function quietText(until) {                            // "review in 3 min, afte
 }
 function quietRow(pr) {
   return `<div class="row${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}"><span class="tag">${esc(pr.repo)}</span><span class="meta">#${pr.number}</span>
-    <a href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)}">${esc(pr.title)}</a>
+    <span class="head"><a href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)}">${esc(pr.title)}</a>${byHtml(pr.authorName, pr.author)}</span>
     <span class="state ${pr.draft ? "draft" : ""}">${esc(pr.reason)}</span></div>`;
 }
 let quietOpen = false;
@@ -1052,7 +1059,7 @@ function renderTimeline() {                           // newest first (the serve
   $("timeline").innerHTML = items.map(item => {
     const [colour, icon] = KIND[item.kind] || KIND.other;
     const inner = `<span class="icon ${colour}">${ICON[icon]}</span>
-      <div><div class="what"${fileNames(item.short || item.text) !== (item.short || item.text) ? ` title="${esc(item.short || item.text)}"` : ""}>${esc(fileNames(item.short || item.text))}</div><div class="when" data-at="${esc(item.at)}">${esc(whenAgo(item.at))}</div></div>`;
+      <div><div class="what"${fileNames(item.short || item.text) !== (item.short || item.text) ? ` title="${esc(item.short || item.text)}"` : ""}>${esc(fileNames(item.short || item.text))}${item.author && !item.author.said ? " " + byHtml(item.author.name, item.author.login) : ""}</div><div class="when" data-at="${esc(item.at)}">${esc(whenAgo(item.at))}</div></div>`;
     return item.url ? `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener" title="Open the PR">${inner}</a>` : `<div class="item">${inner}</div>`;
   }).join("");
 }

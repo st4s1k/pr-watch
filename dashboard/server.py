@@ -597,6 +597,105 @@ def my_open_threads(name):
             for number, mark in saved.items() if isinstance(mark, dict) and str(number).isdigit()}
 
 
+AUTHORS_FILE = "authors.json"                        # {"names": {"<host>/<login>": {"name", "at"}}, "prs": [["<repo>#<n>", login]]}
+NAME_DAYS = 7                                        # a display name is read again after a week
+NAME_RETRY = 3600                                    # a failed read: the login until then, then read again
+PRS_KEPT = 1000                                      # Recent names the authors of this many PRs, closed ones too
+authors = {"path": None, "data": None, "failed": {}, "reading": {}}
+authors_lock = threading.Lock()
+
+
+def authors_data():
+    """The name cache of this state folder, read once (authors_lock held)."""
+    path = os.path.join(WATCH_DIR, AUTHORS_FILE)
+    if authors["path"] != path:
+        try:
+            with open(path) as saved:
+                data = json.load(saved)
+        except (OSError, ValueError):
+            data = {}
+        data = data if isinstance(data, dict) else {}
+        names, prs = data.get("names"), data.get("prs")
+        authors.update(path=path, failed={}, data={
+            "names": {key: value for key, value in names.items() if isinstance(value, dict)} if isinstance(names, dict) else {},
+            "prs": {pair[0]: pair[1] for pair in prs if isinstance(pair, list) and len(pair) == 2}
+            if isinstance(prs, list) else {}})
+    return authors["data"]
+
+
+def save_authors():
+    try:
+        data = authors["data"]                        # the PRs as a list: oldest first also after a restart
+        prwatch.write_json(authors["path"], {"names": data["names"], "prs": [list(pair) for pair in data["prs"].items()]})
+    except OSError:
+        pass
+
+
+def author_name(host, author):
+    """The display name of a PR's author (gh pr list's author), or the login when they set none. gh pr list gives
+    the name; when it does not (another gh), users/<login> is read once a week per login; two repos with the same
+    author read it once. Either way it is kept in <state_dir>/authors.json, for Recent. A bot has no user to read.
+    A failed read shows the login (or the name read before) and tries again in an hour: only a name is missing, the
+    card is complete without it, so it is not an error."""
+    login = author["login"]
+    key = f"{host}/{login}"
+    if "name" in author or author.get("is_bot") or "/" in login:
+        name = (author.get("name") or "").strip() or None
+        with authors_lock:
+            known = authors_data()["names"].get(key)
+            if not known or known.get("name") != name:
+                authors_data()["names"][key] = {"name": name, "at": prwatch.clock().timestamp()}
+                save_authors()
+        return name or login
+    with authors_lock:
+        one = authors["reading"].setdefault(key, threading.Lock())
+    with one:
+        moment = prwatch.clock().timestamp()
+        with authors_lock:
+            known = authors_data()["names"].get(key)
+            known = known if isinstance(known, dict) else {}
+            if known and moment - (known.get("at") or 0) < NAME_DAYS * 86400 \
+                    or moment - authors["failed"].get(key, -NAME_RETRY) < NAME_RETRY:
+                return known.get("name") or login
+        try:
+            name = (prwatch.gh(host, "api", f"users/{login}", "--jq", "{name: .name}", timeout=20) or {}).get("name")
+        except Exception:
+            with authors_lock:
+                authors["failed"][key] = moment
+            return known.get("name") or login
+        name = name.strip() if isinstance(name, str) and name.strip() else None
+        with authors_lock:
+            authors_data()["names"][key] = {"name": name, "at": moment}
+            save_authors()
+        return name or login
+
+
+def remember_authors(name, prs):
+    """Keeps who opened each PR, so Recent names the author also after the PR is closed."""
+    with authors_lock:
+        kept = authors_data()["prs"]
+        new = {f"{name}#{pr['number']}": pr["author"]["login"] for pr in prs}
+        if all(kept.get(key) == login for key, login in new.items()):
+            return
+        for key in new:
+            kept.pop(key, None)
+        kept.update(new)
+        while len(kept) > PRS_KEPT:                  # the oldest go first (a dict keeps its order)
+            kept.pop(next(iter(kept)))
+        save_authors()
+
+
+def pr_author(repo_name, number, host):
+    """{"login", "name"} of a PR's author from the cache, without reading GitHub; None when unknown."""
+    with authors_lock:
+        data = authors_data()
+        login = data["prs"].get(f"{repo_name}#{number}")
+        if not login:
+            return None
+        known = data["names"].get(f"{host}/{login}")
+        return {"login": login, "name": (known.get("name") if isinstance(known, dict) else None) or login}
+
+
 def repo_data(config, pool):
     """One repo's PRs; every GitHub call goes to the shared pool, so all repos load at once."""
     repo, host = config["repo"], config["host"]
@@ -608,6 +707,9 @@ def repo_data(config, pool):
     pending = pool.submit(waiting, config["name"])
     held = unblocked()
     found = {pr["number"]: pool.submit(pr_facts, config, pr, branch, main, held) for pr in others}
+    authors_of = {pr["author"]["login"]: pr["author"] for pr in others}
+    names = {login: pool.submit(author_name, host, author) for login, author in authors_of.items()}
+    remember_authors(config["name"], others)
     reasons = pending.result()
     open_threads = my_open_threads(config["name"])
     prs = []
@@ -615,6 +717,7 @@ def repo_data(config, pool):
         facts, ci, plan = found[pr["number"]].result()
         prs.append(dict(facts, **{
             "number": pr["number"], "title": pr["title"], "author": pr["author"]["login"], "url": pr["url"],
+            "authorName": names[pr["author"]["login"]].result(),
             "lines": pr["additions"] + pr["deletions"], "head": pr["headRefOid"][:7], "base": pr["baseRefName"],
             "draft": pr["isDraft"], "mergeable": pr["mergeable"], "reviewDecision": pr["reviewDecision"] or None,
             "unblockedByMe": held.get(f"{config['name']}#{pr['number']}") == pr["headRefOid"],
@@ -745,12 +848,15 @@ def reason_of(pr, turn):
         return "May be waiting for your answer" if (pr.get("background") or {}).get("asking") else "Starting in the background"
     if turn == "me":
         why = pr.get("waitingForReview") or ""
+        author = pr.get("authorName") or pr.get("author")     # the name the card's title line shows
         if why.startswith("new PR by "):
-            return f"New PR by {pr.get('author')}"
+            return f"New PR by {author}"
         if why.startswith("pushed "):
-            return f"{pr.get('author')} pushed new commits"
+            return f"{author} pushed new commits"
         if why.startswith("new replies or reviews from "):
-            return f"{why[len('new replies or reviews from '):]} replied"
+            who = [author if login == pr.get("author") else login
+                   for login in why[len('new replies or reviews from '):].split(", ")]
+            return f"{', '.join(who)} replied"
         moved = re.match(r"(\S+) moved to \S+ after the approval", why)
         if moved:
             return f"{moved.group(1)} moved after your approval"
@@ -834,7 +940,7 @@ def since_of(pr, turn, events, marked=None):
     return newest_event
 
 
-def tail(name, source, urls, count=80):
+def tail(name, source, urls, count=80, hosts=None):
     try:
         with open(os.path.join(WATCH_DIR, name)) as log:
             lines = [line.rstrip("\n") for line in deque(log, maxlen=count) if LOG_LINE.match(line)]
@@ -845,8 +951,15 @@ def tail(name, source, urls, count=80):
         at, _, text = line.partition(" ")
         said = prwatch.describe(text, source)
         url = urls.get(said["name"])
-        items.append({"at": at, "text": text, "source": source, "short": said["short"], "kind": said["kind"],
-                      "repo": said["name"], "number": said["number"],
+        author = pr_author(said["name"], said["number"], (hosts or {}).get(said["name"])) if said["number"] else None
+        short = said["short"]
+        if author and said["kind"] in ("new", "reply"):  # "new PR by lena", "reply from james, lena": the card's name
+            named = re.sub(rf"((?: by | from |, ){re.escape(author['login'])})(?![\w-])",
+                           lambda m: m.group(1)[:-len(author["login"])] + author["name"], short)
+            author = dict(author, said=named != short)   # the row names them already: no "· Lena Kim" after it
+            short = named
+        items.append({"at": at, "text": text, "source": source, "short": short, "kind": said["kind"],
+                      "repo": said["name"], "number": said["number"], "author": author,
                       "url": f"{url}/pull/{said['number']}" if url and said["number"] else None})
     return items
 
@@ -912,7 +1025,8 @@ def status(fresh=False):
                           "running": sessions["running"],
                           "wanted": bool(settings.get("enabled", True) and settings.get("background", True))}
     urls = {repo["name"]: f"https://{repo['host']}/{repo['repo']}" for repo in config["repos"]}
-    timeline = tail("events.log", "event", urls) + tail("actions.log", "action", urls)
+    hosts = {repo["name"]: repo["host"] for repo in config["repos"]}
+    timeline = tail("events.log", "event", urls, hosts=hosts) + tail("actions.log", "action", urls, hosts=hosts)
     timeline.sort(key=lambda item: item["at"], reverse=True)
     w = watcher(config)
     broken = [repo for repo in repos if repo.get("error")]

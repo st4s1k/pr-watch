@@ -128,7 +128,7 @@ class Dashboard(unittest.TestCase):
     def test_turns_reasons_and_ages(self):
         d = self.data
         self.assertEqual(pr(d, "api", 209)["turn"], "me")
-        self.assertEqual(pr(d, "api", 209)["reason"], "james replied")
+        self.assertEqual(pr(d, "api", 209)["reason"], "James Okafor replied")
         self.assertIsNotNone(pr(d, "api", 209)["since"])
         self.assertEqual(pr(d, "api", 215)["turn"], "me")
         self.assertEqual(pr(d, "api", 214)["turn"], "reviewing")
@@ -140,6 +140,21 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(pr(d, "web", 80)["reason"], "Author must rebase: CI ran on old main")
         self.assertEqual(pr(d, "web", 81)["reason"], "Author must fix conflicts")
         self.assertFalse(any(p["number"] == 199 for r in d["repos"] for p in r["prs"]), "own PR shown")
+
+    def test_each_card_names_its_author(self):
+        """The author's GitHub display name for the card's title line, the login when they set none; the card's
+        reason and the Recent rows about a PR use the same name."""
+        d = self.data
+        self.assertEqual([(pr(d, "web", 81)[k], pr(d, "api", 214)[k]) for k in ("author", "authorName")],
+                         [("lena", "mia"), ("Lena Kim", "mia")])
+        self.assertEqual(pr(d, "api", 209)["reason"], "James Okafor replied")
+        new = next(item for item in d["timeline"] if item["kind"] == "new" and item["number"] == 81)
+        self.assertEqual((new["short"], new["author"]), ("web #81: new PR by Lena Kim",
+                                                         {"login": "lena", "name": "Lena Kim", "said": True}))
+        reply = next(item for item in d["timeline"] if item["kind"] == "reply" and item["number"] == 209)
+        self.assertEqual(reply["short"], "api #209: reply from James Okafor")
+        held = next(item for item in d["timeline"] if item["kind"] == "held" and item["number"] == 80)
+        self.assertEqual(held["author"], {"login": "james", "name": "James Okafor"})
 
     def test_links_need_no_new_calls(self):
         d = self.data
@@ -346,6 +361,61 @@ class Dashboard(unittest.TestCase):
 
     def test_no_unknown_gh_calls(self):
         self.assertEqual(self.box.unhandled(), [])
+
+
+class AuthorNames(unittest.TestCase):
+    """users/<login> is read once a week per login: the names live in <state_dir>/authors.json, so a new server
+    reads none again; a week later each is read once more."""
+
+    def test_a_name_is_read_once_a_week(self):
+        box = Sandbox()
+        self.addCleanup(box.close)
+        clock = os.path.join(box.tmp, "now")
+        reads = lambda login: len([c for c in box.calls() if c["args"][:2] == ["api", f"users/{login}"]])
+
+        def serve(moment):
+            with open(clock, "w") as out:
+                out.write(moment)
+            proc, base, token = box.start_server(env={"PR_WATCH_NOW": clock})
+            data = Client(base, token).status()
+            box.stop(proc)
+            return data
+
+        serve("2026-09-25T10:00:00Z")
+        self.assertEqual((reads("lena"), reads("james"), reads("mia")), (1, 1, 1), "once per login, not per PR")
+        data = serve("2026-10-01T10:00:00Z")               # six days on, a new server
+        self.assertEqual((reads("lena"), reads("mia")), (1, 1))
+        self.assertEqual((pr(data, "web", 77)["authorName"], pr(data, "api", 214)["authorName"]), ("Lena Kim", "mia"))
+        box.hosts(lambda h: h["github.com"]["users"]["lena"].update(name="Lena Kim-Stone"))
+        data = serve("2026-10-02T10:00:01Z")               # a week and a second on: read again
+        self.assertEqual((reads("lena"), reads("mia")), (2, 2))
+        self.assertEqual(pr(data, "web", 77)["authorName"], "Lena Kim-Stone")
+        with open(os.path.join(box.fake, "fixtures", "flaky.json"), "w") as out:
+            json.dump([{"match": "users/lena", "times": 5, "error": "gh: Server Error (HTTP 500)"}], out)
+        data = serve("2026-10-09T10:00:02Z")               # the next week's read fails: the name read before stays
+        self.assertEqual(pr(data, "web", 77)["authorName"], "Lena Kim-Stone")
+        self.assertEqual(pr(data, "web", 77)["reason"], "Author should rebase: CI ran on old main")
+        self.assertEqual([c for c in box.calls() if c["args"][:2] == ["api", "users/lena"] and c.get("flaky")][-1:],
+                         [c for c in box.calls() if c["args"][:2] == ["api", "users/lena"]][-1:], "read, failed")
+
+    def test_the_name_gh_pr_list_gives_needs_no_read(self):
+        """gh pr list gives each author's name (empty when they set none): no users/<login> read then; a bot
+        (app/dependabot) has no user to read; a name of spaces is no name."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.repo("acme/api", lambda r: [p.update(author=author) for p, author in zip(
+            [p for p in r["prs"] if p["number"] in (214, 203, 212)],
+            [{"login": "mia", "name": "Mia Chen"}, {"login": "app/dependabot", "is_bot": True}, {"login": "noor", "name": "  "}])])
+        box.hosts(lambda h: h["github.com"]["users"].update(sam={"name": "   "}))
+        box.repo("acme/web", lambda r: r["prs"].append(dict(next(p for p in r["prs"] if p["number"] == 81), number=82,
+                                                            author={"login": "sam"})))
+        proc, base, token = box.start_server()
+        data = Client(base, token).status()
+        names = {(r["name"], p["number"]): p["authorName"] for r in data["repos"] for p in r["prs"]}
+        self.assertEqual((names[("api", 214)], names[("api", 203)], names[("api", 212)], names[("web", 82)]),
+                         ("Mia Chen", "app/dependabot", "noor", "sam"))
+        read = {c["args"][1] for c in box.calls() if c["args"][:1] == ["api"] and c["args"][1].startswith("users/")}
+        self.assertEqual(read, {"users/lena", "users/james", "users/sam"}, "only the authors gh pr list gave no name for")
 
 
 class Changes(unittest.TestCase):
@@ -636,7 +706,7 @@ class Changes(unittest.TestCase):
             out.write(f"{stamp(datetime.now(timezone.utc))} api PR 209: request changes: "
                       "Checks ran against main@c0c0c0c; main is now a0a0a0a. Rebase on main and push so they run again.\n")
         card = pr(self.api.status(), "api", 209)
-        self.assertEqual(card["reason"], "james replied")
+        self.assertEqual(card["reason"], "James Okafor replied")
         age = datetime.now(timezone.utc) - datetime.strptime(card["since"], STAMP).replace(tzinfo=timezone.utc)
         self.assertGreater(age.total_seconds(), 40 * 60, card["since"])   # the reply was logged 48 min ago
         held = pr(self.api.status(), "web", 80)

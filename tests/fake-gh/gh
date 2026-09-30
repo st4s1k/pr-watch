@@ -2,7 +2,8 @@
 """A stub gh for the tests: answers the calls pr-watch makes from JSON fixtures and never touches GitHub.
 
 State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a temporary HOME):
-    fixtures/hosts.json              {"<host>": {"login", "scopes": [...], "state": "ok|logged-out|down"}}
+    fixtures/hosts.json              {"<host>": {"login", "scopes": [...], "state": "ok|logged-out|down",
+                                     "users": {"<login>": {"name"}} (api users/<login>; one not there has no name)}}
     fixtures/repos/<owner>__<name>.json   one repo: default_branch, main_sha, permissions, prs, reviews (each may
                                      have "node_id", else PRR_<id>, and "minimized"), later_reviews {"<pr>":
                                      {"read": N, "reviews": [...]}} (added just before the Nth read of that PR's
@@ -234,6 +235,10 @@ def api():
     login = host_state(HOST).get("login")
     if path == "user":
         return emit({"login": login}, expr)
+    person = re.match(r"^users/([^/]+)$", path)
+    if person:                                         # hosts.json "users": {"<login>": {"name"}}; others: no name
+        return emit({"login": person.group(1), "name": None, **host_state(HOST).get("users", {}).get(person.group(1), {})},
+                    expr)
     if path == "user/orgs":
         return emit([], expr)
     if path == "user/repos":

@@ -560,6 +560,37 @@ class Pages(unittest.TestCase):
              "2026-09-22T05:41:00Z", "2026-09-21T05:41:00Z", "2026-09-29T00:00:00Z", "2026-10-02T00:00:00Z",
              "2025-12-31T05:41:00Z"]
 
+    def test_each_card_names_its_author_after_the_title(self):
+        """The maintainer: "need author's name in the UI as well". "· Lena Kim" after the title (the login when
+        there is no name), the login on hover; Recent the same. At 390 px the name wraps under a long title and
+        never cuts it, and the title line never runs off."""
+        page = self.page()
+        by = "(c => [c.querySelector('.head .by').textContent, c.querySelector('.head .by').title])(document.getElementById('pr-{}'))"
+        self.assertEqual([page.js(by.format("web-81")), page.js(by.format("api-214"))],
+                         [["· Lena Kim", "lena"], ["· mia", "mia"]])
+        rows = page.js("""(() => { const at = new Date().toISOString(); state.timeline = [
+            {kind: "new", repo: "web", number: 81, short: "web #81: new PR by Lena Kim", at, author: {login: "lena", name: "Lena Kim", said: true}},
+            {kind: "held", repo: "web", number: 80, short: "web #80 held: checks ran on old main", at, author: {login: "james", name: "James Okafor"}}];
+            recentPage = 1; renderTimeline();
+            return [...document.querySelectorAll("#timeline .what")].map(w => [w.textContent, (w.querySelector(".by") || {}).title || null]); })()""")
+        self.assertEqual(rows, [["web #81: new PR by Lena Kim", None], ["web #80 held: checks ran on old main · James Okafor", "james"]])
+        layout = """(c => { const t = c.querySelector('.title').getBoundingClientRect(), b = c.querySelector('.by').getBoundingClientRect(),
+            h = c.querySelector('.head').getBoundingClientRect(), top = c.querySelector('.top');
+            return {under: b.top >= t.bottom - 1, full: Math.abs(t.width - h.width) < 1, fits: top.scrollWidth <= top.clientWidth,
+                    inside: b.right <= h.right + 1}; })(document.getElementById('pr-web-81'))"""
+        self.assertEqual(page.js(layout), {"under": False, "full": False, "fits": True, "inside": True}, "a short title: the name next to it")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
+        page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 81) p.title = 'Move the footer under the fold and keep it there on every page'; })); render(); 0")
+        self.assertEqual(page.js(layout), {"under": True, "full": True, "fits": True, "inside": True}, "a long title keeps the line")
+        self.assertEqual(page.js("[...document.querySelectorAll('.card .top')].filter(t => t.scrollWidth > t.clientWidth"
+                                 " || t.getBoundingClientRect().right > t.closest('.card').getBoundingClientRect().right).length"), 0,
+                         "no title line runs off its card (the page's own width at 390 px is queue item 8)")
+        page.js("quietOpen = true; render(); 0")            # approved and drafts: api #203 by mia, #212 by james
+        self.assertEqual(sorted(page.js("[...document.querySelectorAll('.quiet .row .by')].map(b => [b.textContent, b.title])")),
+                         [["· James Okafor", "james"], ["· mia", "mia"]], "a quiet row names its author too")
+        page.call("Emulation.clearDeviceMetricsOverride", {})
+        self.assertEqual(page.errors(), [])
+
     def test_a_long_file_path_shows_as_its_name_and_never_widens_the_page(self):
         """Seen: "resolved your comment on <a path eleven folders deep>/<a long name>.java" ran off Recent's card
         and the whole page scrolled sideways. The file's name alone, the full text on hover; a long word wraps."""

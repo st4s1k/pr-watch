@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The author's name on every card
+- **Added** Each card's title line ends with the author's GitHub display name ("· Lena Kim"), or their login
+  when they set none; the login shows on hover. On a narrow card the name moves under the title instead of cutting
+  it. The quiet rows and Recent name the author the same way.
+- **Changed** The card's reasons ("New PR by …", "… replied") use the same name. It comes with the PR list; when gh
+  does not give it, it is read once a week per person and kept in the state folder.
+
 ## v1.11.1 · 2026-09-30
 
 ### No more "prevented from modifying apps" pop-ups

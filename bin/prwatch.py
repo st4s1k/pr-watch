@@ -38,6 +38,12 @@ As a command (used by the shell scripts):
                                          ("web#80<tab><title>"); a repo that could not be read goes to stderr
     prwatch.py release-holds <why> [<name>#<pr> ...]   dismiss the guard's holds (only on the PRs listed, when
                                          given), never a real finding; DRY_RUN=1 says what it would dismiss
+    prwatch.py stop-running [--except <pid>] [--leave-app] [--purge]   the uninstall's stop: this install's app
+                                         (told, so it removes its login item; --purge: its settings too) and every
+                                         dashboard server of it (but that pid; --leave-app: not the app, it runs the
+                                         uninstall and quits by itself)
+    prwatch.py still-running [--except <pid>] [--leave-app]   what of this install still runs, and why; "Nothing
+                                         of PR Watch is running any more." (exit 0) when nothing does
     prwatch.py errors [all]              the errors not acknowledged yet (all: every one), newest first, as the
                                          dashboard's Errors panel lists them (<state_dir>/errors.log)
     prwatch.py report <source> <severity> <message> [<fix hint> [<detail file>]]   one error into errors.log,
@@ -69,6 +75,7 @@ terminal-notifier outside PATH, and the desktop app's own notifications; PR_WATC
 holding one) fixes the clock of claims, the watch owner, the working hours, when an update look or retry is due and
 when the next check is (tests; the hours read it in the local time zone, TZ).
 """
+import contextlib
 import fcntl
 import hashlib
 import json
@@ -441,6 +448,115 @@ def watcher_elsewhere(config):
     next to a checkout), else None: then the watcher reads that copy's config and runs its code, not this one's."""
     job = job_of(os.path.join(agents_dir(), config["label"] + ".plist"))
     return job if job and os.path.realpath(job["repoDir"]) != os.path.realpath(REPO_DIR) else None
+
+
+DASHBOARDS = ".dashboard-pids"                           # <state_dir>/.dashboard-pids/<pid>: each server of this install
+
+
+def processes():
+    """{pid: command line} of this user's processes that run (not the ones that ended and wait for their parent)."""
+    done = subprocess.run(["ps", "-xo", "pid=,stat=,command="], capture_output=True, text=True)
+    found = {}
+    for line in done.stdout.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit() and not parts[1].startswith("Z"):
+            found[int(parts[0])] = parts[2]
+    return found
+
+
+def dashboard_pids(state_dir, running=None):
+    """The dashboard servers of this install that still run: each one a server writes into <state_dir>/.dashboard-pids,
+    and the one in .dashboard.json (a server from before that folder)."""
+    running = processes() if running is None else running
+    pids = set()
+    try:
+        pids |= {int(name) for name in os.listdir(os.path.join(state_dir, DASHBOARDS)) if name.isdigit()}
+    except OSError:
+        pass
+    try:
+        with open(os.path.join(state_dir, ".dashboard.json")) as source:
+            pids.add(int(json.load(source)["pid"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return sorted(pid for pid in pids if "dashboard/server.py" in running.get(pid, ""))
+
+
+def app_bundles(config):
+    """The app of this install: the one it runs in, or a checkout's Desktop app."""
+    return [APP] if APP else [os.path.join(os.path.expanduser("~"), "Desktop", config["title"] + ".app")]
+
+
+def app_pids(config, running=None):
+    running = processes() if running is None else running
+    marks = [bundle + "/Contents/MacOS/" for bundle in app_bundles(config)]
+    return sorted(pid for pid, command in running.items() if any(command.startswith(mark) for mark in marks))
+
+
+def stop_pids(pids, wait=5.0, first=signal.SIGTERM):
+    """`first` (SIGTERM), then SIGKILL for what still runs after `wait` s. Returns the pids that stopped."""
+    for pid in pids:
+        try:
+            os.kill(pid, first)
+        except OSError:
+            pass
+    ends = time.time() + wait
+    left = list(pids)
+    while left and time.time() < ends:
+        time.sleep(0.1)
+        left = [pid for pid in left if pid in processes()]
+    for pid in left:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    if left:
+        time.sleep(0.3)
+    running = processes()
+    return [pid for pid in pids if pid not in running]
+
+
+def stop_running(config, but=None, leave_app=False, purge=False):
+    """The uninstall's stop: this install's app (it would start its dashboard again) and every dashboard server of this
+    install but `but` (the one that runs the uninstall: it stops once it answered). One line per thing stopped. The
+    app gets SIGUSR1 (SIGUSR2 with purge: its own settings go too): it removes its login item, then quits."""
+    lines = []
+    if not leave_app:
+        pids = app_pids(config)
+        for pid in stop_pids(pids, first=signal.SIGUSR2 if purge else signal.SIGUSR1):
+            lines.append(f"quit the app (pid {pid})")
+    pids = [pid for pid in dashboard_pids(config["state_dir"]) if pid != but]
+    for pid in stop_pids(pids):
+        lines.append(f"stopped the dashboard (pid {pid})")
+    folder, running = os.path.join(config["state_dir"], DASHBOARDS), processes()
+    for name in (os.listdir(folder) if os.path.isdir(folder) else []):   # a killed one could not take its pid out
+        if not name.isdigit() or int(name) not in running:
+            with contextlib.suppress(OSError):
+                os.remove(os.path.join(folder, name))
+    return lines
+
+
+def still_running(config, but=None, leave_app=False):
+    """What of this install still runs after an uninstall, one line each with why; [] when nothing does. `but`: the
+    dashboard that runs the uninstall; leave_app: the app runs it (both stop once the result is shown)."""
+    import background                                   # it imports this module: here, not at the top
+    running = processes()
+    left = []
+    if agent_loaded(config["label"]):
+        left.append(f"The watcher's job {config['label']}: launchd did not remove it "
+                    f"(launchctl bootout gui/{os.getuid()}/{config['label']})")
+    records = background.load(background.home(config, "sessions.json"), {})
+    names = sorted({record.get("name") for record in records.values() if record.get("name")})   # not the timer: one
+    # name for every install on this Mac (end-all closes this one's)
+    for name in names:
+        if background.alive(name):
+            left.append(f"The review session {name}: tmux did not close it (tmux kill-session -t {name})")
+    for pid in dashboard_pids(config["state_dir"], running):
+        if pid != but:
+            left.append(f"A dashboard (pid {pid}): it did not stop (kill {pid})")
+    if not leave_app:
+        for pid in app_pids(config, running):
+            left.append(f"The app (pid {pid}): it did not quit (quit it from its menu-bar menu)")
+    return left
 
 
 def left_there(away):
@@ -967,6 +1083,32 @@ def write_errors(state_dir, records):
         save_lines(errors_path(state_dir, older=True), [record for i, record in enumerate(records) if i in moved])
         records = [record for i, record in enumerate(records) if i not in moved]
     save_lines(errors_path(state_dir), records)
+
+
+# The plist's guard (launchd/pr-watch.plist.template) writes this record itself when the scripts are gone (the app in the
+# Trash): no Python of pr-watch is left to run. Its key and id are report()'s for it (tests/test_install.py checks).
+SCRIPTS_GONE = "The watcher stopped: its scripts are gone (was PR Watch moved to the Trash without Uninstall?)"
+SCRIPTS_GONE_MARK = ".scripts-gone"
+
+
+def scripts_back(state_dir):
+    """The watcher runs again after its guard said its scripts were gone: that record (one line per time they went,
+    as the guard only appends) becomes one, marked recovered, and the guard may say it again the next time."""
+    marker = os.path.join(state_dir, SCRIPTS_GONE_MARK)
+    if not os.path.exists(marker):
+        return
+    key = error_key("watcher", SCRIPTS_GONE)
+
+    def fold(records):
+        same = [record for record in records if record.get("key") == key]
+        if len(same) > 1:
+            same[0].update(count=sum(int(record.get("count") or 1) for record in same), lastSeen=same[-1]["lastSeen"],
+                           detail=same[-1].get("detail"), acknowledged=False, acknowledgedAt=None)
+            records[:] = [record for record in records if record.get("key") != key or record is same[0]]
+    change_errors(state_dir, fold)
+    recovered("watcher", SCRIPTS_GONE, state_dir=state_dir)
+    with contextlib.suppress(OSError):
+        os.remove(marker)
 
 
 def change_errors(state_dir, change):
@@ -2709,10 +2851,22 @@ def main():
             print(f"{hold['repo']}#{hold['number']}\t{hold['title']}")
         for error in errors:
             print(f"could not read {error}", file=sys.stderr)
+    elif action in ("stop-running", "still-running"):
+        but = int(sys.argv[sys.argv.index("--except") + 1]) if "--except" in sys.argv else None
+        leave_app = "--leave-app" in sys.argv
+        if action == "stop-running":
+            for line in stop_running(config, but, leave_app, purge="--purge" in sys.argv):
+                print(line)
+        else:
+            left = still_running(config, but, leave_app)
+            print("Still running:\n" + "\n".join("  " + line for line in left) if left
+                  else "Nothing of PR Watch is running any more.")
+            sys.exit(1 if left else 0)
     elif action == "release-holds":
         why = sys.argv[2] if len(sys.argv) > 2 else "guard turned off"
         for line in release_holds(config["repos"], sys.argv[3:] or None, why, config["state_dir"],
-                                  dry=os.environ.get("DRY_RUN") == "1", by="the terminal"):
+                                  dry=os.environ.get("DRY_RUN") == "1",
+                                  by=os.environ.get("PR_WATCH_RELEASE_BY") or "the terminal"):
             print(line)
     elif action == "examples":
         for key in example_values(read_raw()):

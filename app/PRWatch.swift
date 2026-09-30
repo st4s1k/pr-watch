@@ -177,6 +177,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var retried = false                                   // the page did not load once: the server was started again
     var failure: String?                                  // the server printed this instead of its address
     var relaunching = false                               // an update swapped the app: it quits without asking
+    var uninstalling = false                              // Uninstall PR Watch… runs: its server stops, none starts again
+    var uninstalled = false                               // it ran: any quit (or closing the window) ends the app
+    var trashOnQuit = false                               // it ran from this app's page: the quit moves the app to the Trash
+    var uninstallSignals: [DispatchSourceSignal] = []     // an uninstall run elsewhere (a browser, uninstall.sh) tells it so
     let binary = Bundle.main.executablePath ?? ""
     lazy var binaryStamp = stamp(of: binary)
     let logFile = FileManager.default.homeDirectoryForCurrentUser
@@ -209,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             return
         }
         _ = binaryStamp
+        listenForUninstall()
         buildMainMenu()
         buildWindow()
         status.button?.image = menuBarIcon()
@@ -287,7 +292,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     /// Starts dashboard/server.py, or finds the one already running: either way it prints the address first.
     /// Anything else there (a Python error, a licence to accept) is logged and shown, once until a start works.
     func startServer(then done: @escaping @MainActor () -> Void) {
-        if starting { return }
+        if starting || uninstalling { return }            // an uninstall stopped it: it stays stopped
         starting = true
         let task = Process()
         task.executableURL = URL(fileURLWithPath: python)
@@ -353,6 +358,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     func poll() {
+        if uninstalling { return }
         if let now = stamp(of: binary), now != binaryStamp { relaunch(); return }   // an update swapped the app
         api("/api/summary") { data in
             guard let data = data, let found = try? JSONDecoder().decode(Summary.self, from: data) else {
@@ -445,6 +451,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if uninstalled { NSApp.terminate(nil); return false }
         guard sender === window, web.url?.path == "/setup" else { return true }
         leaveSetup { close in if close { sender.close() } }   // close() does not ask again
         return false
@@ -452,7 +459,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     /// Quit (⌘Q, the menus, a logout) waits for the setup's answer. An update's relaunch does not ask.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if relaunching { return .terminateNow }
+        if relaunching || uninstalled { return .terminateNow }
         guard web?.url?.path == "/setup" else { return .terminateNow }
         leaveSetup { quit in sender.reply(toApplicationShouldTerminate: quit) }
         return .terminateLater
@@ -644,7 +651,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     /// page asks to open the dashboard's log (its server stopped, so the page cannot show it).
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         if message.name == "app" {
-            if message.body as? String == "dashboard-log" { NSWorkspace.shared.open(logFile) }
+            switch message.body as? String {
+            case "dashboard-log": NSWorkspace.shared.open(logFile)
+            case "uninstall-start": uninstalling = true
+            case "uninstall-failed": uninstalling = false; poll()
+            case "uninstalled-keep": uninstalledHere(keep: true, trash: true)
+            case "uninstalled-all": uninstalledHere(keep: false, trash: true)
+            case "uninstall-quit": NSApp.terminate(nil)
+            default: break
+            }
             return
         }
         if message.body as? String == "quit" { NSApp.terminate(nil); return }
@@ -765,6 +780,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
     }
 
+    // ---------- Uninstall PR Watch… ----------
+
+    /// The dashboard's uninstall ran (the page says so before it shows the result): the login item goes, and so does
+    /// "asked once" (a reinstall opens at login again); Keep my settings unticked, the app's own settings too.
+    func uninstalledHere(keep: Bool, trash: Bool) {
+        uninstalling = true
+        uninstalled = true
+        trashOnQuit = trash
+        try? SMAppService.mainApp.unregister()
+        UserDefaults.standard.removeObject(forKey: "loginItemAsked")
+        if !keep, let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+        rebuildMenu()
+    }
+
+    /// An uninstall run from a browser or ./uninstall.sh (prwatch.py stop-running) sends SIGUSR1 (Keep my settings) or
+    /// SIGUSR2 (everything goes) instead of stopping the app: it does its part as after its own dialog and quits, but
+    /// stays in place (uninstall.sh may still run from inside it; it then says to drag the app to the Trash).
+    func listenForUninstall() {
+        for (number, keep) in [(SIGUSR1, true), (SIGUSR2, false)] {
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+            source.setEventHandler { [weak self] in
+                self?.uninstalledHere(keep: keep, trash: false)
+                NSApp.terminate(nil)
+            }
+            source.resume()
+            uninstallSignals.append(source)
+        }
+    }
+
+    /// The last step of an uninstall: the app moves itself to the Trash (a checkout's Desktop app is gone already).
+    func applicationWillTerminate(_ notification: Notification) {
+        guard trashOnQuit, checkoutHome == nil else { return }
+        do {
+            try FileManager.default.trashItem(at: Bundle.main.bundleURL, resultingItemURL: nil)
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Drag \(bundleName) to the Trash"
+            alert.informativeText = "Everything else of it is removed; the app could not move itself (\(error.localizedDescription))."
+            alert.runModal()
+            NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+        }
+    }
+
+    @objc func showUninstall(_ sender: Any?) { leaveSetup { go in if go { self.show(hash: "uninstall", activate: true) } } }
+
     // ---------- the menus ----------
 
     func buildMainMenu() {
@@ -855,6 +916,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
+        let uninstall = NSMenuItem(title: "Uninstall \(bundleName)…", action: #selector(showUninstall(_:)), keyEquivalent: "")
+        uninstall.target = self
+        if !uninstalling { menu.addItem(uninstall) }
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit \(bundleName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }

@@ -608,6 +608,7 @@ def main():
         return
     if not dry_run:                                    # launchd runs this: the watcher is loaded again
         prwatch.recovered("background job", "The watcher is not loaded", state_dir=STATE, prefix=True)
+        prwatch.scripts_back(STATE)                    # and its scripts are there (again)
     asked = not dry_run and check_now()                # a dry run is by hand: it leaves Check now's flag alone
     if pause_check() or not (int(CONFIG["check_interval"]) or asked or dry_run) or slow_idle(asked):
         # Paused, a start in Manual that Check now did not ask for, or one outside the working hours between two

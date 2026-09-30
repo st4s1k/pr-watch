@@ -2818,6 +2818,58 @@ class Wizard(unittest.TestCase):
             self.assertEqual([m["path"] for m in box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
             self.assertIn("web PR 80: released from the dashboard (watcher removed)", box.state_file("actions.log"))
 
+    def test_uninstall_stops_every_dashboard_of_this_install_and_says_nothing_runs(self):
+        """Item: nothing of pr-watch keeps running. The uninstall stops every dashboard of this install (an older one
+        too), never another install's; the one that ran it stops once it answered; the last line says so."""
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            proc, base, token = box.start_server()
+            pids = os.path.join(box.state, ".dashboard-pids")
+            self.assertTrue(os.path.exists(os.path.join(pids, str(proc.pid))), "each dashboard writes its pid")
+            older, other = (subprocess.Popen(["/usr/bin/python3", "-c", "import time; time.sleep(120)", "dashboard/server.py"],
+                                             start_new_session=True) for _ in range(2))
+            for extra in (older, other):
+                self.addCleanup(lambda p=extra: (p.kill(), p.wait()))
+            open(os.path.join(pids, str(older.pid)), "w").close()   # an older dashboard of this install
+            code, answer = Client(base, token).call("/api/setup/uninstall", {"keep": True, "release": []})
+            self.assertEqual((code, answer["ok"], answer["left"], answer["nothingLeft"]), (200, True, [], True), answer)
+            self.assertIn(f"stopped the dashboard (pid {older.pid})", answer["lines"])
+            self.assertEqual(answer["lines"][-2:], ["Nothing of PR Watch is running any more.",
+                                                    "Removed the LaunchAgent, the Desktop app, the skill links and the session hook."])
+            self.assertIsNotNone(older.wait(timeout=10))
+            self.assertIsNone(other.poll(), "another install's dashboard stays")
+            self.assertIsNotNone(proc.wait(timeout=10), "the dashboard that ran it stops by itself")
+            self.assertFalse(os.path.exists(os.path.join(box.fake, "launchd", f"test.pr-watch.{box.id}.loaded")))
+            self.assertEqual(os.listdir(pids), [], "a dashboard that stops takes its pid out")
+            self.assertTrue(os.path.exists(box.config), "Keep my settings: config.json and the state folder stay")
+
+    def test_uninstall_without_keep_my_settings_removes_what_it_wrote(self):
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            with open(box.config) as source:
+                logs = os.path.join(box.home, "Library", "Logs", json.load(source)["title"])
+            os.makedirs(logs)
+            open(os.path.join(logs, "dashboard.log"), "w").close()
+            proc, base, token = box.start_server()
+            code, answer = Client(base, token).call("/api/setup/uninstall", {"keep": False, "release": []})
+            self.assertEqual((code, answer["nothingLeft"]), (200, True), answer)
+            self.assertIn("Removed the LaunchAgent, the Desktop app, the skill links and the session hook, your settings, "
+                          "the state folder and the logs.", answer["lines"])
+            proc.wait(timeout=10)
+            self.assertEqual([os.path.exists(path) for path in (box.config, box.state, logs)], [False, False, False])
+
+    def test_uninstall_says_what_still_runs(self):
+        """A job launchd will not let go of: the uninstall goes on, and its last check names it and why."""
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            label = f"test.pr-watch.{box.id}"
+            open(os.path.join(box.fake, "launchd", label + ".stuck"), "w").close()
+            result = box.run(["./uninstall.sh", "--keep-holds"])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn(f"Still running:\n  The watcher's job {label}: launchd did not remove it "
+                          f"(launchctl bootout gui/{os.getuid()}/{label})\n", result.stdout)
+            self.assertIn("Removed the LaunchAgent", result.stdout)
+
     def test_a_failed_uninstall_is_in_the_errors_panel(self):
         with Sandbox() as box:
             agents = os.path.join(box.home, "Library", "LaunchAgents")

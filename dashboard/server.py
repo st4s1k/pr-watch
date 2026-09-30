@@ -148,7 +148,11 @@ while someone looks at it.
                            config.json here, keeping its state folder. install with session_list on refuses a
                            ~/.claude/settings.json it cannot add the hook to ("session_list" error) before it saves
                            anything. uninstall {"preview": true} lists the guard's standing holds;
-                           {"release": ["web#77", ...]} dismisses those after the watcher is removed.
+                           {"release": ["web#77", ...], "keep": true|false, "inApp": true|false} runs uninstall.sh:
+                           it dismisses those after the watcher is removed; keep false (Keep my settings unticked)
+                           also removes config.json, the state folder and the app's logs; inApp: the page runs in
+                           the app, which quits by itself. Its answer's "left" lists what still runs (empty:
+                           nothing); after it, this server stops.
     POST /api/terminal/open {"repo", "pr", "cols", "rows"}: Open terminal on a card: that PR's background review
                            session (tmux attach, bin/terminal.py) on a pseudo-terminal here, its output streamed as
                            the answer (X-Terminal-Id names it) until the page closes it or the session ends; 404
@@ -196,6 +200,7 @@ import os
 import re
 import secrets
 import select
+import shutil
 import signal
 import socketserver
 import subprocess
@@ -295,6 +300,7 @@ NEW_PORTS = os.environ.get("PR_WATCH_DASH_PORTS", "")
 SAVED_PORT, SAVED_TOKEN = saved_address()
 TOKEN = os.environ.pop("PR_WATCH_DASH_TOKEN", "") or SAVED_TOKEN or secrets.token_urlsafe(18)
 SERVER = None
+PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
 RESTART = {"requested": threading.Event(), "handed_over": threading.Event()}
 last_request = time.time()
 cache = {"at": 0.0, "began": 0.0, "data": None, "reading": None}   # at: the last read's end, began: its start;
@@ -2669,25 +2675,39 @@ def setup_rules():
             "path": short(path), "backup": short(backup)}
 
 
-def setup_uninstall(purge=False, listed=None, preview=False):
+def setup_uninstall(purge=False, listed=None, preview=False, in_app=False):
     """Runs uninstall.sh. Nothing releases the guard's holds once the watcher is gone, so the page first asks
     for them (preview: {"holds", "errors"}, read now from GitHub) and sends back the ones to release
-    (`listed`, ["web#77", ...]): they are dismissed after the watcher is removed, so it cannot hold them again."""
+    (`listed`, ["web#77", ...]): they are dismissed after the watcher is removed, so it cannot hold them again.
+    uninstall.sh stops every other dashboard of this install (and the app, unless in_app: the page runs in it, and it
+    quits once the page showed the result); this one stops a moment after it answered: nothing of pr-watch keeps
+    running. "left": what uninstall.sh found still running, with why."""
     configs = repos_config() if config_exists() else []
     if preview:
         holds, errors = prwatch.guard_holds(configs) if configs else ([], [])
         return {"ok": True, "holds": holds, "errors": errors}
     # the page asked already: uninstall.sh must not ask again (--keep-holds); the release follows below
     command = [os.path.join(REPO_DIR, "uninstall.sh"), "--keep-holds"] + (["--dry-run"] if DRY_RUN else []) \
-        + (["--purge"] if purge else [])
+        + (["--purge"] if purge else []) + (["--leave-app"] if in_app else [])
+    if isinstance(listed, list) and listed:              # released before a purge takes the state folder
+        command += ["--release"] + [str(key) for key in listed]
     done = subprocess.run(command, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL,
-                          env=dict(os.environ, PR_WATCH_CONFIG=prwatch.config_path()))
-    lines = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
+                          env=dict(os.environ, PR_WATCH_CONFIG=prwatch.config_path(),
+                                   PR_WATCH_UNINSTALL_BY=str(os.getpid()), PR_WATCH_RELEASE_BY="the dashboard"))
+    raw = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
+    lines = [line.strip() for line in raw]
     if done.returncode != 0:
         report("setup", "error", "Uninstall failed: " + (lines[-1] if lines else "no output"), "\n".join(lines[-60:]))
-    if done.returncode == 0 and isinstance(listed, list) and listed:
-        lines += release(configs, listed, why="watcher removed")
-    return {"ok": done.returncode == 0, "lines": lines}
+        return {"ok": False, "lines": lines}
+    left, still = [], False
+    for line in raw:
+        still = still or line == "Still running:"
+        if still and line.startswith("  "):
+            left.append(line.strip())
+    if not DRY_RUN and SERVER is not None:              # the answer goes out first, then this server stops
+        PURGED["done"] = purge
+        threading.Timer(1.0, SERVER.shutdown).start()
+    return {"ok": True, "lines": lines, "left": left, "nothingLeft": not left and not DRY_RUN}
 
 
 # ---------- the Errors panel ----------
@@ -3439,7 +3459,9 @@ class Handler(BaseHTTPRequestHandler):
             elif name == "import":
                 result = setup_import()
             elif name == "uninstall":
-                result = setup_uninstall(bool(request.get("purge")), request.get("release"), bool(request.get("preview")))
+                keep = request.get("keep", not request.get("purge"))
+                result = setup_uninstall(not keep, request.get("release"), bool(request.get("preview")),
+                                         bool(request.get("inApp")))
             elif name == "notify-test":
                 sender = prwatch.notify(prwatch.load(allow_missing=True), "Notifications work: one for each new "
                                         "PR event.", subtitle="Test", group="pr-watch-test")
@@ -3504,6 +3526,27 @@ def save_address():
         os.umask(old)
 
 
+def register_pid():
+    """<state_dir>/.dashboard-pids/<pid>: every server of this install, so the uninstall stops each one (.dashboard.json
+    names only the latest)."""
+    path = os.path.join(WATCH_DIR, prwatch.DASHBOARDS, str(os.getpid()))
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as out:
+            out.write(REPO_DIR + "\n")
+        return path
+    except OSError:
+        return None
+
+
+def unregister_pid(path):
+    if path:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
 def idle_stop(server, turn=15):
     """Stops the server after IDLE_SECONDS without a request. A gap of more than 60 s between two turns
     means the Mac slept: that time does not count. While phone access is on it stays up: the phone's address
@@ -3540,6 +3583,7 @@ def main():
         server = bind(0)                                  # the old port is taken: a new one (old tabs cannot follow)
     SERVER = server
     save_address()
+    registered = register_pid()
     try:
         START_HEAD = update.running()
     except Exception:                                     # neither a git checkout nor the app: no restart on new code
@@ -3558,10 +3602,13 @@ def main():
     elif not HANDOVER_PORT:
         print(url, flush=True)                           # not logged with --open: the URL carries the token
     server.serve_forever()
+    unregister_pid(registered)
     terminal.close_all()                                 # detaches the open terminals: their sessions go on
     phone_stop()                                         # the next server listens again (phone_follow)
     if RESTART["requested"].is_set():
         RESTART["handed_over"].wait(timeout=15)          # do not exit before the new server is started
+    if PURGED["done"]:                                   # a read that ended after the uninstall may have written there
+        shutil.rmtree(WATCH_DIR, ignore_errors=True)
 
 
 if __name__ == "__main__":

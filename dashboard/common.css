@@ -217,6 +217,7 @@ button.danger { color: var(--red); border-color: var(--red-bg); }
 button:disabled { opacity: .5; cursor: default; }
 button.linkbtn { border: 0; background: none; padding: 4px 2px; color: var(--blue); font-weight: 550; border-radius: 6px; }
 button.linkbtn:hover { background: none; text-decoration: underline; }
+button.linkbtn.danger { color: var(--red); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .switch { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-weight: 550; position: relative; }

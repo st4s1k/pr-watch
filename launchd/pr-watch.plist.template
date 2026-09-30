@@ -5,7 +5,10 @@
   <key>Label</key><string>__LABEL__</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/usr/bin/python3</string>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>[ -f "$1" ] &amp;&amp; exec /usr/bin/python3 "$1"; [ -d "$0" ] &amp;&amp; [ ! -e "$0/.scripts-gone" ] &amp;&amp; : &gt; "$0/.scripts-gone" &amp;&amp; at=$(date -u +%Y-%m-%dT%H:%M:%SZ) &amp;&amp; printf '{"id": "8c93e9f2f5eb", "key": "watcher|the watcher stopped: its scripts are gone (was pr watch moved to the trash without uninstall?)", "source": "watcher", "severity": "critical", "message": "The watcher stopped: its scripts are gone (was PR Watch moved to the Trash without Uninstall?)", "detail": "Not found: %s", "fixHint": "Put PR Watch back into Applications and it goes on. To remove it for good, open it and choose Uninstall PR Watch… in its menu-bar menu.", "link": null, "count": 1, "firstSeen": "%s", "lastSeen": "%s", "acknowledged": false, "acknowledgedAt": null}\n' "$1" "$at" "$at" &gt;&gt; "$0/errors.log"; exit 0</string>
+    <string>__STATE_DIR__</string>
     <string>__REPO_DIR__/bin/pr-watchd.py</string>
   </array>
   <key>StartInterval</key><integer>__INTERVAL__</integer>

@@ -109,7 +109,7 @@ class Source(unittest.TestCase):
         self.assertIn("window.delegate = self", self.swift)
         self.assertIn("leaveSetup { close in if close { sender.close() } }", self.method("windowShouldClose"))
         quit = self.method("applicationShouldTerminate")
-        for line in ("if relaunching { return .terminateNow }", "leaveSetup { quit in sender.reply(toApplicationShouldTerminate: quit) }",
+        for line in ("if relaunching || uninstalled { return .terminateNow }", "leaveSetup { quit in sender.reply(toApplicationShouldTerminate: quit) }",
                      "return .terminateLater"):
             self.assertIn(line, quit)
         # Settings… is in both menus, Update to … in the menu-bar menu
@@ -120,6 +120,31 @@ class Source(unittest.TestCase):
             self.assertIn(item, self.swift)
         relaunch = self.method("relaunch")
         self.assertLess(relaunch.index("relaunching = true"), relaunch.index("NSApp.terminate(nil)"), "an update does not ask")
+
+    def test_uninstall_from_its_menu_quits_and_moves_the_app_to_the_trash(self):
+        """Item: Uninstall PR Watch… in the menu-bar menu opens the dashboard's dialog (#uninstall); while it runs the app
+        starts no dashboard again; once done the login item goes, and any quit moves the app to the Trash."""
+        self.assertIn('NSMenuItem(title: "Uninstall \\(bundleName)…", action: #selector(showUninstall(_:))', self.swift)
+        self.assertIn('self.show(hash: "uninstall", activate: true)', self.method("showUninstall"))
+        self.assertIn("if uninstalling { return }", self.method("poll"))
+        handler = self.method("userContentController")
+        for line in ('case "uninstall-start": uninstalling = true', 'case "uninstalled-keep": uninstalledHere(keep: true, trash: true)',
+                     'case "uninstalled-all": uninstalledHere(keep: false, trash: true)', 'case "uninstall-quit": NSApp.terminate(nil)'):
+            self.assertIn(line, handler)
+        done = self.method("uninstalledHere")
+        for line in ("try? SMAppService.mainApp.unregister()", 'UserDefaults.standard.removeObject(forKey: "loginItemAsked")',
+                     "if !keep, let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }"):
+            self.assertIn(line, done)
+        leaving = self.method("applicationWillTerminate")
+        self.assertIn("guard trashOnQuit, checkoutHome == nil else { return }", leaving)
+        self.assertIn("FileManager.default.trashItem(at: Bundle.main.bundleURL, resultingItemURL: nil)", leaving)
+        self.assertIn("if uninstalled { NSApp.terminate(nil); return false }", self.method("windowShouldClose"))
+        self.assertIn("if starting || uninstalling { return }", self.method("startServer"))
+        # run elsewhere (a browser, uninstall.sh): SIGUSR1 or SIGUSR2 (prwatch.stop_running); it quits, not trashed
+        told = self.method("listenForUninstall")
+        for line in ("[(SIGUSR1, true), (SIGUSR2, false)]", "self?.uninstalledHere(keep: keep, trash: false)", "NSApp.terminate(nil)"):
+            self.assertIn(line, told)
+        self.assertIn("listenForUninstall()", self.method("applicationDidFinishLaunching"))
 
     def test_its_own_pages_open_in_a_window_of_the_app_and_the_rest_in_the_browser(self):
         """window.open of the dashboard's own address (the Logs window) makes one app window, remembered in size;
@@ -743,7 +768,8 @@ class Unbuilt(unittest.TestCase, App):
         plist = os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist")
         with open(plist, "rb") as source:
             job = plistlib.load(source)
-        self.assertEqual(job["ProgramArguments"], ["/usr/bin/python3", os.path.join(self.app, PART, "bin", "pr-watchd.py")])
+        self.assertEqual(job["ProgramArguments"][0:2] + job["ProgramArguments"][3:],   # a guard: its scripts gone, it says so once
+                         ["/bin/sh", "-c", os.path.join(self.support, "state"), os.path.join(self.app, PART, "bin", "pr-watchd.py")])
         self.assertEqual(job["EnvironmentVariables"]["PR_WATCH_CONFIG"], self.config)
         self.assertEqual(job["StandardOutPath"], os.path.join(self.support, "state", "pr-watchd.out"))
         # the session hook of an app install: its paths have spaces, and the command still runs
@@ -890,7 +916,7 @@ class Unbuilt(unittest.TestCase, App):
         removed = self.box.run([os.path.join(self.app, PART, "uninstall.sh"), "--keep-holds"], env=self.env)
         self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
         self.assertIn("Removed the LaunchAgent, the skill links and the session hook.", removed.stdout)
-        self.assertIn("To remove the app itself, drag it from Applications to the Trash.", removed.stdout)
+        self.assertIn("To remove the app itself (and its Open at Login), drag it from Applications to the Trash.", removed.stdout)
         self.assertTrue(os.path.isdir(desktop))
 
     def test_a_running_checkout_is_imported_and_its_watcher_moves_to_the_app(self):

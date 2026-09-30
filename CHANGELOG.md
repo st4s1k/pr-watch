@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.14.0 · 2026-09-30
 
 ### A review pass does its bookkeeping in two commands
 - **Changed** A review pass starts with one command and ends with one, in place of about 20 separate steps (settings

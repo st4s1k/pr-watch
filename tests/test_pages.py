@@ -279,6 +279,13 @@ class Pages(unittest.TestCase):
         page.wait(ready)
         return page
 
+    @staticmethod
+    def pick(page, seconds):
+        """The interval from the chip's pill: open its menu, pick one."""
+        page.click("#everyBtn")
+        page.wait("!document.getElementById('everyMenu').hidden")
+        page.click(f'#everyMenu [data-every="{seconds}"]')
+
     def plist(self):
         with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"), "rb") as source:
             return plistlib.load(source)
@@ -304,7 +311,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelector('input[name=dlgReview]:checked').value, $('dlgRelease').checked]"),
                          ["finish", True])
         page.js("$('dlgRelease').checked = false; 0")      # keep the holds
+        page.js("openEveryMenu(); 0")
         page.click("#dlgB1")                               # Shut down
+        self.assertTrue(page.js("$('everyMenu').hidden"), "Shut down closed the pill's menu")
         self.assertRegex(page.js("$('chipText').textContent"), r"^Off since \d\d:\d\d$")
         page.wait("document.getElementById('toastText').textContent.startsWith('Watcher off')")
         self.assertEqual(box.mutations(), [], "Release them unticked: the holds stay")
@@ -313,7 +322,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[$('powerBtn').textContent, $('offStrip').classList.contains('show'), "
                                  "$('pausedStrip').classList.contains('show'), $('chip').classList.contains('manual')]"),
                          ["Power on", True, False, True])
-        greyed = "[...document.querySelectorAll('#controls > :not(#powerBtn):not(.sep), #presets')].map(e => e.inert && getComputedStyle(e).opacity)"
+        greyed = "[...document.querySelectorAll('#controls > :not(#powerBtn):not(.sep), #presets, #everyPick')].map(e => e.inert && getComputedStyle(e).opacity)"
         self.assertEqual(set(page.js(greyed)), {"0.45"})
         page.click("#stripPower")
         page.wait("document.getElementById('toastText').textContent === 'Watcher on, checking now'")
@@ -321,22 +330,105 @@ class Pages(unittest.TestCase):
         self.assertEqual(set(page.js(greyed)), {False})
         self.assertEqual(page.errors(), [])
 
-    def test_check_presets_light_the_interval_and_need_no_reload(self):
-        """The watcher reads check_interval at each start (every 10 s), so a preset only saves it."""
+    def test_the_chips_pill_sets_the_interval_and_needs_no_reload(self):
+        """The interval is one small pill at the end of the chip ("every 1m ▾"), not six buttons: its narrow menu
+        (manual, 1 min … 1 hour; no icons, nothing ticked) picks one. The watcher reads check_interval at each start
+        (every 10 s), so a pick only saves it. A value from Settings that is not a preset shows as it is."""
         page = self.page()
-        pressed = "[...document.querySelectorAll('#presets [data-interval]')].map(b => (b.getAttribute('aria-label') || b.textContent) + '=' + b.getAttribute('aria-pressed'))"
-        self.assertEqual(page.js(pressed), ["Manual=false", "1m=true", "5m=false", "15m=false", "30m=false", "1h=false"])
+        self.assertEqual(page.js("[$('everyBtn').textContent, $('everyBtn').closest('#chip') !== null, $('presets').offsetWidth]"),
+                         ["every 1m▾", True, 0], "in the chip; the panel's presets are not on the page")
+        self.assertEqual(page.js("[...document.querySelectorAll('#everyMenu [role=menuitem]')].map(b => b.textContent)"),
+                         ["manual", "1 min", "5 min", "15 min", "30 min", "1 hour"])
+        self.assertEqual(page.js("[document.querySelectorAll('#everyMenu svg, #everyMenu [aria-checked]').length,"
+                                 " $('everyMenu').querySelector('[data-every=\"0\"]').title]"), [0, "Only when you press Check now"])
+        said = "(w => { const was = w.interval; w.interval = %d; renderPresets(); const t = $('everyBtn').textContent;" \
+               " w.interval = was; renderPresets(); return t; })(state.watcher)"
+        self.assertEqual([page.js(said % s) for s in (60, 300, 0, 120, 3600, 5400)],
+                         ["every 1m▾", "every 5m▾", "manual▾", "every 2m▾", "every 1h▾", "every 90m▾"])
         before = len(self.box.launchctl())
-        page.click('#presets [data-interval="900"]')
+        self.pick(page, 900)
+        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "every 15m▾"], "at once")
         self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
                          "checking every 15 min")
-        page.wait("document.querySelector('[data-interval=\"900\"]').getAttribute('aria-pressed') === 'true'")
-        self.assertEqual(page.js("document.querySelectorAll('#presets .on').length"), 1)
+        self.assertEqual(page.js("$('everyBtn').textContent"), "every 15m▾", "the answer keeps it")
         self.assertEqual([call for call in self.box.launchctl()[before:] if call[0] in ("bootout", "bootstrap")], [])
         self.assertEqual(self.plist()["StartInterval"], 10)
         with open(self.box.config) as saved:
             self.assertEqual(json.load(saved)["check_interval"], 900)
-        page.click('#presets [data-interval="60"]')
+        self.pick(page, 60)
+        page.wait("document.getElementById('toastText').textContent === 'checking every 1 min'")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_pills_menu_by_keyboard_closes_and_stays_on_a_phone(self):
+        """Enter opens the menu at the interval in force, the arrows move, Enter picks; Escape and a click outside
+        close it and change nothing. At phone width it opens inside the screen and nothing scrolls sideways."""
+        page = self.page()
+        page.js("$('everyBtn').focus(); 0")
+        page.key("Enter", 13)
+        page.wait("!document.getElementById('everyMenu').hidden")
+        self.assertEqual(page.js("[document.activeElement.textContent, $('everyBtn').getAttribute('aria-expanded')]"), ["1 min", "true"])
+        page.key("ArrowDown", 40)
+        page.key("ArrowDown", 40)
+        self.assertEqual(page.js("document.activeElement.textContent"), "15 min")
+        seen = ("[$('everyBtn'), ...document.querySelectorAll('#everyMenu button')].map(e => { let under = e;"
+                " while (getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)') under = under.parentElement;"
+                " return [e.textContent, getComputedStyle(e).color, getComputedStyle(under).backgroundColor]; })")
+        for theme in THEMES:
+            page.js(f"applyTheme('{theme}')")
+            for text, colour, under in page.js(seen):
+                with self.subTest(theme=theme, text=text):
+                    self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
+        page.js("applyTheme(themeChoice())")
+        page.key("Escape", 27)
+        self.assertEqual(page.js("[$('everyMenu').hidden, document.activeElement.id, $('everyBtn').getAttribute('aria-expanded')]"),
+                         [True, "everyBtn", "false"])
+        self.assertEqual(page.js("$('everyMenu').title"), "", "the chip's tooltip does not cover the menu")
+        page.js("$('everyBtn').focus(); 0")
+        page.key(" ", 32)                                  # Space opens it too
+        page.wait("!document.getElementById('everyMenu').hidden")
+        page.js("document.querySelector('.tabrow').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); 0")   # a tap outside
+        self.assertTrue(page.js("$('everyMenu').hidden"))
+        page.click("#everyBtn")
+        page.wait("!document.getElementById('everyMenu').hidden")
+        page.js("document.querySelector('.tabrow').click(); 0")   # a click outside
+        self.assertTrue(page.js("$('everyMenu').hidden"))
+        self.pick(page, 60)                                # the one in force: nothing is saved again
+        self.assertEqual(page.js("[$('everyMenu').hidden, document.querySelectorAll('#toast.show').length]"), [True, 0])
+        with open(self.box.config) as saved:
+            self.assertEqual(json.load(saved)["check_interval"], 60, "nothing picked")
+        page.js("$('everyBtn').focus(); 0")
+        page.key("Enter", 13)
+        page.wait("!document.getElementById('everyMenu').hidden")
+        page.key("ArrowDown", 40)
+        page.key("Enter", 13)                              # 5 min
+        page.wait("document.getElementById('toastText').textContent === 'checking every 5 min'")
+        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "every 5m▾"])
+        for width in (390, 320):
+            page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+            page.js(f"new Promise(done => {{ const wait = () => innerWidth === {width}"
+                    " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+            page.click("#everyBtn")
+            page.wait("!document.getElementById('everyMenu').hidden")
+            with self.subTest(width=width):
+                box = page.js("(b => [b.left, b.right, b.width])($('everyMenu').getBoundingClientRect())")
+                self.assertGreaterEqual(box[0], 0)
+                self.assertLessEqual(box[1], width)
+                self.assertLess(box[2], 140, "narrow")
+                self.assertEqual(page.js("document.documentElement.scrollWidth"), width, "nothing scrolls sideways")
+            page.key("Escape", 27)
+        # near an edge the menu moves to stay on screen: the pill put at the left, then at the right of a 320 px screen
+        for side in ("left: 2px", "right: 2px"):
+            page.js(f"$('everyPick').style.cssText = 'position: fixed; top: 60px; {side}'; 0")
+            page.click("#everyBtn")
+            page.wait("!document.getElementById('everyMenu').hidden")
+            with self.subTest(side=side):
+                box = page.js("(b => [b.left, b.right])($('everyMenu').getBoundingClientRect())")
+                self.assertGreaterEqual(box[0], 8)
+                self.assertLessEqual(box[1], 320 - 8)
+            page.key("Escape", 27)
+        page.js("$('everyPick').style.cssText = ''; 0")
+        page.call("Emulation.clearDeviceMetricsOverride", {})
+        self.pick(page, 60)
         page.wait("document.getElementById('toastText').textContent === 'checking every 1 min'")
         self.assertEqual(page.errors(), [])
 
@@ -366,10 +458,10 @@ class Pages(unittest.TestCase):
         page.wait("document.getElementById('toastText').textContent === 'Watcher running, checking now'")
         self.assertEqual(page.js("[$('pauseBtn').textContent, state.watcher.paused, state.watcher.asked]"), ["Pause", None, True])
         self.assertTrue(os.path.exists(flag), "Resume asked for a check")
-        page.click('#presets [data-interval="900"]')
-        self.assertEqual(page.js("document.querySelector('[data-interval=\"900\"]').getAttribute('aria-pressed')"), "true")
+        self.pick(page, 900)
+        self.assertEqual(page.js("$('everyBtn').textContent"), "every 15m▾")
         page.wait("document.getElementById('toastText').textContent === 'checking every 15 min'")
-        page.click('#presets [data-interval="60"]')
+        self.pick(page, 60)
         page.wait("document.getElementById('toastText').textContent === 'checking every 1 min'")
         page.js("post = async () => ({ok: false, message: 'refused'}); 0")   # no state in the answer: back to the server's
         page.click("#pauseBtn")
@@ -383,20 +475,14 @@ class Pages(unittest.TestCase):
         self.assertRegex(page.js("$('chipText').textContent"), r"^manual · ")
         self.assertEqual(page.errors(), [])
 
-    def test_manual_is_a_hand_in_the_presets_and_in_the_chip(self):
-        """Manual: the first button of the presets, a hand as tall as the others, lit when on. Where the guard holds
+    def test_manual_from_the_pill_and_a_hand_in_the_chip(self):
+        """Manual: the first item of the pill's menu, plain "manual"; the pill then says "manual". Where the guard holds
         PRs it asks first: they stay blocked until Check now (a Settings save to 0 and the setup page say so too).
         The watcher checks on no schedule (its starts every 5 min only look for updates, which the chip's tooltip says
         when a look is on); the chip shows a still hand and the age of the last check, no countdown; Pause
         says Check now stays off; the guard's list says it blocks at the next Check now. The setup page opened in
         Manual keeps it, and ends its install without waiting for a first check. 1m brings the schedule back."""
         page = self.page()
-        hand = '#presets [data-interval="0"]'
-        self.assertEqual(page.js(f"(b => [b.title, b.parentElement.firstElementChild === b, !!b.querySelector('svg')])"
-                                 f"(document.querySelector('{hand}'))"),
-                         ["Manual: checks only when you press Check now", True, True])
-        sizes = page.js("[...document.querySelectorAll('#presets button')].map(b => b.getBoundingClientRect().height)")
-        self.assertEqual(len(set(sizes)), 1, f"as tall as the others: {sizes}")
         every = self.plist()["StartInterval"]
         stays = "2 PRs stay blocked by you until you press Check now."
         page.click("#gearBtn")                            # Settings: a save to 0 says the same before it reloads
@@ -412,7 +498,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.plist()["StartInterval"], every, "Cancel: nothing saved")
         for answer in ("Escape", "Manual"):              # two PRs held: it asks first; Cancel changes nothing
             page.js("state.held = 2")
-            page.click(hand)
+            self.pick(page, 0)
             page.wait("document.getElementById('dialog').classList.contains('open')")
             self.assertEqual(page.js("document.querySelector('#dlgBody .warnbox').textContent"), stays)
             if answer == "Escape":
@@ -423,8 +509,7 @@ class Pages(unittest.TestCase):
                 page.click("#dlgB1")
         self.assertEqual(page.wait("document.getElementById('toastText').textContent === 'manual checking'"
                                    " && document.getElementById('toastText').textContent"), "manual checking")
-        page.wait(f"document.querySelector('{hand}').getAttribute('aria-pressed') === 'true'")
-        self.assertEqual(page.js("document.querySelectorAll('#presets .on').length"), 1)
+        self.assertEqual(page.js("$('everyBtn').textContent"), "manual▾")
         self.assertEqual((self.plist()["StartInterval"], self.plist()["RunAtLoad"]), (300, False), "starts for updates only")
         chip = page.js("[$('chip').classList.contains('manual'), getComputedStyle(document.querySelector('#chip .hand')).display,"
                        " getComputedStyle($('ring')).display, $('chipText').textContent, $('chipNext').textContent,"
@@ -473,7 +558,7 @@ class Pages(unittest.TestCase):
         self.assertIn("Manual checking: press Check now on the dashboard", done[3])
         self.assertIn("Test notification sent", done[3])
         self.assertEqual(setup.js("answers.interval = ''; buildConfig().check_interval"), 60, "empty: the default")
-        page.click('#presets [data-interval="60"]')      # a preset brings the schedule back
+        self.pick(page, 60)                               # 1 min brings the schedule back
         page.wait("document.getElementById('toastText').textContent === 'checking every 1 min'")
         self.assertEqual((self.plist()["StartInterval"], self.plist()["RunAtLoad"]), (10, True))
         page.wait("!document.getElementById('chip').classList.contains('manual')")
@@ -1055,7 +1140,7 @@ class Pages(unittest.TestCase):
             page.click("#cfgSave")
             page.wait(closed)
             self.assertEqual(saved(), (check, update))
-            page.wait(f"(b => b && b.dataset.interval === '{check}')(document.querySelector('#presets .on'))")   # the header follows
+            page.wait(f"$('everyBtn').textContent === everyText({check}) + '▾'")   # the chip's pill follows
             page.click("#gearBtn")
             page.wait(f"{opened} && cfgLoaded.update_check_interval === {update}")
             self.assertEqual(page.js(f"[{shown}('f_check_interval')[0], {shown}('f_update_check_interval')[0]]"),
@@ -2045,7 +2130,7 @@ class Pages(unittest.TestCase):
                 " autoUpdate: true}); plain(); }; renderVersion(); })()")
         texts, rings = self.band_is_readable(page)
         self.assertLessEqual({"title", "owner"}, texts)   # the version is a pill and a dot (checked on its own below)
-        self.assertLessEqual({"1m", "updBtn", "versionBtn", "coffeeBtn", "themeBtn", "gearBtn"}, rings)
+        self.assertLessEqual({"everyBtn", "updBtn", "versionBtn", "coffeeBtn", "themeBtn", "gearBtn"}, rings)
         self.assertEqual(page.js(style.format("'.card:not(.me)'")), ["rgb(255, 255, 255)", "rgb(11, 37, 64)"])
         page.click("#themeBtn")                           # the menu inside the band stays a white panel, navy text
         self.assertEqual(page.js(style.format("'#themeMenu'"))[0], "rgb(255, 255, 255)")
@@ -3176,7 +3261,7 @@ class Pages(unittest.TestCase):
     def header_at(self, page, width):
         """The header in a window that wide: its height, and its rows top to bottom. A row is the visible items
         whose middles are level within 2 px (they are centred, so their tops differ by their heights): the title box,
-        the chip, the presets, the right-hand group and each thing in it, by id or class, each with its box
+        the chip (its interval pill inside), the right-hand group and each thing in it, by id or class, each with its box
         [left, top, width, height]. Checks that none of them overlap and nothing scrolls sideways."""
         page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1,
                                                          "mobile": False})
@@ -3201,10 +3286,10 @@ class Pages(unittest.TestCase):
     RIGHT = ["updBtn", "versionBtn", "coffeeBtn", "themepick", "gearBtn"]
 
     def two_rows(self, page):
-        """At 960 px with the Update button shown the header is two rows: the title box, the chip and the presets,
-        then the right-hand group alone, full width, its buttons to the right and evenly spaced. Returns the rows."""
-        height, rows = self.header_at(page, 960)
-        self.assertEqual([list(row) for row in rows], [["titlebox", "chip", "presets"], ["hright"] + self.RIGHT])
+        """At 820 px with the Update button shown the header is two rows: the title box and the chip, then the
+        right-hand group alone, full width, its buttons to the right and evenly spaced. Returns the rows."""
+        height, rows = self.header_at(page, 820)
+        self.assertEqual([list(row) for row in rows], [["titlebox", "chip"], ["hright"] + self.RIGHT])
         header = page.js("(b => [b.left, b.width].map(Math.round))(document.querySelector('header').getBoundingClientRect())")
         self.assertEqual(rows[1]["hright"][0::2], header, "the second row is the group's, full width")
         boxes = [rows[1][name] for name in self.RIGHT]
@@ -3235,17 +3320,18 @@ class Pages(unittest.TestCase):
                     self.assertEqual(len(before[width][1]), 1, "no update: one line")
                     self.assertEqual(page.js(label), width >= 1240, "the coffee label only on a wide window")
             self.assertEqual(page.js("document.getElementById('updBtn').getClientRects().length"), 0)
+            narrow = self.header_at(page, 820)[1][0]
             show_update()
-            for width in (1100, 1440):
+            for width in (960, 1100, 1440):
                 height, rows = self.header_at(page, width)
                 with self.subTest(owner=owner, width=width):
-                    self.assertEqual([list(row) for row in rows], [["titlebox", "chip", "presets", "hright"] + self.RIGHT],
+                    self.assertEqual([list(row) for row in rows], [["titlebox", "chip", "hright"] + self.RIGHT],
                                      "one line")
                     self.assertEqual(height, before[width][0], "as tall as without the Update button")
                     self.assertFalse(page.js(label), "the cup alone while the Update button shows")
-            with self.subTest(owner=owner, width=960):  # too narrow for one line
+            with self.subTest(owner=owner, width=820):  # too narrow for one line
                 rows = self.two_rows(page)
-                self.assertEqual(rows[0], {name: before[960][1][0][name] for name in rows[0]}, "the first row as it was")
+                self.assertEqual(rows[0], {name: narrow[name] for name in rows[0]}, "the first row as it was")
         theme, gear = page.js("['themeBtn', 'gearBtn'].map(id => (b => [b.width, b.height])(document.getElementById(id)"
                               ".getBoundingClientRect()))")
         self.assertLessEqual(abs(theme[0] - theme[1]), 0.5, f"the theme button is round: {theme}")
@@ -3292,7 +3378,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_the_wrapped_header_works_in_every_theme(self):
-        """At 960 px with an update waiting, in each theme and with each owner line: the same two rows (two_rows);
+        """At 820 px with an update waiting, in each theme and with each owner line: the same two rows (two_rows);
         Ocean Breeze's band grows under the second row, the title and the owner line white on it; Steampunk's trim
         stays on the header's bottom edge."""
         page, show_update, watched = self.header_page()
@@ -3708,7 +3794,7 @@ class Pages(unittest.TestCase):
         shown = "(e => !!(e && e.getClientRects().length))"
         self.assertEqual(page.js(f"['title', 'panelOpen', 'chip', 'runBtn', 'pauseBtn', 'presets', 'blockerSw', 'autoSw', 'notifySw',"
                                  f" 'panelBody', 'panelFoot'].filter(id => !{shown}($(id)))"), [])
-        self.assertEqual(page.js(f"['powerBtn', 'autoHours', 'tabs', 'prs', 'repoList', 'timeline', 'themeBtn', 'gearBtn', 'owner']"
+        self.assertEqual(page.js(f"['powerBtn', 'autoHours', 'tabs', 'prs', 'repoList', 'timeline', 'themeBtn', 'gearBtn', 'owner', 'everyPick']"
                                  f".filter(id => {shown}($(id)))"), [], "the dashboard's other parts stay on the dashboard")
         self.assertEqual(page.js("[...$('controls').children].filter(e => e.getClientRects().length).map(e => e.id || e.className)"),
                          ["runBtn", "pauseBtn", "presets", "pswitches"])
@@ -3873,3 +3959,4 @@ class Pictures(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

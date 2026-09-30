@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The check interval: one small button inside the chip
+- **Changed** The six interval buttons are gone from the header. The chip ends with **every 1m ▾** (**manual ▾** in
+  Manual); its small menu picks manual, 1 min, 5 min, 15 min, 30 min or 1 hour, and stays on screen on a phone.
+- **Fixed** On a phone the header no longer breaks its layout. A value set in ⚙ Settings shows as it is ("every 2m").
+
 ## v1.25.0 · 2026-10-01
 
 ### Uninstall leaves nothing behind, from the dashboard

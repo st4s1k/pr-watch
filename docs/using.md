@@ -21,8 +21,8 @@ Back to the [README](../README.md).
 
 - Pressed while a check runs, it checks again right after that one; the chip says **checking now · again right after**.
 
-**Check more or less often.** The hand (**Manual**) and **1m 5m 15m 30m 1h** next to the countdown; the current one
-is lit.
+**Check more or less often.** The small **every 1m ▾** at the end of the chip: its menu has **manual** (only Check
+now checks) and 1 min to 1 hour. It says the interval in force, also one set in ⚙ Settings ("every 2m").
 
 - It saves `check_interval`, like ⚙ Settings. The next check counts from the end of the last one, with no reload.
   Switching Manual on or off reloads the watcher.

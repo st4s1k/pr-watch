@@ -272,6 +272,10 @@ shipped is in `CHANGELOG.md`.
   panel; the chip, the banners and actions.log keep working beside it. A new failure path reports there too.
   Why: failures were handled in several places, and some left no trace the user could find.
 - **The public copy keeps the presets out of it, not changed.** The presets in this repo stay as they are.
+- **The queue is ordered by size, then importance: S before M before L before XL; within a size, bug > behaviour >
+  feature > docs > polish.** Each item carries its size and kind after its title; a new item goes in by the rule,
+  not on top. The maintainer's "not important" makes it polish.
+  Why: the maintainer: "ORDER (queue) BY size, importance", then "size asc, importance desc".
 - **The queue runner builds the queue, one fresh session per item** (`~/Workspace/pr-watch-tools/run-queue.sh`, in
   tmux): a session builds and commits; the script runs the full suite (6 jobs), pushes and releases, without tokens;
   the next item builds while the one before is tested; a lost network waits and retries. Every session and helper

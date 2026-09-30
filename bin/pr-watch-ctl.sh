@@ -23,6 +23,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
 export PATH="$(dirname "$(command -v gh 2>/dev/null || echo /opt/homebrew/bin/gh)"):/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 LAUNCHCTL=${PR_WATCH_LAUNCHCTL:-launchctl}
+export PR_WATCH_BY=${PR_WATCH_BY:-pr-watch-ctl}           # settings.log says who changed a setting
 cfg() { "$PY" "$HERE/prwatch.py" get "$1"; }
 LABEL=$(cfg label) || exit 1
 STATE=$(cfg state_dir)

@@ -1459,7 +1459,7 @@ async function act(action, control, extra = {}, early = null) {
   if (early && state) { early(state.watcher); render(); }
   let undo = !!early;
   try {
-    const body = await post("/api/action", Object.assign({action}, extra));
+    const body = await post("/api/action", Object.assign({action}, PANEL ? {panel: true} : {}, extra));   // settings.log names the panel
     if (body.status && busy === 1) { state = body.status; render(); undo = false; }
     else if (body.status) { behind = true; undo = false; }
     toast(body.message || action, !body.ok);

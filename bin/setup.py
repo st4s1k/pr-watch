@@ -1349,7 +1349,7 @@ def old_hooks(config):
     return any(clean_repo(folder, dry=True)[0] for folder in repo_folders(config))
 
 
-def clean_repos(config=None, dry=False, adopt=True):
+def clean_repos(config=None, dry=False, adopt=True, by=None):
     """clean_repo in every folder of repo_folders, one actions.log line per folder cleaned. With `adopt`, an old hook
     found there means you had the session list on: session_list is switched on in config.json (when it is not set
     yet) and the one hook in ~/.claude/settings.json added instead. Returns [steps] (dry: what it would do)."""
@@ -1372,7 +1372,7 @@ def clean_repos(config=None, dry=False, adopt=True):
             steps.append("would switch on Show waiting PRs when you start Claude (one hook in ~/.claude/settings.json)")
         else:
             raw["session_list"] = True
-            prwatch.save_config(raw)
+            prwatch.save_config(raw, by=by or "setup: the old hook adopted")
             status = merge_hook(config=config)[0]
             steps.append("Show waiting PRs when you start Claude: on, as one hook in ~/.claude/settings.json"
                          + ("" if status in ("added", "present") else f" (session hook: {status})"))

@@ -2943,7 +2943,7 @@ class Pages(unittest.TestCase):
                         "a Settings save")
         page.js("load()")                                   # the open panel follows the 10 s refresh
         page.wait("document.querySelectorAll('#actList .item').length === 1")
-        self.assertEqual(page.js(self.ACTS), ["Settings changed: title"])
+        self.assertEqual(page.js(self.ACTS), ["Settings changed: title: Test PR watch → Other title (dashboard: Settings)"])
         page.click("#actList [data-act-open='settings']")   # a change of Settings opens them
         page.wait("$('settings').classList.contains('open') && !activityOpen()")
         page.js("closeSettings()")
@@ -3654,15 +3654,17 @@ class Pages(unittest.TestCase):
         page.wait("$('dialog').classList.contains('open')")
         page.click("#dlgB2")                               # Until I resume
         page.wait("asked.length === 4")
-        self.assertEqual(page.js("asked"), [["/api/action", {"action": "run"}], ["/api/action", {"action": "interval", "seconds": 300}],
-                                            ["/api/action", {"action": "notify-off"}], ["/api/action", {"action": "pause"}]])
+        self.assertEqual(page.js("asked"), [["/api/action", {"action": "run"}],   # panel: settings.log names it
+                                            ["/api/action", {"action": "interval", "panel": True, "seconds": 300}],
+                                            ["/api/action", {"action": "notify-off", "panel": True}],
+                                            ["/api/action", {"action": "pause", "panel": True}]])
         page.js("state.background = Object.assign({}, state.background, {active: true}); renderPrs(); asked.length = 0; 0")
         self.assertEqual(page.js("[...document.querySelectorAll('#panelBody [data-revnow]')].map(b => b.textContent)"), ["Review", "Review"])
         page.click('#panelBody [data-revnow="api#215"]')
         page.wait("asked.length === 1")
         page.click('#panelBody [data-unblock="web#80"]')
         page.wait("asked.length === 2")
-        self.assertEqual(page.js("asked"), [["/api/action", {"action": "review-now", "repo": "api", "pr": 215}],
+        self.assertEqual(page.js("asked"), [["/api/action", {"action": "review-now", "panel": True, "repo": "api", "pr": 215}],
                                             ["/api/unblock", {"repo": "web", "pr": 80, "preview": True}]])
         self.assertEqual(page.js("[...document.querySelectorAll('#panelFoot a')].map(a => [a.textContent.replace(/\\d+$/, ''), a.getAttribute('href')])"),
                          [["Dashboard", f"/?t={self.token}"], ["Errors", f"/?t={self.token}#errors"], ["Settings", f"/?t={self.token}#settings"]])

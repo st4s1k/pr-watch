@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Open the dashboard from your phone (Tailscale)
+- **Added** Settings → **Open on your phone**: one switch. On, it adds one Tailscale serve rule on this Mac and shows
+  the address (`https://<mac>.<tailnet>.ts.net/?t=…`) with Copy and a QR code to scan. Nothing is opened to the
+  internet: never Funnel, nothing else in Tailscale changes, a rule of someone else's is never replaced. Off removes
+  only pr-watch's rule. Each missing piece is one line with its fix: Tailscale not installed, stopped or logged out,
+  no phone in the tailnet yet, no HTTPS certificates (then http), the port already used, serve not allowed yet (its
+  link).
+- **Added** Only your own Tailscale account gets in, and the token is still needed. On the phone the page takes the
+  token out of the address and its history; a reload or a home-screen icon still opens. The setup and updates open
+  only on the Mac; a button pressed on the phone works only from the page itself.
+- **Changed** The dashboard answers only its own addresses (127.0.0.1, localhost, and the Tailscale name while this
+  is on). While it is on, the dashboard stays up; the rule goes when the dashboard stops and comes back with the next
+  one. Uninstall removes it.
+
 ## v1.14.0 · 2026-09-30
 
 ### A review pass does its bookkeeping in two commands

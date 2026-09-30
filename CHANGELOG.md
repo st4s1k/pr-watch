@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.24.3 · 2026-09-30
 
 ### What a review may do, per repo and author; approval is yours by default
 - **Rules** in ⚙ Settings: a rule on a repo, an author or a **group** of authors (a named list of logins) sets what

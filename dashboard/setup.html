@@ -106,7 +106,7 @@ details.raw pre { font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; w
     <button id="back">Back</button>
     <button class="primary" id="next">Next</button>
     <span class="spacer"></span>
-    <button class="linkbtn danger" id="uninstall" style="display:none" title="Remove the background job, the Desktop app and the skill links">Uninstall</button>
+    <button class="linkbtn danger" id="uninstall" style="display:none" title="Stop everything of PR Watch and remove it">Uninstall PR Watch…</button>
   </div>
 </div>
 <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
@@ -805,26 +805,9 @@ $("next").onclick = () => {
   if (step < steps().length - 1) { step++; render(); window.scrollTo(0, 0); }
 };
 $("cancel").onclick = () => leave();
-$("uninstall").onclick = async () => {
-  const button = $("uninstall");
-  button.disabled = true; button.innerHTML = ICON.spinner.replace("<svg", '<svg width="14" height="14"') + " Checking…";
-  const pre = await post("/api/setup/uninstall", {preview: true});   // the guard's holds: nothing releases them later
-  button.disabled = false; button.textContent = "Uninstall";
-  const held = pre.holds || [];
-  const errors = (pre.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(pre.errors.join("; "))}</div>` : "";
-  const removes = S.app ? "the background job and the skill links (drag the app to the Trash after)" : "the background job, the Desktop app and the skill links";
-  const choice = await ask({title: "Uninstall PR watch?", sub: `Removes ${removes}. Keeps config.json and your logs.`,
-    body: (held.length ? `<p><b>Also release the ${held.length} PR${held.length === 1 ? "" : "s"} it blocked?</b> Nothing releases them after this.</p>${heldList(held)}` : "") + errors,
-    buttons: held.length
-      ? [{label: "Cancel", value: "cancel"}, {label: "Uninstall, keep holds", value: "go", danger: true}, {label: "Uninstall and release", value: "release", danger: true}]
-      : [{label: "Cancel", value: "cancel"}, {label: "Uninstall", value: "go", danger: true}], focus: "cancel"});
-  if (choice !== "go" && choice !== "release") return;
-  uninstalling = true; $("cancel").disabled = true;      // it runs: no Cancel until its result is read
-  const r = await post("/api/setup/uninstall", {release: choice === "release" ? held.map(p => `${p.repo}#${p.number}`) : []});
-  await ask({title: r.ok ? "Uninstalled" : "Uninstall failed", body: `<ul class="plain">${(r.lines || []).map(l => `<li>${esc(l)}</li>`).join("")}</ul>`,
-    buttons: [{label: "Close", value: "close", primary: true}], focus: "close"});
-  uninstalling = false; $("cancel").disabled = false;
-  S = await get("/api/setup/state"); render();
+$("uninstall").onclick = async () => {                 // the same dialog as Settings' Uninstall PR Watch… (common.js)
+  const done = await uninstallPrWatch($("uninstall"), on => { uninstalling = on !== false; $("cancel").disabled = on !== false; });
+  if (!done) { S = await get("/api/setup/state"); render(); }
 };
 
 (async () => {

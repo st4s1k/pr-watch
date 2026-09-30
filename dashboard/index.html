@@ -591,6 +591,7 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
       <button id="cfgUndo" title="Put back the version before the last save">Undo last save</button>
       <span class="note" id="cfgNote"></span>
       <span class="spacer"></span>
+      <button class="linkbtn danger" id="cfgUninstall" title="Stop everything of PR Watch and remove it" hidden>Uninstall PR Watch…</button>
       <button class="linkbtn" id="cfgSetup" title="The guided setup: checks, repos, options, extras, install">Re-run setup</button>
       <button id="cfgClose">Close</button>
     </div>
@@ -692,6 +693,7 @@ const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"],
   recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
 let state = null, busy = 0, acted = 0, resumedAt = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
+let uninstalling = false;                               // Uninstall PR Watch… runs, or ran: the page reads nothing more (its server stops)
 const OPEN_SETTINGS = location.hash === "#settings";
 let tab = "all";
 let recentPage = 1;                                     // Recent's page: kept across the 10 s refresh, 1 on a new tab
@@ -699,7 +701,7 @@ const RECENT_PER_PAGE = 5;
 
 function parseHash() {                                  // #api, #api/209 (a card), #api/209/terminal (its terminal), #settings,
   const h = decodeURIComponent((location.hash || "").slice(1));   // #errors, #activity, #update, #whatsnew
-  if (!h || ["settings", "errors", "activity", "update", "whatsnew"].includes(h)) return null;
+  if (!h || ["settings", "errors", "activity", "update", "whatsnew", "uninstall"].includes(h)) return null;
   const [name, pr, what] = h.split("/");
   return {name: name || "all", pr: pr ? Number(pr) : null, terminal: what === "terminal"};
 }
@@ -720,6 +722,7 @@ window.addEventListener("hashchange", () => {         // the desktop app's menu 
   if (location.hash === "#errors") { openErrors(); return; }
   if (location.hash === "#update" || location.hash === "#whatsnew") { openFromHash(); return; }
   if (location.hash === "#activity") { openActivity(); return; }
+  if (location.hash === "#uninstall") { openUninstall(); return; }
   const want = parseHash();
   tab = want ? want.name : "all"; recentPage = 1; flashWanted = want && want.pr ? want : null; render();
 });
@@ -1334,6 +1337,7 @@ function render() {
 }
 
 async function load() {
+  if (uninstalling) return;                            // the uninstall stops the server: nothing to read
   const seen = acted;                                  // a control pressed meanwhile: its answer is newer than this one
   try {
     const answer = await fetch("/api/status" + Q, {cache: "no-store"});
@@ -3039,6 +3043,15 @@ $("cfgSave").onclick = () => sendConfig(false);
 $("cfgCheck").onclick = () => sendConfig(true);
 $("cfgUndo").onclick = undoConfig;
 $("cfgSetup").onclick = () => { location.href = "/setup" + Q; };
+$("cfgUninstall").hidden = !LOCAL_PAGE;                 // the uninstall runs only on the Mac, never from the phone
+async function openUninstall() {                        // Settings' Uninstall PR Watch…, and the app's menu (#uninstall)
+  if (location.hash === "#uninstall") history.replaceState(null, "", location.pathname + location.search);
+  if (!LOCAL_PAGE || uninstalling) return;
+  if (!$("settings").classList.contains("open")) openSettings();
+  await uninstallPrWatch($("cfgUninstall"), on => { uninstalling = on !== false; dialogBusy = on === true; });
+}
+$("cfgUninstall").onclick = openUninstall;
+if (location.hash === "#uninstall") openUninstall();
 $("settings").addEventListener("click", e => { if (e.target.id === "settings") tryCloseSettings(); });
 if (OPEN_SETTINGS) openSettings();
 

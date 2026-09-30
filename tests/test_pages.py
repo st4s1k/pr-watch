@@ -1562,6 +1562,42 @@ class Pages(unittest.TestCase):
         self.assertEqual(json.loads(box.state_file("refs.json"))[arch]["sha"][:7], newer)
         self.assertEqual(page.errors(), [])
 
+    def test_uninstall_from_settings_and_the_apps_menu(self):
+        """Item: Uninstall PR Watch… in Settings and in the app's menu (#uninstall): one dialog with the guard's holds
+        and Release them, and Keep my settings, both ticked; the result says whether anything still runs; in the app
+        the page tells it (the login item goes, then Quit moves it to the Trash); the page reads nothing more."""
+        fake = ("window.sent = []; window.told = []; window.webkit = {messageHandlers: {app: {postMessage: m => told.push(m)}}};"
+                " post = async (path, body) => { sent.push(body); return body.preview"
+                " ? {ok: true, holds: [{repo: 'web', number: 80, title: 'Held one'}], errors: []}"
+                " : {ok: true, lines: ['Removed the LaunchAgent.', 'Nothing of PR Watch is running any more.'], left: [], nothingLeft: true}; }; 0")
+        page = self.page()
+        page.click("#gearBtn")
+        self.assertEqual(page.js("[$('cfgUninstall').hidden, $('cfgUninstall').textContent]"), [False, "Uninstall PR Watch…"])
+        page.js(fake)
+        page.click("#cfgUninstall")
+        rows, _, buttons, focus = self.dialog(page, "Uninstall PR Watch?")
+        self.assertEqual((rows, buttons, focus), (["web#80Held one"], ["Cancel", "Uninstall"], "Cancel"))
+        self.assertEqual(page.js("[$('dlgRelease').checked, $('dlgKeep').checked]"), [True, True])
+        page.click("#dlgB0")                              # Cancel: nothing runs
+        page.wait("!document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(page.js("[sent, told, uninstalling]"), [[{"preview": True}], [], False])
+        page.js("history.replaceState(null, '', location.pathname + location.search + '#uninstall');"
+                " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu loads #uninstall
+        self.dialog(page, "Uninstall PR Watch?")
+        page.click("#dlgKeep")                            # unticked: everything goes
+        page.click("#dlgB1")
+        _, _, buttons, _ = self.dialog(page, "PR Watch is uninstalled")
+        self.assertEqual(page.js("[$('dlgSub').textContent, sent[2], told, uninstalling, location.hash]"),
+                         ["Nothing of PR Watch is running any more.",
+                          {"keep": False, "release": ["web#80"], "inApp": True},
+                          ["uninstall-start", "uninstalled-all"], True, ""])
+        self.assertEqual(buttons, ["Quit PR Watch"])
+        page.click("#dlgB0")
+        page.wait("told.length === 3")
+        self.assertEqual(page.js("told[2]"), "uninstall-quit")
+        page.js("window.reads = 0; const real = window.fetch; window.fetch = (...a) => { reads++; return real(...a); }; load(); 0")
+        self.assertEqual(page.js("reads"), 0, "its server stopped: the page reads nothing more")
+
     def dialog(self, page, title):
         """The open dialog once it has this title: its rows ("li"), the line under them, its buttons, the focus."""
         page.wait(f"document.getElementById('dialog').classList.contains('open') && document.getElementById('dlgTitle').textContent === {json.dumps(title)}")
@@ -2772,13 +2808,13 @@ class Pages(unittest.TestCase):
         page.wait("!installing && !document.getElementById('cancel').disabled")
         page.js("post = async (path, body) => body.preview ? {holds: []} : new Promise(done => window.answer = done); 0")
         page.click("#uninstall")
-        self.dialog(page, "Uninstall PR watch?")
+        self.dialog(page, "Uninstall PR Watch?")
         page.click("#dlgB1")
         page.wait("uninstalling")                         # an uninstall runs: the same
         page.key("Escape", 27)
         self.assertEqual(page.js(leaving), [True, "/setup", False])
-        page.js("answer({ok: true, lines: ['LaunchAgent removed']}); 0")
-        self.dialog(page, "Uninstalled")                  # its result is read, then Cancel works again
+        page.js("answer({ok: false, lines: ['rm: denied']}); 0")
+        self.dialog(page, "Uninstall failed")             # its result is read, then Cancel works again
         page.click("#dlgB0")
         page.wait("!uninstalling && !document.getElementById('cancel').disabled")
         # the desktop app asks prwatchBeforeClose() before it closes the window, quits, or loads Settings or Update

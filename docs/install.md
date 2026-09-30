@@ -212,19 +212,29 @@ How releases are made: [Development → Releases](development.md#releases).
 
 ## Uninstall
 
-The setup page has an **Uninstall** button (⚙ Settings → Re-run setup). It lists the PRs the guard still holds and
-can release them: nothing else will once the watcher is gone. Or in a terminal:
+**Uninstall PR Watch…** is in ⚙ Settings, in the app's menu-bar menu and on the setup page. Nothing of PR Watch keeps
+running after it: the watcher, the review sessions (a running pass is stopped and its lock comes off), every dashboard
+and the app stop; the watcher, the skill links, the session hook and the login item are removed. One dialog:
+
+- the PRs the guard still holds, with **Release them** (ticked): nothing else releases them once the watcher is gone;
+- **Keep my settings** (ticked): your settings, your own team presets and review marks stay, so a reinstall picks up
+  where it left off. Unticked, everything PR Watch wrote goes: its settings, the state folder and the app's logs.
+
+It ends with "Nothing of PR Watch is running any more", or with what still runs and why. The app then moves itself to
+the Trash and quits (a checkout's Desktop app is removed instead). Your own files stay: ticket notes, review records.
+
+Or in a terminal:
 
 ```bash
-./uninstall.sh                  # removes the background job, the Desktop app and the skill links, stops the
-                                # background review sessions; lists the guard's holds and asks "Release them now? [y/N]"
+./uninstall.sh                  # stops and removes all of the above; lists the guard's holds and asks
+                                # "Release them now? [y/N]"
 ./uninstall.sh --release-holds  # releases them without asking (--keep-holds: keeps them, no question)
 ./uninstall.sh --dry-run        # says what it would remove and release
-./uninstall.sh --purge          # also deletes the state folder
+./uninstall.sh --purge          # also deletes config.json, the state folder and the app's logs
 ```
 
 - Without a terminal (a script) and without a flag, it lists the holds and keeps them. `./uninstall.sh
   --release-holds` releases them later, as long as `config.json` is there.
 - Only the guard's own holds are dismissed, after the watcher is removed.
-- The app: its **Uninstall** removes the background job and the skill links; then drag PR Watch from Applications to
-  the Trash.
+- The app dragged to the Trash without Uninstall: the watcher finds its scripts gone and says so once in Errors
+  (critical), instead of failing every few seconds. Put the app back and it goes on.

@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Uninstall leaves nothing behind, from the dashboard
+- **Added** **Uninstall PR Watch…** in ⚙ Settings and in the app's menu-bar menu, not only on the setup page. One
+  dialog: the PRs the guard still holds, with **Release them**, and **Keep my settings** (ticked: your settings, own
+  presets and review marks stay for a reinstall; unticked: its settings, state folder and logs go too).
+- **Changed** Nothing of PR Watch keeps running after it: the watcher, the review sessions, every dashboard of this
+  install and the app stop, and the login item goes. It ends with "Nothing of PR Watch is running any more", or
+  with what still runs and why. The app then moves itself to the Trash and quits.
+- **Added** The app dragged to the Trash without Uninstall: the watcher finds its scripts gone and says so once in
+  Errors, instead of failing every few seconds. Put the app back and it goes on.
+
 ## v1.24.3 · 2026-09-30
 
 ### What a review may do, per repo and author; approval is yours by default

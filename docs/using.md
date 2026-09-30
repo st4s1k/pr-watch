@@ -67,7 +67,7 @@ stopped or failed.
 
 - It lists the PRs it will hold before it starts.
 - It asks **Also release the PRs it blocked?** when it goes off. So do ⚙ Settings, **Undo last save**, the setup and
-  **Uninstall**.
+  **Uninstall PR Watch…**.
 
 **Let one held PR go.** **Unblock** on its card.
 

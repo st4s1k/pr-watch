@@ -112,7 +112,7 @@ automatic-review hours, the check interval, the Jira team, and groups and rules 
   `~/Library/Application Support/PR Watch/state/presets.json`), in the same format. Each preset names its host; the
   evidence is optional.
 - An update never touches your file (the app's swaps only the app), and `./uninstall.sh` keeps it unless `--purge`, as
-  the app's **Uninstall** does. The app's **Import its settings** keeps the checkout's state folder, so its presets
+  **Uninstall PR Watch…** does with **Keep my settings** ticked. The app's **Import its settings** keeps the checkout's state folder, so its presets
   come along.
 
 **In the setup:** step 2's **Your team (optional)** box lists them, yours first.

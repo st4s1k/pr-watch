@@ -272,6 +272,42 @@ class Installer(unittest.TestCase):
                 with open(plist(box)) as source:
                     self.assertEqual(source.read(), box.run(["/usr/bin/python3", "-c", render]).stdout)
 
+    def test_a_watcher_whose_scripts_are_gone_says_so_once(self):
+        """Item: the app dragged to the Trash without Uninstall. The job's start finds its scripts gone and says so once
+        in Errors (report()'s own key and id) instead of failing every 10 s; back in place, the watcher runs, marks it
+        recovered, and a second time they go makes the same record count up."""
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            with open(plist(box), "rb") as source:
+                job = plistlib.load(source)
+            gone = os.path.join(box.home, "gone", "bin", "pr-watchd.py")
+            start = job["ProgramArguments"][:-1]
+            prwatch = ["/usr/bin/python3", "-c", "import sys, json, hashlib; sys.path.insert(0, 'bin'); import prwatch; " + "{}"]
+
+            def records(then=""):
+                code = (then + "; " if then else "") + f"print(json.dumps(prwatch.read_errors({box.state!r})))"
+                return json.loads(box.run(prwatch[:2] + [prwatch[2].format(code)]).stdout)
+
+            for _ in range(3):
+                self.assertEqual(box.run(start + [gone]).returncode, 0)
+            [record] = records()
+            key = box.run(prwatch[:2] + [prwatch[2].format("k = prwatch.error_key('watcher', prwatch.SCRIPTS_GONE); "
+                                                           "print(k, hashlib.sha1(k.encode()).hexdigest()[:12])")]).stdout
+            self.assertEqual(f"{record['key']} {record['id']}\n", key, "report() finds it")
+            self.assertEqual((record["severity"], record["count"], record["detail"]), ("critical", 1, "Not found: " + gone))
+            self.assertIn("its scripts are gone", record["message"])
+            self.assertIn("Uninstall PR Watch…", record["fixHint"])
+            back = os.path.join(box.home, "back.py")
+            with open(back, "w") as out:
+                out.write("print('ran')\n")
+            self.assertEqual(box.run(start + [back]).stdout, "ran\n", "back: it runs them")
+            [record] = records(f"prwatch.scripts_back({box.state!r})")   # what pr-watchd.py does at each start
+            self.assertTrue(record["recoveredAt"])
+            self.assertFalse(os.path.exists(os.path.join(box.state, ".scripts-gone")))
+            box.run(start + [gone])                           # gone a second time: said again, one record
+            [record] = records(f"prwatch.scripts_back({box.state!r})")
+            self.assertEqual(record["count"], 2)
+
     def test_uninstall(self):
         with Sandbox() as box:
             settings = os.path.join(box.home, ".claude", "settings.json")

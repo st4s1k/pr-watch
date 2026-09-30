@@ -222,3 +222,60 @@ try {
     timeLight(box);
   }, true);
 } catch (e) { /* no DOM */ }
+
+// ---------- Uninstall PR Watch…: one dialog, from Settings (the app's menu opens it there) and the setup page ----------
+// Uses the page's ask(), post() and esc(). The guard's holds come first (nothing releases them after this), then Keep
+// my settings. `button` says "Uninstalling…" while it runs; busy(true) as it starts, busy(false) when it failed,
+// busy("done") before the result: the page stops its own reads from the start, for good once it is done.
+// The server stops once it answered. In the app, the page then tells it: the app removes its login item, moves itself
+// to the Trash (Keep my settings unticked: its own settings go too) and quits; in a browser the page says it is done.
+function uninstallApp() { return window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app; }
+async function uninstallPrWatch(button, busy = () => {}) {
+  const label = button.textContent;
+  const running = text => { button.disabled = !!text; button.textContent = text || label; };
+  running("Checking…");
+  let pre;
+  try { pre = await post("/api/setup/uninstall", {preview: true}); } catch (e) { pre = {holds: [], errors: [String(e)]}; }
+  running("");
+  const held = pre.holds || [];
+  const rows = list => `<ul class="plain">${list.join("")}</ul>`;
+  const errors = (pre.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(pre.errors.join("; "))}</div>` : "";
+  const body = "<p>Stops everything of PR Watch that runs: the watcher, the review sessions (a running pass is stopped and "
+    + "its lock comes off the PR), the dashboard and the app. Then removes the watcher, the skill links, the session hook "
+    + "and the login item. Your ticket notes and review records stay.</p>"
+    + (held.length ? `<p>The Stale-main guard holds ${held.length === 1 ? "this PR" : `these ${held.length} PRs`} under your name; nothing releases ${held.length === 1 ? "it" : "them"} after this:</p>`
+      + rows(held.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.title)}</span></li>`))
+      + `<div class="pick"><label><input type="checkbox" id="dlgRelease" checked><span>Release them</span></label></div>` : "")
+    + `<div class="pick"><label><input type="checkbox" id="dlgKeep" checked><span>Keep my settings <span class="meta">your `
+    + "settings, your own team presets and review marks stay, so a reinstall picks up where it left off. Unticked: "
+    + "everything PR Watch wrote goes (its settings, its state folder, its logs).</span></span></label></div>" + errors;
+  const choice = await ask({title: "Uninstall PR Watch?", sub: "Nothing of it keeps running.", body,
+    buttons: [{label: "Cancel", value: "cancel"}, {label: "Uninstall", value: "go", danger: true}], focus: "cancel"});
+  if (choice !== "go") return false;
+  const keep = document.getElementById("dlgKeep").checked;
+  const release = held.length && document.getElementById("dlgRelease").checked ? held.map(p => `${p.repo}#${p.number}`) : [];
+  const app = uninstallApp();
+  busy(true); running("Uninstalling…");
+  if (app) app.postMessage("uninstall-start");           // the app no longer starts the dashboard again
+  let r;
+  try { r = await post("/api/setup/uninstall", {keep, release, inApp: !!app}); } catch (e) { r = {ok: false, lines: [String(e)]}; }
+  const lines = rows((r.lines || []).map(line => `<li>${esc(line)}</li>`));
+  if (!r.ok) {
+    if (app) app.postMessage("uninstall-failed");
+    busy(false); running("");
+    await ask({title: "Uninstall failed", sub: "PR Watch is still installed.", body: lines,
+      buttons: [{label: "Close", value: "close", primary: true}], focus: "close"});
+    return false;
+  }
+  const left = r.left || [];
+  busy("done");
+  if (app) app.postMessage(keep ? "uninstalled-keep" : "uninstalled-all");   // the login item goes now; a quit trashes it
+  await ask({title: "PR Watch is uninstalled", sub: left.length ? "Still running:" : "Nothing of PR Watch is running any more.",
+    body: (left.length ? `<div class="warnbox bad">${rows(left.map(line => `<li>${esc(line)}</li>`))}</div>` : "")
+      + `<details><summary>What it did</summary>${lines}</details>`,
+    buttons: [{label: app ? "Quit PR Watch" : "Close", value: "close", primary: true}], focus: "close"});
+  if (app) app.postMessage("uninstall-quit");
+  else document.body.innerHTML = '<main style="max-width:32em;margin:12vh auto;padding:0 20px"><h1>PR Watch is uninstalled</h1>'
+    + `<p>${left.length ? "Still running: " + esc(left.join("; ")) : "Nothing of it is running any more."} You can close this tab.</p></main>`;
+  return true;
+}

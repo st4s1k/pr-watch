@@ -180,8 +180,8 @@ class Sandbox:
         try:
             os.killpg(proc.pid, signal.SIGTERM)
             proc.wait(timeout=10)
-        except (ProcessLookupError, subprocess.TimeoutExpired):
-            pass
+        except (ProcessLookupError, PermissionError, subprocess.TimeoutExpired):   # EPERM: it ended (an uninstall stopped it)
+            proc.poll()
         if proc.stdout:
             proc.stdout.close()
 

@@ -125,3 +125,8 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   rendered preview. When the same questions also live in a file (`ARCHITECT-QUESTIONS.md`), the Slack message
   is its own shorter file (`SLACK-ARCHITECT.md`), never that file pasted. **Why:** 2026-09-29, the structured
   file offered as the Slack message: "it's supposed to be a compact slack message".
+
+- **Every line of a reply says what it answers and what happens next.** Never a bare "will do", "ok" or
+  "agreed" under a topic label. Name the thing and the action, "duplicate counter: I'll delete X and keep
+  Y, in the follow-up ticket". **Why:** 2026-09-30, "counter: will do" in a reply to a colleague, and the
+  maintainer asked "what does will do mean for the counter? it's an answer to what?"

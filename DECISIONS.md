@@ -306,6 +306,10 @@ shipped is in `CHANGELOG.md`.
   waits under Ready for your approval with Approve, which posts yours only at the reviewed head. Global, per repo
   and per author, like every setting above.
   Why: the maintainer: "I want automatic approval to be togglable, off by default, global and per repo".
+- **The approval is said in two words: auto approve and manual approve.** A rule's box offers those and "as above",
+  and shows only where a review can approve (Full review or "as above"); a value on a Comments only or Not reviewed
+  rule is dropped on Save.
+  Why: the maintainer: "what does you approve mean", then "auto approve and manual approve is good enough".
 
 ## How we build
 

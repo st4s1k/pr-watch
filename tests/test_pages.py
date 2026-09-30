@@ -1532,23 +1532,123 @@ class Pages(unittest.TestCase):
         page.js("""(() => {
             const set = (el, value) => { el.value = value; el.dispatchEvent(new Event("input")); };
             const [one, two] = document.querySelectorAll("#groupRows .gline");
-            set(one.querySelector('[data-g="name"]'), "web team"); set(one.querySelector('[data-g="logins"]'), "mia, james");
-            set(two.querySelector('[data-g="name"]'), "ops"); set(two.querySelector('[data-g="logins"]'), "mia");
+            set(one.querySelector('[data-g="name"]'), "web team"); set(one.querySelector('[data-g="add"]'), "mia, james");
+            one.querySelector('[data-g="plus"]').click();
+            set(two.querySelector('[data-g="name"]'), "ops"); set(two.querySelector('[data-g="add"]'), "mia");
             document.querySelectorAll("#ruleRows .ruleline").forEach((row, i) => {
                 row.querySelector('[data-q="repo"]').value = "api";
                 set(row.querySelector('[data-q="who"]'), i ? "ops" : "web team");
-                row.querySelector('[data-q="review_level"]').value = i ? "none" : "comments";
+                row.querySelector('[data-q="review_level"]').value = i ? "none" : "full";
                 row.querySelector('[data-q="auto_approve"]').value = i ? "" : "off";
                 row.querySelector("select").dispatchEvent(new Event("change"));
             });
             return true; })()""")
         self.assertEqual(page.js("(({groups, rules}) => ({groups, rules}))(readForm())"), {
             "groups": {"web team": ["mia", "james"], "ops": ["mia"]},
-            "rules": [{"repo": "api", "group": "web team", "review_level": "comments", "auto_approve": False},
+            "rules": [{"repo": "api", "group": "web team", "review_level": "full", "auto_approve": False},
                       {"repo": "api", "group": "ops", "review_level": "none"}]})
         self.assertEqual(page.js("document.getElementById('ruleWarn').textContent"),
                          "mia is in web team and ops (api): the lower rule wins")
         self.assertTrue(page.js("cfgChanged() && !document.getElementById('cfgSave').hidden"))
+        self.assertEqual(page.errors(), [])
+
+    def test_settings_rule_approval_box_shows_only_where_a_review_can_approve(self):
+        """A rule's approval box reads "as above / auto approve / manual approve" and shows only on a Full review or
+        "as above" row; on Comments only and Not reviewed it hides, and Save drops an old value there."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c.update(rules=[{"repo": "api", "author": "mia", "review_level": "comments", "auto_approve": True},
+                                                  {"author": "james", "auto_approve": False}]))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('addRule')")
+        shown = "[...document.querySelectorAll('#ruleRows .ruleline')].map(r => !r.querySelector('[data-q=auto_approve]').hidden)"
+        self.assertEqual(page.js(shown), [False, True])
+        self.assertEqual(page.js("[...document.querySelector('#ruleRows [data-q=auto_approve]').options].map(o => o.text)"),
+                         ["as above", "auto approve", "manual approve"])
+
+        def level(i, value):
+            page.js(f"(s => {{ s.value = '{value}'; s.dispatchEvent(new Event('change')); return true; }})"
+                    f"(document.querySelectorAll('#ruleRows [data-q=review_level]')[{i}])")
+        for value, visible in (("full", True), ("none", False), ("", True), ("comments", False)):
+            with self.subTest(level=value):
+                level(1, value)
+                self.assertEqual(page.js(shown)[1], visible)
+        level(1, "")
+        self.assertEqual(page.js("readForm().rules"), [{"repo": "api", "author": "mia", "review_level": "comments"},
+                                                       {"author": "james", "auto_approve": False}],
+                         "the hidden value is not sent")
+        page.js("(s => { s.value = 'on'; s.dispatchEvent(new Event('change')); return true; })"
+                "(document.querySelectorAll('#ruleRows [data-q=auto_approve]')[1])")
+        page.click("#cfgSave")                            # saved for another change: the old value goes with it
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        with open(box.config) as source:
+            self.assertEqual(json.load(source)["rules"], [{"repo": "api", "author": "mia", "review_level": "comments"},
+                                                          {"author": "james", "auto_approve": True}])
+        self.assertEqual(page.errors(), [])
+
+    def test_settings_group_members_are_a_list_with_add_and_remove(self):
+        """A group's members are a list, one row per login with × on it; the box under it adds by Enter or +, a paste
+        with commas or spaces adds several, a login already there or nothing is ignored; Delete on a focused row
+        removes it. Save keeps the list of logins; at phone width nothing runs off."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c.update(groups={"web team": ["mia"]}))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.querySelector('#groupRows .gline')")
+        members = "[...document.querySelectorAll('#groupRows .members li')].map(li => li.dataset.login)"
+        rows = "[...document.querySelectorAll('#groupRows .members li')].map(li => li.textContent)"
+        self.assertEqual(page.js(rows), ["mia×"])
+        self.assertEqual(page.js("document.querySelectorAll('#groupRows [data-g=logins]').length"), 0, "no comma field")
+        add = "document.querySelector('#groupRows [data-g=add]')"
+        page.js(f"{add}.focus()")
+        page.call("Input.insertText", {"text": "james"})
+        page.key("Enter", 13)                             # Enter adds; it does not save
+        self.assertEqual(page.js(members), ["mia", "james"])
+        self.assertEqual([page.js(f"{add}.value"), page.js(f"document.activeElement === {add}")], ["", True])
+        self.assertTrue(page.js("document.getElementById('settings').classList.contains('open')"))
+        page.call("Input.insertText", {"text": "ana, @bo  cy"})  # a paste: three; "@bo" is bo
+        page.click("#groupRows [data-g=plus]")
+        self.assertEqual(page.js(members), ["mia", "james", "ana", "bo", "cy"])
+        page.call("Input.insertText", {"text": "MIA, ana"})       # already there: nothing
+        page.key("Enter", 13)
+        page.key("Enter", 13)                             # empty: nothing
+        self.assertEqual(page.js(members), ["mia", "james", "ana", "bo", "cy"])
+        page.click("#groupRows .members li[data-login=bo] [data-unmember]")
+        self.assertEqual(page.js(members), ["mia", "james", "ana", "cy"])
+        self.assertEqual(page.js("document.activeElement.dataset.login"), "cy", "the focus moves to the next row")
+        page.js("document.querySelector('#groupRows .members li[data-login=james]').focus()")
+        page.key("Delete", 46)
+        self.assertEqual(page.js(members), ["mia", "ana", "cy"])
+        page.js("document.querySelector('#groupRows .members li[data-login=ana]').focus()")
+        page.key("Backspace", 8)
+        self.assertEqual(page.js(members), ["mia", "cy"])
+        named = page.js("(p => [p.author, p.authorName])(allPrs().find(p => p.authorName && p.authorName !== p.author))")
+        page.js(f"{add}.focus()")
+        page.call("Input.insertText", {"text": named[0]})
+        page.key("Enter", 13)
+        self.assertEqual(page.js(f"document.querySelector('#groupRows .members li[data-login=\"{named[0]}\"]').title"), named[1],
+                         "the name on hover")
+        page.click(f'#groupRows .members li[data-login="{named[0]}"] [data-unmember]')
+        page.js(f"{add}.focus()")
+        page.call("Input.insertText", {"text": "ana"})
+        page.key("Enter", 13)
+        self.assertEqual(page.js(members), ["mia", "cy", "ana"])
+        self.assertEqual(page.js("readForm().groups"), {"web team": ["mia", "cy", "ana"]})
+        for width in (390, 320):
+            page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+            page.js(f"new Promise(done => {{ const wait = () => innerWidth === {width}"
+                    " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+            with self.subTest(width=width):
+                right = page.js("Math.max(...[...document.querySelectorAll('#groupRows .gline *')].map(e => e.getBoundingClientRect().right))")
+                self.assertLessEqual(right, width)
+        page.click("#cfgSave")
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        with open(box.config) as source:
+            self.assertEqual(json.load(source)["groups"], {"web team": ["mia", "cy", "ana"]})
         self.assertEqual(page.errors(), [])
 
     def test_settings_check_as_you_type_says_what_save_says(self):

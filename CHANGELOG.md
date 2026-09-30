@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Rules and groups in Settings: clear approval box, members as a list
+- **Changed** A rule's approval box reads auto approve, manual approve or as above, and shows only on a Full review
+  or "as above" row; Comments only and Not reviewed never approve, so a value there is dropped on Save.
+- **Changed** The global switch and the preset preview use the same words: "Auto approve when nothing is outstanding".
+- **Changed** A group's members are a list, one login per row with × to remove it (Delete or Backspace on a row too);
+  the box under it adds one by Enter or +, a paste with commas or spaces adds several, a login already there is
+  skipped.
+
 ## v1.28.0 · 2026-10-01
 
 ### Settings: Save within reach, also from "Save changes?"

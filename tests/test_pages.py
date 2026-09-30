@@ -3540,6 +3540,142 @@ class Pages(unittest.TestCase):
         self.assertNotIn("Desktop app", lead)
         self.assertEqual(page.errors() + setup.errors(), [])
 
+    # ---------- /panel: the menu-bar icon's panel ----------
+
+    def panel(self, before=None):
+        """/panel at the popover's width; the app's "closed" so no refresh replaces what a test sets in state."""
+        page = self.page(f"{self.base}/panel?t={self.token}", before=before,
+                         ready="document.querySelectorAll('#panelBody .prow').length > 0")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 380, "height": 700, "deviceScaleFactor": 1, "mobile": False})
+        page.js("panelShown(false); 0")
+        return page
+
+    def test_the_panel_shows_the_chip_the_controls_and_the_bands(self):
+        """The head (title, open the dashboard, the chip), Check now, Pause and the interval, the three switches; then
+        Your turn, Reviewing now (step N of M, its bar, what it does) and Held by the guard, each with its count; the
+        rest of the dashboard is not there, and nothing sticks out sideways at 380 px."""
+        page = self.panel()
+        self.assertTrue(page.js("document.body.classList.contains('panel')"))
+        shown = "(e => !!(e && e.getClientRects().length))"
+        self.assertEqual(page.js(f"['title', 'panelOpen', 'chip', 'runBtn', 'pauseBtn', 'presets', 'blockerSw', 'autoSw', 'notifySw',"
+                                 f" 'panelBody', 'panelFoot'].filter(id => !{shown}($(id)))"), [])
+        self.assertEqual(page.js(f"['powerBtn', 'autoHours', 'tabs', 'prs', 'repoList', 'timeline', 'themeBtn', 'gearBtn', 'owner']"
+                                 f".filter(id => {shown}($(id)))"), [], "the dashboard's other parts stay on the dashboard")
+        self.assertEqual(page.js("[...$('controls').children].filter(e => e.getClientRects().length).map(e => e.id || e.className)"),
+                         ["runBtn", "pauseBtn", "presets", "pswitches"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#presets button')].filter(b => b.getClientRects().length)"
+                                 ".map(b => b.getAttribute('aria-label') || b.textContent)"), ["Manual", "1m", "5m", "15m", "1h"])
+        self.assertEqual(page.js("$('runBtn').getBoundingClientRect().top === $('presets').getBoundingClientRect().top"
+                                 " || Math.abs($('runBtn').getBoundingClientRect().top - $('presets').getBoundingClientRect().top) < 8"),
+                         True, "one row: Check now, Pause, the interval")
+        self.assertRegex(page.js("$('chipText').textContent"), r"^(OK|checking now)")
+        self.assertEqual(page.js("$('panelOpen').getAttribute('href')"), f"/?t={self.token}")
+        self.assertEqual(page.js("[...document.querySelectorAll('.pband')].map(b => [b.querySelector('h2').textContent,"
+                                 " [...b.querySelectorAll('.prow')].map(r => r.querySelector('.tag').textContent + r.querySelector('.num').textContent)])"),
+                         [["Your turn 2", ["api#215", "api#209"]], ["Reviewing now 1", ["api#214"]], ["Held by the guard 1", ["web#80"]]])
+        row = "(n => [...document.querySelectorAll('.prow')].find(r => r.querySelector('.num').textContent === '#' + n))"
+        self.assertEqual(page.js(f"(r => [r.querySelector('.num').href, r.querySelector('.num').target, r.querySelector('.why').textContent])({row}(209))"),
+                         ["https://github.com/acme/api/pull/209", "_blank", "James Okafor replied · 48 min"])
+        self.assertEqual(page.js(f"(r => [r.querySelector('.pstep span').textContent, r.querySelector('.pbar').getAttribute('aria-valuenow'),"
+                                 f" r.querySelector('.pdo').textContent.startsWith('looking for problems in 12 files'),"
+                                 f" r.querySelector('.acts a').textContent, r.querySelector('.acts a').getAttribute('href')])({row}(214))"),
+                         ["Step 4 of 6 · Find", "67", True, "Open", f"/?t={self.token}#api/214"])
+        self.assertEqual(page.js(f"(r => [r.querySelector('.why').textContent.split(' · ')[0], r.querySelector('[data-unblock]').textContent])({row}(80))"),
+                         ["Held: CI on old main", "Unblock"])
+        self.assertLessEqual(page.js("document.documentElement.scrollWidth"), 380)
+        page.js("window.fetched = 0; (real => { fetch = (...args) => { if (String(args[0]).startsWith('/api/status')) fetched++;"
+                " return real(...args); }; })(fetch); 0")
+        self.assertTrue(page.js("panelAsleep()"), "closed: the timers ask nothing")
+        page.js("panelShown(true); 0")
+        self.assertEqual((page.wait("fetched"), page.js("panelAsleep()")), (1, False), "opened: read at once")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_panel_caps_each_band_and_says_what_waits(self):
+        """5 rows a band, then "and N more" (the dashboard); an empty Your turn says so with its time; a new release is
+        a line with its first change and the page's Update."""
+        page = self.panel()
+        page.js("(r => { const one = r.prs.find(p => p.number === 215);"
+                " for (let i = 0; i < 5; i++) r.prs.push(Object.assign({}, one, {number: 900 + i, lines: 1000 + i})); })"
+                "(state.repos.find(r => r.name === 'api')); renderPrs(); 0")
+        self.assertEqual(page.js("(b => [b.querySelectorAll('.prow').length, b.querySelector('.pmore').textContent,"
+                                 " b.querySelector('.pmore').getAttribute('href')])(document.querySelector('.pband.me'))"),
+                         [5, "and 2 more", f"/?t={self.token}"])
+        page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.turn === 'me') p.turn = 'author'; })); renderPrs(); 0")
+        self.assertRegex(page.js("document.querySelector('.pband.me .pnone').textContent"),
+                         r"^Nothing waits for you \(as of \d\d:\d\d\)$")
+        page.js("state.update = Object.assign({}, state.update, {behind: 1, newVersion: 'v9.9.0', changes: [{version: 'v9.9.0',"
+                " parts: [{title: 'A panel from the menu-bar icon', lines: []}], lines: []}]}); renderPrs(); 0")
+        self.assertEqual(page.js("document.querySelector('.pupd span').textContent"), "v9.9.0 is out: A panel from the menu-bar icon")
+        page.click("#panelUpd")
+        page.wait("$('dialog').classList.contains('open')")
+        self.assertEqual(page.js("$('dlgTitle').textContent"), "Update available", "the page's own update dialog")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_panel_s_buttons_are_the_page_s_actions(self):
+        """Check now, Pause, a preset, a switch, Review and Unblock send what the dashboard's controls send; the foot
+        opens the dashboard at Errors and Settings, and Logs is the Logs window; Quit only in the app."""
+        page = self.panel()
+        page.js("window.asked = []; post = async (path, body) => { asked.push([path, body]); return {ok: false, message: 'not now'}; };"
+                " window.opened = []; window.open = (...args) => { opened.push(args); return null; }; 0")
+        page.click("#runBtn")
+        page.wait("asked.length === 1")
+        page.click('#presets [data-interval="300"]')
+        page.wait("asked.length === 2")
+        page.click("#notifySw")
+        page.wait("asked.length === 3")
+        page.click("#pauseBtn")                            # the page's own question first
+        page.wait("$('dialog').classList.contains('open')")
+        page.click("#dlgB2")                               # Until I resume
+        page.wait("asked.length === 4")
+        self.assertEqual(page.js("asked"), [["/api/action", {"action": "run"}], ["/api/action", {"action": "interval", "seconds": 300}],
+                                            ["/api/action", {"action": "notify-off"}], ["/api/action", {"action": "pause"}]])
+        page.js("state.background = Object.assign({}, state.background, {active: true}); renderPrs(); asked.length = 0; 0")
+        self.assertEqual(page.js("[...document.querySelectorAll('#panelBody [data-revnow]')].map(b => b.textContent)"), ["Review", "Review"])
+        page.click('#panelBody [data-revnow="api#215"]')
+        page.wait("asked.length === 1")
+        page.click('#panelBody [data-unblock="web#80"]')
+        page.wait("asked.length === 2")
+        self.assertEqual(page.js("asked"), [["/api/action", {"action": "review-now", "repo": "api", "pr": 215}],
+                                            ["/api/unblock", {"repo": "web", "pr": 80, "preview": True}]])
+        self.assertEqual(page.js("[...document.querySelectorAll('#panelFoot a')].map(a => [a.textContent.replace(/\\d+$/, ''), a.getAttribute('href')])"),
+                         [["Dashboard", f"/?t={self.token}"], ["Errors", f"/?t={self.token}#errors"], ["Settings", f"/?t={self.token}#settings"]])
+        page.click("#panelLogs")
+        self.assertEqual(page.js("opened.pop()"), [f"/logs?t={self.token}#events", "prwatch-logs", "popup,width=1000,height=760"])
+        self.assertTrue(page.js("$('panelQuit').hidden"), "a browser has no app to quit")
+        page.js("(p => p.background = {phase: 'reviewing', name: 'pr-watch-api-214', attach: 'tmux attach -t pr-watch-api-214'})"
+                "(state.repos.find(r => r.name === 'api').prs.find(p => p.number === 214)); renderPrs(); 0")
+        self.assertEqual(page.js("(a => [a.textContent, a.getAttribute('href')])(document.querySelector('.pband.reviewing .acts a'))"),
+                         ["Terminal", f"/?t={self.token}#api/214/terminal"], "a pass of this Mac: its terminal, on the dashboard")
+        self.assertEqual(page.errors(), [])
+        dashboard = self.page()                            # the dashboard at #api/214/terminal: that card's Open terminal
+        dashboard.js("openTerminal = button => { window.termOpened = button.dataset.term; };"
+                     " (p => p.background = {phase: 'reviewing', name: 'pr-watch-api-214', attach: 'tmux attach -t pr-watch-api-214'})"
+                     "(state.repos.find(r => r.name === 'api').prs.find(p => p.number === 214)); location.hash = '#api/214/terminal'; 0")
+        self.assertEqual(dashboard.wait("window.termOpened"), "api#214")
+        self.assertEqual(dashboard.js("location.hash"), "#api/214", "a reload does not open it again")
+        self.assertEqual(dashboard.errors(), [])
+
+    def test_the_panel_follows_the_theme_and_is_readable_in_each(self):
+        """The theme picked on the dashboard (the same storage), and every text in the panel 4.5:1 on what it sits on."""
+        page = self.panel(before="localStorage.setItem('prwatch.theme', 'steampunk')")
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "steampunk")
+        page.js("state.update = Object.assign({}, state.update, {behind: 1, newVersion: 'v9.9.0', changes: []});"
+                " state.background = Object.assign({}, state.background, {active: true}); renderPrs(); 0")
+        seen = ("[...document.querySelectorAll('.pband h2, .pband .badge, .prow .tag, .prow .num, .prow .ptitle, .prow .why,"
+                " .prow .pstep span, .prow .pdo, .prow .acts .linkbtn, .pupd span, #panelFoot a, #panelFoot button, #chipText,"
+                " .pswitches .switch span:last-child')].filter(e => e.getClientRects().length).map(e => { let under = e;"
+                " while (getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)') under = under.parentElement;"
+                " return [e.className || e.tagName, e.textContent.trim().slice(0, 30), getComputedStyle(e).color,"
+                " getComputedStyle(under).backgroundColor]; })")
+        for theme in THEMES:
+            page.js(f"applyTheme('{theme}')")
+            found = page.js(seen)
+            self.assertGreater(len(found), 25)
+            for name, text, colour, under in found:
+                with self.subTest(theme=theme, element=name, text=text):
+                    self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
+        self.assertEqual(page.errors(), [])
+
 
 @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
 class Pictures(unittest.TestCase):

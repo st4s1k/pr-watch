@@ -1,4 +1,5 @@
-// PR Watch, the desktop app: a window with the dashboard and a menu-bar item with the "your turn" count.
+// PR Watch, the desktop app: a window with the dashboard and a menu-bar item with the "your turn" count. A click on
+// the item opens its panel (the server's /panel page in a popover); a right click or Control-click the plain menu.
 //
 // The dashboard is the local Python server (dashboard/server.py): the app starts it, or finds the one already
 // running (the server prints its address either way), and shows it in a WKWebView. The watcher stays a
@@ -62,12 +63,19 @@ func appIcon(size: CGFloat) -> NSImage {
     }
 }
 
-func menuBarIcon() -> NSImage {
+/// The menu-bar glyph, a template the menu bar tints and greys. A critical error: a small red dot on it, so the image
+/// draws its own colours (the menu bar's text colour, faded when greyed).
+func menuBarIcon(dot: Bool = false, grey: Bool = false) -> NSImage {
     let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { bounds in
-        drawGlyph(in: bounds.insetBy(dx: 1.5, dy: 1.5), color: .black, weight: 10)
+        let ink: NSColor = dot ? NSColor.labelColor.withAlphaComponent(grey ? 0.45 : 1) : .black
+        drawGlyph(in: bounds.insetBy(dx: 1.5, dy: 1.5), color: ink, weight: 10)
+        if dot {
+            NSColor.systemRed.setFill()
+            NSBezierPath(ovalIn: NSRect(x: bounds.maxX - 7, y: 0.5, width: 6.5, height: 6.5)).fill()
+        }
         return true
     }
-    image.isTemplate = true
+    image.isTemplate = !dot
     return image
 }
 
@@ -128,13 +136,15 @@ struct Summary: Decodable {
     let yourTurn: Int
     let paused: Bool
     let off: Bool?                         // Shut down on the dashboard (an older server leaves it out)
+    let manual: Bool?                      // Manual: only Check now checks (the icon greys)
+    let critical: Bool?                    // an open critical error (a red dot on the icon)
     let checking: Bool
     let update: String?
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate,
-                         UNUserNotificationCenterDelegate {
+                         UNUserNotificationCenterDelegate, NSPopoverDelegate, WKScriptMessageHandler {
     var window: NSWindow!
     var web: WKWebView!
     var logsWindow: NSWindow?                             // the Logs window (window.open of /logs), while it is open
@@ -142,6 +152,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var titleWatch: NSKeyValueObservation?
     let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
+    let popover = NSPopover()                             // the icon's panel: /panel, closed by a click outside it
+    var panelWeb: WKWebView?
+    var panelWaiting = false                              // the panel shows "Starting…" until the server answers
+    var panelClosed = Date.distantPast                    // a click on the icon while it is open only closes it
     var dashboard: URL?                                   // http://127.0.0.1:<port>/?t=<token>
     var starting = false
     var misses = 0                                        // /api/summary calls in a row that got no answer
@@ -186,7 +200,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         buildWindow()
         status.button?.image = menuBarIcon()
         status.button?.imagePosition = .imageLeft
-        status.menu = menu
+        status.button?.target = self                      // a click: the panel; a right click: the menu
+        status.button?.action = #selector(statusClicked(_:))
+        status.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        popover.behavior = .transient
+        popover.delegate = self
         rebuildMenu()
         if checkoutHome == nil {   // a checkout's app sends no notifications and opens at login only when asked
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
@@ -458,11 +476,106 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     @objc func reload(_ sender: Any?) { web.reload() }
 
+    /// One of the app's own pages from the panel, in the dashboard window, brought to the front.
+    func showPage(_ url: URL) {
+        if web.url != url { web.load(URLRequest(url: url)) }
+        else { web.evaluateJavaScript("dispatchEvent(new HashChangeEvent('hashchange'))") }   // the same card again: it flashes
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // ---------- the menu-bar icon's panel ----------
+
+    @objc func statusClicked(_ sender: Any?) {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
+            popover.performClose(nil)
+            status.menu = menu                            // the plain menu, as it always was
+            status.button?.performClick(nil)
+            status.menu = nil
+            return
+        }
+        if popover.isShown { popover.performClose(nil); return }
+        if Date().timeIntervalSince(panelClosed) < 0.3 { return }   // the press that closed it (outside the panel)
+        guard let button = status.button else { return }
+        let view = panelWeb ?? buildPanel()
+        loadPanel()
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        NSApp.activate(ignoringOtherApps: true)
+        view.evaluateJavaScript("typeof panelShown === 'function' && panelShown(true)")
+    }
+
+    func buildPanel() -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()             // the dashboard's storage: the theme you picked
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true   // Logs: the Logs window
+        config.userContentController.add(self, name: "panel")   // its height, Quit
+        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 380, height: 480), configuration: config)
+        view.navigationDelegate = self
+        view.uiDelegate = self
+        let holder = NSViewController()
+        holder.view = view
+        popover.contentViewController = holder
+        popover.contentSize = NSSize(width: 380, height: 480)
+        panelWeb = view
+        return view
+    }
+
+    /// /panel of the running server; before it answers, "Starting…" and a new try once it is up.
+    func loadPanel() {
+        guard let view = panelWeb else { return }
+        guard let base = dashboard, var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
+            panelStarting(); return
+        }
+        parts.path = "/panel"
+        parts.fragment = nil
+        guard let url = parts.url else { return }
+        if view.url != url || panelWaiting { panelWaiting = false; view.load(URLRequest(url: url)) }
+    }
+
+    func panelStarting() {
+        guard let view = panelWeb, !panelWaiting else { return }
+        panelWaiting = true
+        view.loadHTMLString("<body style=\"font: 13px -apple-system; color: gray; text-align: center; padding-top: 60px;"
+            + " background: transparent\">Starting…</body>", baseURL: nil)
+        popover.contentSize = NSSize(width: 380, height: 160)
+        let retry = { [weak self] in                      // closed meanwhile: the next click loads it
+            guard let self = self, self.panelWaiting, self.popover.isShown else { return }
+            self.panelWaiting = false
+            self.loadPanel()
+        }
+        if dashboard == nil && !starting { startServer { retry() } }
+        else { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { retry() } }   // a start under way: it answers soon
+    }
+
+    /// The page says its height (the panel fits it, up to most of the screen), or asks to quit the app.
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.body as? String == "quit" { NSApp.terminate(nil); return }
+        guard let asked = (message.body as? [String: Any])?["height"] as? Double else { return }
+        let room = (NSScreen.main?.visibleFrame.height ?? 800) - 60
+        popover.contentSize = NSSize(width: 380, height: min(max(CGFloat(asked), 160), room))
+    }
+
+    /// Closed: the page asks nothing until it opens again.
+    func popoverDidClose(_ notification: Notification) {
+        panelClosed = Date()
+        panelWeb?.evaluateJavaScript("typeof panelShown === 'function' && panelShown(false)")
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         // the dashboard's Events log or Actions log again: WebKit loads it into the open Logs window by its name
         // (no createWebViewWith then), which comes to the front
-        if webView === logsWeb, action.sourceFrame.webView === web { logsWindow?.makeKeyAndOrderFront(nil) }
+        if webView === logsWeb, action.sourceFrame.webView === web || action.sourceFrame.webView === panelWeb {
+            logsWindow?.makeKeyAndOrderFront(nil)
+        }
+        // the panel: the dashboard, its Settings, Errors or a card open in the app's window, and the panel closes
+        if webView === panelWeb, let url = action.request.url, url.host == "127.0.0.1", url.path != "/panel" {
+            decisionHandler(.cancel)
+            popover.performClose(nil)
+            leaveSetup { go in if go { self.showPage(url) } }
+            return
+        }
         // the dashboard stays in the window; a PR, a login page or a doc opens in the browser
         guard let url = action.request.url, url.host != "127.0.0.1", url.scheme != "about" else {
             decisionHandler(.allow); return
@@ -516,6 +629,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if webView === panelWeb { panelStarting(); return }   // the server is not up (yet): "Starting…", and again
         guard !retried else { return }                    // once: after that the 30 s poll starts it again
         retried = true
         dashboard = nil                                   // the server stopped: start it and come back
@@ -601,7 +715,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let count = summary?.yourTurn ?? 0
         status.button?.title = count > 0 ? " \(count)" : ""
         let off = summary?.off == true
-        status.button?.appearsDisabled = summary == nil || summary?.paused == true || off
+        status.button?.appearsDisabled = summary == nil || summary?.paused == true || off || summary?.manual == true
+        status.button?.image = menuBarIcon(dot: summary?.critical == true, grey: status.button?.appearsDisabled == true)
         NSApp.dockTile.badgeLabel = count > 0 ? "\(count)" : nil
         let line: String
         if let found = summary {
@@ -613,7 +728,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         } else {
             line = failure != nil ? "Dashboard did not start" : dashboard == nil ? "Starting…" : "Dashboard not answering"
         }
-        status.button?.toolTip = "\(bundleName): \(line)"
+        status.button?.toolTip = "\(bundleName): \(line)" + (summary?.manual == true ? " · Manual" : "")
+            + (summary?.critical == true ? " · a critical error: see Errors" : "")
         menu.removeAllItems()
         let head = NSMenuItem(title: line, action: nil, keyEquivalent: "")
         head.isEnabled = false

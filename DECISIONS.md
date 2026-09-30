@@ -172,6 +172,10 @@ shipped is in `CHANGELOG.md`.
   the first: one of it, its size remembered, brought up at the tab asked for when opened again; in a browser it is a
   popup window. The log files stay one click away (Show the file in Finder).
   Why: the maintainer: "events log and actions log should open in a new popup window instead of opening as a file".
+- **A click on the menu-bar icon opens its panel; a right click the plain menu.** The panel is the dashboard page at
+  /panel in a popover: the same controls, actions and theme, never a second copy of them.
+  Why: the maintainer asked for "a tray app with a view and some controls" that "should follow the theme I picked";
+  one page keeps the panel and the dashboard from drifting apart.
 - **Squashing is never an ask.**
 - **The maintainer's payment details show in every install**, read only from `support.json`.
 - **The theme preview has no lines between the slices**, only a slight shadow to the right of each cut, as if each

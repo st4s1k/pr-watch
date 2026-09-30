@@ -899,8 +899,9 @@ class Changes(unittest.TestCase):
         offered = status["update"]["newVersion"] if status["update"].get("behind") else None   # this copy's tags
         calls = len(self.box.calls())
         code, summary = self.api.call("/api/summary")
-        self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "checking": False,
-                                                 "yourTurn": len(me), "update": offered}))
+        summary.pop("critical")                           # other tests of this sandbox report errors
+        self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "manual": False,
+                                                 "checking": False, "yourTurn": len(me), "update": offered}))
         self.assertEqual(len(self.box.calls()), calls, "no gh call")
         claims = os.path.join(self.box.state, "claims")
         for name in os.listdir(claims):                   # a pass that runs elsewhere: only its lock on GitHub
@@ -923,6 +924,30 @@ class Changes(unittest.TestCase):
         self.assertEqual(len(self.box.calls()), calls, "no gh call")
         self.api.call("/api/action", {"action": "pause"})
         self.assertTrue(self.api.call("/api/summary")[1]["paused"])
+
+    def test_the_menu_bar_panel_needs_the_token_and_the_icon_says_manual_and_critical(self):
+        """/panel is the dashboard page in the menu-bar icon's panel, with the token only. /api/summary says what the
+        icon shows beyond its count: grey in Manual, a red dot while a critical error is open (not a lesser one, not
+        one acknowledged)."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        _, base, token = box.start_server()
+        api = Client(base, token)
+        self.assertEqual(api.call("/panel", token=False), (403, {"error": "forbidden"}))
+        code, html = api.call("/panel")
+        self.assertEqual(code, 200)
+        for part in ('const PANEL = location.pathname === "/panel"', 'id="panelBody"', 'id="panelFoot"'):
+            self.assertIn(part, html)
+        marks = lambda: (lambda s: (s["manual"], s["critical"]))(api.call("/api/summary")[1])
+        self.assertEqual(marks(), (False, False))
+        prwatch.report("updates", "warning", "Update check failed: no network", state_dir=box.state)
+        self.assertEqual(marks(), (False, False), "a warning: no dot")
+        prwatch.report("watcher", "critical", "web block failed: gh is logged in as someone else", state_dir=box.state)
+        self.assertEqual(marks(), (False, True))
+        api.call("/api/errors/acknowledge", {"all": True})
+        self.assertEqual(marks(), (False, False))
+        box.edit_config(lambda config: config.update(check_interval=0))
+        self.assertEqual(marks(), (True, False))
 
     def test_port_and_token_are_reused(self):
         port = self.api.base.rsplit(":", 1)[1]

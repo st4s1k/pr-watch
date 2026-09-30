@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.13.1 · 2026-09-30
 
 ### Review now on several cards at once
 - **Fixed** Review now can be pressed on several cards one after the other. Each card waits only for its own answer;

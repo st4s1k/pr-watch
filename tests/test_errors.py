@@ -523,6 +523,38 @@ class SpottyNetwork(unittest.TestCase):
         self.assertEqual(prwatch.gh("github.com", "api", "repos/acme/web", "--jq", "{b: .default_branch}"), {"b": "main"})
         self.assertEqual(len(self.slept), 1, "a minute later: tried again")
 
+    def test_in_a_check_the_first_call_that_cannot_reach_a_host_gives_up_on_it(self):
+        """Item: with the VPN off every call of a check waited for its timeout. In a check of the watcher
+        (OUT_OF_REACH), the host's later calls fail at once with the first one's error; a timeout that runs out says
+        so; GitHub's own answers (a 502, a 404) give up on nothing; the dashboard (no check) never gives up."""
+        with mock.patch.object(prwatch, "OUT_OF_REACH", {}):
+            self.flaky("repos/acme/api", 1, "gh: Bad Gateway (HTTP 502)")
+            with self.assertRaises(RuntimeError):
+                prwatch.gh("github.com", "api", "repos/acme/api", timeout=1)   # a 5xx: GitHub answered
+            self.flaky("repos/acme/api", 1, "gh: Not Found (HTTP 404)")
+            with self.assertRaises(RuntimeError):
+                prwatch.gh("github.com", "api", "repos/acme/api")
+            self.assertEqual(prwatch.OUT_OF_REACH, {})
+            with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "hosts.json")) as source:
+                hosts = json.load(source)
+            hosts["github.com"]["hang"] = 3
+            with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "hosts.json"), "w") as out:
+                json.dump(hosts, out)
+            with self.assertRaises(RuntimeError) as first:
+                prwatch.gh_login("github.com", timeout=1)
+            self.assertEqual(str(first.exception), "gh api user: timed out after 1 s")
+            self.assertEqual(prwatch.failure_kind(str(first.exception)), "offline")
+            before = self.tries("")
+            with self.assertRaises(RuntimeError) as then:
+                prwatch.gh("github.com", "pr", "list", "-R", "acme/web", "--json", "number")
+            self.assertEqual((str(then.exception), self.tries("") - before), (str(first.exception), 0))
+        self.assertIsNone(prwatch.OUT_OF_REACH, "outside a check of the watcher: nothing is given up on")
+        prwatch.UNREACHED.clear()
+        hosts["github.com"].pop("hang")
+        with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "hosts.json"), "w") as out:
+            json.dump(hosts, out)
+        self.assertEqual(prwatch.gh_login("github.com"), "octo-reviewer")
+
     def test_an_answer_from_github_is_not_tried_again(self):
         for error in ("gh: Not Found (HTTP 404)", "GraphQL: Something went wrong: timeout (a query GitHub gave up on)",
                       "gh: Validation Failed (HTTP 422)"):

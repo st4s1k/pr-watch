@@ -89,7 +89,8 @@ A PR needs a pass when, compared with the last mark:
     behind the approval no longer ran on the latest default branch).
 Prints nothing when nothing changed. Closed and merged PRs are dropped from the state file.
 With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>" last: the open PRs that are not the
-reviewer's own (the watcher reads it for its health file).
+reviewer's own (the watcher reads it for its health file); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
+"# unreachable <host> <error>" for a host a call could not reach (prwatch.OUT_OF_REACH).
 State: <state_dir>/review/<name>.json: per PR the head, the default branch and the time of the mark, and
 "threads" {open: n, resolved: [thread ids]}, the reviewer's threads at the mark.
 PR_WATCH_NOW=<ISO stamp, or a file holding one> fixes the clock of claim, heartbeat and owner (the tests).
@@ -905,6 +906,8 @@ def main():
                 print(line)
             if os.environ.get("PR_WATCH_COUNT") == "1":
                 print(f"# open {count}")
+            for host, error in (prwatch.OUT_OF_REACH or {}).items():   # a PR's read that gave up, caught here:
+                print(f"# unreachable {host} {error}")                # the watcher's other repos give up too
         else:
             for repo in config["repos"]:
                 for line in check(config, repo):

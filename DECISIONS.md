@@ -68,6 +68,12 @@ shipped is in `CHANGELOG.md`.
   record.** It names the repos that met it and closes once the host answers.
   Why: the chip said "GitHub down" all night while the VPN was off, and the log held one record per repo for one
   cause.
+- **A check gives up on a host at its first network failure; the chip says "Stopped" only when the watcher is not
+  loaded or no check started 5 min after one was due.** The first call of a check to each host waits 10 s at most;
+  after a call that cannot reach it, the check's other calls to it fail at once with that error; the next check tries
+  again. A check that runs long says "Checking… slow".
+  Why: the maintainer: "what is happening to the watcher, why is it stopped?"; with the VPN off every call waited
+  ~2 min, one check took 20+ min, and the chip said Stopped while the watcher ran.
 - **A comment of yours that someone else resolves is a change: the PR needs a pass.** The card says who
   resolved which file's comment.
   Why: resolving is how the author overrules a finding; without a pass nobody checks what is left, and the

@@ -419,7 +419,8 @@ def health_of(w, health, now=None, fetch=None, looks=False, hosts=None):
     `fetch` is the dashboard's own GitHub error ({"repos", "kind", "detail"}, the banner): the chip is
     never green while a repo failed, in the watcher's last check or in the dashboard's own read.
     `looks`: the watcher looks for updates by itself (update_check_interval > 0), also while paused.
-    `hosts`: each repo's host, named in the tooltip of a chip that cannot reach it."""
+    `hosts`: each repo's host, named in the tooltip of a chip that cannot reach it. A check that runs long is never
+    "Stopped": "Checking… slow", with the hosts it gave up on (health.json "unreachable")."""
     now = now or datetime.now(timezone.utc)
     if w.get("off"):                                      # shut down by you: a choice, never an error
         return {"level": "grey", "kind": "off", "text": "Off", "since": w["off"]["since"],
@@ -451,7 +452,7 @@ def health_of(w, health, now=None, fetch=None, looks=False, hosts=None):
         every = w["afterHours"]["every"]
     if w.get("secondsAgo") is not None and every:          # manual (0), after hours Off: no check is ever late
         late = w["secondsAgo"] - every
-    if late is not None and late > 300:
+    if late is not None and late > 300 and not w.get("checking"):   # a check that runs long is slow, not stopped
         return {"level": "red", "kind": "plain", "text": "Stopped",
                 "detail": f"No check for {w['secondsAgo'] // 60} min. See <state_dir>/pr-watchd.out."}
     kinds = {entry.get("kind") for entry in failing.values()}
@@ -459,6 +460,12 @@ def health_of(w, health, now=None, fetch=None, looks=False, hosts=None):
         where = sorted({(hosts or {}).get(name) for name in failing} - {None}) or ["GitHub"]
         return {"level": "amber", "kind": "offline", "text": CANT_REACH, "since": health.get("badSince"),
                 "detail": prwatch.unreachable_text(", ".join(where)) + "\n" + (next(iter(failing.values())).get("error") or "")}
+    if w.get("checking") and late is not None and late > 120:   # a check that runs long: what it met so far
+        where = sorted(health.get("unreachable") or {})
+        return {"level": "amber", "kind": "slow", "text": "Checking… slow" + (f": can't reach {', '.join(where)}"
+                                                                               if where else ""),
+                "detail": f"This check started {w['secondsAgo'] // 60} min ago and still runs."
+                          + ("\n" + prwatch.unreachable_text(", ".join(where)) if where else "")}
     if repos and len(failing) == len(repos) and kinds <= {"down", "offline"}:
         return {"level": "amber", "kind": "down", "text": "GitHub down", "since": health.get("badSince"),
                 "detail": next(iter(failing.values())).get("error")}
@@ -1533,7 +1540,8 @@ def run_check(timeout=150):
             if prwatch.off_state(config):                 # Shut down meanwhile: the check ends early, or never ends
                 return True, "The watcher was shut down during the check"
             health = prwatch.read_health(config)
-            if (health.get("startedAt") or "") >= started and (health.get("finishedAt") or "") >= health["startedAt"]:
+            if ((health.get("startedAt") or "") >= started and (health.get("finishedAt") or "") >= health["startedAt"]
+                    and not health.get("checking")):     # written as a check goes: it ends when it says so
                 break
             time.sleep(1)
         else:

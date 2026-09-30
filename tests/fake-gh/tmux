@@ -7,11 +7,16 @@
                                  those before it deletes its folder). A NAME that still runs: "duplicate session"
     has-session -t [=]NAME       exit 0 while its command runs, else 1
     kill-session -t [=]NAME      stops its command (the whole process group)
+    [-u] attach-session -t [=]NAME
+                                 the dashboard's terminal: on a terminal, says "attached to NAME (COLSxROWS)", each
+                                 new size ("size COLSxROWS"), and each line typed ("got: LINE"); ends when the
+                                 session does (or its input does): "can't find session" when it is not there
     -V                           the version
 Every call is logged to $HOME/.fake-gh/tmux.log. FAKE_TMUX_FAILS=1 makes new-session fail.
 """
 import json
 import os
+import select
 import signal
 import subprocess
 import sys
@@ -19,6 +24,8 @@ import time
 
 ROOT = os.path.join(os.environ.get("FAKE_GH_DIR") or os.path.join(os.path.expanduser("~"), ".fake-gh"), "tmux")
 ARGS = sys.argv[1:]
+if ARGS[:1] == ["-u"]:                                 # UTF-8 on the terminal: nothing to do here
+    ARGS = ARGS[1:]
 
 
 def load():
@@ -95,12 +102,50 @@ def kill_session():
             return
 
 
+def attach():
+    name = target()
+    found = load().get(name)
+    if not found or not runs(found["pid"]):
+        sys.exit(f"can't find session: {name}")
+    if not os.isatty(0):
+        sys.exit("open terminal failed: not a terminal")
+    with open(os.path.join(ROOT, "pids"), "a") as pids:       # stopped by the sandbox too
+        pids.write(f"{os.getpid()}\n")
+    with open(os.path.join(ROOT, "attached"), "a") as attached:   # the tests look whether it still runs
+        attached.write(f"{os.getpid()}\n")
+
+    def say(text):
+        os.write(1, f"[fake tmux] {text}\r\n".encode())
+
+    def size():
+        cols, rows = os.get_terminal_size(0)
+        return f"{cols}x{rows}"
+    signal.signal(signal.SIGWINCH, lambda *_: say(f"size {size()}"))
+    say(f"attached to {name} ({size()})")
+    typed = b""
+    while runs(found["pid"]):
+        try:
+            ready = select.select([0], [], [], 0.2)[0]
+        except InterruptedError:
+            continue
+        if not ready:
+            continue
+        chunk = os.read(0, 1024)
+        if not chunk:
+            return
+        typed += chunk
+        while b"\n" in typed:
+            line, typed = typed.split(b"\n", 1)
+            say("got: " + line.decode("utf-8", "replace"))
+    say("session ended")
+
+
 def main():
     if not os.path.isdir(os.path.dirname(ROOT)):
         sys.exit(f"fake tmux: no {os.path.dirname(ROOT)}: run it through tests/sandbox.py or tests/run.sh")
     os.makedirs(ROOT, exist_ok=True)
     with open(os.path.join(os.path.dirname(ROOT), "tmux.log"), "a") as log:
-        log.write(json.dumps({"args": ARGS}) + "\n")
+        log.write(json.dumps({"args": sys.argv[1:]}) + "\n")
     command = ARGS[0] if ARGS else ""
     if command == "-V":
         print("tmux 3.5a")
@@ -111,6 +156,8 @@ def main():
         sys.exit(0 if found and runs(found["pid"]) else f"can't find session: {target()}")
     elif command == "kill-session":
         kill_session()
+    elif command in ("attach-session", "attach"):
+        attach()
     else:
         sys.exit(f"fake tmux: unsupported call: {' '.join(ARGS)}")
 

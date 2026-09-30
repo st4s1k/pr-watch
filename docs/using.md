@@ -268,11 +268,17 @@ Closing the window keeps the app in the menu bar. Quitting it leaves the watcher
 
 ## Open on your phone
 
-⚙ Settings → **Open on your phone**: see your PRs and press the buttons from your phone, over Tailscale, your private
-network. Nothing is opened to the internet.
+⚙ Settings → **Open on your phone**: see your PRs and press the buttons from your phone, on the same Wi-Fi as the
+Mac. Nothing is opened to the internet.
 
-- On, it adds one Tailscale serve rule on this Mac and shows the address (`https://<mac>.<tailnet>.ts.net/?t=…`) with
-  Copy and a QR code to scan. Off removes only pr-watch's rule.
-- Never Funnel; nothing else in Tailscale changes; a rule of someone else's is never replaced.
-- Only your own Tailscale account gets in, and the token is still needed.
-- The setup, updates and a review's terminal open only on the Mac.
+- On, the dashboard also listens on the Mac's Wi-Fi address and shows it (`http://192.168.1.20:<port>/?t=…`) with
+  Copy and a QR code to scan. Off stops it.
+- Plain http on your Wi-Fi: fine at home, not on public Wi-Fi.
+- It remembers the network it was turned on in. On another network it stops by itself; back home it starts again.
+  With no network, or the port used by another app, Settings says so in one line.
+- Only devices of that network get in (a private address in its range), and the token is still needed.
+- If macOS asks whether Python may accept incoming connections, choose Allow.
+- The setup, updates, Undo last save and a review's terminal open only on the Mac. A Settings save from the phone
+  cannot change your login, GitHub host, folders, reference repos, Jira site, update branch, auto-update or the
+  session list.
+- Uninstall switches it off.

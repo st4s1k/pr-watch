@@ -154,21 +154,22 @@ while someone looks at it.
                            session goes on). Only on the Mac itself, and every one only from the page's own Origin.
     GET  /vendor/<file>    xterm.js, its fit addon and its style (dashboard/vendor/, MIT), which the page loads
                            when a terminal opens
-    GET  /api/phone        Settings' "Open on your phone" (bin/phone.py): {on, installed, running, name, scheme, url,
-                           served, lines [{text, link, level}], qr (an SVG of the url, or "")}
-    POST /api/phone        {"on": true|false}: adds or removes pr-watch's Tailscale serve rule for this server's port
-                           (never Funnel, never a rule of someone else's) and sets phone_access in config.json;
-                           answers {ok, message, phone} (phone: as GET). DRY_RUN=1: says what it would do.
+    GET  /api/phone        Settings' "Open on your phone" (bin/phone.py): {on, status (off, listening, no-network,
+                           other-network, port-taken), url, network, lines [{text, level}], qr (an SVG of the url,
+                           or "")}
+    POST /api/phone        {"on": true|false}: starts or stops the listener on this Mac's local network address,
+                           remembers that network (on) and sets phone_access in config.json; answers {ok, message,
+                           phone} (phone: as GET). DRY_RUN=1: says what it would do.
 
-Who may ask: a request whose Host is this Mac (127.0.0.1, localhost), or, while phone_access is on, this Mac's
-Tailscale name (<mac>.<tailnet>.ts.net, what Tailscale serve passes on). A request that carries Tailscale-User-Login
-(serve adds it) must be this Mac's own Tailscale user: another person in a shared tailnet gets a 403. Such a request
-from the phone never reaches the setup (/setup, /api/setup/...) or the update (POST /api/update): those answer only
-on the Mac. Through the tailnet name, Tailscale-User-Login is required (a tagged device or Funnel traffic has
-none), and a POST must come from the page itself (its Origin). The token is required either way: on the phone the
-page takes it out of the address (and so out of the browser's history), and the server keeps it in a cookie of that
-address (HttpOnly, SameSite=Strict) that only opens the page: GET / without the token answers with a redirect to the
-address with it. When the server stops for good, pr-watch's serve rule goes too; the next server adds it again.
+Who may ask: on 127.0.0.1, a request whose Host is this Mac (127.0.0.1, localhost). While phone_access is on, a second
+listener on this Mac's local network address (bin/phone.py, never every interface) answers a device of that
+network only (a private address in its range), with the Host that address or <name>.local. From there the setup
+(/setup, /api/setup/...), the update (POST /api/update), Undo last save, the terminal and a Settings save that
+changes a key of RISKY never answer: those are for the Mac itself. A POST must come from the page itself (its
+Origin). The token is required either way: on the phone the page takes it out of the address (and so out of the
+browser's history), and the server keeps it in a cookie of that address (HttpOnly, SameSite=Strict) that only opens
+the page: GET / without the token answers with a redirect to the address with it. On another network than the one
+it was turned on in, the listener stops; back there it starts again.
 
 /api/status also carries "background" ({"active", "why", "failing", "wanted", "running"}: whether the watcher starts
 the review sessions itself, {why, since} while no PR can start (not logged in), and the passes that run ["web#77"];
@@ -193,6 +194,7 @@ import re
 import secrets
 import select
 import signal
+import socketserver
 import subprocess
 import sys
 import threading
@@ -215,6 +217,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, BIN)
 import background  # noqa: E402
 import phone  # noqa: E402
+import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
 import refs  # noqa: E402
@@ -295,10 +298,12 @@ cache = {"at": 0.0, "began": 0.0, "data": None}      # at: the last read's end, 
 cache_lock = threading.Lock()
 refreshing = threading.Lock()
 START_HEAD = None                                    # the commit (the app: the version) this server's code came from
-ACCESS = phone.Access(every=float(os.environ.get("PR_WATCH_TAILSCALE_EVERY") or 300))   # this Mac's ts.net name, user
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 LOCAL_ONLY = ("/setup", "/api/setup/", "/api/update",   # never from the phone: the setup, uninstall and update,
-              "/api/terminal/")                        # and a review session's terminal
+              "/api/terminal/", "/api/config/rollback")   # a review session's terminal, and Undo last save
+RISKY = ("github_host", "me", "label", "state_dir", "tickets_dir", "reference_repos", "jira_site", "update_branch",
+         "auto_update", "session_list")                # a Settings save from the phone may not change these
+PHONE_EVERY = float(os.environ.get("PR_WATCH_PHONE_EVERY") or 15)   # the network looked at this often while on
 VENDOR = {"xterm.js": "text/javascript; charset=utf-8", "addon-fit.js": "text/javascript; charset=utf-8",
           "xterm.css": "text/css; charset=utf-8"}      # dashboard/vendor/: the terminal's xterm.js (MIT), read by the page
 COOKIE = "pr-watch-token"                              # the token on the phone, where the page drops it from the URL
@@ -1562,6 +1567,7 @@ def restart_after_update():
         time.sleep(0.5)                                   # let the answer reach the page first
         SERVER.shutdown()
         SERVER.server_close()
+        phone_stop()                                      # its port too: the new server listens there
         env = dict(os.environ, PR_WATCH_DASH_PORT=str(port), PR_WATCH_DASH_TOKEN=TOKEN)
         with open(os.path.join(WATCH_DIR, "dashboard.out"), "a") as out:
             subprocess.Popen([sys.executable, os.path.join(HERE, "server.py")], env=env, stdout=out, stderr=out,
@@ -1798,8 +1804,11 @@ def reload_agent(old_label, config, move=False):
     return [f"watcher reloaded ({config['label']}, {f'every {every} s' if every else 'manual'})"]
 
 
-def apply_config(raw, check_only, request=None):
+def apply_config(raw, check_only, request=None, remote=False):
     errors, clean = setup.validate(raw)
+    if remote and not errors and config_exists():      # from the phone: what points at other places stays
+        now = setup.validate(prwatch.read_raw())[1]
+        errors = {key: "change this on the Mac itself" for key in RISKY if clean.get(key) != now.get(key)}
     if errors or check_only:
         return {"ok": not errors, "errors": errors, "config": clean}
     request = request or {}
@@ -2646,14 +2655,57 @@ def activity(kind="", repo="", page="1"):
             "total": len(shown), "kinds": kinds, "repos": repos, "path": WATCH_DIR}
 
 
-# ---------- Open on your phone: one Tailscale serve rule on this Mac (bin/phone.py) ----------
+# ---------- Open on your phone: a second listener on this Mac's local network (bin/phone.py) ----------
 
 def server_port():
     return SERVER.server_address[1] if SERVER is not None else SAVED_PORT
 
 
+class PhoneServer(ThreadingHTTPServer):
+    """The listener on the local network's address: its requests come from the phone (Handler.authorised)."""
+    lan = True
+
+    def __init__(self, ip, port):
+        self.address_family, address = phone.bind_address(ip, port)
+        super().__init__(address, Handler)
+
+    def server_bind(self):                               # no name lookup of the address (a slow DNS would hold it)
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]
+
+
+PHONE = phone.Listener(PhoneServer)
+PHONE_STOPPED = threading.Event()                        # this server is stopping: the listener stays off
+
+
+def phone_follow():
+    """The listener follows the switch and the network. Returns its status."""
+    on = bool(settings_now().get("phone_access")) and SERVER is not None and not PHONE_STOPPED.is_set()
+    return PHONE.reconcile(on, WATCH_DIR, server_port())
+
+
+def phone_stop():
+    PHONE_STOPPED.set()
+    PHONE.stop()
+
+
+def phone_loop(turn=PHONE_EVERY):
+    """The one-time cleanup, then a look at the network every turn while phone access is on (so also within a turn
+    of a wake)."""
+    if config_exists() and not DRY_RUN:
+        phone_once()
+    while True:
+        try:
+            if settings_now().get("phone_access") or PHONE.server:
+                phone_follow()
+        except Exception as failure:
+            report("phone access", "error", f"Open on your phone: the network could not be read: {failure}",
+                   traceback.format_exc())
+        time.sleep(turn)
+
+
 def phone_answer():
-    answer = phone.state(settings_now(), server_port(), WATCH_DIR, TOKEN)
+    answer = phone.state(bool(settings_now().get("phone_access")), PHONE, TOKEN)
     try:
         answer["qr"] = qr.svg(answer["url"]) if answer["url"] else ""
     except ValueError:                                   # too long for the code: the address alone
@@ -2662,34 +2714,49 @@ def phone_answer():
 
 
 def phone_switch(request):
-    """Settings' switch: pr-watch's serve rule on or off, and phone_access in config.json. Returns {ok, message,
-    phone}."""
+    """Settings' switch: the listener on or off, the network it is turned on in, and phone_access in config.json.
+    Returns {ok, message, phone}."""
     on = request.get("on")
     if not isinstance(on, bool):
         return {"ok": False, "message": "send {\"on\": true} or {\"on\": false}"}
     if not config_exists():
         return {"ok": False, "message": "no config.json yet: run the setup first"}
     if DRY_RUN:
-        return {"ok": True, "message": f"would {'add' if on else 'remove'} the Tailscale serve rule (dry run)",
+        return {"ok": True, "message": f"would {'start' if on else 'stop'} listening on the local network (dry run)",
                 "phone": phone_answer()}
-    def save(value, why):
+    network = phone.local_network() if on else {}
+    if on and not network:
+        return {"ok": False, "message": "this Mac has no Wi-Fi or network address right now: connect, then switch on",
+                "phone": phone_answer()}
+    raw = prwatch.read_raw()
+    if on:
+        phone.remember(WATCH_DIR, network)
+    if bool(raw.get("phone_access")) != on:
+        raw["phone_access"] = on
+        prwatch.save_config(raw)
+        log_setting(f"phone access {'on' if on else 'off'}" + (f": {phone.label(network)}" if on else ""))
+    if not on:
+        phone.forget(WATCH_DIR)
+    status = phone_follow()
+    message = {"off": "off", "listening": f"listening on {phone.label(network)}",
+               "port-taken": f"on, but port {server_port()} is used by another app"}.get(status, status)
+    return {"ok": True, "message": message, "phone": phone_answer()}
+
+
+def phone_once():
+    """At start: the one-time cleanup after an update from the release before Same Wi-Fi (phone_legacy)."""
+    try:
         raw = prwatch.read_raw()
-        if bool(raw.get("phone_access")) != value:
-            raw["phone_access"] = value
+        done, turn_off = phone_legacy.clean_up(WATCH_DIR, server_port(), raw)
+        if done:
+            log_setting(f"phone access: {done}")
+        if turn_off:
+            raw["phone_access"] = False
             prwatch.save_config(raw)
-            log_setting(f"phone access {'on' if value else 'off'}: {why}")
-    if not on:                                           # off first: the phone is refused even if Tailscale hangs
-        save(False, "switched off")
-    ok, message = (phone.turn_on if on else phone.turn_off)(server_port(), WATCH_DIR)
-    if ok and on:
-        save(True, message)
-        ACCESS.at = 0.0                                   # the next ts.net request reads the name again
-    if not ok:
-        message = message if on else f"off, the phone is refused now; the Tailscale rule is still there: {message}"
-        report("phone access", "error", f"Open on your phone: not switched {'on' if on else 'off'}: {message}",
-               fix_hint="Settings → Open on your phone says what is missing; fix it, then switch again.")
-    link = re.search(r"https://login\.tailscale\.com/\S+", message)
-    return {"ok": ok, "message": message, "link": link.group(0) if link else None, "phone": phone_answer()}
+            log_setting("phone access off: it now works over the same Wi-Fi; switch it on again in Settings")
+    except Exception as failure:
+        report("phone access", "warning", f"Open on your phone: the old setting was not cleaned up: {failure}",
+               traceback.format_exc())
 
 
 def skills_repoint():
@@ -2703,30 +2770,11 @@ def skills_repoint():
         pass
 
 
-def phone_repoint():
-    """At start: phone access on and the rule at another port (a new port after a restart): serve this one."""
-    try:
-        done = phone.repoint(settings_now(), server_port(), WATCH_DIR)
-    except Exception as failure:
-        done = False, str(failure)
-    if done and not done[0]:
-        report("phone access", "error", f"Open on your phone: the Tailscale rule not moved to this server: {done[1]}",
-               fix_hint="Settings → Open on your phone: switch it off and on again.")
-
-
-def phone_release():
-    """The server stops for good (not a restart after an update): pr-watch's serve rule goes with it."""
-    try:
-        done = phone.release(server_port(), WATCH_DIR)
-    except Exception as failure:
-        done = False, str(failure)
-    if done and not done[0]:
-        report("phone access", "warning", f"Open on your phone: the Tailscale rule not removed at stop: {done[1]}")
-
-
 def host_name(value):
-    """The Host header's name, lower case, without its port."""
+    """The Host header's name, lower case, without its port (an IPv6 address without its brackets)."""
     value = (value or "").strip().lower()
+    if value.startswith("[") and "]" in value:
+        return value[1:value.index("]")]
     return value.rsplit(":", 1)[0] if value.count(":") == 1 else value
 
 
@@ -2744,6 +2792,8 @@ def page(name):
 
 
 class Handler(BaseHTTPRequestHandler):
+    remote = False                                       # a request on the phone's listener (authorised)
+
     def log_message(self, *args):
         pass
 
@@ -2756,28 +2806,30 @@ class Handler(BaseHTTPRequestHandler):
                             f'{escape(text)}</p>').encode(), "text/html; charset=utf-8")
 
     def authorised(self):
-        """The Host (this Mac, or its Tailscale name while phone access is on), the Tailscale user (only this Mac's
-        own), the paths only the Mac itself may use, then the token."""
+        """The Host (this Mac; on the phone's listener its network address or <name>.local), the client (a device of
+        that network), the paths only the Mac itself may use, then the token."""
         self.keep_token = False
         parsed = urllib.parse.urlparse(self.path)
-        name, login = host_name(self.headers.get("Host")), self.headers.get("Tailscale-User-Login")
-        if name not in LOCAL_HOSTS:
-            if not (name and settings_now().get("phone_access") and name == ACCESS.known(name)[0]):
+        remote = getattr(self.server, "lan", False)
+        self.remote = remote
+        name = phone.plain(host_name(self.headers.get("Host"))) if remote else host_name(self.headers.get("Host"))
+        if remote:
+            if not phone.allowed_client(self.client_address[0], PHONE.cidr()):
+                self.refuse("This PR Watch answers only devices on its own network.")
+                return False
+            if not (settings_now().get("phone_access") and name in PHONE.hosts()):
                 self.refuse("This address does not open PR Watch.")
                 return False
-        if login is not None or name not in LOCAL_HOSTS:   # through serve: only this Mac's own Tailscale user
-            own = ACCESS.known()[1]
-            if not own or not login or login.strip().lower() != own.lower():
-                self.refuse("This PR Watch is private: only its owner's Tailscale account opens it.")
-                return False
-        if (name not in LOCAL_HOSTS or login is not None) and any(
+        elif name not in LOCAL_HOSTS:
+            self.refuse("This address does not open PR Watch.")
+            return False
+        if remote and any(
                 parsed.path == path or (path.endswith("/") and parsed.path.startswith(path)) for path in LOCAL_ONLY):
             self.refuse("This opens only on the Mac itself.")
             return False
-        remote = name not in LOCAL_HOSTS or login is not None
-        if remote and self.command == "POST":             # a page of another tailnet address cannot post here
+        if remote and self.command == "POST":             # a page of another address cannot post here
             origin = urllib.parse.urlparse(self.headers.get("Origin") or "")
-            if host_name(origin.netloc) != name:
+            if phone.plain(host_name(origin.netloc)) != name:
                 self.refuse("This opens only from PR Watch's own page.")
                 return False
         query = urllib.parse.parse_qs(parsed.query)
@@ -3004,7 +3056,8 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/api/config", "/api/config/rollback"):
             try:
                 if path == "/api/config":
-                    result = apply_config(request.get("config") or {}, bool(request.get("check")), request)
+                    result = apply_config(request.get("config") or {}, bool(request.get("check")), request,
+                                          remote=self.remote)
                 else:
                     result = rollback_config(request)
             except Exception as failure:
@@ -3330,8 +3383,8 @@ def main():
     if config_exists():
         threading.Thread(target=refresh, daemon=True).start()   # warm the cache while the browser opens
         threading.Thread(target=look_for_update, daemon=True).start()
-        threading.Thread(target=phone_repoint, daemon=True).start()
         skills_repoint()
+    threading.Thread(target=phone_loop, daemon=True).start()   # also after a first setup: it reads the switch
     threading.Thread(target=health_loop, daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
     if opening:
@@ -3340,8 +3393,7 @@ def main():
         print(url, flush=True)                           # not logged with --open: the URL carries the token
     server.serve_forever()
     terminal.close_all()                                 # detaches the open terminals: their sessions go on
-    if not RESTART["requested"].is_set():                 # a restart after an update keeps the port: the rule stays
-        phone_release()
+    phone_stop()                                         # the next server listens again (phone_follow)
     if RESTART["requested"].is_set():
         RESTART["handed_over"].wait(timeout=15)          # do not exit before the new server is started
 

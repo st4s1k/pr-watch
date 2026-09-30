@@ -2211,8 +2211,8 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
       <div class="repo-actions"><button id="addRules">Add them for me</button><button class="linkbtn" id="copyRules">Copy rules</button><span id="rulesResult" aria-live="polite"></span></div></div>
     <div class="field" id="phoneField"><label class="name" for="phoneOn">Open on your phone</label>
       <div><label class="switch small"><input type="checkbox" id="phoneOn" ${cfg.phone_access ? "checked" : ""}><span class="track"></span></label></div>
-      <div class="help">See your PRs and press the buttons from your phone, over Tailscale, your private network. Nothing is opened to the internet.</div>
-      <div class="help detail">Adds one Tailscale serve rule on this Mac: <code>tailscale serve --bg --https=443 http://127.0.0.1:&lt;port&gt;</code> (http on port 80 when your tailnet has no HTTPS certificates). Only your own Tailscale account gets in, and the address's token is still needed. Never Funnel; nothing else in Tailscale changes. The dashboard stays up while this is on; the setup and updates open only on the Mac.</div>
+      <div class="help">See your PRs and press the buttons from your phone, on the same Wi-Fi as this Mac. Nothing is opened to the internet.</div>
+      <div class="help detail">Plain http on your Wi-Fi: fine at home, not on public Wi-Fi. It stops by itself on another network. Only devices on that network get in, and the address's token is still needed. The dashboard stays up while this is on; the setup, updates and the terminal open only on the Mac.</div>
       <div class="phone" id="phoneState" aria-live="polite"></div></div>
     <details class="advanced" id="cfgAdvanced"><summary>Advanced <span class="meta">State folder, LaunchAgent name, Update from branch: nobody needs them day to day</span></summary>
       ${FIELDS.filter(f => f[4]).map(field).join("")}</details>`;
@@ -2237,7 +2237,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   drawTeams();
   cfgEdited();
 }
-// Open on your phone: pr-watch's Tailscale serve rule, its address and QR code, and each missing piece in one line
+// Open on your phone: the address on this Mac's Wi-Fi and its QR code, and each state in one plain line
 let phoneNow = null, phoneBusy = false;
 async function loadPhone() {
   try { phoneNow = await (await fetch("/api/phone" + Q, {cache: "no-store"})).json(); }
@@ -2248,10 +2248,10 @@ function drawPhone() {
   const box = $("phoneState");
   if (!box) return;
   const p = phoneNow;
-  if (!p) { box.innerHTML = '<div class="line info">Asking Tailscale…</div>'; return; }
+  if (!p) { box.innerHTML = '<div class="line info">Looking at the network…</div>'; return; }
   if (!phoneBusy) $("phoneOn").checked = !!p.on;
-  $("phoneOn").disabled = phoneBusy || (!p.on && (!p.installed || !p.running));   // nothing to switch on yet: its line says why
-  const line = l => `<div class="line ${esc(l.level)}">${esc(l.text)}${l.link ? ` <a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(l.link.replace(/^https:\/\//, ""))}</a>` : ""}</div>`;
+  $("phoneOn").disabled = phoneBusy;
+  const line = l => `<div class="line ${esc(l.level)}">${esc(l.text)}</div>`;
   const lines = level => (p.lines || []).filter(l => (l.level === "bad") === level).map(line).join("");   // what blocks it: first
   const addr = p.on && p.url ? `<div class="addr"><div class="rules" id="phoneUrl">${esc(p.url)}</div><button id="phoneCopy">Copy</button></div>`
     + (p.qr ? `<div class="qr" role="img" aria-label="QR code of the address: scan it with your phone's camera">${p.qr}</div>` : "")
@@ -2272,7 +2272,6 @@ async function switchPhone() {
   try {
     const r = await post("/api/phone", {on});
     if (r.phone) phoneNow = r.phone;
-    if (!r.ok && r.link && phoneNow) phoneNow.lines = [{text: r.message, link: r.link, level: "bad"}].concat(phoneNow.lines || []);   // e.g. serve to allow first
     if (r.phone && cfgLoaded) cfgLoaded.phone_access = r.phone.on;   // saved already (the server keeps it on a Save too)
     toast(r.ok ? (on ? "Open on your phone: on, " : "Open on your phone: off, ") + r.message : "Not switched: " + (r.message || "no answer"), !r.ok);
   } catch (failure) {

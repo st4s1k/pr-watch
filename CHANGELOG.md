@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Open on your phone over the same Wi-Fi, instead of Tailscale
+- **Changed** Settings → Open on your phone now works on the same Wi-Fi as the Mac: one switch, then the address and its QR code. The dashboard also listens on the Mac's Wi-Fi address (never a VPN's), answers only devices of that network, and the token is still needed. Plain http: fine at home, not on public Wi-Fi.
+- **Added** It remembers the network it was turned on in: on another network it stops by itself, back there it starts again. No network, or the port used by another app, is said in one line.
+- **Changed** From the phone, the setup, updates, Undo last save, the terminal and settings that point elsewhere (login, folders, reference repos, update branch and a few more) change only on the Mac. Uninstall switches it off.
+- **Removed** The Tailscale way. After this update pr-watch's old serve rule is removed once (only that rule), and Open on your phone starts off: switch it on again in Settings.
+
 ## v1.22.0 · 2026-09-30
 
 ### The README is short; the details moved to docs/

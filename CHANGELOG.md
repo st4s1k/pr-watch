@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.25.0 · 2026-10-01
 
 ### Uninstall leaves nothing behind, from the dashboard
 - **Added** **Uninstall PR Watch…** in ⚙ Settings and in the app's menu-bar menu, not only on the setup page. One

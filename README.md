@@ -94,7 +94,8 @@ A git checkout gets the same window and menu bar, built on your Mac: `./install.
    ├── events.log · actions.log ─ state folder, health.json (what the last check found), errors.log
    ├── Stale-main guard ───────── posts / takes back one change request per stale PR
    ├── background reviews ─────── Claude Code in tmux, one PR at a time (automatic review on)
-   └── update check ──────────── this repo's releases (git fetch; the app: GitHub's release list), every 6 h
+   └── update check ──────────── this repo's releases (git fetch; the app: GitHub's release list), every 6 h;
+                                 a quick look at the release list every 5 min
         ▲
  dashboard  (the app's window, or a browser → a local page on 127.0.0.1, token-protected; the setup page too;
              the menu bar shows the "your turn" count)
@@ -145,7 +146,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 | `label` | Name of the background job | `local.pr-watch` |
 | `auto_review` | `{enabled, hours, max_lines, max_per_day, background, session_minutes, stay_open_minutes, quiet_minutes, model, effort}` — whether a coding agent reviews new events by itself, when (`hours: {from, to}`, local time, 24 h), and its limits; per repo `"auto_review": false`. `background`: the watcher starts that session itself, in tmux; `session_minutes`: the time limit of one pass; `stay_open_minutes`: how long a session stays open for questions after its pass; `quiet_minutes`: how long a PR must have no new event before its pass starts; `model` (`sonnet`, `opus`) and `effort` (`low` to `max`): what the background session runs with | on, 08:00–19:00, no limits, in the background, 30 min, 30 min, 5 min, Claude Code's own model and effort |
 | `auto_update` | Install a new release by itself when it is safe | `false` |
-| `update_check_interval` | Seconds between the watcher's looks for a new release of this tool, also while paused and in Manual (the dashboard also looks when it starts); `0` turns both off. A value in `config.json` stays until you change it | `21600` (6 h) |
+| `update_check_interval` | Seconds between the watcher's looks for a new release of this tool, also while paused and in Manual (the dashboard also looks when it starts); between two, a quick look every 5 min asks whether the release list changed; `0` turns all of them off. A value in `config.json` stays until you change it | `21600` (6 h) |
 | `update_branch` | The branch whose releases (tags like `v1.2.0`) this copy installs, e.g. `main` or `origin/main`; empty = the branch this copy tracks | — |
 | `jira_site` · `jira_team` · `tickets_dir` | Used by the review skills | `tickets_dir`: `~/tickets` |
 | `reference_repos` | Local git folders the review skills read for decisions and contracts (e.g. an architecture repo, a shared library). Always at their latest main: `bin/refs.py sync` fetches them, and reads go to `origin/<default branch>` at the commit fetched, never to the folder's files; nothing there is pulled, checked out or reset. ⚙ Settings shows each one's last fetch ("fetched 5 min ago · main at abc1234") with **Fetch now** | — |
@@ -210,7 +211,7 @@ Every error pr-watch runs into goes to `<state_dir>/errors.log`, once per distin
 
 ## Updating
 
-New versions come as **releases**: a tag like `v1.2.0` on the upstream branch. A commit on `main` that is in no release yet is never installed. The dashboard looks for a new release when it starts, and the watcher every 6 hours (`update_check_interval`; `0` turns both off); a look that failed, e.g. offline, is tried again after 30 minutes. This goes on while the watcher is paused and in Manual: they stop the PR checks, never updates (an update posts nothing on GitHub). When there is one:
+New versions come as **releases**: a tag like `v1.2.0` on the upstream branch. A commit on `main` that is in no release yet is never installed. The dashboard looks for a new release when it starts, and the watcher every 6 hours (`update_check_interval`; `0` turns both off); a look that failed, e.g. offline, is tried again after 30 minutes. Between two, the watcher asks GitHub every 5 minutes, and right after the Mac wakes, whether the release list changed (a conditional request: an unchanged answer is tiny and, with a gh login, does not count against the API limit); a changed list runs the full look at once, so a new release shows within 5 minutes. This goes on while the watcher is paused and in Manual: they stop the PR checks, never updates (an update posts nothing on GitHub). When there is one:
 
 1. You get **one** notification, and a green **Update** button appears in the dashboard (its tooltip names the release).
 2. Click it to read what changed — the section of every release after yours, from [CHANGELOG.md](CHANGELOG.md), so two releases behind shows both — then **Update now** (or **Cancel**).

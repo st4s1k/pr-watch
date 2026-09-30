@@ -28,7 +28,8 @@ the code uses; api graphql: the reviewThreads query (paged by first and after), 
 databaseId, state, isMinimized, body, author; with comments(last: N), the issue comments too), and any mutation
 recorded as a write, minimizeComment (the review's or comment's "minimized") and resolveReviewThread (the thread's isResolved) also applied; pr list; pr view; release
 create (recorded with the folder it ran in and its notes), release upload (recorded with each file's name and
-SHA-256), release edit (recorded), release download -p <name> -D <folder>; api repos/<owner>/<name>/releases; repo
+SHA-256), release edit (recorded), release download -p <name> -D <folder>; api repos/<owner>/<name>/releases
+(with -i: the head too, its Etag the list's hash; -H "If-None-Match: <that Etag>": 304, gh's exit 1); repo
 clone (a git clone of the local bare "remote" $HOME/remotes/<owner>/<name>.git, made empty the first time;
 Sandbox.push_to pushes to it).
 Anything else fails loudly and is logged as "unhandled".
@@ -206,7 +207,7 @@ def auth():
 
 def api():
     args = ARGS[1:]
-    method, fields, stdin, expr, target = None, {}, None, None, None
+    method, fields, stdin, expr, target, headers, include = None, {}, None, None, None, {}, False
     i = 0
     while i < len(args):
         arg = args[i]
@@ -219,8 +220,10 @@ def api():
         elif arg in ("--jq", "-q"):
             expr = args[i + 1]; i += 2
         elif arg in ("-H", "--header"):
-            i += 2
-        elif arg in ("--paginate", "--silent", "-i", "--include"):
+            key, _, value = args[i + 1].partition(":"); headers[key.strip().lower()] = value.strip(); i += 2
+        elif arg in ("-i", "--include"):
+            include = True; i += 1
+        elif arg in ("--paginate", "--silent"):
             i += 1
         else:
             target = arg; i += 1
@@ -258,6 +261,14 @@ def api():
     if not found:
         die(f"fake gh: no fixture for GET {target}", kind="api")
     full, rest = found.group(1), found.group(2) or ""
+    if rest == "/releases" and include:                # the quick look: a conditional request, as real gh shows it
+        listed = releases(full)
+        etag = 'W/"' + hashlib.sha256(json.dumps(listed, sort_keys=True).encode()).hexdigest() + '"'
+        if headers.get("if-none-match") == etag:       # real gh prints the head and exits 1 on a 304
+            print(f"HTTP/2.0 304 Not Modified\nEtag: {etag}\n")
+            die("gh: HTTP 304")
+        print(f"HTTP/2.0 200 OK\nContent-Type: application/json; charset=utf-8\nEtag: {etag}\n\n{json.dumps(listed)}")
+        return
     if rest == "/releases":
         return emit(releases(full), expr)
     data = repo(full)

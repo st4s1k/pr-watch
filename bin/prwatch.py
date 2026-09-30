@@ -138,12 +138,16 @@ CHECK_NOW_FILE = ".pr-watchd.check-now"                # Check now asked for a c
                                                        # (in Manual only such a start checks)
 DONE_FILE = ".pr-watchd.done"                          # when the last check ended: the next is due check_interval later
 ALONE_FILE = ".pr-watchd.update-step"                  # when the update step last ran alone (paused, Manual)
+LOOK_FILE = ".pr-watchd.release-look"                  # when the watcher last looked for a new release
+                                                       # (release_look_due)
 QUIET_FILE = ".pr-watchd.quiet-step"                   # when a background pass last started alone, at the end of
                                                        # a PR's quiet wait (quiet_due)
 TICK = 10                                              # the LaunchAgent starts the watcher this often (not Manual): a
                                                        # due check starts at most 10 s late, and launchd starts a job
                                                        # no more often anyway (its default ThrottleInterval, which
                                                        # holds a kickstart too: Check now waits up to 10 s for it)
+RELEASE_LOOK = 300                                     # the quick look for a new release (update.quick_check) this
+                                                       # often, at the first start after the Mac wakes too
 UPDATE_TICK = 300                                      # the update step alone runs this often, in Manual (the
                                                        # LaunchAgent starts the watcher this often) and paused (the
                                                        # shortest update_check_interval: no look, and no retry 30 min
@@ -391,7 +395,8 @@ def tick_due():
     Check now asked for one (CHECK_NOW_FILE). Outside the working hours after_hours_interval after it (Off: none),
     and between two the update step alone, every UPDATE_TICK (ALONE_FILE). Paused, the start runs the update step
     alone, every UPDATE_TICK (ALONE_FILE). In Manual every start runs: pr-watchd.py decides (only Check now checks).
-    Shut down (off_state): nothing, also no update step.
+    In the hours between two checks, the update step alone when the quick look for a new release is due
+    (release_look_due). Shut down (off_state): nothing, also no update step.
     A config.json it cannot read, or a check_interval that is not a number: nothing, quietly (the Health panel's
     Config line says what is wrong)."""
     try:
@@ -411,7 +416,7 @@ def tick_due():
         return True
     if after_hours(config, now):                        # the slow check, and the update step alone between two
         return not after_hours_idle(config, now) or not recent(state, ALONE_FILE, UPDATE_TICK, now)
-    return not recent(state, DONE_FILE, every, now) or quiet_due(config, now)
+    return not recent(state, DONE_FILE, every, now) or quiet_due(config, now) or release_look_due(config, now)
 
 
 def quiet_until(config, entry):
@@ -428,6 +433,17 @@ def quiet_until(config, entry):
         return parse_stamp(entry["at"]) + timedelta(minutes=quiet)
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def release_look_due(config, now=None):
+    """True when the quick look for a new release is due: updates are on (update_check_interval) and the last look
+    (LOOK_FILE) is RELEASE_LOOK old, less 30 s (a start a few seconds early still looks). A Mac that slept past it
+    looks at the first start after it wakes: launchd starts a job whose interval passed in sleep at the wake."""
+    try:
+        every = int(config.get("update_check_interval") or 0)
+    except (TypeError, ValueError):
+        return False
+    return every > 0 and not recent(config["state_dir"], LOOK_FILE, RELEASE_LOOK - 30, now or clock())
 
 
 def quiet_due(config, now):

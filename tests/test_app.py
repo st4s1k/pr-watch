@@ -720,6 +720,55 @@ class Unbuilt(unittest.TestCase, App):
         self.assertEqual((code, answer["message"]), (409, f"could not fetch the update: {why}"))
 
 
+    def test_the_quick_look_finds_a_new_release_on_an_enterprise_host(self):
+        """The watcher's quick look every 5 min: one request for the release list with the last answer's ETag. The
+        first one (no ETag yet) and a changed list run the full look; an unchanged one is a 304 and nothing more."""
+        self.box.hosts(lambda hosts: hosts.update({"github.example.com": {"login": "someone", "state": "ok"}}))
+
+        def release(tag):
+            return {"tag_name": tag, "published_at": "2026-09-30T08:00:00Z", "body": NOTES,
+                    "assets": [{"name": "PR-Watch.dmg", "path": "/nowhere"},
+                               {"name": "PR-Watch.dmg.sha256", "path": "/nowhere"}]}
+
+        def quick():
+            looked = self.py("update.py", "quick-check")
+            self.assertEqual(looked.returncode, 0, looked.stderr)
+            return json.loads(looked.stdout)
+
+        self.releases(release("v1.0.0"))
+        self.assertEqual((quick()["version"], quick()), ("v1.0.0", None), "the first one looks; the next is a 304")
+        self.releases(release("v1.1.0"), release("v1.0.0"))
+        found = quick()
+        self.assertEqual((found["newVersion"], found["behind"]), ("v1.1.0", 1))
+        asked = [call for call in self.box.calls() if "releases" in " ".join(call["args"])]
+        self.assertEqual({call["host"] for call in asked}, {"github.example.com"})
+        self.assertEqual([(call["args"][1], any(arg.startswith("If-None-Match: W/") for arg in call["args"]))
+                          for call in asked],
+                         [("-i", False), ("repos/acme/pr-watch/releases?per_page=30", False), ("-i", True),
+                          ("-i", True), ("repos/acme/pr-watch/releases?per_page=30", False)],
+                         "a full look (the plain list) only after a changed answer")
+
+    def test_without_a_gh_login_the_quick_look_reads_github_com_s_address(self):
+        """github.com answers without a login: the quick look reads the address (here a file://, whose hash is its
+        ETag) when gh cannot."""
+        with open(os.path.join(self.app, PART, "UPSTREAM"), "w") as out:
+            out.write(UPSTREAM + "\n")
+        self.box.hosts(lambda hosts: hosts["github.com"].update(state="logged-out"))
+
+        def release(tag):
+            return {"tag_name": tag, "published_at": "2026-09-30T08:00:00Z", "body": NOTES,
+                    "assets": [{"name": "PR-Watch.dmg"}, {"name": "PR-Watch.dmg.sha256"}]}
+
+        def quick():
+            looked = self.py("update.py", "quick-check", env={"PR_WATCH_RELEASES_API": "file://" + listing})
+            self.assertEqual(looked.returncode, 0, looked.stderr)
+            return json.loads(looked.stdout)
+
+        listing = self.releases(release("v1.0.0"))
+        self.assertEqual((quick()["version"], quick()), ("v1.0.0", None), "the first one looks; then unchanged")
+        self.releases(release("v1.1.0"), release("v1.0.0"))
+        self.assertEqual(quick()["newVersion"], "v1.1.0")
+
     def test_uninstall_in_the_app_leaves_the_desktop_app_of_a_checkout(self):
         desktop = os.path.join(self.box.home, "Desktop", "Test PR watch.app")
         os.makedirs(desktop)

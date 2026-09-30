@@ -818,6 +818,80 @@ class PausedOrManual(Copies):
         on = self.box.run([os.path.join(self.installed, "bin", "pr-watch-ctl.sh"), "power-on"], env=quiet)
         self.assertEqual((on.returncode, self.loaded()), (0, True), on.stdout + on.stderr)
 
+class QuickLook(Copies):
+    """A new release arrives within 5 minutes: between two full looks (6 h), the watcher asks GitHub for the release
+    list every 5 min with the last answer's ETag (If-None-Match). Unchanged is a 304 and nothing more; a changed list
+    runs the full look at once, and a new release is announced as any. The installed copy's remote reads as
+    github.com/acme/pr-watch (git reaches it as the local remote.git, through url.insteadOf); paused, so no start
+    checks PRs. On the clock the test moves (PR_WATCH_NOW)."""
+
+    def setUp(self):
+        super().setUp()
+        address = "https://github.com/acme/pr-watch.git"
+        self.git(self.installed, "remote", "set-url", "origin", address)
+        self.git(self.installed, "config", f"url.{self.remote}.insteadOf", address)
+        self.box.edit_config(lambda c: c.update(update_check_interval=21600,
+                                                working_hours={"from": "00:00", "to": "00:00"}))
+        self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "prwatch.py"), "pause-write", "0"])
+        self.listed("v1.0.0")
+
+    def listed(self, *tags):
+        """The fake gh's release list of acme/pr-watch."""
+        folder = os.path.join(self.box.fake, "fixtures", "releases")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "acme__pr-watch.json"), "w") as out:
+            json.dump([{"tag_name": tag, "draft": False, "prerelease": False, "assets": []} for tag in tags], out)
+
+    def start(self, minutes):
+        """One start of the watcher `minutes` from now. Returns the release-list requests it made."""
+        calls = len(self.box.calls())
+        moment = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        started = self.cycle(PR_WATCH_NOW=moment)
+        self.assertEqual(started.returncode, 0, started.stderr)
+        return [call["args"] for call in self.box.calls()[calls:]
+                if "repos/acme/pr-watch/releases?per_page=30" in call["args"]]
+
+    def test_a_new_release_is_seen_within_5_minutes(self):
+        self.assertEqual(self.start(0), [], "the first start: the full look (git), no quick look")
+        self.assertEqual(self.saved().get("behind"), 0)
+        self.assertEqual(self.start(2), [], "2 min later: none")
+        asked = self.start(5)
+        self.assertEqual(asked, [["api", "-i", "repos/acme/pr-watch/releases?per_page=30"]], "no ETag yet")
+        self.commit("v2", V110, V100, tag="v1.1.0", push=True)      # the tag is out, its release not yet
+        asked = self.start(10)
+        self.assertEqual([args[:3] + [args[4][:len("If-None-Match: W/")]] for args in asked],
+                         [["api", "-i", "repos/acme/pr-watch/releases?per_page=30", "If-None-Match: W/"]])
+        self.assertEqual((self.saved().get("behind"), self.texts()), (0, []), "a 304: no full look, no fetch")
+        self.listed("v1.1.0", "v1.0.0")                              # the release is published
+        self.assertEqual(len(self.start(15)), 1)
+        self.assertEqual((self.saved()["newVersion"], self.saved()["behind"]), ("v1.1.0", 1), "the full look ran")
+        self.assertEqual(self.texts(), ["Update available: v1.1.0"])
+        self.assertEqual(self.start(16), [])
+        self.assertEqual(len(self.start(90)), 1, "a Mac that slept: its first start after the wake looks")
+        self.assertEqual(self.texts(), ["Update available: v1.1.0"], "once")
+        self.assertEqual(self.box.mutations(), [])
+        self.box.edit_config(lambda c: c.update(update_check_interval=0))
+        self.assertEqual(self.start(200), [], "updates off: no quick look either")
+
+    def test_a_start_between_two_checks_looks_when_the_look_is_due(self):
+        """Not paused, a check every hour: the 10 s tick starts the update step alone when the quick look is due."""
+        os.remove(os.path.join(self.box.state, ".pr-watchd.paused"))
+        self.box.edit_config(lambda c: c.update(check_interval=3600))
+
+        def tick(minutes):
+            calls = len(self.box.calls())
+            moment = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            started = self.cycle(PR_WATCH_TICK="1", PR_WATCH_NOW=moment)
+            self.assertEqual(started.returncode, 0, started.stderr)
+            return [call["args"][:2] for call in self.box.calls()[calls:]]
+
+        self.assertTrue(tick(0), "the first check")
+        checked = self.box.state_file(".pr-watchd.last")
+        self.assertEqual(tick(2), [], "nothing due: nothing")
+        self.assertEqual(tick(5), [["api", "-i"]], "the quick look alone: no PR check")
+        self.assertEqual(self.box.state_file(".pr-watchd.last"), checked)
+
+
 class Release(Copies):
     """bin/release.sh in src, with two changes under "## Unreleased": its checks, a dry run, a release. The README
     pictures come from a stub (RELEASE_PICTURES, or stubs of the picture scripts): themes.png with the version in it,

@@ -322,8 +322,9 @@ and a guard hold you dismissed; pr-watch lists every refused step in its Errors 
   at all (no wake-ups, zero usage), and review only on request. Outside the working hours the Monitor stays
   armed, but the waiting list says `for reference only`: start no pass from it, only on request. Switches:
   the dashboard (header, the hours next to the switch, and per repo), Settings, or
-  `pr-watch-ctl.sh auto-review-on|off [repo]` / `auto-review-hours <from> <to>`; config `auto_review`
-  {enabled, hours {from, to} (local time, 24 h; the same time twice = all day), max_lines, max_per_day},
+  `pr-watch-ctl.sh auto-review-on|off [repo]` / `auto-review-hours <from> <to>|on|off`; config `auto_review`
+  {enabled, max_lines, max_per_day} and `working_hours` {on (off: always working), from, to (local time, 24 h;
+  the same time twice = all day)},
   per repo `"auto_review": false`. The "auto" decisions are counted per local day in
   `<state_dir>/review-count.json`.
   Why: not everyone has a large usage plan ("some people don't have [a large plan] like me, limited

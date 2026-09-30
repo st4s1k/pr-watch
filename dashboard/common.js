@@ -143,8 +143,8 @@ const HAND_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" st
 const TIME_PRESETS = {                                  // [seconds, button, tooltip]
   check: [[0, "Manual", "Manual: checks only when you press Check now"], [60, "1m", "Every minute"], [300, "5m", "Every 5 minutes"],
           [900, "15m", "Every 15 minutes"], [1800, "30m", "Every 30 minutes"], [3600, "1h", "Every hour"]],
-  after: [[0, "Off", "Off: no check until the working hours start"], [1800, "30m", "Every 30 minutes"], [3600, "1h", "Every hour"],
-          [7200, "2h", "Every 2 hours"]],
+  after: [[0, "Manual", "Manual: after hours only Check now checks"], [60, "1m", "Every minute"], [300, "5m", "Every 5 minutes"],
+          [900, "15m", "Every 15 minutes"], [1800, "30m", "Every 30 minutes"], [3600, "1h", "Every hour"]],
   update: [[0, "Off", "Off: no look by itself; Check for updates still works"], [300, "5m", "Every 5 minutes"], [1800, "30m", "Every 30 minutes"],
            [3600, "1h", "Every hour"], [21600, "6h", "Every 6 hours"], [86400, "1 day", "Once a day"]],
 };
@@ -167,7 +167,7 @@ function timeField(o) {
   const at = presets.findIndex(([s]) => s === lit);
   const shown = value !== "" && at < 0 && Number.isFinite(value) ? timeShown(value) : null;
   const buttons = presets.map(([s, name, title], i) => {
-    const hand = s === 0 && o.kind === "check";
+    const hand = s === 0 && o.kind !== "update";   // Manual: a still hand
     return `<button type="button" role="radio" data-s="${s}" class="${i === at ? "on" : ""}" aria-checked="${i === at}" tabindex="${i === Math.max(at, 0) ? 0 : -1}"`
       + ` title="${escape(title)}"${hand ? ` aria-label="${escape(name)}"` : ""}>${hand ? HAND_ICON : escape(name)}</button>`;
   }).join("");

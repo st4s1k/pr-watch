@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Working hours are optional: off means always working
+- **Added** A **Working hours** switch next to the hours, in ⚙ Settings and in the setup. Off: always working, with
+  checks at the interval, notifications and automatic review at any hour; the header says **always** in place of
+  the times. A new install starts with it off; a config with hours keeps them on, and off keeps the times.
+- **Changed** Outside the working hours the chip's button says **after hours · every 1h ▾**, with a moon; its menu
+  sets the interval for the hours and for after hours.
+- **Changed** The after-hours check takes the same values as the check interval, 1 min too; **Manual** (was Off)
+  means only Check now checks until the hours start.
+
 ## v1.26.0 · 2026-10-01
 
 ### Release notes: a tag on every line, wrapped lines joined

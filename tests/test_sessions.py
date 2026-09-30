@@ -742,6 +742,12 @@ class WatchOwner(unittest.TestCase):
         self.assertIn("\nPRs waiting for a review pass, for reference only: automatic review is paused until tomorrow "
                       "08:00 (outside 08:00–19:00), so review one only when the person asks:\napi PR ", late,
                       "the list starts no pass by itself (the Monitor prints the same list when it takes the watch)")
+        done = self.box.run([CTL, "auto-review-hours", "off"], env=clock)
+        self.assertEqual((done.returncode, done.stdout), (0, "Working hours: off, always working\n"))
+        self.assertIn("Automatic review: on · always · PRs up to 400 lines\n", self.start("session-a", dict(at(minutes=9 * 60), TZ="UTC")),
+                      "off: always working, also at 19:00")
+        done = self.box.run([CTL, "auto-review-hours", "on"], env=clock)
+        self.assertEqual((done.returncode, done.stdout), (0, "Working hours: 08:00–19:00 (active now)\n"), "the times came back")
 
     def test_automatic_review_off_takes_no_watch(self):
         self.box.edit_config(lambda c: c["auto_review"].update(enabled=False))

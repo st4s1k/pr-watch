@@ -95,6 +95,13 @@ def hexed(css):
     return "#" + "".join(f"{int(float(value)):02x}" for value in re.findall(r"[\d.]+", css)[:3])
 
 
+def srgb_hexed(css):
+    """"color(srgb 0.8 0.85 0.95)" (a color-mix() as Chrome reports it), or "rgb(…)", as "#rrggbb"."""
+    if not css.startswith("color(srgb"):
+        return hexed(css)
+    return "#" + "".join(f"{round(float(value) * 255):02x}" for value in re.findall(r"[\d.]+", css)[:3])
+
+
 def brightened(colour, factor):
     """A colour under filter: brightness(factor), which scales each channel."""
     return "#" + "".join(f"{min(255, round(value * factor)):02x}" for value in rgb(colour))
@@ -638,11 +645,13 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"(() => {{ state.watcher.interval = 60; renderChip(); return {manual}; }})()"), [False, False])
         local = datetime(2026, 9, 28, 16, 0, tzinfo=timezone.utc).astimezone().strftime("%H:%M")   # the page's local time
         night = "{checking: false, lastCheck: at(1200), lastFinished: at(1190), afterHours: {every: %d, next: '2026-09-28T16:00:00Z', from: '08:00'}}"
-        self.assertEqual(chip(ok, night % 3600), ["after hours", "next check " + local, "ring"],
+        said = chip(ok, night % 3600)                     # the pill says "after hours": the chip its state
+        self.assertEqual([said[0][:5], *said[1:]], ["OK · ", "next check " + local, "ring"],
                          "outside the working hours: the time of the next slow check, not a countdown in seconds")
         self.assertIn("a check every 1 h, no notifications", page.js("$('chip').title"))
-        self.assertEqual(chip(ok, night % 0), ["after hours", "next check " + local, "ring"], "Off: the start of the hours")
-        self.assertIn("no checks until they start", page.js("$('chip').title"))
+        said = chip(ok, night % 0)
+        self.assertEqual([said[0][:5], *said[1:]], ["OK · ", "next check " + local, "ring"], "Manual after hours: the start of the hours")
+        self.assertIn("manual, only Check now checks until they start", page.js("$('chip').title"))
         self.assertEqual(chip(ok, "{interval: 0, checking: false, lastCheck: null, lastFinished: null,"
                                   " afterHours: {every: 3600, next: null, from: '08:00'}}")[0], "manual · no check yet",
                          "Manual keeps its rule")
@@ -928,12 +937,12 @@ class Pages(unittest.TestCase):
         self.assertIn("notify only (outside 08:00–19:00)", card)
         type_in("hoursTo", "22:00", "Enter")
         self.assertEqual(toast(), ("Working hours: 08:00–22:00 (active now)", False))
-        self.assertEqual(saved(), {"from": "08:00", "to": "22:00"})
+        self.assertEqual(saved(), {"on": True, "from": "08:00", "to": "22:00"})
         self.assertEqual(page.js(shown), ["08:00", "22:00", "active now"])
         self.assertTrue(page.js("document.getElementById('hoursState').classList.contains('on')"))
         type_in("hoursFrom", "25:00", "Tab")
         self.assertEqual(toast(), ("Not saved: 25:00 is not a time of day, 24 h (HH:MM, e.g. 08:00)", True))
-        self.assertEqual(saved(), {"from": "08:00", "to": "22:00"}, "a wrong time writes nothing")
+        self.assertEqual(saved(), {"on": True, "from": "08:00", "to": "22:00"}, "a wrong time writes nothing")
         self.assertEqual(page.js(shown), ["08:00", "22:00", "active now"], "the field shows the hours in force again")
         type_in("hoursTo", "24:00", "Enter")                # Enter: the field keeps the focus
         self.assertEqual(toast(), ("Not saved: 24:00 is not a time of day, 24 h (HH:MM, e.g. 08:00)", True))
@@ -956,7 +965,7 @@ class Pages(unittest.TestCase):
         self.type_in(page, "f_working_hours_to", "")   # empty: the default
         page.click("#cfgSave")
         page.wait("!document.getElementById('settings').classList.contains('open')")
-        self.assertEqual(saved(), {"from": "08:00", "to": "19:00"})
+        self.assertEqual(saved(), {"on": True, "from": "08:00", "to": "19:00"})
         page.wait("document.getElementById('hoursTo').value === '19:00'")
         self.assertEqual(page.js(shown), ["08:00", "19:00", "paused until tomorrow 08:00"])
         setup = self.page(f"{base}/setup?t={token}", box=box,     # the setup page's Options step shows them too
@@ -967,7 +976,7 @@ class Pages(unittest.TestCase):
         setup.js("(f => { f.value = '06:00'; f.dispatchEvent(new Event('input')); })(document.getElementById('hoursTo'))")
         setup.js("(f => { f.value = '22:00'; f.dispatchEvent(new Event('input')); step = 4; render(); })(document.getElementById('hoursFrom'))")
         self.assertIn("automatic review 22:00–06:00", setup.js("document.querySelector('.summary').textContent"))
-        self.assertEqual(setup.js("buildConfig().working_hours"), {"from": "22:00", "to": "06:00"})
+        self.assertEqual(setup.js("buildConfig().working_hours"), {"on": True, "from": "22:00", "to": "06:00"})
         setup.js("step = 2; render()")
         setup.js("(f => { f.value = '22:00'; f.dispatchEvent(new Event('input')); step = 4; render(); })(document.getElementById('hoursTo'))")
         self.assertIn("automatic review all day", setup.js("document.querySelector('.summary').textContent"),
@@ -975,6 +984,88 @@ class Pages(unittest.TestCase):
         page.click("#autoReview")                         # off: the hours and their state stay (the whole checker's)
         page.wait("state.autoReview.enabled === false")
         self.assertEqual(page.js(shown), ["08:00", "19:00", "paused until tomorrow 08:00"])
+        self.assertEqual(page.errors() + setup.errors(), [])
+
+    def test_working_hours_are_optional_and_the_pill_serves_both_intervals(self):
+        """Outside the working hours the chip's pill says the after-hours interval ("after hours · every 1h", a
+        moon, a night tint readable in every theme); its menu has "after hours" first, then "hours", and a pick
+        there writes after_hours_interval. The switch next to the hours turns them off at once: "always" in place of
+        the times (one line on a phone), one plain picker; Settings greys the times, which stay; the setup page has
+        the same switch."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c.update(working_hours={"from": "08:00", "to": "19:00"}))   # saved before the switch: on
+        clock = os.path.join(box.tmp, "now")
+        with open(clock, "w") as out:
+            out.write("2026-09-25T12:30:00Z")             # 21:30 in Tokyo
+        proc, base, token = box.start_server(env={"PR_WATCH_NOW": clock, "TZ": "Asia/Tokyo"})
+        page = self.page(f"{base}/?t={token}", box=box)
+
+        def saved():
+            with open(box.config) as source:
+                config = json.load(source)
+            return config["working_hours"], config.get("after_hours_interval"), config["check_interval"]
+
+        pill = "[$('everyBtn').textContent, $('everyBtn').classList.contains('night'), !!$('everyBtn').querySelector('svg.moon')]"
+        self.assertEqual(page.js(pill), ["after hours · every 1h▾", True, True])
+        self.assertIn("Working hours 08:00–19:00: every 1 min · after hours: every 1 h", page.js("$('everyBtn').title"))
+        for theme in THEMES:
+            page.js(f"applyTheme('{theme}')")
+            colour, under = page.js("[getComputedStyle($('everyBtn')).color, getComputedStyle($('everyBtn')).backgroundColor]")
+            with self.subTest(theme=theme):                # color-mix() reads as "color(srgb 0.8 0.85 0.95)"
+                self.assertGreaterEqual(contrast(hexed(colour), srgb_hexed(under)), 4.5, (colour, under))
+        page.js("applyTheme(themeChoice())")
+        page.click("#everyBtn")
+        page.wait("!document.getElementById('everyMenu').hidden")
+        self.assertEqual(page.js("[...document.querySelectorAll('#everyMenu .msec')].map(e => e.textContent)"), ["after hours", "hours"],
+                         "the one in force first")
+        self.assertEqual(page.js("[document.querySelectorAll('#everyMenu [role=menuitem]').length, document.activeElement.textContent,"
+                                 " document.activeElement.dataset.after]"), [12, "1 hour", "1"])
+        page.click('#everyMenu [data-after="1"][data-every="60"]')
+        self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
+                         "after hours: checking every 1 min")
+        self.assertEqual(saved(), ({"from": "08:00", "to": "19:00"}, 60, 60), "check_interval untouched")
+        self.assertEqual(page.js(pill), ["after hours · every 1m▾", True, True])
+        page.js("document.getElementById('toast').className = 'toast'")
+        page.click("#hoursOn")                            # off: always working
+        self.assertEqual(page.js("[$('hoursState').textContent, $('hoursTimes').hidden]"), ["always", True], "at once")
+        self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
+                         "Working hours: off, always working")
+        self.assertEqual(saved(), ({"on": False, "from": "08:00", "to": "19:00"}, 60, 60), "the times are kept")
+        page.wait("!state.watcher.afterHours")
+        self.assertEqual(page.js(pill), ["every 1m▾", False, False])
+        self.assertEqual(page.js("[document.querySelectorAll('#everyMenu .msec').length, document.querySelectorAll('#everyMenu [role=menuitem]').length]"),
+                         [0, 6], "one plain picker")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+        page.js("new Promise(done => { const wait = () => innerWidth === 390 ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+        self.assertLess(page.js("$('autoHours').getBoundingClientRect().height"), 26, "the switch and \"always\" keep to one line")
+        page.call("Emulation.clearDeviceMetricsOverride", {})
+        page.click("#gearBtn")                            # Settings: the switch off, the times and the after-hours check greyed
+        page.wait("cfgDrawn && !!document.getElementById('f_working_hours_on')")
+        dim = "['f_working_hours_from', 'f_working_hours_to', 'f_after_hours_interval'].map(id => $(id).closest('.field').classList.contains('dim'))"
+        self.assertEqual(page.js("$('f_working_hours_on').checked"), False)
+        self.assertEqual(page.js(dim), [True, True, True])
+        self.assertEqual(page.js("presetFromConfig(cfgLoaded).hours"), {"from": "", "to": ""},
+                         "a preset made from it carries no hours, so applying it leaves theirs")
+        self.assertEqual(page.js("[...$('f_after_hours_interval').querySelectorAll('[data-s]')].map(b => b.dataset.s)"),
+                         ["0", "60", "300", "900", "1800", "3600"], "the same values as the check interval")
+        page.click("#f_working_hours_on")
+        self.assertEqual(page.js(dim), [False, False, False])
+        page.click("#cfgSave")
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.assertEqual(saved()[0], {"on": True, "from": "08:00", "to": "19:00"})
+        page.wait("state.watcher.afterHours && $('everyBtn').classList.contains('night')")
+        setup = self.page(f"{base}/setup?t={token}", box=box,
+                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        setup.js("step = 2; render()")
+        self.assertEqual(setup.js("[$('hoursOn').checked, $('hoursPair').hidden]"), [True, False])
+        setup.click("#hoursOn")
+        self.assertEqual(setup.js("[$('hoursPair').hidden, $('hoursHint').textContent.startsWith('Off: always working')]"), [True, True])
+        setup.js("step = 4; render()")
+        self.assertIn("automatic review always", setup.js("document.querySelector('.summary').textContent"))
+        self.assertEqual(setup.js("buildConfig().working_hours"), {"on": False, "from": "08:00", "to": "19:00"})
+        fresh = setup.js("(() => { const c = S.config; S.config = {}; const a = initialAnswers(); S.config = c; return a.hoursOn; })()")
+        self.assertEqual(fresh, False, "a new install: off")
         self.assertEqual(page.errors() + setup.errors(), [])
 
     def test_recent_shows_five_a_page_newest_first_and_keeps_the_page(self):
@@ -1413,13 +1504,13 @@ class Pages(unittest.TestCase):
                  "auto_review.max_per_day": "2.5", "working_hours.from": "24:00", "working_hours.to": "7pm",
                  "auto_review.session_minutes": "0", "auto_review.stay_open_minutes": "-1", "update_check_interval": "299",
                  "update_branch": "no branch", "auto_review.quiet_minutes": "-1",
-                 "after_hours_interval": "299"}
+                 "after_hours_interval": "59"}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         edge = {"check_interval": "30", "update_check_interval": "300", "errors.still_failing_minutes": "0",
                 "auto_review.max_lines": "1", "auto_review.max_per_day": "0", "working_hours.from": "7:30",
                 "working_hours.to": "23:59", "auto_review.session_minutes": "1", "auto_review.stay_open_minutes": "0",
                 "jira_site": "https://acme.atlassian.net/", "label": "my.label-2", "update_branch": "",
-                "auto_review.quiet_minutes": "0", "after_hours_interval": "300"}
+                "auto_review.quiet_minutes": "0", "after_hours_interval": "60"}
         off = {"check_interval": "0", "update_check_interval": "0", "auto_review.max_lines": "0", "after_hours_interval": "0"}
         near = {"check_interval": "30.5", "update_check_interval": "3e2", "errors.still_failing_minutes": "-0",
                 "auto_review.max_lines": "1.0", "auto_review.max_per_day": "-1", "working_hours.from": " 7:05 ",
@@ -1768,7 +1859,7 @@ class Pages(unittest.TestCase):
                          [["tools", False, True], ["mine", False, True], ["api", True, True], ["web", True, False], ["jobs", True, True]],
                          "each repo keeps its own guard")
         self.assertEqual(page.js("(c => [c.check_interval, c.working_hours, c.jira_team])(buildConfig())"),
-                         [300, {"from": "09:00", "to": "17:00"}, "ACME-Mine"])
+                         [300, {"on": True, "from": "09:00", "to": "17:00"}, "ACME-Mine"])
         page.click("#teamUse")                            # again: nothing left to change, nothing stacked
         self.assertEqual(page.wait(toast.format("'Rockets'")), "Rockets: nothing to change, you watch its repos with these switches already")
         page.js("answers.notifications = false")           # changed after it: Undo keeps it
@@ -1794,7 +1885,7 @@ class Pages(unittest.TestCase):
         page.click("#installBtn")                         # what Install sends: what was applied
         self.assertEqual(page.wait("window.sent && (c => [c.repos.map(r => r.repo), c.check_interval, c.working_hours, c.jira_team,"
                                    " c.github_host])(window.sent.config)"),
-                         [["acme/tools", "acme/mine", "acme/api", "acme/web", "acme/jobs"], 300, {"from": "09:00", "to": "17:00"},
+                         [["acme/tools", "acme/mine", "acme/api", "acme/web", "acme/jobs"], 300, {"on": True, "from": "09:00", "to": "17:00"},
                           "ACME-Rockets", "github.com"])
         self.assertEqual(plain.errors() + page.errors(), [])
 
@@ -1853,7 +1944,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([(r["name"], r["blocker"], r.get("auto_review", True)) for r in config["repos"]],
                          [("api", True, True), ("web", True, False), ("tools", False, True), ("jobs", True, True)])
         self.assertEqual((config["check_interval"], config["working_hours"], config["jira_team"], config["title"]),
-                         (300, {"from": "09:00", "to": "17:00"}, "ACME-Rockets", "Team watch"))
+                         (300, {"on": True, "from": "09:00", "to": "17:00"}, "ACME-Rockets", "Team watch"))
         self.assertEqual(plain.errors() + page.errors(), [])
 
     def test_the_team_presets_manager_makes_yours_and_only_hides_built_in_ones(self):

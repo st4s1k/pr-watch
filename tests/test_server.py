@@ -262,7 +262,7 @@ class Dashboard(unittest.TestCase):
                                                            "session_minutes": 30, "stay_open_minutes": 30,
                                                            "quiet_minutes": 5, "model": "", "effort": ""})
         self.assertEqual((answer["config"]["working_hours"], answer["config"]["after_hours_interval"]),
-                         ({"from": "08:00", "to": "19:00"}, 3600))
+                         ({"on": False, "from": "08:00", "to": "19:00"}, 3600), "empty hours: the defaults, off")
         spelled = dict(saved["config"], check_interval="600", update_check_interval=3600.0,
                        auto_review=dict(nulls["auto_review"], session_minutes=" 45 "))
         code, answer = self.api.call("/api/config", {"config": spelled, "check": True})
@@ -310,7 +310,7 @@ class Dashboard(unittest.TestCase):
         wrong = {"github_host": "git hub", "me": "", "label": "a label", "check_interval": 29,
                  "errors.still_failing_minutes": -1, "jira_site": "http://acme.atlassian.net", "auto_review.max_lines": -1,
                  "auto_review.max_per_day": 2.5, "working_hours.from": "24:00", "working_hours.to": "7pm",
-                 "after_hours_interval": 299,
+                 "after_hours_interval": 59,
                  "auto_review.session_minutes": 0, "auto_review.stay_open_minutes": -1, "update_check_interval": 299,
                  "update_branch": "no branch", "auto_review.quiet_minutes": -1, "auto_review.model": "Opus",
                  "auto_review.effort": "extreme", "review_level": "maybe"}
@@ -319,7 +319,7 @@ class Dashboard(unittest.TestCase):
         self.assertEqual((code, answer["errors"]), (400, {key: rule["rule"] for key, rule in rules.items()}))
         for edge in ({"check_interval": 30, "update_check_interval": 300, "errors.still_failing_minutes": 0,
                       "auto_review.max_lines": 1, "auto_review.max_per_day": 0, "working_hours.from": "7:30",
-                      "working_hours.to": "23:59", "after_hours_interval": 300, "auto_review.session_minutes": 1, "auto_review.stay_open_minutes": 0,
+                      "working_hours.to": "23:59", "after_hours_interval": 60, "auto_review.session_minutes": 1, "auto_review.stay_open_minutes": 0,
                       "jira_site": "https://acme.atlassian.net", "label": "my.label-2", "update_branch": "",
                       "auto_review.quiet_minutes": 0, "auto_review.model": "sonnet", "auto_review.effort": "max"},
                      {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0, "after_hours_interval": 0}):
@@ -1903,7 +1903,7 @@ class WorkingHours(unittest.TestCase):
 
     def test_the_status_says_active_or_paused_and_each_card_why(self):
         data = self.api.status()
-        self.assertEqual(data["autoReview"]["hours"], {"from": "08:00", "to": "19:00", "window": "08:00–19:00",
+        self.assertEqual(data["autoReview"]["hours"], {"on": True, "from": "08:00", "to": "19:00", "window": "08:00–19:00",
                                                        "active": False, "text": "paused until tomorrow 08:00",
                                                        "afterEvery": 3600})
         self.assertEqual(pr(data, "api", 215)["review"], {"auto": False, "text": "notify only (outside 08:00–19:00)"})
@@ -1933,7 +1933,7 @@ class WorkingHours(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (200, "Working hours: 20:00–07:00 (active now)"), answer)
         self.assertEqual(self.saved(), {"enabled": True, "max_lines": 400, "max_per_day": None, "background": False},
                          "the rest of auto_review is kept; its hours of before move to working_hours")
-        self.assertEqual(self.hours(), {"from": "20:00", "to": "07:00"})
+        self.assertEqual(self.hours(), {"from": "20:00", "to": "07:00"}, "no switch sent: none written (hours saved are on)")
         self.assertEqual(answer["status"]["autoReview"]["hours"]["text"], "active now", "the page shows it at once")
         self.assertFalse(os.path.exists(self.box.config + ".bak"), "like a switch: Undo keeps the last Settings save")
         for start, end in (("25:00", "19:00"), ("08:00", "7pm"), ("8", "19:00"), (None, 800)):
@@ -1945,6 +1945,42 @@ class WorkingHours(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (200, "Working hours: 08:00–19:00 (paused until tomorrow 08:00)"),
                          "an empty field takes its default, as in Settings")
         self.assertEqual(self.hours(), {"from": "08:00", "to": "19:00"})
+
+    def test_the_switch_turns_them_off_and_on_and_keeps_the_times(self):
+        """Off: always working, at any hour (03:00 here: the pass decision is auto, no slow check); the times stay
+        for when they go on again."""
+        self.now("2026-09-25T18:00:00Z")                  # 03:00 in Tokyo
+        code, answer = self.api.call("/api/action", {"action": "hours", "from": "09:00", "to": "17:00", "on": False})
+        self.assertEqual((code, answer["message"]), (200, "Working hours: off, always working"), answer)
+        self.assertEqual(self.hours(), {"on": False, "from": "09:00", "to": "17:00"})
+        data = answer["status"]
+        self.assertEqual({key: data["autoReview"]["hours"][key] for key in ("on", "active", "text", "window")},
+                         {"on": False, "active": True, "text": "always", "window": "always"}, "the page shows it at once")
+        self.assertIsNone(data["watcher"]["afterHours"], "no after-hours check: the normal countdown")
+        self.assertEqual(pr(self.api.status(), "api", 215)["review"], {"auto": True, "text": "auto"},
+                         "a pass starts at 03:00")
+        code, answer = self.api.call("/api/action", {"action": "hours", "from": "09:00", "to": "17:00"})
+        self.assertEqual((code, self.hours()["on"]), (200, False), "the fields alone keep the switch as it is")
+        code, answer = self.api.call("/api/action", {"action": "hours", "from": "09:00", "to": "17:00", "on": True})
+        self.assertEqual((code, answer["message"]), (200, "Working hours: 09:00–17:00 (paused until 09:00)"), answer)
+        self.assertEqual(self.hours(), {"on": True, "from": "09:00", "to": "17:00"}, "the times came back")
+        self.assertEqual(answer["status"]["watcher"]["afterHours"]["every"], 3600)
+
+    def test_the_pills_after_hours_part_sets_after_hours_interval(self):
+        """The pill's after-hours part writes after_hours_interval (any preset, 1 min too; 0: Manual after hours),
+        never check_interval; nothing is reloaded."""
+        checks(self.box, finished=utc("2026-09-25T12:00:00Z"))   # 21:00 in Tokyo: after hours
+        with open(self.box.config) as source:
+            interval = json.load(source)["check_interval"]
+        for seconds, said in ((60, "after hours: checking every 1 min"), (0, "after hours: manual, only Check now checks")):
+            code, answer = self.api.call("/api/action", {"action": "interval", "seconds": seconds, "after": True})
+            self.assertEqual((code, answer["message"]), (200, said), answer)
+            self.assertEqual(answer["status"]["watcher"]["afterHours"]["every"], seconds)
+            with open(self.box.config) as source:
+                saved = json.load(source)
+            self.assertEqual((saved["after_hours_interval"], saved["check_interval"]), (seconds, interval))
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 120, "after": True})
+        self.assertEqual(code, 400, "only the pill's presets")
 
 
 class ReviewSettings(unittest.TestCase):
@@ -2077,7 +2113,7 @@ class TeamPresets(unittest.TestCase):
             self.assertEqual([(r["name"], r["blocker"], r.get("auto_review", True)) for r in config["repos"]],
                              [("api", True, True), ("web", True, False), ("jobs", True, True)])
             self.assertEqual((config["check_interval"], config["working_hours"], config["jira_team"]),
-                             (300, {"from": "09:00", "to": "17:00"}, "ACME-Rockets"))
+                             (300, {"on": True, "from": "09:00", "to": "17:00"}, "ACME-Rockets"))
             self.assertEqual(box.mutations(), [], "nothing posted on GitHub")
 
     def test_a_wrong_file_says_why(self):

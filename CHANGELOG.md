@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.25.2 · 2026-10-01
 
 ### Review now: never held by the working hours, and says at once when there is nothing to review
 - **Fixed** **Review now** starts at any hour: you pressed it, so it runs now. The working hours pace only what runs

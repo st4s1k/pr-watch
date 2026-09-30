@@ -105,6 +105,30 @@ class Claims(unittest.TestCase):
         self.assertEqual(self.claim_files(), [])
         self.assertEqual(self.watch("claim", "api", "215", HEAD, "session-b", clock=at(minutes=7)).returncode, 0)
 
+    def test_the_end_of_a_pass_asks_the_watcher_for_a_check_at_once(self):
+        """Its GitHub facts (the finished lock, the verdict) follow the pass at the next tick, not an interval later.
+        Manual: only Check now checks, so no check by itself; outside the working hours the slow check (or none) is theirs."""
+        flag = os.path.join(self.box.state, prwatch.CHECK_NOW_FILE)
+        self.box.edit_config(lambda config: config.update(working_hours={"from": "00:00", "to": "00:00"}))   # all day
+        self.assertEqual(self.watch("release", "api", "215", "session-a").stdout.strip(), "nothing to release on api PR 215")
+        self.assertFalse(os.path.exists(flag), "no pass ended")
+        self.watch("claim", "api", "215", HEAD, "session-a")
+        self.assertEqual(self.watch("release", "api", "215", "session-b").returncode, 3)
+        self.assertFalse(os.path.exists(flag), "refused: the pass goes on")
+        self.assertEqual(self.watch("release", "api", "215", "session-a").returncode, 0)
+        self.assertTrue(os.path.exists(flag), "the watcher checks at its next tick")
+        os.remove(flag)
+        self.box.edit_config(lambda config: config.update(check_interval=0))
+        self.watch("claim", "api", "215", HEAD, "session-a")
+        self.assertEqual(self.watch("release", "api", "215", "session-a").returncode, 0)
+        self.assertFalse(os.path.exists(flag), "Manual: no check by itself")
+        hour = T0.astimezone().hour                                # T0 in this Mac's time zone, 2 h before the hours
+        self.box.edit_config(lambda config: config.update(check_interval=60, working_hours={
+            "from": f"{(hour + 2) % 24:02d}:00", "to": f"{(hour + 3) % 24:02d}:00"}))
+        self.watch("claim", "api", "215", HEAD, "session-a")
+        self.assertEqual(self.watch("release", "api", "215", "session-a").returncode, 0)
+        self.assertFalse(os.path.exists(flag), "outside the working hours: no check by itself")
+
     def test_bad_arguments_write_nothing(self):
         for args in (["claim", "api", "215", "../../x", "s"], ["claim", "api", "x", HEAD, "s"],
                      ["claim", "api", "215", HEAD, "a/b"], ["release", "api", "215"]):

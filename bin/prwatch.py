@@ -474,6 +474,20 @@ def interval_of(config):
         return DEFAULTS["check_interval"]
 
 
+def ask_check(config):
+    """Asks the watcher for a PR check at its next tick (10 s), as Check now does (CHECK_NOW_FILE), e.g. when a review
+    pass ended, so the watcher's facts follow it at once. Only while it checks by itself: never paused, shut down, in
+    Manual (only Check now checks then) or outside the working hours (the slow check, or none, is theirs). True when
+    asked."""
+    if off_state(config) or pause_state(config) or not interval_of(config) or after_hours(config):
+        return False
+    try:
+        with open(os.path.join(config["state_dir"], CHECK_NOW_FILE), "a"):
+            return True
+    except OSError:
+        return False
+
+
 def after_hours_every(config):
     """after_hours_interval: seconds between PR checks outside the working hours (0: Off, none until they start). One
     that is not a number counts as its default."""

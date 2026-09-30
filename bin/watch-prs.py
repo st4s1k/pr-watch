@@ -544,6 +544,8 @@ def release_pass(config, repo, number, session):
         print(f"refused: {repo['name']} PR {number} is claimed by {found.get('session')}, not {session}")
         return False
     print(f"released {repo['name']} PR {number}" if found else f"nothing to release on {repo['name']} PR {number}")
+    if found:                                             # a pass ended: the watcher checks at once, not an interval later
+        prwatch.ask_check(config)
     folded, problem = prwatch.fold_finished(repo, number, "review passes")
     if folded or problem:
         locks = f"{folded} released lock{'s' if folded > 1 else ''} or hold{'s' if folded > 1 else ''}"

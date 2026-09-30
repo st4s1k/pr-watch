@@ -248,6 +248,7 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
    8 px under the window's edge (the modal's 40 px padding counts), a strip of the sheet's colour above it */
 #cfgProblems { position: sticky; top: -32px; z-index: 1; box-shadow: 0 -10px 0 var(--panel), var(--shadow); }
 #settings:has(#cfgProblems:not([hidden])) { scroll-padding-top: 72px; }   /* a field Tab reaches scrolls in below the line */
+#settings:has(#cfgActions.pinned) { scroll-padding-bottom: 84px; }   /* and above the pinned Save row */
 .repo-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 64px 78px auto; gap: 6px; align-items: center; margin-top: 6px; }
 .repo-row .err { grid-column: 1 / -1; }
 .repo-row .folder { grid-column: 1 / 4; }             /* a line of its own under the repo */
@@ -306,6 +307,11 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
   .rdetails { grid-template-columns: 1fr; } .rdetails > span { display: none; }
 }
 .sheet .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+.sheet .actions.pinned { position: sticky; bottom: 0; z-index: 2; background: var(--panel); margin: 16px -22px -20px;
+  padding: 12px 22px; border-top: 1px solid var(--line); border-radius: 0 0 16px 16px; }   /* changes: Save in reach at any scroll */
+.sheet .actions .count { color: var(--muted); font-size: 12.5px; }
+.sheet .actions.pinned .linkbtn { display: none; }     /* pinned: Save and what goes with it; the rest once saved or discarded */
+@media (max-width: 620px) { .sheet .actions.pinned #cfgUndo:disabled { display: none; } }
 .sheet .note { color: var(--amber); font-size: 12.5px; }
 .remove { border: 0; background: none; color: var(--red); font-size: 16px; }
 .repo-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
@@ -614,7 +620,8 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
       <div id="themeRadios" role="radiogroup" aria-labelledby="themeLabel"></div>
       <div class="help">Kept in this browser, not in config.json. Auto follows macOS between Light and Dark.</div></div>
     <div id="cfgForm"></div>
-    <div class="actions">
+    <div class="actions" id="cfgActions">
+      <span class="count" id="cfgCount" hidden></span>
       <button class="primary" id="cfgSave" hidden>Save</button>
       <button id="cfgCheck">Check</button>
       <button id="cfgUndo" title="Put back the version before the last save">Undo last save</button>
@@ -2390,16 +2397,19 @@ function closeSettings() {
   if (location.hash === "#settings") history.replaceState(null, "", location.pathname + location.search);
   giveBack(settingsReturn); settingsReturn = null;
 }
-async function tryCloseSettings() {                    // unsaved edits: ask first
+async function tryCloseSettings() {                    // unsaved edits: ask first; Save saves as the sheet's Save does
+  if (saving) return;                                   // a save runs: it closes the sheet itself
   if (cfgLoaded && cfgChanged()) {
-    const choice = await ask({title: "Discard changes?", sub: "Your edits in Settings are not saved.",
-      buttons: [{label: "Keep editing", value: "cancel", primary: true}, {label: "Discard", value: "discard", danger: true}], focus: "cancel"});
+    const choice = await ask({title: "Save changes?", sub: "Your edits in Settings are not saved.",
+      buttons: [{label: "Keep editing", value: "cancel"}, {label: "Discard", value: "discard", danger: true},
+        {label: "Save", value: "save", primary: true}], focus: "cancel"});
+    if (choice === "save") return sendConfig(false);    // saved: it closes; a problem: the sheet stays, at the field
     if (choice !== "discard") return;
   }
   closeSettings();
 }
 async function loadConfig() {
-  $("cfgNote").textContent = ""; $("cfgProblems").hidden = true; $("cfgSave").hidden = true;
+  $("cfgNote").textContent = ""; $("cfgProblems").hidden = true; showChanges(0);
   cfgDrawn = "";                                        // no change until the form is drawn from what is saved
   const answer = await fetch("/api/config" + Q, {cache: "no-store"});
   const data = await answer.json();
@@ -2625,8 +2635,20 @@ function formNow() {                                    // the form as Save send
   return JSON.stringify(cfg);
 }
 function cfgChanged() { return !!cfgDrawn && formNow() !== cfgDrawn; }
+function changeCount() {                                // the settings that differ: a key each, a list (repos, rules) as one
+  const plain = o => !!o && typeof o === "object" && !Array.isArray(o);
+  const differ = (was, now) => plain(was) && plain(now)  // two groups: counted key by key; else one change
+    ? [...new Set([...Object.keys(was), ...Object.keys(now)])].reduce((n, k) => n + differ(was[k], now[k]), 0)
+    : +(JSON.stringify(was) !== JSON.stringify(now));
+  return cfgDrawn ? differ(JSON.parse(cfgDrawn), JSON.parse(formNow())) : 0;
+}
+function showChanges(n) {                               // Save only after a change, in a row pinned to the sheet's bottom
+  $("cfgSave").hidden = !n; $("cfgCount").hidden = !n;
+  $("cfgCount").textContent = n === 1 ? "1 change" : n + " changes";
+  $("cfgActions").classList.toggle("pinned", !!n);
+}
 function cfgEdited() {
-  $("cfgSave").hidden = !cfgChanged();
+  showChanges(cfgChanged() ? Math.max(1, changeCount()) : 0);
   if (!$("cfgProblems").hidden) tellProblems();         // the line on top goes once every field is fixed
 }
 function broken(el) {                                   // the rule the field's value breaks, or ""
@@ -2762,8 +2784,11 @@ function closePresets() {
 }
 async function presetKept() {                           // an edit not saved: ask first. True: go on
   if (!presetEdit || JSON.stringify(readPreset()) === presetDrawn) return true;
-  return await ask({title: "Discard changes?", sub: "This preset is not saved.",
-    buttons: [{label: "Keep editing", value: "cancel", primary: true}, {label: "Discard", value: "discard", danger: true}], focus: "cancel"}) === "discard";
+  const choice = await ask({title: "Save changes?", sub: "This preset is not saved.",
+    buttons: [{label: "Keep editing", value: "cancel"}, {label: "Discard", value: "discard", danger: true},
+      {label: "Save", value: "save", primary: true}], focus: "cancel"});
+  if (choice === "save") { await savePreset(); return !presetEdit; }   // a problem keeps the editor open, at the field
+  return choice === "discard";
 }
 async function tryClosePresets() { if (await presetKept()) closePresets(); }
 function presetFacts(p) {                               // 3 repos: api, web, jobs · automatic review 09:00–17:00 · checks every 5 min · Jira team X

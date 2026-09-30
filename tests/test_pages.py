@@ -1369,6 +1369,82 @@ class Pages(unittest.TestCase):
             self.assertNotIn("update_check_interval", json.load(source), "nothing saved")
         self.assertEqual(page.errors(), [])
 
+    def test_settings_save_stays_in_reach_and_leaving_offers_it(self):
+        """While there are changes, Save sits in a row pinned to the bottom of the sheet with their count, in view with
+        the sheet scrolled to the top, in every theme and at phone width; no row without changes. Leaving with changes
+        asks Save / Discard / Keep editing (Escape keeps editing): Save saves as the sheet's Save does, and a field
+        with a problem keeps the sheet open with the cursor in it."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        opened = "document.getElementById('settings').classList.contains('open')"
+        asked = "document.getElementById('dialog').classList.contains('open')"
+        row = ("(a => [a.classList.contains('pinned'), document.getElementById('cfgCount').hidden ? '' : "
+               "document.getElementById('cfgCount').textContent])(document.getElementById('cfgActions'))")
+        in_view = """(() => { const b = document.getElementById('cfgSave').getBoundingClientRect();
+            return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight
+              && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === document.getElementById('cfgSave'); })()"""
+        top = "document.getElementById('settings').scrollTop = 0; document.getElementById('settings').scrollTop"
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('f_title')")
+        self.assertEqual(page.js(row), [False, ""], "nothing to save: no row pinned")
+        self.type_in(page, "f_title", "Mine")
+        self.assertEqual(page.js(row), [True, "1 change"])
+        self.type_in(page, "f_update_check_interval_n", "60")
+        self.assertEqual(page.js(row), [True, "2 changes"])
+        shown = "['cfgSetup', 'cfgClose'].map(id => document.getElementById(id).getClientRects().length > 0)"
+        self.assertEqual(page.js(shown), [False, True], "pinned: Save and what goes with it, not Re-run setup")
+        page.js(top)                                      # Tab to a field at the window's bottom: it scrolls up above the row
+        page.js("window.below = [...document.querySelectorAll('#cfgForm input:not([type=checkbox])')].find(i => i.getClientRects().length"
+                " && i.getBoundingClientRect().top > innerHeight); [...document.querySelectorAll('#cfgForm input, #cfgForm button,"
+                " #cfgForm select')].filter(e => e.getClientRects().length).reverse().find(e => e.compareDocumentPosition(below)"
+                " & Node.DOCUMENT_POSITION_FOLLOWING).focus(); const m = document.getElementById('settings');"
+                " m.scrollTop += below.getBoundingClientRect().bottom - innerHeight + 4; 0")   # in the window, under the row
+        page.key("Tab", 9)
+        self.assertTrue(page.js("document.activeElement === below && below.getBoundingClientRect().bottom"
+                                " <= document.getElementById('cfgActions').getBoundingClientRect().top"), "not under the row")
+        self.assertGreater(page.js("document.getElementById('settings').scrollHeight - innerHeight"), 0, "a sheet longer than the window")
+        for theme in themes():                            # the row covers what scrolls under it, in every theme
+            name = theme.split()[0]
+            page.js(f"document.documentElement.setAttribute('data-theme', {json.dumps(name)}); 0")
+            self.assertEqual(page.js(f"{top}"), 0)
+            self.assertTrue(page.js(in_view), theme)
+            self.assertNotIn(page.js("getComputedStyle(document.getElementById('cfgActions')).backgroundColor"),
+                             ("rgba(0, 0, 0, 0)", "transparent"), theme)
+        page.js("document.documentElement.setAttribute('data-theme', 'auto'); 0")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 700, "deviceScaleFactor": 1, "mobile": True})
+        page.js(top)
+        self.assertTrue(page.wait(in_view), "phone width")
+        page.call("Emulation.clearDeviceMetricsOverride")
+        page.js("document.getElementById('settings').click()")   # outside the sheet: it asks, with Save
+        self.assertEqual(self.dialog(page, "Save changes?")[2:], [["Keep editing", "Discard", "Save"], "Keep editing"])
+        self.assertEqual(page.js("document.getElementById('dlgSub').textContent"), "Your edits in Settings are not saved.")
+        page.key("Escape", 27)                            # Escape keeps editing
+        page.wait(f"!{asked}")
+        self.assertEqual(page.js(f"[{opened}, document.getElementById('f_title').value]"), [True, "Mine"])
+        self.type_in(page, "f_update_check_interval_n", "0.5")   # a problem: Save from the question saves nothing
+        page.click("#cfgClose")
+        self.dialog(page, "Save changes?")
+        page.click("#dlgB2")
+        page.wait(f"!{asked} && document.activeElement.id === 'f_update_check_interval_n'")
+        self.assertTrue(page.js(opened), "a problem: the sheet stays, at the field")
+        with open(box.config) as source:
+            self.assertNotEqual(json.load(source).get("title"), "Mine", "nothing saved")
+        self.type_in(page, "f_update_check_interval_n", "60")
+        page.key("Escape", 27)                            # Escape asks too; Save saves and closes
+        self.dialog(page, "Save changes?")
+        page.click("#dlgB2")
+        page.wait(f"!{opened}")
+        with open(box.config) as source:
+            saved = json.load(source)
+        self.assertEqual([saved["title"], saved["update_check_interval"]], ["Mine", 3600])
+        page.click("#gearBtn")                            # opened again: as saved, nothing pinned
+        page.wait("cfgDrawn && !!document.getElementById('f_title')")
+        self.assertEqual(page.js(row), [False, ""])
+        self.assertEqual(page.js(shown), [True, True])
+        self.assertEqual(page.errors(), [])
+
     def test_settings_errors_you_cannot_miss(self):
         """A value that breaks its rule turns its field red with the rule right under it as you type (the rules the
         server applies on Save), and back once it is right. A Save with two bad fields sends nothing: the cursor goes
@@ -2007,14 +2083,26 @@ class Pages(unittest.TestCase):
                 page.key("Escape", 27)
             else:
                 page.click("#preCancel")
-            self.dialog(page, "Discard changes?")
+            self.assertEqual(self.dialog(page, "Save changes?")[2:], [["Keep editing", "Discard", "Save"], "Keep editing"])
             self.assertEqual(page.js("document.getElementById('dlgSub').textContent"), "This preset is not saved.")
             page.click("#dlgB0")
             page.wait("!document.getElementById('dialog').classList.contains('open')")
             self.assertEqual(page.js("['presetsPanel', 'settings'].map(id => document.getElementById(id).classList.contains('open'))"),
                              [True, True])
-        page.click("#preSave")
-        page.wait(listed)
+        page.js("document.getElementById('p_title').value = ''")   # Save from the question: a problem keeps the editor, at the field
+        page.click("#preCancel")
+        self.dialog(page, "Save changes?")
+        page.click("#dlgB2")
+        page.wait("document.activeElement.id === 'p_title' && !!document.querySelector('#preBody .field.bad')")
+        self.assertEqual(saved()["presets"][0]["check_interval"], 60, "nothing saved")
+        page.js("document.getElementById('p_title').value = 'Suns'")
+        page.key("Escape", 27)                            # then it saves, and the panel closes
+        self.dialog(page, "Save changes?")
+        page.click("#dlgB2")
+        page.wait("!document.getElementById('presetsPanel').classList.contains('open')")
+        self.assertTrue(page.js("document.getElementById('settings').classList.contains('open')"))
+        page.click("#presetsBtn")
+        page.wait(f"document.getElementById('presetsPanel').classList.contains('open') && {listed}")
         self.assertEqual([(p["title"], p["check_interval"], p["repos"][0]["evidence"], p["repos"][2]["host"])
                           for p in saved()["presets"]], [("Suns", 300, "CODEOWNERS: * @acme/suns", "ghe.example.com")])
         page.click('[data-pre-edit="0"]')                 # another tab saves Suns while it is open here

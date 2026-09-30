@@ -16,10 +16,14 @@ while someone looks at it.
 
     GET  /                 index.html (the setup wizard while there is no config.json)
     GET  /setup            setup.html, the wizard
+    GET  /panel            index.html as the desktop app's menu-bar panel: the chip, the controls, Your turn, Reviewing
+                           now and Held by the guard (5 rows each), a new release, the links (the page's own code and
+                           API calls; its theme is the dashboard's, kept in the same browser storage)
     GET  /api/summary      what the desktop app's menu bar shows, with no GitHub call: {configured, yourTurn (the
                            PRs waiting for your review pass at the watcher's last good check of each repo, less
                            those under review, "Reviewing now": claimed here, or with a live lock on the
-                           dashboard's last cards), paused, checking, update (a newer release, or null)}
+                           dashboard's last cards), paused, off, manual (check_interval 0: the icon greys), checking,
+                           critical (an open critical error: a red dot on the icon), update (a newer release, or null)}
     GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age,
                            and the session that claimed its review pass), the session that watches the events,
                            timeline (GitHub data cached for 20 s; a repo that fails keeps its last good PRs)
@@ -1243,7 +1247,8 @@ def menu_summary():
     waiting = [(repo["name"], number) for repo in config["repos"]
                for number in (health.get(repo["name"]) or {}).get("waiting") or []]
     return {"configured": config_exists(), "paused": bool(w["paused"]), "off": bool(w["off"]),
-            "checking": w["checking"],
+            "manual": not w["interval"], "checking": w["checking"],
+            "critical": prwatch.errors_summary(WATCH_DIR)["worst"] == "critical",
             "yourTurn": sum(1 for key in waiting if key not in reviewing),
             "update": info.get("newVersion") if info.get("behind") else None}
 
@@ -2878,7 +2883,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         parsed = urllib.parse.urlparse(self.path)
         path, query = parsed.path, urllib.parse.parse_qs(parsed.query)
-        if path in ("/", "/index.html"):
+        if path == "/panel":
+            self.send(200, page("index.html").encode(), "text/html; charset=utf-8")
+        elif path in ("/", "/index.html"):
             if not config_exists():
                 self.send(302, b"", "text/plain", {"Location": f"/setup?t={TOKEN}"})
                 return

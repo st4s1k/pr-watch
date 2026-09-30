@@ -133,12 +133,54 @@ class Source(unittest.TestCase):
                      'logs.title = "\\(bundleName) · Logs"', "logs.isReleasedWhenClosed = false", "logs.delegate = self"):
             self.assertIn(line, opened)
         start = self.swift.index("func webView(_ webView: WKWebView, decidePolicyFor action")
-        self.assertIn("if webView === logsWeb, action.sourceFrame.webView === web { logsWindow?.makeKeyAndOrderFront(nil) }",
+        self.assertIn("if webView === logsWeb, action.sourceFrame.webView === web || action.sourceFrame.webView === panelWeb {\n"
+                      "            logsWindow?.makeKeyAndOrderFront(nil)",
                       self.swift[start:self.swift.index("\n    }\n", start)], "opened again by its name: to the front")
         closing = self.method("windowWillClose")
         for line in ("closing === logsWindow else { return }", "logsWindow = nil", "logsWeb = nil"):
             self.assertIn(line, closing)
         self.assertIn("guard sender === window, web.url?.path == \"/setup\" else { return true }", self.method("windowShouldClose"))
+
+    def test_a_click_on_the_icon_opens_the_panel_and_a_right_click_the_menu(self):
+        """The icon's click: /panel in a transient popover (the dashboard's storage, so its theme); a right click or
+        Control-click: the plain menu, as before. The panel's links to the app's own pages open the dashboard window;
+        before the server answers it says "Starting…" and tries again. The icon greys in Manual and gets a red dot on
+        a critical error."""
+        launch = self.swift[self.swift.index("func applicationDidFinishLaunching("):self.swift.index("func applicationShouldHandleReopen(")]
+        for line in ("status.button?.action = #selector(statusClicked(_:))", "status.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])",
+                     "popover.behavior = .transient"):
+            self.assertIn(line, launch)
+        self.assertNotIn("status.menu = menu\n", launch, "a left click is the panel's")
+        clicked = self.method("statusClicked")
+        for line in ("event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true",
+                     "status.menu = menu", "status.button?.performClick(nil)", "status.menu = nil",
+                     "if popover.isShown { popover.performClose(nil); return }",
+                     "popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)", "panelShown(true)"):
+            self.assertIn(line, clicked)
+        self.assertLess(clicked.index("status.menu = nil"), clicked.index("popover.show("), "the right click never opens the panel")
+        build = self.method("buildPanel")
+        for line in ("config.websiteDataStore = .default()", 'config.userContentController.add(self, name: "panel")',
+                     "view.navigationDelegate = self", "view.uiDelegate = self"):
+            self.assertIn(line, build)
+        self.assertIn('parts.path = "/panel"', self.method("loadPanel"))
+        self.assertIn("panelStarting()", self.method("loadPanel"))
+        starting = self.method("panelStarting")
+        for line in ("Starting…", "self.panelWaiting, self.popover.isShown else { return }",
+                     "if dashboard == nil && !starting { startServer { retry() } }"):
+            self.assertIn(line, starting, "tried again while it is open, also when a start is under way")
+        self.assertIn("if Date().timeIntervalSince(panelClosed) < 0.3 { return }", clicked, "the click that closed it")
+        self.assertIn("dispatchEvent(new HashChangeEvent('hashchange'))", self.method("showPage"), "the same card again")
+        start = self.swift.index("func webView(_ webView: WKWebView, decidePolicyFor action")
+        policy = self.swift[start:self.swift.index("\n    }\n", start)]
+        for line in ('if webView === panelWeb, let url = action.request.url, url.host == "127.0.0.1", url.path != "/panel" {',
+                     "popover.performClose(nil)", "leaveSetup { go in if go { self.showPage(url) } }"):
+            self.assertIn(line, policy)
+        self.assertIn("if webView === panelWeb { panelStarting(); return }", self.swift)
+        self.assertIn('if message.body as? String == "quit" { NSApp.terminate(nil); return }', self.swift)
+        self.assertIn("panelShown(false)", self.method("popoverDidClose"))
+        menu = self.method("rebuildMenu")
+        for line in ("|| summary?.manual == true", "menuBarIcon(dot: summary?.critical == true"):
+            self.assertIn(line, menu)
 
     @unittest.skipUnless(SWIFTC, "no swiftc (Apple's Command Line Tools)")
     def test_it_typechecks(self):
@@ -334,8 +376,9 @@ class Built(unittest.TestCase, App):
         _, base, token = self.box.start_server(env=self.env, repo=os.path.dirname(server))
         client = Client(base, token)
         code, summary = client.call("/api/summary")
-        self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "checking": False,
-                                                 "yourTurn": waiting, "update": None}))
+        self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "manual": False,
+                                                 "checking": False, "critical": False, "yourTurn": waiting,
+                                                 "update": None}))
         self.assertEqual(client.call("/api/status")[1]["update"]["version"], "v1.0.0")
         self.assertEqual(files_in(self.app), before, "nothing is written into the app (no __pycache__)")
 

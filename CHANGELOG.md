@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A panel from the menu-bar icon
+- **Added** A click on the menu-bar icon opens a small panel in your theme: the watcher's state and time,
+  **Check now**, **Pause** / **Resume**, the interval (Manual to 1 h), and the Stale-main guard, Automatic review
+  and Notifications switches. They do what the same controls on the dashboard do.
+- **Added** Below them **Your turn**, **Reviewing now** (step and progress) and **Held by the guard**, up to 5 rows
+  each ("and 3 more" opens the dashboard), each with the PR as a link and its action: **Review**, **Terminal** or
+  **Unblock**. A new release shows with **Update**; the foot has Dashboard, Logs, Errors, Settings and Quit.
+- **Changed** The icon greys while paused or in Manual, and gets a red dot on a critical error. A right click (or
+  Control-click) opens the plain menu, as before.
+
 ## v1.20.0 · 2026-09-30
 
 ### Terminal in the dashboard

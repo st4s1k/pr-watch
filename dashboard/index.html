@@ -414,6 +414,64 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
 #actList .item .what { overflow-wrap: anywhere; }
 #actList .item .when { font-variant-numeric: tabular-nums; }
 #activityPanel .pager { padding: 8px 0; border-bottom: 0; }
+/* /panel: this page in the menu-bar icon's panel, 380 px wide. The head (title, open the dashboard, the chip), the
+   controls in two rows, then the bands at most 5 rows each, a new release, and the links at the foot */
+.popen, .pbody, .pfoot { display: none; }
+body.panel .wrap { max-width: none; padding: 12px 12px 10px; }
+body.panel header { margin-top: 0; padding: 0 0 10px; gap: 8px 10px; }
+body.panel .owner, body.panel .hright, body.panel .tabrow, body.panel .grid, body.panel #pausedStrip, body.panel #powerBtn,
+body.panel .controls > .sep, body.panel .controls .auto { display: none; }
+body.panel .titlebox { flex: 1; }
+body.panel .popen { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; color: var(--muted); }
+body.panel .popen svg { width: 15px; height: 15px; }
+body.panel .popen:hover { color: var(--text); }
+body.panel .chip { order: 3; flex: 1 1 100%; box-shadow: none; border: 1px solid var(--line); }
+body.panel .controls { margin: 0 0 10px; padding: 8px; gap: 8px 6px; }
+body.panel .controls .presets { box-shadow: none; border: 1px solid var(--line); margin-left: auto; }
+body.panel .controls > button { padding: 6px 10px; }
+body.panel .presets button { padding: 3px 5px; }
+body.panel .presets button[data-interval="1800"]:not(.on) { display: none; }   /* Manual, 1m, 5m, 15m, 1h (30m while in force) */
+.pswitches { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
+.pswitches .switch { padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; }
+.pswitches .autocount { display: none; }
+body.panel .pbody, body.panel .pfoot { display: block; }
+body.panel .strip, body.panel .banner { margin-bottom: 10px; }
+.pband { margin: 0 0 10px; }
+.pband > h2 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12.5px; }
+.pband.me > h2 { color: var(--me); }
+.prow { background: var(--panel); border-radius: 10px; box-shadow: var(--shadow); padding: 7px 10px; margin-bottom: 6px;
+  border-left: 3px solid var(--line); font-size: 13px; }
+.pband.me .prow { border-left-color: var(--me); } .pband.reviewing .prow { border-left-color: var(--blue); }
+.pband.held .prow { border-left-color: var(--amber); }
+.prow .ptop { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.prow .num { flex: none; font-weight: 700; color: var(--muted); text-decoration: none; }
+.prow .num:hover { color: var(--blue); text-decoration: underline; }
+.prow .ptitle { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow .acts { flex: none; margin-left: auto; display: inline-flex; gap: 10px; }
+.prow .acts .linkbtn { font-size: 12.5px; padding: 0 2px; font-weight: 550; }
+.prow .acts a.linkbtn { text-decoration: none; } .prow .acts a.linkbtn:hover { text-decoration: underline; }
+.prow .acts .busy { opacity: .5; pointer-events: none; }
+.prow .acts .revnow:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+.prow .acts .revnow svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
+.prow .why { margin-top: 2px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.pband.me .prow .why { color: var(--me); font-weight: 550; } .pband.held .prow .why { color: var(--amber); font-weight: 550; }
+.prow .pstep { display: flex; gap: 6px; margin-top: 2px; font-size: 12.5px; color: var(--blue); font-weight: 600; }
+.prow .pstep .age { margin-left: auto; font-weight: 500; }
+.prow .pbar { height: 3px; border-radius: 2px; background: var(--grey-bg); margin: 4px 0 2px; overflow: hidden; }
+.prow .pbar i { display: block; height: 100%; background: var(--blue); border-radius: 2px; }
+.prow .pdo { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmore { display: inline-block; font-size: 12.5px; margin: 0 0 4px 2px; }
+.pnone { color: var(--muted); font-size: 13px; padding: 8px 10px; background: var(--panel); border-radius: 10px; box-shadow: var(--shadow); }
+.pupd { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 10px; border-radius: 10px;
+  background: var(--panel); box-shadow: var(--shadow); border-left: 3px solid var(--green); font-size: 13px; }
+.pupd span { flex: 1; min-width: 0; } .pupd b { font-weight: 650; }
+.pupd button { flex: none; padding: 4px 12px; }
+body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-top: 8px;
+  border-top: 1px solid var(--line); }
+.pfoot a, .pfoot .linkbtn { font-size: 12.5px; font-weight: 550; text-decoration: none; padding: 2px 0; }
+.pfoot a:hover { text-decoration: underline; }
+.pfoot .badge { margin-left: 4px; }
+.pfoot #panelQuit { margin-left: auto; color: var(--muted); }
 </style>
 <script>/*{{COMMON_JS}}*/</script>
 </head>
@@ -421,6 +479,7 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
 <div class="wrap" id="page">
   <header>
     <div class="titlebox"><h1 id="title">{{TITLE}}</h1><span class="owner" id="owner"></span></div>
+    <a class="gear popen" id="panelOpen" title="Open the dashboard" aria-label="Open the dashboard"></a>
     <div class="chip grey" id="chip" title="">
       <svg class="ring" id="ring" viewBox="0 0 22 22" aria-hidden="true"><circle class="bg" cx="11" cy="11" r="8"/>
         <circle class="fg" id="ringFg" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"/></svg>
@@ -469,6 +528,7 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
   <div class="strip off" id="offStrip"><span id="offText"></span><span class="spacer"></span><button id="stripPower" class="power on"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg><span>Power on</span></button></div>
   <div class="strip" id="pausedStrip"><span id="pausedText"></span><span class="spacer"></span><button id="stripResume">Resume</button></div>
   <div class="banner" id="banner"></div>
+  <div class="pbody" id="panelBody" aria-live="polite"></div>
   <div class="tabrow"><nav class="tabs" id="tabs" aria-label="Repos"></nav>
     <span class="links">
       <button class="linkbtn" id="eventsLog" data-logs="events" title="What the watcher saw on GitHub, in the Logs window">Events log</button>
@@ -485,6 +545,9 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
       <section><h2>Recent</h2><div class="panel"><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav><div class="timeline" id="timeline"></div></div></section>
     </div>
   </div>
+  <nav class="pfoot" id="panelFoot" aria-label="More">
+    <a id="panelDash">Dashboard</a><button class="linkbtn" id="panelLogs" data-logs="events" title="What the watcher saw and what pr-watch did, in the Logs window">Logs</button><a id="panelErrors">Errors</a><a id="panelSettings">Settings</a><button class="linkbtn" id="panelQuit" hidden>Quit</button>
+  </nav>
 </div>
 <div class="modal" id="settings">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
@@ -576,6 +639,7 @@ const TOKEN = (() => {                                  // on the phone: out of 
 })();
 const Q = "?t=" + encodeURIComponent(TOKEN);
 const LOCAL_PAGE = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // the page on the Mac itself, not the phone
+const PANEL = location.pathname === "/panel";           // this page in the menu-bar icon's panel (the desktop app)
 const $ = id => document.getElementById(id);
 const ICON = {
   push: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="3"/><path d="M1 8h4M11 8h4"/></svg>',
@@ -605,17 +669,18 @@ let tab = "all";
 let recentPage = 1;                                     // Recent's page: kept across the 10 s refresh, 1 on a new tab
 const RECENT_PER_PAGE = 5;
 
-function parseHash() {                                  // #api, #api/209 (a card), #settings, #errors, #activity, #update, #whatsnew
-  const h = decodeURIComponent((location.hash || "").slice(1));
+function parseHash() {                                  // #api, #api/209 (a card), #api/209/terminal (its terminal), #settings,
+  const h = decodeURIComponent((location.hash || "").slice(1));   // #errors, #activity, #update, #whatsnew
   if (!h || ["settings", "errors", "activity", "update", "whatsnew"].includes(h)) return null;
-  const [name, pr] = h.split("/");
-  return {name: name || "all", pr: pr ? Number(pr) : null};
+  const [name, pr, what] = h.split("/");
+  return {name: name || "all", pr: pr ? Number(pr) : null, terminal: what === "terminal"};
 }
 (() => {
   const want = parseHash();
   if (want) { tab = want.name; flashWanted = want.pr ? want : null; return; }
   try { tab = localStorage.getItem("prwatch.tab") || "all"; } catch (e) { tab = "all"; }
 })();
+if (PANEL) tab = "all";
 function chooseTab(name) {
   tab = name; recentPage = 1;
   try { localStorage.setItem("prwatch.tab", name); } catch (e) { /* storage off: the tab still works */ }
@@ -825,6 +890,7 @@ function renderPower(off) {                           // Shut down / Power on, f
 }
 
 function fitPower() {                                 // the row keeps to one line where it can: see .controls.tight
+  if (PANEL) return;                                   // the panel's rows are its own (no Shut down there)
   const row = $("controls"), wraps = () => row.lastElementChild.getBoundingClientRect().top >= $("powerBtn").getBoundingClientRect().bottom;
   row.classList.remove("tight", "tighter");
   if (wraps()) row.classList.add("tight");
@@ -967,7 +1033,7 @@ function bgHtml(pr) {                                   // the tmux session the 
 }
 function cardOf(pr) {
   const ci = pr.ci || {state: "none"}, pills = [];
-  if (pr.rebaseBlock) pills.push(pill("amber", "Held: " + (pr.rebaseKind === "conflicts" ? "conflicts" : pr.rebaseKind === "waiting" ? "checks not run yet" : "CI on old " + (pr.defaultBranch || "main")), "lock", pr.rebaseUrl,
+  if (pr.rebaseBlock) pills.push(pill("amber", heldText(pr), "lock", pr.rebaseUrl,
     pr.holdOverFinding ? "The Stale-main guard's hold, on top of your own change request: it stays, so your finding keeps blocking" : "The Stale-main guard's hold, on GitHub"));
   if (pr.changesRequested) pills.push(pill("", "Changes requested", "cross", pr.changesUrl, "The change request, on GitHub"));
   if (pr.mergeable === "CONFLICTING" && !(pr.rebaseBlock && pr.rebaseKind === "conflicts")) pills.push(pill("red", "Conflicts", "cross"));
@@ -991,12 +1057,7 @@ function cardOf(pr) {
   else if (pr.review && pr.turn !== "reviewing" && !reviewNowSaid[key]) notes.push(pr.review.auto ? "review: auto" : pr.review.text);
   const said = reviewNowSaid[key] && !asked   // why Review now did not start it: in red, where Queued would say when
     ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
-  const reviewNow = asked ? `<button class="linkbtn revnow" disabled title="In line for a background review: the line under the title says when it starts">Queued ✓</button>`
-    : reviewNowPending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
-    : bg.active && pr.turn === "me" && (!pr.queued || quiet) && !pr.claim   // also after a pass that was stopped or failed; in the quiet wait: no wait
-    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs">Review now</button>` : "";
-  const unblock = pr.rebaseBlock && !pr.liveLock && !pr.holdOverFinding   // dismissing it would lift your finding
-    ? `<button class="linkbtn unblock" data-unblock="${esc(key)}" title="Dismiss the Stale-main guard's hold on this PR">Unblock</button>` : "";
+  const reviewNow = reviewNowHtml(pr, asked, "Review now"), unblock = unblockHtml(pr);
   const acts = reviewNow || unblock ? `<span class="acts">${reviewNow}${unblock}</span>` : "";
   const stale = pr.repoStale ? ` <span class="age">· as of ${esc(when(pr.asOf))}</span>` : "";
   const short = fileNames(pr.reason), full = short !== String(pr.reason ?? "") ? ` title="${esc(pr.reason)}"` : "";
@@ -1006,6 +1067,21 @@ function cardOf(pr) {
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a>${byHtml(pr.authorName, pr.author)}</span>${acts}</div>
     ${pr.turn === "reviewing" ? lockHtml(pr) : why + (asked ? queuedHtml(pr) : said) + bgHtml(pr)}
     ${pills.length || notes.length ? `<div class="pills">${pills.join("")}${notes.map(n => n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}">${esc(quietText(n.quiet))}</span>` : `<span class="note">${esc(n)}</span>`).join(" · ")}</div>` : ""}</div>`;
+}
+function heldText(pr) {                                 // the Held pill on a card, and the panel's Held row
+  return "Held: " + (pr.rebaseKind === "conflicts" ? "conflicts" : pr.rebaseKind === "waiting" ? "checks not run yet"
+    : "CI on old " + (pr.defaultBranch || "main"));
+}
+function reviewNowHtml(pr, asked, label) {              // Review now on a Your turn card, and on its row in the panel
+  const bg = state.background || {}, key = `${pr.repo}#${pr.number}`, quiet = pr.queued && pr.queued.quietUntil;
+  return asked ? `<button class="linkbtn revnow" disabled title="In line for a background review: the line under the title says when it starts">Queued ✓</button>`
+    : reviewNowPending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
+    : bg.active && pr.turn === "me" && (!pr.queued || quiet) && !pr.claim   // also after a pass that was stopped or failed; in the quiet wait: no wait
+    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs">${label}</button>` : "";
+}
+function unblockHtml(pr) {
+  return pr.rebaseBlock && !pr.liveLock && !pr.holdOverFinding   // dismissing it would lift your finding
+    ? `<button class="linkbtn unblock" data-unblock="${esc(pr.repo)}#${pr.number}" title="Dismiss the Stale-main guard's hold on this PR">Unblock</button>` : "";
 }
 function byHtml(name, login) {                         // "· Lena Kim" after a PR's title, the login on hover
   return login ? `<span class="by" title="${esc(login)}">· ${esc(name || login)}</span>` : "";
@@ -1040,6 +1116,7 @@ const reviewNowSaid = {};                              // "web#77": {text, facts
 const reviewNowPending = new Set();                    // "web#77": pressed, the answer not in yet
 const cardFacts = pr => [pr.turn, pr.head, pr.reason, !!pr.queued, (pr.review || {}).text].join(" ");   // ... while these stay
 function renderPrs() {
+  if (PANEL) { renderPanel(); return; }
   const repos = state.repos || [];
   if (state.loading) { $("prs").innerHTML = '<div class="empty"><div class="spin" style="display:inline-block;font-size:28px">◌</div><br>Loading from GitHub…</div>'; return; }
   if (!repos.length) { $("prs").innerHTML = '<div class="empty">No repos watched yet. Open ⚙ Settings or Re-run setup.</div>'; return; }
@@ -1070,6 +1147,10 @@ function renderPrs() {
       const parent = el.closest("details"); if (parent) parent.open = true;
       el.scrollIntoView({block: "center"}); el.classList.add("flash");
       setTimeout(() => el.classList.remove("flash"), 3400);
+      const term = want.terminal && el.querySelector("[data-term]");   // the panel's Terminal: open it here, once (a
+      if (want.terminal) history.replaceState(null, "", location.pathname + location.search   // reload does not open it again)
+        + "#" + encodeURIComponent(want.name) + "/" + want.pr);
+      if (term) openTerminal(term);
     }
   }
 }
@@ -1143,6 +1224,7 @@ async function load() {
     const data = await answer.json(); serverDown = false; lastOk = Date.now();
     if (seen !== acted || busy) return;
     state = data;
+    if (state.configured === false && PANEL) { renderPanel(); return; }   // the panel says so, and links the setup
     if (state.configured === false) { location.href = "/setup" + Q; return; }
     const local = state.update && state.update.local;       // new code on disk (e.g. an automatic update): reload
     if (local && !firstLocal) firstLocal = local;
@@ -1852,18 +1934,18 @@ $("activityPanel").addEventListener("click", e => { if (e.target.id === "activit
 if (location.hash === "#activity") openActivity();
 
 setInterval(() => {                                   // keep the ages and the countdown moving between refreshes
-  if (!state) return;
+  if (!state || panelAsleep()) return;
   renderChip();
   document.body.classList.toggle("stale", dataStale());
   document.querySelectorAll("[data-at]").forEach(el => el.textContent = whenAgo(el.dataset.at));
   document.querySelectorAll(".why [data-age]").forEach(el => {
     const s = secondsSince(el.dataset.age); el.textContent = "· " + span(s); el.classList.toggle("old", s > limits().ageOld);
   });
-  document.querySelectorAll(".lockbox .age[data-age]").forEach(el => el.textContent = ago(el.dataset.age));
+  document.querySelectorAll(".lockbox .age[data-age], .pstep .age[data-age]").forEach(el => el.textContent = ago(el.dataset.age));
   document.querySelectorAll("[data-quiet]").forEach(el => el.textContent = quietText(el.dataset.quiet));
   if (state.watcher.paused) renderHeader();
 }, 1000);
-setInterval(() => { if (!busy && !dialogBusy && !runBusy) load(); }, 10000);
+setInterval(() => { if (!busy && !dialogBusy && !runBusy && !panelAsleep()) load(); }, 10000);
 function refreshDue(w) {                              // a check runs or just landed: refresh at once, not in 10 s
   const every = w.afterHours ? w.afterHours.every : w.interval;   // after hours: the slow check (Off: none lands)
   const landed = Number(every) !== 0 && !!w.lastEnd   // Manual: no check lands by itself
@@ -1871,11 +1953,11 @@ function refreshDue(w) {                              // a check runs or just la
   return !!w.running && (!!w.checking || !w.paused && !!w.asked || landed);   // asked: Resume or Check now, about to start
 }
 // also while Check now waits for its answer: the chip follows the check that runs, then the one right after it
-setInterval(() => { if (!busy && !dialogBusy && state && refreshDue(state.watcher)) load(); }, 5000);
+setInterval(() => { if (!busy && !dialogBusy && state && !panelAsleep() && refreshDue(state.watcher)) load(); }, 5000);
 let liveBusy = false;
 async function loadLive() {                           // the reviewing cards of this Mac's passes, from local files
   const bg = (state && state.background) || {};
-  if (liveBusy || busy || dialogBusy || runBusy || !state || !(bg.active || (bg.running || []).length)) return;
+  if (liveBusy || busy || dialogBusy || runBusy || !state || panelAsleep() || !(bg.active || (bg.running || []).length)) return;
   liveBusy = true;
   const mine = state, seen = acted;                    // a newer page or a control pressed meanwhile wins
   try {
@@ -1895,6 +1977,117 @@ async function loadLive() {                           // the reviewing cards of 
   } catch (failure) { /* the 10 s load says the server is down */ } finally { liveBusy = false; }
 }
 setInterval(loadLive, 3000);
+
+// ---------- /panel: the menu-bar icon's panel. The same state, controls and actions as the page; only its rows ----------
+const PANEL_ROWS = 5;                                   // a band's rows; the rest: "and 3 more", the dashboard
+let panelHidden = false;                                // the app closed the panel: nothing is asked meanwhile
+function panelAsleep() { return PANEL && (panelHidden || document.hidden); }
+function bridge(message) {                              // the desktop app's panel: its size, Quit (a browser has none)
+  const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.panel;
+  if (handler) handler.postMessage(message);
+  return !!handler;
+}
+window.panelShown = on => {                             // the app, as it opens or closes the panel
+  panelHidden = !on;
+  if (on && !busy && !dialogBusy && !runBusy) load();
+};
+function panelAt(hash) { return "/" + Q + (hash ? "#" + hash : ""); }   // the dashboard: the app opens it in its window
+function panelRow(pr, line, action) {
+  return `<div class="prow"><div class="ptop"><span class="tag">${esc(pr.repo)}</span>`
+    + `<a class="num" href="${esc(pr.url)}" target="_blank" rel="noopener" title="Open on GitHub">#${pr.number}</a>`
+    + `<span class="ptitle" title="${esc(pr.title)}">${esc(pr.title)}</span>${action ? `<span class="acts">${action}</span>` : ""}</div>${line}</div>`;
+}
+function panelWhy(text, pr) {
+  const short = fileNames(text);
+  return `<div class="why"${short !== String(text ?? "") ? ` title="${esc(text)}"` : ""}>${esc(short)}${ageHtml(pr)}</div>`;
+}
+function panelStep(pr) {                                // Step 4 of 6 · its name, a thin bar, what it does, since when
+  const lock = pr.lock || {}, changed = lock.changedAt || (pr.background || {}).startedAt;
+  const what = lock.step ? `Step ${lock.step} of ${lock.of}${lock.name ? " · " + lock.name : ""}`
+    : pr.liveLock ? "Reviewing now" : (pr.background || {}).asking ? "May be waiting for your answer" : "Starting in the background";
+  const done = lock.step && lock.of ? Math.round(100 * Math.min(lock.step, lock.of) / lock.of) : 0;
+  const detail = [lock.detail, lock.waiting ? "waiting for: " + lock.waiting : ""].filter(Boolean).join(" · ");
+  return `<div class="pstep"><span>${esc(what)}</span><span class="age" data-age="${esc(changed || "")}">${esc(ago(changed))}</span></div>`
+    + `<div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${done}"><i style="width: ${done}%"></i></div>`
+    + (detail ? `<div class="pdo" title="${esc(detail)}">${esc(detail)}</div>` : "");
+}
+function panelBand(cls, title, list, row, empty) {
+  if (!list.length && !empty) return "";
+  const more = list.length - PANEL_ROWS;
+  return `<div class="pband ${cls}"><h2>${esc(title)}${list.length ? ` <span class="badge ${cls === "me" ? "me" : cls === "held" ? "warn" : "quiet"}">${list.length}</span>` : ""}</h2>`
+    + (list.length ? list.slice(0, PANEL_ROWS).map(row).join("") : `<div class="pnone">${esc(empty)}</div>`)
+    + (more > 0 ? `<a class="pmore" href="${panelAt()}">and ${more} more</a>` : "") + "</div>";
+}
+function panelUpdate() {                                // a new release: its first change, and the page's Update
+  const u = state.update || {};
+  if (!(u.behind > 0) || !u.newVersion) return "";
+  const entry = (u.changes || []).find(e => e.version === u.newVersion) || (u.changes || [])[0] || {};
+  const first = ((entry.parts || [])[0] || {}).title;
+  return `<div class="pupd"><span><b>${esc(u.newVersion)}</b> is out${first ? ": " + esc(first) : ""}</span>`
+    + `<button class="primary" id="panelUpd">Update</button></div>`;
+}
+function renderPanel() {
+  const body = $("panelBody");
+  if (state.configured === false) {
+    body.innerHTML = `<div class="pnone">Not set up yet. <a href="/setup${Q}">Open the setup</a></div>`;
+  } else if (state.loading) {
+    body.innerHTML = '<div class="pnone">Loading from GitHub…</div>';
+  } else if (!(state.repos || []).length) {
+    body.innerHTML = `<div class="pnone">No repos watched yet. <a href="${panelAt("settings")}">Open Settings</a></div>`;
+  } else {
+    const prs = allPrs(), w = state.watcher || {};
+    const me = prs.filter(p => p.turn === "me").sort((a, b) => a.lines - b.lines || a.number - b.number);   // smallest first
+    const reviewing = prs.filter(p => p.turn === "reviewing"), held = prs.filter(p => p.rebaseBlock);
+    const asOf = w.lastFinished || state.fetchedAt;
+    const bg = state.background || {};
+    body.innerHTML = panelUpdate()
+      + panelBand("me", "Your turn", me, pr => panelRow(pr, panelWhy(pr.reason, pr),
+          reviewNowHtml(pr, pr.queued && pr.queued.asked && !pr.queued.quietUntil && bg.active, "Review")),
+        "Nothing waits for you" + (asOf ? ` (as of ${when(asOf)})` : ""))
+      + panelBand("reviewing", "Reviewing now", reviewing, pr => panelRow(pr, panelStep(pr),
+          (pr.background || {}).phase === "reviewing" && LOCAL_PAGE
+            ? `<a class="linkbtn" href="${panelAt(`${encodeURIComponent(pr.repo)}/${pr.number}/terminal`)}" title="This Claude session in a terminal, on the dashboard">Terminal</a>`
+            : `<a class="linkbtn" href="${panelAt(`${encodeURIComponent(pr.repo)}/${pr.number}`)}" title="Its card on the dashboard">Open</a>`))
+      + panelBand("held", "Held by the guard", held, pr => panelRow(pr, panelWhy(heldText(pr), pr), unblockHtml(pr)));
+    body.querySelectorAll("[data-revnow]").forEach(button => button.onclick = () => reviewNow(button));
+    body.querySelectorAll("[data-unblock]").forEach(button => button.onclick = () => {
+      const [repo, pr] = button.dataset.unblock.split("#");
+      unblockPr(repo, Number(pr));
+    });
+    if ($("panelUpd")) $("panelUpd").onclick = showUpdate;
+  }
+  renderErrorsBtn();                                    // the foot's Errors: the page's button, its badge too
+  const errors = $("errorsBtn").innerHTML;
+  if ($("panelErrors").innerHTML !== errors) $("panelErrors").innerHTML = errors;
+  $("panelErrors").setAttribute("aria-label", $("errorsBtn").getAttribute("aria-label"));
+  panelSize();
+}
+function panelSize() {                                  // the app's panel takes the page's height (a dialog: room for it)
+  if (!PANEL) return;
+  const part = name => document.querySelector(`#dialog .${name}`);   // what the dialog needs, not its height capped to the panel
+  const box = $("dialog").classList.contains("open")
+    ? part("head").offsetHeight + part("body").scrollHeight + part("foot").offsetHeight + 60 : 0;
+  bridge({height: Math.max($("page").offsetHeight, box)});
+}
+if (PANEL) {
+  document.body.classList.add("panel");
+  const row = $("controls"), switches = document.createElement("div");
+  row.prepend($("runBtn"), $("pauseBtn"), $("presets"));   // Check now, Pause, the interval; then the switches
+  switches.className = "pswitches";
+  switches.append($("blockerSw"), $("autoSw"), $("notifySw"));
+  row.append(switches);
+  $("panelOpen").innerHTML = ICON.ext;
+  $("panelOpen").href = $("panelDash").href = panelAt();
+  $("panelErrors").href = panelAt("errors");
+  $("panelSettings").href = panelAt("settings");
+  if (bridge({height: 480})) {                            // the app's panel: Quit is the app's
+    $("panelQuit").hidden = false;
+    $("panelQuit").onclick = () => bridge("quit");
+  }
+  new ResizeObserver(panelSize).observe($("page"));
+  new MutationObserver(panelSize).observe($("dialog"), {attributes: true, attributeFilter: ["class"]});
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !panelHidden) window.panelShown(true); });
+}
 load();
 
 // ---------- Settings: every key of config.json ----------

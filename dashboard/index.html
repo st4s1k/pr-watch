@@ -257,6 +257,16 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
 .rules { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--grey-bg); border-radius: 10px;
   padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
 #rulesResult { overflow-wrap: anywhere; font-size: 12.5px; }
+#phoneField .help.detail { font-size: 11.5px; }
+#phoneField .help code { font: 11px ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
+#phoneField .phone { grid-column: 2; display: flex; flex-direction: column; gap: 6px; margin-top: 4px; font-size: 12.5px; }
+#phoneField .phone .line.bad { color: var(--red); font-weight: 600; } #phoneField .phone .line.warn { color: var(--amber); }
+#phoneField .phone .line.info { color: var(--muted); }
+#phoneField .phone .addr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#phoneField .phone .addr .rules { margin: 0; flex: 1 1 260px; }
+#phoneField .phone .qr { width: 176px; height: 176px; border-radius: 10px; overflow: hidden; background: #fff; }
+#phoneField .phone .qr svg { display: block; width: 100%; height: 100%; }
+@media (max-width: 620px) { #phoneField .phone { grid-column: 1; } }
 .repo-actions .err { color: var(--red); font-size: 12.5px; font-weight: 600; }
 #teamBox { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 /* Team presets…: the manager over Settings. Its list (a small "built-in" tag on the ones pr-watch brings), then
@@ -536,7 +546,18 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastClose" aria-label="Close">✕</button></div>
 
 <script>
-const TOKEN = new URLSearchParams(location.search).get("t");
+const TOKEN = (() => {                                  // on the phone: out of the address and its history, kept in this tab
+  const given = new URLSearchParams(location.search).get("t");
+  if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return given;
+  try {
+    if (given) {
+      sessionStorage.setItem("pr-watch-token", given);
+      const url = new URL(location.href); url.searchParams.delete("t");
+      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    }
+    return given || sessionStorage.getItem("pr-watch-token");
+  } catch (e) { return given; }                         // storage off: the address keeps it
+})();
 const Q = "?t=" + encodeURIComponent(TOKEN);
 const $ = id => document.getElementById(id);
 const ICON = {
@@ -1829,6 +1850,7 @@ async function loadConfig() {
   $("cfgUndo").disabled = !data.hasBackup;
   loadRefs();
   loadTeams();
+  loadPhone();
   drawConfig(cfgLoaded, data.errors || {}, true);       // a value already wrong in config.json is red from the start
   cfgDrawn = formNow();                                 // what a change is measured against
   if (document.activeElement === $("cfgTitle") && $("f_title")) $("f_title").focus();
@@ -1871,12 +1893,19 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
         Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it.</div>
       <div class="rules" id="permRules">${cfgPermissions.map(esc).join(",\n")}</div>
       <div class="repo-actions"><button id="addRules">Add them for me</button><button class="linkbtn" id="copyRules">Copy rules</button><span id="rulesResult" aria-live="polite"></span></div></div>
+    <div class="field" id="phoneField"><label class="name" for="phoneOn">Open on your phone</label>
+      <div><label class="switch small"><input type="checkbox" id="phoneOn" ${cfg.phone_access ? "checked" : ""}><span class="track"></span></label></div>
+      <div class="help">See your PRs and press the buttons from your phone, over Tailscale, your private network. Nothing is opened to the internet.</div>
+      <div class="help detail">Adds one Tailscale serve rule on this Mac: <code>tailscale serve --bg --https=443 http://127.0.0.1:&lt;port&gt;</code> (http on port 80 when your tailnet has no HTTPS certificates). Only your own Tailscale account gets in, and the address's token is still needed. Never Funnel; nothing else in Tailscale changes. The dashboard stays up while this is on; the setup and updates open only on the Mac.</div>
+      <div class="phone" id="phoneState" aria-live="polite"></div></div>
     <details class="advanced" id="cfgAdvanced"><summary>Advanced <span class="meta">State folder, LaunchAgent name, Update from branch: nobody needs them day to day</span></summary>
       ${FIELDS.filter(f => f[4]).map(field).join("")}</details>`;
   $("cfgForm").innerHTML = html;
   $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
   if (advancedOpen || $("cfgAdvanced").querySelector(".field.bad")) $("cfgAdvanced").open = true;   // one already wrong: in sight
   $("addRules").onclick = addRules;
+  $("phoneOn").onchange = switchPhone;
+  drawPhone();
   $("copyRules").onclick = () => {
     const done = () => toast("Copied the rules"), fallback = () => {
       const range = document.createRange(); range.selectNodeContents($("permRules"));
@@ -1891,6 +1920,48 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   drawRefs();
   drawTeams();
   cfgEdited();
+}
+// Open on your phone: pr-watch's Tailscale serve rule, its address and QR code, and each missing piece in one line
+let phoneNow = null, phoneBusy = false;
+async function loadPhone() {
+  try { phoneNow = await (await fetch("/api/phone" + Q, {cache: "no-store"})).json(); }
+  catch (failure) { phoneNow = null; }
+  drawPhone();
+}
+function drawPhone() {
+  const box = $("phoneState");
+  if (!box) return;
+  const p = phoneNow;
+  if (!p) { box.innerHTML = '<div class="line info">Asking Tailscale…</div>'; return; }
+  if (!phoneBusy) $("phoneOn").checked = !!p.on;
+  $("phoneOn").disabled = phoneBusy || (!p.on && (!p.installed || !p.running));   // nothing to switch on yet: its line says why
+  const line = l => `<div class="line ${esc(l.level)}">${esc(l.text)}${l.link ? ` <a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(l.link.replace(/^https:\/\//, ""))}</a>` : ""}</div>`;
+  const lines = level => (p.lines || []).filter(l => (l.level === "bad") === level).map(line).join("");   // what blocks it: first
+  const addr = p.on && p.url ? `<div class="addr"><div class="rules" id="phoneUrl">${esc(p.url)}</div><button id="phoneCopy">Copy</button></div>`
+    + (p.qr ? `<div class="qr" role="img" aria-label="QR code of the address: scan it with your phone's camera">${p.qr}</div>` : "")
+    + `<div class="line info">Scan it with your phone's camera, or send yourself the address. Keep it to yourself: it opens your dashboard.</div>` : "";
+  box.innerHTML = lines(true) + addr + lines(false);
+  if ($("phoneCopy")) $("phoneCopy").onclick = () => {
+    const done = () => toast("Copied the address"), fallback = () => {
+      const range = document.createRange(); range.selectNodeContents($("phoneUrl"));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      toast("The address is selected: press ⌘C to copy it", true);
+    };
+    try { navigator.clipboard.writeText(p.url).then(done, fallback); } catch (e) { fallback(); }
+  };
+}
+async function switchPhone() {
+  const on = $("phoneOn").checked;
+  phoneBusy = true; drawPhone();
+  try {
+    const r = await post("/api/phone", {on});
+    if (r.phone) phoneNow = r.phone;
+    if (!r.ok && r.link && phoneNow) phoneNow.lines = [{text: r.message, link: r.link, level: "bad"}].concat(phoneNow.lines || []);   // e.g. serve to allow first
+    if (r.phone && cfgLoaded) cfgLoaded.phone_access = r.phone.on;   // saved already (the server keeps it on a Save too)
+    toast(r.ok ? (on ? "Open on your phone: on, " : "Open on your phone: off, ") + r.message : "Not switched: " + (r.message || "no answer"), !r.ok);
+  } catch (failure) {
+    toast("The dashboard did not answer.", true);
+  } finally { phoneBusy = false; drawPhone(); cfgEdited(); }
 }
 async function addRules() {                            // Settings' "Add them for me": what it added, or why not
   const button = $("addRules"), line = $("rulesResult");
@@ -1908,6 +1979,7 @@ async function addRules() {                            // Settings' "Add them fo
 function formNow() {                                    // the form as Save sends it, each field as the value in force (emptied: its default)
   const cfg = readForm();
   FIELDS.forEach(([key]) => setKey(cfg, key, inForce(cfg, key)));
+  delete cfg.phone_access;                              // its switch saves at once: never a change for Save
   return JSON.stringify(cfg);
 }
 function cfgChanged() { return !!cfgDrawn && formNow() !== cfgDrawn; }

@@ -533,6 +533,7 @@ def validate(raw, remote=True):
     clean["notifications"] = bool(given("notifications"))
     clean["auto_update"] = bool(given("auto_update"))
     clean["session_list"] = bool(given("session_list"))
+    clean["phone_access"] = bool(given("phone_access"))
     for key in ("state_dir", "tickets_dir"):
         if not creatable(text(key)):
             errors[key] = "cannot be created here"

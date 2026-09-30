@@ -199,6 +199,12 @@ shipped is in `CHANGELOG.md`.
   outstanding" and how each earlier comment ended.
   Why: the maintainer: "there are no triage notes anymore, saying that nothing is outstanding" (a PR was approved
   while it still showed comments, and nothing said why).
+- **Phone access goes through Tailscale serve on this Mac only.** One serve rule for the dashboard's port, never
+  Funnel, never the tailnet's settings, its access rules or another device, never a rule of someone else's; only the
+  Mac's own Tailscale user gets in, the token is still needed, and the setup and updates open only on the Mac.
+  Why: the maintainer: "I want to be able to open the dashboard from the phone ... I'm ok with it being accessed
+  from a browser, but still there are networking things to consider"; asked "do we mess with tailscale settings?"
+  and agreed to one serve rule on this Mac, nothing tailnet-wide.
 - **Whose PRs get reviewed is a rule per repo, with a global default, and team presets carry it.** Everyone, Only
   these, or Everyone but these; a repo's own rule replaces the global one; a preset sets the lists (e.g. a shared
   platform repo: only the team's members). A PR left out is shown folded, never hidden; the Stale-main guard ignores

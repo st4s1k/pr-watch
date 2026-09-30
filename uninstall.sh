@@ -77,6 +77,10 @@ done
 SETUP=(/usr/bin/python3 "$REPO_DIR/bin/setup.py"); [ $DRY = 1 ] && SETUP_DRY=(--dry-run) || SETUP_DRY=()
 "${SETUP[@]}" clean-repos --no-hook ${SETUP_DRY[@]+"${SETUP_DRY[@]}"} | sed 's/^/  /' || echo "  cleaning the repos' folders failed"
 "${SETUP[@]}" unhook ${SETUP_DRY[@]+"${SETUP_DRY[@]}"} | sed 's/^/  /' || echo "  the session hook was not removed"
+# Open on your phone: pr-watch's Tailscale serve rule, never another one
+if [ -s "$STATE/phone.json" ]; then
+  run /usr/bin/python3 "$REPO_DIR/bin/phone.py" off | sed 's/^/  /' || echo "  the Tailscale serve rule was not removed"
+fi
 [ $PURGE = 1 ] && run rm -rf "$STATE"
 if [ $DRY = 1 ]; then
   echo "Dry run: nothing was removed."

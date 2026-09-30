@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The page says why it is grey: an overlay with a spinner and a line
+- **Fixed** Grey cards with nothing saying why: over the cards (not the header or the controls) a line now says it: "Reading GitHub… last read 17:39 (3 min ago)", "GitHub is slow to answer" after a minute, "Can't reach github.com · VPN or network?" with Retry and when it tries again, "The dashboard is restarting…", then "The dashboard stopped" (in the app, with Open the log). It goes the moment fresh data comes.
+- **Changed** The dashboard reads each repo's calls side by side (the PR list while the default branch is read, each PR's reviews and runs at once), so a read takes about its longest chain of calls instead of one call after another.
+- **Changed** A page that lost its server tries again every 2 s, so it is back within seconds of an update's restart. The first read after a restart says "Reading GitHub…", not "Loading from GitHub…"; "for the first time" only on a first install.
+
 ## v1.24.0 · 2026-09-30
 
 ### A pass starts only if its switches still say so at that moment

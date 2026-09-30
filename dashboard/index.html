@@ -156,6 +156,19 @@ details.quiet[open] > summary h2::before { transform: rotate(90deg); }
 .row .state { margin-left: auto; flex: none; color: var(--green); font-weight: 600; font-size: 12px; }
 .row .state.draft { color: var(--muted); }
 .clear { color: var(--muted); font-size: 13px; padding: 10px 14px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 18px; }
+/* why the cards are grey: over the cards only, the header and the controls stay usable; the cards under it stay
+   clickable (dimmed, as they were) */
+.prsbox { position: relative; min-width: 0; }
+.cover { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.cover[hidden] { display: none; }
+.coverbox { pointer-events: auto; position: sticky; top: 90px; margin: 36px auto 0; width: max-content; max-width: min(460px, 92%);
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; padding: 14px 18px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+  font-size: 14px; text-align: center; }
+.coverbox .spin { display: inline-block; flex: none; width: 18px; height: 18px; border-radius: 50%;
+  border: 2.5px solid var(--line); border-top-color: var(--blue); }
+.coverbox .sub { color: var(--muted); font-size: 12.5px; flex-basis: 100%; }
+.coverbox [hidden] { display: none; }
 .empty { text-align: center; padding: 40px 10px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); color: var(--muted); }
 .side > section { margin-bottom: 20px; }
 .repos { padding: 4px 0; }
@@ -541,7 +554,8 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
     </span></div>
 
   <div class="grid">
-    <section id="prs" aria-label="Open PRs"></section>
+    <div class="prsbox"><section id="prs" aria-label="Open PRs"></section>
+      <div class="cover" id="cover" hidden><div class="coverbox"><span class="spin" id="coverSpin" aria-hidden="true"></span><span id="coverLine" role="status"></span><span class="sub" id="coverSub"></span><button id="coverRetry" hidden title="Read GitHub again now">Retry</button><button id="coverLog" hidden title="The dashboard's log, where it says why it stopped">Open the log</button></div></div></div>
     <div class="side">
       <section><h2>Repos</h2><div class="panel repos" id="repoList"></div></section>
       <section><h2>Recent</h2><div class="panel"><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav><div class="timeline" id="timeline"></div></div></section>
@@ -665,6 +679,7 @@ const ICON = {
 const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], resolved: ["me", "check"], main: ["me", "main"],
   held: ["amber", "lock"], released: ["green", "unlock"], replaced: ["", "lock"], failed: ["red", "error"],
   recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
+let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
 let state = null, busy = 0, acted = 0, resumedAt = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
 const OPEN_SETTINGS = location.hash === "#settings";
 let tab = "all";
@@ -753,6 +768,56 @@ function dataStale() {
   if (!state || !state.fetchedAt) return false;
   return secondsSince(state.fetchedAt) > limits().stale;
 }
+
+// ---------- the cover: why the cards are grey, over the cards only ----------
+function appHandler() {                                // the desktop app's window: it opens the dashboard's log
+  return window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app;
+}
+function coverFacts() {                                // {line, sub, spin, retry, log}, or null: the cards are current
+  if (!state || PANEL) return null;
+  if (serverDown) {                                    // the page lost its server: an update restarts it in seconds
+    return Date.now() - downSince < 30000
+      ? {line: "The dashboard is restarting…", sub: "page not updated since " + when(lastOk), spin: true}
+      : {line: "The dashboard stopped", sub: "Open the app again: this page reconnects by itself.", log: !!appHandler()};
+  }
+  if (state.loading) return null;                      // no cards yet: the empty band says it (renderPrs)
+  const repos = state.repos || [], g = state.github;
+  const failed = !!state.error || (repos.length > 0 && repos.every(r => r.error));   // every card greyed "as of"
+  if (!failed && !dataStale()) return null;
+  const last = failed && g ? g.asOf : state.fetchedAt;  // the last read that brought cards
+  const lastRead = last ? `last read ${when(last)} (${ago(last)})` : "no cards read yet";
+  const reading = state.reading && state.reading.since;
+  if (failed) {
+    const hosts = (g && g.hosts || []).join(", ") || "GitHub", kind = g ? g.kind : "error";
+    const line = kind === "offline" ? `Can't reach ${hosts} · VPN or network?` : kind === "auth" ? `gh is not logged in for ${hosts}`
+      : kind === "down" ? `${hosts} is down` : kind === "repo" ? "Repo not found or no access" : "Reading GitHub failed";
+    if (reading) return {line, sub: "trying again now · " + lastRead, spin: true};
+    const next = state.readAt ? Math.round((Date.parse(state.readAt) + (state.readEvery || 20) * 1000 - Date.now()) / 1000) : 0;
+    return {line, sub: (next > 0 ? `trying again in ${next} s` : "trying again in a moment") + " · " + lastRead, retry: true};
+  }
+  if (!reading) return {line: "Waiting for the next read of GitHub", sub: lastRead, retry: true};   // e.g. a clock ahead
+  const slow = secondsSince(reading) > 60;             // a read runs a minute past its usual ~15 s
+  return {line: slow ? "Reading GitHub… GitHub is slow to answer" : "Reading GitHub…", sub: lastRead, spin: true};
+}
+function renderCover() {
+  const f = coverFacts();
+  $("cover").hidden = !f;
+  if (!f) return;
+  $("coverSpin").hidden = !f.spin;
+  if ($("coverLine").textContent !== f.line) $("coverLine").textContent = f.line;   // said once, not every second
+  $("coverSub").textContent = f.sub;
+  $("coverRetry").hidden = !f.retry;
+  $("coverLog").hidden = !f.log;
+}
+$("coverRetry").onclick = async () => {                // a read now, not at the next ask: the page follows its answer
+  const b = $("coverRetry");
+  b.disabled = true; b.textContent = "Reading…";
+  try { await fetch("/api/status" + Q + "&fresh=1", {cache: "no-store"}); } catch (failure) { /* load says so */ }
+  b.disabled = false; b.textContent = "Retry";
+  load();
+};
+$("coverLog").onclick = () => { const h = appHandler(); if (h) h.postMessage("dashboard-log"); };
+
 function updatesGoOn() {                               // Pause and Manual stop the PR checks, never updates
   const u = (state && state.update) || {};
   if (!(u.checkInterval > 0)) return "";               // 0: the watcher never looks by itself
@@ -1128,7 +1193,7 @@ const cardFacts = pr => [pr.turn, pr.head, pr.reason, !!pr.queued, (pr.review ||
 function renderPrs() {
   if (PANEL) { renderPanel(); return; }
   const repos = state.repos || [];
-  if (state.loading) { $("prs").innerHTML = '<div class="empty"><div class="spin" style="display:inline-block;font-size:28px">◌</div><br>Loading from GitHub…</div>'; return; }
+  if (state.loading) { $("prs").innerHTML = `<div class="empty"><div class="spin" style="display:inline-block;font-size:28px">◌</div><br>${state.firstRead ? "Reading GitHub for the first time…" : "Reading GitHub…"}</div>`; return; }
   if (!repos.length) { $("prs").innerHTML = '<div class="empty">No repos watched yet. Open ⚙ Settings or Re-run setup.</div>'; return; }
   const prs = allPrs().filter(p => tab === "all" || p.repo === tab);
   const by = t => prs.filter(p => p.turn === t);
@@ -1224,6 +1289,7 @@ function render() {
   if (!state) return;
   const saved = remember();                             // a re-render must not drop the keyboard focus
   document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderRepos(); renderTimeline();
+  renderCover();
   keepFocus(saved);
 }
 
@@ -1247,7 +1313,12 @@ async function load() {
     if (activityOpen()) loadActivity();
     if (state.loading) setTimeout(load, 1500);          // first fetch still running
   } catch (failure) {
+    if (!serverDown) downSince = Date.now();
     serverDown = true;
+    if (!downRetry) downRetry = setTimeout(() => {       // back up in 2 s, not 10
+      downRetry = 0;
+      if (!busy && !dialogBusy && !runBusy && !panelAsleep()) load();
+    }, 2000);
     if (state) render(); else { $("banner").className = "banner show"; $("banner").textContent = "Dashboard server stopped. Open the app again: this page reconnects by itself."; }
   }
 }
@@ -1950,6 +2021,7 @@ setInterval(() => {                                   // keep the ages and the c
   if (!state || panelAsleep()) return;
   renderChip();
   document.body.classList.toggle("stale", dataStale());
+  renderCover();
   document.querySelectorAll("[data-at]").forEach(el => el.textContent = whenAgo(el.dataset.at));
   document.querySelectorAll(".why [data-age]").forEach(el => {
     const s = secondsSince(el.dataset.age); el.textContent = "· " + span(s); el.classList.toggle("old", s > limits().ageOld);
@@ -2044,7 +2116,7 @@ function renderPanel() {
   if (state.configured === false) {
     body.innerHTML = `<div class="pnone">Not set up yet. <a href="/setup${Q}">Open the setup</a></div>`;
   } else if (state.loading) {
-    body.innerHTML = '<div class="pnone">Loading from GitHub…</div>';
+    body.innerHTML = `<div class="pnone">${state.firstRead ? "Reading GitHub for the first time…" : "Reading GitHub…"}</div>`;
   } else if (!(state.repos || []).length) {
     body.innerHTML = `<div class="pnone">No repos watched yet. <a href="${panelAt("settings")}">Open Settings</a></div>`;
   } else {

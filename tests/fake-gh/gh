@@ -575,6 +575,13 @@ def flaky():
     die(entry["error"])
 
 
+def lag():
+    """hosts.json "slow": this host answers after that many seconds."""
+    seconds = host_state(HOST).get("slow")
+    if seconds and ARGS[:1] != ["--version"]:
+        time.sleep(float(seconds))
+
+
 def hang():
     """hosts.json "hang": this host cannot be reached; the call waits, then times out."""
     seconds = host_state(HOST).get("hang")
@@ -594,6 +601,7 @@ def main():
     gate()
     flaky()
     hang()
+    lag()
     if not ARGS or ARGS[0] in ("--version", "version"):
         print("gh version 2.99.0-fake (2026-01-01)\nhttps://github.com/cli/cli/releases/tag/v2.99.0-fake")
         return

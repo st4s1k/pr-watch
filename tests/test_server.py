@@ -366,6 +366,32 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(self.box.unhandled(), [])
 
 
+class Reading(unittest.TestCase):
+    """The page's grey cards say why: the status says whether a read of GitHub runs and since when, and when the
+    last one ended; Retry asks with ?fresh=1, which waits for a read."""
+
+    def test_the_status_says_a_read_runs_and_fresh_waits_for_one(self):
+        box = Sandbox()
+        self.addCleanup(box.close)
+        _, base, token = box.start_server()
+        api = Client(base, token)
+        first = api.status()
+        self.assertEqual((first["reading"], first["readEvery"], first["firstRead"]), (None, 20, False))
+        box.hosts(lambda h: h["github.com"].update(slow=1.5))
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            retry = pool.submit(api.call, "/api/status?fresh=1")
+            seen = None
+            for _ in range(100):                         # a read that runs: since when
+                seen = api.call("/api/status")[1]["reading"]
+                if seen:
+                    break
+                time.sleep(0.1)
+            self.assertTrue(seen and utc(seen["since"]) >= utc(first["readAt"]), seen)
+            code, fresh = retry.result()
+        self.assertEqual((code, fresh["reading"]), (200, None), "the answer comes after the read")
+        self.assertGreater(utc(fresh["readAt"]), utc(seen["since"]))
+
+
 class AuthorNames(unittest.TestCase):
     """users/<login> is read once a week per login: the names live in <state_dir>/authors.json, so a new server
     reads none again; a week later each is read once more."""

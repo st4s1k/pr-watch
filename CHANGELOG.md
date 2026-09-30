@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The author on its own line, as GitHub does
+- **Changed** A card's title line holds only the repo, the title and its buttons. The author moves to a small line
+  under it, "#215 by Lena Kim" (the login on hover), so a long title no longer pushes the name onto a line of
+  its own. Quiet rows the same.
+- **Changed** Recent puts the author at the end of the time line ("08:28 · 47 min ago · by James Okafor"), and
+  not at all when the line already names them.
+- **Changed** A running review's card has one session line: "by session 35fba710 · Open terminal · Stop". The tmux
+  session's name is in Open terminal's hover.
+
 ## v1.21.3 · 2026-09-30
 
 ### The menu-bar panel opens over a full-screen app

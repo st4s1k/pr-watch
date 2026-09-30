@@ -586,34 +586,40 @@ class Pages(unittest.TestCase):
              "2026-09-22T05:41:00Z", "2026-09-21T05:41:00Z", "2026-09-29T00:00:00Z", "2026-10-02T00:00:00Z",
              "2025-12-31T05:41:00Z"]
 
-    def test_each_card_names_its_author_after_the_title(self):
-        """The maintainer: "need author's name in the UI as well". "· Lena Kim" after the title (the login when
-        there is no name), the login on hover; Recent the same. At 390 px the name wraps under a long title and
-        never cuts it, and the title line never runs off."""
+    def test_each_card_names_its_author_under_the_title(self):
+        """The maintainer: "I don't like how names are displayed ... github handles this better". The title line holds
+        the repo tag, the title and the actions, never the author; a small line under it says "#215 by Lena Kim"
+        (the login when there is no name, the login on hover). Recent ends its time line with the name, unless its text
+        names them already. A quiet row the same. At 390 px nothing runs off."""
         page = self.page()
-        by = "(c => [c.querySelector('.head .by').textContent, c.querySelector('.head .by').title])(document.getElementById('pr-{}'))"
-        self.assertEqual([page.js(by.format("web-81")), page.js(by.format("api-214"))],
-                         [["· Lena Kim", "lena"], ["· mia", "mia"]])
+        line = "(c => [c.querySelector(':scope > .byline').textContent, c.querySelector(':scope > .byline').title])(document.getElementById('pr-{}'))"
+        self.assertEqual([page.js(line.format("web-81")), page.js(line.format("api-214"))],
+                         [["#81 by Lena Kim", "lena"], ["#214 by mia", "mia"]])
+        self.assertEqual(page.js("[...document.querySelectorAll('.card .top')].filter(t => /Lena|James|mia|#\\d/.test(t.textContent)).length"), 0,
+                         "the title line holds neither the author nor the number")
+        self.assertEqual(page.js("[...document.querySelectorAll('.card')].filter(c => c.querySelector('.top').nextElementSibling !== c.querySelector(':scope > .byline')).length"), 0,
+                         "the line comes right under the title")
         rows = page.js("""(() => { const at = new Date().toISOString(); state.timeline = [
             {kind: "new", repo: "web", number: 81, short: "web #81: new PR by Lena Kim", at, author: {login: "lena", name: "Lena Kim", said: true}},
             {kind: "held", repo: "web", number: 80, short: "web #80 held: checks ran on old main", at, author: {login: "james", name: "James Okafor"}}];
             recentPage = 1; renderTimeline();
-            return [...document.querySelectorAll("#timeline .what")].map(w => [w.textContent, (w.querySelector(".by") || {}).title || null]); })()""")
-        self.assertEqual(rows, [["web #81: new PR by Lena Kim", None], ["web #80 held: checks ran on old main · James Okafor", "james"]])
-        layout = """(c => { const t = c.querySelector('.title').getBoundingClientRect(), b = c.querySelector('.by').getBoundingClientRect(),
-            h = c.querySelector('.head').getBoundingClientRect(), top = c.querySelector('.top');
-            return {under: b.top >= t.bottom - 1, full: Math.abs(t.width - h.width) < 1, fits: top.scrollWidth <= top.clientWidth,
-                    inside: b.right <= h.right + 1}; })(document.getElementById('pr-web-81'))"""
-        self.assertEqual(page.js(layout), {"under": False, "full": False, "fits": True, "inside": True}, "a short title: the name next to it")
+            document.querySelectorAll("[data-at]").forEach(el => el.textContent = whenAgo(el.dataset.at));   // the 1 s refresh keeps the name
+            return [...document.querySelectorAll("#timeline .item")].map(i => [i.querySelector(".what").textContent,
+                i.querySelector(".when").textContent, (i.querySelector(".when .by") || {}).title || null]); })()""")
+        self.assertEqual([r[0] for r in rows], ["web #81: new PR by Lena Kim", "web #80 held: checks ran on old main"])
+        self.assertNotIn("Lena", rows[0][1], "a text that names the author adds none")
+        self.assertRegex(rows[1][1], r"^\d\d:\d\d · .+ · by James Okafor$")
+        self.assertEqual(rows[1][2], "james")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
         page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 81) p.title = 'Move the footer under the fold and keep it there on every page'; })); render(); 0")
-        self.assertEqual(page.js(layout), {"under": True, "full": True, "fits": True, "inside": True}, "a long title keeps the line")
-        self.assertEqual(page.js("[...document.querySelectorAll('.card .top')].filter(t => t.scrollWidth > t.clientWidth"
+        self.assertEqual(page.js("[...document.querySelectorAll('.card .top, .card > .byline')].filter(t => t.scrollWidth > t.clientWidth"
                                  " || t.getBoundingClientRect().right > t.closest('.card').getBoundingClientRect().right).length"), 0,
                          "no title line runs off its card")
         page.js("quietOpen = true; render(); 0")            # approved and drafts: api #203 by mia, #212 by james
-        self.assertEqual(sorted(page.js("[...document.querySelectorAll('.quiet .row .by')].map(b => [b.textContent, b.title])")),
-                         [["· James Okafor", "james"], ["· mia", "mia"]], "a quiet row names its author too")
+        self.assertEqual(sorted(page.js("[...document.querySelectorAll('.quiet .row')].map(r => [r.querySelector('.head a').textContent.includes('James') || r.querySelector('.head a').textContent.includes('mia'),"
+                                        " r.querySelector('.byline').textContent, r.querySelector('.byline').title])")),
+                         [[False, "#203 by mia", "mia"], [False, "#212 by James Okafor", "james"]], "a quiet row names its author under its title too")
+        self.assertEqual(page.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), True)
         page.call("Emulation.clearDeviceMetricsOverride", {})
         self.assertEqual(page.errors(), [])
 
@@ -2193,13 +2199,24 @@ class Pages(unittest.TestCase):
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
 
         def line(number):
-            return page.js(f"[...document.querySelectorAll('#pr-{number} .bgline > *')].map(e => [e.textContent, e.title])")
+            return page.js(f"[...document.querySelectorAll('#pr-{number} .bgline > :not(.dot)')].map(e => [e.textContent, e.title])")
         self.assertEqual(page.js("document.getElementById('owner').textContent"), "Reviews run in the background")
         self.assertEqual(page.js("document.querySelector('#pr-api-209 .lockbox .what').textContent"), "Starting in the background")
-        [what, term, stop] = line("api-209")
-        self.assertEqual(what[0], "running in background (tmux pr-watch-api-209)")
-        self.assertTrue(what[1].startswith("tmux attach -t pr-watch-api-209 in a terminal opens it; stopped at "), what)
+        [term, stop] = line("api-209")                    # no claim yet: no "by session", no "running in background"
         self.assertEqual((term[0], stop[0]), ("Open terminal", "Stop"))
+        self.assertTrue(term[1].startswith("Open the review's terminal: tmux pr-watch-api-209 (tmux attach -t pr-watch-api-209 in a terminal opens it too)."), term)
+        self.assertIn("it stops by itself at ", stop[1])
+        claimed = ("(() => { state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 209) p.claim = {session: '35fba710-0000-4000-8000-000000000001', at: new Date().toISOString()}; }));"
+                   " render(); const b = document.querySelector('#pr-api-209 .lockbox');"
+                   " return [b.querySelector('.bgline').textContent, [...b.querySelectorAll('.meta')].filter(m => m.textContent.startsWith('by session')).length]; })()")
+        self.assertEqual(page.js(claimed), ["by session 35fba710·Open terminal·Stop", 1],
+                         "one line: by session · Open terminal · Stop, the session named once")
+        recheck = ("(() => { state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 77) { p.turn = 'reviewing'; p.liveLock = true;"
+                   " p.claim = {session: '9a8b7c6d-0000-4000-8000-000000000002', at: new Date().toISOString()}; } })); render();"
+                   " return [...document.querySelectorAll('#pr-web-77 .meta')].filter(m => m.textContent === 'by session 9a8b7c6d').length; })()")
+        self.assertEqual(page.js(recheck), 1, "a recheck in the open window still says whose it is, once")
+        page.js("load()")                                  # back to the server's state
+        page.wait("document.querySelector('#pr-web-77') && !document.querySelector('#pr-web-77 .lockbox')")
         closes = page.js(f"when('{(now + timedelta(minutes=28)).strftime('%Y-%m-%dT%H:%M:%SZ')}')")
         self.assertEqual([text for text, _ in line("web-77")],
                          [f"review done · open for questions until {closes} (tmux pr-watch-web-77)", "Open terminal", "Close"])
@@ -3574,8 +3591,11 @@ class Pages(unittest.TestCase):
                                  " [...b.querySelectorAll('.prow')].map(r => r.querySelector('.tag').textContent + r.querySelector('.num').textContent)])"),
                          [["Your turn 2", ["api#215", "api#209"]], ["Reviewing now 1", ["api#214"]], ["Held by the guard 1", ["web#80"]]])
         row = "(n => [...document.querySelectorAll('.prow')].find(r => r.querySelector('.num').textContent === '#' + n))"
-        self.assertEqual(page.js(f"(r => [r.querySelector('.num').href, r.querySelector('.num').target, r.querySelector('.why').textContent])({row}(209))"),
-                         ["https://github.com/acme/api/pull/209", "_blank", "James Okafor replied · 48 min"])
+        [href, target, why, age] = page.js(f"""(() => {{ renderPanel(); const r = {row}(209);   // drawn and read in one go: a minute may turn meanwhile
+            return [r.querySelector('.num').href, r.querySelector('.num').target, r.querySelector('.why').textContent,
+                    span(secondsSince(allPrs().find(p => p.number === 209).since))]; }})()""")
+        self.assertEqual([href, target, why], ["https://github.com/acme/api/pull/209", "_blank", "James Okafor replied · " + age])
+        self.assertRegex(age, r"^4[89] min$")
         self.assertEqual(page.js(f"(r => [r.querySelector('.pstep span').textContent, r.querySelector('.pbar').getAttribute('aria-valuenow'),"
                                  f" r.querySelector('.pdo').textContent.startsWith('looking for problems in 12 files'),"
                                  f" r.querySelector('.acts a').textContent, r.querySelector('.acts a').getAttribute('href')])({row}(214))"),

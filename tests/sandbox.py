@@ -142,7 +142,9 @@ class Sandbox:
             "PR_WATCH_BACKOFF": "0",                    # a GitHub call that fails on the network is tried again at once
             "PR_WATCH_DASH_PORTS": f"{first + 1}-{first + 9}",
             "PR_WATCH_PRESETS": os.path.join(self.home, "presets.json"),   # no team presets unless a test puts some
-            "PR_WATCH_TAILSCALE": os.path.join(FAKE_BIN, "tailscale"),   # never the Mac's own Tailscale
+            "PR_WATCH_TAILSCALE": os.path.join(self.home, "no-such-command"),   # the old phone cleanup: never the Mac's
+            "PR_WATCH_NETWORK": os.path.join(self.home, "network.json"),   # never the Mac's own network (network())
+            "PR_WATCH_PHONE_EVERY": "0.5",
             "PYTHONDONTWRITEBYTECODE": "1",             # no late ~/Library/Caches/com.apple.python write
         }
 
@@ -257,22 +259,10 @@ class Sandbox:
     def tmux(self):
         return [entry["args"] for entry in self.lines("tmux.log")]
 
-    def tailscale(self):
-        return [entry["args"] for entry in self.lines("tailscale.log")]
-
-    def tailscale_world(self, change=None):
-        """The fake tailscale's world (tests/fake-gh/tailscale): change(world) edits it; returns it."""
-        path = os.path.join(self.fake, "tailscale.json")
-        try:
-            with open(path) as source:
-                world = json.load(source)
-        except (OSError, ValueError):
-            world = {}
-        if change:
-            change(world)
-            with open(path, "w") as out:
-                json.dump(world, out)
-        return world
+    def network(self, facts=None):
+        """The network the dashboard sees (bin/phone.py local_network): facts, or {} for none."""
+        with open(self.env["PR_WATCH_NETWORK"], "w") as out:
+            json.dump(facts or {}, out)
 
     def read(self, *parts):
         with open(os.path.join(self.home, *parts)) as source:

@@ -247,12 +247,13 @@ shipped is in `CHANGELOG.md`.
   outstanding" and how each earlier comment ended.
   Why: the maintainer: "there are no triage notes anymore, saying that nothing is outstanding" (a PR was approved
   while it still showed comments, and nothing said why).
-- **Phone access goes through Tailscale serve on this Mac only.** One serve rule for the dashboard's port, never
-  Funnel, never the tailnet's settings, its access rules or another device, never a rule of someone else's; only the
-  Mac's own Tailscale user gets in, the token is still needed, and the setup and updates open only on the Mac.
-  Why: the maintainer: "I want to be able to open the dashboard from the phone ... I'm ok with it being accessed
-  from a browser, but still there are networking things to consider"; asked "do we mess with tailscale settings?"
-  and agreed to one serve rule on this Mac, nothing tailnet-wide.
+- **Phone access is Same Wi-Fi only.** While the switch is on, the dashboard also listens on the Mac's local network
+  address (never a VPN's, never every interface), answers only devices of that network, and the token is still
+  needed; it stops by itself on another network than the one it was turned on in. The setup, updates, Undo last
+  save, the terminal and Settings keys that point elsewhere change only on the Mac. Plain http: the switch says it
+  is fine at home, not on public Wi-Fi.
+  Why: the Mac's tailnet is the company's VPN, the phone's another, so Tailscale could not reach it; the maintainer:
+  "is it possible to avoid all that and use local network access only?", then "undo tailscale integration".
 - **Whose PRs get reviewed is a rule per repo, with a global default, and team presets carry it.** Everyone, Only
   these, or Everyone but these; a repo's own rule replaces the global one; a preset sets the lists (e.g. a shared
   platform repo: only the team's members). A PR left out is shown folded, never hidden; the Stale-main guard ignores

@@ -1,308 +1,253 @@
-#!/usr/bin/env python3
-"""Open the dashboard from your phone: one Tailscale serve rule on this Mac (config "phone_access").
+"""Open the dashboard from your phone on the same Wi-Fi (config "phone_access").
 
-    phone.py off        removes pr-watch's rule, if it is still there (uninstall.sh)
+While the switch is on, the dashboard listens a second time: on this Mac's address in its local network (the Wi-Fi
+or Ethernet one, never a VPN's and never every interface at once), at the dashboard's port. It answers only devices
+of that network (private addresses of its own range), and the token is still needed. The network it was turned on
+in is remembered (its router's address and hardware address) in <state_dir>/phone.json: on another network the
+listener stops, back on that one it starts again.
 
-On: `tailscale serve --bg --https=443 http://127.0.0.1:<port>` (http on port 80 when the tailnet has no HTTPS
-certificates), so the phone opens https://<mac>.<tailnet>.ts.net/?t=<token>. A port that serves something else
-already is never taken. Off: only that rule goes (`tailscale serve --https=443 off`), never `serve reset`. Never
-Funnel; never the tailnet's settings, its access rules or another device. What pr-watch set is kept in
-<state_dir>/phone.json ({"scheme", "port"}), so it knows its own rule from someone else's.
+PR_WATCH_NETWORK: a JSON file that stands for this Mac's network (the tests): {"ip", "cidr", "interface", "kind",
+"gateway", "gateway_mac", "local_name", "firewall"}; {} or no "ip": no network. PR_WATCH_PHONE_CLIENTS: one more
+range let in (the tests' browser, which reaches only ::1).
 
-PR_WATCH_TAILSCALE: the tailscale command to run (the tests' fake one; a path that does not exist: not installed).
+    phone.py off        phone access off (uninstall.sh): the running dashboard stops listening within a few seconds
 """
+import ipaddress
 import json
 import os
 import re
-import shutil
+import socket
 import subprocess
 import sys
 import threading
-import time
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 
-PLACES = ("/usr/local/bin/tailscale", "/opt/homebrew/bin/tailscale",
-          "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
-RULE_FILE = "phone.json"
-PORTS = {"https": 443, "http": 80}
-DOWNLOAD = "https://tailscale.com/download"
-DNS_PAGE = "https://login.tailscale.com/admin/dns"
-PHONES = ("ios", "android")
-TIMEOUT = float(os.environ.get("PR_WATCH_TAILSCALE_TIMEOUT") or 20)
-LINK = re.compile(r"https://login\.tailscale\.com/\S+")
+RECORD = "phone.json"
+PRIVATE = [ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
+                                                 "fc00::/7", "fe80::/10")]
+TUNNELS = ("utun", "ipsec", "ppp", "lo", "gif", "stf", "awdl", "llw", "anpi")   # a VPN, or a link of the Mac's own
 
 
-def cli():
-    """The tailscale command, or None when it is not installed."""
-    given = os.environ.get("PR_WATCH_TAILSCALE")
-    if given is not None:
-        return given if os.access(given, os.X_OK) else None
-    found = shutil.which("tailscale")
-    return found or next((place for place in PLACES if os.access(place, os.X_OK)), None)
-
-
-def text_of(output):
-    return output.decode(errors="replace") if isinstance(output, bytes) else output or ""
-
-
-def run(*args, timeout=None):
-    """(exit code, output, error) of one tailscale command; a missing CLI or a timeout is exit 127 / 124. A serve
-    that waits for the tailnet's approval prints a login.tailscale.com link and waits: the timeout's message says
-    to open it."""
-    command = cli()
-    if not command:
-        return 127, "", "Tailscale is not installed"
-    timeout = timeout or TIMEOUT
+def command(*args, timeout=5):
     try:
-        done = subprocess.run([command, *args], capture_output=True, text=True, timeout=timeout,
-                              stdin=subprocess.DEVNULL)
-    except subprocess.TimeoutExpired as late:
-        link = LINK.search(text_of(late.stdout) + text_of(late.stderr))
-        if link:
-            return 124, "", (f"Serve is not allowed in your Tailscale network yet: open {link.group(0).rstrip('.')} "
-                             "to allow it, then switch on again")
-        return 124, "", f"tailscale {' '.join(args)} did not answer in {timeout:g} s"
-    except OSError as failure:
-        return 127, "", str(failure)
-    return done.returncode, done.stdout, done.stderr
+        return subprocess.run(args, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
-def last_line(text):
-    lines = [line for line in (text or "").strip().splitlines() if line.strip()]
-    return lines[-1].strip() if lines else ""
+def plain(address):
+    """An address without its brackets or zone (fe80::1%en0), lower case."""
+    return str(address or "").strip().strip("[]").split("%")[0].lower()
 
 
-def facts():
-    """What `tailscale status --json` says: {installed, running, name (this Mac's ts.net name), https (the tailnet
-    gives it certificates), phone (a phone is in the tailnet), login (this Mac's Tailscale user)}."""
-    found = {"installed": bool(cli()), "running": False, "name": "", "https": False, "phone": False, "login": ""}
-    if not found["installed"]:
-        return found
-    out = run("status", "--json")[1]           # stopped: an error and no JSON, which reads as not running
-    try:
-        status = json.loads(out or "{}")
-    except ValueError:
-        status = {}
-    if not isinstance(status, dict):
-        status = {}
-    self = status.get("Self") or {}
-    users = status.get("User") or {}
-    found.update(running=status.get("BackendState") == "Running",
-                 name=str(self.get("DNSName") or "").rstrip(".").lower(),
-                 https=bool(status.get("CertDomains")),
-                 phone=any(str((peer or {}).get("OS") or "").lower() in PHONES
-                           for peer in (status.get("Peer") or {}).values()),
-                 login=str((users.get(str(self.get("UserID"))) or {}).get("LoginName") or ""))
-    return found
+def hardware_kind(interface):
+    """"Wi-Fi", "Ethernet", ... as macOS names the interface's hardware port."""
+    port = ""
+    for line in command("networksetup", "-listallhardwareports").splitlines():
+        if line.startswith("Hardware Port:"):
+            port = line.split(":", 1)[1].strip()
+        elif line.strip() == f"Device: {interface}":
+            return port
+    return ""
 
 
-def serve_config():
-    """`tailscale serve status --json` as a dict ({} when nothing is served)."""
-    code, out, err = run("serve", "status", "--json")
-    if code:
-        raise RuntimeError(last_line(err or out) or f"tailscale serve status failed (exit {code})")
-    try:
-        config = json.loads(out.strip() or "{}")
-    except ValueError:
-        raise RuntimeError("tailscale serve status gave no JSON")
-    return config if isinstance(config, dict) else {}
+def local_network():
+    """This Mac's local network: the first default route through a real interface (while a VPN is on, its route
+    comes first, and is skipped). {ip, cidr, interface, kind, gateway, gateway_mac, local_name, firewall}; {} when
+    there is none."""
+    given = os.environ.get("PR_WATCH_NETWORK")
+    if given:
+        try:
+            with open(given) as source:
+                found = json.load(source)
+            return found if isinstance(found, dict) and found.get("ip") else {}
+        except (OSError, ValueError):
+            return {}
+    for line in command("netstat", "-rn", "-f", "inet").splitlines():
+        parts = line.split()
+        if len(parts) < 4 or parts[0] != "default" or not re.match(r"^\d+\.\d+\.\d+\.\d+$", parts[1]):
+            continue
+        interface = parts[3]
+        if interface.startswith(TUNNELS):
+            continue
+        ip = command("ipconfig", "getifaddr", interface).strip()
+        if not ip:
+            continue
+        mask = command("ipconfig", "getoption", interface, "subnet_mask").strip()
+        try:
+            cidr = str(ipaddress.ip_interface(f"{ip}/{mask or '255.255.255.0'}").network)
+        except ValueError:
+            continue
+        arp = re.search(r" at ([0-9a-f:]+) ", command("arp", "-n", parts[1]))
+        name = command("scutil", "--get", "LocalHostName").strip().lower()
+        return {"ip": ip, "cidr": cidr, "interface": interface, "kind": hardware_kind(interface),
+                "gateway": parts[1], "gateway_mac": arp.group(1) if arp else "",
+                "local_name": f"{name}.local" if name else "",
+                "firewall": "enabled" in command("/usr/libexec/ApplicationFirewall/socketfilterfw",
+                                                 "--getglobalstate").lower()}
+    return {}
 
 
-def target(port):
-    return f"http://127.0.0.1:{port}"
+def place(network):
+    """What tells one network from another: its router's address and hardware address."""
+    return {"gateway": network.get("gateway") or "", "gateway_mac": (network.get("gateway_mac") or "").lower()}
+
+
+def same_place(one, other):
+    """The same network: the same router address, and the same hardware address when both are known (arp may not
+    have the router's yet)."""
+    one, other = place(one), place(other)
+    return one["gateway"] == other["gateway"] and (
+        not one["gateway_mac"] or not other["gateway_mac"] or one["gateway_mac"] == other["gateway_mac"])
+
+
+def label(network):
+    return f"{network.get('kind') or network.get('interface') or 'network'} {network.get('cidr') or ''}".strip()
 
 
 def recorded(state_dir):
+    """The network phone access was turned on in ({gateway, gateway_mac, label}), or None."""
     try:
-        with open(os.path.join(state_dir, RULE_FILE)) as source:
-            rule = json.load(source)
-        return rule if isinstance(rule, dict) and rule.get("scheme") in PORTS else None
+        with open(os.path.join(state_dir, RECORD)) as source:
+            record = json.load(source)
+        return record.get("network") if isinstance(record, dict) and isinstance(record.get("network"), dict) else None
     except (OSError, ValueError):
         return None
 
 
-def rule_on(serve, name, scheme):
-    """What this Mac serves on the scheme's port: None (nothing), or the proxy target of "/" ("" when the port
-    serves something that is no plain proxy at "/", e.g. other paths, a folder, or a TCP forward)."""
-    port = PORTS[scheme]
-    tcp = (serve.get("TCP") or {}).get(str(port))
-    web = {key: value for key, value in (serve.get("Web") or {}).items() if key.endswith(f":{port}")}
-    if not tcp and not web:
-        return None
-    handlers = {}
-    for entry in web.values():
-        handlers.update((entry or {}).get("Handlers") or {})
-    if tcp and not (tcp.get("HTTPS") or tcp.get("HTTP")) or set(handlers) != {"/"}:
-        return ""
-    return str(handlers["/"].get("Proxy") or "")
+def remember(state_dir, network):
+    prwatch.write_json(os.path.join(state_dir, RECORD), {"network": dict(place(network), label=label(network))})
 
 
-def ours(proxy, rule, port):
-    """A proxy target is pr-watch's: the one it recorded, or this server's."""
-    return bool(proxy) and proxy in {target(port), target((rule or {}).get("port"))}
-
-
-def state(config, port, state_dir, token):
-    """What Settings shows: {on, installed, running, name, scheme, url, served (pr-watch's rule is up, at this
-    port), lines [{text, link, level}]}: each missing piece one plain line with its fix."""
-    found = facts()
-    on = bool(config.get("phone_access"))
-    scheme = "https" if found["https"] else "http"
-    answer = {"on": on, "installed": found["installed"], "running": found["running"], "name": found["name"],
-              "scheme": scheme, "url": "", "served": False, "lines": []}
-    say = lambda text, link=None, level="warn": answer["lines"].append({"text": text, "link": link, "level": level})
-    if not found["installed"]:
-        say("Tailscale is not installed on this Mac: install it, then log in.", DOWNLOAD, "bad")
-        return answer
-    if not found["running"] or not found["name"]:
-        say("Tailscale is stopped or not logged in on this Mac: open Tailscale and log in.", None, "bad")
-        return answer
-    if not found["phone"]:
-        say("No phone in your Tailscale network yet: install Tailscale on your phone and log in with the same "
-            "account.", DOWNLOAD)
-    if not found["https"]:
-        say("Works over http. For https, switch on HTTPS Certificates in the Tailscale admin console, DNS page.",
-            DNS_PAGE, "info")
+def forget(state_dir):
     try:
-        serve = serve_config()
-    except RuntimeError as failure:
-        say(f"Tailscale serve did not answer: {failure}", None, "bad")
-        return answer
-    rule, proxy = recorded(state_dir), rule_on(serve, found["name"], scheme)
-    if proxy is not None and not ours(proxy, rule, port):
-        say(f"Port {PORTS[scheme]} of this Mac's Tailscale address serves something else already: pr-watch leaves "
-            "it as it is. Free it (tailscale serve status) to use this.", None, "bad")
-    if (serve.get("AllowFunnel") or {}).get(f"{found['name']}:{PORTS[scheme]}"):
-        say(f"Funnel is on for port {PORTS[scheme]}: it opens that port to the internet. pr-watch refuses anyone "
-            f"but your own Tailscale account, but turn Funnel off: tailscale funnel {PORTS[scheme]} off.", None, "bad")
-    answer["served"] = proxy == target(port)
-    if on:
-        answer["url"] = f"{scheme}://{found['name']}/?t={token}"
-        if not answer["served"] and not any(line["level"] == "bad" for line in answer["lines"]):
-            say("Not served right now: switch it off and on again.", None, "bad")
-    return answer
+        os.remove(os.path.join(state_dir, RECORD))
+    except OSError:
+        pass
 
 
-def serve_args(scheme, what):
-    return ["serve", "--bg", f"--{scheme}={PORTS[scheme]}", what] if what != "off" else \
-        ["serve", f"--{scheme}={PORTS[scheme]}", "off"]
-
-
-def turn_on(port, state_dir):
-    """Adds pr-watch's rule for this server's port (replacing its own older one). Returns (ok, message)."""
-    found = facts()
-    if not found["installed"]:
-        return False, "Tailscale is not installed on this Mac"
-    if not found["running"] or not found["name"]:
-        return False, "Tailscale is stopped or not logged in on this Mac: open Tailscale and log in"
-    scheme = "https" if found["https"] else "http"
+def allowed_client(address, cidr=None):
+    """A device of this network: a private address, and in the network's own range when it is known (a VPN peer
+    with another private range is refused)."""
     try:
-        serve = serve_config()
-    except RuntimeError as failure:
-        return False, str(failure)
-    rule, proxy = recorded(state_dir), rule_on(serve, found["name"], scheme)
-    if proxy is not None and not ours(proxy, rule, port):
-        return False, f"port {PORTS[scheme]} of this Mac's Tailscale address serves something else: left as it is"
-    if rule and rule["scheme"] != scheme:                  # certificates came or went: the old rule goes first
-        drop(rule, found["name"], port)
-    if proxy == target(port):
-        prwatch.write_json(os.path.join(state_dir, RULE_FILE), {"scheme": scheme, "port": port})
-        return True, f"served at {scheme}://{found['name']}"
-    if proxy:                                              # its own, at an older port: that one goes first
-        code, out, err = run(*serve_args(scheme, "off"))
-        if code:
-            return False, last_line(err or out) or f"tailscale serve off failed (exit {code})"
-    code, out, err = run(*serve_args(scheme, target(port)))
-    if code:
-        return False, last_line(err or out) or f"tailscale serve failed (exit {code})"
-    prwatch.write_json(os.path.join(state_dir, RULE_FILE), {"scheme": scheme, "port": port})
-    return True, f"served at {scheme}://{found['name']}"
-
-
-def drop(rule, name, port):
-    """Takes pr-watch's rule off, only while the port still serves what pr-watch put there."""
+        ip = ipaddress.ip_address(plain(address))
+    except ValueError:
+        return False
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    extra = os.environ.get("PR_WATCH_PHONE_CLIENTS")
+    if extra and ip.version == ipaddress.ip_network(extra).version and ip in ipaddress.ip_network(extra):
+        return True
+    if not any(ip in net for net in PRIVATE if net.version == ip.version):
+        return False
     try:
-        proxy = rule_on(serve_config(), name, rule["scheme"])
-    except RuntimeError as failure:
-        return False, str(failure)
-    if proxy is None:
-        return True, "nothing served"
-    if not ours(proxy, rule, port):
-        return True, "that port serves something else now: left as it is"
-    code, out, err = run(*serve_args(rule["scheme"], "off"))
-    if code:
-        return False, last_line(err or out) or f"tailscale serve off failed (exit {code})"
-    return True, "rule removed"
+        return not cidr or ip.is_link_local or ip in ipaddress.ip_network(cidr, strict=False)
+    except (ValueError, TypeError):
+        return False
 
 
-def turn_off(port, state_dir):
-    """Removes pr-watch's rule (if it is still there) and forgets it. Returns (ok, message)."""
-    rule = recorded(state_dir)
-    if not rule:
-        return True, "nothing served"
-    ok, message = drop(rule, facts()["name"], port) if cli() else (True, "Tailscale is not installed")
-    if ok:
-        try:
-            os.remove(os.path.join(state_dir, RULE_FILE))
-        except OSError:
-            pass
-    return ok, message
+def url(ip, port, token):
+    host = f"[{ip.replace('%', '%25')}]" if ":" in ip else ip
+    return f"http://{host}:{port}/?t={token}"
 
 
-def release(port, state_dir):
-    """When the server stops for good: its rule goes, so the port it names serves nobody else later (the next
-    server adds it again, repoint). phone_access and phone.json stay."""
-    rule = recorded(state_dir)
-    if not rule or not cli():
-        return None
-    return drop(dict(rule, port=port), facts()["name"], port)
+def bind_address(ip, port):
+    """(family, address) for a server socket on ip (an IPv6 link-local one with its zone)."""
+    if ":" not in ip:
+        return socket.AF_INET, (ip, port)
+    address, _, zone = ip.partition("%")
+    return socket.AF_INET6, (address, port, 0, socket.if_nametoindex(zone) if zone else 0)
 
 
-def repoint(config, port, state_dir):
-    """At a server's start: with phone access on and pr-watch's rule at another port (or gone), serve this port.
-    Returns (ok, message), or None when nothing needed doing."""
-    if not config.get("phone_access") or not cli():
-        return None
-    found = facts()
-    if not found["running"] or not found["name"]:
-        return None
-    try:
-        proxy = rule_on(serve_config(), found["name"], "https" if found["https"] else "http")
-    except RuntimeError:
-        return None
-    if proxy == target(port):
-        return None
-    return turn_on(port, state_dir)
+class Listener:
+    """The second listener, on the local network's address. make(ip, port) builds its server (the dashboard's
+    Handler); reconcile() follows the switch and the network, on each turn and after a wake."""
 
+    def __init__(self, make):
+        self.make, self.server, self.lock = make, None, threading.Lock()
+        self.status, self.network, self.port = "off", {}, 0
 
-class Access:
-    """Who may open the dashboard through Tailscale: this Mac's ts.net name (Host) and its Tailscale user
-    (Tailscale-User-Login), read from `tailscale status` at most every `every` seconds."""
+    def hosts(self):
+        """The Host names the phone may use: the address and <name>.local."""
+        network = self.network
+        return {name for name in (plain(network.get("ip")), (network.get("local_name") or "").lower()) if name}
 
-    def __init__(self, every=300, retry=30):
-        self.every, self.retry = every, retry
-        self.name, self.login, self.at, self.lock = "", "", 0.0, threading.Lock()
+    def cidr(self):
+        return self.network.get("cidr")
 
-    def known(self, host=None):
+    def reconcile(self, on, state_dir, port):
+        """Starts, keeps, moves or stops the listener. Returns its status: off, listening, no-network,
+        other-network or port-taken."""
         with self.lock:
-            now = time.time()
-            stale = now - self.at > self.every or (host and host != self.name and now - self.at > self.retry)
-            if stale:
-                found = facts() if cli() else {"name": "", "login": ""}
-                self.name, self.login, self.at = found["name"], found["login"], now
-            return self.name, self.login
+            network = local_network() if on else {}
+            wanted = recorded(state_dir) if on else None
+            if on and network and not wanted:              # on with no network remembered (the state folder moved)
+                remember(state_dir, network)
+            status = "off" if not on else "no-network" if not network else \
+                "other-network" if wanted and not same_place(wanted, network) else "listening"
+            ip = network.get("ip") if status == "listening" else None
+            if self.server and (not ip or self.server.phone_address != (ip, port)):
+                self.close()
+            self.network, self.port = network, port
+            if ip and not self.server:
+                try:
+                    self.server = self.make(ip, port)
+                    self.server.phone_address = (ip, port)
+                    threading.Thread(target=self.server.serve_forever, daemon=True).start()
+                except OSError:
+                    self.server, status = None, "port-taken"
+            self.status = status
+            return status
+
+    def close(self):
+        server, self.server = self.server, None
+        if server:
+            server.shutdown()
+            server.server_close()
+
+    def stop(self):
+        with self.lock:
+            self.close()
+            self.status = "off"
+
+
+def state(on, listener, token):
+    """What Settings shows: {on, status, url, network, lines [{text, level}]}."""
+    network, status = listener.network, listener.status if on else "off"
+    answer = {"on": on, "status": status, "url": "", "network": label(network) if network else "", "lines": []}
+    say = lambda text, level="warn": answer["lines"].append({"text": text, "level": level})
+    if status == "listening":
+        answer["url"] = url(network["ip"], listener.port, token)
+        say(f"Listening on {answer['network']}.", "info")
+        if network.get("firewall"):
+            say("If macOS asks whether Python may accept incoming connections: Allow it.", "info")
+    elif status == "no-network":
+        say("This Mac has no Wi-Fi or network address right now: listening again once it has one.")
+    elif status == "other-network":
+        say("Paused: this Mac is on another network. Listening again when you're back on the network where you "
+            "turned it on (or switch off and on to use this one).")
+    elif status == "port-taken":
+        say(f"Port {listener.port} on {plain(network.get('ip'))} is used by another app: close it; pr-watch tries "
+            "again every few seconds.", "bad")
+    return answer
 
 
 def main():
     if sys.argv[1:] != ["off"]:
         sys.exit(__doc__)
-    config = prwatch.load()
-    ok, message = turn_off(0, config["state_dir"])
-    print(f"phone access: {message}")
-    sys.exit(0 if ok else 1)
+    config = prwatch.load(allow_missing=True)
+    forget(config["state_dir"])
+    if os.path.exists(prwatch.config_path()):
+        raw = prwatch.read_raw()
+        if raw.get("phone_access"):
+            raw["phone_access"] = False
+            prwatch.save_config(raw)
+            print("phone access: off")
+            return
+    print("phone access: was off")
 
 
 if __name__ == "__main__":

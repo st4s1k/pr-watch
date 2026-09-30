@@ -1,22 +1,30 @@
-"""Open the dashboard from your phone: pr-watch's one Tailscale serve rule, who may open the dashboard through it,
-and Settings' section. Only the fake tailscale (tests/fake-gh/tailscale), never the Mac's own."""
+"""Open the dashboard from your phone on the same Wi-Fi: the second listener, who may open the dashboard through it,
+the network it follows, Settings' section, and the one-time cleanup after the release before it. The network is the
+sandbox's (PR_WATCH_NETWORK): fe80::1 on lo0 stands for the Mac's Wi-Fi address, never the Mac's own network."""
 import hashlib
+import http.client
 import json
 import os
+import socket
+import stat
+import subprocess
 import sys
 import unittest
 import urllib.error
 import urllib.request
 
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 import browser  # noqa: E402
+import phone  # noqa: E402
 import qr  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
-NAME = "mac.tail1234.ts.net"                             # the fake's Mac
-ME, FRIEND = "me@example.com", "friend@example.com"
+LAN = {"ip": "fe80::1%lo0", "cidr": "fe80::/64", "interface": "lo0", "kind": "Wi-Fi", "gateway": "192.168.1.1",
+       "gateway_mac": "aa:bb:cc:dd:ee:01", "local_name": "test-mac.local", "firewall": False}
 
 
 def fingerprint(rows):
@@ -45,226 +53,230 @@ class QrCode(unittest.TestCase):
         self.assertTrue(qr.svg("hi").startswith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"'))
 
 
-class Stay(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None                                      # a 302 is the answer, not followed
+class Network(unittest.TestCase):
+    """The pieces on their own: who is a device of this network, and which network is this Mac's."""
+
+    def test_only_devices_of_the_local_network(self):
+        allowed = lambda address: phone.allowed_client(address, "192.168.1.0/24")
+        self.assertTrue(allowed("192.168.1.20"))
+        self.assertTrue(allowed("::ffff:192.168.1.20"), "IPv4 as the IPv6 socket shows it")
+        self.assertFalse(allowed("10.8.0.2"), "a VPN peer: private, but another range")
+        self.assertFalse(allowed("8.8.8.8"))
+        self.assertFalse(allowed("::ffff:8.8.8.8"))
+        self.assertFalse(allowed("127.0.0.1"))
+        self.assertFalse(allowed("not an address"))
+        self.assertTrue(phone.allowed_client("fe80::1%en0", "192.168.1.0/24"), "link-local: this link only")
+
+    def test_the_vpn_route_is_skipped(self):
+        answers = {
+            ("netstat", "-rn", "-f", "inet"): "Destination Gateway Flags Netif\n"
+                                              "default 10.129.80.94 UGScg utun5\n"
+                                              "default 192.168.0.1 UGScIg en0\n",
+            ("ipconfig", "getifaddr", "en0"): "192.168.0.243\n",
+            ("ipconfig", "getoption", "en0", "subnet_mask"): "255.255.255.0\n",
+            ("arp", "-n", "192.168.0.1"): "? (192.168.0.1) at 60:a4:b7:0:0:1 on en0 ifscope [ethernet]\n",
+            ("scutil", "--get", "LocalHostName"): "Test-Mac\n",
+            ("networksetup", "-listallhardwareports"): "Hardware Port: Wi-Fi\nDevice: en0\n",
+        }
+        real, before = phone.command, os.environ.pop("PR_WATCH_NETWORK", None)
+        phone.command = lambda *args, timeout=5: answers.get(args, "")
+        try:
+            found = phone.local_network()
+        finally:
+            phone.command = real
+            if before is not None:
+                os.environ["PR_WATCH_NETWORK"] = before
+        self.assertEqual(found, {"ip": "192.168.0.243", "cidr": "192.168.0.0/24", "interface": "en0", "kind": "Wi-Fi",
+                                 "gateway": "192.168.0.1", "gateway_mac": "60:a4:b7:0:0:1",
+                                 "local_name": "test-mac.local", "firewall": False})
+
+    def test_a_router_whose_hardware_address_is_not_known_yet_is_the_same_network(self):
+        home = {"gateway": "192.168.1.1", "gateway_mac": "aa:bb:cc:dd:ee:01"}
+        self.assertTrue(phone.same_place(home, dict(home, gateway_mac="")))
+        self.assertFalse(phone.same_place(home, dict(home, gateway_mac="aa:bb:cc:dd:ee:02")))
+        self.assertFalse(phone.same_place(home, dict(home, gateway="10.0.0.1", gateway_mac="")))
 
 
-def request(base, path, token, host=None, login=None, body=None, origin=True, cookie=None, follow=True):
-    """A request as the phone's browser sends it through Tailscale serve: Host its tailnet name, the user's login,
-    and on a POST the page's Origin (origin=False: none; a string: that one)."""
+def lan(port, path, token, host=None, body=None, origin=True, cookie=None, ip="fe80::1%lo0"):
+    """A request as the phone's browser sends it to the Mac's network address (fe80::1 on lo0 here)."""
+    connection = http.client.HTTPConnection(ip, port, timeout=30)
     headers = {"Content-Type": "application/json"}
     if host:
         headers["Host"] = host
-        if body is not None and origin:
-            headers["Origin"] = origin if isinstance(origin, str) else f"https://{host}"
-    if login:
-        headers["Tailscale-User-Login"] = login
+    if body is not None and origin:
+        headers["Origin"] = origin if isinstance(origin, str) else f"http://{host or '[fe80::1%25lo0]:' + str(port)}"
     if cookie:
         headers["Cookie"] = cookie
-    call = urllib.request.Request(f"{base}{path}{('&' if '?' in path else '?') + 't=' + token if token else ''}",
-                                  headers=headers, data=None if body is None else json.dumps(body).encode(),
-                                  method="GET" if body is None else "POST")
-    opener = urllib.request.build_opener() if follow else urllib.request.build_opener(Stay)
+    full = f"{path}{('&' if '?' in path else '?') + 't=' + token if token else ''}"
     try:
-        with opener.open(call, timeout=60) as answer:
-            raw = answer.read()
-            return answer.status, (json.loads(raw) if "json" in answer.headers.get("Content-Type", "") else raw.decode())
-    except urllib.error.HTTPError as failure:
-        raw = failure.read()
-        try:
-            return failure.code, json.loads(raw)
-        except ValueError:
-            return failure.code, failure.headers.get("Location") or raw.decode()
+        connection.request("GET" if body is None else "POST", full, None if body is None else json.dumps(body),
+                           headers)
+        answer = connection.getresponse()
+        raw = answer.read()
+        if "json" in (answer.getheader("Content-Type") or ""):
+            return answer.status, json.loads(raw)
+        return answer.status, answer.getheader("Location") or raw.decode()
+    finally:
+        connection.close()
+
+
+def listening(port, ip="fe80::1"):
+    probe = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    probe.settimeout(2)
+    try:
+        return probe.connect_ex((ip, port, 0, socket.if_nametoindex("lo0"))) == 0
+    finally:
+        probe.close()
 
 
 class Phone(unittest.TestCase):
     """Each test has its own sandbox and server."""
 
-    def start(self, world=None, env=None):
+    def start(self, network=LAN, env=None):
         self.box = Sandbox()
         self.addCleanup(self.box.close)
-        if world:
-            self.box.tailscale_world(lambda w: w.update(world))
+        self.box.network(network)
         self.proc, self.base, self.token = self.box.start_server(env=env)
         self.port = int(self.base.rsplit(":", 1)[1])
 
-    def call(self, path, body=None, **how):
-        return request(self.base, path, self.token, body=body, **how)
+    def call(self, path, body=None):
+        call = urllib.request.Request(f"{self.base}{path}{'&' if '?' in path else '?'}t={self.token}",
+                                      headers={"Content-Type": "application/json"},
+                                      data=None if body is None else json.dumps(body).encode(),
+                                      method="GET" if body is None else "POST")
+        try:
+            with urllib.request.urlopen(call, timeout=60) as answer:
+                return answer.status, json.loads(answer.read())
+        except urllib.error.HTTPError as failure:
+            return failure.code, json.loads(failure.read())
+
+    def lan(self, path, body=None, **how):
+        return lan(self.port, path, self.token, body=body, **how)
 
     def config(self):
         with open(self.box.config) as source:
             return json.load(source)
 
-    def serve(self):
-        return self.box.tailscale_world().get("serve") or {}
+    def status(self):
+        return self.call("/api/phone")[1]
 
-    def changes(self):
-        """The serve commands that change something (not the status reads)."""
-        return [args for args in self.box.tailscale() if args[:2] != ["status", "--json"] and args[1:] != ["status", "--json"]]
-
-    def tearDown(self):
-        if hasattr(self, "box"):
-            for args in self.box.tailscale():
-                self.assertFalse({"funnel", "reset"} & set(args), f"never Funnel, never serve reset: {args}")
-
-    def test_switch_on_serves_https_and_off_removes_only_that_rule(self):
+    def test_the_switch_starts_and_stops_the_listener(self):
         self.start()
-        code, answer = self.call("/api/phone")
-        self.assertEqual((code, answer["on"], answer["served"], answer["lines"]), (200, False, False, []))
+        self.assertFalse(listening(self.port), "off: nothing on the network address")
         code, answer = self.call("/api/phone", {"on": True})
-        self.assertEqual(code, 200, answer)
-        self.assertEqual(self.changes(), [["serve", "--bg", "--https=443", f"http://127.0.0.1:{self.port}"]])
+        self.assertEqual((code, answer["message"]), (200, "listening on Wi-Fi fe80::/64"), answer)
         self.assertTrue(self.config()["phone_access"])
+        self.assertTrue(listening(self.port), "the dashboard's own port")
         phone = answer["phone"]
-        self.assertEqual((phone["on"], phone["served"], phone["url"]), (True, True, f"https://{NAME}/?t={self.token}"))
+        self.assertEqual((phone["status"], phone["url"], phone["network"]),
+                         ("listening", f"http://[fe80::1%25lo0]:{self.port}/?t={self.token}", "Wi-Fi fe80::/64"))
         self.assertTrue(phone["qr"].startswith("<svg"))
-        self.assertIn("phone access on", self.box.read("state", "settings.log"))
+        self.assertEqual([line["text"] for line in phone["lines"]], ["Listening on Wi-Fi fe80::/64."])
+        self.assertEqual(self.lan("/api/status")[0], 200)
+        with open(os.path.join(self.box.state, "phone.json")) as source:
+            self.assertEqual(json.load(source)["network"]["gateway_mac"], "aa:bb:cc:dd:ee:01")
         code, answer = self.call("/api/phone", {"on": False})
-        self.assertEqual(code, 200, answer)
-        self.assertEqual(self.changes()[-1], ["serve", "--https=443", "off"])
+        self.assertEqual((code, answer["message"], answer["phone"]["url"]), (200, "off", ""))
         self.assertFalse(self.config()["phone_access"])
-        self.assertEqual((answer["phone"]["url"], answer["phone"]["qr"], self.serve()), ("", "", {}))
+        self.assertFalse(listening(self.port))
         self.assertFalse(os.path.exists(os.path.join(self.box.state, "phone.json")))
-
-    def test_without_certificates_it_serves_http_and_says_how_to_get_https(self):
-        status = {"BackendState": "Running", "CertDomains": None, "Self": {"DNSName": NAME + ".", "UserID": 7},
-                  "User": {"7": {"LoginName": ME}}, "Peer": {"a": {"OS": "android"}}}
-        self.start({"status": status})
-        code, answer = self.call("/api/phone", {"on": True})
-        self.assertEqual(code, 200, answer)
-        self.assertEqual(self.changes(), [["serve", "--bg", "--http=80", f"http://127.0.0.1:{self.port}"]])
-        self.assertEqual(answer["phone"]["url"], f"http://{NAME}/?t={self.token}")
-        self.assertEqual([(line["level"], line["link"]) for line in answer["phone"]["lines"]],
-                         [("info", "https://login.tailscale.com/admin/dns")])
-        self.assertIn("HTTPS Certificates", answer["phone"]["lines"][0]["text"])
-        self.call("/api/phone", {"on": False})
-        self.assertEqual(self.changes()[-1], ["serve", "--http=80", "off"])
-
-    def test_a_port_that_serves_something_else_is_left_alone(self):
-        foreign = {"TCP": {"443": {"HTTPS": True}}, "Web": {f"{NAME}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:3000"}}}}}
-        self.start({"serve": foreign})
-        code, answer = self.call("/api/phone")
-        self.assertIn("serves something else already", answer["lines"][0]["text"])
-        code, answer = self.call("/api/phone", {"on": True})
-        self.assertEqual(code, 400)
-        self.assertIn("serves something else", answer["message"])
-        self.assertEqual((self.changes(), self.serve(), self.config().get("phone_access", False)), ([], foreign, False))
-        # a rule of pr-watch's that someone replaced meanwhile: switching off leaves theirs
-        with open(os.path.join(self.box.state, "phone.json"), "w") as out:
-            json.dump({"scheme": "https", "port": 1}, out)
-        code, answer = self.call("/api/phone", {"on": False})
-        self.assertEqual(code, 200, answer)
-        self.assertEqual((self.changes(), self.serve()), ([], foreign))
-
-    def test_each_missing_piece_says_its_fix(self):
-        cases = [({}, {"PR_WATCH_TAILSCALE": "/nonexistent/tailscale"}, "Tailscale is not installed on this Mac",
-                  "https://tailscale.com/download"),
-                 ({"down": True}, None, "Tailscale is stopped or not logged in on this Mac", None),
-                 ({"status": {"BackendState": "NeedsLogin", "Self": {}}}, None, "Tailscale is stopped or not logged in", None),
-                 ({"status": {"BackendState": "Running", "CertDomains": [NAME], "Self": {"DNSName": NAME + ".", "UserID": 7},
-                              "User": {"7": {"LoginName": ME}}, "Peer": {"b": {"OS": "linux"}}}}, None,
-                  "No phone in your Tailscale network yet", "https://tailscale.com/download")]
-        for world, env, text, link in cases:
-            with self.subTest(text):
-                self.start(world, env)
-                code, answer = self.call("/api/phone")
-                self.assertEqual(code, 200)
-                self.assertTrue(answer["lines"][0]["text"].startswith(text), answer["lines"])
-                self.assertEqual(answer["lines"][0]["link"], link)
-                if "not installed" in text or "stopped" in text:
-                    code, answer = self.call("/api/phone", {"on": True})
-                    self.assertEqual(code, 400)
-                    self.assertFalse(self.config().get("phone_access", False))
-                self.box.stop(self.proc)
-
-    def test_a_new_port_after_a_restart_moves_the_rule(self):
-        """The server started on another port than its rule points at (its old port was taken): at start it
-        serves the new one, its old rule removed first."""
-        self.start()
-        self.call("/api/phone", {"on": True})
-        self.box.stop(self.proc)
-        old = {"TCP": {"443": {"HTTPS": True}}, "Web": {f"{NAME}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:1"}}}}}
-        self.box.tailscale_world(lambda w: w.update(serve=old))
-        with open(os.path.join(self.box.state, "phone.json"), "w") as out:
-            json.dump({"scheme": "https", "port": 1}, out)
-        self.proc, self.base, self.token = self.box.start_server()
-        self.port = int(self.base.rsplit(":", 1)[1])
-        proxy = lambda: ((self.serve().get("Web") or {}).get(f"{NAME}:443") or {}).get("Handlers", {}).get("/", {}).get("Proxy")
-        self.assertEqual(self.box.wait_for(lambda: proxy() == f"http://127.0.0.1:{self.port}", timeout=20), True,
-                         self.box.tailscale())
-        self.assertEqual(self.changes()[-2:], [["serve", "--https=443", "off"],
-                                               ["serve", "--bg", "--https=443", f"http://127.0.0.1:{self.port}"]])
-        rule = lambda: json.loads(self.box.read("state", "phone.json"))
-        self.assertTrue(self.box.wait_for(lambda: rule() == {"scheme": "https", "port": self.port}, timeout=10))
 
     def test_who_may_open_it(self):
         self.start()
-        self.assertEqual(self.call("/api/status")[0], 200)
-        self.assertEqual(self.call("/api/status", host=f"localhost:{self.port}")[0], 200)
-        code, answer = self.call("/api/status", host=NAME, login=ME)
-        self.assertEqual((code, answer["message"]), (403, "This address does not open PR Watch."), "off: refused")
         self.call("/api/phone", {"on": True})
-        self.assertEqual(self.call("/api/status", host=NAME, login=ME)[0], 200)
-        self.assertEqual(self.call("/api/status", host=NAME.upper(), login=ME.upper())[0], 200, "not case sensitive")
-        private = "This PR Watch is private: only its owner's Tailscale account opens it."
-        self.assertEqual(self.call("/api/status", host=NAME, login=FRIEND), (403, {"error": "forbidden", "message": private}))
-        self.assertEqual(self.call("/api/status", host=NAME)[1]["message"], private,
-                         "no login (a tagged device, Funnel): refused")
-        self.assertEqual(self.call("/api/status", host=f"127.0.0.1:{self.port}", login=FRIEND)[0], 403)
-        self.assertEqual(self.call("/api/status", host="evil.example", login=ME)[0], 403, "an unknown Host: refused")
-        self.assertEqual(self.call("/api/status", host="other.tail1234.ts.net", login=ME)[0], 403)
-        self.assertEqual(request(self.base, "/", "wrong", host=NAME, login=ME)[0], 403, "the token is still needed")
-        code, page = self.call("/", host=NAME, login=ME)
+        self.assertEqual(self.lan("/api/status")[0], 200)
+        self.assertEqual(self.lan("/api/status", host=f"test-mac.local:{self.port}")[0], 200, "<name>.local")
+        self.assertEqual(self.lan("/api/status", host=f"TEST-MAC.local:{self.port}")[0], 200, "not case sensitive")
+        self.assertEqual(self.lan("/api/status", host="evil.example")[1]["message"], "This address does not open PR Watch.")
+        self.assertEqual(self.lan("/api/status", host=f"127.0.0.1:{self.port}")[0], 403)
+        self.assertEqual(lan(self.port, "/api/status", "wrong")[0], 403, "the token is still needed")
+        self.assertEqual(lan(self.port, "/api/status", "")[0], 403)
+        code, page = self.lan("/")
         self.assertEqual(code, 200)
         self.assertIn("<title>", page)
         # a POST from the phone: only from the page itself
-        self.assertEqual(self.call("/api/action", {"action": "pause"}, host=NAME, login=ME,
-                                   origin="https://other.tail1234.ts.net")[1]["message"],
-                         "This opens only from PR Watch's own page.", "a sibling tailnet address: refused")
-        self.assertEqual(self.call("/api/action", {"action": "pause"}, host=NAME, login=ME, origin=False)[0], 403)
-        self.assertEqual(self.call("/api/errors/acknowledge", {"all": True}, host=NAME, login=ME)[0], 200)
+        self.assertEqual(self.lan("/api/action", {"action": "pause"}, origin="http://evil.example")[1]["message"],
+                         "This opens only from PR Watch's own page.")
+        self.assertEqual(self.lan("/api/action", {"action": "pause"}, origin=False)[0], 403)
+        self.assertEqual(self.lan("/api/errors/acknowledge", {"all": True})[0], 200)
         for path, body in (("/setup", None), ("/api/setup/state", None), ("/api/setup/uninstall", {"preview": True}),
-                           ("/api/update", {})):
-            code, answer = self.call(path, body, host=NAME, login=ME)
+                           ("/api/update", {}), ("/api/terminal/open", {"repo": "api", "pr": 1}),
+                           ("/api/config/rollback", {})):
+            code, answer = self.lan(path, body)
             self.assertEqual(code, 403, path)
             self.assertIn("only on the Mac itself", answer if isinstance(answer, str) else answer["message"])
         self.assertEqual(self.call("/api/setup/state")[0], 200, "on the Mac: as before")
-        self.assertEqual(self.call("/setup")[0], 200)
+        # the main listener never takes a network name
+        call = urllib.request.Request(f"{self.base}/api/status?t={self.token}", headers={"Host": "test-mac.local"})
+        with self.assertRaises(urllib.error.HTTPError) as refused:
+            urllib.request.urlopen(call, timeout=30)
+        self.assertEqual(refused.exception.code, 403)
 
-    def test_the_phone_keeps_its_token_in_a_cookie_that_only_opens_the_page(self):
-        """The page takes the token out of the phone's address: a reload, a home-screen icon or a new tab opens /
-        with the cookie, and gets back the address with the token. The cookie is never the token of an API call,
-        so another page in the tailnet (same site for the browser) cannot use it to press a button."""
+    def test_a_client_outside_the_local_network_is_refused(self):
+        """::1 stands for a public address: not a private one, so not a device of this Wi-Fi."""
+        self.start(dict(LAN, ip="::1", cidr="::1/128"))
+        self.call("/api/phone", {"on": True})
+        code, answer = lan(self.port, "/api/status", self.token, ip="::1")
+        self.assertEqual((code, answer["message"]), (403, "This PR Watch answers only devices on its own network."))
+
+    def test_a_settings_save_from_the_phone_keeps_what_points_elsewhere(self):
         self.start()
         self.call("/api/phone", {"on": True})
-        code, page = self.call("/", host=NAME, login=ME)
-        cookie = f"pr-watch-token={self.token}"
-        call = urllib.request.Request(f"{self.base}/?t={self.token}", headers={"Host": NAME, "Tailscale-User-Login": ME})
-        with urllib.request.urlopen(call, timeout=60) as answer:
-            self.assertEqual(answer.headers["Set-Cookie"], f"{cookie}; Path=/; HttpOnly; SameSite=Strict")
-        with urllib.request.urlopen(f"{self.base}/?t={self.token}", timeout=60) as answer:
-            self.assertIsNone(answer.headers["Set-Cookie"], "no cookie on the Mac")
-        self.assertEqual(request(self.base, "/", "", host=NAME, login=ME, cookie=cookie, follow=False),
-                         (302, f"/?t={self.token}"))
-        self.assertEqual(request(self.base, "/logs", "", host=NAME, login=ME, cookie=cookie, follow=False),
-                         (302, f"/logs?t={self.token}"), "the Logs window reloaded: itself again")
-        self.assertEqual(request(self.base, "/", "", host=NAME, login=ME, cookie="pr-watch-token=old", follow=False)[0], 403)
-        self.assertEqual(request(self.base, "/api/status", "", host=NAME, login=ME, cookie=cookie)[0], 403)
-        self.assertEqual(request(self.base, "/api/action", "", host=NAME, login=ME, cookie=cookie,
-                                 body={"action": "pause"})[0], 403)
-        self.assertEqual(request(self.base, "/", "", cookie=cookie, follow=False)[0], 403, "on the Mac: the address's token")
+        loaded = self.lan("/api/config")[1]["config"]
+        elsewhere = os.path.join(self.box.home, "other-tickets")
+        code, answer = self.lan("/api/config", {"config": dict(loaded, session_list=True, tickets_dir=elsewhere)})
+        self.assertEqual((code, answer["errors"]), (400, {"session_list": "change this on the Mac itself",
+                                                          "tickets_dir": "change this on the Mac itself"}))
+        code, answer = self.lan("/api/config", {"config": dict(loaded, title="From the phone")})
+        self.assertEqual(code, 200, answer)
+        self.assertEqual(self.config()["title"], "From the phone")
+        code, answer = self.call("/api/config", {"config": dict(loaded, tickets_dir=elsewhere)})
+        self.assertEqual(code, 200, "on the Mac: as before")
 
-    def test_off_holds_even_when_tailscale_does_not_answer(self):
-        """Lost phone, Tailscale stuck: Off still refuses the phone at once, and says the rule is left."""
+    def test_it_follows_the_network(self):
         self.start()
         self.call("/api/phone", {"on": True})
-        self.box.tailscale_world(lambda w: w.update(fail="tailscale is stuck"))
+        self.box.network(dict(LAN, gateway_mac="aa:bb:cc:dd:ee:99"))    # another network: another router
+        self.assertTrue(self.box.wait_for(lambda: not listening(self.port), timeout=15))
+        phone = self.status()
+        self.assertEqual((phone["on"], phone["status"], phone["url"]), (True, "other-network", ""))
+        self.assertIn("Listening again when you're back on the network where you turned it on", phone["lines"][0]["text"])
+        self.box.network(LAN)                                             # back
+        self.assertTrue(self.box.wait_for(lambda: listening(self.port), timeout=15))
+        self.assertEqual(self.status()["status"], "listening")
+        self.box.network({})                                              # no Wi-Fi
+        self.assertTrue(self.box.wait_for(lambda: not listening(self.port), timeout=15))
+        self.assertEqual(self.status()["lines"][0]["text"],
+                         "This Mac has no Wi-Fi or network address right now: listening again once it has one.")
         code, answer = self.call("/api/phone", {"on": False})
-        self.assertEqual(code, 400)
-        self.assertEqual(answer["message"], "off, the phone is refused now; the Tailscale rule is still there: tailscale is stuck")
+        code, answer = self.call("/api/phone", {"on": True})
+        self.assertEqual((code, answer["message"]),
+                         (400, "this Mac has no Wi-Fi or network address right now: connect, then switch on"))
         self.assertFalse(self.config()["phone_access"])
-        self.assertEqual(self.call("/api/status", host=NAME, login=ME)[0], 403)
+
+    def test_on_with_no_network_remembered_remembers_this_one(self):
+        """The state folder moved: the record is gone, and the network it is on now is remembered again."""
+        self.start()
+        self.call("/api/phone", {"on": True})
+        record = os.path.join(self.box.state, "phone.json")
+        os.remove(record)
+        self.assertTrue(self.box.wait_for(lambda: os.path.exists(record), timeout=15))
+        self.box.network(dict(LAN, gateway_mac="aa:bb:cc:dd:ee:99"))
+        self.assertTrue(self.box.wait_for(lambda: not listening(self.port), timeout=15))
+
+    def test_a_port_taken_on_the_network_address_says_so_and_is_tried_again(self):
+        self.start(dict(LAN, firewall=True))
+        taken = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+        taken.bind(("fe80::1", self.port, 0, socket.if_nametoindex("lo0")))
+        taken.listen(1)
+        code, answer = self.call("/api/phone", {"on": True})
+        self.assertEqual((code, answer["phone"]["status"]), (200, "port-taken"))
+        self.assertEqual(answer["phone"]["lines"][0]["level"], "bad")
+        self.assertIn(f"Port {self.port} on fe80::1 is used by another app", answer["phone"]["lines"][0]["text"])
+        taken.close()
+        self.assertTrue(self.box.wait_for(lambda: self.status()["status"] == "listening", timeout=15))
+        self.assertIn("If macOS asks whether Python may accept incoming connections: Allow it.",
+                      [line["text"] for line in self.status()["lines"]])
 
     def test_only_its_switch_changes_it_not_a_save_or_undo(self):
         """A Settings form loaded before the switch, or Undo last save, must not let the phone in again."""
@@ -276,54 +288,24 @@ class Phone(unittest.TestCase):
         self.assertEqual(code, 200, answer)
         self.assertEqual((self.config()["title"], self.config()["phone_access"]), ("Other", False))
         self.call("/api/phone", {"on": True})
-        code, answer = self.call("/api/config", {"config": dict(loaded["config"], title="Third")})
+        self.call("/api/config", {"config": dict(loaded["config"], title="Third")})
         self.assertTrue(self.config()["phone_access"], "a form without it keeps it on")
         self.call("/api/phone", {"on": False})
         code, answer = self.call("/api/config/rollback", {})
         self.assertEqual(code, 200, answer)
         self.assertFalse(self.config()["phone_access"], "Undo does not bring it back")
 
-    def test_a_tailnet_that_has_not_allowed_serve_gets_its_link(self):
-        link = "https://login.tailscale.com/f/serve?node=abc123"
-        self.start({"approve": link}, env={"PR_WATCH_TAILSCALE_TIMEOUT": "2"})
-        code, answer = self.call("/api/phone", {"on": True})
-        self.assertEqual(code, 400)
-        self.assertEqual(answer["message"], f"Serve is not allowed in your Tailscale network yet: open {link} to allow "
-                                            "it, then switch on again")
-        self.assertEqual(answer["link"], link)
-        self.assertFalse(self.config().get("phone_access", False))
-
-    def test_certificates_that_come_later_move_the_rule_to_https(self):
-        status = {"BackendState": "Running", "CertDomains": [], "Self": {"DNSName": NAME + ".", "UserID": 7},
-                  "User": {"7": {"LoginName": ME}}, "Peer": {}}
-        self.start({"status": status})
-        self.call("/api/phone", {"on": True})
-        self.box.tailscale_world(lambda w: w["status"].update(CertDomains=[NAME]))
-        code, answer = self.call("/api/phone", {"on": True})
-        self.assertEqual(code, 200, answer)
-        self.assertEqual(self.changes(), [["serve", "--bg", "--http=80", f"http://127.0.0.1:{self.port}"],
-                                          ["serve", "--http=80", "off"],
-                                          ["serve", "--bg", "--https=443", f"http://127.0.0.1:{self.port}"]])
-        self.assertEqual(set(self.serve()["TCP"]), {"443"})
-
-    def test_funnel_on_that_port_is_named(self):
-        funnel = {"TCP": {"443": {"HTTPS": True}}, "AllowFunnel": {f"{NAME}:443": True}}
-        self.start({"serve": funnel})
-        texts = [line["text"] for line in self.call("/api/phone")[1]["lines"]]
-        self.assertIn("Funnel is on for port 443", " ".join(texts))
-
-    def test_a_server_that_stops_takes_its_rule_along_and_the_next_one_puts_it_back(self):
+    def test_a_server_that_stops_takes_its_listener_along_and_the_next_one_listens_again(self):
         self.start()
         self.call("/api/phone", {"on": True})
         self.box.stop(self.proc)
-        self.assertEqual(self.serve(), {}, "no rule left pointing at a port nothing of pr-watch listens on")
+        self.assertFalse(listening(self.port))
         self.assertTrue(self.config()["phone_access"])
         self.proc, self.base, self.token = self.box.start_server()
         port = int(self.base.rsplit(":", 1)[1])
-        proxy = lambda: ((self.serve().get("Web") or {}).get(f"{NAME}:443") or {}).get("Handlers", {}).get("/", {}).get("Proxy")
-        self.assertTrue(self.box.wait_for(lambda: proxy() == f"http://127.0.0.1:{port}", timeout=20))
+        self.assertTrue(self.box.wait_for(lambda: listening(port), timeout=20))
 
-    def test_uninstall_removes_the_rule(self):
+    def test_uninstall_switches_it_off(self):
         self.start()
         self.box.stop(self.proc)
         installed = self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
@@ -331,15 +313,88 @@ class Phone(unittest.TestCase):
         self.proc, self.base, self.token = self.box.start_server()
         self.port = int(self.base.rsplit(":", 1)[1])
         self.call("/api/phone", {"on": True})
-        dry = self.box.run(["./uninstall.sh", "--dry-run", "--keep-holds"]).stdout
-        self.assertIn("would run: /usr/bin/python3", dry)
-        self.assertIn("phone.py off", dry)
-        self.assertTrue(self.serve())
+        self.assertTrue(listening(self.port))
         done = self.box.run(["./uninstall.sh", "--keep-holds"])
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertIn("phone access: rule removed", done.stdout)
-        self.assertEqual(self.serve(), {})
-        self.assertEqual(self.changes()[-1], ["serve", "--https=443", "off"])
+        self.assertIn("phone access: off", done.stdout)
+        self.assertFalse(self.config()["phone_access"])
+        self.assertTrue(self.box.wait_for(lambda: not listening(self.port), timeout=15),
+                        "the running dashboard stops listening")
+
+
+FAKE_TAILSCALE = """#!/usr/bin/python3
+import json, os, sys
+here = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(here, "calls.log"), "a") as log:
+    log.write(json.dumps(sys.argv[1:]) + "\\n")
+world = os.path.join(here, "serve.json")
+if sys.argv[1:] == ["serve", "status", "--json"]:
+    print(open(world).read())
+elif sys.argv[1:] in (["serve", "--https=443", "off"], ["serve", "--http=80", "off"]):
+    open(world, "w").write("{}")
+else:
+    sys.exit(2)
+"""
+
+
+class OldRule(unittest.TestCase):
+    """An install updated from the release that served the dashboard through a serve rule of that VPN: the rule
+    goes once, only while it still points at pr-watch, and phone access starts off."""
+
+    def start(self, proxy):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.fake = os.path.join(self.box.home, "old-cli")
+        os.makedirs(self.fake)
+        self.cli = os.path.join(self.fake, "cli")
+        with open(self.cli, "w") as out:
+            out.write(FAKE_TAILSCALE)
+        os.chmod(self.cli, os.stat(self.cli).st_mode | stat.S_IEXEC)
+        with open(os.path.join(self.fake, "serve.json"), "w") as out:
+            json.dump({"Web": {"mac.example:443": {"Handlers": {"/": {"Proxy": proxy}}}}}, out)
+        os.makedirs(self.box.state, exist_ok=True)
+        with open(os.path.join(self.box.state, "phone.json"), "w") as out:
+            json.dump({"scheme": "https", "port": 1}, out)
+        self.box.edit_config(lambda c: c.update(phone_access=True))
+        self.env = {"PR_WATCH_TAILSCALE": self.cli}
+        self.proc, self.base, self.token = self.box.start_server(env=self.env)
+
+    def calls(self):
+        try:
+            with open(os.path.join(self.fake, "calls.log")) as source:
+                return [json.loads(line) for line in source]
+        except OSError:
+            return []
+
+    def config(self):
+        with open(self.box.config) as source:
+            return json.load(source)
+
+    def test_pr_watchs_rule_goes_once_and_phone_access_starts_off(self):
+        self.start("http://127.0.0.1:1")
+        self.assertTrue(self.box.wait_for(lambda: not self.config()["phone_access"], timeout=20))
+        self.assertTrue(self.box.wait_for(lambda: len(self.calls()) == 2, timeout=20))
+        self.assertEqual(self.calls(), [["serve", "status", "--json"], ["serve", "--https=443", "off"]])
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, "phone.json")))
+        self.box.stop(self.proc)
+        self.proc, self.base, self.token = self.box.start_server(env=self.env)
+        self.box.wait_for(lambda: False, timeout=2)
+        self.assertEqual(len(self.calls()), 2, "once")
+
+    def test_a_rule_of_someone_elses_stays(self):
+        self.start("http://127.0.0.1:9")
+        self.assertTrue(self.box.wait_for(lambda: not self.config()["phone_access"], timeout=20))
+        self.box.wait_for(lambda: False, timeout=1)
+        self.assertEqual(self.calls(), [["serve", "status", "--json"]])
+
+
+class NoOldWords(unittest.TestCase):
+    def test_the_old_way_is_gone(self):
+        """The VPN way is gone: its name stays only in the changelog, the decisions, the one-time cleanup, and
+        what keeps the tests off the Mac's own copy."""
+        tracked = subprocess.run(["git", "grep", "-il", "tailscale"], cwd=REPO, capture_output=True, text=True).stdout
+        self.assertEqual(set(tracked.split()) - {"CHANGELOG.md", "DECISIONS.md", "WORK.md", "bin/phone_legacy.py",
+                                                 "tests/sandbox.py", "tests/test_phone.py"}, set())
 
 
 @unittest.skipUnless(browser.available(), "no Google Chrome")
@@ -347,38 +402,38 @@ class PhonePages(unittest.TestCase):
     def test_settings_shows_the_address_and_its_code(self):
         box = Sandbox()
         self.addCleanup(box.close)
-        _, base, token = box.start_server()
-        page = browser.Browser(box)
-        self.addCleanup(page.close)
-        page.open(f"{base}/?t={token}#settings")
-        page.wait("document.getElementById('phoneState') && document.getElementById('phoneState').textContent !== 'Asking Tailscale…'")
-        self.assertEqual(page.js("[$('phoneOn').checked, $('phoneOn').disabled, $('phoneState').textContent]"), [False, False, ""])
-        self.assertIn("Nothing is opened to the internet.", page.js("$('phoneField').textContent"))
-        page.click("#phoneOn")
-        page.wait("!!document.querySelector('#phoneState .qr svg')")
-        self.assertEqual(page.js("$('phoneUrl').textContent"), f"https://{NAME}/?t={token}")
-        self.assertEqual(page.js("$('cfgSave').hidden"), True, "switched and saved at once: nothing for Save")
-        self.assertEqual(page.js("document.querySelector('#phoneState .qr').getBoundingClientRect().width"), 176)
-        box.tailscale_world(lambda w: w.update(serve={}))  # someone removed the rule: Settings says so
-        page.js("loadPhone(); 0")
-        page.wait("document.getElementById('phoneState').textContent.includes('switch it off and on again')")
-        self.assertEqual(page.errors(), [])
-
-    def test_on_the_phone_the_token_leaves_the_address(self):
-        """Chrome sends *.localhost to this Mac, so a fake tailnet name there stands for the phone's address."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.tailscale_world(lambda w: w.update(status={"BackendState": "Running", "CertDomains": ["phone-test.localhost"],
-                                                       "Self": {"DNSName": "phone-test.localhost.", "UserID": 7},
-                                                       "User": {"7": {"LoginName": ME}}, "Peer": {}}))
-        box.edit_config(lambda c: c.update(phone_access=True))
+        box.network(LAN)
         _, base, token = box.start_server()
         port = base.rsplit(":", 1)[1]
         page = browser.Browser(box)
         self.addCleanup(page.close)
-        page.call("Network.enable")                       # as Tailscale serve adds it
-        page.call("Network.setExtraHTTPHeaders", {"headers": {"Tailscale-User-Login": ME}})
-        page.open(f"http://phone-test.localhost:{port}/?t={token}")
+        page.open(f"{base}/?t={token}#settings")
+        page.wait("document.getElementById('phoneState') && document.getElementById('phoneState').textContent !== 'Looking at the network…'")
+        self.assertEqual(page.js("[$('phoneOn').checked, $('phoneOn').disabled, $('phoneState').textContent]"), [False, False, ""])
+        self.assertIn("Plain http on your Wi-Fi: fine at home, not on public Wi-Fi.", page.js("$('phoneField').textContent"))
+        page.click("#phoneOn")
+        page.wait("!!document.querySelector('#phoneState .qr svg')")
+        self.assertEqual(page.js("$('phoneUrl').textContent"), f"http://[fe80::1%25lo0]:{port}/?t={token}")
+        self.assertIn("Listening on Wi-Fi fe80::/64.", page.js("$('phoneState').textContent"))
+        self.assertEqual(page.js("$('cfgSave').hidden"), True, "switched and saved at once: nothing for Save")
+        self.assertEqual(page.js("document.querySelector('#phoneState .qr').getBoundingClientRect().width"), 176)
+        box.network(dict(LAN, gateway_mac="aa:bb:cc:dd:ee:99"))
+        page.wait("loadPhone(), document.getElementById('phoneState').textContent.includes('another network')", timeout=20)
+        self.assertEqual(page.errors(), [])
+
+    def test_on_the_phone_the_token_leaves_the_address(self):
+        """Chrome reaches the listener at [::1], let in here as one more range (PR_WATCH_PHONE_CLIENTS)."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.network(dict(LAN, ip="::1", cidr="::1/128"))
+        _, base, token = box.start_server(env={"PR_WATCH_PHONE_CLIENTS": "::1/128"})
+        port = int(base.rsplit(":", 1)[1])
+        call = urllib.request.Request(f"{base}/api/phone?t={token}", data=b'{"on": true}',
+                                      headers={"Content-Type": "application/json"}, method="POST")
+        urllib.request.urlopen(call, timeout=60).read()
+        page = browser.Browser(box)
+        self.addCleanup(page.close)
+        page.open(f"http://[::1]:{port}/?t={token}")
         page.wait("document.querySelectorAll('.card').length > 0")
         self.assertEqual(page.js("[location.search, sessionStorage.getItem('pr-watch-token'), TOKEN]"), ["", token, token])
         page.js("location.reload(); 0")
@@ -386,11 +441,39 @@ class PhonePages(unittest.TestCase):
         self.assertEqual(page.js("location.search"), "")
         page.js("sessionStorage.clear(); location.href = '/'; 0")   # a new tab, a home-screen icon: the cookie
         page.wait("document.readyState === 'complete' && document.querySelectorAll('.card').length > 0 && !location.search")
-        self.assertEqual(page.js("[sessionStorage.getItem('pr-watch-token'), history.length > 0]"), [token, True])
+        self.assertEqual(page.js("sessionStorage.getItem('pr-watch-token')"), token)
         code = page.js("fetch('/api/action' + Q, {method: 'POST', headers: {'Content-Type': 'application/json'}, "
                        "body: JSON.stringify({action: 'notify-on'})}).then(a => a.status)")
         self.assertEqual(code, 200, "a button pressed on the phone works (its Origin is its own)")
         self.assertEqual(page.errors(), [])
+
+
+class Cookie(unittest.TestCase):
+    def test_the_phone_keeps_its_token_in_a_cookie_that_only_opens_the_page(self):
+        """The page takes the token out of the phone's address: a reload, a home-screen icon or a new tab opens /
+        with the cookie, and gets back the address with the token. The cookie is never the token of an API call."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.network(LAN)
+        _, base, token = box.start_server()
+        port = int(base.rsplit(":", 1)[1])
+        call = urllib.request.Request(f"{base}/api/phone?t={token}", data=b'{"on": true}',
+                                      headers={"Content-Type": "application/json"}, method="POST")
+        urllib.request.urlopen(call, timeout=60).read()
+        cookie = f"pr-watch-token={token}"
+        connection = http.client.HTTPConnection("fe80::1%lo0", port, timeout=30)
+        connection.request("GET", f"/?t={token}")
+        answer = connection.getresponse()
+        answer.read()
+        self.assertEqual(answer.getheader("Set-Cookie"), f"{cookie}; Path=/; HttpOnly; SameSite=Strict")
+        connection.close()
+        with urllib.request.urlopen(f"{base}/?t={token}", timeout=60) as answer:
+            self.assertIsNone(answer.headers["Set-Cookie"], "no cookie on the Mac")
+        self.assertEqual(lan(port, "/", "", cookie=cookie), (302, f"/?t={token}"))
+        self.assertEqual(lan(port, "/logs", "", cookie=cookie), (302, f"/logs?t={token}"))
+        self.assertEqual(lan(port, "/", "", cookie="pr-watch-token=old")[0], 403)
+        self.assertEqual(lan(port, "/api/status", "", cookie=cookie)[0], 403)
+        self.assertEqual(lan(port, "/api/action", "", cookie=cookie, body={"action": "pause"})[0], 403)
 
 
 if __name__ == "__main__":

@@ -44,7 +44,7 @@ is made up.
 | `update_check_interval` | Seconds between looks for a new release; `0`: none | `21600` (6 h) |
 | `update_branch` | The branch whose releases this copy installs | — |
 | `session_list` | Show waiting PRs when you start Claude in a watched repo | `false` |
-| `phone_access` | Open on your phone: the dashboard over Tailscale | `false` |
+| `phone_access` | Open on your phone, on the same Wi-Fi | `false` |
 | `jira_site` · `jira_team` · `tickets_dir` | Used by the review skills | `tickets_dir`: `~/tickets` |
 | `reference_repos` | Local git folders the review skills read, at their latest main | — |
 | `approval_skip_checks` | No longer changes anything | `[]` |

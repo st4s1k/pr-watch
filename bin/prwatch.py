@@ -116,7 +116,7 @@ DEFAULTS = {
     "update_branch": "",
     "auto_update": False,
     "session_list": False,
-    "phone_access": False,                              # Open on your phone: pr-watch's Tailscale serve rule (phone.py)
+    "phone_access": False,                              # Open on your phone, on the same Wi-Fi (phone.py)
     "auto_review": {},
     "errors": {},
     "repos": [],

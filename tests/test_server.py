@@ -2472,8 +2472,6 @@ class Terminal(unittest.TestCase):
             self.assertEqual((code, answer.get("message")),
                              (403, "The terminal opens only from PR Watch's own page on this Mac."), headers)
         self.assertEqual(self.call("/api/terminal/open", body, token="wrong")[0], 403)
-        code, answer = self.call("/api/terminal/open", body, headers={"Tailscale-User-Login": "me@example.com"})
-        self.assertEqual(code, 403, "never through Tailscale serve")
         self.assertEqual(self.call("/api/terminal/open", {"repo": "web", "pr": 77}),
                          (404, {"ok": False, "message": "web #77: no background session"}), "its tmux session is gone")
         self.assertEqual(self.call("/api/terminal/open", {"repo": "api", "pr": 1}),

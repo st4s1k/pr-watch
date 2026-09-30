@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.27.0 · 2026-10-01
 
 ### Working hours are optional: off means always working
 - **Added** A **Working hours** switch next to the hours, in ⚙ Settings and in the setup. Off: always working, with

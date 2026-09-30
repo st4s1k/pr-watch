@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.23.0 · 2026-09-30
 
 ### Open on your phone over the same Wi-Fi, instead of Tailscale
 - **Changed** Settings → Open on your phone now works on the same Wi-Fi as the Mac: one switch, then the address and its QR code. The dashboard also listens on the Mac's Wi-Fi address (never a VPN's), answers only devices of that network, and the token is still needed. Plain http: fine at home, not on public Wi-Fi.

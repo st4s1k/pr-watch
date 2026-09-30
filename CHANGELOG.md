@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.21.4 · 2026-09-30
 
 ### Wait only while the author is working through your comments
 - **Changed** A background review starts at once for a new PR, and for a push, reply or resolve with none of your

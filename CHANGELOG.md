@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.13.0 · 2026-09-30
 
 ### Jira team and tickets folder in the setup
 - **Added** The setup's Jira block asks for the tickets folder (where Claude keeps its notes on each ticket and its

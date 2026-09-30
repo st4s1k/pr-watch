@@ -2365,12 +2365,19 @@ class Pages(unittest.TestCase):
         page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === 'review: next in the background'")
         self.assertEqual(page.js(buttons), [], "not on a card already in line")
         box.edit_config(lambda c: c["auto_review"].update(quiet_minutes=5))   # 209's last event 2 min ago
+        last = datetime.now(timezone.utc) - timedelta(minutes=2, seconds=5)
         with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
-            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": (datetime.now(timezone.utc)
-                        - timedelta(minutes=2, seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ")}], out)
+            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": last.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "wait": {"since": last.strftime("%Y-%m-%dT%H:%M:%SZ"), "unanswered": 2, "open": 3}}], out)
         page.js("load()")
-        page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === 'review in 3 min, after the PR is quiet'")
-        self.assertEqual(page.js(buttons), ["pr-api-209"], "Review now does not wait for a quiet PR")
+        by = (last + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === "
+                  f"'waits: 2 of your 3 comments unanswered · starts by ' + when('{by}') + ' at the latest'")
+        self.assertRegex(page.js("document.querySelector('#pr-api-209 .pills .note').textContent"), r"starts by \d\d:\d\d at")
+        self.assertEqual(page.js(buttons), ["pr-api-209"], "Review now does not wait for the author")
+        self.assertEqual(page.js(f"quietText('{by}', 1, 1)"), page.js(f"'waits: your comment unanswered · starts by ' + when('{by}') + ' at the latest'"))
+        manual = f"(was => {{ state.watcher.interval = 0; const t = quietText('{by}', 2, 3); state.watcher.interval = was; return t; }})(state.watcher.interval)"
+        self.assertEqual(page.js(manual), page.js(f"'waits: 2 of your 3 comments unanswered · starts at a Check now once all are answered, or from ' + when('{by}')"), "Manual")
         page.js("document.querySelector('#pr-api-209 [data-quiet]').dataset.quiet = new Date(Date.now() - 1000).toISOString()")
         page.wait("document.querySelector('#pr-api-209 .pills .note').textContent === 'review: next in the background'")   # the page's clock moves it
         box.edit_config(lambda c: c["auto_review"].update(enabled=False))

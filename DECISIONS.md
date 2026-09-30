@@ -150,10 +150,15 @@ shipped is in `CHANGELOG.md`.
   already reviewed leaves the line with one line in the actions log.
   Why: the maintainer: "why are we reviewing again? did the checksum of the branch change?"; a check that read the
   marks just before a pass saved its own reported the push again, and a second pass approved the same head.
-- **A background pass waits until its PR is quiet** (`auto_review.quiet_minutes`, default 5): each new event of the
-  PR starts the wait again; Review now does not wait, Check now does. The daily limit still counts each event.
-  Why: the maintainer: "is there a way to be more conservative on the token usage?"; one PR got three passes in ten
-  minutes (a push, a resolved comment, a push), each reading the whole PR again.
+- **A background pass waits only while the author is working through your comments.** A new PR, or a push, reply
+  or resolve with none of your comments open, starts at once. It waits while some of your review threads are open
+  and unanswered (no reply since yours, not resolved) and the author did something in the last `quiet_minutes`
+  (default 5; 0: never); it starts once all are answered, after `quiet_minutes` with no new event, or at
+  3 × `quiet_minutes`. Review now and the one more try after a time limit do not wait; the daily limit still counts
+  each event.
+  Why: the maintainer: "need a smarter debounce, I set it to 0 now cause it kept PRs waiting, debounce only when
+  there are unaddressed comments"; before, every PR waited 5 min after each event, also a new one. The first wait
+  came from "is there a way to be more conservative on the token usage?" (three passes in ten minutes on one PR).
 - **A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact
   spelling on the list, never a broader rule.**
   Why: the session runs with nobody watching; a broad rule (any Bash, rm anywhere) would let a review do anything on

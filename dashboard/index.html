@@ -1056,9 +1056,9 @@ function cardOf(pr) {
   if (pr.guardNoted) notes.push(pr.guardNoted);          // your own finding blocks it: a comment, not a hold
   const bg = state.background || {}, key = `${pr.repo}#${pr.number}`;
   if (reviewNowSaid[key] && reviewNowSaid[key].facts !== cardFacts(pr)) delete reviewNowSaid[key];   // a push, a pass, a new limit: said no more
-  const quiet = pr.queued && pr.queued.quietUntil;       // waits for its PR to be quiet: counted down each second
+  const quiet = pr.queued && pr.queued.quietUntil;       // waits for its author: said again each second
   const asked = pr.queued && pr.queued.asked && !quiet && bg.active && pr.turn !== "reviewing";   // Review now put it in line
-  if (pr.queued && !asked && bg.active && pr.turn !== "reviewing") notes.push(quiet ? {quiet} : pr.queued.why === "hours"   // waits for a background pass
+  if (pr.queued && !asked && bg.active && pr.turn !== "reviewing") notes.push(quiet ? {quiet, unanswered: pr.queued.unanswered, open: pr.queued.open} : pr.queued.why === "hours"   // waits for a background pass
     ? `review: at ${((state.autoReview || {}).hours || {}).from || "the start of the hours"}, in the background`
     : pr.queued.retried ? "review: once more in the background (stopped at its time limit)" : "review: next in the background");
   else if (pr.review && pr.turn !== "reviewing" && !reviewNowSaid[key]) notes.push(pr.review.auto ? "review: auto" : pr.review.text);
@@ -1074,7 +1074,7 @@ function cardOf(pr) {
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>${acts}</div>
     ${byline(pr)}
     ${pr.turn === "reviewing" ? lockHtml(pr) : why + (asked ? queuedHtml(pr) : said) + bgHtml(pr)}
-    ${pills.length || notes.length ? `<div class="pills">${pills.join("")}${notes.map(n => n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}">${esc(quietText(n.quiet))}</span>` : `<span class="note">${esc(n)}</span>`).join(" · ")}</div>` : ""}</div>`;
+    ${pills.length || notes.length ? `<div class="pills">${pills.join("")}${notes.map(n => n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}" data-unanswered="${esc(n.unanswered ?? "")}" data-open="${esc(n.open ?? "")}">${esc(quietText(n.quiet, n.unanswered, n.open))}</span>` : `<span class="note">${esc(n)}</span>`).join(" · ")}</div>` : ""}</div>`;
 }
 function heldText(pr) {                                 // the Held pill on a card, and the panel's Held row
   return "Held: " + (pr.rebaseKind === "conflicts" ? "conflicts" : pr.rebaseKind === "waiting" ? "checks not run yet"
@@ -1084,7 +1084,7 @@ function reviewNowHtml(pr, asked, label) {              // Review now on a Your 
   const bg = state.background || {}, key = `${pr.repo}#${pr.number}`, quiet = pr.queued && pr.queued.quietUntil;
   return asked ? `<button class="linkbtn revnow" disabled title="In line for a background review: the line under the title says when it starts">Queued ✓</button>`
     : reviewNowPending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
-    : bg.active && pr.turn === "me" && (!pr.queued || quiet) && !pr.claim   // also after a pass that was stopped or failed; in the quiet wait: no wait
+    : bg.active && pr.turn === "me" && (!pr.queued || quiet) && !pr.claim   // also after a pass that was stopped or failed; waiting for its author: no wait
     ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs">${label}</button>` : "";
 }
 function unblockHtml(pr) {
@@ -1108,11 +1108,13 @@ function queuedHtml(pr) {                               // Review now's answer, 
   return `<div class="bgline queued"><span class="meta">${text ? esc(text) : ICON.spinner + "Review starting…"}</span></div>`;
 }
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
-function quietText(until) {                            // "review in 3 min, after the PR is quiet"; Manual: at Check now
-  const left = Math.ceil((Date.parse(until) - Date.now()) / 60000);
-  if (left <= 0) return "review: next in the background";
-  if (Number((state.watcher || {}).interval) === 0) return `review: at the first Check now from ${when(until)}, after the PR is quiet`;
-  return `review in ${left} min, after the PR is quiet`;
+function quietText(until, unanswered, open) {         // "waits: 2 of your 3 comments unanswered · starts by 10:52 at the latest"
+  if (Date.parse(until) <= Date.now()) return "review: next in the background";
+  const u = Number(unanswered), o = Number(open);
+  const what = !u || !o ? "waits for the author" : o === 1 ? "waits: your comment unanswered"
+    : `waits: ${u} of your ${o} comments unanswered`;
+  if (Number((state.watcher || {}).interval) === 0) return `${what} · starts at a Check now once all are answered, or from ${when(until)}`;
+  return `${what} · starts by ${when(until)} at the latest`;
 }
 function quietRow(pr) {
   return `<div class="row${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}"><span class="tag">${esc(pr.repo)}</span>
@@ -1953,7 +1955,7 @@ setInterval(() => {                                   // keep the ages and the c
     const s = secondsSince(el.dataset.age); el.textContent = "· " + span(s); el.classList.toggle("old", s > limits().ageOld);
   });
   document.querySelectorAll(".lockbox .age[data-age], .pstep .age[data-age]").forEach(el => el.textContent = ago(el.dataset.age));
-  document.querySelectorAll("[data-quiet]").forEach(el => el.textContent = quietText(el.dataset.quiet));
+  document.querySelectorAll("[data-quiet]").forEach(el => el.textContent = quietText(el.dataset.quiet, el.dataset.unanswered, el.dataset.open));
   if (state.watcher.paused) renderHeader();
 }, 1000);
 setInterval(() => { if (!busy && !dialogBusy && !runBusy && !panelAsleep()) load(); }, 10000);
@@ -2122,7 +2124,7 @@ const FIELDS = [
   ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, one at a time, in the repo's local folder (below; without one, in a copy it keeps). Needs tmux, Claude Code and the review skills. Off: a session you open follows the events."],
   ["auto_review.session_minutes", "Time limit per pass (min)", "number", "A background review still running after this is stopped: its claim and its lock come off."],
   ["auto_review.stay_open_minutes", "Open for questions (min)", "number", "After its pass a background session stays open this long for your questions (e.g. tmux attach -t pr-watch-web-77), then closes. 0: it closes at once."],
-  ["auto_review.quiet_minutes", "Wait for a quiet PR (min)", "number", "A background review starts only once its PR has had no new push, reply or resolved comment for this long, so a burst of changes gets one review, not three. Review now does not wait. 0: start at once."],
+  ["auto_review.quiet_minutes", "Wait while the author answers (min)", "number", "A background review waits only while the author is working through your comments: some are still unanswered and they keep pushing or replying, so their changes get one review, not three. It starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a push with none of your comments open, starts at once; so does Review now. 0: never wait."],
   ["auto_review.model", "Review with", "select", "The Claude model background reviews run with. Sonnet: cheaper and faster, fine for most PRs. Opus: uses more of your plan, for large or tricky ones. Default: the model Claude Code uses when you open it."],
   ["auto_review.effort", "Effort", "select", "How hard Claude thinks before it answers. Lower: faster and uses less of your plan. Higher: finds more in tricky PRs, and uses more. Default: Claude Code's own."],
   ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address."],

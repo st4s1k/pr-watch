@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.25.1 · 2026-10-01
 
 ### The check interval: one small button inside the chip
 - **Changed** The six interval buttons are gone from the header. The chip ends with **every 1m ▾** (**manual ▾** in

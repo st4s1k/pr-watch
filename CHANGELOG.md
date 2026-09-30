@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Events and Actions logs open in their own window
+- **Changed** **Events log** and **Actions log** open a Logs window instead of the file in another app: Events and
+  Actions tabs, a filter (a repo, a PR number, a word), the lines grouped by day, each with its time, repo and the
+  PR as a link; holds in amber, errors in red; the newest at the bottom.
+- **Added** New lines appear as they are written (**Follow new lines**); scrolling up pauses it. The last 1000
+  lines come first, **Show older** brings the rest. **Show the file in Finder** stays as the second way.
+- **Added** In the desktop app the Logs window is a window of the app, with its size remembered; in a browser a
+  popup window. Opened again, the same window comes up at the tab asked for.
+
 ## v1.18.0 · 2026-09-30
 
 ### Skill edits stay active across updates

@@ -465,8 +465,8 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
   <div class="banner" id="banner"></div>
   <div class="tabrow"><nav class="tabs" id="tabs" aria-label="Repos"></nav>
     <span class="links">
-      <button class="linkbtn" data-action="open-events">Events log</button>
-      <button class="linkbtn" data-action="open-log">Actions log</button>
+      <button class="linkbtn" id="eventsLog" data-logs="events" title="What the watcher saw on GitHub, in the Logs window">Events log</button>
+      <button class="linkbtn" id="actionsLog" data-logs="actions" title="What pr-watch did under your name, in the Logs window">Actions log</button>
       <button class="linkbtn" id="checkUpd" title="Look for a new version of this tool now">Check for updates</button>
       <button class="linkbtn" id="activityBtn" title="Everything pr-watch did under your name: holds, notes, releases, unblocks, review passes, updates, settings">Activity</button>
       <button class="linkbtn" id="errorsBtn" title="Every error pr-watch ran into, once each, with how often and when, and its health">Errors</button>
@@ -1485,6 +1485,13 @@ $("autoCount").onclick = e => e.preventDefault();       // the count under the s
 $("hoursFrom").onchange = saveHours;
 $("hoursTo").onchange = saveHours;
 document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => act(a.dataset.action, a));
+// Events log and Actions log: the Logs window, one of it (its name): a second click brings it up at that tab. The
+// desktop app opens it as a window of its own
+function openLogs(name) {
+  const win = window.open(`/logs${Q}#${name}`, "prwatch-logs", "popup,width=1000,height=760");
+  if (win) { try { win.focus(); } catch (e) { /* the app's window */ } }
+}
+document.querySelectorAll("button[data-logs]").forEach(b => b.onclick = () => openLogs(b.dataset.logs));
 document.querySelectorAll('#presets [data-interval="0"], #chip .hand').forEach(el => el.innerHTML = ICON.hand);
 document.querySelectorAll("#presets [data-interval]").forEach(b => b.onclick = () => setEvery(Number(b.dataset.interval)));
 $("coffeeBtn").onclick = showCoffee;

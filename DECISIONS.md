@@ -163,6 +163,10 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "other sessions can edit skills, pay attention to that in the process"; links into the app lost
   every edit at the next update (or macOS blocked the write), and the kept copies only helped someone who went looking.
   The state folder is outside the app, survives updates and an uninstall that keeps settings.
+- **The app opens its own pages in a window of its own; every other address in the browser.** The Logs window is
+  the first: one of it, its size remembered, brought up at the tab asked for when opened again; in a browser it is a
+  popup window. The log files stay one click away (Show the file in Finder).
+  Why: the maintainer: "events log and actions log should open in a new popup window instead of opening as a file".
 - **Squashing is never an ask.**
 - **The maintainer's payment details show in every install**, read only from `support.json`.
 - **The theme preview has no lines between the slices**, only a slight shadow to the right of each cut, as if each

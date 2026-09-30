@@ -137,6 +137,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                          UNUserNotificationCenterDelegate {
     var window: NSWindow!
     var web: WKWebView!
+    var logsWindow: NSWindow?                             // the Logs window (window.open of /logs), while it is open
+    var logsWeb: WKWebView?
     var titleWatch: NSKeyValueObservation?
     let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
@@ -413,7 +415,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard web.url?.path == "/setup" else { return true }
+        guard sender === window, web.url?.path == "/setup" else { return true }
         leaveSetup { close in if close { sender.close() } }   // close() does not ask again
         return false
     }
@@ -458,6 +460,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+        // the dashboard's Events log or Actions log again: WebKit loads it into the open Logs window by its name
+        // (no createWebViewWith then), which comes to the front
+        if webView === logsWeb, action.sourceFrame.webView === web { logsWindow?.makeKeyAndOrderFront(nil) }
         // the dashboard stays in the window; a PR, a login page or a doc opens in the browser
         guard let url = action.request.url, url.host != "127.0.0.1", url.scheme != "about" else {
             decisionHandler(.allow); return
@@ -466,10 +471,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         decisionHandler(.cancel)
     }
 
+    /// target=_blank and window.open: a PR, a login page or a doc opens in the browser; the app's own pages (the
+    /// Logs window) in a window of the app, one of it: opened again, it shows the page asked for and comes to the front.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = action.request.url { NSWorkspace.shared.open(url) }   // target=_blank, window.open
-        return nil
+        guard let url = action.request.url else { return nil }
+        guard url.host == "127.0.0.1", url.port == dashboard?.port else {
+            NSWorkspace.shared.open(url)
+            return nil
+        }
+        if let open = logsWindow, let view = logsWeb {
+            view.load(action.request)
+            open.makeKeyAndOrderFront(nil)
+            return nil
+        }
+        let view = WKWebView(frame: .zero, configuration: configuration)   // WebKit loads the page into it
+        view.navigationDelegate = self
+        view.uiDelegate = self
+        let logs = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 760),
+                            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        logs.title = "\(bundleName) · Logs"
+        logs.contentView = view
+        logs.minSize = NSSize(width: 420, height: 320)
+        logs.isReleasedWhenClosed = false
+        logs.delegate = self
+        logs.center()
+        logs.setFrameAutosaveName("Logs")                // its size and place, remembered
+        logs.makeKeyAndOrderFront(nil)
+        logsWindow = logs
+        logsWeb = view
+        return view
+    }
+
+    /// Closing the Logs window closes only it: its page stops (no more asks every 3 s) and the next open makes a new one.
+    func windowWillClose(_ notification: Notification) {
+        guard let closing = notification.object as? NSWindow, closing === logsWindow else { return }
+        logsWeb?.loadHTMLString("", baseURL: nil)
+        logsWindow = nil
+        logsWeb = nil
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {         // the page's own window.close()
+        if webView === logsWeb { logsWindow?.close() }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

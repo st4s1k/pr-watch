@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} · Logs</title>
+<style>
+/*{{COMMON_CSS}}*/
+/* The Logs window: events.log and actions.log as lines grouped by day, newest at the bottom. The top bar and the
+   foot stay; only the lines scroll. */
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; }
+.bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: var(--panel);
+  box-shadow: var(--shadow); position: relative; z-index: 1; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; flex: none; }
+.seg button { border: 0; border-radius: 0; padding: 6px 14px; background: none; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--primary-bg); color: var(--on-primary); }
+.bar input[type=search] { flex: 1 1 220px; min-width: 0; max-width: 420px; font: inherit; padding: 6px 10px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--text); }
+.bar label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 550; white-space: nowrap; }
+#list { flex: 1; overflow-y: auto; padding: 4px 16px 12px; font-variant-numeric: tabular-nums; }
+#list .older { display: block; margin: 10px auto 2px; }
+.day h3 { position: sticky; top: 0; margin: 0; padding: 10px 0 4px; font-size: 12px; font-weight: 650; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .04em; background: var(--bg); }
+.line { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--line); }
+.day h3 + .line { border-top: 0; }
+.line .t { color: var(--muted); flex: none; width: 3.2em; }
+.line .tag { flex: none; font-size: 12px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--grey-bg); color: var(--grey); }
+.line .pr { flex: none; font-weight: 600; }
+.line .x { min-width: 0; overflow-wrap: anywhere; }
+.line.hold .x { color: var(--amber); } .line.error .x { color: var(--red); }
+.empty { color: var(--muted); padding: 24px 0; text-align: center; }
+.foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; background: var(--panel);
+  border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+.foot.bad #footText { color: var(--red); }
+</style>
+<script>/*{{COMMON_JS}}*/</script>
+</head>
+<body>
+<div class="bar">
+  <div class="seg" role="tablist" aria-label="Log">
+    <button role="tab" data-log="events" title="What the watcher saw on GitHub: new PRs, pushes, replies, main moving">Events</button>
+    <button role="tab" data-log="actions" title="What pr-watch did under your name: holds, releases, notes, review sessions, updates">Actions</button>
+  </div>
+  <input type="search" id="filter" placeholder="Filter: a repo, a PR number, a word" aria-label="Filter the lines" autocomplete="off" spellcheck="false">
+  <label title="New lines appear as they are written, and the view stays at the bottom. Scrolling up pauses it."><input type="checkbox" id="follow" checked> Follow new lines</label>
+</div>
+<div id="list" role="log" aria-live="off"></div>
+<div class="foot" id="foot"><span id="footText"></span><span class="spacer"></span>
+  <button class="linkbtn" id="reveal" title="The file itself, in Finder: to copy it or open it in another app">Show the file in Finder</button></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastClose" aria-label="Close">✕</button></div>
+<script>
+const TOKEN = (() => {                                  // on the phone: out of the address and its history, kept in this tab
+  const given = new URLSearchParams(location.search).get("t");
+  if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return given;
+  try {
+    if (given) {
+      sessionStorage.setItem("pr-watch-token", given);
+      const url = new URL(location.href); url.searchParams.delete("t");
+      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    }
+    return given || sessionStorage.getItem("pr-watch-token");
+  } catch (e) { return given; }
+})();
+const Q = "?t=" + encodeURIComponent(TOKEN);
+const $ = id => document.getElementById(id);
+const EVERY = 3000;                                     // a new line shows within 3 s
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sept Oct Nov Dec".split(" ");
+const DAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" ");
+let log = null, lines = [], end = 0, older = false, total = 0, failed = false;
+let turn = 0, loading = false, loaded = false, polling = false, olderBusy = false;
+
+function esc(text) {
+  return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+}
+function two(n) { return String(n).padStart(2, "0"); }
+function dayKey(d) { return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
+// the day's heading, by the pages' date rule: Today, Yesterday, then the day in full: Friday 25 Sept (the year when
+// it is another)
+function dayName(d, now) {
+  const today = new Date(now || Date.now()), midnight = t => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(today) - midnight(d)) / 86400000);
+  if (!days) return "Today";
+  if (days === 1) return "Yesterday";
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === today.getFullYear() ? "" : " " + d.getFullYear()}`;
+}
+function lineHtml(l) {
+  const d = new Date(l.at), pr = l.number ? (l.url
+    ? `<a class="pr" href="${esc(l.url)}" target="_blank" rel="noopener" title="Open on GitHub">#${l.number}</a>`
+    : `<span class="pr">#${l.number}</span>`) : "";
+  return `<div class="line ${l.kind}" data-n="${l.n}"><span class="t" title="${esc(l.at)} (UTC)">${two(d.getHours())}:${two(d.getMinutes())}</span>`
+    + (l.repo ? `<span class="tag">${esc(l.repo)}</span>` : "") + pr + `<span class="x">${esc(l.text)}</span></div>`;
+}
+function matches(l, words) {
+  const hay = [l.repo, l.number ? "#" + l.number : "", l.text].join(" ").toLowerCase();
+  return words.every(w => hay.includes(w));
+}
+function atBottom() { const b = $("list"); return b.scrollHeight - b.scrollTop - b.clientHeight < 24; }
+function toBottom() { const b = $("list"); b.scrollTop = b.scrollHeight; }
+function render(keep) {                                 // keep: the view's distance from the bottom (Show older)
+  const box = $("list"), words = $("filter").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = lines.filter(l => matches(l, words)), groups = [];
+  for (const l of shown) {
+    const d = new Date(l.at), key = dayKey(d);
+    if (!groups.length || groups[groups.length - 1].key !== key) groups.push({key, name: dayName(d), items: []});
+    groups[groups.length - 1].items.push(l);
+  }
+  const top = box.scrollTop;
+  box.innerHTML = (older ? `<button class="older" id="older"${olderBusy ? " disabled" : ""}>Show older</button>` : "")
+    + (shown.length ? groups.map(g => `<section class="day"><h3>${esc(g.name)}</h3>${g.items.map(lineHtml).join("")}</section>`).join("")
+       : `<div class="empty">${lines.length ? `No line matches “${esc($("filter").value.trim())}”.` : loading ? "Loading…" : !loaded ? "The dashboard did not answer. It is asked again in a moment." : "Nothing logged yet."}</div>`);
+  if (older) $("older").onclick = showOlder;
+  if (keep !== undefined) box.scrollTop = box.scrollHeight - box.clientHeight - keep;
+  else if ($("follow").checked) toBottom();
+  else box.scrollTop = top;
+  foot();
+}
+function foot() {
+  const file = log === "actions" ? "actions.log" : "events.log";
+  $("footText").textContent = `${file} · ${total} ${total === 1 ? "line" : "lines"} · newest at the bottom`
+    + (failed ? " · the dashboard did not answer" : "");
+  $("foot").classList.toggle("bad", failed);
+}
+async function ask(query) {
+  const r = await fetch(`/api/logs${Q}&name=${log}${query}`, {cache: "no-store"});
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function openLog(name) {                           // a tab: its last 1000 lines
+  if (name !== "events" && name !== "actions") name = "events";
+  const mine = ++turn;                                  // an answer for an earlier tab (or an earlier open) is dropped
+  log = name; lines = []; end = 0; older = false; total = 0; loaded = false; loading = true;
+  document.querySelectorAll("[data-log]").forEach(b => { const on = b.dataset.log === name; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  render();
+  try {
+    const data = await ask("");
+    if (mine !== turn) return;
+    lines = data.lines; end = data.end; older = data.older; total = data.total; failed = false; loaded = true;
+  } catch (e) { if (mine === turn) failed = true; }
+  if (mine === turn) { loading = false; render(); }
+}
+async function follow() {                               // the lines written since the last answer, one ask at a time
+  if (loading || !log || polling) return;
+  if (!loaded) return openLog(log);                     // the first load failed: that again, not the file from its start
+  const mine = turn;
+  polling = true;
+  try {
+    const data = await ask("&after=" + end);
+    if (mine !== turn) return;
+    failed = false;
+    if (data.reset) { lines = data.lines; older = data.older; total = data.total; end = data.end; render(); return; }
+    end = data.end;
+    if (data.lines.length) { lines = lines.concat(data.lines); total += data.lines.length; render(); } else foot();
+  } catch (e) { if (mine === turn) { failed = true; foot(); } }
+  finally { polling = false; }
+}
+async function showOlder() {
+  if (!lines.length || !older || olderBusy) return;
+  const mine = turn, box = $("list"), keep = box.scrollHeight - box.clientHeight - box.scrollTop;
+  olderBusy = true; $("older").disabled = true;
+  try {
+    const data = await ask("&before=" + lines[0].n);
+    if (mine !== turn) return;
+    lines = data.lines.concat(lines); older = data.older;
+  } catch (e) { if (mine === turn) failed = true; }
+  finally { olderBusy = false; }
+  if (mine === turn) render(keep);
+}
+function toast(text, bad) {
+  const t = $("toast");
+  $("toastText").textContent = text; t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(toast.timer);
+  if (!bad) toast.timer = setTimeout(() => t.className = "toast", 3500);
+}
+$("toastClose").onclick = () => { $("toast").className = "toast"; };
+$("reveal").onclick = async () => {
+  try {
+    const r = await fetch("/api/action" + Q, {method: "POST", headers: {"Content-Type": "application/json"},
+                                             body: JSON.stringify({action: "reveal-log", name: log})});
+    const body = await r.json();
+    toast(body.message || "Shown in Finder", !body.ok);
+  } catch (e) { toast("The dashboard did not answer", true); }
+};
+$("reveal").hidden = !/^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // Finder is on the Mac, not the phone
+document.querySelectorAll("[data-log]").forEach(b => b.onclick = () => {
+  if (b.dataset.log === log) return;
+  history.replaceState(null, "", location.pathname + location.search + "#" + b.dataset.log);
+  openLog(b.dataset.log);
+});
+$("filter").oninput = () => render();
+$("follow").onchange = () => { if ($("follow").checked) toBottom(); };
+$("list").addEventListener("scroll", () => { if ($("follow").checked && !atBottom()) $("follow").checked = false; });
+window.addEventListener("hashchange", () => { const name = location.hash.slice(1); if (name !== log) openLog(name); });
+openLog(location.hash.slice(1));
+setInterval(follow, EVERY);
+</script>
+</body>
+</html>

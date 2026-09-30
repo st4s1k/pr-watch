@@ -1411,6 +1411,88 @@ class Activity(unittest.TestCase):
                              (3, 4, "web #74 held: conflicts with main"), "past the end: the last page")
 
 
+
+class Logs(unittest.TestCase):
+    def test_a_log_read_for_the_logs_window_paged_and_followed(self):
+        """/api/logs: the entries of events.log or actions.log, oldest first, each with its repo, PR, link and
+        colour; after= the lines since the last answer (whole lines only), before= the ones before (Show older);
+        a line with no time is skipped; a log not written yet has none; a wrong token or name is refused."""
+        with Sandbox() as box:
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            code, events = api.call("/api/logs?name=events")
+            self.assertEqual(code, 200)
+            self.assertEqual([(l["repo"], l["number"], l["kind"], l["text"]) for l in events["lines"]], [
+                ("web", 81, "plain", "(120 lines): new PR by lena: Move the footer · review: notify only (off)"),
+                ("web", 80, "plain", "(52 lines): pushed 0700000 -> 0800000 · review: auto"),
+                ("api", 209, "plain", "(291 lines): new replies or reviews from james · review: auto")])
+            self.assertEqual((events["file"], events["total"], events["older"], events["path"]),
+                             ("events.log", 3, False, os.path.join(box.state, "events.log")))
+            self.assertEqual(events["lines"][0]["url"], "https://github.com/acme/web/pull/81")
+            _, actions = api.call("/api/logs?name=actions")
+            self.assertEqual([(l["repo"], l["number"], l["kind"]) for l in actions["lines"]][:2],
+                             [("web", 74, "hold"), ("web", 74, "plain")], "a hold amber, its release plain")
+            start = datetime.now(timezone.utc)
+            with open(os.path.join(box.state, "actions.log"), "a") as log:
+                log.write(f"{stamp(start)} api PR 205: gh pr review failed: HTTP 502\n"
+                          "  a second line of an older multi-line error\n"
+                          f"{stamp(start)} update failed: could not reach github.com\n"
+                          f"{stamp(start)} web PR 90: unblocked from the dash")   # being written: not yet
+            _, new = api.call(f"/api/logs?name=actions&after={actions['end']}")
+            self.assertEqual([(l["repo"], l["number"], l["kind"], l["text"]) for l in new["lines"]], [
+                ("api", 205, "error", "gh pr review failed: HTTP 502"),
+                (None, None, "error", "update failed: could not reach github.com")])
+            self.assertNotIn("total", new)
+            _, one = api.call(f"/api/logs?name=actions&after={actions['end']}&limit=1")
+            _, two = api.call(f"/api/logs?name=actions&after={one['end']}&limit=1")
+            self.assertEqual([[l["text"] for l in answer["lines"]] for answer in (one, two)],
+                             [["gh pr review failed: HTTP 502"], ["update failed: could not reach github.com"]],
+                             "over the limit: the rest at the next ask")
+            with open(os.path.join(box.state, "actions.log"), "a") as log:
+                log.write("board\n")
+            _, rest = api.call(f"/api/logs?name=actions&after={new['end']}")
+            self.assertEqual([(l["number"], l["text"]) for l in rest["lines"]], [(90, "unblocked from the dashboard")])
+            _, again = api.call(f"/api/logs?name=actions&after={rest['end']}")
+            self.assertEqual((again["lines"], again["end"]), ([], rest["end"]), "nothing new")
+            _, last = api.call("/api/logs?name=actions&limit=2")
+            self.assertEqual(([l["number"] for l in last["lines"]], last["older"], last["total"]), ([None, 90], True, 8))
+            _, before = api.call(f"/api/logs?name=actions&limit=2&before={last['lines'][0]['n']}")
+            self.assertEqual(([l["number"] for l in before["lines"]], before["older"]), ([80, 205], True))
+            _, first = api.call(f"/api/logs?name=actions&limit=5&before={before['lines'][0]['n']}")
+            self.assertEqual(([l["number"] for l in first["lines"]], first["older"]), ([74, 74, 205, 205], False))
+            os.replace(os.path.join(box.state, "actions.log"), os.path.join(box.state, "actions.old"))
+            _, missing = api.call("/api/logs?name=actions")
+            self.assertEqual((missing["lines"], missing["total"]), ([], 0))
+            with open(os.path.join(box.state, "actions.log"), "w") as log:
+                log.write(f"{stamp(start)} web PR 91: unblocked from the dashboard\n")
+            _, reset = api.call(f"/api/logs?name=actions&after={rest['end']}")
+            self.assertEqual((reset.get("reset"), [l["number"] for l in reset["lines"]]), (True, [91]),
+                             "a log started again: all of it")
+            for query in ("name=errors", "name=events&after=x", "name=events&after=1&before=2", "name=events&before=-1"):
+                self.assertEqual(api.call("/api/logs?" + query)[0], 400, query)
+            self.assertEqual(api.call("/api/logs?name=events", token=False)[0], 403)
+            code, html = api.call("/logs")
+            self.assertEqual(code, 200)
+            self.assertIn("Follow new lines", html)
+            self.assertEqual(api.call("/logs", token=False)[0], 403)
+
+    def test_show_the_file_in_finder(self):
+        """reveal-log shows the log in Finder (open -R); one not written yet opens its folder. The old open-events
+        and open-log actions are gone."""
+        with Sandbox() as box:
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            code, answer = api.call("/api/action", {"action": "reveal-log", "name": "events"})
+            self.assertEqual((code, answer["message"]), (200, "events.log shown in Finder"))
+            self.assertEqual(box.lines("open.log")[-1][-2:], ["-R", os.path.join(box.state, "events.log")])
+            os.remove(os.path.join(box.state, "actions.log"))
+            code, answer = api.call("/api/action", {"action": "reveal-log", "name": "actions"})
+            self.assertEqual((code, answer["message"]), (200, "actions.log is not written yet: its folder is open"))
+            self.assertEqual(box.lines("open.log")[-1][-1], box.state)
+            for body in ({"action": "reveal-log", "name": "../config"}, {"action": "open-events"}, {"action": "open-log"}):
+                self.assertEqual(api.call("/api/action", body)[0], 400, body)
+
+
 class Reload(unittest.TestCase):
     def test_a_new_interval_needs_no_reload_and_a_new_label_keeps_the_fake_gh_first_in_the_job(self):
         """The watcher reads check_interval at each start (every 10 s): a Settings save of it alone reloads nothing."""

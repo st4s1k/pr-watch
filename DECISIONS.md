@@ -136,6 +136,13 @@ shipped is in `CHANGELOG.md`.
   Why: those limits are how a person keeps automatic review within their usage plan; the button must not be a way
   around them. A card can still show Your turn for a moment after its pass: pressed then, it would be counted and
   then dropped without a word. The person asked for that PR, so it goes before the ones that only came in.
+- **A pass starts only if its switches say so at that moment; Review now starts also with its repo's Auto review
+  off.** The start step reads config.json again just before a pass starts, the watcher when it writes an event
+  line; switching Auto review off (a repo's, or all) takes those PRs off the line at once, never a running pass.
+  Only automatic review off stops a Review now. Each settings.log line names who wrote it and the old → new value.
+  Why: the maintainer: "why did autoreview start in auth?" (a pass started a minute after auth's switch went off: the
+  check had read the settings before); the repo switch is for the passes that start by themselves, a Review now is
+  asked for.
 - **A review session's terminal opens only in the page on the Mac itself.** Never through the phone's address;
   every terminal request needs the token and the page's own Origin; the page names the PR, never the session.
   Esc and Tab in the terminal are the session's. Closing it detaches: the session goes on.

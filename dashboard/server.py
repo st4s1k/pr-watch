@@ -1639,7 +1639,7 @@ def set_interval(seconds):
         return True, f"would be {every} (dry run)"
     raw = prwatch.read_raw()
     raw["check_interval"] = seconds
-    prwatch.save_config(raw)
+    prwatch.save_config(raw, by="dashboard: interval")
     use_settings(prwatch.load())
     if not installed:
         return True, every + " once the watcher is installed"
@@ -1659,7 +1659,7 @@ def set_hours(start, end):
         return False, "no config.json yet: run the setup first"
     if DRY_RUN:
         return True, "nothing saved (dry run)"
-    return prwatch.set_auto_review_hours(start, end)
+    return prwatch.set_auto_review_hours(start, end, by="dashboard: working hours")
 
 
 # ---------- Settings: setup.validate checks every field (the setup page's too, and the health check) ----------
@@ -1804,7 +1804,7 @@ def reload_agent(old_label, config, move=False):
     return [f"watcher reloaded ({config['label']}, {f'every {every} s' if every else 'manual'})"]
 
 
-def apply_config(raw, check_only, request=None, remote=False):
+def apply_config(raw, check_only, request=None, remote=False, by=None):
     errors, clean = setup.validate(raw)
     if remote and not errors and config_exists():      # from the phone: what points at other places stays
         now = setup.validate(prwatch.read_raw())[1]
@@ -1826,7 +1826,7 @@ def apply_config(raw, check_only, request=None, remote=False):
     if DRY_RUN:
         return {"ok": True, "errors": {}, "config": clean, "applied": ["dry run: nothing written"]}
     existed = config_exists()
-    prwatch.save_config(clean, backup=True)
+    prwatch.save_config(clean, backup=True, by=by or ("phone: Settings" if remote else "dashboard: Settings"))
     use_settings(prwatch.load())
     applied = ["config.json saved" + (" (previous version: config.json.bak)" if existed else "")]
     released = release_answer(turning_off, request)
@@ -1864,7 +1864,7 @@ def rollback_config(request=None):
         return {"ok": False, "message": "no previous version to restore"}
     with open(backup) as source:
         previous = json.load(source)
-    result = apply_config(previous, check_only=False, request=request)
+    result = apply_config(previous, check_only=False, request=request, by="dashboard: Undo last save")
     if not result.get("needsGuard") and not result.get("needsRelease"):
         result["message"] = "previous config restored" if result["ok"] else "the previous config no longer validates"
     return result
@@ -2372,7 +2372,7 @@ def setup_import():
     if DRY_RUN:
         return {"ok": True, "message": f"would import {job['config']}"}
     try:
-        prwatch.save_config(raw)
+        prwatch.save_config(raw, by="dashboard: settings imported")
     except OSError as failure:
         report("setup", "error", f"Import failed: {prwatch.config_path()} could not be written: {failure}",
                traceback.format_exc(), f"Nothing was imported. Check that you can write "
@@ -2485,7 +2485,7 @@ def setup_install(request):
         prwatch.write_json(target, clean)
     else:
         target = prwatch.config_path()
-        prwatch.save_config(clean, backup=config_exists())
+        prwatch.save_config(clean, backup=config_exists(), by="setup page: Install")
         use_settings(prwatch.load())
         os.makedirs(WATCH_DIR, exist_ok=True)
         save_address()
@@ -2733,7 +2733,7 @@ def phone_switch(request):
         phone.remember(WATCH_DIR, network)
     if bool(raw.get("phone_access")) != on:
         raw["phone_access"] = on
-        prwatch.save_config(raw)
+        prwatch.save_config(raw, by="dashboard: Phone switch")
         log_setting(f"phone access {'on' if on else 'off'}" + (f": {phone.label(network)}" if on else ""))
     if not on:
         phone.forget(WATCH_DIR)
@@ -2752,7 +2752,7 @@ def phone_once():
             log_setting(f"phone access: {done}")
         if turn_off:
             raw["phone_access"] = False
-            prwatch.save_config(raw)
+            prwatch.save_config(raw, by="update: the old phone setting cleaned up")
             log_setting("phone access off: it now works over the same Wi-Fi; switch it on again in Settings")
     except Exception as failure:
         report("phone access", "warning", f"Open on your phone: the old setting was not cleaned up: {failure}",
@@ -3223,7 +3223,12 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send(400, {"error": "unknown action"})
             return
-        result = subprocess.run(command, capture_output=True, text=True, timeout=90 if action == "shutdown" else 60)
+        switch = {"auto-review": "Automatic review", "blocker": "Stale-main guard", "notify": "Notifications"}.get(
+            action.removeprefix("repo-").rsplit("-", 1)[0])
+        page = "panel" if request.get("panel") else "phone" if self.remote else "dashboard"   # settings.log: who
+        by = f"{page}: {'Repos' if action in REPO_ACTIONS else switch} switch" if switch else f"{page}: {action}"
+        result = subprocess.run(command, capture_output=True, text=True, timeout=90 if action == "shutdown" else 60,
+                                env=dict(os.environ, PR_WATCH_BY=by))
         message = (result.stdout.strip() or result.stderr.strip() or action).splitlines()[-1]
         ok = result.returncode == 0
         if not ok:                                        # Pause and Resume are launchctl; the others write files

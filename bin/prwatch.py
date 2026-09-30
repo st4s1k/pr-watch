@@ -244,6 +244,25 @@ def expand(raw):
     return config
 
 
+def reread(config, repo=None):
+    """`config` with its switches read again from config.json, as they are now: a check takes a while, and a switch
+    may have changed since `config` was read. Only the switches: automatic review's settings, the working hours
+    and each repo's Auto review (a repo no longer there is left out); the rest (the state folder, a repo's names)
+    stays as the cycle began with it. As it was when config.json does not read (gone, half written). With repo:
+    (config, that repo's entry, by its name, or None when it is no longer watched)."""
+    try:
+        now = load()
+    except (SystemExit, Exception):
+        now = config
+    switches = {entry["name"]: entry.get("auto_review", True) for entry in now["repos"]}
+    fresh = dict(config, auto_review=now["auto_review"], working_hours=now["working_hours"],
+                 repos=[dict(entry, auto_review=switches[entry["name"]]) for entry in config["repos"]
+                        if entry["name"] in switches])
+    if repo is None:
+        return fresh
+    return fresh, next((entry for entry in fresh["repos"] if entry["name"] == repo["name"]), None)
+
+
 def hours_of(raw):
     """The working hours as saved: "working_hours", or from a config before it, "auto_review.hours" ({} for none)."""
     review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
@@ -2023,7 +2042,7 @@ def activity(text):
     released = re.search(r"released from (.+?) \((.+)\)$", body)
     if body.startswith("background review "):          # "started (tmux pr-watch-web-77)", "finished; tmux ..."
         what = re.split(r" \(tmux |; ", body[len("background review "):])[0]
-        if what.startswith(("not started", "may be waiting")):
+        if what.startswith(("not started", "may be waiting", "dropped from")):
             return None
         kind, short = "review", f"review {what}" + (" in the background" if what == "started" else "")
     elif body.startswith("request changes"):
@@ -2043,10 +2062,10 @@ def activity(text):
     return {"kind": kind, "name": name, "number": number, "short": f"{name} #{number} {short}", "link": link}
 
 
-def config_changes(old, new):
+def config_changes(old, new, values=False):
     """The keys a save of config.json changes, compared as the watcher reads them (a default written out is no
     change; a repo by its own keys): "check_interval", "working_hours.from", "repos.web.blocker",
-    "repos.web added"."""
+    "repos.web added". values: (key, old value, new value) each instead (None, None for a repo added or removed)."""
     before, after = expand(old), expand(new)
     changes = []
 
@@ -2057,7 +2076,7 @@ def config_changes(old, new):
             if isinstance(one.get(key), dict) and isinstance(two.get(key), dict):
                 walk(one[key], two[key], f"{path}{key}.")
             elif one.get(key) != two.get(key):
-                changes.append(path + key)
+                changes.append((path + key, one.get(key), two.get(key)))
     walk(before, after, "")
     own = {"github_host": None, "me": None}             # a repo's own keys: a new top-level "me" is one change
     olds = {repo["repo"]: repo for repo in (repo_entry(own, entry) for entry in old.get("repos") or [])}
@@ -2065,10 +2084,22 @@ def config_changes(old, new):
     for full in sorted(set(olds) | set(news), key=lambda full: (news.get(full) or olds[full])["name"]):
         one, two = olds.get(full), news.get(full)
         if not one or not two:
-            changes.append(f"repos.{(two or one)['name']} {'added' if two else 'removed'}")
+            changes.append((f"repos.{(two or one)['name']} {'added' if two else 'removed'}", None, None))
             continue
-        changes += [f"repos.{two['name']}.{field}" for field in sorted(two) if one.get(field) != two[field]]
-    return changes
+        changes += [(f"repos.{two['name']}.{field}", one.get(field), two[field]) for field in sorted(two)
+                    if one.get(field) != two[field]]
+    return changes if values else [key for key, *_ in changes]
+
+
+def change_text(key, old, new):
+    """One change for settings.log: "repos.auth.auto_review: true → false", "repos.web added"."""
+    if key.endswith((" added", " removed")):
+        return key
+
+    def shown(value):
+        text = json.dumps(value) if isinstance(value, (bool, list, dict)) or value is None else str(value)
+        return text if len(text) <= 40 else text[:39] + "…"
+    return f"{key}: {shown(old)} → {shown(new)}"
 
 
 def short_event(name, line):
@@ -2284,7 +2315,7 @@ def auto_review_line(config):
     return " · ".join(parts)
 
 
-def set_auto_review_hours(start, end):
+def set_auto_review_hours(start, end, by=None):
     """Writes working_hours to config.json (an older auto_review.hours goes; the watcher reads it on its next
     cycle); an empty end takes its default. Returns (ok, message); a wrong time writes nothing."""
     given = {"from": start, "to": end}
@@ -2297,7 +2328,7 @@ def set_auto_review_hours(start, end):
     if isinstance(raw.get("auto_review"), dict):
         raw["auto_review"] = {key: value for key, value in raw["auto_review"].items() if key != "hours"}
     raw["working_hours"] = hours
-    save_config(raw)
+    save_config(raw, by=by)
     hours = working_hours(expand(raw))
     return True, f"Working hours: {hours['window']} ({hours['text']})"
 
@@ -2372,10 +2403,13 @@ def watch_owner(config, now=None):
     return dict(owner, live=fresh(owner, "heartbeat", OWNER_SILENCE, now))
 
 
-def save_config(raw, backup=False):
+def save_config(raw, backup=False, by=None):
     """Writes config.json atomically; with backup, the previous version goes to config.json.bak first. What changed
-    goes to settings.log ("config changed: check_interval, repos.web.blocker"): the dashboard's Activity panel. Not
-    to actions.log: a review session's Monitor wakes on each of its lines, and Recent lists them."""
+    goes to settings.log, each key with its old and new value and who wrote it ("config changed: check_interval:
+    60 → 300, repos.web.blocker: true → false (dashboard: Settings)"; by, else PR_WATCH_BY, else the script's
+    name): the dashboard's Activity panel. Not to actions.log: a review session's Monitor wakes on each of its
+    lines, and Recent lists them. Automatic review switched off (for a repo, or everywhere) also takes the PRs that
+    wait for a background pass there off the line (drop_from_line)."""
     path = config_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     try:
@@ -2391,11 +2425,45 @@ def save_config(raw, backup=False):
         out.write("\n")
     os.replace(path + ".tmp", path)
     try:
-        changed = config_changes(old, raw) if isinstance(old, dict) else []
+        changed = config_changes(old, raw, values=True) if isinstance(old, dict) else []
     except Exception:                                   # a hand-edited old file: the save counts, the list does not
         changed = []
     if changed:
-        log_action(expand(raw)["state_dir"], "config changed: " + ", ".join(changed), SETTINGS_LOG)
+        by = by or os.environ.get("PR_WATCH_BY") or os.path.basename(sys.argv[0] or "") or "a script"
+        config, said = expand(raw), ", ".join(change_text(*one) for one in changed)
+        said = said if len(said) <= 900 else said[:899] + "…"   # the line's end (who) stays: lines stop at 1000
+        log_action(config["state_dir"], f"config changed: {said} ({by})", SETTINGS_LOG)
+        off = {key for key, before, after in changed if before is not False and after is False}
+        if "auto_review.enabled" in off:
+            drop_from_line(config, None, "automatic review is off")
+        for repo in config["repos"]:
+            if f"repos.{repo['name']}.auto_review" in off:
+                drop_from_line(config, repo["name"], f"Auto review is off for {repo['name']}")
+
+
+def drop_from_line(config, name, why):
+    """The PRs waiting for a background pass (<state_dir>/background/queue.json, bin/background.py) taken off the
+    line: of repo `name` except the ones asked for with Review now (you asked: they still start), or with name None
+    every one (automatic review off: none may start). A running pass is left alone. One actions.log line per PR."""
+    path = os.path.join(config["state_dir"], "background", "queue.json")
+    if not os.path.exists(path):
+        return
+    with open(path + ".lock", "w") as lock:             # background.locked: one writer at a time
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            with open(path) as source:
+                entries = json.load(source)
+        except (OSError, ValueError):
+            return
+        if not isinstance(entries, list):
+            return
+        gone = [entry for entry in entries if isinstance(entry, dict)
+                and (name is None or (entry.get("repo") == name and not entry.get("asked")))]
+        if gone:
+            write_json(path, [entry for entry in entries if entry not in gone])
+    for entry in gone:
+        log_action(config["state_dir"], f"{entry.get('repo')} PR {entry.get('pr')}: background review dropped from "
+                                        f"the line: {why}")
 
 
 def read_raw():

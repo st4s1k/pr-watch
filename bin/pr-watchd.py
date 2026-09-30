@@ -24,8 +24,9 @@ Each cycle, for every repo, for every open PR into the default branch that is no
    one but notified once, as a count, all as "review: notify only (first look)": the first look reviews
    nothing by itself and uses up none of max_per_day. A coding-agent session starts a review pass only
    for "review: auto" lines (config "auto_review": on/off, working hours, max_lines, max_per_day; per repo
-   "auto_review": false). Outside the hours a line says "review: notify only (outside 08:00–19:00)"; step 2
-   does not look at the hours.
+   "auto_review": false; the switches read again from config.json when a repo's lines are written, so one
+   turned off during the check says so). Outside the hours a line says "review: notify only (outside
+   08:00–19:00)"; step 2 does not look at the hours.
 2. Hold (the Stale-main guard: repo "blocker": true, and no global .pr-watchd.no-block flag; the decision is
    prwatch.guard_plan, the same one the dashboard's "Will block now" preview lists). It holds a
    PR until its checks have run on the latest default branch. If the PR conflicts with it, or its latest
@@ -208,11 +209,14 @@ def watch(repo, reported):
     first_time = repo["name"] not in reported
     seen = {news(line) for line in reported.get(repo["name"], [])}
     fresh = [line for line in current if news(line) not in seen]
+    # the switches as they are now: one turned off while this repo was read writes no "review: auto"
+    settings, now_repo = prwatch.reread(CONFIG, repo) if fresh and not first_time else (CONFIG, repo)
     for line in fresh:
         if first_time:                                 # the first look lists every open PR: none is reviewed
             auto, decision = False, prwatch.FIRST_LOOK     # automatically and none counts toward max_per_day
         else:
-            auto, decision = prwatch.review_decision(CONFIG, repo, prwatch.lines_in(line), AUTO["today"])
+            auto, decision = prwatch.review_decision(settings, now_repo or dict(repo, auto_review=False),
+                                                     prwatch.lines_in(line), AUTO["today"])
         if auto:
             AUTO["today"] += 1
             if not dry_run:
@@ -228,7 +232,8 @@ def watch(repo, reported):
                    group=f"{repo['name']}#{number}" if number else repo["name"], subtitle=f"review: {decision}")
             # a background pass, now or when the working hours start (automatic review is only paused outside them);
             # any other decision (over the size, the daily limit) takes a waiting PR off the queue
-            if AUTO["background"] and number:
+            # (its repo off: nothing of it may start, but a Review now of yours stays in line)
+            if AUTO["background"] and number and decision != "notify only (repo off)":
                 WAITS.append((repo, number, prwatch.lines_in(line),
                               "auto" if auto else "hours" if decision.startswith(prwatch.OUTSIDE) else None, line))
     if first_time and fresh:

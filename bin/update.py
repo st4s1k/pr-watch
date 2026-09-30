@@ -1042,7 +1042,7 @@ def reapply(config, before, after, commits=None, sources=()):
     # the PR list for sessions you open is one hook in ~/.claude/settings.json, kept pointing at this copy.
     try:
         import setup                                      # here: setup imports this module
-        steps += setup.clean_repos(config, dry=dry)
+        steps += setup.clean_repos(config, dry=dry, by="update: the old hook adopted")
         if config.get("session_list"):                    # the one hook, pointing at this copy
             status = setup.merge_hook(dry=dry, config=config)[0]
             if status != "present":

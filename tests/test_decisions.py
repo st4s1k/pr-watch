@@ -1147,16 +1147,28 @@ class Activity(unittest.TestCase):
         self.assertEqual(prwatch.config_changes(old, new), [
             "check_interval", "working_hours.from", "repos.api removed", "repos.docs added", "repos.web.auto_review"],
             "a default written out (update_check_interval) or an alias (stale_main_guard) is no change")
+        self.assertEqual([one for one in prwatch.config_changes(old, new, values=True)
+                          if one[0] in ("check_interval", "repos.docs added", "repos.web.auto_review")],
+                         [("check_interval", 60, 300), ("repos.docs added", None, None),
+                          ("repos.web.auto_review", True, False)])
+        self.assertEqual([prwatch.change_text(*one) for one in (("repos.web.auto_review", True, False),
+                                                                ("working_hours.from", "08:00", "09:00"),
+                                                                ("repos.docs added", None, None),
+                                                                ("reference_repos", [], ["/a/" + "x" * 50]))],
+                         ["repos.web.auto_review: true → false", "working_hours.from: 08:00 → 09:00", "repos.docs added",
+                          'reference_repos: [] → ["/a/' + "x" * 34 + "…"])
         self.assertEqual(prwatch.config_changes(old, dict(old, me="other")), ["me"], "not each repo's me too")
         self.assertEqual(prwatch.config_changes(old, dict(old, github_host="ghe.example.com")), ["github_host"])
         folder = temp_folder(self)
         with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
             json.dump(dict(old, state_dir=folder), out)
         self.addCleanup(os.remove, os.environ["PR_WATCH_CONFIG"])
-        prwatch.save_config(dict(old, state_dir=folder, check_interval=0))
+        prwatch.save_config(dict(old, state_dir=folder, check_interval=0), by="dashboard: interval")
         prwatch.save_config(dict(old, state_dir=folder, check_interval=0))      # the same again: no line
         with open(os.path.join(folder, "settings.log")) as log:
-            self.assertEqual([line.split(" ", 1)[1] for line in log.read().splitlines()], ["config changed: check_interval"])
+            self.assertEqual([line.split(" ", 1)[1] for line in log.read().splitlines()],
+                             ["config changed: check_interval: 60 → 0 (dashboard: interval)"],
+                             "who wrote it, and the old and the new value: a switch that changed by itself is seen")
         self.assertFalse(os.path.exists(os.path.join(folder, "actions.log")),
                          "not in actions.log: a review session's Monitor wakes on each of its lines")
 

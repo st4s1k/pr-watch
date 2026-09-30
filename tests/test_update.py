@@ -357,9 +357,17 @@ class AutoUpdate(Copies):
         with open(os.path.join(claude, "settings.local.json.bak-20260901101010"), "w") as out:
             out.write("{}")
         self.git(self.installed, "fetch", "-q", "--tags", "origin")
+        self.box.edit_config(lambda c: c["repos"][0].update(auto_review=False, blocker=False))   # the user's switches
         done = self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "reapply",
                              self.v1, self.v11], cwd=self.installed)
         steps = json.loads(done.stdout)["steps"]
+        with open(self.box.config) as source:
+            repo = json.load(source)["repos"][0]
+            self.assertEqual({key: repo.get(key) for key in ("auto_review", "blocker")},
+                             {"auto_review": False, "blocker": False}, "an update never changes a switch you set")
+        [line] = self.box.state_file("settings.log").splitlines()
+        self.assertTrue(line.endswith(" config changed: session_list: false → true (update: the old hook adopted)"),
+                        line)
         self.assertIn(f"{os.path.realpath(clone)}: pr-watch's hook taken out of settings.local.json; 1 backup removed", steps)
         self.assertEqual(os.listdir(claude), ["settings.local.json"])
         with open(os.path.join(claude, "settings.local.json")) as source:

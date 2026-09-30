@@ -518,7 +518,8 @@ class WatchOwner(unittest.TestCase):
         self.assertTrue(self.printed(a_out, "web PR 77"))
         result = self.box.run(["/usr/bin/python3", "bin/prwatch.py", "set-auto-review-hours", "09:00", "18:00"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("config changed: working_hours.from, working_hours.to", self.box.state_file("settings.log"))
+        self.assertRegex(self.box.state_file("settings.log"),
+                         r"config changed: working_hours.from: \S+ → 09:00, working_hours.to: \S+ → 18:00 \(prwatch.py\)")
         self.event("web PR 81 (12 lines): pushed · review: auto")
         self.assertTrue(self.printed(a_out, "web PR 81"))
         self.assertNotIn("config changed", self.box.read("tmp", os.path.basename(a_out)))
@@ -1045,6 +1046,114 @@ class Background(unittest.TestCase):
         self.cycle()
         self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []))
 
+    def race(self, *switch):
+        """A check that read config.json before `switch` (a pr-watch-ctl command) and queued api #220 after it, as
+        the watcher's cycle does, then its start step. Returns what that step said."""
+        code = ("import sys, subprocess; sys.path.insert(0, 'bin'); import prwatch, background; "
+                "config = prwatch.load(); "                                       # the check's read
+                f"subprocess.run({[CTL, *switch]!r}, check=True, capture_output=True); "
+                "[repo] = [r for r in config['repos'] if r['name'] == 'api']; "
+                "background.queue(config, repo, 220, 5, 'auto'); "                # its event: review: auto
+                "said = background.tick(config, {}); background.tell(config, said); print(said)")
+        result = self.box.run(["/usr/bin/python3", "-c", code], env={"PR_WATCH_NOW": self.clock, "TZ": "UTC"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def test_a_repo_switched_off_during_a_check_starts_no_pass(self):
+        """Seen live: a repo's Auto review was switched off while a check ran; the check had read the settings
+        before, queued a pass, and the pass started a minute later."""
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.stop(215)
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], [220]))
+        self.race("auto-review-off", "api")
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []), "read again at the start")
+        self.assertRegex(self.said()[-1], r"^api PR 220: background review not started: Auto review is off for api "
+                                          r"since \d\d:\d\d$", "when, from settings.log")
+
+    def test_a_repo_switched_off_just_before_the_start_starts_no_pass(self):
+        """The start step reads the switches once more after the clone, the fetch and the PR's check (they take a
+        while): turned off meanwhile, no pass."""
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.stop(215)
+        gate, calls = os.path.join(self.box.home, "gate"), len(self.box.calls())
+        open(gate, "w").close()                                             # the PR's check waits at its gh call
+        code = ("import sys; sys.path.insert(0, 'bin'); import prwatch, background; config = prwatch.load(); "
+                "background.tell(config, background.tick(config, {}))")
+        step = subprocess.Popen(["/usr/bin/python3", "-c", code], cwd=REPO, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True,
+                                env=dict(self.box.env, PR_WATCH_NOW=self.clock, FAKE_GH_GATE=gate))
+        self.addCleanup(step.kill)
+        self.assertTrue(self.box.wait_for(lambda: len(self.box.calls()) > calls), "its check runs")
+        self.box.edit_config(lambda c: c["repos"][0].update(auto_review=False))
+        os.remove(gate)
+        _, err = step.communicate(timeout=60)
+        self.assertEqual(step.returncode, 0, err)
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []))
+        self.assertEqual(self.said()[-1], "api PR 220: background review not started: Auto review is off for api")
+
+    def test_automatic_review_switched_off_during_a_check_starts_no_pass(self):
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.stop(215)
+        self.race("auto-review-off")
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []))
+        self.assertRegex(self.said()[-1], r"^api PR 220: background review not started: automatic review is off "
+                                          r"since \d\d:\d\d$")
+
+    def test_switching_auto_review_off_empties_its_line_at_once(self):
+        self.new_pr(220, 5)
+        self.new_pr(221, 6)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.queued(), [220, 221])
+        entries = json.loads(self.box.state_file("background/queue.json"))
+        [asked] = [entry for entry in entries if entry["pr"] == 221]
+        asked["asked"] = True                                               # Review now pressed on it
+        with open(os.path.join(self.box.state, "background", "queue.json"), "w") as out:
+            json.dump(entries, out)
+        self.box.run([CTL, "auto-review-off", "api"])
+        self.assertEqual(self.queued(), [221], "no cycle needed; the one you asked for stays")
+        self.assertIn("api PR 220: background review dropped from the line: Auto review is off for api", self.said())
+        self.assertEqual(list(self.sessions()), ["pr-watch-api-215"], "the running pass goes on: its card keeps Stop")
+        self.assertIn("config changed: repos.api.auto_review: true → false (pr-watch-ctl)",
+                      self.box.state_file("settings.log"), "who changed it, and how")
+        self.mark(221, f"{221:0>40}")
+        self.push(221, "2212".ljust(40, "0"))
+        self.set_clock(minutes=1)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertIn("api PR 221 (6 lines): pushed", self.box.state_file("events.log"))
+        self.assertEqual(self.queued(), [221], "its next event, notify only (repo off), keeps the one you asked for")
+        self.box.run([CTL, "auto-review-off"])
+        self.assertEqual(self.queued(), [], "automatic review off: none may start")
+
+    def test_review_now_starts_with_the_repo_switched_off(self):
+        """You asked for it: the repo's Auto review switch is for the passes that start by themselves."""
+        self.box.edit_config(lambda c: c["repos"][0].update(auto_review=False))
+        self.cycle()
+        self.assertEqual(self.started(), [])
+        self.assertIn("review: notify only (repo off)", self.box.state_file("events.log"))
+        asked = self.box.run([CTL, "review-now", "api", "215"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(asked.returncode, 0, asked.stdout + asked.stderr)
+        self.assertEqual(self.started(), ["pr-watch-api-215"])
+
+    def test_the_event_line_reads_the_switch_when_it_is_written(self):
+        """The repo switched off while the check reads it: its event says so, and nothing is queued."""
+        gate = os.path.join(self.box.home, "gate")
+        open(gate, "w").close()                                             # the check waits at its first gh call
+        check = subprocess.Popen(CYCLE, cwd=REPO, env=dict(self.box.env, PR_WATCH_NOW=self.clock, PR_WATCH_BEAT="3600",
+                                                           FAKE_GH_GATE=gate),
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(check.kill)
+        self.assertTrue(self.box.wait_for(self.box.calls), "the check runs, its settings read")
+        self.box.edit_config(lambda c: c["repos"][0].update(auto_review=False))
+        os.remove(gate)
+        _, err = check.communicate(timeout=60)
+        self.assertEqual(check.returncode, 0, err)
+        [line] = [line for line in self.box.state_file("events.log").splitlines() if "api PR 215 " in line]
+        self.assertTrue(line.endswith("· review: notify only (repo off)"), line)
+        self.assertEqual((self.started(), self.queued()), ([], []))
+
     def test_what_waits_starts_only_in_the_hours_and_is_counted_once(self):
         self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "19:00"}))
         for number, lines in ((220, 5), (221, 500)):                        # reviewed, then pushed: an event per push
@@ -1354,7 +1463,8 @@ class Background(unittest.TestCase):
                          "api #209: no review: today's automatic reviews are done: the daily limit is 1 (⚙ Settings)\n")
         self.box.run([CTL, "auto-review-off", "api"])
         self.assertEqual(self.review_now(209, TZ="UTC").stderr,
-                         "api #209: no review: automatic review is off for api (its Auto review switch)\n")
+                         "api #209: no review: today's automatic reviews are done: the daily limit is 1 (⚙ Settings)\n",
+                         "its repo's switch does not count (you asked), the daily limit does")
         claimed = self.box.run(WATCH + ["claim", "api", "209", f"{209:0>40}", "c1c2c3c4-0000-4000-8000-000000000209"],
                                env={"PR_WATCH_NOW": self.clock})
         self.assertEqual(claimed.returncode, 0, claimed.stdout + claimed.stderr)

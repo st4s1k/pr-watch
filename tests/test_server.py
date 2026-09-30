@@ -1420,7 +1420,7 @@ class Activity(unittest.TestCase):
             self.assertEqual(api.call("/api/config", {"config": dict(saved["config"], title="Other title")})[0], 200)
             _, changed = api.call("/api/activity?kind=config")
             self.assertEqual([(item["text"], item["url"], item["repo"]) for item in changed["items"]],
-                             [("Settings changed: title", None, None)])
+                             [("Settings changed: title: Test PR watch → Other title (dashboard: Settings)", None, None)])
             start = datetime.now(timezone.utc)
             posted = "https://github.com/acme/web/pull/81#pullrequestreview-9"
             with open(os.path.join(box.state, "actions.log"), "a") as log:
@@ -2316,8 +2316,15 @@ class BackgroundSessions(unittest.TestCase):
                          ({"why": "auto", "at": pr(answer["status"], "web", 81)["queued"]["at"], "asked": True,
                            "place": 1}, ["api#209"]), "the answer says where it stands: its card shows it at once")
         self.assertNotIn("place", pr(self.api.status(), "api", 215)["queued"], "it waits for the working hours")
-        self.box.edit_config(lambda c: [repo.update(auto_review=False) for repo in c["repos"] if repo["name"] == "web"])
-        self.assertNotIn("place", pr(self.api.status(), "web", 81)["queued"], "its repo off: it will not start")
+        code, _ = self.api.call("/api/action", {"action": "repo-auto-review-off", "repo": "web"})
+        self.assertEqual(code, 200)
+        self.assertEqual(pr(self.api.status(), "web", 81)["queued"]["place"], 1,
+                         "its repo off: asked for with Review now, it still starts")
+        self.assertIn("config changed: repos.web.auto_review: true → false (dashboard: Repos switch)",
+                      self.box.state_file("settings.log"))
+        self.api.call("/api/action", {"action": "repo-auto-review-on", "repo": "web", "panel": True})
+        self.assertIn("config changed: repos.web.auto_review: false → true (panel: Repos switch)",
+                      self.box.state_file("settings.log"), "the menu-bar panel's switch")
         self.box.edit_config(lambda c: [repo.update(auto_review=True) for repo in c["repos"] if repo["name"] == "web"])
         self.assertIn("web PR 81: background review asked for from the dashboard", self.box.state_file("actions.log"))
         self.api.call("/api/action", {"action": "review-stop", "repo": "api", "pr": 209})    # stopped: nothing runs

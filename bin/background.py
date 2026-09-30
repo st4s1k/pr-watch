@@ -15,7 +15,8 @@ Usage:
     background.py review-now <repo> <pr> Review now: puts that PR in line for a pass, ahead of the PRs that only
                                          came in (several asks in press order), decided as its event would be
                                          (nothing new since its last pass, working hours, size, daily limit: each
-                                         says why it waits or does not start), and starts it now when
+                                         says why it waits or does not start; its repo's Auto review switch does
+                                         not count: you asked), and starts it now when
                                          no pass runs or starts and the watcher is not paused (in Manual a PR in
                                          line waits for Check now). The dashboard's card has the same button.
     background.py end-all                every session, as Stop or Close (uninstall.sh: nothing closes them later)
@@ -55,7 +56,11 @@ At the end of each cycle, tick():
     background sessions are off (automatic review off, auto_review.background false, tmux, claude or the skill
     missing);
   - when no pass runs, the smallest queued PR starts, in its working hours, with automatic review and its repo on
-    (a PR that waited for the hours is decided again then: size and daily limit, and counted). The session:
+    (a PR that waited for the hours is decided again then: size and daily limit, and counted). Those switches are
+    read again from config.json at that moment, and once more just before the session starts (after the clone,
+    the fetch and the check): one turned off meanwhile starts no pass, and the PR leaves the line with one line
+    ("not started: Auto review is off for web since 17:43"). A PR asked for with Review now starts with its repo's
+    Auto review off (you asked for it); automatic review off stops it too. The session:
         tmux new-session -d -s pr-watch-<repo>-<pr> -c <folder> -e ... claude "<prompt>" --session-id <uuid>
             --name "review <repo> #<pr>" --permission-mode dontAsk [--model <auto_review.model>]
             [--effort <auto_review.effort>] --allowedTools <the fixed list: gh, git,
@@ -383,14 +388,16 @@ def settle_waits(config, now, fresh):
 
 
 def start_decision(config, repo, entry, now):
-    """"start", "wait" (outside the working hours) or "drop" (automatic review is off for its repo; or a PR that
-    waited for the hours is over the size or daily limit now: it was notified)."""
+    """"start", "wait" (outside the working hours) or "drop" (automatic review is off for its repo, unless you asked
+    for it with Review now; or a PR that waited for the hours is over the size or daily limit now: it was
+    notified)."""
     local = now.astimezone()
     if entry.get("why") == "auto":
-        if not repo.get("auto_review", True):
+        if not repo.get("auto_review", True) and not entry.get("asked"):   # Review now: you asked for it
             return "drop"
         return "start" if prwatch.working_hours(config, local)["active"] else "wait"
-    auto, text = prwatch.review_decision(config, repo, entry.get("lines"), now=local)
+    auto, text = prwatch.review_decision(config, dict(repo, auto_review=True) if entry.get("asked") else repo,
+                                         entry.get("lines"), now=local)
     return "start" if auto else "wait" if text.startswith(prwatch.OUTSIDE) else "drop"
 
 
@@ -529,7 +536,8 @@ def start(config, repo, entry, where, now):
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     return dict({"name": name, "repo": repo["name"], "pr": number, "session": session, "startedAt": stamp(now),
                  "limit": limit, "stay": stay, "lines": entry.get("lines")},
-                **({"retried": True} if entry.get("retried") else {}))   # its second try, after its time limit
+                **({"retried": True} if entry.get("retried") else {}),   # its second try, after its time limit
+                **({"asked": True} if entry.get("asked") else {}))       # Review now: its retry too, repo off or not
 
 
 def chosen(config):
@@ -657,8 +665,8 @@ def tick(config, needs, now=None, fresh=None):
             prwatch.write_json(path, sessions)
         if sessions and tool("tmux"):
             keep_timer()
-    with locked(home(config, "start")):                   # one start at a time: a cycle's, or Review now's
-        return said + start_next(config, needs, now)
+    with locked(home(config, "start")):                   # one start at a time: a cycle's, or Review now's; the
+        return said + start_next(prwatch.reread(config), needs, now)   # switches as they are now, not at the check's start
 
 
 def start_next(config, needs, now):
@@ -668,7 +676,7 @@ def start_next(config, needs, now):
     failing = load(home(config, "failing.json"), {})
     known, skip = dict(failing), set()
     while True:
-        picked = take_next(config, needs, now, pick=not running, skip=skip)
+        picked = take_next(config, needs, now, pick=not running, skip=skip, said=said)
         if picked is None:
             break
         repo, entry = picked
@@ -693,6 +701,15 @@ def start_next(config, needs, now):
             queue(config, repo, entry["pr"], None, None)
             said.append((f"{tag}: background review not started: {nothing_new(config, repo, entry['pr'])}", None))
             continue
+        config, now_repo = prwatch.reread(config, repo)   # the clone, the fetch and the check took a while
+        why = switched_off(config, now_repo, entry, prwatch.clock())
+        if why is None:                                   # outside the hours, paused or shut down now: it waits
+            break
+        if why:
+            queue(config, repo, entry["pr"], None, None)
+            said.append((f"{tag}: background review not started: {why}", None))
+            continue
+        repo = now_repo
         try:
             with locked(path):
                 sessions = load(path, {})
@@ -714,6 +731,40 @@ def start_next(config, needs, now):
     if failing != known:
         prwatch.write_json(home(config, "failing.json"), failing)
     return said
+
+
+def switched_off(config, repo, entry, now):
+    """The switches read again just before a pass starts (config: config.json as it is now; repo: its entry there,
+    or None): "" when it starts; a reason when it leaves the line (automatic review off, its repo's Auto review off
+    unless you asked for it with Review now, the repo no longer watched); None when it stays in line (outside the
+    working hours, Pause, Shut down)."""
+    if repo is None:
+        return "its repo is no longer watched"
+    on, why = active(config)
+    if not on:
+        return why + (off_since(config, "auto_review.enabled") if why == "automatic review is off" else "")
+    if not repo.get("auto_review", True) and not entry.get("asked"):
+        return f"Auto review is off for {repo['name']}" + off_since(config, f"repos.{repo['name']}.auto_review")
+    if prwatch.off_state(config) or prwatch.pause_state(config) \
+            or not prwatch.working_hours(config, now.astimezone())["active"]:
+        return None
+    return ""
+
+
+def off_since(config, key):
+    """" since 17:43": when settings.log last says `key` went off; "" when it does not say."""
+    try:
+        with open(os.path.join(config["state_dir"], prwatch.SETTINGS_LOG)) as log:
+            lines = log.read().splitlines()
+    except OSError:
+        return ""
+    line = next((line for line in reversed(lines) if key in line), "")
+    if f"{key}: true → false" not in line:
+        return ""
+    try:
+        return f" since {prwatch.when(line.split(' ', 1)[0], datetime.now(timezone.utc))}"   # the log's own clock
+    except ValueError:
+        return ""
 
 
 def not_started(config, failing, repo, entry, failure, now, every=False):
@@ -785,18 +836,23 @@ def mended(config, message, repo=None):
         prwatch.recovered(SOURCE, message, state_dir=config["state_dir"], repo=repo)
 
 
-def take_next(config, needs, now, pick=True, skip=()):
+def take_next(config, needs, now, pick=True, skip=(), said=None):
     """The queue's turn: the PRs that no longer need a pass dropped (all of them while background sessions are off),
     and with `pick` the next one to start: the ones asked for with Review now first (in press order), then
     smallest first, a retry after its time limit last; not of a repo in `skip`. Returns (repo, entry), or None. It
-    stays on the queue until it has started."""
+    stays on the queue until it has started. said: gets an actions.log line for each PR dropped because a switch is
+    off (automatic review, background sessions, its repo's Auto review)."""
     path = home(config, "queue.json")
-    picked = None
+    picked, said = None, [] if said is None else said
     with locked(path):
         entries = load(path, [])
         count = len(entries)
         by_name = {repo["name"]: repo for repo in config["repos"]}
-        on = active(config)[0]                            # off: what waits is dropped (a session you open follows)
+        on, why = active(config)                          # off: what waits is dropped (a session you open follows)
+        if not on:
+            said += [(f"{entry.get('repo')} PR {entry.get('pr')}: background review not started: {why}"
+                      f"{off_since(config, 'auto_review.enabled') if why == 'automatic review is off' else ''}", None)
+                     for entry in entries]
         entries = [entry for entry in entries if on and entry.get("repo") in by_name
                    and (entry["repo"] not in needs or entry.get("pr") in needs[entry["repo"]])]
         if pick and on:
@@ -811,6 +867,11 @@ def take_next(config, needs, now, pick=True, skip=()):
                 decision = start_decision(config, repo, entry, now)
                 if decision == "drop":
                     entries.remove(entry)
+                    if entry.get("why") == "auto":            # its repo's Auto review is off
+                        name = repo["name"]
+                        since = off_since(config, f"repos.{name}.auto_review")
+                        said.append((f"{name} PR {entry['pr']}: background review not started: Auto review is off "
+                                     f"for {name}{since}", None))
                 if decision == "start" and (repo["name"], entry["pr"]) not in claims:   # claimed: reviewed by hand
                     picked = (repo, entry)
                     break
@@ -822,8 +883,8 @@ def take_next(config, needs, now, pick=True, skip=()):
 def in_order(entries):
     """The line's order: the ones asked for with Review now first, in the order they were asked for (a tie: the one
     put in line first), then smallest first, a retry after its time limit last."""
-    asked = sorted((e for e in entries if e.get("asked")), key=lambda e: e.get("at") or "")
-    return asked + sorted((e for e in entries if not e.get("asked")),
+    asked = sorted((e for e in entries if e.get("asked") and not e.get("retried")), key=lambda e: e.get("at") or "")
+    return asked + sorted((e for e in entries if e not in asked),
                           key=lambda e: (bool(e.get("retried")), e.get("lines") or 0, e.get("at") or ""))
 
 
@@ -889,7 +950,8 @@ def settle_one(config, sessions, name, now):
         else:                                             # Manual: only Check now starts what waits
             then, more = "It is tried once more at the next Check now.", "; one more try at the next Check now"
         if again:
-            queue(config, repo, int(record["pr"]), record.get("lines"), "auto", retried=True)
+            queue(config, repo, int(record["pr"]), record.get("lines"), "auto", retried=True,
+                  asked=bool(record.get("asked")))
         failed(config, record, "warning", OVER.format(tag=tag, limit=record["limit"]), f"tmux {name}{note}",
                OVER_HINT.format(then=then))
         return [(f"{OVER.format(tag=tag, limit=record['limit'])} (tmux {name}){note}"
@@ -1097,8 +1159,8 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
             return True, f"{short} is in line already", False
         if waiting and waiting.get("why") == "auto":
             return hurried()
-        auto, text = prwatch.review_decision(config, repo, lines)
-        if not auto and not text.startswith(prwatch.OUTSIDE):
+        auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines)   # you asked: its repo's
+        if not auto and not text.startswith(prwatch.OUTSIDE):                                # switch does not count
             return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
         queue(config, repo, number, lines, "auto" if auto else "hours", asked=True)
         if auto:
@@ -1254,7 +1316,8 @@ def listing(config):
         quiet = prwatch.quiet_until(config, entry)
         quiet = quiet if quiet and quiet > prwatch.clock() else None
         repo = by_name.get(entry.get("repo")) or {}
-        ready = entry.get("why") == "auto" and not quiet and repo.get("auto_review", True) and bool(repo) \
+        ready = entry.get("why") == "auto" and not quiet and (repo.get("auto_review", True) or entry.get("asked")) \
+            and bool(repo) \
             and (entry["repo"], entry.get("pr")) not in claims   # may start at the next free turn
         if ready:
             place += 1

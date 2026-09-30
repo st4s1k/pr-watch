@@ -58,6 +58,8 @@ input[type=text], input[type=number], input[type=password], input[type=search], 
 .opt .more { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
 .opt .more label { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
 .opt .more input { width: 90px; }
+.opt .more .switch input { width: 30px; }
+.opt .more .hourpair { display: flex; gap: 10px; } .opt .more .hourpair[hidden] { display: none; }
 .section { margin: 18px 0 6px; font-weight: 700; font-size: 15px; }
 /* an option says what it gives and when you need it first; the technical detail (paths, files) after it, smaller */
 .why { display: block; color: var(--text); font-size: 13px; margin-top: 1px; }
@@ -197,6 +199,7 @@ function initialAnswers() {
     guardSaved: Object.fromEntries((c.repos || []).map(r => [r.repo, guardOf(r)])),
     notifications: c.notifications !== false, autoReview: auto,
     maxLines: (c.auto_review || {}).max_lines || "", maxPerDay: (c.auto_review || {}).max_per_day || "",
+    hoursOn: savedHours(c).on === true,                 // off for a new install: always working
     hoursFrom: savedHours(c).from || d.working_hours.from,   // a config from before: auto_review.hours
     hoursTo: savedHours(c).to || d.working_hours.to,
     interval: c.check_interval ?? d.check_interval, autoUpdate: c.auto_update === true,   // 0: manual
@@ -233,7 +236,7 @@ function buildConfig() {
     tickets_dir: (a.ticketsDir || "").trim() || d.tickets_dir,
     auto_review: Object.assign({}, c.auto_review, {enabled: a.autoReview,   // keys this page does not ask (background, ...) stay
                   max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null}),
-    working_hours: {from: a.hoursFrom.trim(), to: a.hoursTo.trim()},
+    working_hours: {on: a.hoursOn, from: a.hoursFrom.trim(), to: a.hoursTo.trim()},
     auto_approve: a.autoApprove, groups: a.groups, rules: a.rules,
     repos: a.repos.map(r => {
       const e = Object.assign({}, r, {blocker: guardFor(r)});   // its local folder, if any, stays (⚙ Settings sets it)
@@ -466,7 +469,7 @@ function teamTag(repo) {                                // the preset that ticke
   return t ? `<span class="tag teamtag" title="${esc(t.evidence || "")}">${esc(t.title)}</span>` : "";
 }
 // what a preset changes in the answers: Undo puts back only these, so what you changed elsewhere after it stays
-const TEAM_KEYS = ["host", "me", "repos", "guard", "guardSaved", "guardTouched", "guardOff", "hoursFrom", "hoursTo", "interval", "jiraTeam", "groups", "rules"];
+const TEAM_KEYS = ["host", "me", "repos", "guard", "guardSaved", "guardTouched", "guardOff", "hoursOn", "hoursFrom", "hoursTo", "interval", "jiraTeam", "groups", "rules"];
 let teamBusy = false;                                   // a preview on its way: one Use it at a time
 async function useTeam(preset) {                        // it adds, never removes; nothing is saved until Install
   if (teamBusy) return;
@@ -502,6 +505,7 @@ function takeConfig(c) {                                // an applied preset's c
   a.host = c.github_host; a.repos = c.repos.map(r => Object.assign({}, r));
   a.guardSaved = Object.fromEntries(c.repos.map(r => [r.repo, guardOf(r)]));   // each repo keeps its own switch
   a.guard = c.repos.some(guardOf); a.guardTouched = false; a.guardOff = [];
+  a.hoursOn = savedHours(c).on === true;               // a team's hours come on
   a.hoursFrom = savedHours(c).from || a.hoursFrom; a.hoursTo = savedHours(c).to || a.hoursTo;
   a.interval = c.check_interval; a.jiraTeam = c.jira_team;
   a.groups = c.groups || {}; a.rules = c.rules || [];
@@ -543,9 +547,10 @@ function stepOptions() {
   const hours = S.defaults.working_hours;
   $("oAutoMore").innerHTML = `<label>up to <input id="maxLines" type="number" min="1" placeholder="any" value="${esc(a.maxLines)}"> lines</label>
     <label><input id="maxPerDay" type="number" min="1" placeholder="any" value="${esc(a.maxPerDay)}"> a day</label>
-    <label>from <input id="hoursFrom" type="text" inputmode="numeric" maxlength="5" placeholder="${esc(hours.from)}" value="${esc(a.hoursFrom)}"></label>
-    <label>to <input id="hoursTo" type="text" inputmode="numeric" maxlength="5" placeholder="${esc(hours.to)}" value="${esc(a.hoursTo)}"></label>
-    <span class="hint">Your working hours, local time, 24 h. Outside: a slow check (every hour; ⚙ Settings changes it), no notifications, reviews wait for the morning; the ${esc(S.guardName || "Stale-main guard")} still holds.</span>`;
+    <label class="switch small"><input type="checkbox" id="hoursOn" ${a.hoursOn ? "checked" : ""}><span class="track"></span><span>Working hours</span></label>
+    <span class="hourpair" id="hoursPair"${a.hoursOn ? "" : " hidden"}><label>from <input id="hoursFrom" type="text" inputmode="numeric" maxlength="5" placeholder="${esc(hours.from)}" value="${esc(a.hoursFrom)}"></label>
+    <label>to <input id="hoursTo" type="text" inputmode="numeric" maxlength="5" placeholder="${esc(hours.to)}" value="${esc(a.hoursTo)}"></label></span>
+    <span class="hint" id="hoursHint"></span>`;
   $("title").oninput = e => a.title = e.target.value;
   $("oGuard").onchange = e => { a.guard = e.target.checked; a.guardTouched = true; a.guardOff = []; $("oGuardMore").innerHTML = ""; };
   $("oNotify").onchange = e => a.notifications = e.target.checked;
@@ -556,6 +561,11 @@ function stepOptions() {
   intervalRule();
   $("maxLines").oninput = e => a.maxLines = e.target.value;
   $("maxPerDay").oninput = e => a.maxPerDay = e.target.value;
+  const hoursHint = () => $("hoursHint").textContent = a.hoursOn
+    ? `Your working hours, local time, 24 h. Outside: a slow check (every hour by default; ⚙ Settings changes it), no notifications, reviews wait for the morning; the ${S.guardName || "Stale-main guard"} still holds.`
+    : "Off: always working, at any hour. On: checks slow down and reviews wait outside the hours you set.";
+  hoursHint();
+  $("hoursOn").onchange = e => { a.hoursOn = e.target.checked; $("hoursPair").hidden = !a.hoursOn; hoursHint(); };
   $("hoursFrom").oninput = e => a.hoursFrom = e.target.value;
   $("hoursTo").oninput = e => a.hoursTo = e.target.value;
 }
@@ -633,7 +643,8 @@ function skillsBecause() {                              // under the skills swit
     : answers.autoReview && answers.skills && !answers.skillsTouched ? `On because automatic review is on ${where}: it reviews with these.` : "";
 }
 function manualChecks() { return answers.interval !== "" && Number(answers.interval) === 0; }   // check_interval 0
-function hoursText() {                                 // as the dashboard says it: "08:00–19:00", or "all day"
+function hoursText() {                                 // as the dashboard says it: "08:00–19:00", "all day", or "always" (off)
+  if (!answers.hoursOn) return "always";
   const hours = S.defaults.working_hours, from = answers.hoursFrom.trim() || hours.from, to = answers.hoursTo.trim() || hours.to;
   return from === to ? "all day" : `${from}–${to}`;
 }

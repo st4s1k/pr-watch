@@ -28,6 +28,12 @@
 #everyBtn .caret { margin-left: 4px; font-size: 11px; color: var(--muted); }
 #everyMenu { width: max-content; padding: 4px; border-radius: 10px; }
 #everyMenu button { padding: 5px 14px; font-size: 13px; font-weight: 550; color: var(--text); }
+/* outside the working hours the pill says the after-hours interval, with a moon, in a muted night tint */
+#everyBtn.night { background: color-mix(in srgb, var(--blue) 16%, var(--grey-bg)); }
+#everyBtn.night:hover { background: color-mix(in srgb, var(--blue) 24%, var(--grey-bg)); }
+#everyBtn .moon { width: 11px; height: 11px; margin-right: 4px; vertical-align: -1px; color: var(--muted); }
+#everyMenu .msec { padding: 4px 14px 2px; font-size: 11.5px; font-weight: 650; color: var(--muted); }
+#everyMenu .msec + button { margin-top: 0; } #everyMenu button + .msec { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 6px; }
 .every.busy { opacity: .5; pointer-events: none; }
 body.panel .every { display: none; }
 body:not(.panel) #presets { display: none; }
@@ -43,6 +49,8 @@ body:not(.panel) #presets { display: none; }
   color: var(--text); font: inherit; font-variant-numeric: tabular-nums; text-align: center; }
 .hours.busy { opacity: .5; pointer-events: none; }
 .hours .state { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.hours .times { display: inline-flex; align-items: center; gap: 4px; } .hours .times[hidden] { display: none; }
+.hours.off .state { margin-left: 0; white-space: nowrap; }   /* off: "always" in place of the two times */
 .hours .state.on { color: var(--green); }
 /* narrower than the page's full width a "paused until" state takes two short lines ("paused until", "tomorrow 08:00"),
    so the row keeps to one */
@@ -60,6 +68,9 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .controls.tight #powerBtn { padding-left: 7px; padding-right: 7px; } .controls.tight #powerBtn span { display: none; }
 .controls.tight #powerBtn + .sep { display: none; }
 .controls.tighter { gap: 7px; } .controls.tighter > .sep { display: none; }
+/* still too wide (the hours' switch, a "paused until" state, Resume): the Automatic review group closes up */
+.controls.tightest { gap: 5px; } .controls.tightest .auto { gap: 6px; }
+.controls.tightest .hours { gap: 2px; } .controls.tightest .hours input { width: 40px; }
 /* Shut down: every other control waits for Power on */
 .controls.off > :not(#powerBtn):not(.sep), .presets.off, .every.off { opacity: .45; pointer-events: none; }
 .dialog .pick { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
@@ -214,6 +225,7 @@ a.item:hover { background: var(--grey-bg); }
 .field .name { font-weight: 600; padding-top: 6px; }
 .field .help { grid-column: 2; color: var(--muted); font-size: 12.5px; }
 .field .help.dflt[hidden] { display: none; }
+.field.dim > :not(.err) { opacity: .5; }                /* the working hours' times while the switch is off: kept, not in force */
 details.advanced { border-top: 1px solid var(--line); }
 details.advanced > summary { cursor: pointer; font-weight: 600; padding: 10px 0; width: fit-content; }
 details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-left: 6px; }
@@ -524,9 +536,7 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
       <span class="hand" aria-hidden="true"></span><span class="text" id="chipText">…</span><span class="next" id="chipNext"></span>
       <div class="every" id="everyPick">
         <button id="everyBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="everyMenu"></button>
-        <div class="menu" id="everyMenu" role="menu" aria-label="Check PRs every" title="" hidden>
-          <button role="menuitem" tabindex="-1" data-every="0" title="Only when you press Check now">manual</button><button role="menuitem" tabindex="-1" data-every="60">1 min</button><button role="menuitem" tabindex="-1" data-every="300">5 min</button><button role="menuitem" tabindex="-1" data-every="900">15 min</button><button role="menuitem" tabindex="-1" data-every="1800">30 min</button><button role="menuitem" tabindex="-1" data-every="3600">1 hour</button>
-        </div>
+        <div class="menu" id="everyMenu" role="menu" aria-label="Check PRs every" title="" hidden></div>
       </div>
     </div>
     <div class="presets" id="presets" role="group" aria-label="Check PRs every">
@@ -561,9 +571,10 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
         <input type="checkbox" id="autoReview"><span class="track"></span><span>Automatic review<span class="autocount" id="autoCount"></span></span>
       </label>
       <span class="hours" id="autoHours" role="group" aria-label="Working hours">
-        <input id="hoursFrom" aria-label="Working hours from (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
+        <label class="switch small" id="hoursSw"><input type="checkbox" id="hoursOn" aria-label="Working hours"><span class="track"></span></label>
+        <span class="times" id="hoursTimes"><input id="hoursFrom" aria-label="Working hours from (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
         <span aria-hidden="true">–</span>
-        <input id="hoursTo" aria-label="Working hours to (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
+        <input id="hoursTo" aria-label="Working hours to (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false"></span>
         <span class="state" id="hoursState"></span>
       </span>
     </span>
@@ -867,7 +878,7 @@ function renderChip() {
   const manual = Number(w.interval) === 0;               // Manual: only Check now starts a check
   const slow = !manual && w.afterHours;                  // outside the working hours: a slow check, or none (Off)
   let level = h.level, text = h.text, next = "";
-  if (h.kind === "ok" && slow) text = "after hours";
+  if (h.kind === "ok" && slow && PANEL) text = "after hours";   // the panel has no pill to say it
   else if (h.kind === "ok" && manual) text = "manual · " + (w.lastFinished ? "last check " + when(w.lastFinished) : "no check yet");
   else if (h.kind === "ok") text = w.lastFinished ? "OK · " + ago(w.lastFinished) : "OK";   // from the last finished check
   if (h.kind === "down") text = "GitHub down since " + when(h.since);
@@ -910,7 +921,7 @@ function renderChip() {
   const long = h.kind === "offline" || h.kind === "slow";   // its words fill the chip: what comes next only in the tooltip
   $("chipText").textContent = text; $("chipNext").textContent = (long ? "" : next) || old;
   chip.title = (h.detail || "") + (h.kind === "offline" && h.since ? "\nSince " + when(h.since) : "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next ? `\nNext check: ${next.replace(/^next check /, "")}` : "")
-    + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "no checks until they start") : "")
+    + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "manual, only Check now checks until they start") : "")
     + (manual ? "\nManual: checks only when you press Check now" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
 }
@@ -992,26 +1003,39 @@ function renderPower(off) {                           // Shut down / Power on, f
 function fitPower() {                                 // the row keeps to one line where it can: see .controls.tight
   if (PANEL) return;                                   // the panel's rows are its own (no Shut down there)
   const row = $("controls"), wraps = () => row.lastElementChild.getBoundingClientRect().top >= $("powerBtn").getBoundingClientRect().bottom;
-  row.classList.remove("tight", "tighter");
+  row.classList.remove("tight", "tighter", "tightest");
   if (wraps()) row.classList.add("tight");
   if (wraps()) row.classList.add("tighter");
+  if (wraps()) row.classList.add("tightest");
 }
 addEventListener("resize", () => { if (state) fitPower(); });
 
 function showHours(force) {                           // the from / to fields keep what is typed in them until it is saved
   const h = (state.autoReview || {}).hours;
   if (!h) return;
+  const on = h.on !== false;                             // off: always working; the times are kept for when it goes on
   [["hoursFrom", h.from], ["hoursTo", h.to]].forEach(([id, value]) => { if (force || document.activeElement !== $(id)) $(id).value = value; });
-  $("hoursState").textContent = h.text;
-  $("hoursState").className = "state" + (h.active ? " on" : "");
+  $("hoursOn").checked = on;
+  $("hoursTimes").hidden = !on;
+  $("autoHours").classList.toggle("off", !on);
+  $("hoursState").textContent = on ? h.text : "always";
+  $("hoursState").className = "state" + (on && h.active ? " on" : "");
   const slow = Number(h.afterEvery ?? 3600);
-  $("autoHours").title = `Working hours: ${h.window === "all day" ? "all day" : "from " + h.from + " to " + h.to} (local time, 24 h; `
+  $("hoursSw").title = on ? "Working hours on: checks slow down and reviews wait outside these hours. Switch off to work always"
+    : "Working hours off: always working, at any hour. Switch on to slow down and wait outside set hours";
+  $("autoHours").title = !on ? "Always working: checks at the interval, notifications and automatic review at any hour."
+    : `Working hours: ${h.window === "all day" ? "all day" : "from " + h.from + " to " + h.to} (local time, 24 h; `
     + "the same time twice: all day). Inside: checks, notifications and automatic review as set. Outside: "
-    + (slow ? `a check every ${timeText(slow)}, no notifications; set it to Off for none (⚙ Settings).` : "no checks until the hours start (Off in ⚙ Settings).")
+    + (slow ? `a check every ${timeText(slow)}, no notifications; set it to Manual for none by itself (the countdown's button or ⚙ Settings).` : "no checks by itself, only Check now (Manual; the countdown's button or ⚙ Settings).")
     + " The Stale-main guard still holds at night.";
 }
-async function saveHours() {                           // on change (Enter or leaving the field); a wrong time is refused
-  const body = await act("hours", $("autoHours"), {from: $("hoursFrom").value.trim(), to: $("hoursTo").value.trim()});
+async function saveHours(e) {                          // on change (Enter or leaving the field, or the switch); a wrong time is refused
+  const on = $("hoursOn").checked;
+  const early = e && e.target === $("hoursOn") ? () => {  // the switch: shown at once, the server's answer follows
+    const h = (state.autoReview || {}).hours;
+    if (h) Object.assign(h, {on}, on ? {text: ""} : {active: true, text: "always", window: "always"});   // on: its state follows
+  } : null;
+  const body = await act("hours", $("autoHours"), {from: $("hoursFrom").value.trim(), to: $("hoursTo").value.trim(), on}, early);
   if (body && !body.ok && state) showHours(true);      // back to the hours in force
 }
 
@@ -1021,11 +1045,27 @@ function everyText(seconds) {                           // the chip's pill: "man
   const t = timeShown(seconds);
   return `every ${t.number}${t.unit === 3600 ? "h" : "m"}`;
 }
+const EVERY = [[0, "manual", "Only when you press Check now"], [60, "1 min"], [300, "5 min"], [900, "15 min"], [1800, "30 min"], [3600, "1 hour"]];
+const MOON = '<svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M13.6 10.4A6 6 0 0 1 5.6 2.4a6 6 0 1 0 8 8z"/></svg>';
+function everyMenuHtml(hours, night) {                 // Working hours on: "hours" and "after hours", the one in force first
+  const items = (after, value) => EVERY.map(([s, name, title]) => `<button role="menuitem" tabindex="-1" data-every="${s}"`
+    + `${after ? ' data-after="1"' : ""}${title ? ` title="${esc(title)}"` : ""}>${esc(name)}</button>`).join("");
+  if (!hours.on || hours.window === "all day") return items(false);   // never after hours: one plain picker
+  const part = after => `<div class="msec" role="presentation">${after ? "after hours" : "hours"}</div>${items(after)}`;
+  return night ? part(true) + part(false) : part(false) + part(true);
+}
 function renderPresets() {                             // the chip's pill says the interval; the panel's presets: the one in force lit
-  const every = Number(state.watcher.interval);
-  $("everyBtn").innerHTML = `${esc(everyText(every))}<span class="caret" aria-hidden="true">▾</span>`;
-  $("everyBtn").title = every ? `Checks PRs ${everyText(every)}; click to change` : "Manual: checks only when you press Check now; click to change";
-  $("everyBtn").setAttribute("aria-label", every ? `Check PRs ${everyText(every)}, change` : "Manual checking, change");
+  const w = state.watcher, hours = (state.autoReview || {}).hours || {}, every = Number(w.interval);
+  const night = !!w.afterHours;                          // outside the working hours: the after-hours interval is in force
+  const after = Number(hours.afterEvery ?? 3600), shown = night ? Number(w.afterHours.every) : every;
+  $("everyBtn").innerHTML = `${night ? MOON : ""}${esc((night ? "after hours · " : "") + everyText(shown))}<span class="caret" aria-hidden="true">▾</span>`;
+  $("everyBtn").classList.toggle("night", night);
+  const both = hours.on && hours.window !== "all day" ? `\nWorking hours ${hours.window}: ${every ? "every " + timeText(every) : "manual"} · after hours: ${after ? "every " + timeText(after) : "manual"}` : "";
+  $("everyBtn").title = (night ? (shown ? `After hours: checks PRs ${everyText(shown)}; click to change` : "After hours: checks only when you press Check now; click to change")
+    : every ? `Checks PRs ${everyText(every)}; click to change` : "Manual: checks only when you press Check now; click to change") + both;
+  $("everyBtn").setAttribute("aria-label", (night ? "After hours: " : "") + (shown ? `Check PRs ${everyText(shown)}, change` : "Manual checking, change"));
+  const menu = everyMenuHtml(hours, night);
+  if ($("everyMenu").dataset.drawn !== menu) { $("everyMenu").innerHTML = menu; $("everyMenu").dataset.drawn = menu; }
   document.querySelectorAll("#presets [data-interval]").forEach(b => {
     const on = Number(b.dataset.interval) === every;
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
@@ -1708,7 +1748,15 @@ function staysHeld(seconds) {                           // going Manual: only Ch
   return seconds === 0 && Number(state.watcher.interval) !== 0 && held
     ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you press Check now.</div>` : "";
 }
-async function setEvery(seconds) {                     // a preset: rewrites and reloads the LaunchAgent
+async function setEvery(seconds, after) {              // a preset: rewrites and reloads the LaunchAgent; after: after hours
+  if (after) {                                         // after_hours_interval: the watcher reads it at each start
+    act("interval", PANEL ? $("presets") : $("everyPick"), {seconds, after: true}, w => {
+      const hours = (state.autoReview || {}).hours;
+      if (hours) hours.afterEvery = seconds;
+      if (w.afterHours) w.afterHours.every = seconds;
+    });
+    return;
+  }
   const body = staysHeld(seconds);
   if (body) {
     const choice = await ask({title: "Check only when you press Check now?", sub: "Manual: the watcher never checks PRs by itself.",
@@ -1824,6 +1872,7 @@ $("notify").onchange = e => act(e.target.checked ? "notify-on" : "notify-off", $
 $("autoReview").onchange = e => act(e.target.checked ? "auto-review-on" : "auto-review-off", $("autoSw"));
 $("autoCount").onclick = e => e.preventDefault();       // the count under the switch's name does not flip it
 $("hoursFrom").onchange = saveHours;
+$("hoursOn").onchange = saveHours;
 $("hoursTo").onchange = saveHours;
 document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => act(a.dataset.action, a));
 // Events log and Actions log: the Logs window, one of it (its name): a second click brings it up at that tab. The
@@ -1848,8 +1897,9 @@ function openEveryMenu() {
   if (box.bottom > innerHeight - edge && $("everyBtn").getBoundingClientRect().top > box.height + 14) {   // no room below: above
     menu.style.top = "auto"; menu.style.bottom = "calc(100% + 6px)";
   }
-  const items = [...menu.querySelectorAll("[role=menuitem]")];
-  (items.find(b => Number(b.dataset.every) === Number(state && state.watcher.interval)) || items[0]).focus();
+  const items = [...menu.querySelectorAll("[role=menuitem]")], w = state && state.watcher;   // the one in force: first part
+  const now = w && (w.afterHours ? Number(w.afterHours.every) : Number(w.interval));
+  (items.find(b => Number(b.dataset.every) === now && !!b.dataset.after === !!(w && w.afterHours)) || items[0]).focus();
 }
 function closeEveryMenu(focusButton) {
   if ($("everyMenu").hidden) return;
@@ -1860,9 +1910,13 @@ $("everyBtn").onclick = () => $("everyMenu").hidden ? openEveryMenu() : closeEve
 $("everyBtn").addEventListener("keydown", e => {
   if ((e.key === "ArrowDown" || e.key === "ArrowUp") && $("everyMenu").hidden) { e.preventDefault(); openEveryMenu(); }
 });
-$("everyMenu").querySelectorAll("[data-every]").forEach(b => b.onclick = () => {   // the one in force: nothing to save
+$("everyMenu").addEventListener("click", e => {         // the one in force: nothing to save
+  const b = e.target.closest("[data-every]");
+  if (!b) return;
   closeEveryMenu(true);
-  if (!state || Number(b.dataset.every) !== Number(state.watcher.interval)) setEvery(Number(b.dataset.every));
+  const after = !!b.dataset.after, hours = state && (state.autoReview || {}).hours || {};
+  const now = after ? Number(hours.afterEvery ?? 3600) : state && Number(state.watcher.interval);
+  if (!state || Number(b.dataset.every) !== now) setEvery(Number(b.dataset.every), after);
 });
 $("everyMenu").addEventListener("keydown", e => {        // arrows move, Enter picks (the button's own click), Tab leaves, Escape closes
   const items = [...$("everyMenu").querySelectorAll("[role=menuitem]")], at = items.indexOf(document.activeElement);
@@ -2295,9 +2349,10 @@ const FIELDS = [
   ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host."],
   ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post a new hold every minute."],
   ["check_interval", "Check PRs every", "time", "How often the watcher looks at your PRs on GitHub (new events, holds, your turn). It counts from the end of one check, so checks never overlap. Manual: only when you press Check now. The same buttons sit next to the countdown. A new value applies from the next check; only Manual on or off reloads the watcher."],
+  ["working_hours.on", "Working hours", "checkbox", "On: checks slow down and reviews wait outside these hours. Off: always working, at any hour. The switch next to Automatic review does the same."],
   ["working_hours.from", "Working hours from", "text", "When pr-watch works for you: checks every interval above, notifications, automatic review. Local time, 24 h (HH:MM). The fields next to the Automatic review switch set them too."],
   ["working_hours.to", "Working hours to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day."],
-  ["after_hours_interval", "Outside the hours, check every", "time", "Outside: a check every hour, no notifications; set it to Off for none. That check still holds and releases PRs for the Stale-main guard, and PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night."],
+  ["after_hours_interval", "Outside the hours, check every", "time", "Outside: a check at this interval, no notifications; Manual: none by itself, only Check now. That check still holds and releases PRs for the Stale-main guard, and PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night. The countdown's button sets it too, outside the hours."],
   ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off; Pause stops them all."],
   ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again."],
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials."],
@@ -2408,6 +2463,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   $("cfgForm").innerHTML = html;
   $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
   if (advancedOpen || $("cfgAdvanced").querySelector(".field.bad")) $("cfgAdvanced").open = true;   // one already wrong: in sight
+  dimHours();
   $("addRules").onclick = addRules;
   $("phoneOn").onchange = switchPhone;
   drawPhone();
@@ -2618,7 +2674,16 @@ function otherThan(key, value) {                       // an Advanced field not 
   const same = given === fallback || (!!cfgHome && fallback.startsWith("~/") && given === cfgHome + fallback.slice(1));   // ~ written out
   return fallback && given && !same ? `Default: ${esc(fallback)}` : "";
 }
+function dimHours() {                                  // Working hours off: their times and the after-hours interval grey (kept)
+  const on = $("f_working_hours_on");
+  if (!on) return;
+  ["f_working_hours_from", "f_working_hours_to", "f_after_hours_interval"].forEach(id => {
+    const field = $(id) && $(id).closest(".field");
+    if (field) field.classList.toggle("dim", !on.checked);
+  });
+}
 $("cfgForm").addEventListener("input", e => {
+  if (e.target.id === "f_working_hours_on") dimHours();
   const keyed = e.target.closest("[data-key]");         // a time field's number, unit or preset: the field
   if (keyed) markField(keyed, broken(keyed));
   const other = e.target.id && $("d_" + e.target.id);
@@ -2738,7 +2803,8 @@ function drawPresets() {
 function presetFromConfig(cfg) {                        // your saved config: the repos you watch with their switches, your hours, interval, Jira team
   const host = inForce(cfg, "github_host");
   return {title: "", host, jira_team: cfg.jira_team || "", check_interval: inForce(cfg, "check_interval"),
-    hours: {from: inForce(cfg, "working_hours.from"), to: inForce(cfg, "working_hours.to")},
+    hours: inForce(cfg, "working_hours.on") ? {from: inForce(cfg, "working_hours.from"), to: inForce(cfg, "working_hours.to")}
+      : {from: "", to: ""},                               // off (always working): none, so applying it leaves theirs
     repos: (cfg.repos || []).map(r => ({repo: r.repo, name: r.name || "", host: r.host && r.host !== host ? r.host : "",
       blocker: r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false, auto_review: r.auto_review !== false})),
     groups: cfg.groups || {}, rules: (cfg.rules || []).map(rule => {   // a rule on a short name: on owner/name in a preset
@@ -2766,7 +2832,7 @@ function drawPresetEditor(p, errors) {                  // Settings' fields and 
     + presetField("host", "GitHub host", text("host", p.host, inForce(cfgLoaded || {}, "github_host")), "Where its repos are. A repo on another host names its own below.", errors)
     + presetField("jira_team", "Jira team", text("jira_team", p.jira_team), 'The team\'s value in the Jira "Team" field. Applying fills yours only when yours is empty. Optional.', errors)
     + presetField("hours", "Working hours", `<div class="hourpair">${text("hours", hours.from, "from", "Working hours from (24 h)")}<span aria-hidden="true">–</span>`
-      + `${text("hours_to", hours.to, "to", "Working hours to (24 h)")}</div>`, "Local time, 24 h (HH:MM). Applying sets yours to these; empty: yours stay.", errors)
+      + `${text("hours_to", hours.to, "to", "Working hours to (24 h)")}</div>`, "Local time, 24 h (HH:MM). Applying turns your working hours on with these; empty: yours stay as they are.", errors)
     + presetField("check_interval", "Check PRs every", timeField({id: "p_check_interval", kind: "check", value: p.check_interval ?? "", fallback: null,
         label: "Check PRs every", escape: esc}), "How often the watcher looks at the PRs: Manual, or at least 30 seconds. Applying sets yours to it; none chosen: yours stays.", errors, "p_check_interval_n")
     + `<div class="field ${errors.repos ? "bad" : ""}"><label class="name">Repos</label><div class="help">One row per repo with its switches, and under it why the repo is the team's (optional). Host empty = the preset's host.</div>

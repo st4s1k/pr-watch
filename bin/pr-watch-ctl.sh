@@ -12,7 +12,8 @@
 #                                        have run on the latest main."): no repo = the top switch, repo = its short name
 #                   notify-on | notify-off
 #                   auto-review-on [repo] | auto-review-off [repo]   automatic review by a coding agent
-#                   auto-review-hours <from> <to>        the working hours, local time, 24 h (08:00 19:00)
+#                   auto-review-hours <from> <to>|on|off the working hours, local time, 24 h (08:00 19:00),
+#                                                        or their switch (off: always working)
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
 #                                        pass now (claim released, lock dismissed), or closes its finished window
 #                   review-now <repo> <pr>               puts that PR in line for a background review pass,
@@ -199,7 +200,7 @@ case "$1" in
                echo "       $me blocker-on [repo] | blocker-off [repo]    Stale-main guard: holds a PR until its checks"
                echo "                                                     have run on the latest main (no repo: top switch)"
                echo "       $me notify-on | notify-off"
-               echo "       $me auto-review-on [repo] | auto-review-off [repo] | auto-review-hours <from> <to>"
+               echo "       $me auto-review-on [repo] | auto-review-off [repo] | auto-review-hours <from> <to>|on|off"
                echo "       $me review-stop <repo> <pr>    ends a background review session (or closes its window)"
                echo "       $me review-now <repo> <pr>     puts that PR in line for a background review"
                exit 2 ;;

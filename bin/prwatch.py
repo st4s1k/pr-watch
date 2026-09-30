@@ -14,7 +14,8 @@ As a command (used by the shell scripts):
     prwatch.py set-blocker <name> <true|false>   the Stale-main guard of one repo (config key "blocker")
     prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
-    prwatch.py set-auto-review-hours <from> <to>   the working hours, local time, 24 h ("08:00 19:00")
+    prwatch.py set-auto-review-hours <from> <to> | on | off   the working hours, local time, 24 h ("08:00 19:00"),
+                                         or their switch (off: always working; the times stay)
     prwatch.py auto-review               one line on automatic review: on/off, hours, limits, today's count
     prwatch.py session-repo <folder>     the watched repo a Claude session opened in <folder> works on (its git
                                          origin, host and owner/name, is a watched repo), with session_list on;
@@ -61,8 +62,9 @@ for each new event whether a coding-agent session should start a review pass ("a
 you ("notify only (<reason>)"): off, repo off, outside the working hours, over max_lines, or max_per_day
 reached. The "auto" decisions are counted per local day in <state_dir>/review-count.json.
 
-The working hours ("working_hours" {from, to}, local time, 08:00-19:00 by default; a config from before reads
-auto_review.hours, and Save moves it) are the whole checker's: inside them the watcher checks every
+The working hours ("working_hours" {on, from, to}, local time, 08:00-19:00 by default; a config from before reads
+auto_review.hours, and Save moves it) are optional: off (a new install's default; a config with hours but no "on"
+has them on) means always working, at any hour. On, they are the whole checker's: inside them the watcher checks every
 check_interval; outside every after_hours_interval (default 1 h; 0: none until the hours start), with no
 notifications but critical ones. Such a check still holds and releases for the Stale-main guard, and queues
 background reviews for the morning.
@@ -110,7 +112,7 @@ DEFAULTS = {
     "me": "",
     "state_dir": "~/Library/Application Support/PR Watch/state" if APP else "~/.pr-watch",
     "check_interval": 60,
-    "working_hours": {"from": "08:00", "to": "19:00"},
+    "working_hours": {"on": False, "from": "08:00", "to": "19:00"},   # off: always working
     "after_hours_interval": 3600,
     "notifications": True,
     "label": "local.pr-watch",
@@ -247,8 +249,8 @@ def expand(raw):
     review = {key: value for key, value in (config["auto_review"] or {}).items()
               if value is not None and key != "hours"}  # the working hours before they were the whole checker's
     config["auto_review"] = dict(AUTO_DEFAULTS, **review)
-    config["working_hours"] = {end: hhmm(hours_of(raw).get(end)) or DEFAULTS["working_hours"][end]
-                               for end in ("from", "to")}
+    config["working_hours"] = dict({end: hhmm(hours_of(raw).get(end)) or DEFAULTS["working_hours"][end]
+                                    for end in ("from", "to")}, on=hours_on(raw))
     errors = config["errors"] if isinstance(config["errors"], dict) else {}
     config["errors"] = dict(ERRORS_DEFAULTS, **{key: value for key, value in errors.items() if value not in (None, "")})
     config["repos"] = [repo_entry(config, entry) for entry in config["repos"]]
@@ -285,14 +287,24 @@ def hours_of(raw):
     return {}
 
 
+def hours_on(raw):
+    """Whether the working hours are on: their "on" as saved; without one, on when hours are saved (a config from
+    before the switch keeps working as it did), else off (a new install: always working)."""
+    hours = hours_of(raw)
+    return hours["on"] if isinstance(hours.get("on"), bool) else any(str(hours.get(end) or "").strip()
+                                                                     for end in ("from", "to"))
+
+
 def hours_moved(raw):
-    """A raw config with the working hours of a config from before (auto_review.hours) under "working_hours", as
-    Settings shows them and Save writes them."""
-    review = raw.get("auto_review") if isinstance(raw, dict) else None
-    if not isinstance(review, dict) or "hours" not in review:
+    """A raw config with the working hours of a config from before (auto_review.hours) under "working_hours", and
+    their switch ("on") as it is in force, as Settings shows them and Save writes them."""
+    if not isinstance(raw, dict) or not hours_of(raw):
         return raw
-    moved = dict(raw, auto_review={key: value for key, value in review.items() if key != "hours"})
-    moved["working_hours"] = hours_of(raw)
+    review = raw.get("auto_review")
+    moved = dict(raw)
+    if isinstance(review, dict) and "hours" in review:
+        moved["auto_review"] = {key: value for key, value in review.items() if key != "hours"}
+    moved["working_hours"] = dict(hours_of(raw), on=hours_on(raw))
     return moved
 
 
@@ -735,10 +747,10 @@ def after_hours_idle(config, now=None):
 
 def hours_edge(config, now=None, began=True):
     """began: when the working hours in force at `now` began; else the next time they start. UTC; None when that is
-    not so (outside them, or inside them for the next start) or when they are all day."""
+    not so (outside them, or inside them for the next start) or when they are all day or off."""
     local = (now or clock()).astimezone()
     hours = working_hours(config, local)
-    if hours["from"] == hours["to"] or hours["active"] != began:
+    if not hours["on"] or hours["from"] == hours["to"] or hours["active"] != began:
         return None
     hour, minute = map(int, hours["from"].split(":"))
     edge = local.replace(tzinfo=None, hour=hour, minute=minute, second=0, microsecond=0)   # a wall-clock time
@@ -2472,10 +2484,12 @@ def count_auto(config):
 
 def working_hours(config, now=None):
     """The working hours at `now` (local time; default: the clock in the local time zone):
-    {"from", "to", "window" ("08:00–19:00", or "all day" when both ends are the same), "active", "text" ("active
-    now", "paused until 08:00", "paused until tomorrow 08:00", "all day")}. A window may run across midnight
-    (22:00–06:00)."""
+    {"on", "from", "to", "window" ("08:00–19:00", "all day" when both ends are the same, "always" when off),
+    "active", "text" ("active now", "paused until 08:00", "paused until tomorrow 08:00", "all day", "always")}. A
+    window may run across midnight (22:00–06:00). Off: always active; from and to are kept for when they go on."""
     start, end = (hhmm(hours_of(config).get(end)) or DEFAULTS["working_hours"][end] for end in ("from", "to"))
+    if not hours_on(config):
+        return {"on": False, "from": start, "to": end, "window": "always", "active": True, "text": "always"}
     at = (now or clock().astimezone()).strftime("%H:%M")
     if start == end:
         active = True
@@ -2485,8 +2499,8 @@ def working_hours(config, now=None):
         active = at >= start or at < end
     text = ("all day" if start == end else "active now" if active
             else "paused until " + ("tomorrow " if at >= start else "") + start)    # the next start is tomorrow
-    return {"from": start, "to": end, "window": "all day" if start == end else f"{start}–{end}", "active": active,
-            "text": text}
+    return {"on": True, "from": start, "to": end, "window": "all day" if start == end else f"{start}–{end}",
+            "active": active, "text": text}
 
 
 def review_decision(config, repo, lines, done_today=None, now=None, hours=True):
@@ -2516,7 +2530,7 @@ def auto_review_line(config):
     if not settings.get("enabled", True):
         return "Automatic review: off (events only notify you)"
     hours = working_hours(config)
-    window = hours["text"] if hours["from"] == hours["to"] else f"{hours['window']} ({hours['text']})"
+    window = hours["text"] if hours["window"] in ("all day", "always") else f"{hours['window']} ({hours['text']})"
     parts = ["Automatic review: on", window]
     if settings.get("max_lines"):
         parts.append(f"PRs up to {int(settings['max_lines'])} lines")
@@ -2528,9 +2542,10 @@ def auto_review_line(config):
     return " · ".join(parts)
 
 
-def set_auto_review_hours(start, end, by=None):
+def set_auto_review_hours(start, end, by=None, on=None):
     """Writes working_hours to config.json (an older auto_review.hours goes; the watcher reads it on its next
-    cycle); an empty end takes its default. Returns (ok, message); a wrong time writes nothing."""
+    cycle); an empty end takes its default; on (True/False) switches them, None keeps the switch as it is. Off keeps
+    the two times for when they go on again. Returns (ok, message); a wrong time writes nothing."""
     given = {"from": start, "to": end}
     hours = {key: hhmm(value) if str(value or "").strip() else DEFAULTS["working_hours"][key]
              for key, value in given.items()}
@@ -2538,11 +2553,15 @@ def set_auto_review_hours(start, end, by=None):
     if wrong:
         return False, f"Not saved: {wrong[0]} is not {HOURS_RULE}"
     raw = read_raw()
+    if isinstance(on, bool) or "on" in hours_of(raw):   # left out: as it is (hours saved before the switch are on)
+        hours["on"] = on if isinstance(on, bool) else hours_on(raw)
     if isinstance(raw.get("auto_review"), dict):
         raw["auto_review"] = {key: value for key, value in raw["auto_review"].items() if key != "hours"}
     raw["working_hours"] = hours
     save_config(raw, by=by)
     hours = working_hours(expand(raw))
+    if not hours["on"]:
+        return True, "Working hours: off, always working"
     return True, f"Working hours: {hours['window']} ({hours['text']})"
 
 
@@ -2804,9 +2823,14 @@ def main():
             save_config(raw)
             print(f"Automatic review {'on' if value else 'off'}")
     elif action == "set-auto-review-hours":
-        if len(sys.argv) != 4:
-            sys.exit("usage: prwatch.py set-auto-review-hours <from> <to>   (local time, 24 h, e.g. 08:00 19:00)")
-        ok, message = set_auto_review_hours(sys.argv[2], sys.argv[3])
+        switch = sys.argv[2:] in (["on"], ["off"])
+        if len(sys.argv) != 4 and not switch:
+            sys.exit("usage: prwatch.py set-auto-review-hours <from> <to> | on | off   (local time, 24 h, e.g. 08:00 19:00)")
+        if switch:
+            hours = working_hours(config)
+            ok, message = set_auto_review_hours(hours["from"], hours["to"], on=sys.argv[2] == "on")
+        else:
+            ok, message = set_auto_review_hours(sys.argv[2], sys.argv[3])
         print(message, file=sys.stdout if ok else sys.stderr)
         sys.exit(0 if ok else 1)
     elif action == "hosts":

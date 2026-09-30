@@ -54,7 +54,9 @@ while someone looks at it.
                            check_interval in config.json, which the watcher reads at its next start ("checking
                            every 5 min"; one that runs another copy is left there). 0 is Manual, and a new plist
                            reloaded like a Settings save: the LaunchAgent gets no check at load, and its starts
-                           every 5 min only look for updates, so only Check now starts a check, or
+                           every 5 min only look for updates, so only Check now starts a check; with "after": true
+                           it sets after_hours_interval instead (the pill's after-hours part; 0: Manual after
+                           hours), or
                            {"action": "take-watcher"}: the LaunchAgent ran another copy of pr-watch (watcher
                            "elsewhere" in the status); its plist is rewritten for this copy and reloaded
                            (only this and Install move the watcher between copies).
@@ -1727,6 +1729,25 @@ def every_text(seconds):
     return f"{seconds // 60} min" if seconds % 60 == 0 else f"{seconds} s"
 
 
+def set_after_interval(seconds):
+    """The chip's pill, its after-hours part: after_hours_interval in config.json (0: Manual, only Check now checks
+    outside the working hours). The watcher reads it at each start: nothing to reload. Returns (ok, message)."""
+    if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in INTERVAL_PRESETS:
+        return False, "not a preset: " + ", ".join(every_text(s) for s in INTERVAL_PRESETS)
+    if not config_exists():
+        return False, "no config.json yet: run the setup first"
+    every = "after hours: " + (f"checking every {every_text(seconds)}" if seconds else "manual, only Check now checks")
+    if prwatch.after_hours_every(prwatch.load()) == seconds and "after_hours_interval" in prwatch.read_raw():
+        return True, every
+    if DRY_RUN:
+        return True, f"would be {every} (dry run)"
+    raw = prwatch.read_raw()
+    raw["after_hours_interval"] = seconds
+    prwatch.save_config(raw, by="dashboard: after-hours interval")
+    use_settings(prwatch.load())
+    return True, every
+
+
 def set_interval(seconds):
     """A header preset: check_interval in config.json, which the watcher reads at its next start; Manual or back
     rewrites and reloads the LaunchAgent the way a Settings save does it (follow_config; paused: it checks at the new
@@ -1758,14 +1779,15 @@ def set_interval(seconds):
     return True, every + (" once you resume" if held and held["until"] is None else "")
 
 
-def set_hours(start, end):
-    """The Working hours fields next to the Automatic review switch: working_hours in config.json, checked by the
-    same rule as Settings. The watcher reads it on its next cycle: nothing to reload. Returns (ok, message)."""
+def set_hours(start, end, on=None):
+    """The Working hours switch and fields next to the Automatic review switch: working_hours in config.json, checked
+    by the same rule as Settings (on: True / False, or None to keep it). The watcher reads it on its next cycle:
+    nothing to reload. Returns (ok, message)."""
     if not config_exists():
         return False, "no config.json yet: run the setup first"
     if DRY_RUN:
         return True, "nothing saved (dry run)"
-    return prwatch.set_auto_review_hours(start, end, by="dashboard: working hours")
+    return prwatch.set_auto_review_hours(start, end, by="dashboard: working hours", on=on)
 
 
 # ---------- Settings: setup.validate checks every field (the setup page's too, and the health check) ----------
@@ -2173,6 +2195,8 @@ def presets_answer():
 
 
 def window_text(hours):
+    if hours.get("on") is False:
+        return "off (always)"
     return "all day" if hours["from"] == hours["to"] else f"{hours['from']}–{hours['to']}"
 
 
@@ -2231,10 +2255,10 @@ def apply_preset(config, preset):
             same.append(name)
     kept = [entry.get("name") or str(entry.get("repo") or "").split("/")[-1] for entry in repos
             if where(entry) not in listed]
-    if preset.get("hours"):
+    if preset.get("hours"):                              # a team's hours: on, with its times
         before = prwatch.working_hours(merged)
-        before = {end: before[end] for end in ("from", "to")}
-        after = {end: prwatch.hhmm(preset["hours"][end]) for end in ("from", "to")}
+        before = {end: before[end] for end in ("on", "from", "to")}
+        after = dict({end: prwatch.hhmm(preset["hours"][end]) for end in ("from", "to")}, on=True)
         if before != after:
             settings.append({"what": "Working hours", "from": window_text(before), "to": window_text(after)})
             merged["working_hours"] = after
@@ -2488,7 +2512,7 @@ def setup_state():
     config = prwatch.load(allow_missing=True)
     email, token, mode = setup.jira_saved()
     cards = last_cards()
-    return {"configured": raw is not None, "config": raw, "checks": setup.checks(raw),
+    return {"configured": raw is not None, "config": prwatch.hours_moved(raw), "checks": setup.checks(raw),
             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS, errors=prwatch.ERRORS_DEFAULTS),
             "rules": setup.RULES, "hosts": setup.gh_hosts(), "repoDir": REPO_DIR, "home": HOME, "configPath": prwatch.config_path(),
             "installed": os.path.exists(PLIST), "label": config["label"], "stateDir": config["state_dir"],
@@ -3331,7 +3355,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200 if ok else 409, {"ok": ok, "message": message, "status": status(fresh=ok)})
             return
         if action == "hours":
-            ok, message = set_hours(request.get("from"), request.get("to"))
+            ok, message = set_hours(request.get("from"), request.get("to"), request.get("on"))
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action == "take-watcher":                     # the watcher runs another copy: this one from now on
@@ -3385,7 +3409,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if action == "interval":
             try:
-                ok, message = set_interval(request.get("seconds"))
+                pick = set_after_interval if request.get("after") is True else set_interval
+                ok, message = pick(request.get("seconds"))
             except Exception as failure:                  # e.g. launchctl bootstrap failed
                 ok, message = False, f"watcher not reloaded: {str(failure)[:200]}"
                 if not isinstance(failure, AgentNotLoaded):

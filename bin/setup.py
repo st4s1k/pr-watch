@@ -447,7 +447,7 @@ RULES = {
     "check_interval": {"least": 30, "off": True, "rule": "at least 30 seconds, or Manual"},
     "working_hours.from": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE},
     "working_hours.to": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE},
-    "after_hours_interval": {"least": 300, "off": True, "rule": "at least 5 min, or Off"},
+    "after_hours_interval": {"least": 60, "off": True, "rule": "at least 1 min, or Manual"},
     "errors.still_failing_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
     "jira_site": {"match": "^https://[^/]", "rule": "starts with https://"},   # and a site after it: Save drops a last /
     "auto_review.max_lines": {"least": 1, "off": True, "rule": "a whole number of 1 or more, or empty for no limit"},
@@ -631,7 +631,7 @@ def validate(raw, remote=True):
     if problem:
         errors[problem[0]] = problem[1]
     hours = prwatch.hours_of(raw)                           # a config from before: auto_review.hours, moved here
-    clean["working_hours"] = {}
+    clean["working_hours"] = {"on": prwatch.hours_on(raw)}   # off: always working; the times are kept
     for key in ("from", "to"):
         value = given(key, hours, prwatch.DEFAULTS["working_hours"])
         clean["working_hours"][key] = prwatch.hhmm(value) or value

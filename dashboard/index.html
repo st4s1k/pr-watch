@@ -1340,6 +1340,8 @@ document.addEventListener("keydown", e => {
   }
   else if (errorsOpen()) closeErrors();
   else if (activityOpen()) closeActivity();
+  else return;                                            // nothing to close: in the app's panel, it closes the panel
+  e.preventDefault();
 });
 
 // ---------- terminal: a background session in the page (Open terminal on its card) ----------

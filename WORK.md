@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: the menu-bar panel over a full-screen app (item 1).
+The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: the author on its own line (item 1).
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -41,37 +41,33 @@ Order: size ascending (S, M, L, XL), then importance descending: bug (wrong thin
 behaviour (what runs by itself) > feature > docs > polish (and what the maintainer called not important). Each
 item says its size and kind after its title; a new item goes in by the same rule.
 
-1. **The menu-bar panel opens over a full-screen app.** *(S · polish)* The maintainer: "it opens the tray on desktop instead of on top
-   of that fullscreen app". The panel no longer activates the app (which made macOS jump to the desktop Space where the
-   dashboard window is): a non-activating panel on every Space, also over full-screen apps; Dashboard and Settings from
-   it still bring the window. Spec: `~/Workspace/pr-watch-tools/specs/trayspace.md`.
-2. **The author on its own line, as GitHub does.** *(S · polish)* The maintainer: "I don't like how names are displayed ... github
+1. **The author on its own line, as GitHub does.** *(S · polish)* The maintainer: "I don't like how names are displayed ... github
    handles this better". Under the title a small line "#215 by Lena Kim" (the name no longer after the title,
    where it wrapped alone); Recent puts it in its time line. Mockup A: `~/Workspace/pr-watch-tools/mockups/author-A.png`.
    Also the reviewing card's two session lines become one: "by session 35fba710 · Open terminal · Stop" (the maintainer:
    "seems redundant now that we have open terminal button"). Spec: `~/Workspace/pr-watch-tools/specs/authorline.md`.
-3. **Wait only while the author is working through your comments.** *(M · behaviour)* The maintainer: "need a smarter debounce, I set it
+2. **Wait only while the author is working through your comments.** *(M · behaviour)* The maintainer: "need a smarter debounce, I set it
    to 0 now cause it kept PRs waiting, debounce only when there are unaddressed comments". A new PR, or a push with
    none of your comments open, starts at once; a pass waits only while some of your comments are open and unanswered
    and the author is still active, ends the wait when all are answered, and never waits more than 3 × quiet_minutes.
    Spec: `~/Workspace/pr-watch-tools/specs/smartquiet.md`.
-4. **A short README, the details in docs/.** *(M · docs)* The maintainer: "can we move some of the text from readme to docs/ seems
+3. **A short README, the details in docs/.** *(M · docs)* The maintainer: "can we move some of the text from readme to docs/ seems
    very verbose and unformatted". README under ~120 lines (pitch, pictures, install in steps, the most used actions,
    links); the rest moved, reformatted, into docs/install.md, using.md, configuration.md, reviews.md,
    how-it-works.md, troubleshooting.md, development.md. Nothing dropped. Also a picture of the menu-bar panel
    (the maintainer: "there's no tray view preview in the readme"), taken with the others at each release. Spec: `~/Workspace/pr-watch-tools/specs/readme.md`.
-5. **Open on your phone over the same Wi-Fi, instead of Tailscale.** *(M · polish)* The maintainer: "is it possible to avoid all that
+4. **Open on your phone over the same Wi-Fi, instead of Tailscale.** *(M · polish)* The maintainer: "is it possible to avoid all that
    and use local network access only?" (the Mac's tailnet is the company's VPN, the phone's another), then "undo
    tailscale integration". The Tailscale code goes; Settings → Open on your phone: the dashboard listens on the Mac's
    Wi-Fi address only while on, answers only the local network, token still required, stops by itself on another
    network; the terminal and setup stay Mac-only. Spec: `~/Workspace/pr-watch-tools/specs/wifi.md`.
-6. **Whose PRs get reviewed: Allow list or Deny list.** *(L · feature)* One switch in Settings between two modes (the maintainer's
+5. **Whose PRs get reviewed: Allow list or Deny list.** *(L · feature)* One switch in Settings between two modes (the maintainer's
    words: "a whitelist and a blacklist, two switchable modes, for whose PRs to review"): Deny list (default; review
    everyone but these people; empty = everyone, as today) or Allow list (review only these people). A PR left out gets
    no Your turn card, no automatic review, no review notifications, but is not invisible: a collapsed "Not reviewed
    (Deny list): 3" line. The stale-main guard ignores the lists (merge safety, not reviews). Setup page and Settings;
    the watcher, the dashboard and the background sessions read the same rule.
-7. **Uninstall leaves nothing behind, from the UI.** *(L · feature)* First rule: nothing of pr-watch keeps running (the maintainer's
+6. **Uninstall leaves nothing behind, from the UI.** *(L · feature)* First rule: nothing of pr-watch keeps running (the maintainer's
    words: "all I care is that those agents and other apps and processes are stopped"): the watcher's launchd job
    (booted out, plist deleted), the tmux review sessions (a running pass stopped, its lock off the PR), every dashboard
    server of this install, the login item, and the app itself; at the end it checks and shows "Nothing of PR Watch is
@@ -83,7 +79,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    touches the user's own files (ticket notes, review records in the tickets folder). The app then moves itself to the
    Trash and quits; a checkout removes its Desktop app instead. Dragging the app to the Trash without Uninstall: the
    watcher notices its scripts are gone and says so once (Errors), instead of failing every minute.
-8. **A guided tour after the first setup.** *(L · polish)* The page dims and lights up one element at a time; a small card next to it
+7. **A guided tour after the first setup.** *(L · polish)* The page dims and lights up one element at a time; a small card next to it
    explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
    "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
    moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
@@ -94,23 +90,23 @@ item says its size and kind after its title; a new item goes in by the same rule
    a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
    is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
    Readable in every theme and at phone width. A test checks every step points at an element that exists.
-9. **Errors, part 3.** *(XL · behaviour)* Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+8. **Errors, part 3.** *(XL · behaviour)* Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
    broken state, read-only folders, launchctl and notification failures).
-10. **My PRs: a private review of your own PRs.** *(XL · feature)* A separate My PRs view (the maintainer: "a separate review page for
-    the user itself, that won't display comments or status in the GitHub PR, all will happen in that separate view,
-    otherwise it would look like the user is leaving themselves comments"). It lists your open PRs with Review now;
-    with automatic review on, a new push is reviewed again (in the working hours). Nothing goes to GitHub: no lock, no
-    comments, no approval, no status; the Claude session gets read-only GitHub commands only (gh pr view/diff/checks,
-    git, reading files) and writes only its findings into <state_dir>/self-review/. The page shows the findings per
-    file (what is wrong, a small fix snippet, a link to the line on GitHub), each marked done or not relevant; after a
-    push it says which are fixed and which are new. The pr-review skill gets a private mode (same method, local record).
-    Each finding has **Copy as prompt** on the right of its row, and the panel **Copy all as prompt**, each with a small
-    robot icon (AI) after the text: a prompt ready
-    to paste into a coding assistant session already open in that repo, so no repo, PR or branch line: it starts with
-    "Fix this review finding:", then file and line, the problem in plain words, the fix snippet; change only what this
-    needs, add or fix the test, run the tests, do not push.
+9. **My PRs: a private review of your own PRs.** *(XL · feature)* A separate My PRs view (the maintainer: "a separate review page for
+   the user itself, that won't display comments or status in the GitHub PR, all will happen in that separate view,
+   otherwise it would look like the user is leaving themselves comments"). It lists your open PRs with Review now;
+   with automatic review on, a new push is reviewed again (in the working hours). Nothing goes to GitHub: no lock, no
+   comments, no approval, no status; the Claude session gets read-only GitHub commands only (gh pr view/diff/checks,
+   git, reading files) and writes only its findings into <state_dir>/self-review/. The page shows the findings per
+   file (what is wrong, a small fix snippet, a link to the line on GitHub), each marked done or not relevant; after a
+   push it says which are fixed and which are new. The pr-review skill gets a private mode (same method, local record).
+   Each finding has **Copy as prompt** on the right of its row, and the panel **Copy all as prompt**, each with a small
+   robot icon (AI) after the text: a prompt ready
+   to paste into a coding assistant session already open in that repo, so no repo, PR or branch line: it starts with
+   "Fix this review finding:", then file and line, the problem in plain words, the fix snippet; change only what this
+   needs, add or fix the test, run the tests, do not push.
 
 ## Later (parked, not in the queue)
 

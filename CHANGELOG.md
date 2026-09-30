@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.24.0 · 2026-09-30
 
 ### A pass starts only if its switches still say so at that moment
 - **Fixed** A repo's Auto review switched off while a check ran could still get a pass a minute later: the check had read the settings before. Now the switches are read again when the event line is written and just before a pass starts; one turned off meanwhile starts nothing, and the PR leaves the line with one line ("not started: Auto review is off for web since 17:43").

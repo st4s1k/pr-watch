@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.16.0 · 2026-09-30
 
 ### A new release arrives within 5 minutes
 - **Added** Between the 6-hour looks, the watcher asks GitHub every 5 minutes, and right after the Mac wakes,

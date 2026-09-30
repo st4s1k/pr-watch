@@ -810,7 +810,7 @@ function renderChip() {
   else if (checking) next = "checking now";              // next to "GitHub down since …": the tooltip says the rest
   chip.className = "chip " + level + ((manual || w.off) && !checking ? " manual" : "");   // off: the still hand too
   chip.parentElement.classList.toggle("manual", manual);   // the header: Buy me a coffee's cup alone, also while Check now runs
-  const long = h.kind === "offline";                     // its words fill the chip: what comes next only in the tooltip
+  const long = h.kind === "offline" || h.kind === "slow";   // its words fill the chip: what comes next only in the tooltip
   $("chipText").textContent = text; $("chipNext").textContent = (long ? "" : next) || old;
   chip.title = (h.detail || "") + (h.kind === "offline" && h.since ? "\nSince " + when(h.since) : "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next ? `\nNext check: ${next.replace(/^next check /, "")}` : "")
     + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "no checks until they start") : "")

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Can't reach GitHub, never "Stopped": a check gives up on a host at once
+- **Fixed** With the VPN off, every GitHub call of a check waited about 2 minutes for its timeout: 5 repos made one check last over 20 minutes, and the chip said red "Stopped" while the watcher ran. Now the first call of a check to each host waits 10 seconds at most; once a call cannot reach a host, the check's other calls to it fail at once with the same error. A check with the VPN off ends in about 10 seconds, and the chip says "Can't reach GitHub · VPN?". The next check tries again.
+- **Changed** health.json is written after each repo, not only at the end of a check, so the page knows a check runs and what it met. A check that runs long says amber "Checking… slow: can't reach <host>". "Stopped" only when the watcher is not loaded, or no check started 5 minutes after one was due.
+- **Changed** A host that answers the login lookup slower than 10 seconds counts as out of reach for that check.
+
 ## v1.21.4 · 2026-09-30
 
 ### Wait only while the author is working through your comments

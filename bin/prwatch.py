@@ -1244,12 +1244,37 @@ sleep = time.sleep                                     # the wait between tries;
 UNREACHED = {}                                         # host -> when a call to it failed after all its tries
 UNREACHED_FOR = 60                                     # seconds the other calls to that host try once: a cycle of
                                                        # many calls does not wait 14 s for each
+# One check of the watcher gives up on a host at the first call that cannot reach it: host -> that call's error, and
+# every later call to that host in the same check fails at once with it (no wait, no retries). None: not in a check
+# (the dashboard, a pass). The watcher sets it for its check; its watch-prs.py gets PR_WATCH_GIVE_UP=1.
+OUT_OF_REACH = {} if os.environ.get("PR_WATCH_GIVE_UP") == "1" else None
 
 
 def transient(text):
     """True when a gh failure is the network's, worth another try: never a 4xx, a GraphQL error answer or bad JSON."""
     text = str(text)
     return bool(TRANSIENT.search(text)) and not re.search(r"(?i)http 4\d\d\b|graphql:", text)
+
+
+def out_of_reach(text):
+    """True when a failure says this Mac cannot reach the host (a timeout, a refused or reset connection, a DNS
+    failure), not an answer from GitHub (a 5xx is GitHub's side: it answers, and fast). The command in front of it
+    ("gh api graphql: ") is not read as a GraphQL answer."""
+    text = GH_COMMAND.sub("", one_line(text))
+    return transient(text) and failure_kind(text) == "offline"
+
+
+def give_up(host, text):
+    """In a check of the watcher (OUT_OF_REACH): a call to `host` failed on the network; the check's later calls to it
+    fail at once with this error."""
+    if OUT_OF_REACH is not None and host not in OUT_OF_REACH and out_of_reach(text):
+        OUT_OF_REACH[host] = one_line(text)
+
+
+def reach(host):
+    """Raises the error of the call that could not reach `host` earlier in this check of the watcher."""
+    if OUT_OF_REACH and host in OUT_OF_REACH:
+        raise RuntimeError(OUT_OF_REACH[host])
 
 
 def is_write(args):
@@ -1293,14 +1318,22 @@ def gh_run(host, args, payload=None, timeout=120):
     """Runs gh against one GitHub host and returns its finished process. A call that fails on the network
     (transient) is tried again after about 2, 4 and 8 s: a read always, a write only when it never reached GitHub
     (NEVER_SENT; one that timed out after it was sent may have landed: the next check sees what is there). The
-    timeout counts for all the tries. Raises RuntimeError with gh's error when the last try fails."""
+    timeout counts for all the tries; one that runs out is a network failure too. In a check of the watcher, a host
+    out of reach is given up on (OUT_OF_REACH). Raises RuntimeError with gh's error when the last try fails."""
+    reach(host)
     deadline, waits = time.monotonic() + timeout, backoff()
     if time.monotonic() - UNREACHED.get(host, -UNREACHED_FOR) < UNREACHED_FOR:
         waits = []                                     # just out of reach after all its tries: once, then the error
     write = is_write(args)
     while True:
-        result = subprocess.run(["gh", *args], input=payload, capture_output=True, text=True, env=gh_env(host),
-                                timeout=max(1.0, deadline - time.monotonic()))
+        try:
+            result = subprocess.run(["gh", *args], input=payload, capture_output=True, text=True, env=gh_env(host),
+                                    timeout=max(1.0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:              # no answer in time: nothing is left for another try
+            UNREACHED[host] = time.monotonic()
+            failure = f"gh {' '.join(args[:2])}: timed out after {round(timeout)} s"
+            give_up(host, failure)
+            raise RuntimeError(failure) from None
         if result.returncode == 0:
             UNREACHED.pop(host, None)
             return result
@@ -1309,7 +1342,9 @@ def gh_run(host, args, payload=None, timeout=120):
         if not again or not waits or time.monotonic() + waits[0] >= deadline:
             if again:                                  # out of tries on the network: the host is out of reach
                 UNREACHED[host] = time.monotonic()
-            raise RuntimeError(f"gh {' '.join(args[:2])}: {one_line(failure)}")
+            failure = f"gh {' '.join(args[:2])}: {one_line(failure)}"
+            give_up(host, failure)
+            raise RuntimeError(failure)
         sleep(waits.pop(0))
 
 
@@ -1324,9 +1359,9 @@ def gh_text(host, *args, timeout=30):
     return gh_run(host, args, timeout=timeout).stdout.strip()
 
 
-def gh_login(host):
+def gh_login(host, timeout=20):
     """The login gh posts as on this host: `gh api user --jq .login`. Raises when gh is not logged in there."""
-    login = gh_text(host, "api", "user", "--jq", ".login", timeout=20)
+    login = gh_text(host, "api", "user", "--jq", ".login", timeout=timeout)
     if not login:
         raise RuntimeError(f"gh gave no login for {host}")
     return login

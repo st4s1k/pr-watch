@@ -96,7 +96,12 @@ Each cycle writes its start time to .pr-watchd.last, holds .pr-watchd.lock while
 .pr-watchd.done (also after a failure: the next check is due check_interval after it), and health.json: startedAt,
 finishedAt, lastGoodAt (the last cycle in which every GitHub call worked), badSince, per repo ok / open PRs / the
 numbers of the PRs waiting for a review pass (a repo that failed keeps the last good list) / error / failures in a
-row / its own lastGoodAt, and "failing": each step that fails now ("api block") with its message and since when.
+row / its own lastGoodAt, and "failing": each step that fails now ("api block") with its message and since when;
+"unreachable": the hosts this check gave up on. It is also written after each repo, with "checking": true (the last
+check's end kept): the page knows a check runs and what it met.
+A check gives up on a host at once: its first call to each host (who gh is logged in as) waits 10 s at most, and
+once a call cannot reach a host (a timeout, a refused connection, DNS), every later call to it in the same check,
+the update step's too, fails at once with that error (prwatch.OUT_OF_REACH). The next check tries again.
 A start that runs step 3 alone writes .pr-watchd.update-step: paused, the next one comes 5 min later.
 actions.log gets each failure once per (repo, step, message): "api block failed: <message>". While the
 same failure goes on, one "api block still failing since 14:02 UTC: <message>" at most every 30 min; when
@@ -145,6 +150,7 @@ NOTES_FILE = "guard-notes.json"                         # the PRs with a shown n
 HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
 RAN_OK = set()                                         # "<repo> <step>" that ran and worked this cycle
 REMIND_SECONDS = 30 * 60                               # a failure that goes on is logged again at most this often
+PROBE_SECONDS = float(os.environ.get("PR_WATCH_PROBE_TIMEOUT") or 10)   # the first call to each host in a check
 
 
 def now():
@@ -180,15 +186,21 @@ def news(line):
 
 def watch(repo, reported):
     """Reports each new line of `watch-prs.py check <repo>` once. Returns the repo's current lines."""
+    prwatch.reach(repo["host"])                        # out of reach earlier in this check: at once, no wait
     run = subprocess.run([sys.executable, os.path.join(HERE, "watch-prs.py"), "check", repo["name"]],
-                         capture_output=True, text=True, env=dict(os.environ, PR_WATCH_COUNT="1"))
+                         capture_output=True, text=True, env=dict(os.environ, PR_WATCH_COUNT="1", PR_WATCH_GIVE_UP="1"))
     if run.returncode != 0:                            # the last line of its traceback says what gh answered
         last = (run.stderr.strip().splitlines() or ["watch-prs.py failed"])[-1]
-        raise RuntimeError(re.sub(r"^\w*(Error|Exception): ", "", last)[:300])
+        text = re.sub(r"^\w*(Error|Exception): ", "", last)[:300]
+        prwatch.give_up(repo["host"], text)            # its own calls gave up on the host: the other repos' too
+        raise RuntimeError(text)
     current = []
     for line in run.stdout.splitlines():
         if line.startswith("# open "):
             HEALTH["repos"][repo["name"]]["prs"] = int(line.split()[-1])
+        elif line.startswith("# unreachable "):          # a PR's read gave up on the host: the other repos give up
+            host, error = line.split(" ", 3)[2:]
+            prwatch.give_up(host, error)
         elif line.strip():
             current.append(line)
     # the desktop app's "your turn" count: these, less the ones a review pass claimed (/api/summary)
@@ -226,16 +238,30 @@ def watch(repo, reported):
     return current
 
 
-def login_problem(repo):
-    """None when gh posts as this repo's "me" on its host; otherwise why nothing may be posted there."""
-    host = repo["host"]
+def look_up_login(host, timeout=20):
+    """Who gh is logged in as on `host`, once per check (LOGINS)."""
     if host not in LOGINS:
         try:
-            LOGINS[host] = (prwatch.gh_login(host), None)
+            LOGINS[host] = (prwatch.gh_login(host, timeout=timeout), None)
         except Exception as failure:
             LOGINS[host] = (None, str(failure)[:200])
         HEALTH["logins"][host] = {"login": LOGINS[host][0], "error": LOGINS[host][1]}
-    login, error = LOGINS[host]
+    return LOGINS[host]
+
+
+def probe_hosts():
+    """The first call of a check to each host is short: who gh is logged in as there, PROBE_SECONDS at most (the
+    retries inside it). A host it cannot reach is given up on for the rest of the check (prwatch.OUT_OF_REACH): its
+    repos' steps fail at once with that error, so a check with the VPN off ends in about 10 s, not one timeout per
+    call. The next check tries again."""
+    for host in sorted({repo["host"] for repo in CONFIG["repos"]}):
+        look_up_login(host, timeout=PROBE_SECONDS)
+
+
+def login_problem(repo):
+    """None when gh posts as this repo's "me" on its host; otherwise why nothing may be posted there."""
+    host = repo["host"]
+    login, error = look_up_login(host)
     if error:
         return f"cannot tell who gh is logged in as on {host}: {error}"
     if login != repo["me"]:
@@ -485,16 +511,31 @@ def recovery_lines(previous, failing, ran_ok):
             for key, old in sorted(previous.items()) if key not in failing and key in ran_ok]
 
 
-def write_health(started):
-    """health.json: the dashboard's chip and the installer's "first check OK" read it."""
-    good = all(entry.get("ok") for entry in HEALTH["repos"].values())
+def write_health(started, running=False):
+    """health.json: the dashboard's chip and the installer's "first check OK" read it. running: written as the check
+    goes, after each repo: its repos so far over the last check's, "checking" and the hosts given up on so far
+    ("unreachable"), the last check's times kept; the dashboard knows a check runs and what it met."""
     previous = prwatch.read_health(CONFIG)
+    unreachable = dict(prwatch.OUT_OF_REACH or {})
+    if running:
+        if dry_run:
+            return
+        so_far = dict(previous.get("repos") or {})
+        for name, entry in HEALTH["repos"].items():
+            so_far[name] = dict(entry, lastGoodAt=(HEALTH["previous"].get(name) or {}).get("lastGoodAt"))
+        try:                                           # for the page only: it never stops the check
+            write_json(prwatch.health_path(CONFIG), dict(previous, startedAt=started, repos=so_far, checking=True,
+                                                         logins=HEALTH["logins"], unreachable=unreachable))
+        except OSError:
+            pass
+        return
+    good = all(entry.get("ok") for entry in HEALTH["repos"].values())
     finished = now()
     for name, entry in HEALTH["repos"].items():        # each repo's last good check: the Errors panel's Health
         entry["lastGoodAt"] = finished if entry.get("ok") else (HEALTH["previous"].get(name) or {}).get("lastGoodAt")
     data = {"startedAt": started, "finishedAt": finished, "repos": HEALTH["repos"], "logins": HEALTH["logins"],
             "failing": HEALTH["failing"], "lastGoodAt": finished if good else previous.get("lastGoodAt"),
-            "badSince": None if good else (previous.get("badSince") or started)}
+            "badSince": None if good else (previous.get("badSince") or started), "unreachable": unreachable}
     if dry_run:
         print("HEALTH " + json.dumps({k: data[k] for k in ("lastGoodAt", "badSince")}) + " "
               + ", ".join(f"{name}: {'ok' if e.get('ok') else e.get('step') + ' failed'}"
@@ -649,6 +690,10 @@ def check_prs():
     blocking_off = os.path.exists(os.path.join(STATE, ".pr-watchd.no-block"))
     if blocking_off and dry_run:
         print("SKIP block in every repo (.pr-watchd.no-block)")
+    prwatch.OUT_OF_REACH = {}                          # this check gives up on a host at its first network failure;
+                                                       # the update step after it too (its failure joins the host's record)
+    probe_hosts()
+    write_health(started, running=True)
     for repo in CONFIG["repos"]:                       # one failing repo must not stop the others
         HEALTH["repos"][repo["name"]] = {"ok": True, "prs": None, "waiting": None, "error": None, "step": None,
                                          "failures": 0}
@@ -666,6 +711,7 @@ def check_prs():
                 RAN_OK.add(f"{repo['name']} block")
             except Exception as failure:
                 failed(repo, "block", failure)
+        write_health(started, running=True)
     if not dry_run and not paused_meanwhile():
         tidy_once()
     run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})

@@ -900,6 +900,26 @@ class Health(unittest.TestCase):
         late = server.health_of(dict(self.W, secondsAgo=900), {})
         self.assertEqual((late["level"], late["text"]), ("red", "Stopped"))
 
+    def test_a_check_that_runs_long_is_slow_never_stopped(self):
+        """Item: with the VPN off one check took 20+ min and the chip said red "Stopped" while the watcher ran. Stopped
+        only when it is not loaded, or when no check started 5 min past the interval; a check that runs long says
+        what it met so far, and "Can't reach" once every repo failed on the network."""
+        running = dict(self.W, secondsAgo=900, checking=True)
+        chip = server.health_of(running, {"repos": {"api": {"ok": True}}, "checking": True,
+                                          "unreachable": {"github.example.com": "gh api user: timed out after 10 s"}})
+        self.assertEqual((chip["level"], chip["kind"], chip["text"]),
+                         ("amber", "slow", "Checking… slow: can't reach github.example.com"))
+        self.assertIn("check the VPN or the network", chip["detail"])
+        plain = server.health_of(running, {"repos": {"api": {"ok": True}}})
+        self.assertEqual((plain["level"], plain["text"]), ("amber", "Checking… slow"))
+        cut = {"repos": {name: {"ok": False, "kind": "offline", "error": "gh api user: timed out after 10 s"}
+                         for name in ("api", "web")}}
+        self.assertEqual(server.health_of(running, cut)["text"], server.CANT_REACH)
+        self.assertEqual(server.health_of(dict(running, running=False), cut)["text"], "Stopped", "not loaded")
+        self.assertEqual(server.health_of(dict(running, checking=False), {})["text"], "Stopped", "no check started")
+        self.assertEqual(server.health_of(dict(running, secondsAgo=100), {"repos": {"api": {"ok": True}}})["kind"],
+                         "ok", "a check within its interval")
+
     def test_paused_says_whether_updates_go_on(self):
         """Pause stops the PR checks, never updates: only when the watcher looks by itself (update_check_interval > 0)
         and is loaded (a pause of an older version took it out of launchd)."""

@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -206,6 +207,94 @@ class Watcher(unittest.TestCase):
             self.assertEqual({e["kind"] for e in state["repos"].values()}, {"offline"})
             for line in box.state_file("actions.log").splitlines():   # gh's hint lines stay on the same line
                 self.assertRegex(line, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ ")
+
+    def test_a_host_out_of_reach_costs_one_wait_then_every_call_to_it_gives_up_at_once(self):
+        """Item: with the VPN off each gh call waited ~2 min for its timeout, 5 repos made one check 20+ min, and the
+        chip said Stopped. The first call to a host is short (PR_WATCH_PROBE_TIMEOUT here, 10 s by default); once it
+        cannot reach the host, every later call to it in the same check fails at once with that error. The next check
+        tries again."""
+        with Sandbox() as box:
+            names = ("api", "web", "docs", "infra", "app")
+            for name in names[2:]:
+                box.readable_repo(f"acme/{name}")
+            box.edit_config(lambda c: c["repos"].extend({"repo": f"acme/{name}", "name": name} for name in names[2:]))
+            box.edit_config(lambda c: c["repos"][1].update(blocker=True))
+            box.run(CYCLE)
+            self.assertTrue(all(entry["ok"] for entry in health(box)["repos"].values()), health(box))
+            before = len(box.calls())
+            box.hosts(lambda h: h["github.com"].update(hang=4))
+            began = time.monotonic()
+            box.run(CYCLE, env={"PR_WATCH_PROBE_TIMEOUT": "1"})
+            self.assertLess(time.monotonic() - began, 4, "one short wait, not one per call")
+            self.assertEqual([call["args"][:2] for call in box.calls()[before:]], [["api", "user"]])
+            state = health(box)
+            self.assertEqual(sorted(state["repos"]), sorted(names))
+            self.assertEqual({(entry["kind"], entry["error"]) for entry in state["repos"].values()},
+                             {("offline", "gh api user: timed out after 1 s")})
+            self.assertEqual(state["unreachable"], {"github.com": "gh api user: timed out after 1 s"})
+            self.assertFalse(state.get("checking"), "the check ended")
+            self.assertLessEqual({f"{name} watch" for name in names} | {"web block"}, set(state["failing"]))
+            self.assertEqual({record["error"] for record in state["failing"].values()},
+                             {"gh api user: timed out after 1 s"}, "every step of every repo says so")
+            box.hosts(lambda h: h["github.com"].pop("hang"))
+            box.run(CYCLE)
+            state = health(box)
+            self.assertTrue(all(entry["ok"] for entry in state["repos"].values()), state)
+            self.assertEqual((state["unreachable"], state["failing"]), ({}, {}))
+
+    def test_a_host_lost_during_the_check_is_given_up_on_from_then(self):
+        """The host answers the first call, then stops: the repo step that met it waits once, the other repos' steps
+        fail at once with its error."""
+        with Sandbox() as box:
+            box.edit_config(lambda c: c["repos"][1].update(blocker=True))
+            box.run(CYCLE)
+            before = len(box.calls())
+            with open(os.path.join(box.fake, "fixtures", "flaky.json"), "w") as out:
+                json.dump([{"match": "acme/api", "times": 99, "error": "dial tcp 10.0.0.1:443: i/o timeout"}], out)
+            box.run(CYCLE, env={"PR_WATCH_BACKOFF": "0"})
+            calls = [" ".join(call["args"]) for call in box.calls()[before:]]
+            self.assertFalse([call for call in calls if "acme/web" in call], calls)
+            self.assertEqual({entry["kind"] for entry in health(box)["repos"].values()}, {"offline"})
+            self.assertIn("i/o timeout", health(box)["unreachable"]["github.com"])
+
+    def test_a_host_lost_in_a_read_the_repo_step_survives_is_given_up_on_too(self):
+        """A PR's thread read that cannot reach the host is caught (the other PRs still report), and its step works;
+        watch-prs.py says so ("# unreachable"), and the watcher's other repos give up on the host at once."""
+        def setup(r):
+            r["reviews"]["77"] = [{"id": 7702, "user": {"login": "octo-reviewer"}, "state": "COMMENTED",
+                                   "submitted_at": "2026-01-01T09:00:00Z", "body": "Notes inline."}]
+        with Sandbox() as box:
+            box.repo("acme/web", setup)
+            box.edit_config(lambda c: c.update(repos=c["repos"][::-1]))   # web first
+            with open(os.path.join(box.fake, "fixtures", "flaky.json"), "w") as out:
+                json.dump([{"match": "graphql", "times": 99, "error": "dial tcp 10.0.0.1:443: i/o timeout"}], out)
+            child = box.run(WATCH + ["check", "web"], env={"PR_WATCH_COUNT": "1", "PR_WATCH_GIVE_UP": "1"})
+            self.assertEqual(child.returncode, 0, child.stderr)
+            self.assertIn("\n# unreachable github.com gh api graphql: dial tcp 10.0.0.1:443: i/o timeout", child.stdout)
+            before = len(box.calls())
+            box.run(CYCLE)
+            calls = [" ".join(call["args"]) for call in box.calls()[before:]]
+            self.assertFalse([call for call in calls if "acme/api" in call], calls)
+            self.assertTrue(health(box)["repos"]["web"]["ok"])
+            self.assertEqual((health(box)["repos"]["api"]["ok"], health(box)["repos"]["api"]["kind"]), (False, "offline"))
+
+    def test_health_is_written_as_the_check_goes(self):
+        """Each repo's result is in health.json as soon as its steps ran, with "checking" and the hosts given up on so
+        far: the dashboard knows a check runs and what it met. The last check's end stays until this one ends."""
+        with Sandbox() as box:
+            box.run(CYCLE)
+            finished = health(box)["finishedAt"]
+            box.repo("acme/api", lambda r: r.update(error="gh: Not Found (HTTP 404)"))
+            box.run(CYCLE, env={"FAKE_GH_PEEK": os.path.join(box.state, "health.json")})
+            [first_web] = [call["peek"] for call in box.calls() if call.get("peek") and "acme/web" in call["args"]][:1]
+            self.assertTrue(first_web["checking"])
+            self.assertEqual(first_web["finishedAt"], finished, "the last check's end, until this one ends")
+            self.assertEqual((first_web["repos"]["api"]["ok"], first_web["repos"]["api"]["kind"]), (False, "repo"),
+                             "api's result of this check, before web's steps")
+            self.assertTrue(first_web["repos"]["web"]["ok"], "web: the last check's, until its steps ran")
+            state = health(box)
+            self.assertFalse(state.get("checking"))
+            self.assertGreaterEqual(state["finishedAt"], finished)
 
     def test_a_failure_is_logged_once_and_its_recovery_once(self):
         """Item: while GitHub was down, the second failing step ("block") was logged every cycle."""

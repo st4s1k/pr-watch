@@ -1527,7 +1527,7 @@ def first_check(since, timeout=90):
     end = time.time() + timeout
     while time.time() < end:
         health = prwatch.read_health(config)
-        if (health.get("startedAt") or "") >= since and health.get("finishedAt"):
+        if (health.get("startedAt") or "") >= since and health.get("finishedAt") and not health.get("checking"):
             repos = health.get("repos") or {}
             bad = {name: entry for name, entry in repos.items() if not entry.get("ok")}
             if bad:

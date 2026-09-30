@@ -29,8 +29,8 @@ burst of events (a push, a resolved comment, a push) gets one pass over all of i
 again. Review now, and the one more try after a time limit, do not wait. When the wait ends between two checks, the
 watcher's next tick (10 s) starts the pass (prwatch.quiet_due); in Manual, the next Check now.
 At the end of each cycle, tick():
-  - a pass is over when its session runs `watch-prs.py release` with its session id (the prompt asks for that on
-    every stop). Its window stays open stay_open_minutes (default 30) for questions, then its tmux session closes;
+  - a pass is over when its session runs `watch-prs.py end-pass` or `release` with its session id (the prompt asks
+    for that on every stop). Its window stays open stay_open_minutes (default 30) for questions, then its tmux session closes;
     a pass you asked for in that window (a recheck) that still holds a claim then is ended as a Stop ends one;
   - a pass still running after session_minutes (default 30) is stopped ("stopped: over its 30 min limit"), and a
     session that ended before its pass did (Claude exited, or someone closed it) is "failed": either way its claim
@@ -116,9 +116,13 @@ session in the background (tmux session {name}); its session id is {session}.
 It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
 its values written in: no ;, &&, $(...) or VAR=value (the skill's "In a background session" has each step).
 pr-watch's scripts, written exactly so in each call: {watch}, {review_status} and {refs}.
-Claim the pass before the lock: {watch} claim {repo} {pr} <head> {session} (exit 3: another session has it: stop).
-After the pass: {watch} mark {repo} {pr} <head the pass read>, then {watch} release {repo} {pr} {session}.
-Release also on every early stop, even one before the claim: that tells pr-watch the pass is over.
+Start the pass in one call: {watch} start-pass {repo} {pr} {session} (it claims the head, posts the lock, starts \
+the status loop and prints what the pass needs; exit 3: another session has it, or the PR is not for a pass: stop, \
+nothing was posted).
+End it in one call: {watch} end-pass {repo} {pr} {session} <the head start-pass printed> [--verdict approve] \
+[--note <triage note file>] (the lock off, the verdict, the note, the mark and the release).
+Every early stop ends the pass too, even one before start-pass: after it, end-pass with --no-mark; before it, \
+{watch} release {repo} {pr} {session}. That tells pr-watch the pass is over.
 Write files only in {tickets} (the review record) and {own} (the status file, {status}, and any other file of \
 this pass).
 The pass has {limit} minutes; then pr-watch stops this session.
@@ -478,6 +482,12 @@ def end_pass(config, record, why):
     other = prwatch.live_claims(config).get((record["repo"], int(record["pr"])))
     if other:
         return f" (lock kept: session {str(other.get('session'))[:8]} reviews it)"
+    status = home(config, record["name"], "status")      # the same file for every pass on the PR: not before this
+    prwatch.stop_status_loops(status)                     # start-pass's loop is detached: tmux going does not stop it
+    try:
+        os.remove(status)
+    except OSError:
+        pass
     repo = repo_of(config, record)
     if repo is None:
         return ""

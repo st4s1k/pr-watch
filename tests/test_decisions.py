@@ -408,6 +408,22 @@ class WhatTheReviewDid(unittest.TestCase):
         for other in ("before.java", "salary"):
             self.assertNotIn(other, body, "the person's own work before the pass is not the review's")
 
+    def test_a_pass_that_starts_and_ends_in_one_call_each(self):
+        """start-pass and end-pass (watch-prs.py): one bookkeeping action at each end; an earlier pass's end-pass
+        bounds the next pass, as its release did."""
+        before = [("Read", {"file_path": os.path.join(self.checkout, "before.java")}),
+                  ("Bash", {"command": "'/x/bin/watch-prs.py' end-pass api 6 s1 abc1234 --verdict approve"})]
+        calls = [("Skill", {"skill": "pr-review"}),                                                           # step 1
+                 ("Bash", {"command": "'/x/bin/watch-prs.py' start-pass api 7 s1"}),
+                 ("Read", {"file_path": os.path.join(self.checkout, "src/Order.java")}),                      # step 3
+                 ("Bash", {"command": "'/x/bin/watch-prs.py' end-pass api 7 s1 abc1234 --verdict approve "     # step 6
+                                      "--note /x/note.md"})]
+        session, status = self.pass_log(calls, {2: 2, 3: 2, 6: 3}, before=before)
+        tables = self.tables(status_body(status, session, final=True))
+        self.assertEqual(tables["1. Lock"], [("pr-watch bookkeeping (session, start of pass)", "bookkeeping", 2)])
+        self.assertEqual(tables["6. Verdict"], [("pr-watch bookkeeping (end of pass)", "bookkeeping", 1)])
+        self.assertNotIn("before.java", json.dumps(tables))
+
     def test_what_could_mislead_on_the_pr_is_written_plainly(self):
         """A command's description that names a finding, a GraphQL read (a "query" field is no post), a search for
         an annotation (no @mention) and a pattern with a backslash and a pipe (no extra column)."""

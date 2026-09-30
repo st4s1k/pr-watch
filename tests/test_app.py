@@ -650,7 +650,7 @@ class Unbuilt(unittest.TestCase, App):
 
     def test_a_background_review_runs_from_inside_the_app(self):
         """The app's paths have spaces (the scripts in the bundle, the state in Application Support): the session
-        runs in its clone there, and the commands its prompt gives (claim, mark, release) run as given."""
+        runs in its clone there, and the commands its prompt gives (start-pass, claim, mark, release) run as given."""
         state = os.path.join(self.support, "state")
         shutil.copytree(self.box.state, state, dirs_exist_ok=True)   # the seeded state: api #215 is new since then
         self.box.background_on()
@@ -668,7 +668,7 @@ class Unbuilt(unittest.TestCase, App):
         [run] = [entry for entry in self.box.lines("claude.log") if "args" in entry]
         watch = os.path.join(self.app, PART, "bin", "watch-prs.py")
         self.assertEqual((run["cwd"], run["env"]["PR_WATCH_CONFIG"]), (os.path.join(state, "checkouts", "api"), self.config))
-        self.assertIn(f"{shlex.quote(watch)} claim api 215 <head> ", run["args"][0])
+        self.assertIn(f"Start the pass in one call: {shlex.quote(watch)} start-pass api 215 ", run["args"][0])
         self.assertIn(f"Bash({shlex.quote(watch)} *)", run["args"])
 
         def steps():                                      # the release is logged once its command has returned

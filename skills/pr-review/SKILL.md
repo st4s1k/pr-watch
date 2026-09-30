@@ -11,7 +11,8 @@ metadata:
      (skill-edits/) and named in the dashboard's Errors panel. To change it for good, copy this folder to a
      skill of your own under another name, or change skills/pr-review/ in the pr-watch repository. -->
 
-Works in whichever service repo you are standing in. Resolve the repo and the team's values once, one
+Works in whichever service repo you are standing in. A pass on one PR starts with `start-pass` (§5): it prints
+these values with the rest the pass needs. Before that (picking a PR, a question), resolve them once, one
 command per Bash call, and write what each prints into the commands below where they say `$REPO`, `$ME`,
 `$TICKETS` or `$PRW`. The values come from the pr-watch `config.json` (see its README; everything is
 also editable in the dashboard's Settings):
@@ -96,7 +97,8 @@ re-check before posting is for. If you already left comments on a PR that then m
 
 **Another pass already running or done.** Two sessions can still meet on one PR (a pass asked for by
 hand while the watch owner reviews it). The claim file comes first (§2, "Watching for new work"); this
-check is the second guard. Before posting the lock, check both, and stop if either hits:
+check is the second guard. `start-pass` (§5) checks the live lock itself, after its claim; look for a record of this
+head before it. By hand, before posting the lock, check both, and stop if either hits:
 
 ```bash
 gh api "repos/$REPO/pulls/$PR/reviews" --jq '.[] | select(.user.login==env.ME)
@@ -112,8 +114,10 @@ If you find this only after claiming, stop your status loop first, then dismiss 
 and check `reviewDecision` is unchanged.
 
 **Every stop after the claim releases it.** A gate above, the re-check before a post, an error: once
-`watch-prs.py claim` said yes, run `watch-prs.py release <repo> "$PR" "$SESSION"` before you stop. Why: a
-claim left behind blocks every pass on that head, also one the person asks for, for 2 hours.
+`start-pass` (or `watch-prs.py claim`) said yes, end the pass before you stop: `watch-prs.py end-pass <repo> "$PR"
+"$SESSION" <head> --no-mark` (the lock off, the claim released), or `watch-prs.py release <repo> "$PR" "$SESSION"`
+when no lock went up. Why: a claim left behind blocks every pass on that head, also one the person asks for, for 2
+hours.
 
 ## 2. Pick one PR — the smallest, unless a stack says otherwise
 
@@ -184,9 +188,9 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
    stopped: start the background wait it names. `the session that armed this Monitor has ended` is meant
    for a session that is gone (killed or closed); if you read it, your session still runs: arm the Monitor
    again with the command it names.
-2. **Claim before the lock, skip when refused.** For every event you act on, before posting the lock, read
-   the head, then claim it with this session's id (session-start.sh prints it; a background session's prompt
-   gives it):
+2. **Claim before the lock, skip when refused.** `start-pass` (§5) claims the head before it posts the lock, with
+   this session's id (session-start.sh prints it; a background session's prompt gives it), and exits 3 when
+   refused. By hand, for every event you act on, before posting the lock, read the head, then claim it:
    <!-- one plain command per Bash call -->
    ```bash
    gh pr view <pr> -R <owner/repo> --json headRefOid -q .headRefOid
@@ -205,9 +209,9 @@ Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
    `O_EXCL`, so of two sessions exactly one gets it; it expires after 2 h and is then taken over.
 3. **Live lock or finished record** (§1) stays as the second guard, after the claim.
 
-Release the claim at the end of the pass, after `mark`, **and on every stop after the claim** (the second
-guard, MERGED / CLOSED, an error): `"$PRW/bin/watch-prs.py" release <repo> "$PR" "$SESSION"` (only the
-holder can; exit 3 otherwise). The dashboard shows the claimer on the Reviewing now card and the watch
+Release the claim at the end of the pass, after `mark` (`end-pass` does both), **and on every stop after the
+claim** (the second guard, MERGED / CLOSED, an error): `"$PRW/bin/watch-prs.py" release <repo> "$PR" "$SESSION"` (only
+the holder can; exit 3 otherwise). The dashboard shows the claimer on the Reviewing now card and the watch
 owner in the header.
 
 **Background sessions: the watcher starts the pass itself.** With automatic review on and
@@ -240,25 +244,18 @@ there first. Search with the Grep tool; look for files and folders with the Glob
 `<tickets_dir>/<service>/*/*/WORK.md`), never `ls` or `find`: they are not on the list. The pass, step by step
 (§1 to §7 say why):
 
-Gates, claim, and the second guard: a live `reviewing` lock of `$ME` on the PR (the same list shows your stale
-change requests, §7), and a record of this head: the Grep tool, pattern `PR <pr>`, path `<tickets_dir>`, glob
-`**/WORK.md` (not the shell `grep` of §1). The re-check before every post is a call of its own; post only after it printed `OPEN`.
+The start, in one call. First a record of this head: the Grep tool, pattern `PR <pr>`, path `<tickets_dir>`, glob
+`**/WORK.md` (not the shell `grep` of §1). Then `start-pass`: the gates (not open, your own: exit 3), the claim
+(exit 3: another session holds it), the second guard (your live lock at this head: exit 3), the lock, the status
+file (`2 reading the ticket`) and its loop, started by itself. It prints what the pass needs: `<head>` (the whole `head:` value, for end-pass), `<marker-id>`,
+the status file, your login, `tickets_dir`, `reference_repos`, the PR's branch, base and size, its reviews (your
+stale change requests among them, §7) and its threads. Exit 3: stop, nothing was posted; any other non-zero exit:
+stop and say why. The re-check before every post is a call of its own; post only after it printed `OPEN`. Then the
+reference repos and the ticket.
 <!-- one plain command per Bash call -->
 ```bash
-gh pr view <pr> -R <owner/repo> --json number,state,mergedAt,isDraft,author,headRefOid
-<watch-prs.py> claim <repo> <pr> <head> <session>
-gh api repos/<owner/repo>/pulls/<pr>/reviews --jq '.[] | [.id, .user.login, .state, .commit_id[0:7], .body[0:40]]'
+<watch-prs.py> start-pass <repo> <pr> <session>
 gh pr view <pr> -R <owner/repo> --json state -q .state
-```
-
-The lock (it prints `<marker-id>`); then write `2 reading the ticket` into the status file with the Write tool and
-start its loop with `run_in_background` (`<session-dir>`, optional: the Glob tool finds
-`~/.claude/projects/*/<session>.jsonl`, and the folder is that path without `.jsonl`); then the reference repos
-and the ticket.
-<!-- one plain command per Bash call -->
-```bash
-gh api repos/<owner/repo>/pulls/<pr>/reviews -f event=REQUEST_CHANGES -f "body=reviewing: starting." --jq .id
-<review-status.py> <owner/repo> <pr> <marker-id> <status-file> <session-dir>
 <refs.py> sync
 ~/.claude/skills/jira-ticket/jira-fetch.sh <ticket-key> <ticket-file>
 ```
@@ -287,24 +284,15 @@ gh api -X DELETE repos/<owner/repo>/pulls/comments/<comment-id>
 <watch-prs.py> hide <repo> <pr> <review-id>
 ```
 
-The end of the pass: stop the loop (`rm`, then TaskStop its task), push the finished body, dismiss the lock. Do not
-fold it: it stays shown as the record of what the review did; the release folds older ones away.
+The end, in one call, after the findings' review is up: `end-pass` stops the loop, pushes the finished body,
+dismisses the lock (kept shown: the record of what the review did), posts the verdict and the triage note (a file you
+wrote; it goes up last and your older notes are deleted), marks `<head>` and releases. `--verdict approve` when
+nothing is outstanding (an empty approval; refused when the head moved, the PR is not open or a Stale-main guard hold
+of yours stands: it says so, and the rest still happens); `request` when your findings stand; `--no-mark` on an
+early stop. It prints each step; exit 1 names what failed.
 <!-- one plain command per Bash call -->
 ```bash
-rm <status-file>
-<review-status.py> --final <owner/repo> <pr> <marker-id> <status-file> <session-dir>
-gh api -X PUT repos/<owner/repo>/pulls/<pr>/reviews/<marker-id>/dismissals -f event=DISMISS -f "message=Lock off: this review no longer holds the merge."
-```
-
-The verdict (an approval, or the findings' review above and the triage note, a file; the old note deleted after
-the new one is up), then mark and release.
-<!-- one plain command per Bash call -->
-```bash
-gh api repos/<owner/repo>/pulls/<pr>/reviews -f event=APPROVE
-gh api repos/<owner/repo>/issues/<pr>/comments -F body=@<note-file>
-gh api -X DELETE repos/<owner/repo>/issues/comments/<old-note-id>
-<watch-prs.py> mark <repo> <pr> <head>
-<watch-prs.py> release <repo> <pr> <session>
+<watch-prs.py> end-pass <repo> <pr> <session> <head> --verdict approve --note <note-file>
 ```
 
 The release folds away your older finished locks on the PR (only the latest stays shown), a stopped pass's lock
@@ -591,11 +579,15 @@ Post the verdict without being asked. The opening `REQUEST_CHANGES` is a **merge
 opinion about the code: it stops the PR being merged out from under a review that is still running,
 which is the failure the top of this file is about. It is what buys the time to be thorough.
 
-**Before reading the diff**, and after the claim file (§2, "One session per review pass"), claim the PR. It
-prints the lock's id (`$MARKER_ID`, `<marker-id>` in the commands below):
+**Before reading the diff**, claim the PR and lock it: `start-pass` does the claim file (§2, "One session per
+review pass"), the lock, the status file and its loop in one call, and prints the lock's id (`$MARKER_ID`,
+`<marker-id>` below). Why one call: each action of a pass is a model turn; about 20 of one pass's 47 were pr-watch's
+own steps (the maintainer: "bookkeeping takes a lot of actions, I wonder why"). The steps it does, by hand (a repo
+not in the config, §2):
 
 <!-- one plain command per Bash call -->
 ```bash
+<watch-prs.py> start-pass <repo> <pr> <session>
 gh api repos/<owner/repo>/pulls/<pr>/reviews -f event=REQUEST_CHANGES -f "body=reviewing: starting." --jq .id
 ```
 
@@ -636,10 +628,10 @@ runs.
   the style check") with every agent in a fold under it, so the open part stays short (why:
   "checking each finding section should be smaller").
 
-Write the status file with the Write tool first (`$STATUS`: `<session scratchpad>/pr-<service>-$PR-status`; a
-background session: the file its prompt names), `2 reading the ticket`, rewritten at every change. Then start the
-loop with `run_in_background` right after the claim and keep its task id. The last argument is the session dir
-(`~/.claude/projects/<project>/<session-id>`: its .jsonl log and workflows):
+`start-pass` writes the status file (`$STATUS`: the path it prints, the same one a background session's prompt
+names), `2 reading the ticket`, and starts the loop, detached; rewrite the file with the Write tool at every change.
+By hand: write it first, then start the loop with `run_in_background` right after the lock and keep its task id. The
+last argument is the session dir (`~/.claude/projects/<project>/<session-id>`: its .jsonl log and workflows):
 
 <!-- one plain command per Bash call -->
 ```bash
@@ -695,7 +687,8 @@ short name":
 **When the pass is over, that marker always comes off** — it is scaffolding, never the last word.
 Why: "pr review status never reaches the last step, because the last step removes
 the lock". So the last status is pushed by hand, the finished table is kept, and only then the lock
-comes off:
+comes off. `end-pass` does all of it, and the verdict, the note, `mark` and the release, in one call (§2, "In a
+background session"); by hand:
 
 1. Stop the loop — `rm "$STATUS"`, then `TaskStop` its task — so it cannot write over the final body.
 2. Push the finished body once: one line, `### 🟢 reviewed: all 6 steps done · Finished <time>`, and under it
@@ -713,6 +706,8 @@ comes off:
 rm <status-file>
 <review-status.py> --final <owner/repo> <pr> <marker-id> <status-file> <session-dir>
 gh api -X PUT repos/<owner/repo>/pulls/<pr>/reviews/<marker-id>/dismissals -f event=DISMISS -f "message=Lock off: this review no longer holds the merge."
+<watch-prs.py> mark <repo> <pr> <head>
+<watch-prs.py> release <repo> <pr> <session>
 ```
 
 `--final` reads the step counts from `$STATUS.steps.json`, which the loop keeps, so run it before
@@ -991,8 +986,8 @@ zero and does not re-chase a ghost.
 
 - [ ] One PR, the smallest open one unless a stack says otherwise
 - [ ] Author is not the reviewer (`$ME`); PR is OPEN — re-checked right before posting
-- [ ] `watch-prs.py claim` taken before the lock (exit 3: skip; other exit: stop and say so); released at
-      the end of the pass and on every early stop after it
+- [ ] `watch-prs.py start-pass` before reading the diff (claim, lock, status loop; exit 3: skip; other exit: stop
+      and say so); `end-pass` at the end of the pass, and on every early stop after it (`--no-mark`)
 - [ ] `REQUEST_CHANGES` "reviewing: <step>" posted before reading the diff; status loop running,
       file rewritten at every step, progress only
 - [ ] Ticket read, or its absence stated
@@ -1016,7 +1011,7 @@ zero and does not re-chase a ghost.
 - [ ] Every answered thread decided by the table in §7, hand-written threads of the reviewer's account included;
       old threads resolved, deleted, or edited in place — never narrated
 - [ ] Every comment left on the PR still asks for something; fixed, withdrawn and informational ones deleted
-- [ ] Status loop stopped first; finished body pushed (`--final`); marker dismissed with
+- [ ] Status loop stopped first; finished body pushed (`--final`); marker dismissed with (`end-pass` does all three)
       `Lock off: this review no longer holds the merge.` and left shown, not folded or blanked; then the verdict
 - [ ] A background session: one plain command per Bash call, the values written in, pr-watch's scripts as the
       prompt spells them; files and folders found with the Glob tool, never `ls` or `find`

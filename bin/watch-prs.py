@@ -31,6 +31,28 @@ Usage:
                                               full on <pr> (a pass whose own fold step was refused, a hold the
                                               pass released) are folded away, while gh posts as "me";
                                               a failure goes to the Errors panel and never stops the release.
+    watch-prs.py start-pass <repo> <pr> <session>
+                                              the start of a review pass in one call (each action of a pass is a
+                                              model turn): exit 3, nothing posted, when the PR is not open, is your
+                                              own, is claimed by another session, or has your live lock at its head;
+                                              else it claims the head, posts the lock, writes the status file
+                                              ("2 reading the ticket") and starts review-status.py on it, detached,
+                                              and prints the lock id, the status file, the settings a pass needs
+                                              (me, tickets_dir, repo_dir, reference_repos, ...), the PR's head and
+                                              base, its reviews and its threads. The status file is
+                                              <state_dir>/background/pr-watch-<repo>-<pr>/status (the one a
+                                              background session's prompt names); <status>.pass.json keeps the lock
+                                              and the loop for end-pass.
+    watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|none] [--note <file>] [--no-mark]
+                                              the end of the pass in one call: the loop stopped, the finished status
+                                              pushed (review-status.py --final), the lock dismissed ("Lock off: ...")
+                                              and kept shown; approve: an empty approval at <head>, not when the head
+                                              moved, the PR is not open or a Stale-main guard hold of yours stands;
+                                              request: the findings stand, nothing more posted; --note: the triage
+                                              note posted last and your older ones deleted; then mark <head> (not
+                                              with --no-mark: an early stop) and release. Each step is tried, the
+                                              release always; exit 1 when one failed, 3 when another session holds
+                                              the claim (then nothing is done).
     watch-prs.py hide <repo> <pr> <review-id> fold one review away on GitHub (minimized as outdated, one click
                                               opens it): the finished lock, a duplicate pass's lock, a round's
                                               COMMENT review once its comments are gone. <review-id>: the REST id.
@@ -73,9 +95,11 @@ State: <state_dir>/review/<name>.json: per PR the head, the default branch and t
 PR_WATCH_NOW=<ISO stamp, or a file holding one> fixes the clock of claim, heartbeat and owner (the tests).
 """
 import fcntl
+import glob
 import json
 import os
 import re
+import subprocess
 import sys
 from datetime import datetime, timezone
 
@@ -474,16 +498,8 @@ def claims_main(config, action, args):
         if len(args) != 3:
             sys.exit("usage: watch-prs.py release <repo> <pr> <session>")
         repo, number = pr_args(config, args)
-        done, found = release(config, repo, number, session_arg(args[2]))
-        background.ended(config, args[2])
-        if not done:
-            print(f"refused: {repo['name']} PR {number} is claimed by {found.get('session')}, not {args[2]}")
+        if not release_pass(config, repo, number, session_arg(args[2])):
             sys.exit(REFUSED)
-        print(f"released {repo['name']} PR {number}" if found else f"nothing to release on {repo['name']} PR {number}")
-        folded, problem = prwatch.fold_finished(repo, number, "review passes")
-        if folded or problem:
-            locks = f"{folded} released lock{'s' if folded > 1 else ''} or hold{'s' if folded > 1 else ''}"
-            print(problem or f"folded away {locks} on {repo['name']} PR {number}")
     else:                                                 # heartbeat takes the watch, owner only asks
         if not (len(args) == 1 or (action == "heartbeat" and len(args) == 2 and args[1].isdigit())):
             sys.exit("usage: watch-prs.py heartbeat <session> [<pid>] | owner <session>")
@@ -503,12 +519,346 @@ def claims_main(config, action, args):
             print(f"watch owner: {owner['session']}" if owner.get("session") == session else "the watch is free")
 
 
+def release_pass(config, repo, number, session):
+    """`release`, also as end-pass's last step: prints what it did; False when another session holds the claim."""
+    done, found = release(config, repo, number, session)
+    background.ended(config, session)
+    if not done:
+        print(f"refused: {repo['name']} PR {number} is claimed by {found.get('session')}, not {session}")
+        return False
+    print(f"released {repo['name']} PR {number}" if found else f"nothing to release on {repo['name']} PR {number}")
+    folded, problem = prwatch.fold_finished(repo, number, "review passes")
+    if folded or problem:
+        locks = f"{folded} released lock{'s' if folded > 1 else ''} or hold{'s' if folded > 1 else ''}"
+        print(problem or f"folded away {locks} on {repo['name']} PR {number}")
+    return True
+
+
+# ---------- a review pass's bookkeeping, one call at each end: start-pass and end-pass ----------
+# Each action of a pass is a model turn (tokens and time); about 20 of one pass's were pr-watch's own steps.
+STATUS_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "review-status.py")
+LOCK_OFF = "Lock off: this review no longer holds the merge."
+SIDECARS = (".pass.json", ".steps.json", ".workflows", ".agents.json", ".interval", ".log")
+TRIAGE = re.compile(r"\s*\*\*Triage\b")
+PR_FIELDS = "number,title,state,isDraft,author,headRefOid,headRefName,baseRefName,additions,deletions,changedFiles,url"
+
+
+def pass_status(config, repo, number):
+    """A pass's status file: the one a background session's prompt names, also for a pass a person runs."""
+    return background.home(config, background.session_name(repo["name"], number), "status")
+
+
+def session_folder(session):
+    """~/.claude/projects/<project>/<session>: its .jsonl log gives the lock its action counts. None when not found."""
+    found = sorted(glob.glob(os.path.join(os.path.expanduser("~"), ".claude", "projects", "*", f"{session}.jsonl")))
+    return found[-1][:-len(".jsonl")] if found else None
+
+
+def status_args(repo, number, marker, status, folder):
+    return [f"{repo['host']}/{repo['repo']}", str(number), str(marker), status] + ([folder] if folder else [])
+
+
+def remove(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def start_pass(config, repo, number, session):
+    """Gates, claim, second guard, lock, status file and its loop, in one call. Returns the exit code; prints what
+    the pass needs. Nothing is posted on a refusal (exit 3) or a failure (exit 1), and a claim it took is released."""
+    host, full, what = repo["host"], repo["repo"], f"{repo['name']} PR {number}"
+    try:
+        pr = prwatch.gh(host, "pr", "view", str(number), "-R", full, "--json", PR_FIELDS, timeout=60)
+    except RuntimeError as failure:
+        print(f"not started: {what} not read: {prwatch.one_line(failure)}")
+        return 1
+    if pr["state"] != "OPEN":
+        print(f"refused: {what} is {pr['state']}: no pass on it")
+        return REFUSED
+    if (pr.get("author") or {}).get("login") == repo["me"]:
+        print(f"refused: {what} is your own ({repo['me']}): no pass on it")
+        return REFUSED
+    problem = prwatch.login_problem(host, repo["me"])
+    if problem:
+        print(f"not started: {problem}")
+        return 1
+    head = pr["headRefOid"]
+    done, found, taken = claim(config, repo, number, head, session)
+    if not done:
+        print(f"refused: {what} at {head[:7]} is claimed by {found.get('session')} since {found.get('at')}")
+        return REFUSED
+    print(f"claimed {what} at {head[:7]} for {session}"
+          + (f" (took over the expired claim of {taken.get('session')})" if taken else ""))
+    try:
+        reviews = pr_reviews(repo, number)
+        live = [review for review in reviews if review["user"]["login"] == repo["me"]
+                and review["state"] == "CHANGES_REQUESTED" and prwatch.is_lock(review)
+                and review.get("commit_id") in (None, head)]
+        if live:
+            release(config, repo, number, session)
+            print(f"refused: your reviewing lock {live[-1]['id']} is on {what} at {head[:7]}: another pass holds it; "
+                  "claim released, nothing posted")
+            return REFUSED
+        posting = True
+        marker = prwatch.gh(host, "api", f"repos/{full}/pulls/{number}/reviews", "-f", "event=REQUEST_CHANGES",
+                            "-f", f"commit_id={head}", "-f", "body=reviewing: starting.", "--jq", "{id: .id}",
+                            timeout=60)["id"]
+    except Exception as failure:                          # nothing may leave the claim behind
+        left = withdraw_lock(repo, number, head) if "posting" in locals() else ""
+        release(config, repo, number, session)
+        print(f"not started: {prwatch.one_line(failure)}; claim released{left}")
+        return 1
+    status = pass_status(config, repo, number)
+    os.makedirs(os.path.dirname(status), exist_ok=True)
+    prwatch.stop_status_loops(status)                    # an older pass's loop on this file, if one was left
+    for left in [status] + [status + suffix for suffix in SIDECARS]:
+        remove(left)
+    with open(status, "w") as out:
+        out.write("2 reading the ticket\n")
+    folder = session_folder(session)
+    try:
+        with open(status + ".log", "a") as log:
+            loop = subprocess.Popen([sys.executable, STATUS_SCRIPT] + status_args(repo, number, marker, status, folder),
+                                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                    start_new_session=True)
+        running = f"running (pid {loop.pid})" + ("" if folder else ", without action counts: no log of this session "
+                                                                  "in ~/.claude/projects")
+        pid = loop.pid
+    except OSError as failure:
+        running, pid = f"not started: {prwatch.one_line(failure)}", None
+    prwatch.write_json(status + ".pass.json", {"session": session, "repo": repo["name"], "pr": number, "head": head,
+                                               "marker": marker, "pid": pid, "sessionDir": folder})
+    print(f"lock: {marker}")
+    print(f"status file: {status} (line 1 \"<step> <what is happening>\", rewritten at every change)")
+    print(f"status loop: {running}")
+    print(f"PR {number}: {pr.get('title')} by {(pr.get('author') or {}).get('login')} · {pr.get('url')}")
+    print(f"head: {head} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
+          f"-{pr.get('deletions')} in {pr.get('changedFiles')} files · draft: {'yes' if pr.get('isDraft') else 'no'}")
+    print(f"repo: {full} ({repo['name']}) on {host} · me: {repo['me']}")
+    for key in ("tickets_dir", "jira_site", "jira_team"):
+        if config.get(key):
+            print(f"{key}: {config[key]}")
+    print(f"repo_dir: {prwatch.REPO_DIR}")
+    print("reference_repos: " + (", ".join(config.get("reference_repos") or []) or "none"))
+    print(f"reviews: {len(reviews)}" + (" (id, by, state, commit, body)" if reviews else ""))
+    for review in reviews[-20:]:
+        print(f"  {review['id']} {review['user']['login']} {review['state']} {(review.get('commit_id') or '')[:7]} "
+              f"{prwatch.one_line(review.get('body') or '', 40)}")
+    try:
+        heads = [line for line in thread_lines(repo, number) if not line.startswith(" ")]
+        opened = sum(1 for line in heads if line.split(" ")[1] == "open")
+        print(f"threads: {opened} open, {len(heads) - opened} resolved"
+              + (f" (watch-prs.py threads {repo['name']} {number} lists them)" if heads else ""))
+    except Exception as failure:
+        print(f"threads: not read ({prwatch.one_line(failure, 160)})")
+    return 0
+
+
+def withdraw_lock(repo, number, head):
+    """After a lock POST whose answer was lost: a lock of ours that landed anyway comes off (it would hold the merge
+    with no pass behind it). Returns a note for the output."""
+    try:
+        landed = [review for review in pr_reviews(repo, number) if review["user"]["login"] == repo["me"]
+                  and review["state"] == "CHANGES_REQUESTED" and (review.get("body") or "") == "reviewing: starting."
+                  and review.get("commit_id") in (None, head)]
+        failures = prwatch.dismiss_reviews(repo, number, landed, "Lock off: the pass could not start; it no longer "
+                                           "holds the merge.", "review passes")
+    except Exception as failure:
+        return f"; a lock may have landed on the PR: {prwatch.one_line(failure, 160)}"
+    if failures:
+        return f"; a lock that landed is still on the PR: {prwatch.one_line(failures[0], 160)}"
+    return "; the lock that landed was taken off" if landed else ""
+
+
+def full_head(saved, given, current):
+    """The 40-character head a short one stands for: the head start-pass claimed, or the PR's now. `check` compares
+    heads whole, so a short one marked would read as a push and start another pass on the same commit."""
+    for head in (saved, current):
+        if head and head.lower().startswith(given.lower()):
+            return head
+    return given
+
+
+ALREADY = "already approved at this head"
+
+
+def approval_problem(repo, number, pr, head):
+    """Why no approval may go up now, or None: its head moved since the pass read it, a Stale-main guard hold of ours
+    still stands (never approve over one), or ours is already there (end-pass run again)."""
+    if pr["headRefOid"] != head:
+        return f"its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}: review the push first"
+    mine = [review for review in pr_reviews(repo, number) if review["user"]["login"] == repo["me"]
+            and review["state"] != "DISMISSED"]
+    holds = [review for review in mine if review["state"] == "CHANGES_REQUESTED" and prwatch.is_guard_ask(review)]
+    if holds:
+        return f"your Stale-main guard hold {holds[-1]['id']} still stands: checks ran on an older main"
+    if mine and mine[-1]["state"] == "APPROVED" and mine[-1].get("commit_id") == head:
+        return ALREADY
+    return None
+
+
+def post_note(repo, number, path):
+    """Posts the triage note in `path` last, then deletes our older triage notes: one note per PR, the latest."""
+    with open(path) as source:
+        text = source.read().strip()
+    if not text:
+        raise RuntimeError(f"{path} is empty")
+    new = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/issues/{number}/comments", "--input", "-",
+                     "--jq", "{id: .id}", payload=json.dumps({"body": text}), timeout=60)["id"]
+    comments = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/issues/{number}/comments?per_page=100",
+                          timeout=60) or []
+    old = [comment for comment in comments if (comment.get("user") or {}).get("login") == repo["me"]
+           and comment.get("id") not in (None, new) and TRIAGE.match(comment.get("body") or "")]
+    for comment in old:
+        prwatch.gh(repo["host"], "api", "-X", "DELETE", f"repos/{repo['repo']}/issues/comments/{comment['id']}",
+                   timeout=60)
+    return f"triage note posted ({new})" + (f"; {len(old)} older note{'s' if len(old) > 1 else ''} deleted"
+                                           if old else "")
+
+
+def end_pass(config, repo, number, session, head, verdict="none", note=None, do_mark=True):
+    """The end of a pass in one call: the status loop stopped, the finished status pushed, the lock dismissed and
+    kept shown, the verdict, the triage note (the last thing on the PR), the mark, the release (which folds older
+    finished locks away). Each step is tried; the release always comes. Returns the exit code."""
+    what = f"{repo['name']} PR {number}"
+    folder = prwatch.claims_dir(config)
+    with locked(folder):
+        held = [load(os.path.join(folder, name)) for name in (os.listdir(folder) if os.path.isdir(folder) else [])
+                if name.startswith(f"{repo['name']}.{int(number)}.")]
+    if held and not [found for found in held if found.get("session") == session]:
+        print(f"refused: {what} is claimed by {held[0].get('session')}, not {session}: nothing done")
+        return REFUSED
+    status = pass_status(config, repo, number)
+    saved = load(status + ".pass.json")
+    saved = saved if saved.get("session") == session and saved.get("pr") == number else {}
+    problems = []
+
+    def failed(text):
+        problems.append(text)
+        print(text)
+    try:
+        marker = saved.get("marker")
+        if not marker:
+            try:
+                mine = [review for review in pr_reviews(repo, number) if review["user"]["login"] == repo["me"]
+                        and review["state"] == "CHANGES_REQUESTED" and prwatch.is_lock(review)]
+                marker = mine[-1]["id"] if mine else None
+            except Exception as failure:
+                failed(f"lock not found: {prwatch.one_line(failure)}")
+        stopped = prwatch.stop_status_loops(status)
+        print("status loop stopped" if stopped else "no status loop was running")
+        if marker:                                        # end-pass run again: that lock is already off
+            try:
+                if prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews/{marker}", "--jq",
+                              "{state: .state}", timeout=60)["state"] == "DISMISSED":
+                    print(f"lock {marker} is already off")
+                    marker = None
+            except Exception:
+                pass                                      # the steps below say what fails
+        if marker:
+            try:
+                final = subprocess.run([sys.executable, STATUS_SCRIPT, "--final"] + status_args(
+                    repo, number, marker, status, saved.get("sessionDir") or session_folder(session)),
+                    capture_output=True, text=True, timeout=180)
+                said = (final.stdout.strip() or final.stderr.strip()).splitlines()
+                if final.returncode or not said:
+                    failed("final status not pushed: " + (said[-1] if said else "the PR is not open"))
+                else:
+                    print(said[-1])
+            except Exception as failure:
+                failed(f"final status not pushed: {prwatch.one_line(failure)}")
+        remove(status)
+        if marker:
+            try:
+                dismissed = prwatch.dismiss_reviews(repo, number, [{"id": marker}], LOCK_OFF)
+            except Exception as failure:
+                dismissed = [str(failure)]
+            if dismissed:
+                failed(f"lock not dismissed: {prwatch.one_line(dismissed[0])}")
+            else:
+                print(f"lock {marker} dismissed and kept shown: {LOCK_OFF}")
+        elif not problems and not saved.get("marker"):
+            print(f"no reviewing lock of yours on {what}: nothing to dismiss")
+        try:
+            pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "state,headRefOid",
+                            timeout=60)
+        except Exception as failure:
+            pr = {"state": f"not read ({prwatch.one_line(failure, 160)})", "headRefOid": ""}
+        head = full_head(saved.get("head"), head, pr["headRefOid"])
+        if pr["state"] != "OPEN" and (verdict == "approve" or note):
+            failed(f"no verdict and no note: the PR is {pr['state']}")
+        elif verdict == "approve":
+            try:
+                why = approval_problem(repo, number, pr, head)
+                if why == ALREADY:
+                    print(f"{why}: nothing more posted")
+                elif why:
+                    failed(f"not approved: {why}")
+                else:
+                    prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews", "-f",
+                               "event=APPROVE", "-f", f"commit_id={head}", timeout=60)
+                    print(f"approved {what} at {head[:7]}")
+            except Exception as failure:
+                failed(f"not approved: {prwatch.one_line(failure)}")
+        elif verdict == "request":
+            print("verdict: the findings stand, no approval")
+        if note and pr["state"] == "OPEN":
+            try:
+                print(post_note(repo, number, note))
+            except Exception as failure:
+                failed(f"triage note not posted: {prwatch.one_line(failure)}")
+        if do_mark:
+            try:
+                mark(config, repo, number, head)
+            except Exception as failure:
+                failed(f"not marked: {prwatch.one_line(failure)}")
+    finally:                                              # a claim left behind blocks the PR for 2 h
+        released = release_pass(config, repo, number, session)
+    if not released:
+        return REFUSED
+    return 1 if problems else 0
+
+
+def pass_main(config, action, args):
+    if action == "start-pass":
+        if len(args) != 3:
+            sys.exit("usage: watch-prs.py start-pass <repo> <pr> <session>")
+        repo, number = pr_args(config, args)
+        sys.exit(start_pass(config, repo, number, session_arg(args[2])))
+    usage = ("usage: watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|none] "
+             "[--note <file>] [--no-mark]")
+    if len(args) < 4:
+        sys.exit(usage)
+    repo, number = pr_args(config, args)
+    if not re.fullmatch(r"[0-9a-fA-F]{7,40}", args[3]):
+        sys.exit(f"not a commit: {args[3]!r}")
+    verdict, note, do_mark, rest = "none", None, True, args[4:]
+    while rest:
+        option = rest.pop(0)
+        if option == "--no-mark":
+            do_mark = False
+        elif option in ("--verdict", "--note") and rest:
+            value = rest.pop(0)
+            if option == "--verdict" and value not in ("approve", "request", "none"):
+                sys.exit(usage)
+            verdict, note = (value, note) if option == "--verdict" else (verdict, value)
+        else:
+            sys.exit(usage)
+    if note and not os.path.isfile(note):
+        sys.exit(f"no note file: {note}")
+    sys.exit(end_pass(config, repo, number, session_arg(args[2]), args[3], verdict, note, do_mark))
+
+
 def main():
     if len(sys.argv) < 2 or sys.argv[1] not in ("check", "waiting", "mark", "claim", "release", "heartbeat", "owner",
-                                                "hide", "resolve", "threads", "tidy"):
+                                                "hide", "resolve", "threads", "tidy", "start-pass", "end-pass"):
         sys.exit(__doc__)
     config = prwatch.load()
-    if sys.argv[1] in ("claim", "release", "heartbeat", "owner"):
+    if sys.argv[1] in ("start-pass", "end-pass"):
+        pass_main(config, sys.argv[1], sys.argv[2:])
+    elif sys.argv[1] in ("claim", "release", "heartbeat", "owner"):
         claims_main(config, sys.argv[1], sys.argv[2:])
     elif sys.argv[1] in ("hide", "resolve", "threads"):
         steps_main(config, sys.argv[1], sys.argv[2:])

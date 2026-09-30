@@ -137,7 +137,7 @@ BOOK = "bookkeeping"
 HOME = os.path.expanduser("~").rstrip("/")
 USER = os.path.basename(HOME)
 TICKET_FILE = re.compile(r"/([A-Z][A-Z0-9]+-\d+)\.xml$")
-PASS_END = re.compile(r"watch-prs\.py['\"]?\s+release\b|review-status\.py['\"]?\s+--final\b")
+PASS_END = re.compile(r"watch-prs\.py['\"]?\s+(?:release|end-pass)\b|review-status\.py['\"]?\s+--final\b")
 WRITES = re.compile(r"\s(?:-f|-F|--field|--raw-field|--input)\s|-X\s*(?:POST|PATCH|PUT|DELETE)\b")
 FINDING_CHECK = re.compile(r"\b(?:verify|verifies|disprove|finding|critic)", re.I)
 LOCAL_PATH = re.compile(r"(?:~|/(?:Users|home|private|var|tmp|Applications|Volumes|opt|Library))/[^\s'\"`,;)]*")
@@ -230,8 +230,9 @@ def action(name, given, roots):
     if name != "Bash":
         return BOOK, "status" if name in ("Write", "Edit", "MultiEdit", "TaskStop") else "session"
     command, said = str(given.get("command") or ""), str(given.get("description") or "").strip()
-    for pattern, what in ((r"watch-prs\.py['\"]?\s+claim\b", "claim"),
-                          (r"watch-prs\.py['\"]?\s+(?:release|mark)\b", "end of pass"),
+    for pattern, what in ((r"watch-prs\.py['\"]?\s+start-pass\b", "start of pass"),
+                          (r"watch-prs\.py['\"]?\s+claim\b", "claim"),
+                          (r"watch-prs\.py['\"]?\s+(?:release|mark|end-pass)\b", "end of pass"),
                           (r"watch-prs\.py['\"]?\s+(?:hide|tidy)\b|/dismissals|minimizeComment|REQUEST_CHANGES",
                            "lock"),
                           (r"review-status\.py|^\s*rm\s|\.workflows\b|\.agents\.json", "status"),
@@ -265,11 +266,11 @@ def writes(command):
 
 def pass_start(calls, before):
     """Where this pass began in the session log, before its loop started at `before`: the pr-review skill loaded, or
-    else its first settings lookup, or else its claim or lock; never before the last pass that ended in the session.
+    else its first settings lookup, or else its start-pass, claim or lock; never before the last pass that ended in the session.
     A session a person opened holds their own work too, and may review one PR after another."""
     command = lambda index: str(calls[index][1].get("command") or "") if calls[index][0] == "Bash" else ""
     anchor = next((index for index in range(before - 1, -1, -1)
-                   if re.search(r"watch-prs\.py['\"]?\s+claim\b|REQUEST_CHANGES", command(index))), None)
+                   if re.search(r"watch-prs\.py['\"]?\s+(?:claim|start-pass)\b|REQUEST_CHANGES", command(index))), None)
     if anchor is None:
         return before
     ended = max((index + 1 for index in range(anchor) if PASS_END.search(command(index))), default=0)

@@ -4,6 +4,8 @@ or not (exit 1) with FAKE_CLAUDE=logged-out. Otherwise it plays the interactive 
 it logs its arguments, its folder and its PR_WATCH_* environment to $HOME/.fake-gh/claude.log, then does the pass
 FAKE_CLAUDE names, with the commands its prompt gives (read as a shell reads them: a path with a space is quoted):
     pass (default)  claim, post the "reviewing" lock, mark, dismiss the lock, release; then it waits, open for questions
+    two             start-pass, then end-pass --verdict approve: the pass's bookkeeping as the skill does it; then waits
+    start           start-pass, then it waits: a pass with its status loop that runs past its time limit
     hang            claim and post the lock, then it waits: a pass that runs past its time limit
     ask             it waits before it does anything: a question on the screen (trust this folder?)
     fail            exits at once with an error, as a Claude Code that cannot start
@@ -63,7 +65,13 @@ def main():
         return wait()
     prompt = ARGS[0]
     number, full = found(r"Review PR (\d+) of (\S+) \(", prompt)
-    watch, _, name, _, _, session = shlex.split(found(r"Claim the pass before the lock: (.+?) \(exit 3", prompt)[0])
+    watch, _, name, _, session = shlex.split(found(r"Start the pass in one call: (.+?) \(it claims", prompt)[0])
+    if mode in ("two", "start"):                       # the pass as the skill runs it: its bookkeeping in two calls
+        started = run("start-pass", ["/usr/bin/python3", watch, "start-pass", name, number, session])
+        if started.returncode == 0 and mode == "two":
+            [head] = found(r"head: ([0-9a-f]{40}) ", started.stdout)
+            run("end-pass", ["/usr/bin/python3", watch, "end-pass", name, number, session, head, "--verdict", "approve"])
+        return wait()
     head = run("head", ["gh", "pr", "view", number, "-R", full, "--json", "headRefOid", "-q", ".headRefOid"]).stdout.strip()
     if run("claim", ["/usr/bin/python3", watch, "claim", name, number, head, session]).returncode != 0:
         wait()

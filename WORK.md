@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: Whose PRs get reviewed: Allow list or Deny list.
+The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: no second pass for a head already reviewed (item 1), then the finished pass leaving Reviewing now, the author line, Same Wi-Fi.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -40,13 +40,31 @@ One feature per commit, pushed to `main` as soon as its tests pass.
 By use: faster builds, reviews that are right, reviews that run by themselves, errors, teams. The README pictures
 are retaken at every release (item 2).
 
-1. **Whose PRs get reviewed: Allow list or Deny list.** One switch in Settings between two modes (the maintainer's
+1. **No second pass for a head already reviewed.** The maintainer: "why are we reviewing again? did the checksum of the
+   branch change?" (billing#58 was approved twice on the same head: a check that read the marks just before Review
+   now's pass saved its own reported the push again). The watcher rereads the mark before an event, and a pass never
+   starts for a head already reviewed with nothing new. Spec: `~/Workspace/pr-watch-tools/specs/nodouble.md`.
+2. **A finished pass leaves Reviewing now at once.** The maintainer: "review done, 2/6" (the card said "Reviewing ·
+   2/6 Ticket" next to "review done · open for questions", while GitHub already showed the finished lock and the
+   triage note). A pass of this Mac that ended wins over older GitHub data, and its end checks that PR right away.
+   Spec: `~/Workspace/pr-watch-tools/specs/passend.md`.
+3. **The author on its own line, as GitHub does.** The maintainer: "I don't like how names are displayed ... github
+   handles this better". Under the title a small line "#215 by Lena Kim" (the name no longer after the title,
+   where it wrapped alone); Recent puts it in its time line. Mockup A: `~/Workspace/pr-watch-tools/mockups/author-A.png`.
+   Also the reviewing card's two session lines become one: "by session 35fba710 · Open terminal · Stop" (the maintainer:
+   "seems redundant now that we have open terminal button"). Spec: `~/Workspace/pr-watch-tools/specs/authorline.md`.
+4. **Open on your phone over the same Wi-Fi, instead of Tailscale.** The maintainer: "is it possible to avoid all that
+   and use local network access only?" (the Mac's tailnet is the company's VPN, the phone's another), then "undo
+   tailscale integration". The Tailscale code goes; Settings → Open on your phone: the dashboard listens on the Mac's
+   Wi-Fi address only while on, answers only the local network, token still required, stops by itself on another
+   network; the terminal and setup stay Mac-only. Spec: `~/Workspace/pr-watch-tools/specs/wifi.md`.
+5. **Whose PRs get reviewed: Allow list or Deny list.** One switch in Settings between two modes (the maintainer's
    words: "a whitelist and a blacklist, two switchable modes, for whose PRs to review"): Deny list (default; review
    everyone but these people; empty = everyone, as today) or Allow list (review only these people). A PR left out gets
    no Your turn card, no automatic review, no review notifications, but is not invisible: a collapsed "Not reviewed
    (Deny list): 3" line. The stale-main guard ignores the lists (merge safety, not reviews). Setup page and Settings;
    the watcher, the dashboard and the background sessions read the same rule.
-2. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
+6. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
    explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
    "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
    moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
@@ -57,7 +75,7 @@ are retaken at every release (item 2).
    a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
    is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
    Readable in every theme and at phone width. A test checks every step points at an element that exists.
-3. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
+7. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
    words: "all I care is that those agents and other apps and processes are stopped"): the watcher's launchd job
    (booted out, plist deleted), the tmux review sessions (a running pass stopped, its lock off the PR), every dashboard
    server of this install, the login item, and the app itself; at the end it checks and shows "Nothing of PR Watch is
@@ -69,11 +87,11 @@ are retaken at every release (item 2).
    touches the user's own files (ticket notes, review records in the tickets folder). The app then moves itself to the
    Trash and quits; a checkout removes its Desktop app instead. Dragging the app to the Trash without Uninstall: the
    watcher notices its scripts are gone and says so once (Errors), instead of failing every minute.
-4. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+8. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
    broken state, read-only folders, launchctl and notification failures).
-5. **My PRs: a private review of your own PRs.** A separate My PRs view (the maintainer: "a separate review page for
+9. **My PRs: a private review of your own PRs.** A separate My PRs view (the maintainer: "a separate review page for
    the user itself, that won't display comments or status in the GitHub PR, all will happen in that separate view,
    otherwise it would look like the user is leaving themselves comments"). It lists your open PRs with Review now;
    with automatic review on, a new push is reviewed again (in the working hours). Nothing goes to GitHub: no lock, no

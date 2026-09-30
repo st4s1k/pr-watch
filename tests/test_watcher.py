@@ -487,6 +487,9 @@ class Watcher(unittest.TestCase):
             self.assertEqual((check.returncode, check.stdout), (0, "PR 80 (52 lines): pushed 0800000 -> 0808080\n"))
             self.assertIn("web PR 77: review threads not read: gh api graphql: gh: API rate limit exceeded", check.stderr)
             self.assertNotIn("threads", marks(), "no baseline from a failed read")
+            alone = box.run(WATCH + ["check", "web", "80"])   # Review now: its PR alone, the others not read
+            self.assertEqual((alone.returncode, alone.stdout, alone.stderr),
+                             (0, "PR 80 (52 lines): pushed 0800000 -> 0808080\n", ""))
             before = marks()["at"]
             done = box.run(WATCH + ["mark", "web", "77", head])
             self.assertEqual(done.returncode, 0, done.stderr)

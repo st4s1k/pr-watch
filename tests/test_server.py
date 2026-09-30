@@ -2160,12 +2160,13 @@ class BackgroundSessions(unittest.TestCase):
         self.box.edit_config(lambda c: [repo.update(auto_review=True) for repo in c["repos"] if repo["name"] == "web"])
         self.assertIn("web PR 81: background review asked for from the dashboard", self.box.state_file("actions.log"))
         self.api.call("/api/action", {"action": "review-stop", "repo": "api", "pr": 209})    # stopped: nothing runs
-        self.assertEqual(review_now("api", 209), (200, "api #209: review starting in the background"))
+        self.assertEqual(review_now("api", 209), (200, "api #209 is 2nd in line: it starts at the first check after "
+                                                       "web #81"))
         started = lambda: [args[args.index("-s") + 1] for args in self.box.tmux()   # noqa: E731
                            if args[0] == "new-session" and "pr-watch-timer" not in args]
-        self.assertEqual(self.box.wait_for(started), ["pr-watch-api-209"], "at once: the latest ask goes first")
+        self.assertEqual(self.box.wait_for(started), ["pr-watch-web-81"], "at once, in press order: web #81 was first")
         waiting = lambda: sorted(entry["pr"] for entry in json.loads(self.box.state_file("background/queue.json")))  # noqa
-        self.assertTrue(self.box.wait_for(lambda: waiting() == [81, 215]), waiting())
+        self.assertTrue(self.box.wait_for(lambda: waiting() == [209, 215]), waiting())
         self.box.repo("acme/web", lambda data: [pr.update(headRefOid="7" * 40) for pr in data["prs"] if pr["number"] == 77])
         self.box.edit_config(lambda c: c["auto_review"].update(max_lines=100))
         self.assertEqual(review_now("web", 77), (400, "web #77: no review: it has 320 lines, over automatic review's "

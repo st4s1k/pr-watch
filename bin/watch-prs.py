@@ -2,8 +2,10 @@
 """Tells which open PRs need a review pass, so a scheduled run only works when something changed.
 
 Usage:
-    watch-prs.py check [<repo>]               one line per PR that needs a pass, smallest first.
+    watch-prs.py check [<repo> [<pr>]]        one line per PR that needs a pass, smallest first.
                                               With <repo> (short name or owner/repo): "PR 12 (40 lines): reason".
+                                              With <pr> too: that PR's line alone, its PR the only one read
+                                              (Review now: it answers at once).
                                               Without: every configured repo, lines prefixed with its name.
     watch-prs.py waiting                      the list a session reads: "PRs waiting for a review pass ...:" and
                                               then `check` over every repo; nothing when none waits. A repo that
@@ -233,20 +235,25 @@ def check(config, repo):
     return check_with_count(config, repo)[0]
 
 
-def check_with_count(config, repo):
-    """(lines for one repo, smallest PR first; open PRs not by the reviewer)."""
+def check_with_count(config, repo, only=None):
+    """(lines for one repo, smallest PR first; open PRs not by the reviewer). only: that PR's line alone, and
+    only its reviews and threads read."""
     path = prwatch.review_state_file(config, repo)
     state = load(path)
-    prs = prwatch.gh(repo["host"], "pr", "list", "-R", repo["repo"], "--state", "open", "--json",
-                     "number,author,headRefOid,title,additions,deletions,isDraft") or []
-    open_numbers = {str(pr["number"]) for pr in prs}
-    with locked(path):                                # drop closed PRs; write only if something changed
-        fresh = load(path)
-        gone = [number for number in fresh if number not in open_numbers]
-        for number in gone:
-            del fresh[number]
-        if gone:
-            save(path, fresh)
+    fields = "number,author,headRefOid,title,additions,deletions,isDraft"
+    if only is not None:                              # read on its own: also a PR past the list's first page
+        pr = prwatch.gh(repo["host"], "pr", "view", str(only), "-R", repo["repo"], "--json", fields + ",state")
+        prs = [pr] if pr and pr.get("state") == "OPEN" else []
+    else:
+        prs = prwatch.gh(repo["host"], "pr", "list", "-R", repo["repo"], "--state", "open", "--json", fields) or []
+        open_numbers = {str(pr["number"]) for pr in prs}
+        with locked(path):                            # drop closed PRs; write only if something changed
+            fresh = load(path)
+            gone = [number for number in fresh if number not in open_numbers]
+            for number in gone:
+                del fresh[number]
+            if gone:
+                save(path, fresh)
     branch = default_branch(repo)
     latest = branch_sha(repo, branch)
     lines, baselines = [], {}
@@ -520,8 +527,11 @@ def main():
         if failures:
             sys.exit(1)
     elif sys.argv[1] == "check":
+        if len(sys.argv) > 3 and not sys.argv[3].isdigit():
+            sys.exit("usage: watch-prs.py check [<repo> [<pr>]]")
         if len(sys.argv) > 2:
-            lines, count = check_with_count(config, prwatch.find_repo(config, sys.argv[2]))
+            lines, count = check_with_count(config, prwatch.find_repo(config, sys.argv[2]),
+                                            sys.argv[3] if len(sys.argv) > 3 else None)
             for line in lines:
                 print(line)
             if os.environ.get("PR_WATCH_COUNT") == "1":

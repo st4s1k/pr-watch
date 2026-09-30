@@ -12,9 +12,10 @@ Usage:
                                          On a finished pass it is Close: the window closes now, not 30 min later
                                          (a recheck you asked for there that holds a claim is ended as by Stop).
     background.py close <repo> <pr>      the same
-    background.py review-now <repo> <pr> Review now: puts that PR first in line for a pass, decided as its event
-                                         would be (nothing new since its last pass, working hours, size, daily
-                                         limit: each says why it waits or does not start), and starts it now when
+    background.py review-now <repo> <pr> Review now: puts that PR in line for a pass, ahead of the PRs that only
+                                         came in (several asks in press order), decided as its event would be
+                                         (nothing new since its last pass, working hours, size, daily limit: each
+                                         says why it waits or does not start), and starts it now when
                                          no pass runs or starts and the watcher is not paused (in Manual a PR in
                                          line waits for Check now). The dashboard's card has the same button.
     background.py end-all                every session, as Stop or Close (uninstall.sh: nothing closes them later)
@@ -83,6 +84,7 @@ The paths in the session's command and prompt are quoted for a shell: the deskto
 PR_WATCH_TMUX and PR_WATCH_CLAUDE replace tmux and claude (the tests point one at nothing: a Mac without it);
 PR_WATCH_NOW fixes the clock.
 """
+import contextlib
 import fcntl
 import glob
 import json
@@ -649,7 +651,7 @@ def mended(config, message, repo=None):
 
 def take_next(config, needs, now, pick=True, skip=()):
     """The queue's turn: the PRs that no longer need a pass dropped (all of them while background sessions are off),
-    and with `pick` the next one to start: the ones asked for with Review now first (the latest ask first), then
+    and with `pick` the next one to start: the ones asked for with Review now first (in press order), then
     smallest first, a retry after its time limit last; not of a repo in `skip`. Returns (repo, entry), or None. It
     stays on the queue until it has started."""
     path = home(config, "queue.json")
@@ -682,9 +684,9 @@ def take_next(config, needs, now, pick=True, skip=()):
 
 
 def in_order(entries):
-    """The line's order: the ones asked for with Review now first (the latest ask first; a tie: the one put in line
-    last), then smallest first, a retry after its time limit last."""
-    asked = sorted((e for e in reversed(entries) if e.get("asked")), key=lambda e: e.get("at") or "", reverse=True)
+    """The line's order: the ones asked for with Review now first, in the order they were asked for (a tie: the one
+    put in line first), then smallest first, a retry after its time limit last."""
+    asked = sorted((e for e in entries if e.get("asked")), key=lambda e: e.get("at") or "")
     return asked + sorted((e for e in entries if not e.get("asked")),
                           key=lambda e: (bool(e.get("retried")), e.get("lines") or 0, e.get("at") or ""))
 
@@ -911,12 +913,15 @@ def end(config, repo_name, number, by="the dashboard"):
 
 # ---------- Review now ----------
 
-def review_now(config, repo, number, by="the dashboard"):
-    """Review now (a card's button, `pr-watch-ctl.sh review-now`): one PR put first in line for a background pass,
-    decided as its event would be: one that needs a pass (`watch-prs.py check`: nothing new since its last pass is
-    no review), in the working hours, and within the size and daily limits (counted then); outside the hours it
-    waits for them. Returns (ok, message, start): start is True when no pass runs or starts and the watcher is not
-    paused, so the caller runs start_now() instead of leaving the start to the next check."""
+def review_now(config, repo, number, by="the dashboard", turn=None):
+    """Review now (a card's button, `pr-watch-ctl.sh review-now`): one PR put in line for a background pass, ahead of
+    the PRs that only came in (several asks in press order), decided as its event would be: one that needs a pass
+    (`watch-prs.py check` on that PR: nothing new since its last pass is no review), in the working hours, and
+    within the size and daily limits (counted then); outside the hours it waits for them. Returns (ok, message,
+    start): start is True when no pass runs or starts and the watcher is not paused, so the caller runs start_now()
+    instead of leaving the start to the next check. turn: the dashboard's, entered to put the PR in line: presses
+    read GitHub side by side, then go in line in the order they came in."""
+    turn = turn or contextlib.nullcontext()
     short = f"{repo['name']} #{number}"
     first = "the first check" if prwatch.interval_of(config) else "the first Check now"   # Manual: only Check now
     on, why = active(config)
@@ -930,14 +935,17 @@ def review_now(config, repo, number, by="the dashboard"):
     claim = prwatch.live_claims(config).get((repo["name"], number))
     if claim:
         return False, f"{short}: session {str(claim.get('session'))[:8]} reviews it now", False
-    if (found["queue"].get(key) or {}).get("why") == "auto":
+    def hurried():
         # in line and counted, waiting for its PR to be quiet: Review now does not wait (one that waits for the
         # hours is decided below, as a new ask, and counted then)
         hurry(config, repo, number)
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
         if not prwatch.working_hours(config, prwatch.clock().astimezone())["active"]:   # the hours ended meanwhile
             return True, f"{short} waits for the working hours: its review starts at {hours_start(config, first)}", False
-        return (True, *next_start(config, found, short, first))
+        return (True, *next_start(config, key, short, first))
+    if (found["queue"].get(key) or {}).get("why") == "auto":
+        with turn:
+            return hurried()
     pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "state,isDraft,author",
                     timeout=60)
     if pr["state"] != "OPEN" or pr["isDraft"] or pr["author"]["login"] == repo["me"]:
@@ -947,16 +955,23 @@ def review_now(config, repo, number, by="the dashboard"):
     if line is None:
         return False, f"{short}: no review: nothing new since its last pass", False
     lines = prwatch.lines_in(line)
-    auto, text = prwatch.review_decision(config, repo, lines)
-    if not auto and not text.startswith(prwatch.OUTSIDE):
-        return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
-    queue(config, repo, number, lines, "auto" if auto else "hours", asked=True)
-    if auto:
-        prwatch.count_auto(config)
-    prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
-    if not auto:
-        return True, f"{short} waits for the working hours: its review starts at {hours_start(config, first)}", False
-    return (True, *next_start(config, found, short, first))
+    with turn:                                            # the daily limit, and the line, one press at a time
+        waiting = listing(config)["queue"].get(key)       # put in line meanwhile: the same card on two pages, a push
+        if waiting and not waiting.get("quietUntil"):
+            return True, f"{short} is in line already", False
+        if waiting and waiting.get("why") == "auto":
+            return hurried()
+        auto, text = prwatch.review_decision(config, repo, lines)
+        if not auto and not text.startswith(prwatch.OUTSIDE):
+            return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
+        queue(config, repo, number, lines, "auto" if auto else "hours", asked=True)
+        if auto:
+            prwatch.count_auto(config)
+        prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
+        if not auto:
+            return True, f"{short} waits for the working hours: its review starts at {hours_start(config, first)}", \
+                False
+        return (True, *next_start(config, key, short, first))
 
 
 def hours_start(config, first):
@@ -964,36 +979,49 @@ def hours_start(config, first):
     return start if prwatch.interval_of(config) else f"{first} from {start}"
 
 
-def next_start(config, found, short, first):
-    """Review now's (message, start) for a PR first in line."""
+def next_start(config, key, short, first):
+    """Review now's (message, start) for a PR just put in line: its place there, in press order behind the PRs
+    asked for before it (Review now on several cards)."""
     if prwatch.off_state(config):
         return f"{short} is in line: its review starts at {first} after you power the watcher on", False
     if prwatch.pause_state(config):
         return f"{short} is in line: its review starts at {first} after you resume", False
-    if any(entry["phase"] == "reviewing" for entry in found["sessions"].values()):
+    found = listing(config)
+    place = (found["queue"].get(key) or {}).get("place") or 1
+    ahead = [other.replace("#", " #") for other, entry in found["queue"].items() if entry.get("place") == place - 1]
+    runs = any(entry["phase"] == "reviewing" for entry in found["sessions"].values())
+    start = not runs and not starting(config)             # starting: another PR's clone or fetch runs
+    if place > 1 and ahead:
+        return f"{short} is {ordinal(place)} in line: it starts at {first} after {ahead[0]}", start
+    if runs:
         return f"{short} is first in line: it starts at {first} after the review that runs now", False
-    if starting(config):                                  # another PR's start: its clone or fetch runs
+    if not start:
         return f"{short} is first in line: it starts at {first} after the review starting now", False
     return f"{short}: review starting in the background", True
 
 
+def ordinal(number):
+    return f"{number}{'th' if 11 <= number % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th')}"
+
+
 def hurry(config, repo, number):
-    """Review now on a PR in its quiet wait: its entry is asked for (first in line, no wait), and stays counted as
-    it was."""
+    """Review now on a PR in its quiet wait: its entry is asked for (in line with the other asks, no wait), and stays
+    counted as it was."""
     path = home(config, "queue.json")
     with locked(path):
         entries = load(path, [])
-        for entry in entries:
-            if (entry.get("repo"), entry.get("pr")) == (repo["name"], number):
-                entry.update(asked=True, at=stamp(prwatch.clock()))
-        prwatch.write_json(path, entries)
+        mine = [entry for entry in entries if (entry.get("repo"), entry.get("pr")) == (repo["name"], number)]
+        for entry in mine:                                # to the end: asked in the same second, press order holds
+            entry.update(asked=True, at=stamp(prwatch.clock()))
+        prwatch.write_json(path, [entry for entry in entries if entry not in mine] + mine)
 
 
 def waiting_line(repo, number):
     """The PR's line in `watch-prs.py check` ("PR 215 (2 lines): new PR by lena: ..."): it needs a pass (new, a
     push, a reply or review, a resolved comment, main moved after an approval), or None. Raises RuntimeError when
     the check fails."""
-    run = subprocess.run([sys.executable, WATCH, "check", repo["name"]], capture_output=True, text=True, timeout=120)
+    run = subprocess.run([sys.executable, WATCH, "check", repo["name"], str(number)], capture_output=True, text=True,
+                         timeout=120)
     if run.returncode != 0:                               # the last line of its traceback says what gh answered
         last = (run.stderr.strip().splitlines() or ["watch-prs.py check failed"])[-1]
         raise RuntimeError(prwatch.one_line(re.sub(r"^\w*(Error|Exception): ", "", last), 200))

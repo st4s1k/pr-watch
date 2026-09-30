@@ -2227,6 +2227,62 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(buttons), [], "automatic review off: no background pass to start")
         self.assertEqual(page.errors(), [])
 
+    def test_review_now_on_several_cards_at_once(self):
+        """The maintainer: "I had multiple YOUR TURN and I couldn't press both review now until one is reviewing now".
+        Each control is busy only for its own request: Pause works while a Review now is on its way, and a second
+        card can be pressed within a second of the first. A press only puts its PR in line and answers at once, also
+        while the start takes long (here a fetch that waits until the test lets it go); the second card says its place
+        and the PR it starts after."""
+        box = Sandbox()                                   # its own server: api #215 and #209 wait, nothing runs
+        self.addCleanup(box.close)
+        installed = box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)   # a watcher to pause
+        box.background_on()
+        slow, go = os.path.join(box.home, "slow-git"), os.path.join(box.home, "fetch-go")
+        os.makedirs(slow)                                 # git whose fetch (the start of a pass) waits for `go`
+        with open(os.path.join(slow, "git"), "w") as out:
+            out.write(f'#!/bin/sh\ncase " $* " in *" fetch "*) i=0; while [ ! -e "{go}" ] && [ $i -lt 600 ]; do '
+                      f'sleep 0.1; i=$((i+1)); done;; esac\nexec /usr/bin/git "$@"\n')
+        os.chmod(os.path.join(slow, "git"), 0o755)
+        box.edit_config(lambda c: c["auto_review"].update(max_lines=1))
+        proc, base, token = box.start_server(env={"PATH": f"{slow}:{box.env['PATH']}", "FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
+        button = lambda n: f"(document.querySelector('#pr-api-{n} .acts .revnow') || {{}}).textContent"  # noqa: E731
+        line = lambda n: f"(document.querySelector('#pr-api-{n} .bgline.queued') || {{}}).textContent"   # noqa: E731
+        page.js("window.realPost = post; post = (path, body) => body.action === 'review-now' ? new Promise(go =>"
+                " setTimeout(go, 3000)).then(() => realPost(path, body)) : realPost(path, body); 0")
+        page.click("#pr-api-215 [data-revnow]")           # on its way for 3 s: Pause meanwhile
+        page.click("#pauseBtn")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        page.click("#dlgB2")                               # Until I resume
+        self.assertEqual(page.wait("document.getElementById('toastText').textContent === "
+                                   "'Watcher paused until you resume' && $('pauseBtn').textContent"), "Resume")
+        self.assertEqual(page.js(button(215)), "Queuing…", "the card's own request is still on its way")
+        page.wait("(document.querySelector('#pr-api-215 .bgline.refused') || {}).textContent")
+        page.click("#pauseBtn")                            # Resume
+        page.wait("document.getElementById('toastText').textContent.startsWith('Watcher running')")
+        box.edit_config(lambda c: c["auto_review"].update(max_lines=None))
+        page.js("window.took = {}; post = (path, body) => realPost(path, body)"
+                ".then(a => { if (body.action === 'review-now') took[body.pr] = a.message; return a; }); 0")
+        page.click("#pr-api-209 [data-revnow]")           # 209 reads GitHub longer (replies, reviews) than 215
+        page.click("#pr-api-215 [data-revnow]")           # at once: not held back by the first card's request
+        self.assertEqual(page.wait("Object.keys(took).length === 2 && took"),
+                         {"209": "api #209: review starting in the background",
+                          "215": "api #215 is 2nd in line: it starts at the first check after api #209"},
+                         "both answered while the start's fetch still waits, in press order")
+        self.assertEqual(page.wait(f"{line(215)}.includes('2nd') && {line(215)}"),
+                         "Review queued · 2nd in line · starts after api #209")
+        self.assertEqual([page.js(button(209)), page.js(button(215))], ["Queued ✓", "Queued ✓"])
+        open(go, "w").close()
+        self.assertTrue(box.wait_for(lambda: "pr-watch-api-209" in box.state_file("background/sessions.json")),
+                        "the first pressed starts first")
+        queued = lambda: [(e["pr"], e.get("asked")) for e in json.loads(box.state_file("background/queue.json"))]  # noqa
+        self.assertTrue(box.wait_for(lambda: queued() == [(215, True)]), queued())
+        page.js("load()")
+        self.assertEqual(page.wait(f"document.querySelector('#pr-api-209.card.reviewing') && {line(215)}"),
+                         "Review queued · starts after api #209")
+        self.assertEqual(page.errors(), [])
+
     def test_review_now_answers_at_once_on_its_card(self):
         """The maintainer pressed Review now and nothing on the page changed for four minutes, until the pass started:
         "otherwise it seems like the app ignored my input". The press answers at once: Queuing…, then Queued ✓ and
@@ -2269,10 +2325,10 @@ class Pages(unittest.TestCase):
             page.js(f"window.kept = JSON.stringify(state); {change}; renderPrs()")
             self.assertEqual(page.js(line), said)
             page.js("state = JSON.parse(kept); renderPrs()")
-        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # web #81 asked for later: 215 is 2nd
-            json.dump(entry + [dict(entry[0], repo="web", pr=81, at="2999-01-01T00:00:00Z")], out)
+        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # web #81 asked for first: 215 is 2nd
+            json.dump(entry + [dict(entry[0], repo="web", pr=81, at="2000-01-01T00:00:00Z")], out)
         page.js("load()")
-        self.assertEqual(page.wait(f"{line}.includes('2nd') && {line}"), "Review queued · 2nd in line · starts after api #209")
+        self.assertEqual(page.wait(f"{line}.includes('2nd') && {line}"), "Review queued · 2nd in line · starts after web #81")
         with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:   # nothing runs: it starts
             json.dump({}, out)
         with open(os.path.join(box.state, "background", "queue.json"), "w") as out:

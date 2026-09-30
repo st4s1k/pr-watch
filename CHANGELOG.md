@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.15.0 · 2026-09-30
 
 ### Open the dashboard from your phone (Tailscale)
 - **Added** Settings → **Open on your phone**: one switch. On, it adds one Tailscale serve rule on this Mac and shows

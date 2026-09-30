@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Jira team and tickets folder in the setup
+- **Added** The setup's Jira block asks for the tickets folder (where Claude keeps its notes on each ticket and its
+  review records; empty: ~/tickets) and, with Jira on, your Jira team (your team's value in the ticket's Team field,
+  so Claude can tell your team's tickets from others'). Before, only ⚙ Settings or a team preset set them.
+- **Changed** An empty local folder of a repo in ⚙ Settings shows, in grey, where its reviews run instead: "a copy
+  pr-watch keeps in <state folder>/checkouts/<repo>". The setup's "Where reviews run" line names the same folder.
+
 ## v1.12.0 · 2026-09-30
 
 ### The author's name on every card

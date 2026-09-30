@@ -16,8 +16,8 @@
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
 #                                        pass now (claim released, lock dismissed), or closes its finished window
 #                   review-now <repo> <pr>               puts that PR in line for a background review pass,
-#                                        asks in press order, as its event would (working hours, size, daily
-#                                        limit say why it waits)
+#                                        asks in press order, as its event would at any hour (nothing new,
+#                                        size, daily limit say at once why it does not start)
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3

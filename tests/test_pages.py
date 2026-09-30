@@ -2574,6 +2574,11 @@ class Pages(unittest.TestCase):
         page.js("load()")
         page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === 'review: next in the background'")
         self.assertEqual(page.js(buttons), [], "not on a card already in line")
+        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # 209's event waits for the hours
+            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "hours", "at": "2026-09-25T22:00:00Z"}], out)
+        page.js("load()")
+        page.wait("((document.querySelector('#pr-api-209 .pills .note') || {}).textContent || '').startsWith('review: at ')")
+        self.assertEqual(page.js(buttons), ["pr-api-209"], "Review now does not wait for the hours")
         box.edit_config(lambda c: c["auto_review"].update(quiet_minutes=5))   # 209's last event 2 min ago
         last = datetime.now(timezone.utc) - timedelta(minutes=2, seconds=5)
         with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
@@ -2641,7 +2646,7 @@ class Pages(unittest.TestCase):
                          "both answered while the start's fetch still waits, in press order")
         self.assertEqual(page.wait(f"{line(215)}.includes('2nd') && {line(215)}"),
                          "Review queued · 2nd in line · starts after api #209")
-        self.assertEqual([page.js(button(209)), page.js(button(215))], ["Queued ✓", "Queued ✓"])
+        self.assertEqual([page.js(button(209)), page.js(button(215))], ["In line", "In line"])
         open(go, "w").close()
         self.assertTrue(box.wait_for(lambda: "pr-watch-api-209" in box.state_file("background/sessions.json")),
                         "the first pressed starts first")
@@ -2654,8 +2659,10 @@ class Pages(unittest.TestCase):
 
     def test_review_now_answers_at_once_on_its_card(self):
         """The maintainer pressed Review now and nothing on the page changed for four minutes, until the pass started:
-        "otherwise it seems like the app ignored my input". The press answers at once: Queuing…, then Queued ✓ and
-        when it starts, from the server's answer; a refusal says why in red; a reload keeps the queued line."""
+        "otherwise it seems like the app ignored my input". The press answers at once: Queuing…, then In line and
+        when it starts, from the server's answer; a refusal says why in red; a reload keeps the queued line. The
+        maintainer, on a card that said "Review queued · starts at 08:00" and "notify only (outside 08:00–23:00)":
+        "so I'm a hostage of working hours". In line, the card says only its queue line, and never waits for them."""
         box = Sandbox()                                   # its own server: api #209 in its pass, #215 waits
         self.addCleanup(box.close)
         box.background_on()
@@ -2681,18 +2688,22 @@ class Pages(unittest.TestCase):
         page.js("post = realPost")
         page.click("#pr-api-215 [data-revnow]")
         self.assertEqual(page.wait(f"{line} && {line}"), "Review queued · starts after api #209")
-        self.assertEqual(page.js(button), ["Queued ✓", True])
+        self.assertEqual(page.js(button), ["In line", True])
         self.assertIsNone(page.js(refused), "a press that works says no more why not")
         entry = json.loads(box.state_file("background/queue.json"))
         self.assertEqual([(e["pr"], e.get("asked")) for e in entry], [(215, True)])
         page.js("window.before = true; location.reload()")   # the queue entry is on the server; the new page, not this one
         self.assertEqual(page.wait(f"!window.before && document.getElementById('pr-api-215') && {line}"),
                          "Review queued · starts after api #209")
-        self.assertEqual(page.js(button), ["Queued ✓", True])
+        self.assertEqual(page.js(button), ["In line", True])
+        notes = "[...document.querySelectorAll('#pr-api-215 .pills .note')].map(n => n.textContent)"
+        outside = ("state.autoReview.hours = {active: false, from: '08:00'}; allPrs().find(p => p.number === 215)"
+                   ".review = {auto: false, text: 'notify only (outside 08:00–23:00)'}")
         for change, said in (("state.watcher.paused = {since: 'x'}", "Review queued · starts when you resume"),
-                             ("state.autoReview.hours = {active: false, from: '08:00'}", "Review queued · starts at 08:00")):
+                             (outside, "Review queued · starts after api #209")):   # the hours never hold it
             page.js(f"window.kept = JSON.stringify(state); {change}; renderPrs()")
             self.assertEqual(page.js(line), said)
+            self.assertEqual(page.js(notes), [], "in line: its queue line alone says what next")
             page.js("state = JSON.parse(kept); renderPrs()")
         with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # web #81 asked for first: 215 is 2nd
             json.dump(entry + [dict(entry[0], repo="web", pr=81, at="2000-01-01T00:00:00Z")], out)

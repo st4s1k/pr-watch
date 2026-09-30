@@ -118,7 +118,7 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .card .acts .busy { opacity: .5; pointer-events: none; }
 .card .unblock { color: var(--muted); }
 .card .unblock:hover { color: var(--red); }
-.card .acts .revnow:disabled { color: var(--muted); cursor: default; text-decoration: none; }   /* Queued ✓, Queuing… */
+.card .acts .revnow:disabled { color: var(--muted); cursor: default; text-decoration: none; }   /* In line, Queuing… */
 .card > .bgline.queued .meta { color: var(--blue); font-weight: 550; } .card > .bgline.refused .meta { color: var(--red); }
 .card .acts .revnow svg, .card > .bgline.queued svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
 .card .why { margin: 4px 0 8px; font-size: 13.5px; font-weight: 550; }
@@ -1170,7 +1170,8 @@ function cardOf(pr) {
   if (pr.queued && !asked && bg.active && pr.turn !== "reviewing") notes.push(quiet ? {quiet, unanswered: pr.queued.unanswered, open: pr.queued.open} : pr.queued.why === "hours"   // waits for a background pass
     ? `review: at ${((state.autoReview || {}).hours || {}).from || "the start of the hours"}, in the background`
     : pr.queued.retried ? "review: once more in the background (stopped at its time limit)" : "review: next in the background");
-  else if (pr.review && pr.turn !== "reviewing" && !reviewNowSaid[key]) notes.push(pr.review.auto ? "review: auto" : pr.review.text);
+  else if (pr.review && !asked && pr.turn !== "reviewing" && !reviewNowSaid[key])   // in line: its queue line alone says what next
+    notes.push(pr.review.auto ? "review: auto" : pr.review.text);
   const said = reviewNowSaid[key] && !asked   // why Review now did not start it: in red, where Queued would say when
     ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
   const reviewNow = reviewNowHtml(pr, asked, "Review now"), unblock = unblockHtml(pr), approve = approveHtml(pr);
@@ -1191,9 +1192,9 @@ function heldText(pr) {                                 // the Held pill on a ca
 }
 function reviewNowHtml(pr, asked, label) {              // Review now on a Your turn card, and on its row in the panel
   const bg = state.background || {}, key = `${pr.repo}#${pr.number}`, quiet = pr.queued && pr.queued.quietUntil;
-  return asked ? `<button class="linkbtn revnow" disabled title="In line for a background review: the line under the title says when it starts">Queued ✓</button>`
+  return asked ? `<button class="linkbtn revnow" disabled title="In line for a background review: the line under the title says when it starts">In line</button>`
     : reviewNowPending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
-    : bg.active && pr.turn === "me" && (!pr.queued || quiet) && !pr.claim   // also after a pass that was stopped or failed; waiting for its author: no wait
+    : bg.active && pr.turn === "me" && (!pr.queued || quiet || (!pr.queued.asked && (pr.queued.why === "hours" || ((state.autoReview || {}).hours || {}).active === false))) && !pr.claim   // also after a pass that was stopped or failed; waiting for its author: no wait; for the hours: now
     ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs${pr.level === "comments" ? `. Comments only (${esc(pr.levelWhy)}): comments, never a lock, an approval or a change request` : ""}">${label}${pr.level === "comments" ? " · comments only" : ""}</button>` : "";
 }
 function approveHtml(pr) {                              // a Ready for your approval card: your approval, at the reviewed head
@@ -1227,12 +1228,11 @@ function byline(pr) {                                  // "#215 by Lena Kim" und
 }
 function queuedHtml(pr) {                               // Review now's answer, on its card at once: when its pass starts
   const bg = state.background || {}, q = pr.queued, running = (bg.running || []).map(k => k.replace("#", " #"));
-  const hours = (state.autoReview || {}).hours || {}, manual = Number((state.watcher || {}).interval) === 0;
+  const manual = Number((state.watcher || {}).interval) === 0;
   const place = q.place > 1 ? `${ordinal(q.place)} in line · ` : "";
   const ahead = q.place > 1 ? allPrs().filter(p => p.queued && p.queued.place === q.place - 1)
     .map(p => `${p.repo} #${p.number}`) : running;      // the one it starts after: the PR before it in line, or the pass
-  const text = q.why === "hours" || hours.active === false ? `Review queued · starts at ${hours.from || "the start of the hours"}`
-    : (state.watcher || {}).paused ? `Review queued · starts when you resume`
+  const text = (state.watcher || {}).paused ? `Review queued · starts when you resume`
     : bg.failing && !running.length ? `Review queued · can't start yet: ${bg.failing.why}`
     : ahead.length ? `Review queued · ${place}starts ${manual ? "at the first Check now " : ""}after ${ahead.join(", ")}`
     : q.place > 1 ? `Review queued · ${place}starts after the one before it` : "";

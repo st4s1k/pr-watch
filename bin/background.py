@@ -14,9 +14,9 @@ Usage:
     background.py close <repo> <pr>      the same
     background.py review-now <repo> <pr> Review now: puts that PR in line for a pass, ahead of the PRs that only
                                          came in (several asks in press order), decided as its event would be
-                                         (nothing new since its last pass, working hours, size, daily limit: each
-                                         says why it waits or does not start; its repo's Auto review switch does
-                                         not count: you asked), and starts it now when
+                                         (nothing new since its last pass, size, daily limit: each says at once
+                                         why it does not start; the working hours and its repo's Auto review
+                                         switch do not count: you asked), and starts it now when
                                          no pass runs or starts and the watcher is not paused (in Manual a PR in
                                          line waits for Check now). The dashboard's card has the same button.
     background.py end-all                every session, as Stop or Close (uninstall.sh: nothing closes them later)
@@ -389,16 +389,16 @@ def settle_waits(config, now, fresh):
 
 
 def start_decision(config, repo, entry, now):
-    """"start", "wait" (outside the working hours) or "drop" (automatic review is off for its repo, unless you asked
-    for it with Review now; or a PR that waited for the hours is over the size or daily limit now: it was
-    notified)."""
-    local = now.astimezone()
+    """"start", "wait" (outside the working hours, unless you asked for it with Review now) or "drop" (automatic
+    review is off for its repo, unless you asked for it with Review now; or a PR that waited for the hours is over
+    the size or daily limit now: it was notified)."""
+    local, asked = now.astimezone(), entry.get("asked")      # Review now: you asked for it, the hours never hold it
     if entry.get("why") == "auto":
-        if not repo.get("auto_review", True) and not entry.get("asked"):   # Review now: you asked for it
+        if not repo.get("auto_review", True) and not asked:
             return "drop"
-        return "start" if prwatch.working_hours(config, local)["active"] else "wait"
-    auto, text = prwatch.review_decision(config, dict(repo, auto_review=True) if entry.get("asked") else repo,
-                                         entry.get("lines"), now=local)
+        return "start" if asked or prwatch.working_hours(config, local)["active"] else "wait"
+    auto, text = prwatch.review_decision(config, dict(repo, auto_review=True) if asked else repo,
+                                         entry.get("lines"), now=local, hours=not asked)
     return "start" if auto else "wait" if text.startswith(prwatch.OUTSIDE) else "drop"
 
 
@@ -738,7 +738,7 @@ def switched_off(config, repo, entry, now):
     """The switches read again just before a pass starts (config: config.json as it is now; repo: its entry there,
     or None): "" when it starts; a reason when it leaves the line (automatic review off, its repo's Auto review off
     unless you asked for it with Review now, the repo no longer watched); None when it stays in line (outside the
-    working hours, Pause, Shut down)."""
+    working hours unless you asked for it with Review now, Pause, Shut down)."""
     if repo is None:
         return "its repo is no longer watched"
     on, why = active(config)
@@ -746,8 +746,8 @@ def switched_off(config, repo, entry, now):
         return why + (off_since(config, "auto_review.enabled") if why == "automatic review is off" else "")
     if not repo.get("auto_review", True) and not entry.get("asked"):
         return f"Auto review is off for {repo['name']}" + off_since(config, f"repos.{repo['name']}.auto_review")
-    if prwatch.off_state(config) or prwatch.pause_state(config) \
-            or not prwatch.working_hours(config, now.astimezone())["active"]:
+    if prwatch.off_state(config) or prwatch.pause_state(config) or (
+            not entry.get("asked") and not prwatch.working_hours(config, now.astimezone())["active"]):
         return None
     return ""
 
@@ -1114,9 +1114,11 @@ def end(config, repo_name, number, by="the dashboard"):
 
 def review_now(config, repo, number, by="the dashboard", turn=None):
     """Review now (a card's button, `pr-watch-ctl.sh review-now`): one PR put in line for a background pass, ahead of
-    the PRs that only came in (several asks in press order), decided as its event would be: one that needs a pass
-    (`watch-prs.py check` on that PR: nothing new since its last pass is no review), in the working hours, and
-    within the size and daily limits (counted then); outside the hours it waits for them. Returns (ok, message,
+    the PRs that only came in (several asks in press order), decided as its event would be but at any hour: one
+    with something new since its last pass (`watch-prs.py check` on that PR; main that moved after the approval is
+    nothing new: it answers at once and queues nothing), then within the size and daily limits (counted then). The
+    working hours never hold it: you pressed it, so it starts now; one of its events that waits for them is taken
+    into the ask. Returns (ok, message,
     start): start is True when no pass runs or starts and the watcher is not paused, so the caller runs start_now()
     instead of leaving the start to the next check. turn: the dashboard's, entered to put the PR in line: presses
     read GitHub side by side, then go in line in the order they came in."""
@@ -1129,7 +1131,8 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
     found, key = listing(config), f"{repo['name']}#{number}"
     if (found["sessions"].get(key) or {}).get("phase") == "reviewing":
         return False, f"{short}: its review runs already", False
-    if key in found["queue"] and not found["queue"][key].get("quietUntil"):
+    hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]
+    if in_line(found["queue"].get(key), hours):
         return True, f"{short} is in line already", False
     claim = prwatch.live_claims(config).get((repo["name"], number))
     if claim:
@@ -1139,8 +1142,6 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
         # hours is decided below, as a new ask, and counted then)
         hurry(config, repo, number)
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
-        if not prwatch.working_hours(config, prwatch.clock().astimezone())["active"]:   # the hours ended meanwhile
-            return True, f"{short} waits for the working hours: its review starts at {hours_start(config, first)}", False
         return (True, *next_start(config, key, short, first))
     if (found["queue"].get(key) or {}).get("why") == "auto":
         with turn:
@@ -1154,31 +1155,37 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
     if settings["review_level"] == "none":
         return False, f"{short} is Not reviewed ({settings['why']['review_level']}, ⚙ Settings → Rules): no review", False
     line = waiting_line(repo, number)                     # e.g. a card still in Your turn after its pass
-    if line is None:
-        return False, f"{short}: no review: nothing new since its last pass", False
+    if line is None or moved_only(line):
+        head = (load(prwatch.review_state_file(config, repo), {}).get(str(number)) or {}).get("head")
+        return False, f"{short}: nothing new since the last pass" + (f" at {head[:7]}" if head else ""), False
     lines = prwatch.lines_in(line)
     with turn:                                            # the daily limit, and the line, one press at a time
         waiting = listing(config)["queue"].get(key)       # put in line meanwhile: the same card on two pages, a push
-        if waiting and not waiting.get("quietUntil"):
+        if in_line(waiting, hours):
             return True, f"{short} is in line already", False
         if waiting and waiting.get("why") == "auto":
             return hurried()
-        auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines)   # you asked: its repo's
-        if not auto and not text.startswith(prwatch.OUTSIDE):                                # switch does not count
+        auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines, hours=False)   # you asked:
+        if not auto:                                                                    # its repo's switch does not count
             return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
-        queue(config, repo, number, lines, "auto" if auto else "hours", asked=True)
-        if auto:
-            prwatch.count_auto(config)
+        queue(config, repo, number, lines, "auto", asked=True)
+        prwatch.count_auto(config)
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
-        if not auto:
-            return True, f"{short} waits for the working hours: its review starts at {hours_start(config, first)}", \
-                False
         return (True, *next_start(config, key, short, first))
 
 
-def hours_start(config, first):
-    start = config["working_hours"]["from"]
-    return start if prwatch.interval_of(config) else f"{first} from {start}"
+def in_line(entry, hours):
+    """True for a line entry that Review now leaves as it is: asked for already, or decided and not waiting for its
+    author (hours: in the working hours). One that waits for them is not: the press takes it into the ask."""
+    return bool(entry) and not entry.get("quietUntil") and (bool(entry.get("asked"))
+                                                            or entry.get("why") == "auto" and hours)
+
+
+def moved_only(line):
+    """True for a `watch-prs.py check` line that says only that main moved after the approval: nothing new in the
+    PR since its last pass, so Review now has nothing to review."""
+    reason = line.split("): ", 1)[-1]
+    return " moved to " in reason and reason.endswith(" after the approval")
 
 
 def next_start(config, key, short, first):
@@ -1320,7 +1327,7 @@ def listing(config):
         quiet = prwatch.quiet_until(config, entry)
         quiet = quiet if quiet and quiet > prwatch.clock() else None
         repo = by_name.get(entry.get("repo")) or {}
-        ready = entry.get("why") == "auto" and not quiet and (repo.get("auto_review", True) or entry.get("asked")) \
+        ready = (entry.get("why") == "auto" or entry.get("asked")) and not quiet and (repo.get("auto_review", True) or entry.get("asked")) \
             and bool(repo) \
             and (entry["repo"], entry.get("pr")) not in claims   # may start at the next free turn
         if ready:

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Review now: never held by the working hours, and says at once when there is nothing to review
+- **Fixed** **Review now** starts at any hour: you pressed it, so it runs now. The working hours pace only what runs
+  by itself; a PR whose event waits for the morning gets the button too, and one pressed behind another review starts
+  when that review ends, also at night.
+- **Fixed** A PR with nothing new since its last review (main that moved after your approval is not new) answers at
+  once on its card, "nothing new since the last pass at d55abef", and nothing is queued.
+- **Changed** A card in line shows only its queue line, without the "notify only (outside …)" note next to it. The
+  pressed button reads **In line**.
+
 ## v1.25.1 · 2026-10-01
 
 ### The check interval: one small button inside the chip

@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: Settings, Save within reach, also from "Discard changes?" (item 1).
+The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: rules and groups in Settings: clear approval box, members as a list (item 1).
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -41,21 +41,17 @@ Order: size ascending (S, M, L, XL), then importance descending: bug (wrong thin
 behaviour (what runs by itself) > feature > docs > polish (and what the maintainer called not important). Each
 item says its size and kind after its title; a new item goes in by the same rule.
 
-1. **Settings: Save within reach, also from "Discard changes?".** *(S · polish)* The maintainer: "when I click outside
-   the settings popup I want to see a save button as well, cause it's a long settings popup ... to scroll down to the
-   bottom and save". Leaving with changes asks Save / Discard / Keep editing; while there are changes a Save bar stays
-   pinned to the bottom of the sheet. Spec: `~/Workspace/pr-watch-tools/specs/settingssave.md`.
-2. **Rules and groups in Settings: clear approval box, members as a list.** *(S · polish)* The maintainer: "what does you
+1. **Rules and groups in Settings: clear approval box, members as a list.** *(S · polish)* The maintainer: "what does you
    approve mean" (on a Comments only row) and "I don't like comma separated ... some nice add button with a list and X
    next to the name to remove". The approval box offers "auto approve / manual approve / as above" and hides
    where it does nothing; a group's members become a list with × on each row and an input with a "+" button. Spec:
    `~/Workspace/pr-watch-tools/specs/rulelabels.md`.
-3. **Settings in sections, a sidebar on the left.** *(M · polish)* The maintainer: "anything about improving the layout
+2. **Settings in sections, a sidebar on the left.** *(M · polish)* The maintainer: "anything about improving the layout
    of the settings to be more intuitive?", picked the sidebar, "don't want pills everywhere, getting annoying". General,
    Checking, Reviews, Repos & rules, Jira & references, Updates, Claude Code, Phone, then Advanced; search; one line of
    help per field with More; the Save bar pinned; no pill rows (compact dropdowns; a select for sections on a phone).
    Mockup: `~/Workspace/pr-watch-tools/mockups/settings-layout-A.png`. Spec: `~/Workspace/pr-watch-tools/specs/settingslayout.md`.
-4. **A guided tour after the first setup.** *(L · polish)* The page dims and lights up one element at a time; a small card next to it
+3. **A guided tour after the first setup.** *(L · polish)* The page dims and lights up one element at a time; a small card next to it
    explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
    "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
    moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
@@ -66,11 +62,11 @@ item says its size and kind after its title; a new item goes in by the same rule
    a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
    is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
    Readable in every theme and at phone width. A test checks every step points at an element that exists.
-5. **Errors, part 3.** *(XL · behaviour)* Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+4. **Errors, part 3.** *(XL · behaviour)* Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
    broken state, read-only folders, launchctl and notification failures).
-6. **My PRs: a private review of your own PRs.** *(XL · feature)* A separate My PRs view (the maintainer: "a separate review page for
+5. **My PRs: a private review of your own PRs.** *(XL · feature)* A separate My PRs view (the maintainer: "a separate review page for
    the user itself, that won't display comments or status in the GitHub PR, all will happen in that separate view,
    otherwise it would look like the user is leaving themselves comments"). It lists your open PRs with Review now;
    with automatic review on, a new push is reviewed again (in the working hours). Nothing goes to GitHub: no lock, no

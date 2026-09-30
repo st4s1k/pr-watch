@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Settings: Save within reach, also from "Save changes?"
+- **Added** Leaving ⚙ Settings with changes (Close, Escape, a click outside) asks **Save changes?** with **Save**,
+  **Discard** and **Keep editing**. Save saves as the sheet's Save does; a field with a problem keeps Settings open,
+  with the cursor in it. The team preset editor asks the same.
+- **Changed** While there are changes, Save sits in a row pinned to the bottom of Settings, with their count
+  ("2 changes"), at any scroll. With nothing to save the row stays at the end of the sheet, as before.
+
 ## v1.27.0 · 2026-10-01
 
 ### Working hours are optional: off means always working

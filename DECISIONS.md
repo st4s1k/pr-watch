@@ -23,6 +23,11 @@ shipped is in `CHANGELOG.md`.
   once, in `bin/setup.py` (`RULES`); the page gets them with the config and never keeps its own.
   Why: the maintainer set the update check to 30 s and missed the small red "at least 300" line far down the
   sheet; a Save that is always there invites saving nothing; two sets of rules would drift apart.
+- **Save is always in reach while there are changes.** Settings pins its Save row (with the count of changes) to the
+  bottom of the sheet; leaving Settings or a preset with changes asks Save / Discard / Keep editing, and that Save
+  is the sheet's Save, with its checks.
+  Why: the maintainer: "when I click outside the settings popup I want to see a save button as well, cause it's a
+  long settings popup ... to scroll down to the bottom and save".
 - **A team preset adds; it never removes.** Applying one adds its repos and sets their switches (and its hours and
   interval, when it has them); a repo you watch that it does not list stays, and is only named. Every change is
   shown before anything is saved.

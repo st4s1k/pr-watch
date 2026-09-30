@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A finished pass leaves Reviewing now at once
+- **Fixed** A card could still say "Reviewing · 2/6" next to "review done" after a quick pass, while GitHub already
+  showed the finished lock. A pass of this Mac that ended after the card's GitHub data was read now wins over it:
+  the card leaves Reviewing now and shows no step; the session line stays.
+- **Changed** The end of a pass asks for a fresh look at once: the dashboard reads GitHub again, and the watcher
+  checks at its next tick (not in Manual, while paused, or outside the working hours).
+
 ## v1.21.1 · 2026-09-30
 
 ### No second pass for a head already reviewed

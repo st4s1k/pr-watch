@@ -2197,7 +2197,7 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual((running["turn"], running["reason"], running["since"]),
                          ("reviewing", "Starting in the background", self.started), "no lock posted yet")
         self.assertEqual(running["background"], {"name": "pr-watch-api-209", "phase": "reviewing", "startedAt": self.started,
-                                                 "endsAt": stamp(utc(self.started) + timedelta(minutes=30)),
+                                                 "endedAt": None, "endsAt": stamp(utc(self.started) + timedelta(minutes=30)),
                                                  "closesAt": None, "asking": None, "attach": "tmux attach -t pr-watch-api-209",
                                                  "progress": None})
         done = pr(data, "web", 77)
@@ -2224,6 +2224,41 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual(self.api.call("/api/status")[1]["background"],
                          {"active": False, "why": "automatic review is off", "failing": None, "wanted": False,
                           "running": ["api#209"]})
+
+    def test_a_pass_that_ended_after_the_read_leaves_reviewing_now(self):
+        """Seen live: the pass ran steps 3 to 6 in under 2 minutes; the cards, read at its step 2, still said
+        "Reviewing · 2/6" next to "review done". api #214's lock on GitHub is at step 4 of 6."""
+        first = self.api.status()
+        self.assertEqual((pr(first, "api", 214)["turn"], pr(first, "api", 214)["lock"]["step"]), ("reviewing", 4))
+        path = os.path.join(self.box.state, "background", "sessions.json")
+        with open(path) as source:
+            sessions = json.load(source)
+        record = dict(sessions["pr-watch-web-77"], name="pr-watch-api-214", repo="api", pr=214, session="s-214")
+        read = next(repo for repo in first["repos"] if repo["name"] == "api")["readFrom"]
+
+        def cards(ended):
+            with open(path, "w") as out:
+                json.dump(dict(sessions, **{"pr-watch-api-214": dict(record, passEndedAt=ended) if ended else
+                                            {key: value for key, value in record.items() if key != "passEndedAt"}}), out)
+            return self.api.call("/api/status")[1]
+
+        running = pr(cards(None), "api", 214)                    # still in its pass: reviewing, as today
+        self.assertEqual((running["turn"], running["lock"]["step"], running["background"]["phase"]),
+                         ("reviewing", 4, "reviewing"))
+        before = pr(cards(stamp(utc(read) - timedelta(minutes=1))), "api", 214)   # the read is newer: GitHub's wins
+        self.assertEqual((before["turn"], before["lock"]["step"]), ("reviewing", 4))
+        self.assertFalse(self.box.wait_for(      # the stamps are to the second: a read asked for would show by now
+            lambda: self.api.call("/api/status")[1]["fetchedAt"] != first["fetchedAt"], 2.5, 0.25), "no read asked for")
+        ended = stamp(datetime.now(timezone.utc))               # now: after the read began
+        data = cards(ended)
+        done = pr(data, "api", 214)
+        self.assertEqual((done["turn"], done["lock"], done["liveLock"], done["background"]["phase"]),
+                         ("author", None, False, "open"), done["reason"])
+        self.assertNotIn("Reviewing", done["reason"])
+        self.assertEqual(done["background"]["endedAt"], ended)
+        # its GitHub facts follow at once: the server reads again, not an interval (20 s) later
+        self.assertTrue(self.box.wait_for(
+            lambda: self.api.call("/api/status")[1]["fetchedAt"] != first["fetchedAt"], 10, 0.2), "read again at once")
 
     def test_stop_ends_the_pass_and_close_the_window(self):
         self.assertEqual(pr(self.api.status(), "api", 209)["turn"], "reviewing")

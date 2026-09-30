@@ -1117,9 +1117,10 @@ def progress(config, name):
 
 def listing(config):
     """{"active", "why", "failing": {why, since} while no PR can start (not logged in, tmux) else None,
-    "sessions": {"web#77": {name, phase "reviewing"|"open", startedAt, endsAt, closesAt, asking (since when it may
-    wait for an answer, or None), attach, progress (a running pass's progress())}}, "queue": {"web#78": {why
-    "auto"|"hours", at, retried (its one more try after its time limit: only then), asked (Review now: only then), place
+    "sessions": {"web#77": {name, phase "reviewing"|"open", startedAt, endedAt (its pass's end, or None), endsAt,
+    closesAt, asking (since when it may wait for an answer, or None), attach, progress (a running pass's
+    progress())}}, "queue": {"web#78": {why "auto"|"hours", at, retried (its one more try after its time limit: only
+    then), asked (Review now: only then), place
     (1 = next to start, among the ones that may start now: only for those), quietUntil (while it waits for its PR to be
     quiet: only then)}}, "running": ["web#77"] (the passes that run)}: the files as the last turn (a cycle, the time keeper) left them."""
     sessions = {}
@@ -1127,7 +1128,7 @@ def listing(config):
         try:
             started, done = prwatch.parse_stamp(record["startedAt"]), record.get("passEndedAt")
             sessions[f"{record['repo']}#{record['pr']}"] = {
-                "name": name, "phase": "open" if done else "reviewing", "startedAt": record["startedAt"],
+                "name": name, "phase": "open" if done else "reviewing", "startedAt": record["startedAt"], "endedAt": done,
                 "endsAt": None if done else stamp(started + timedelta(minutes=int(record["limit"]))),
                 "closesAt": stamp(prwatch.parse_stamp(done) + timedelta(minutes=int(record["stay"]))) if done else None,
                 "asking": None if done else record.get("asking"), "attach": f"tmux attach -t {name}",

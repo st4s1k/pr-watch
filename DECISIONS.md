@@ -140,6 +140,11 @@ shipped is in `CHANGELOG.md`.
   by hand elsewhere shows from its lock on GitHub.
   Why: the maintainer: "UI was out of date showing your turn, and not showing same steps in sync with github lock
   progress"; the GitHub data is read every 20 s or slower, the local files at no cost.
+- **A pass of this Mac that ended after its card's GitHub data was read wins over that data**: no Reviewing now, no
+  step. Its end asks for a fresh look at once: the dashboard reads GitHub again, the watcher checks at its next tick
+  (not in Manual, while paused or outside the working hours: those keep their own rules).
+  Why: the maintainer: "review done, 2/6"; a pass that ran its last steps in under 2 minutes kept the step its lock
+  had at the last read, next to "review done".
 - **A pass never starts for a head already reviewed with nothing new since.** The watcher reads the PR's mark
   again just before it reports an event, and a background pass checks the PR again just before it starts; one
   already reviewed leaves the line with one line in the actions log.

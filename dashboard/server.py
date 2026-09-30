@@ -291,7 +291,7 @@ TOKEN = os.environ.pop("PR_WATCH_DASH_TOKEN", "") or SAVED_TOKEN or secrets.toke
 SERVER = None
 RESTART = {"requested": threading.Event(), "handed_over": threading.Event()}
 last_request = time.time()
-cache = {"at": 0.0, "data": None}
+cache = {"at": 0.0, "began": 0.0, "data": None}      # at: the last read's end, began: its start
 cache_lock = threading.Lock()
 refreshing = threading.Lock()
 START_HEAD = None                                    # the commit (the app: the version) this server's code came from
@@ -749,8 +749,9 @@ def pr_author(repo_name, number, host):
 
 
 def repo_data(config, pool):
-    """One repo's PRs; every GitHub call goes to the shared pool, so all repos load at once."""
-    repo, host = config["repo"], config["host"]
+    """One repo's PRs; every GitHub call goes to the shared pool, so all repos load at once. readFrom: when the read
+    began (a pass of this Mac that ended since wins over these cards: after_pass)."""
+    repo, host, read_from = config["repo"], config["host"], stamp()
     branch = gh(host, "api", f"repos/{repo}", "--jq", "{b: .default_branch}")["b"]
     main = gh(host, "api", f"repos/{repo}/branches/{branch}", "--jq", "{sha: .commit.sha}")["sha"]
     listed = gh(host, "pr", "list", "-R", repo, "--state", "open", "--json",
@@ -781,7 +782,8 @@ def repo_data(config, pool):
                            + ": noted in a comment") if plan["noted"] else None,
         }))
     return {"name": config["name"], "repo": repo, "host": host, "url": f"https://{host}/{repo}/pulls",
-            "branch": branch, "main": main[:7], "prs": prs, "error": None, "stale": False, "fetchedAt": stamp()}
+            "branch": branch, "main": main[:7], "prs": prs, "error": None, "stale": False, "readFrom": read_from,
+            "fetchedAt": stamp()}
 
 
 def cards_path():
@@ -883,6 +885,18 @@ def with_progress(pr):
     lock.update({key: progress[key] for key in ("step", "of", "name", "detail", "waiting", "actions")},
                 changedAt=changed, age=age, state=lock_state(age), local=True)
     return dict(pr, lock=lock)
+
+
+def after_pass(pr, read_from):
+    """A pass of this Mac that ended at or after its PR's GitHub data was read (read_from) wins over that data: the
+    data still shows the pass's lock at the step it was read at, and the reason the pass was started for, while GitHub
+    already has the finished lock. The card drops them (no Reviewing now, no step) and keeps the rest until the next
+    read; the session line stays. None when no such pass (the card as it is)."""
+    session = pr.get("background") or {}
+    ended = session.get("endedAt")
+    if session.get("phase") == "reviewing" or not ended or not read_from or utc(ended) < utc(read_from):
+        return None
+    return dict(pr, liveLock=False, lock=None, waitingForReview=None)
 
 
 def turn_of(pr):
@@ -1092,6 +1106,7 @@ def refresh():
     """Fetches GitHub data once; only one fetch runs at a time."""
     if not refreshing.acquire(blocking=False):
         return
+    began = time.time()
     try:
         try:
             data, error = github(), None
@@ -1104,7 +1119,7 @@ def refresh():
             if data is not None:
                 cache["data"] = data
             cache["error"] = error
-            cache["at"] = time.time()
+            cache["at"], cache["began"] = time.time(), began
     finally:
         refreshing.release()
 
@@ -1141,7 +1156,7 @@ def status(fresh=False):
     events = event_lines()
     claims = prwatch.live_claims(config)                 # who holds each running review pass
     sessions = background.listing(config)                # the review sessions the watcher started (tmux)
-    repos = []
+    repos, last_end = [], 0
     for repo in data["repos"]:
         entry = by_name.get(repo["name"], {})
         marks = marks_of(repo["name"])
@@ -1149,6 +1164,9 @@ def status(fresh=False):
         for pr in repo.get("prs", []):
             key = f"{repo['name']}#{pr['number']}"
             pr = with_progress(dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key)))
+            ended = after_pass(pr, repo.get("readFrom") or repo.get("fetchedAt"))
+            if ended:
+                pr, last_end = ended, max(last_end, utc(pr["background"]["endedAt"]).timestamp())
             turn = turn_of(pr)
             since = since_of(pr, turn, events.get((repo["name"], pr["number"])), marks.get(str(pr["number"])))
             prs.append(dict(pr, review=decision(config, entry, pr, done_today), turn=turn,
@@ -1156,6 +1174,8 @@ def status(fresh=False):
                             claim=claims.get((repo["name"], pr["number"]))))
         repos.append(dict(repo, prs=prs, blocker=bool(entry.get("blocker", False)),
                           autoReview=bool(entry.get("auto_review", True))))
+    if last_end and cache["began"] < last_end:           # a pass ended after the last read began: its PR's GitHub
+        threading.Thread(target=refresh, daemon=True).start()   # facts follow within seconds, not at the next read
     data["repos"] = repos
     settings = config["auto_review"]
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),

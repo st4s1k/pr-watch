@@ -2134,6 +2134,45 @@ class Pages(unittest.TestCase):
                     self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
         self.assertEqual(page.errors(), [])
 
+    def test_open_terminal_shows_the_session_in_the_page_and_close_leaves_it_running(self):
+        """Open terminal on the card: xterm.js attached to the session (the fake tmux's attach), keys typed there reach
+        it, Esc stays in it, Close detaches and the session goes on."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.background_on()
+        started = (datetime.now(timezone.utc) - timedelta(minutes=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        os.makedirs(os.path.join(box.state, "background"))
+        with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-209": {"session": "s-209", "limit": 30, "stay": 30, "startedAt": started,
+                                            "name": "pr-watch-api-209", "repo": "api", "pr": 209}}, out)
+        self.assertEqual(box.run(["tmux", "new-session", "-d", "-s", "pr-watch-api-209", "-c", box.home, "sleep", "300"])
+                         .returncode, 0)
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
+        screen = "(document.querySelector('#termScreen .xterm-rows') || {}).textContent || ''"
+        page.click("#pr-api-209 [data-term]")
+        self.assertEqual(page.wait(f"({screen}).includes('attached to pr-watch-api-209') && "
+                                   "document.getElementById('termTitle').textContent"), "api #209: its review session")
+        self.assertIn("tmux attach -t pr-watch-api-209", page.js("document.getElementById('termPath').textContent"))
+        page.wait("document.activeElement && document.activeElement.classList.contains('xterm-helper-textarea')")
+        page.call("Input.insertText", {"text": "yes"})
+        page.key("Enter", 13)
+        page.wait(f"({screen}).includes('got: yes')")
+        page.key("Escape", 27)                            # the session's key: the panel stays
+        self.assertTrue(page.js("termShown()"))
+        page.js("window.dispatchEvent(new Event('resize'))")
+        page.js("document.getElementById('termClose').focus()")
+        page.key("Escape", 27)                            # outside the terminal it closes the panel, as Close does
+        page.wait("!termShown() && document.getElementById('termScreen').textContent === ''")
+        with open(os.path.join(box.home, ".fake-gh", "tmux", "attached")) as source:
+            [pid] = [int(line) for line in source if line.strip()]
+        self.assertTrue(box.wait_for(lambda: subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True,
+                                                            text=True).stdout.strip()[:1] in ("", "Z"), timeout=10),
+                        "its tmux client detached")
+        self.assertEqual(box.run(["tmux", "has-session", "-t", "=pr-watch-api-209"]).returncode, 0, "the session goes on")
+        self.assertEqual(page.js("document.activeElement.dataset.term"), "api#209", "the focus back on its button")
+        self.assertEqual(page.errors(), [])
+
     def test_a_background_session_shows_on_its_card_with_stop_and_close(self):
         box = Sandbox()                                   # its own server: api #209 in its pass, web #77 open for questions
         self.addCleanup(box.close)
@@ -2157,13 +2196,13 @@ class Pages(unittest.TestCase):
             return page.js(f"[...document.querySelectorAll('#pr-{number} .bgline > *')].map(e => [e.textContent, e.title])")
         self.assertEqual(page.js("document.getElementById('owner').textContent"), "Reviews run in the background")
         self.assertEqual(page.js("document.querySelector('#pr-api-209 .lockbox .what').textContent"), "Starting in the background")
-        [what, stop] = line("api-209")
+        [what, term, stop] = line("api-209")
         self.assertEqual(what[0], "running in background (tmux pr-watch-api-209)")
         self.assertTrue(what[1].startswith("tmux attach -t pr-watch-api-209 in a terminal opens it; stopped at "), what)
-        self.assertEqual(stop[0], "Stop")
+        self.assertEqual((term[0], stop[0]), ("Open terminal", "Stop"))
         closes = page.js(f"when('{(now + timedelta(minutes=28)).strftime('%Y-%m-%dT%H:%M:%SZ')}')")
         self.assertEqual([text for text, _ in line("web-77")],
-                         [f"review done · open for questions until {closes} (tmux pr-watch-web-77)", "Close"])
+                         [f"review done · open for questions until {closes} (tmux pr-watch-web-77)", "Open terminal", "Close"])
         self.assertIn("review: next in the background", page.js("document.querySelector('#pr-api-215 .pills').textContent"))
         self.assertIn("review: at 00:00, in the background", page.js("document.querySelector('#pr-web-80 .pills').textContent"))
         path = os.path.join(box.state, "background", "sessions.json")
@@ -2176,7 +2215,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.wait("document.querySelector('#pr-api-209 .lockbox.slow .what') && "
                                    "document.querySelector('#pr-api-209 .lockbox .what').textContent"),
                          "May be waiting for your answer")
-        self.assertEqual(line("api-209")[0][0], "open it to answer: tmux attach -t pr-watch-api-209")
+        self.assertEqual(line("api-209")[0][0], "open the terminal to answer (tmux pr-watch-api-209)")
 
         page.click("#pr-api-209 [data-bg]")               # Stop asks first
         self.assertEqual(page.wait("document.getElementById('dialog').classList.contains('open') && "

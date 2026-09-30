@@ -142,6 +142,14 @@ while someone looks at it.
                            ~/.claude/settings.json it cannot add the hook to ("session_list" error) before it saves
                            anything. uninstall {"preview": true} lists the guard's standing holds;
                            {"release": ["web#77", ...]} dismisses those after the watcher is removed.
+    POST /api/terminal/open {"repo", "pr", "cols", "rows"}: Open terminal on a card: that PR's background review
+                           session (tmux attach, bin/terminal.py) on a pseudo-terminal here, its output streamed as
+                           the answer (X-Terminal-Id names it) until the page closes it or the session ends; 404
+                           when the PR has no running session. POST /api/terminal/input {"id", "data"}: keys typed;
+                           /api/terminal/resize {"id", "cols", "rows"}; /api/terminal/close {"id"}: detaches (the
+                           session goes on). Only on the Mac itself, and every one only from the page's own Origin.
+    GET  /vendor/<file>    xterm.js, its fit addon and its style (dashboard/vendor/, MIT), which the page loads
+                           when a terminal opens
     GET  /api/phone        Settings' "Open on your phone" (bin/phone.py): {on, installed, running, name, scheme, url,
                            served, lines [{text, link, level}], qr (an SVG of the url, or "")}
     POST /api/phone        {"on": true|false}: adds or removes pr-watch's Tailscale serve rule for this server's port
@@ -179,6 +187,7 @@ import json
 import os
 import re
 import secrets
+import select
 import signal
 import subprocess
 import sys
@@ -207,6 +216,7 @@ import qr  # noqa: E402
 import refs  # noqa: E402
 import setup  # noqa: E402
 import skillsync  # noqa: E402
+import terminal  # noqa: E402
 import update  # noqa: E402
 
 CTL = os.path.join(BIN, "pr-watch-ctl.sh")
@@ -283,7 +293,10 @@ refreshing = threading.Lock()
 START_HEAD = None                                    # the commit (the app: the version) this server's code came from
 ACCESS = phone.Access(every=float(os.environ.get("PR_WATCH_TAILSCALE_EVERY") or 300))   # this Mac's ts.net name, user
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
-LOCAL_ONLY = ("/setup", "/api/setup/", "/api/update")   # never from the phone: the setup, uninstall and update
+LOCAL_ONLY = ("/setup", "/api/setup/", "/api/update",   # never from the phone: the setup, uninstall and update,
+              "/api/terminal/")                        # and a review session's terminal
+VENDOR = {"xterm.js": "text/javascript; charset=utf-8", "addon-fit.js": "text/javascript; charset=utf-8",
+          "xterm.css": "text/css; charset=utf-8"}      # dashboard/vendor/: the terminal's xterm.js (MIT), read by the page
 COOKIE = "pr-watch-token"                              # the token on the phone, where the page drops it from the URL
 LAST_GOOD = {}                                       # repo name -> its last good data (kept when GitHub fails)
 FAILED_AT = {}                                       # repo name -> when its reads began to fail (this server)
@@ -2773,6 +2786,93 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(length) or b"{}")
 
+    def same_origin(self):
+        """A terminal request comes from this server's own page: its Origin is this address (the Host)."""
+        origin = urllib.parse.urlparse(self.headers.get("Origin") or "")
+        site = self.headers.get("Sec-Fetch-Site")
+        return (origin.scheme == "http" and host_name(origin.netloc) in LOCAL_HOSTS
+                and origin.netloc.lower() == (self.headers.get("Host") or "").strip().lower()
+                and site in (None, "same-origin"))
+
+    def terminal(self, what, request):
+        """POST /api/terminal/open {repo, pr, cols, rows}: that PR's background session in a terminal, streamed (its
+        id in X-Terminal-Id); input {id, data}, resize {id, cols, rows}, close {id}. Localhost only (LOCAL_ONLY),
+        the token, and the page's own Origin on every one."""
+        if not self.same_origin():
+            self.refuse("The terminal opens only from PR Watch's own page on this Mac.")
+            return
+        if what == "open":
+            self.terminal_stream(request)
+            return
+        term = terminal.find(request.get("id"))
+        if what == "close":
+            self.send(200, {"ok": terminal.close(request.get("id"))})
+        elif what not in ("input", "resize"):
+            self.send(404, {"error": "not found"})
+        elif not term:
+            self.send(404, {"ok": False, "message": "This terminal is closed: open it again from the card."})
+        elif what == "resize":
+            term.resize(request.get("cols"), request.get("rows"))
+            self.send(200, {"ok": True})
+        else:
+            data = request.get("data")
+            if not isinstance(data, str) or len(data) > 65536:
+                self.send(400, {"ok": False, "message": "data: the keys, as text"})
+                return
+            try:
+                term.write(data.encode("utf-8", "surrogateescape") if not request.get("binary") else data.encode("latin-1"))
+            except (OSError, UnicodeEncodeError) as failure:
+                self.send(410, {"ok": False, "message": f"The session no longer takes input: {failure}"})
+                return
+            self.send(200, {"ok": True})
+
+    def terminal_stream(self, request):
+        global last_request
+        repo, number = str(request.get("repo") or ""), request.get("pr")
+        try:
+            number = int(number)
+        except (TypeError, ValueError):
+            self.send(400, {"ok": False, "message": "which PR?"})
+            return
+        session = background.listing(prwatch.load(allow_missing=True)).get("sessions", {}).get(f"{repo}#{number}")
+        if not session or not background.alive(session["name"]):
+            self.send(404, {"ok": False, "message": f"{repo} #{number}: no background session"})
+            return
+        try:
+            term = terminal.open_terminal(session["name"], request.get("cols"), request.get("rows"))
+        except terminal.TooMany as failure:
+            self.send(409, {"ok": False, "message": str(failure)})
+            return
+        except Exception as failure:
+            report("terminal", "error", f"{repo} #{number}: the terminal did not open: {failure}",
+                   traceback.format_exc(), fix_hint=f"In a terminal: {session['attach']}")
+            self.send(500, {"ok": False, "message": f"The terminal did not open: {failure}"})
+            return
+        try:
+            self.send_response(200)
+            for key, value in (("Content-Type", "application/octet-stream"), ("Cache-Control", "no-store"),
+                               ("X-Content-Type-Options", "nosniff"), ("X-Terminal-Id", term.id),
+                               ("X-Terminal-Session", session["name"])):
+                self.send_header(key, value)
+            self.end_headers()
+            self.wfile.flush()
+            self.connection.settimeout(30)               # a page that stops reading lets go of the terminal
+            while terminal.find(term.id) is term:
+                last_request = time.time()               # an open terminal keeps the server up
+                if select.select([self.connection], [], [], 0)[0]:
+                    break                                # the page closed the stream (its request was read whole)
+                chunk = term.read(0.5)
+                if chunk is None:
+                    break
+                if chunk:
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+        except OSError:                                  # the page went away mid-write
+            pass
+        finally:
+            terminal.close(term.id)
+            term.close()
+
     def do_GET(self):
         if not self.authorised():
             return
@@ -2809,6 +2909,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, health_answer(fresh=query.get("fresh") == ["1"]))
         elif path == "/logs":
             self.send(200, page("logs.html").encode(), "text/html; charset=utf-8")
+        elif path.startswith("/vendor/") and path[len("/vendor/"):] in VENDOR:
+            name = path[len("/vendor/"):]
+            with open(os.path.join(HERE, "vendor", name), "rb") as source:
+                self.send(200, source.read(), VENDOR[name])
         elif path == "/api/logs":
             name = query.get("name", [""])[0]
             try:
@@ -2847,6 +2951,9 @@ class Handler(BaseHTTPRequestHandler):
             request = self.body()
         except ValueError:
             request = {}
+        if path.startswith("/api/terminal/"):
+            self.terminal(path[len("/api/terminal/"):], request)
+            return
         if path == "/api/errors/acknowledge":
             result = acknowledge(request)
             self.send(200 if result["ok"] else 400, result)
@@ -3197,6 +3304,7 @@ def main():
     elif not HANDOVER_PORT:
         print(url, flush=True)                           # not logged with --open: the URL carries the token
     server.serve_forever()
+    terminal.close_all()                                 # detaches the open terminals: their sessions go on
     if not RESTART["requested"].is_set():                 # a restart after an update keeps the port: the rule stays
         phone_release()
     if RESTART["requested"].is_set():

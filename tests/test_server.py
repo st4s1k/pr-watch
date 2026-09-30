@@ -3,16 +3,19 @@ make on GitHub is only recorded) and the fake launchctl. An error this process r
 file in its own temp folder, never on the screen."""
 import atexit
 import fcntl
+import http.client
 import json
 import os
 import plistlib
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -2287,6 +2290,155 @@ class BackgroundSessions(unittest.TestCase):
         code, answer = api.call("/api/setup/fix", {"action": "brew-tmux"})
         self.assertEqual(code, 200, answer)
         self.assertEqual(self.box.lines("brew.log"), [["install", "tmux"]])
+
+
+class Terminal(unittest.TestCase):
+    """Open terminal on a card (bin/terminal.py): the PR's background session through `tmux attach` on a
+    pseudo-terminal of the server, streamed to the page; the fake tmux's attach says its size and what was typed."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.box.background_on()
+        started = stamp(datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=2))
+        record = {"session": "s-209", "limit": 30, "stay": 30, "startedAt": started}
+        folder = os.path.join(self.box.state, "background")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-209": dict(record, name="pr-watch-api-209", repo="api", pr=209),
+                       "pr-watch-web-77": dict(record, name="pr-watch-web-77", repo="web", pr=77)}, out)
+        done = self.box.run(["tmux", "new-session", "-d", "-s", "pr-watch-api-209", "-c", self.box.home, "sleep", "300"])
+        self.assertEqual(done.returncode, 0, done.stderr)   # web #77's session is gone: only its record is left
+        proc, self.base, self.token = self.box.start_server()
+        self.port = urllib.parse.urlparse(self.base).port
+        self.origin = f"http://127.0.0.1:{self.port}"
+
+    def request(self, path, body, headers=None, token=None):
+        """(connection, response) of one POST; headers replace the page's own (Host and Origin this server)."""
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        sent = {"Content-Type": "application/json", "Origin": self.origin}
+        sent.update(headers or {})
+        conn.request("POST", f"{path}?t={token or self.token}", json.dumps(body), {k: v for k, v in sent.items() if v})
+        return conn, conn.getresponse()
+
+    def call(self, path, body, **kwargs):
+        conn, answer = self.request(path, body, **kwargs)
+        try:
+            raw = answer.read()
+            return answer.status, (json.loads(raw) if raw.startswith(b"{") else raw.decode())
+        finally:
+            conn.close()
+
+    def until(self, answer, text, seen):
+        """Reads the stream until `text` came; returns all read so far."""
+        end = time.time() + 10
+        while text not in seen and time.time() < end:
+            chunk = answer.read1(4096)
+            if not chunk:
+                break
+            seen += chunk.decode("utf-8", "replace")
+        self.assertIn(text, seen)
+        return seen
+
+    def attached(self):
+        """The pids of the fake tmux attach clients that still run."""
+        try:
+            with open(os.path.join(self.box.home, ".fake-gh", "tmux", "attached")) as source:
+                pids = [int(line) for line in source if line.strip()]
+        except OSError:
+            return []
+        running = []
+        for pid in pids:
+            state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+            if state and not state.startswith("Z"):
+                running.append(pid)
+        return running
+
+    def test_the_session_opens_in_the_page_takes_keys_and_its_size_and_close_leaves_it_running(self):
+        conn, answer = self.request("/api/terminal/open", {"repo": "api", "pr": 209, "cols": 100, "rows": 30})
+        self.assertEqual((answer.status, answer.getheader("X-Terminal-Session")), (200, "pr-watch-api-209"))
+        term = answer.getheader("X-Terminal-Id")
+        seen = self.until(answer, "[fake tmux] attached to pr-watch-api-209 (100x30)", "")
+        self.assertEqual(self.call("/api/terminal/input", {"id": term, "data": "héllo\r"}), (200, {"ok": True}))
+        seen = self.until(answer, "got: héllo", seen)
+        self.assertEqual(self.call("/api/terminal/resize", {"id": term, "cols": 120, "rows": 40}), (200, {"ok": True}))
+        self.until(answer, "size 120x40", seen)
+        self.assertIn(["-u", "attach-session", "-t", "=pr-watch-api-209"], self.box.tmux())
+        self.assertEqual(len(self.attached()), 1)
+        self.assertEqual(self.call("/api/terminal/close", {"id": term}), (200, {"ok": True}))
+        self.assertTrue(self.box.wait_for(lambda: not self.attached(), timeout=10), "the tmux client is gone")
+        self.assertEqual(answer.read(), b"", "the stream ends")
+        conn.close()
+        self.assertEqual(self.box.run(["tmux", "has-session", "-t", "=pr-watch-api-209"]).returncode, 0,
+                         "the session goes on")
+        self.assertEqual(self.call("/api/terminal/input", {"id": term, "data": "x"})[0], 404)
+
+    def test_eight_terminals_at_most_and_a_server_that_stops_detaches_them(self):
+        opened = [self.request("/api/terminal/open", {"repo": "api", "pr": 209}) for _ in range(8)]
+        for conn, answer in opened:
+            self.until(answer, "attached to pr-watch-api-209", "")
+        self.assertEqual(self.call("/api/terminal/open", {"repo": "api", "pr": 209}),
+                         (409, {"ok": False, "message": "8 terminals are open already: close one first"}))
+        self.assertNotIn('"terminal"', self.box.state_file("errors.log"), "a limit, not an error")
+        term = opened[0][1].getheader("X-Terminal-Id")
+        code, answer = self.call("/api/terminal/input", {"id": term, "data": "x" * 65537})
+        self.assertEqual((code, answer["message"]), (400, "data: the keys, as text"))
+        self.assertEqual(len(self.attached()), 8)
+        self.box.stop(self.box.processes[-1])            # the server stops (idle, an update's restart)
+        self.assertTrue(self.box.wait_for(lambda: not self.attached(), timeout=15), "no tmux client left running")
+        for conn, answer in opened:
+            conn.close()
+
+    def test_the_page_going_away_detaches_and_the_session_ending_ends_the_stream(self):
+        conn, answer = self.request("/api/terminal/open", {"repo": "api", "pr": 209, "cols": 80, "rows": 24})
+        self.until(answer, "attached to pr-watch-api-209 (80x24)", "")
+        answer.fp.raw._sock.shutdown(2)                   # the page closed or the panel aborted its read
+        answer.close()
+        self.assertTrue(self.box.wait_for(lambda: not self.attached(), timeout=10), "the tmux client is gone")
+        conn, answer = self.request("/api/terminal/open", {"repo": "api", "pr": 209})
+        self.until(answer, "(80x24)", "")                 # no size given: 80x24
+        self.box.run(["tmux", "kill-session", "-t", "=pr-watch-api-209"])
+        self.until(answer, "session ended", "")
+        self.assertEqual(answer.read(), b"")
+        conn.close()
+        self.assertEqual(self.call("/api/terminal/open", {"repo": "api", "pr": 209}),
+                         (404, {"ok": False, "message": "api #209: no background session"}))
+
+    def test_only_the_page_on_this_mac_opens_it(self):
+        body = {"repo": "api", "pr": 209}
+        for headers in ({"Origin": None}, {"Origin": "http://evil.example"}, {"Origin": "http://127.0.0.1:1"},
+                        {"Origin": f"http://localhost:{self.port}"}, {"Sec-Fetch-Site": "cross-site"}):
+            code, answer = self.call("/api/terminal/open", body, headers=headers)
+            self.assertEqual((code, answer.get("message")),
+                             (403, "The terminal opens only from PR Watch's own page on this Mac."), headers)
+        self.assertEqual(self.call("/api/terminal/open", body, token="wrong")[0], 403)
+        code, answer = self.call("/api/terminal/open", body, headers={"Tailscale-User-Login": "me@example.com"})
+        self.assertEqual(code, 403, "never through Tailscale serve")
+        self.assertEqual(self.call("/api/terminal/open", {"repo": "web", "pr": 77}),
+                         (404, {"ok": False, "message": "web #77: no background session"}), "its tmux session is gone")
+        self.assertEqual(self.call("/api/terminal/open", {"repo": "api", "pr": 1}),
+                         (404, {"ok": False, "message": "api #1: no background session"}), "a PR without one")
+        self.assertEqual(self.call("/api/terminal/open", {"repo": "api", "pr": "x"}),
+                         (400, {"ok": False, "message": "which PR?"}))
+        conn, answer = self.request("/api/terminal/open", body)
+        term = answer.getheader("X-Terminal-Id")
+        self.until(answer, "attached to pr-watch-api-209", "")
+        for what, sent in (("input", {"id": term, "data": "rm -rf ~\r"}), ("resize", {"id": term, "cols": 9, "rows": 9}),
+                           ("close", {"id": term})):
+            self.assertEqual(self.call(f"/api/terminal/{what}", sent, headers={"Origin": "http://evil.example"})[0], 403,
+                             what)
+        self.assertEqual(self.call("/api/terminal/close", {"id": term}), (200, {"ok": True}))
+        self.assertNotIn("got:", answer.read().decode(), "nothing typed from another page")
+        conn.close()
+        self.assertTrue(self.box.wait_for(lambda: not self.attached(), timeout=10))
+        self.assertEqual(self.call("/api/terminal/input", {"id": "made-up", "data": "rm -rf ~\r"}),
+                         (404, {"ok": False, "message": "This terminal is closed: open it again from the card."}))
+        self.assertEqual(self.attached(), [], "no tmux client started")
+        for name in ("xterm.js", "addon-fit.js", "xterm.css"):   # the page's copy of xterm.js
+            with urllib.request.urlopen(f"{self.base}/vendor/{name}?t={self.token}", timeout=10) as vendored:
+                self.assertEqual(vendored.status, 200)
+        with self.assertRaises(urllib.error.HTTPError):
+            urllib.request.urlopen(f"{self.base}/vendor/LICENSE-xterm?t={self.token}", timeout=10)
 
 
 class Wizard(unittest.TestCase):

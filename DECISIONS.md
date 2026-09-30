@@ -130,6 +130,11 @@ shipped is in `CHANGELOG.md`.
   Why: those limits are how a person keeps automatic review within their usage plan; the button must not be a way
   around them. A card can still show Your turn for a moment after its pass: pressed then, it would be counted and
   then dropped without a word. The person asked for that PR, so it goes before the ones that only came in.
+- **A review session's terminal opens only in the page on the Mac itself.** Never through the phone's address;
+  every terminal request needs the token and the page's own Origin; the page names the PR, never the session.
+  Esc and Tab in the terminal are the session's. Closing it detaches: the session goes on.
+  Why: typing into the session can run anything its allowed list lets it run; the queue item asked for "localhost
+  only, token required, Origin checked on every terminal request". Claude Code uses Esc to interrupt.
 - **A pass run on this Mac shows on its card from its own files, not from GitHub.** Its step, detail, action count
   and what it waits for come from the status file and steps.json the lock is made from, read every 3 s; a pass run
   by hand elsewhere shows from its lock on GitHub.

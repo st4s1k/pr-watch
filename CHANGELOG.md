@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Terminal in the dashboard
+- **Added** **Open terminal** on the card of a review running in the background (or open for questions) shows that
+  Claude session in the page: type into it, answer its questions and permission prompts. Esc and Tab go to the
+  session; Close leaves it running.
+- **Added** Only on the Mac itself: never through the phone's address, and every terminal request needs the page's
+  token and its own Origin. `tmux attach` in a terminal stays as the second way.
+
 ## v1.19.0 · 2026-09-30
 
 ### Events and Actions logs open in their own window

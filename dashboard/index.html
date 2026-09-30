@@ -135,6 +135,12 @@ header { gap: 12px; }
 .bgline button.linkbtn { padding: 0 2px; font-size: 12.5px; }
 .bgline button.stop { color: var(--red); }
 .bgline.busy { opacity: .5; pointer-events: none; }
+.modal.term { align-items: center; padding: 20px 16px; }   /* a background session's terminal */
+#termPanel .sheet { max-width: 1120px; height: min(88vh, 940px); display: flex; flex-direction: column; }
+.termscreen { flex: 1; min-height: 0; background: #0f1115; border-radius: 10px; padding: 8px 4px 8px 10px; overflow: hidden; }
+.termscreen .xterm { height: 100%; }
+.termfoot { color: var(--muted); font-size: 12.5px; margin-top: 8px; min-height: 1.3em; }
+.termfoot.ended { color: var(--amber); }
 .owner a { color: inherit; }
 details.quiet > summary { list-style: none; cursor: pointer; }
 details.quiet > summary::-webkit-details-marker { display: none; }
@@ -538,6 +544,14 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
     <div id="actList" aria-live="polite"></div>
   </div>
 </div>
+<div class="modal term" id="termPanel">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="termTitle">
+    <div class="errhead"><div><h2 id="termTitle" tabindex="-1">Terminal</h2><div class="path" id="termPath"></div></div>
+      <button id="termClose" title="Close the terminal: the session goes on">Close</button></div>
+    <div class="termscreen" id="termScreen"></div>
+    <div class="termfoot" id="termFoot" aria-live="polite"></div>
+  </div>
+</div>
 <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
   <div class="box">
     <div class="head"><h2 id="dlgTitle"></h2><div class="sub" id="dlgSub"></div></div>
@@ -561,6 +575,7 @@ const TOKEN = (() => {                                  // on the phone: out of 
   } catch (e) { return given; }                         // storage off: the address keeps it
 })();
 const Q = "?t=" + encodeURIComponent(TOKEN);
+const LOCAL_PAGE = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // the page on the Mac itself, not the phone
 const $ = id => document.getElementById(id);
 const ICON = {
   push: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="3"/><path d="M1 8h4M11 8h4"/></svg>',
@@ -941,10 +956,12 @@ function bgHtml(pr) {                                   // the tmux session the 
   const b = pr.background;
   if (!b) return "";
   const running = b.phase === "reviewing";
-  const what = running && b.asking ? `open it to answer: tmux attach -t ${b.name}` : running ? `running in background (tmux ${b.name})`
-    : `review done · open for questions until ${when(b.closesAt)} (tmux ${b.name})`;
+  const what = running && b.asking ? (LOCAL_PAGE ? `open the terminal to answer (tmux ${b.name})` : `open it to answer: ${b.attach}`)
+    : running ? `running in background (tmux ${b.name})` : `review done · open for questions until ${when(b.closesAt)} (tmux ${b.name})`;
   const tip = `${b.attach} in a terminal opens it` + (running ? `; stopped at ${when(b.endsAt)} if still running` : "");
-  return `<div class="bgline"><span class="meta" title="${esc(tip)}">${esc(what)}</span>`
+  const term = LOCAL_PAGE ? `<button class="linkbtn" data-term="${esc(pr.repo)}#${pr.number}" data-term-name="${esc(b.name)}"`
+    + ` title="Open this Claude session here: type into it, answer its questions and permission prompts. Close leaves it running">Open terminal</button>` : "";
+  return `<div class="bgline"><span class="meta" title="${esc(tip)}">${esc(what)}</span>${term}`
     + `<button class="linkbtn${running ? " stop" : ""}" data-bg="${esc(pr.repo)}#${pr.number}" data-bg-act="${running ? "review-stop" : "review-close"}"`
     + ` title="${running ? "End this review now: its session closes, its claim and its lock come off" : "Close this session now"}">${running ? "Stop" : "Close"}</button></div>`;
 }
@@ -1044,6 +1061,7 @@ function renderPrs() {
     unblockPr(repo, Number(pr));
   });
   document.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
+  document.querySelectorAll("[data-term]").forEach(button => button.onclick = () => openTerminal(button));
   document.querySelectorAll("[data-revnow]").forEach(button => button.onclick = () => reviewNow(button));
   if (flashWanted) {                                    // #api/209: open that card and make it flash
     const want = flashWanted, el = $(`pr-${want.name}-${want.pr}`);
@@ -1162,7 +1180,7 @@ function toastNotices() {                               // one announced since: 
 // ---------- keyboard: an open dialog or Settings keeps the focus inside, and gives it back on close ----------
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 function topLayer() {                                  // Team presets… opens over Settings
-  return $("dialog").classList.contains("open") ? $("dialog") : presetsOpen() ? $("presetsPanel")
+  return $("dialog").classList.contains("open") ? $("dialog") : termShown() ? $("termPanel") : presetsOpen() ? $("presetsPanel")
     : $("settings").classList.contains("open") ? $("settings") : errorsOpen() ? $("errorsPanel")
     : activityOpen() ? $("activityPanel") : null;
 }
@@ -1170,13 +1188,13 @@ function syncLayers() {                                 // what is behind the to
   const top = topLayer();
   $("page").inert = !!top; $("toast").inert = !!top;
   $("settings").inert = top === $("dialog") || top === $("presetsPanel");
-  ["errorsPanel", "activityPanel", "presetsPanel"].forEach(id => $(id).inert = top === $("dialog"));
+  ["errorsPanel", "activityPanel", "presetsPanel", "termPanel"].forEach(id => $(id).inert = top === $("dialog"));
 }
 function focusables(layer) { return [...layer.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length && !el.closest("[inert]")); }
 document.addEventListener("keydown", e => {
   if (e.key !== "Tab") return;
   const layer = topLayer();
-  if (!layer) return;
+  if (!layer || $("termScreen").contains(e.target)) return;   // in the terminal Tab is the session's
   const items = focusables(layer), at = document.activeElement;
   if (!items.length) { e.preventDefault(); return; }
   const first = items[0], last = items[items.length - 1];
@@ -1187,7 +1205,7 @@ document.addEventListener("keydown", e => {
 function remember() {                                   // the focused element, and how to find its twin after a re-render
   const el = document.activeElement;
   if (!el || el === document.body) return null;
-  const attr = ["data-repo", "data-auto-repo", "data-unblock", "data-bg", "data-action", "data-tab", "data-page", "data-interval",
+  const attr = ["data-repo", "data-auto-repo", "data-unblock", "data-bg", "data-term", "data-action", "data-tab", "data-page", "data-interval",
     "data-err-ack", "data-err-copy", "data-act-page", "data-act-open"].find(a => el.hasAttribute(a));
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
 }
@@ -1228,9 +1246,10 @@ function finish(value) {
 function closeDialog() { if (!dialogBusy) finish("cancel"); }
 $("dialog").addEventListener("click", e => { if (e.target.id === "dialog") closeDialog(); });
 document.addEventListener("keydown", e => {
-  if (e.key !== "Escape") return;
+  if (e.key !== "Escape" || $("termScreen").contains(e.target)) return;   // in the terminal Esc is the session's
   if (!$("themeMenu").hidden) closeThemeMenu(true);
   else if ($("dialog").classList.contains("open")) closeDialog();
+  else if (termShown()) closeTerminal();
   else if (presetsOpen()) tryClosePresets();
   else if ($("settings").classList.contains("open")) {
     const open = [...document.querySelectorAll('#repoRows .rmore[aria-expanded="true"]')];   // a repo's details close first
@@ -1240,6 +1259,88 @@ document.addEventListener("keydown", e => {
   else if (errorsOpen()) closeErrors();
   else if (activityOpen()) closeActivity();
 });
+
+// ---------- terminal: a background session in the page (Open terminal on its card) ----------
+// The server attaches to its tmux session and streams what it shows; the keys and the size go back in small
+// requests. Close (or leaving the page) detaches: the session goes on. Only on the Mac itself: the server refuses
+// the terminal to any other address, so the phone's page shows no button.
+let xtermReady = null, termNow = null, termReturn = null;
+function termShown() { return $("termPanel").classList.contains("open"); }
+function loadXterm() {                                  // xterm.js (MIT, dashboard/vendor/), once, at the first terminal
+  if (!xtermReady) xtermReady = Promise.all(["xterm.js", "addon-fit.js", "xterm.css"].map(name => fetch(`/vendor/${name}${Q}`)
+    .then(answer => { if (!answer.ok) throw new Error(`${name}: HTTP ${answer.status}`); return answer.text(); })))
+    .then(([xterm, fit, css]) => {                      // the page's policy runs inline code only: added as such
+      const style = document.createElement("style"); style.textContent = css; document.head.append(style);
+      for (const code of [xterm, fit]) { const s = document.createElement("script"); s.textContent = code; document.head.append(s); }
+    }).catch(failure => { xtermReady = null; throw failure; });
+  return xtermReady;
+}
+function termSay(text, ended) { $("termFoot").textContent = text; $("termFoot").classList.toggle("ended", !!ended); }
+function termSend(now, data, binary) {                  // one request at a time, in order; keys typed meanwhile go together
+  if (binary) { if (now.id) post("/api/terminal/input", {id: now.id, data, binary: true}).catch(() => {}); return; }
+  now.queue += data;
+  if (!now.id || now.sending || !now.queue) return;
+  const keys = now.queue; now.queue = "";
+  now.sending = post("/api/terminal/input", {id: now.id, data: keys}).catch(() => {})
+    .finally(() => { now.sending = null; termSend(now, ""); });
+}
+async function openTerminal(button) {
+  const [repo, pr] = button.dataset.term.split("#"), name = button.dataset.termName;
+  if (termNow) closeTerminal();
+  termReturn = {el: button, key: `[data-term="${CSS.escape(button.dataset.term)}"]`};   // back to its button, also after a re-render
+  $("termTitle").textContent = `${repo} #${pr}: its review session`;
+  $("termPath").textContent = `Type here to answer it; Esc and Tab go to the session. Close leaves it running. In a terminal: tmux attach -t ${name}`;
+  termSay("Connecting…");
+  $("termPanel").classList.add("open"); syncLayers(); $("termTitle").focus();
+  const now = termNow = {id: null, queue: "", sending: null, abort: new AbortController()};
+  try { await loadXterm(); } catch (failure) { if (termNow === now) termSay(`The terminal did not load: ${failure.message}`, true); return; }
+  if (termNow !== now) return;
+  const term = now.term = new Terminal({cursorBlink: true, fontSize: 13, scrollback: 5000,
+    fontFamily: 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace',
+    theme: {background: "#0f1115", foreground: "#e7e9ee", cursor: "#e7e9ee", selectionBackground: "#3a4a6b"}});
+  now.fit = new FitAddon.FitAddon(); term.loadAddon(now.fit);
+  term.open($("termScreen")); now.fit.fit(); term.focus();
+  term.onData(data => termSend(now, data));
+  term.onBinary(data => termSend(now, data, true));
+  term.onResize(({cols, rows}) => { if (now.id) post("/api/terminal/resize", {id: now.id, cols, rows}).catch(() => {}); });
+  let answer;
+  try {
+    answer = await fetch("/api/terminal/open" + Q, {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({repo, pr: Number(pr), cols: term.cols, rows: term.rows}), signal: now.abort.signal});
+  } catch (failure) { if (termNow === now) termSay(`Not connected: ${failure.message}`, true); return; }
+  if (!answer.ok) {
+    let data = {};
+    try { data = await answer.json(); } catch (e) { /* not JSON */ }
+    if (termNow === now) termSay(data.message || `Not connected: HTTP ${answer.status}`, true);
+    return;
+  }
+  now.id = answer.headers.get("X-Terminal-Id");
+  termSay("Connected: what you type goes to the session.");
+  termSend(now, "");
+  const reader = answer.body.getReader();
+  try {
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      term.write(value);
+    }
+  } catch (e) { /* closed here */ }
+  if (termNow === now) { now.id = null; termSay("The session closed, or its terminal did: Open terminal on its card, while it runs, attaches again.", true); load(); }
+}
+function closeTerminal() {
+  const now = termNow; termNow = null;
+  if (now) {
+    now.abort.abort();
+    if (now.id) post("/api/terminal/close", {id: now.id}).catch(() => {});
+    if (now.term) now.term.dispose();
+  }
+  $("termScreen").textContent = "";
+  if (!termShown()) return;
+  $("termPanel").classList.remove("open"); syncLayers();
+  giveBack(termReturn); termReturn = null;
+}
+$("termClose").onclick = closeTerminal;
+window.addEventListener("resize", () => { if (termNow && termNow.fit) termNow.fit.fit(); });
 
 // ---------- actions ----------
 async function post(path, body) {

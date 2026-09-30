@@ -419,18 +419,25 @@ def tick_due():
     return not recent(state, DONE_FILE, every, now) or quiet_due(config, now) or release_look_due(config, now)
 
 
-def quiet_until(config, entry):
-    """When a queued PR's background pass may start: quiet_minutes after its newest event (its entry's "at"), or
-    None when it need not wait: quiet_minutes 0, Review now (asked), its one more try after its time limit (no new
-    event: retried)."""
+def quiet_minutes(config):
+    """auto_review.quiet_minutes as a whole number, 0 or more (0: never wait); one that is not a number: its default."""
     try:
-        quiet = max(0, int(config["auto_review"].get("quiet_minutes")))
+        return max(0, int(config["auto_review"].get("quiet_minutes")))
     except (TypeError, ValueError):
-        quiet = AUTO_DEFAULTS["quiet_minutes"]
-    if not quiet or entry.get("asked") or entry.get("retried"):
+        return AUTO_DEFAULTS["quiet_minutes"]
+
+
+def quiet_until(config, entry):
+    """When a queued PR's background pass may start while it waits for its author (its entry's "wait": some of the
+    reviewer's comments were open and unanswered at its event): quiet_minutes after its newest event (its "at"), and
+    never later than 3 x quiet_minutes after the event that started the wait (the wait's "since"). None when it need
+    not wait: no wait, quiet_minutes 0, Review now (asked), its one more try after its time limit (retried)."""
+    quiet, wait = quiet_minutes(config), entry.get("wait")
+    if not quiet or not isinstance(wait, dict) or entry.get("asked") or entry.get("retried"):
         return None
     try:
-        return parse_stamp(entry["at"]) + timedelta(minutes=quiet)
+        return min(parse_stamp(entry["at"]) + timedelta(minutes=quiet),
+                   parse_stamp(wait["since"]) + timedelta(minutes=3 * quiet))
     except (KeyError, TypeError, ValueError):
         return None
 

@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Wait only while the author is working through your comments
+- **Changed** A background review starts at once for a new PR, and for a push, reply or resolve with none of your
+  comments open. It waits only while some of your comments are still unanswered and the author keeps pushing or
+  replying: it starts once all are answered (seen at the next check), after `quiet_minutes` with nothing new, or
+  at 3 × `quiet_minutes` at most.
+- **Changed** The waiting card says "waits: 2 of your 3 comments unanswered · starts by 10:52 at the latest";
+  actions.log says when a wait starts and why it ended ("all answered", "quiet 5 min", "waited 15 min").
+- **Changed** ⚙ Settings → **Wait while the author answers**: with this rule 5 min is a sensible value again for
+  anyone who set it to 0; 0 still means never wait.
+
 ### The author on its own line, as GitHub does
 - **Changed** A card's title line holds only the repo, the title and its buttons. The author moves to a small line
   under it, "#215 by Lena Kim" (the login on hover), so a long title no longer pushes the name onto a line of

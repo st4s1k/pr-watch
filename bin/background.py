@@ -24,10 +24,14 @@ Usage:
 The watcher (pr-watchd.py) queues each new event decided "review: auto", and, while background sessions are on, each
 one outside the working hours (automatic review is only paused then: those get their pass when the hours start).
 A newer event of a queued PR that is neither (over max_lines, the daily limit, its repo off) takes it off the queue.
-A queued PR waits until its PR is quiet: no new event for auto_review.quiet_minutes (default 5; 0: no wait), so a
-burst of events (a push, a resolved comment, a push) gets one pass over all of it. Each newer event starts the wait
-again. Review now, and the one more try after a time limit, do not wait. When the wait ends between two checks, the
-watcher's next tick (10 s) starts the pass (prwatch.quiet_due); in Manual, the next Check now.
+A queued PR starts at once, unless its author is working through the reviewer's comments: an event that is not a
+new PR, while some of the reviewer's review threads on it are open and unanswered (no reply since the reviewer's
+comment, not resolved), waits for the author. The wait ends at the first of: all of them answered or resolved (read
+once per check), auto_review.quiet_minutes (default 5; 0: never wait) with no new event (each new one starts that
+again), or 3 x quiet_minutes after the wait started, so a burst of events gets one pass over all of it. Review now,
+and the one more try after a time limit, do not wait. When the wait's time ends between two checks, the watcher's
+next tick (10 s) starts the pass (prwatch.quiet_due); in Manual, the next Check now. actions.log says when a wait
+starts ("waits for the author: 2 of 3 comments unanswered") and ends ("all answered", "quiet 5 min", "waited 15 min").
 At the end of each cycle, tick():
   - a pass is over when its session runs `watch-prs.py end-pass` or `release` with its session id (the prompt asks
     for that on every stop). Its window stays open stay_open_minutes (default 30) for questions, then its tmux session closes;
@@ -248,26 +252,134 @@ def kill(name):
 
 # ---------- the queue: PRs waiting for a background pass ----------
 
-def queue(config, repo, number, lines, why, retried=False, asked=False):
+def queue(config, repo, number, lines, why, retried=False, asked=False, event=None):
     """Puts one PR in line for a background pass: why "auto" (decided and counted) or "hours" (it came outside the
     working hours; decided when they start). A newer event of the same PR replaces its entry; one with why None
     (notify only: over the size, the daily limit, its repo off) takes it off the queue. asked: Review now (it goes
-    first); retried: its pass was stopped at its time limit, and this is its one more try (behind the others)."""
+    first); retried: its pass was stopped at its time limit, and this is its one more try (behind the others).
+    event: its line in `watch-prs.py check`; one of the author's (a push, a reply, a resolve), with some of the
+    reviewer's comments open and unanswered, waits for the author (the entry's "wait", prwatch.quiet_until): one
+    threads read, none when the PR's mark says none of them was open. A Review now in line stays one. Returns what
+    to log: a wait that starts, or ends at this event."""
     path = home(config, "queue.json")
     if not why and not os.path.exists(path):
-        return
+        return []
+    tag, counts = f"{repo['name']} PR {number}", None
+    if why == "auto" and event and not (retried or asked) and prwatch.quiet_minutes(config) and by_author(event):
+        try:
+            counts = open_comments(repo, number) if marked_open(config, repo, number) else (0, 0)
+        except Exception as failure:                      # not read: it starts at once, as with none open
+            prwatch.log_action(config["state_dir"], f"{tag}: review threads not read, no wait for the author: "
+                                                    f"{prwatch.one_line(failure, 120)}")
+    said = []
     with locked(path):
         entries = load(path, [])
         old = [entry for entry in entries if (entry.get("repo"), entry.get("pr")) == (repo["name"], number)]
         entries = [entry for entry in entries if entry not in old]
         if why and any(entry.get("why") == "auto" for entry in old):
             why = "auto"                                  # counted once already
+        pressed = next((entry for entry in old if entry.get("asked")), None)
+        waited = next((entry["wait"] for entry in old if isinstance(entry.get("wait"), dict)), None)
         if why:
-            entries.append(dict({"repo": repo["name"], "pr": number, "lines": lines, "why": why,
-                                 "at": stamp(prwatch.clock())}, **({"retried": True} if retried else {}),
-                                **({"asked": True} if asked else {})))
+            at = stamp(prwatch.clock())
+            if pressed and not retried:                   # Review now: still first, in press order, no wait
+                asked, at, counts = True, pressed.get("at") or at, None
+            entry = dict({"repo": repo["name"], "pr": number, "lines": lines, "why": why, "at": at},
+                         **({"retried": True} if retried else {}), **({"asked": True} if asked else {}))
+            if counts and counts[0]:                      # the author is working through the comments: a new
+                entry["wait"] = {"since": (waited or {}).get("since") or at,   # event, and the cap stays
+                                 "unanswered": counts[0], "open": counts[1]}
+                if not waited:
+                    said.append((f"{tag}: background review waits for the author: {counts[0]} of {counts[1]} "
+                                 "comments unanswered", None))
+            elif waited and counts:
+                said.append((f"{tag}: background review waits no more: all answered", None))
+            entries.append(entry)
         if old or why:
             prwatch.write_json(path, entries)
+    return said
+
+
+def by_author(event):
+    """True for an event line of the author's making: a push, a reply, a resolve (not a new PR, not main moving on
+    after an approval)."""
+    reason = event.split("): ", 1)[-1]
+    return reason.startswith(("pushed ", "new replies or reviews from ")) or " resolved " in reason
+
+
+def marked_open(config, repo, number):
+    """False when the PR's mark (its last pass) says none of the reviewer's comments on it was open: only a pass
+    adds them, and a resolve only takes them away, so nothing needs reading. True otherwise (no mark, an old one)."""
+    seen = load(prwatch.review_state_file(config, repo), {}).get(str(number)) or {}
+    return (seen.get("threads") or {}).get("open") != 0
+
+
+THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
+      nodes { isResolved comments(first: 100) { nodes { author { login } } } } } } } }"""
+
+
+def open_comments(repo, number):
+    """(unanswered, open): the reviewer's review threads on a PR that are not resolved, and how many of them nobody
+    has answered (their last comment is the reviewer's own). Raises when gh fails."""
+    owner, name = repo["repo"].split("/")
+    unanswered, count, after = 0, 0, None
+    for _ in range(30):
+        page = prwatch.gh(repo["host"], "api", "graphql", "-f", f"query={THREADS}", "-f", f"owner={owner}",
+                          "-f", f"name={name}", "-F", f"number={number}", *(["-f", f"after={after}"] if after else []),
+                          timeout=60)
+        threads = page["data"]["repository"]["pullRequest"]["reviewThreads"]
+        for thread in threads["nodes"]:
+            who = [(comment.get("author") or {}).get("login") for comment in thread["comments"]["nodes"]]
+            if who and who[0] == repo["me"] and not thread["isResolved"]:
+                count += 1
+                unanswered += who[-1] == repo["me"]
+        if not threads["pageInfo"]["hasNextPage"]:
+            break
+        after = threads["pageInfo"]["endCursor"]
+    return unanswered, count
+
+
+def settle_waits(config, now, fresh):
+    """The PRs in line that wait for their author: the wait ends when its time is over (quiet_minutes with no new
+    event, or 3 x quiet_minutes after it started) or it is not wanted any more (quiet_minutes 0, Review now); fresh
+    (a cycle: the PRs whose event it queued, read already) also reads the others' threads once, and ends the wait of
+    one whose comments are all answered or resolved. None (the start step alone): no read. Returns what to log."""
+    path = home(config, "queue.json")
+    waiting = [entry for entry in load(path, []) if isinstance(entry.get("wait"), dict)]
+    by_name, quiet, changes, said = {repo["name"]: repo for repo in config["repos"]}, prwatch.quiet_minutes(config), {}, []
+    for entry in waiting:
+        key, tag = (entry.get("repo"), entry.get("pr"), entry.get("at")), f"{entry.get('repo')} PR {entry.get('pr')}"
+        end = prwatch.quiet_until(config, entry)
+        if end is None:
+            changes[key] = None
+        elif end <= now:
+            capped = end == prwatch.parse_stamp(entry["wait"]["since"]) + timedelta(minutes=3 * quiet)
+            changes[key] = None
+            said.append((f"{tag}: background review waits no more: "
+                         + (f"waited {3 * quiet} min" if capped else f"quiet {quiet} min"), None))
+        elif fresh is not None and key[:2] not in fresh and key[0] in by_name:
+            try:
+                unanswered, count = open_comments(by_name[key[0]], key[1])
+            except Exception:                             # it waits on; the next check reads again
+                continue
+            if unanswered:
+                changes[key] = dict(entry["wait"], unanswered=unanswered, open=count)
+            else:
+                changes[key] = None
+                said.append((f"{tag}: background review waits no more: all answered", None))
+    if changes:
+        with locked(path):
+            entries = load(path, [])
+            for entry in entries:                         # not one replaced by a newer event meanwhile
+                key = (entry.get("repo"), entry.get("pr"), entry.get("at"))
+                if key in changes:
+                    entry.pop("wait", None)
+                    if changes[key]:
+                        entry["wait"] = changes[key]
+            prwatch.write_json(path, entries)
+    return said
 
 
 def start_decision(config, repo, entry, now):
@@ -529,17 +641,18 @@ def ended(config, session, now=None):
 
 # ---------- each watcher cycle ----------
 
-def tick(config, needs, now=None):
+def tick(config, needs, now=None, fresh=None):
     """One turn, at the end of a watcher cycle. needs: {repo name: {PR numbers that need a pass}} for the repos
-    checked in this cycle (a repo whose check failed keeps its queue). Returns [(actions.log line, notification or
-    None)]."""
+    checked in this cycle (a repo whose check failed keeps its queue). fresh: a cycle's {(repo name, PR number)}
+    queued in it (settle_waits); None: the start step alone. Returns [(actions.log line, notification or None)]."""
     now = now or prwatch.clock()
     lacking(config)
+    said = settle_waits(config, now, fresh)
     path = home(config, "sessions.json")
     with locked(path):
         sessions = load(path, {})
         before = json.dumps(sessions, sort_keys=True)
-        said = settle(config, sessions, now) if tool("tmux") else []   # without tmux nothing can be told about them
+        said += settle(config, sessions, now) if tool("tmux") else []  # without tmux nothing can be told about them
         if json.dumps(sessions, sort_keys=True) != before:
             prwatch.write_json(path, sessions)
         if sessions and tool("tmux"):
@@ -692,7 +805,7 @@ def take_next(config, needs, now, pick=True, skip=()):
                 if entry["repo"] in skip:
                     continue
                 quiet = prwatch.quiet_until(config, entry)
-                if quiet and quiet > now:                 # its PR is not quiet yet: a burst of events, one pass
+                if quiet and quiet > now:                 # it waits for its author: a burst of events, one pass
                     continue
                 repo = by_name[entry["repo"]]
                 decision = start_decision(config, repo, entry, now)
@@ -959,7 +1072,7 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
     if claim:
         return False, f"{short}: session {str(claim.get('session'))[:8]} reviews it now", False
     def hurried():
-        # in line and counted, waiting for its PR to be quiet: Review now does not wait (one that waits for the
+        # in line and counted, waiting for its author: Review now does not wait (one that waits for the
         # hours is decided below, as a new ask, and counted then)
         hurry(config, repo, number)
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
@@ -1028,7 +1141,7 @@ def ordinal(number):
 
 
 def hurry(config, repo, number):
-    """Review now on a PR in its quiet wait: its entry is asked for (in line with the other asks, no wait), and stays
+    """Review now on a PR that waits for its author: its entry is asked for (in line with the other asks, no wait), and stays
     counted as it was."""
     path = home(config, "queue.json")
     with locked(path):
@@ -1121,8 +1234,8 @@ def listing(config):
     closesAt, asking (since when it may wait for an answer, or None), attach, progress (a running pass's
     progress())}}, "queue": {"web#78": {why "auto"|"hours", at, retried (its one more try after its time limit: only
     then), asked (Review now: only then), place
-    (1 = next to start, among the ones that may start now: only for those), quietUntil (while it waits for its PR to be
-    quiet: only then)}}, "running": ["web#77"] (the passes that run)}: the files as the last turn (a cycle, the time keeper) left them."""
+    (1 = next to start, among the ones that may start now: only for those), quietUntil, unanswered, open (while it waits
+    for its author: when it starts at the latest, and the reviewer's comments unanswered and open; only then)}}, "running": ["web#77"] (the passes that run)}: the files as the last turn (a cycle, the time keeper) left them."""
     sessions = {}
     for name, record in load(home(config, "sessions.json"), {}).items():
         try:
@@ -1148,7 +1261,8 @@ def listing(config):
         waiting[f"{entry['repo']}#{entry['pr']}"] = dict(
             {"why": entry.get("why"), "at": entry.get("at")}, **({"retried": True} if entry.get("retried") else {}),
             **({"asked": True} if entry.get("asked") else {}), **({"place": place} if ready else {}),
-            **({"quietUntil": stamp(quiet)} if quiet else {}))
+            **({"quietUntil": stamp(quiet), "unanswered": entry["wait"].get("unanswered"),
+                "open": entry["wait"].get("open")} if quiet else {}))
     on, why = active(config)
     failing = load(home(config, "failing.json"), {}).get("") if on else None
     running = sorted(key for key, entry in sessions.items() if entry["phase"] == "reviewing")
@@ -1182,7 +1296,8 @@ def main():
             print(f"  {key}: {when} ({entry['attach']})")
         for key, entry in sorted(found["queue"].items()):
             print(f"  {key}: waiting" + (" for the working hours" if entry["why"] == "hours" else "")
-                  + (f" for the PR to be quiet, until {hhmm(entry['quietUntil'])}" if entry.get("quietUntil") else "")
+                  + (f" for the author ({entry['unanswered']} of {entry['open']} comments unanswered), until "
+                     f"{hhmm(entry['quietUntil'])} at the latest" if entry.get("quietUntil") else "")
                   + (", its one more try after its time limit" if entry.get("retried") else ""))
         return
     if args[0] == "end-all":

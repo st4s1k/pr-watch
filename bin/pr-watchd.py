@@ -74,8 +74,9 @@ the hours.
    default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
    hours, queues its PR (any other decision takes it off the queue); at the end of the cycle the next one starts
    in a tmux session of its own (pr-watch-<repo>-<pr>), smallest first, one pass at a time, in its working hours,
-   once its PR has been quiet for auto_review.quiet_minutes (a wait that ends between two checks: the next tick
-   starts it alone, prwatch.quiet_due; not in Manual or paused).
+   at once, or, while its author is working through the reviewer's unanswered comments, when they are answered, after
+   auto_review.quiet_minutes with no new event, or at 3 x quiet_minutes (a wait whose time ends between two checks:
+   the next tick starts it alone, prwatch.quiet_due; not in Manual or paused).
    A pass over its time limit is stopped (and put back in line once), and a finished one's window closes after its
    time open for questions; between two cycles (Manual, a pause) the time keeper in tmux session pr-watch-timer does
    that. Review now on a card puts a PR in line (asks in press order) and starts it at once when none runs. Lines
@@ -137,7 +138,7 @@ STATE = "."
 UNBLOCKED = {}                                         # "<name>#<pr>" -> head, from unblocked.json
 AUTO = {"today": 0, "background": False}               # automatic reviews today, counted as this cycle decides;
                                                        # background: the watcher starts the sessions (tmux)
-WAITS = []                                             # (repo, pr, lines, "auto"|"hours"|None) for step 4
+WAITS = []                                             # (repo, pr, lines, "auto"|"hours"|None, line) for step 4
 CLEARED = {}                                           # entries a new push made obsolete this cycle
 LOGINS = {}                                            # host -> (login or None, error or None), once per cycle
 NOTES_FILE = "guard-notes.json"                         # the PRs with a shown note of the guard, and its head
@@ -217,7 +218,7 @@ def watch(repo, reported):
             # any other decision (over the size, the daily limit) takes a waiting PR off the queue
             if AUTO["background"] and number:
                 WAITS.append((repo, number, prwatch.lines_in(line),
-                              "auto" if auto else "hours" if decision.startswith(prwatch.OUTSIDE) else None))
+                              "auto" if auto else "hours" if decision.startswith(prwatch.OUTSIDE) else None, line))
     if first_time and fresh:
         notify(f"{repo['name']}: {len(fresh)} open PR{'s' if len(fresh) > 1 else ''} to review",
                url=f"https://{repo['host']}/{repo['repo']}/pulls", group=repo["name"],
@@ -625,7 +626,7 @@ def start_after_quiet():
         try:
             background.start_now(CONFIG)
         except Exception as failure:                   # the next check tries again, and says it there
-            prwatch.log_action(STATE, f"background start after the quiet wait failed: {prwatch.one_line(failure)}")
+            prwatch.log_action(STATE, f"background start after the wait for the author failed: {prwatch.one_line(failure)}")
 
 
 def check_prs():
@@ -697,11 +698,13 @@ def run_background(current):
     needs = {name: {int(line.split()[1]) for line in lines if re.match(r"PR \d+ ", line)}
              for name, lines in current.items()}
     try:
-        for repo, number, lines, why in WAITS:
-            background.queue(CONFIG, repo, number, lines, why)
+        said = []
+        for repo, number, lines, why, line in WAITS:
+            said += background.queue(CONFIG, repo, number, lines, why, event=line)
+        background.tell(CONFIG, said)                  # a wait for the author that starts or ends
         if paused_meanwhile():                         # no pass starts; the time keeper watches the running ones
             return
-        said = background.tick(CONFIG, needs)
+        said = background.tick(CONFIG, needs, fresh={(repo["name"], number) for repo, number, *_ in WAITS})
         RAN_OK.add("background")
     except Exception as failure:
         text = prwatch.one_line(failure)

@@ -1446,33 +1446,172 @@ class Background(unittest.TestCase):
         return [entry["args"] for entry in self.box.wait_for(
             lambda: [entry for entry in self.box.lines("claude.log") if "args" in entry], step=0.1)]
 
-    def test_a_burst_of_events_gets_one_pass_once_the_pr_is_quiet(self):
-        """Seen live: one PR got three passes in ten minutes (a push, a resolved comment, a push). A pass starts
-        only once its PR has had no new event for quiet_minutes; each new event starts the wait again."""
+    def threads(self, number, *threads):
+        """The PR's review threads: each the logins of its comments in order ("octo-reviewer" is you), resolved when
+        its last word is "resolved"."""
+        def change(data):
+            data.setdefault("review_threads", {})[str(number)] = [
+                {"id": f"PRRT_{i}", "isResolved": who[-1] == "resolved", "resolvedBy": None, "path": "src/app.py",
+                 "comments": {"nodes": [{"author": {"login": login}} for login in who if login != "resolved"]}}
+                for i, who in enumerate(threads, 1)]
+        self.box.repo("acme/api", change)
+
+    def working(self, number=215, head="3" * 40):
+        """The author works through your comments: reviewed before, 2 of your 3 comments on it unanswered, a push."""
+        self.threads(number, ["octo-reviewer"], ["octo-reviewer", "mia", "octo-reviewer"], ["octo-reviewer", "mia"],
+                     ["octo-reviewer", "resolved"], ["mia"])
+        self.mark(number, HEAD if number == 215 else f"{number:0>40}")
+        self.push(number, head)
+
+    def waits(self):
+        return [line for line in self.said() if " wait" in line]
+
+    def test_a_new_pr_or_a_push_with_none_of_your_comments_open_starts_at_once(self):
+        """The maintainer: "need a smarter debounce, I set it to 0 now cause it kept PRs waiting, debounce only when
+        there are unaddressed comments". A new PR starts at once; so does a push whose comments are all answered or
+        resolved."""
         self.quiet(5)
-        self.mark(215, HEAD)                                                # reviewed before: its pushes are news
-        self.push(215, "2" * 40)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []), "a new PR: at once")
+        self.new_pr(220, 5)
+        self.box.run([CTL, "review-stop", "api", "215"], env={"PR_WATCH_NOW": self.clock})
+        self.mark(220, f"{220:0>40}")
+        self.threads(220, ["octo-reviewer", "mia"], ["octo-reviewer", "resolved"], ["mia", "octo-reviewer"])
+        self.push(220, "4" * 40)
+        self.set_clock(minutes=1)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertIn("pr-watch-api-220", self.started(), "every comment answered or resolved: at once")
+        self.assertEqual(self.waits(), [])
+
+    def test_the_author_working_through_your_comments_waits_until_they_are_all_answered(self):
+        self.quiet(5)
+        self.working()
         self.cycle()
-        self.assertEqual((self.started(), self.queued()), ([], [215]), "its event is news: in line, quiet wait")
+        self.assertEqual((self.started(), self.queued()), ([], [215]))
+        self.assertEqual(self.waits(), ["api PR 215: background review waits for the author: 2 of 3 comments unanswered"])
         listed = self.box.run([CTL, "status"], env={"PR_WATCH_NOW": self.clock, "TZ": "UTC"}).stdout
-        self.assertIn("api#215: waiting for the PR to be quiet, until 10:05", listed)
-        self.set_clock(minutes=3)
-        self.push(215, "3" * 40)                                            # a new event: the wait starts again
+        self.assertIn("api#215: waiting for the author (2 of 3 comments unanswered), until 10:05 at the latest", listed)
+        self.set_clock(minutes=2)
+        self.threads(215, ["octo-reviewer", "mia"], ["octo-reviewer", "mia", "octo-reviewer", "mia"],
+                     ["octo-reviewer", "mia"])                              # both answered: no event, read at the check
         self.cycle()
-        self.assertIn("pushed 2150000 -> 3333333", self.box.state_file("events.log"))
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []), "all answered: it starts")
+        self.assertEqual(self.waits()[1:], ["api PR 215: background review waits no more: all answered"])
+
+    def test_a_wait_reads_the_threads_once_per_check_and_not_between(self):
+        self.quiet(5)
+        self.box.edit_config(lambda c: c.update(check_interval=3600))
+        self.working()
+        self.cycle()
+        reads = lambda: len([call for call in self.box.calls() if "isResolved comments(first: 100)" in " ".join(call["args"])])
+        self.assertEqual(reads(), 1, "one read for the event")
+        self.set_clock(minutes=1)
+        self.cycle(PR_WATCH_TICK="1")
+        self.assertEqual(reads(), 1, "the tick between two checks reads nothing")
+        self.box.edit_config(lambda c: c.update(check_interval=60))
+        self.set_clock(minutes=2)
+        self.cycle()
+        self.assertEqual((reads(), self.queued()), (2, [215]), "a check reads it once more; still unanswered")
+
+    def test_a_steady_trickle_of_pushes_starts_at_3_times_the_wait(self):
+        self.quiet(5)
+        self.working()
+        self.cycle()
+        for minute in (4, 8, 12):                                           # a push every 4 min, comments still open
+            self.set_clock(minutes=minute)
+            self.push(215, str(minute % 10) * 40)
+            self.cycle()
+            self.assertEqual((self.started(), self.queued()), ([], [215]), minute)
+        self.set_clock(minutes=15)
+        self.cycle()
+        self.assertEqual(self.started(), ["pr-watch-api-215"], "never more than 15 min")
+        self.assertEqual(self.waits()[-1], "api PR 215: background review waits no more: waited 15 min")
+
+    def test_no_new_event_for_the_wait_starts_it(self):
+        self.quiet(5)
+        self.working()
+        self.cycle()
+        self.set_clock(minutes=3)
+        self.push(215, "5" * 40)
+        self.cycle()
         self.set_clock(minutes=6)
         self.cycle()
         self.assertEqual((self.started(), self.queued()), ([], [215]), "3 min after the push: still waiting")
         self.set_clock(minutes=8)
         self.cycle()
         self.assertEqual(self.started(), ["pr-watch-api-215"], "5 min after the last event: one pass over all of it")
-        self.assertEqual(self.queued(), [])
+        self.assertEqual(self.waits(), ["api PR 215: background review waits for the author: 2 of 3 comments unanswered",
+                                        "api PR 215: background review waits no more: quiet 5 min"], "said once each")
 
-    def test_a_quiet_wait_that_ends_between_checks_starts_at_the_next_tick_not_the_next_check(self):
+    def test_quiet_minutes_0_never_waits(self):
+        self.quiet(0)
+        self.working()
+        self.cycle()
+        self.assertEqual((self.started(), self.waits()), (["pr-watch-api-215"], []))
+
+    def test_quiet_minutes_set_to_0_during_a_wait_ends_it(self):
+        self.quiet(5)
+        self.working()
+        self.cycle()
+        self.quiet(0)
+        self.set_clock(minutes=1)
+        self.cycle()
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []))
+
+    def test_only_the_authors_events_wait_and_a_mark_with_none_open_reads_nothing(self):
+        self.assertTrue(all(background.by_author(f"PR 215 (2 lines): {reason}") for reason in (
+            "pushed 2150000 -> 3333333", "new replies or reviews from mia", "mia resolved your comment on src/app.py",
+            "mia, lena resolved 3 of your comments")))
+        self.assertFalse(any(background.by_author(f"PR 215 (2 lines): {reason}") for reason in (
+            "new PR by mia: Change 215", "main moved to 4444444 after the approval")))
+        self.quiet(5)
+        self.threads(215, ["octo-reviewer", "resolved"])
+        self.mark(215, HEAD)                                                # its last pass: none open
+        self.threads(215, ["octo-reviewer", "resolved"], ["octo-reviewer"])  # a comment by hand since: not seen
+        self.push(215, "3" * 40)
+        before = len(self.box.calls())
+        self.cycle()
+        self.assertFalse([call for call in self.box.calls()[before:] if "isResolved comments(first: 100)" in " ".join(call["args"])])
+        self.assertEqual((self.started(), self.waits()), (["pr-watch-api-215"], []))
+
+    def test_threads_not_read_at_the_event_start_at_once_and_at_a_check_keep_the_wait(self):
+        self.quiet(5)
+        self.working()
+        self.box.repo("acme/api", lambda data: data.update(graphql_error="gh: API rate limit exceeded (HTTP 403)"))
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []), "not read: no wait")
+        self.assertIn("api PR 215: review threads not read, no wait for the author", self.box.state_file("actions.log"))
+        self.stop(215)
+        self.box.repo("acme/api", lambda data: data.pop("graphql_error"))
+        self.set_clock(minutes=1)
+        self.push(215, "5" * 40)
+        self.cycle()
+        self.assertEqual(self.queued(), [215])
+        self.box.repo("acme/api", lambda data: data.update(graphql_error="gh: API rate limit exceeded (HTTP 403)"))
+        self.set_clock(minutes=2)
+        self.cycle()
+        self.assertEqual(self.queued(), [215], "a read that fails at a check: it waits on")
+
+    def test_review_now_in_line_stays_first_and_does_not_wait_after_a_push(self):
+        self.quiet(5)
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")                                      # 215 runs (new), 220 in line
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], [220]))
+        self.working(209, "7" * 40)                                         # 209: your comments unanswered
+        self.assertEqual(self.review_now(209).returncode, 0)
+        self.set_clock(minutes=1)
+        self.push(209, "8" * 40)                                            # the author pushes again
+        self.cycle(FAKE_CLAUDE="hang")
+        entry = next(e for e in json.loads(self.box.state_file("background/queue.json")) if e["pr"] == 209)
+        self.assertEqual((entry.get("asked"), entry.get("wait")), (True, None), "still asked for, no wait")
+        self.assertEqual([e["pr"] for e in background.in_order(json.loads(self.box.state_file("background/queue.json")))][0], 209)
+
+    def test_a_wait_that_ends_between_checks_starts_at_the_next_tick_not_the_next_check(self):
         """With an hour between checks the pass must not wait an hour: the tick (every 10 s) starts it alone when
         its wait ends, once. In Manual only Check now starts what waits; paused, nothing."""
         self.quiet(5)
         self.box.edit_config(lambda c: c.update(check_interval=3600))
+        self.working()
         self.cycle()
         self.assertEqual(self.box.state_file(".pr-watchd.done").strip(), at()["PR_WATCH_NOW"])
         tick = {"PR_WATCH_TICK": "1"}
@@ -1488,6 +1627,7 @@ class Background(unittest.TestCase):
 
     def test_in_manual_or_paused_the_end_of_the_wait_starts_nothing_by_itself(self):
         self.quiet(5)
+        self.working()
         self.cycle()
         self.box.edit_config(lambda c: c.update(check_interval=0))           # Manual
         self.set_clock(minutes=6)
@@ -1520,18 +1660,20 @@ class Background(unittest.TestCase):
         """A pass never starts for a head already reviewed with nothing new since: it leaves the line, said once."""
         self.quiet(5)
         self.box.edit_config(lambda c: c.update(check_interval=3600))
+        self.working()
         self.cycle()
         self.assertEqual(self.queued(), [215])
-        self.mark(215, HEAD)                                                # reviewed meanwhile (a pass by hand)
+        self.mark(215, "3" * 40)                                            # reviewed meanwhile (a pass by hand)
         tick = {"PR_WATCH_TICK": "1"}
         self.set_clock(minutes=5, seconds=10)
         self.cycle(**tick)
         self.assertEqual((self.started(), self.queued()), ([], []))
         self.set_clock(minutes=5, seconds=20)
         self.cycle(**tick)
-        self.assertEqual(self.said(), ["api PR 215: background review not started: already reviewed at 2150000, "
-                                       "nothing new since"], "once")
-        self.push(215, "3" * 40)                                            # a real push after the mark
+        self.assertEqual([line for line in self.said() if "not started" in line],
+                         ["api PR 215: background review not started: already reviewed at 3333333, nothing new since"],
+                         "once")
+        self.push(215, "6" * 40)                                            # a real push after the mark
         self.set_clock(minutes=6)
         self.cycle()
         self.set_clock(minutes=11, seconds=10)
@@ -1542,6 +1684,7 @@ class Background(unittest.TestCase):
         """gh fails on the check before the start: the PR stays in line, said once, and starts once gh answers."""
         self.quiet(5)
         self.box.edit_config(lambda c: c.update(check_interval=3600))
+        self.working()
         self.cycle()
         flaky = os.path.join(self.box.home, ".fake-gh", "fixtures", "flaky.json")
         with open(flaky, "w") as out:
@@ -1557,9 +1700,11 @@ class Background(unittest.TestCase):
         self.cycle()
         self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []))
 
-    def test_review_now_does_not_wait_for_a_quiet_pr(self):
+    def test_review_now_does_not_wait_for_the_author(self):
         self.quiet(5)
+        self.working()
         self.cycle()
+        self.assertEqual(self.queued(), [215])
         before = self.counted()
         now = self.review_now(215, FAKE_CLAUDE="hang")
         self.assertEqual((now.returncode, now.stdout), (0, "api #215: review starting in the background\n"), now.stderr)
@@ -1569,6 +1714,7 @@ class Background(unittest.TestCase):
     def test_review_now_in_the_quiet_wait_after_the_hours_ended_says_it_waits_for_them(self):
         self.quiet(15)
         self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "10:05"}))
+        self.working()
         self.cycle(TZ="UTC")                                                # 10:00: in the hours, in line
         self.set_clock(minutes=6)                                           # 10:06: the hours ended, still quiet-waiting
         late = self.review_now(215, TZ="UTC")
@@ -1585,6 +1731,7 @@ class Background(unittest.TestCase):
 
     def test_an_older_config_without_the_new_keys_passes_no_model_or_effort_and_waits_5_min(self):
         self.box.edit_config(lambda c: [c["auto_review"].pop(key, None) for key in ("quiet_minutes", "model", "effort")])
+        self.working()
         self.cycle()
         self.assertEqual(self.started(), [], "the default wait: 5 min")
         self.set_clock(minutes=5)

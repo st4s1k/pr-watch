@@ -29,10 +29,14 @@ The loop stops by itself when the PR closes or its lock is dismissed, so it can 
 finished table.
 
 When to push:
-  - within 15 s of a milestone: the status line changes, or a workflow check finishes;
-  - otherwise on a heartbeat that refreshes the step counts:
+  - within 5 s of a new step;
+  - within 15 s of another milestone: the rest of the status line changes, or a workflow check finishes;
+  - within 5 s of a new action in the running step, but at most once every 20 s for that alone;
+  - otherwise on a heartbeat that refreshes the "Updated" time:
     60 s, + 10 s per check running, + 30 s while a Maven build runs here, at most 180 s.
     More checks or a build means a longer step, so fewer refreshes are needed to show it moving.
+The loop looks every 5 s (PR_WATCH_STATUS_POLL: other seconds; local files only) and writes the running step's
+count into <status-file>.steps.json ("shown") as soon as it changes: the dashboard's card reads it every 3 s.
 Stops by itself when the PR is no longer OPEN. DRY_RUN=1 prints the body once and exits.
 
 --final pushes the finished body once, every step done, one line with the rest folded, prints the time it
@@ -143,6 +147,9 @@ FINDING_CHECK = re.compile(r"\b(?:verify|verifies|disprove|finding|critic)", re.
 LOCAL_PATH = re.compile(r"(?:~|/(?:Users|home|private|var|tmp|Applications|Volumes|opt|Library))/[^\s'\"`,;)]*")
 MAX_ROWS = 15
 BODY_LIMIT = 60000                                     # GitHub refuses a review body over 65536 characters
+POLL = max(0.05, float(os.environ.get("PR_WATCH_STATUS_POLL") or 5))   # seconds between two looks at the local files
+MILESTONE_PUSH = 15                                    # a detail, waiting or workflow change pushes at most this often
+COUNT_PUSH = 20                                        # a count that moved, alone, pushes the lock at most this often
 _TOPLEVEL = {}
 
 
@@ -635,7 +642,7 @@ if final:
 
 session_log = SessionLog(transcript)
 calls_at_start = load_starts()                  # a restarted loop keeps the counts of the steps before it
-last_key, next_at = None, 0.0
+last_key, next_at, last_push, pushed_shown, saved_shown, tables_at = None, 0.0, None, None, False, 0.0
 while os.path.exists(status):
     try:
         current, detail, waiting = read_status()
@@ -646,12 +653,21 @@ while os.path.exists(status):
         for number in range(current, len(REVIEW_STEPS) + 1):
             calls_at_start.pop(number + 1, None)
         calls_at_start[current] = calls_now
-        save_starts(calls_at_start)
-    workflows, running, milestone = workflow_tables()
-    now = time.time()
-    if (current, detail, waiting, milestone) != last_key or now >= next_at:
-        steps = (per_step(session_log.listed, {step: at for step, at in calls_at_start.items() if step <= current})
-                 if transcript and current is not None and current in calls_at_start else {})
+        saved_shown = False
+    steps = (per_step(session_log.listed, {step: at for step, at in calls_at_start.items() if step <= current})
+             if transcript and current is not None and current in calls_at_start else {})
+    shown = {"step": current, "actions": len(steps.get(current, []))} if steps else None
+    if current is not None and (saved_shown is False or shown != saved_shown):   # the card follows every action
+        save_starts(calls_at_start, shown)
+        saved_shown = shown
+    if time.monotonic() >= tables_at:                   # every agent log read whole: not at every look
+        workflows, running, milestone = workflow_tables()
+        tables_at = time.monotonic() + MILESTONE_PUSH
+    now = prwatch.clock().timestamp()
+    since = now - last_push if last_push is not None else None
+    moved = (current, detail, waiting, milestone) != last_key
+    if (since is None or (last_key and current != last_key[0]) or (moved and since >= MILESTONE_PUSH)
+            or now >= next_at or (shown != pushed_shown and since >= COUNT_PUSH)):
 
         def running_body(limit):
             body = headline(current, detail, waiting)
@@ -665,7 +681,7 @@ while os.path.exists(status):
             return body + f"\n\nUpdated {clock()}."
         body = within_limit(running_body)
         if current is not None:
-            save_starts(calls_at_start, {"step": current, "actions": len(steps.get(current, []))} if steps else None)
+            save_starts(calls_at_start, shown)          # the card's "changed at" moves with every push
         wait = heartbeat(running)
         if dry_run:
             print(body)
@@ -682,6 +698,6 @@ while os.path.exists(status):
         subprocess.run(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f", f"body={body}"],
                        capture_output=True)
         print(f"{datetime.now(timezone.utc):%H:%M:%S} pushed, running={running}, next heartbeat {wait}s", flush=True)
-        last_key, next_at = (current, detail, waiting, milestone), now + wait
-    time.sleep(15)
+        last_key, next_at, last_push, pushed_shown = (current, detail, waiting, milestone), now + wait, now, shown
+    time.sleep(POLL)
 print("status loop stopped")

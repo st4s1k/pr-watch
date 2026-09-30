@@ -216,6 +216,71 @@ class PassCommands(unittest.TestCase):
                      "released api PR 215"):
             self.assertIn(said, ended.stdout)
 
+    def test_the_running_step_s_count_moves_on_the_card_at_once_and_on_the_lock_at_most_every_20_s(self):
+        """The maintainer: "it is usually 0 actions so far or done N actions, doesn't show intermediary in process
+        states". The card reads steps.json: it follows every look of the loop; the lock follows a count alone at most
+        every 20 s, a new step at once."""
+        now = os.path.join(self.box.tmp, "now")
+        with open(now, "w") as out:
+            out.write(at()["PR_WATCH_NOW"])
+        started = self.box.run(WATCH + ["start-pass", "api", "215", "session-a"],
+                               env={"PR_WATCH_NOW": now, "PR_WATCH_STATUS_POLL": "0.1"})
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        with open(self.status + ".pass.json") as source:
+            kept = json.load(source)
+        self.addCleanup(lambda: os.path.exists(self.status) and os.remove(self.status))
+        lock_path = f"repos/acme/api/pulls/215/reviews/{kept['marker']}"
+        pushes = lambda: [m["fields"]["body"] for m in self.posted() if m["method"] == "PUT" and m["path"] == lock_path]
+
+        def shown():
+            try:
+                with open(self.status + ".steps.json") as source:
+                    return json.load(source).get("shown")
+            except (OSError, ValueError):
+                return None
+
+        def act(count):
+            with open(os.path.join(self.box.home, ".claude", "projects", "-work-api", "session-a.jsonl"), "a") as out:
+                for n in range(count):
+                    out.write(json.dumps({"message": {"content": [{"type": "tool_use", "id": f"r{time.time()}{n}",
+                                                                   "name": "Read", "input": {"file_path": f"F{n}.java"}}]}}) + "\n")
+
+        self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 1, timeout=10), "the lock at the loop's start")
+        self.assertEqual(shown(), {"step": 2, "actions": 0})
+        self.assertIn("working, 0 actions so far", pushes()[0])
+        act(3)
+        self.assertTrue(self.box.wait_for(lambda: shown() == {"step": 2, "actions": 3}, timeout=3, step=0.05),
+                        f"the card's count within one look: {shown()}")
+        time.sleep(0.5)                                     # a few more looks: the clock has not moved
+        self.assertEqual(len(pushes()), 1, "a count alone never pushes twice within 20 s")
+
+        with open(now, "w") as out:
+            out.write(at(seconds=21)["PR_WATCH_NOW"])
+        self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 2, timeout=5), "20 s on: the new count is pushed")
+        self.assertIn("working, 3 actions so far", pushes()[1])
+        act(1)
+        self.assertTrue(self.box.wait_for(lambda: shown() == {"step": 2, "actions": 4}, timeout=3, step=0.05))
+        time.sleep(0.5)
+        self.assertEqual(len(pushes()), 2, "and again not within 20 s of the last push")
+
+        def say(line):                                      # whole, as the loop reads it every 0.1 s
+            with open(self.status + ".new", "w") as out:
+                out.write(line + "\n")
+            os.replace(self.status + ".new", self.status)
+        say("3 reading the code, 2 of 9 files")
+        self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 3, timeout=5), "a new step pushes at once")
+        self.assertIn("reviewing: step 3 of 6", pushes()[2])
+        self.assertEqual(shown(), {"step": 3, "actions": 0})
+        say("3 reading the code, 5 of 9 files")
+        time.sleep(0.5)
+        self.assertEqual(len(pushes()), 3, "a new detail alone: at most one push every 15 s")
+        with open(now, "w") as out:
+            out.write(at(seconds=36)["PR_WATCH_NOW"])
+        self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 4, timeout=5))
+        self.assertIn("5 of 9 files", pushes()[3])
+        os.remove(self.status)
+        self.assertTrue(self.box.wait_for(lambda: not alive(kept["pid"]), timeout=5), "the loop stops with its status")
+
     def test_start_pass_refuses_and_posts_nothing(self):
         other = self.box.run(WATCH + ["claim", "api", "215", HEAD, "session-b"], env=at())
         self.assertEqual(other.returncode, 0)

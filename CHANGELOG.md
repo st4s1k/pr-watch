@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The running step's action count moves while it runs
+- **Fixed** A review card said "0 actions so far" and then "done, 14 actions", with nothing in between. The card's count now follows the pass within about 5 s of each action.
+- **Changed** The lock on GitHub shows a new count at most every 20 s, and a new step within 5 s. A new detail line or a finished workflow check still shows within 15 s.
+
 ## v1.24.1 · 2026-09-30
 
 ### The page says why it is grey: an overlay with a spinner and a line

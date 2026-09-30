@@ -1,7 +1,8 @@
 /* Shared by index.html (dashboard) and setup.html (wizard); the server inlines it into both pages. */
-/* Themes: Light, Dark, Ocean Breeze, Cosmic, Steampunk, and Auto (no data-theme, or "auto": Light or Dark as
-   macOS is set). <html data-theme> is set by common.js before the page paints. Every theme defines the same tokens;
-   the tests check that, the contrast of each text/background pair, and that both copies of Dark stay equal.
+/* Themes: Light, Dark, Ocean Breeze, Cosmic, Steampunk, Spring, Spring Night, and Auto (no data-theme, or "auto":
+   Light or Dark as macOS is set). <html data-theme> is set by common.js before the page paints. Every theme
+   defines the same tokens; the tests check that, the contrast of each text/background pair, and that both copies
+   of Dark stay equal.
    --on-* is the text on a filled colour (buttons, badges); --hl is the highlight (current preset, page). */
 /* theme: light */
 :root {
@@ -148,6 +149,52 @@
   background: var(--bg); color: var(--text); cursor: pointer; flex: none; }
 :root[data-theme="steampunk"] input[type=checkbox]:not(.switch input):checked { border-color: var(--primary-ink);
   background: var(--primary-ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2315191b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.9'/%3E%3C/svg%3E") center / 11px no-repeat; }
+/* theme: spring */
+:root[data-theme="spring"] {
+  color-scheme: light;
+  --bg: #eef4f3; --panel: #ffffff; --line: #d9e9e9; --text: #191e1e; --muted: #505e5b;
+  --blue: #0766b8; --blue-bg: #e6f1fb; --amber: #9a5a06; --amber-bg: #fff3dc;
+  --green: #2f7a17; --green-bg: #e8f5e0; --red: #b42318; --red-bg: #fdecea;
+  --me: #ad3d0d; --me-bg: #ffede3; --focus: #3f8a1f; --hl: #2f7a17; --hl-bg: #e3f3d8;
+  --grey: #505e5b; --grey-bg: #e9f0ef;
+  --shadow: 0 0 0 1px #d9e9e9, 0 1px 2px rgba(25,30,30,.05), 0 6px 18px rgba(25,30,30,.06);
+  --primary-bg: linear-gradient(135deg, #6db33f, #5fa134); --primary-ink: #5fa134; --on-primary: #0d1a08;
+  --on-green: #ffffff; --on-red: #ffffff; --on-me: #ffffff; --scrim: rgba(25,30,30,.45);
+}
+/* Spring's page: a cool grey-green, a faint spring-green glow low on the right (CSS only, fixed) */
+:root[data-theme="spring"] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(900px 560px at 100% 100%, rgba(109,179,63,.10), transparent 65%),
+    linear-gradient(180deg, #f3f7f7 0%, #e8f1ee 100%);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+/* theme: springnight */
+:root[data-theme="springnight"] {
+  color-scheme: dark;
+  --bg: #1b1f23; --panel: #23292d; --line: #343c41; --text: #e8eded; --muted: #a2adb0;
+  --blue: #6cb8ff; --blue-bg: #1a2c3d; --amber: #f0b95a; --amber-bg: #352a14;
+  --green: #86d66a; --green-bg: #1d3320; --red: #ff8a80; --red-bg: #3b1c1b;
+  --me: #ff9a5c; --me-bg: #3a2517; --focus: #80ea6e; --hl: #8fdc6f; --hl-bg: #1f3521;
+  --grey: #a8b3b6; --grey-bg: #2b3237;
+  --shadow: 0 0 0 1px #2b3237, 0 8px 24px rgba(0,0,0,.4);
+  --primary-bg: linear-gradient(135deg, #6db33f, #5fa134); --primary-ink: #6db33f; --on-primary: #0d1a08;
+  --on-green: #0d1a08; --on-red: #1f0605; --on-me: #1f0d03; --scrim: rgba(8,10,12,.62);
+}
+/* Spring Night's page: night grey, a faint spring-green glow from the top left and a brighter trace low on the right
+   (CSS only, fixed) */
+:root[data-theme="springnight"] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 700px at 8% -12%, rgba(109,179,63,.10), transparent 65%),
+    radial-gradient(900px 600px at 105% 110%, rgba(128,234,110,.05), transparent 65%),
+    linear-gradient(180deg, #1f2428 0%, #16191c 100%);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+/* Both Spring themes draw the native checkboxes and radios in their green, not Chrome's blue */
+:root[data-theme="spring"], :root[data-theme="springnight"] { accent-color: var(--primary-ink); }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text);
   font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }

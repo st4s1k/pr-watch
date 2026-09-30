@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Spring and Spring Night themes
+- **Added** Two colour themes with the Spring Boot green: **Spring** on a light grey-green page, **Spring Night** on
+  a night-grey one. They are under Colour themes in the theme menu and in ⚙ Settings → Theme; every text passes the
+  contrast checks. The README picture shows them too.
+
 ## v1.16.0 · 2026-09-30
 
 ### A new release arrives within 5 minutes

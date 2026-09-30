@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.12.0 · 2026-09-30
 
 ### The author's name on every card
 - **Added** Each card's title line ends with the author's GitHub display name ("· Lena Kim"), or their login

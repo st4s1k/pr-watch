@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -839,6 +840,39 @@ class Age(unittest.TestCase):
         finally:
             server.WATCH_DIR = saved
         self.assertEqual(lines, {("api", 209): [("2026-09-25T13:05:31Z", "new replies or reviews from james")]})
+
+
+class GitHubRead(unittest.TestCase):
+    """The dashboard's read of GitHub. Item: a read of 5 repos took ~40 s, one call after another in each repo, and
+    right after a restart over 2 min: the page greyed its cards meanwhile."""
+
+    def test_the_repos_and_their_calls_are_read_side_by_side(self):
+        folder, calls = temp_folder(self), []
+        configs = [{"name": f"r{n}", "repo": f"acme/r{n}", "host": "github.com", "me": "me"} for n in range(2)]
+        pr = {"title": "Fix", "author": {"login": "james"}, "url": "https://github.com/acme/r/pull/1", "additions": 1,
+              "deletions": 1, "headRefOid": "a" * 40, "isDraft": False, "mergeable": "MERGEABLE",
+              "reviewDecision": None, "baseRefName": "main"}
+
+        def gh(host, *args):                             # every call answers after 0.4 s, as a slow GitHub
+            calls.append(args)
+            time.sleep(0.4)
+            if args[0] == "pr":
+                return [dict(pr, number=n) for n in (1, 2)]
+            if "--jq" in args:
+                return {"b": "main", "sha": "b" * 40}
+            return [] if "/reviews" in args[1] else {"workflow_runs": []}
+        with mock.patch.multiple(server, WATCH_DIR=folder, repos_config=lambda: configs, gh=gh, LAST_GOOD={},
+                                 FAILED_AT={}, waiting=lambda name: {}, author_name=lambda host, author: author["login"],
+                                 remember_authors=lambda name, prs: None, my_open_threads=lambda name: {},
+                                 unblocked=dict, save_last_good=lambda names: None):
+            began = time.time()
+            data = server.github()
+            took = time.time() - began
+        self.assertEqual([[p["number"] for p in repo["prs"]] for repo in data["repos"]], [[1, 2]] * 2)
+        self.assertEqual(len(calls), 2 * (3 + 2 * 2), "branch, main, the list; each PR's reviews and runs")
+        # its longest chain: the branch (the list meanwhile), then main (the PRs' reviews and runs meanwhile, 10 calls
+        # in a pool of 12): 0.8 s. One call after another in a repo: 2 s; one repo after another: 4 s
+        self.assertLess(took, 1.4, f"the read took {took:.1f} s")
 
 
 class ResolvedThreads(unittest.TestCase):

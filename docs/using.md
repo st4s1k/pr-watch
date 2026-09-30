@@ -132,7 +132,10 @@ When something fails:
   "recovered" line when it works again. **Errors** counts it every time.
 - When GitHub fails, the cards stay as they were, greyed, "as of 14:01", also after the dashboard restarts.
 - When the page's data is old, the cards turn grey and the chip keeps its state and adds **data from 12:04**, or
-  **page not updated since 12:04** when the dashboard server stopped.
+  **page not updated since 12:04** when the dashboard server stopped. A line over the cards says why: **Reading
+  GitHub…** (and **GitHub is slow to answer** after a minute), **Can't reach github.com · VPN or network?** with
+  **Retry**, or **The dashboard is restarting…** (after 30 s, **The dashboard stopped**; in the app, **Open the log**).
+  It goes the moment fresh data comes; the header and the controls stay usable meanwhile.
 
 **Times** on the page and the setup page read the same way: **14:41** today, **yesterday 14:41**, **Sat 14:41** within
 a week, then **26 Sept 14:41**.

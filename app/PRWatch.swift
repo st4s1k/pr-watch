@@ -410,6 +410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()             // the theme the page keeps
         config.preferences.javaScriptCanOpenWindowsAutomatically = true   // the login page, opened after a wait
+        config.userContentController.add(self, name: "app")   // the grey page's Open the log, its server gone
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -639,8 +640,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         else { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { retry() } }   // a start under way: it answers soon
     }
 
-    /// The page says its height (the panel fits it, up to most of the screen), or asks to quit the app.
+    /// The page says its height (the panel fits it, up to most of the screen), or asks to quit the app; the window's
+    /// page asks to open the dashboard's log (its server stopped, so the page cannot show it).
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "app" {
+            if message.body as? String == "dashboard-log" { NSWorkspace.shared.open(logFile) }
+            return
+        }
         if message.body as? String == "quit" { NSApp.terminate(nil); return }
         guard let asked = (message.body as? [String: Any])?["height"] as? Double else { return }
         let room = ((panelScreen ?? NSScreen.main)?.visibleFrame.height ?? 800) - 60

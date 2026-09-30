@@ -294,7 +294,8 @@ TOKEN = os.environ.pop("PR_WATCH_DASH_TOKEN", "") or SAVED_TOKEN or secrets.toke
 SERVER = None
 RESTART = {"requested": threading.Event(), "handed_over": threading.Event()}
 last_request = time.time()
-cache = {"at": 0.0, "began": 0.0, "data": None}      # at: the last read's end, began: its start
+cache = {"at": 0.0, "began": 0.0, "data": None, "reading": None}   # at: the last read's end, began: its start;
+                                                     # reading: when the read that runs now began (None: none runs)
 cache_lock = threading.Lock()
 refreshing = threading.Lock()
 START_HEAD = None                                    # the commit (the app: the version) this server's code came from
@@ -589,12 +590,11 @@ def lock_state(age):
     return "stuck" if age >= LOCK_STUCK else "slow" if age >= LOCK_SLOW else "ok"
 
 
-def pr_facts(config, pr, branch, main, held):
-    """Reviews and CI of one PR, and what the Stale-main guard would do with it (prwatch.guard_plan: the very
-    decision the watcher acts on, so "Will block now" lists what the watcher would post). The PR's comments
-    are read only when your own change request blocks a stale PR (is the guard's note there?)."""
-    reviews = gh(config["host"], "api", f"repos/{config['repo']}/pulls/{pr['number']}/reviews?per_page=100") or []
-    runs = runs_of(config, pr["headRefOid"])
+def pr_facts(config, pr, branch, main, held, reviews, runs):
+    """Reviews and CI of one PR (its reviews and workflow runs, read by repo_data), and what the Stale-main guard
+    would do with it (prwatch.guard_plan: the very decision the watcher acts on, so "Will block now" lists what the
+    watcher would post). The PR's comments are read only when your own change request blocks a stale PR (is the
+    guard's note there?)."""
     plan = prwatch.guard_plan(pr, reviews, runs, branch, main, config["me"],
                               held.get(f"{config['name']}#{pr['number']}"),
                               comments=lambda: prwatch.pr_comments(config, pr["number"], timeout=60))
@@ -761,19 +761,27 @@ def pr_author(repo_name, number, host):
 
 
 def repo_data(config, pool):
-    """One repo's PRs; every GitHub call goes to the shared pool, so all repos load at once. readFrom: when the read
-    began (a pass of this Mac that ended since wins over these cards: after_pass)."""
+    """One repo's PRs; its GitHub calls go to the shared pool, so all repos load at once, and side by side, so a read
+    takes about its longest chain of calls: the PR list while the default branch is read, then each PR's reviews and
+    runs while main's head is (a pool task never waits for another). readFrom: when the read began (a pass of this
+    Mac that ended since wins over these cards: after_pass)."""
     repo, host, read_from = config["repo"], config["host"], stamp()
+    listing = pool.submit(gh, host, "pr", "list", "-R", repo, "--state", "open", "--json",
+                          "number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,"
+                          "baseRefName")
     branch = gh(host, "api", f"repos/{repo}", "--jq", "{b: .default_branch}")["b"]
-    main = gh(host, "api", f"repos/{repo}/branches/{branch}", "--jq", "{sha: .commit.sha}")["sha"]
-    listed = gh(host, "pr", "list", "-R", repo, "--state", "open", "--json",
-                "number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,baseRefName") or []
+    head = pool.submit(gh, host, "api", f"repos/{repo}/branches/{branch}", "--jq", "{sha: .commit.sha}")
+    listed = listing.result() or []
     others = [pr for pr in sorted(listed, key=lambda p: p["number"]) if pr["author"]["login"] != config["me"]]
     pending = pool.submit(waiting, config["name"])
-    held = unblocked()
-    found = {pr["number"]: pool.submit(pr_facts, config, pr, branch, main, held) for pr in others}
+    reads = {pr["number"]: (pool.submit(gh, host, "api", f"repos/{repo}/pulls/{pr['number']}/reviews?per_page=100"),
+                            pool.submit(runs_of, config, pr["headRefOid"])) for pr in others}
     authors_of = {pr["author"]["login"]: pr["author"] for pr in others}
     names = {login: pool.submit(author_name, host, author) for login, author in authors_of.items()}
+    main = head.result()["sha"]
+    held = unblocked()
+    found = {pr["number"]: pool.submit(pr_facts, config, pr, branch, main, held, reads[pr["number"]][0].result() or [],
+                                       reads[pr["number"]][1].result()) for pr in others}   # its comments, when read
     remember_authors(config["name"], others)
     reasons = pending.result()
     open_threads = my_open_threads(config["name"])
@@ -1119,6 +1127,8 @@ def refresh():
     if not refreshing.acquire(blocking=False):
         return
     began = time.time()
+    with cache_lock:
+        cache["reading"] = began
     try:
         try:
             data, error = github(), None
@@ -1133,6 +1143,8 @@ def refresh():
             cache["error"] = error
             cache["at"], cache["began"] = time.time(), began
     finally:
+        with cache_lock:
+            cache["reading"] = None
         refreshing.release()
 
 
@@ -1162,6 +1174,12 @@ def status(fresh=False):
         data = dict(cache["data"] or {"repos": [], "fetchedAt": None})
         data["error"] = cache.get("error")
         data["loading"] = cache["data"] is None and bool(repos_config())
+        data["firstRead"] = data["loading"] and not os.path.exists(cards_path())   # no cards read before, ever
+        # a read of GitHub runs now, since then: the page says so over cards past their limit, not only greys them
+        data["reading"] = {"since": stamp(datetime.fromtimestamp(cache["reading"], timezone.utc))} \
+            if cache["reading"] else None
+        data["readAt"] = stamp(datetime.fromtimestamp(cache["at"], timezone.utc)) if cache["at"] else None
+        data["readEvery"] = CACHE_SECONDS                # the next read: readEvery s after readAt, at a page's ask
     config = prwatch.load(allow_missing=True)             # switches change config.json while the server runs
     by_name = {repo["name"]: repo for repo in config["repos"]}
     done_today = prwatch.auto_today(config)
@@ -2973,7 +2991,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/setup":
             self.send(200, page("setup.html").encode(), "text/html; charset=utf-8")
         elif path == "/api/status":
-            self.send(200, status())
+            self.send(200, status(fresh=query.get("fresh") == ["1"]))   # fresh: the grey page's Retry, waits for a read
         elif path == "/api/live":
             self.send(200, live())
         elif path == "/api/summary":

@@ -727,6 +727,62 @@ class Pages(unittest.TestCase):
             self.assertEqual(chip(*paused, down=True), [text, "page not updated since " + day["read"], "chip stale"])
         self.assertEqual(page.errors(), [])
 
+    def test_a_grey_page_says_why_over_the_cards(self):
+        """Item: every card grey, the chip "OK · 2 min ago · data from 17:39", and nothing said why (a read of GitHub
+        ran past the 2 min limit). Over the cards only, a line says why: a read that runs (slow after a minute), a read
+        that failed (with Retry), a server that restarts or stopped; it goes the moment fresh data comes. The server's
+        answers are crafted in the page (its fetch), the rest of each answer is the server's own."""
+        page = self.page()
+        page.local("Asia/Tokyo")
+        page.js("window.craft = null; window.asked = []; const real = window.fetch; window.fetch = async (url, opts) => {"
+                " if (!String(url).startsWith('/api/status') || !window.craft) return real(url, opts);"
+                " window.asked.push(String(url)); if (window.craft === 'down') throw new TypeError('Failed to fetch');"
+                " const data = window.craft(await (await real(url, opts)).json());"
+                " return new Response(JSON.stringify(data), {status: 200, headers: {'Content-Type': 'application/json'}}); }; 0")
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        iso = lambda moment: moment.strftime("%Y-%m-%dT%H:%M:%SZ")   # noqa: E731
+        read = now - timedelta(minutes=3)
+        hhmm = read.astimezone(timezone(timedelta(hours=9))).strftime("%H:%M")
+
+        def cover(craft):                                 # the page's next answer; the cover it shows then
+            page.js(f"window.craft = {craft}; load()")
+            return page.js("({shown: !$('cover').hidden, line: $('coverLine').textContent, sub: $('coverSub').textContent,"
+                           " spin: !$('coverSpin').hidden, retry: !$('coverRetry').hidden, log: !$('coverLog').hidden,"
+                           " grey: document.body.classList.contains('stale')})")
+        self.assertFalse(page.js("!$('cover').hidden"), "fresh data: no cover")
+        shown = cover(f"d => Object.assign(d, {{fetchedAt: '{iso(read)}', reading: {{since: '{iso(now - timedelta(seconds=20))}'}}}})")
+        self.assertEqual(shown, {"shown": True, "line": "Reading GitHub…", "sub": f"last read {hhmm} (3 min ago)",
+                                 "spin": True, "retry": False, "log": False, "grey": True})
+        shown = cover(f"d => Object.assign(d, {{fetchedAt: '{iso(read)}', reading: {{since: '{iso(read)}'}}}})")
+        self.assertEqual(shown["line"], "Reading GitHub… GitHub is slow to answer", "a minute past its usual time")
+        shown = cover(f"d => Object.assign(d, {{fetchedAt: '{iso(read)}', reading: null}})")   # e.g. a clock ahead
+        self.assertEqual((shown["line"], shown["spin"], shown["retry"]), ("Waiting for the next read of GitHub", False, True),
+                         "no spinner when no read runs")
+        offline = (f"d => Object.assign(d, {{reading: null, readAt: new Date(Date.now() - 5000).toISOString(), readEvery: 20,"
+                   " repos: d.repos.map(r => Object.assign(r, {error: 'dial tcp: i/o timeout', errorKind: 'offline', stale: true})),"
+                   f" github: {{kind: 'offline', hosts: ['github.example.com'], repos: [], every: true, detail: '', asOf: '{iso(read)}'}}}})")
+        shown = cover(offline)
+        self.assertEqual((shown["line"], shown["spin"], shown["retry"]), ("Can't reach github.example.com · VPN or network?", False, True))
+        self.assertRegex(shown["sub"], rf"^trying again in 1[45] s · last read {hhmm} \(3 min ago\)$")
+        page.js("window.asked = []; $('coverRetry').click(); 0")
+        page.wait("window.asked.some(u => u.includes('fresh=1'))")   # Retry: a read now, not at the next ask
+        self.assertEqual(cover(offline.replace("reading: null", f"reading: {{since: '{iso(now)}'}}"))["sub"],
+                         f"trying again now · last read {hhmm} (3 min ago)")
+        shown = cover("'down'")
+        self.assertEqual((shown["line"], shown["spin"], shown["log"]), ("The dashboard is restarting…", True, False))
+        self.assertTrue(page.wait("$('coverLine').textContent === 'The dashboard is restarting…' && (downSince -= 31000) && (renderCover(), $('coverLine').textContent === 'The dashboard stopped')"))
+        self.assertFalse(page.js("!$('coverLog').hidden"), "Open the log: only in the app, which can open the file")
+        # over the cards only: the header and the controls stay usable, the cover sits in the cards' column
+        box = page.js("(() => { const c = $('cover').getBoundingClientRect(), p = $('prs').getBoundingClientRect(),"
+                      " b = $('runBtn'), r = b.getBoundingClientRect();"
+                      " return {left: c.left === p.left, width: c.width === p.width, top: c.top === p.top,"
+                      " control: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b}; })()")
+        self.assertEqual(box, {"left": True, "width": True, "top": True, "control": True})
+        shown = cover("d => d")                           # fresh data: the cover goes at once
+        self.assertEqual((shown["shown"], shown["grey"]), (False, False))
+        page.js("window.craft = null; 0")
+        self.assertEqual(page.errors(), [])
+
     def test_the_header_names_the_watch_owner_only_while_its_heartbeat_is_fresh(self):
         box = Sandbox()                                   # its own server, on a clock the test moves (PR_WATCH_NOW)
         self.addCleanup(box.close)

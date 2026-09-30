@@ -52,7 +52,14 @@ item says its size and kind after its title; a new item goes in by the same rule
    no Your turn card, no automatic review, no review notifications, but is not invisible: a collapsed "Not reviewed
    (Deny list): 3" line. The stale-main guard ignores the lists (merge safety, not reviews). Setup page and Settings;
    the watcher, the dashboard and the background sessions read the same rule.
-3. **Uninstall leaves nothing behind, from the UI.** *(L · feature)* First rule: nothing of pr-watch keeps running (the maintainer's
+3. **Settings per repo and author, starting with what a review may do.** *(L · bug)* The maintainer: "I can't approve
+   their PRs cause I'm a java dev, pr watch can still review them ... configure what actions are possible per person,
+   or list of people" (auth#208: a pass approved a .NET developer's PR; dismissed by hand), then "this should be a
+   situation of configs per repo & author, to generalize". Rules on (repo, author or named list) set any per-PR
+   setting, most specific wins; the first new one is the review level: Full review, Comments only (never locks,
+   approves or requests changes; end-pass refuses it), Not reviewed. Replaces "Whose PRs get reviewed: Allow list or
+   Deny list" (remove that item). Spec: `~/Workspace/pr-watch-tools/specs/whocan.md`.
+4. **Uninstall leaves nothing behind, from the UI.** *(L · feature)* First rule: nothing of pr-watch keeps running (the maintainer's
    words: "all I care is that those agents and other apps and processes are stopped"): the watcher's launchd job
    (booted out, plist deleted), the tmux review sessions (a running pass stopped, its lock off the PR), every dashboard
    server of this install, the login item, and the app itself; at the end it checks and shows "Nothing of PR Watch is
@@ -64,7 +71,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    touches the user's own files (ticket notes, review records in the tickets folder). The app then moves itself to the
    Trash and quits; a checkout removes its Desktop app instead. Dragging the app to the Trash without Uninstall: the
    watcher notices its scripts are gone and says so once (Errors), instead of failing every minute.
-4. **A guided tour after the first setup.** *(L · polish)* The page dims and lights up one element at a time; a small card next to it
+5. **A guided tour after the first setup.** *(L · polish)* The page dims and lights up one element at a time; a small card next to it
    explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
    "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
    moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
@@ -75,11 +82,11 @@ item says its size and kind after its title; a new item goes in by the same rule
    a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
    is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
    Readable in every theme and at phone width. A test checks every step points at an element that exists.
-5. **Errors, part 3.** *(XL · behaviour)* Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+6. **Errors, part 3.** *(XL · behaviour)* Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
    broken state, read-only folders, launchctl and notification failures).
-6. **My PRs: a private review of your own PRs.** *(XL · feature)* A separate My PRs view (the maintainer: "a separate review page for
+7. **My PRs: a private review of your own PRs.** *(XL · feature)* A separate My PRs view (the maintainer: "a separate review page for
    the user itself, that won't display comments or status in the GitHub PR, all will happen in that separate view,
    otherwise it would look like the user is leaving themselves comments"). It lists your open PRs with Review now;
    with automatic review on, a new push is reviewed again (in the working hours). Nothing goes to GitHub: no lock, no

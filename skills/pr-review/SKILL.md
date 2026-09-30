@@ -288,8 +288,24 @@ The end, in one call, after the findings' review is up: `end-pass` stops the loo
 dismisses the lock (kept shown: the record of what the review did), posts the verdict and the triage note (a file you
 wrote; it goes up last and your older notes are deleted), marks `<head>` and releases. `--verdict approve` when
 nothing is outstanding (an empty approval; refused when the head moved, the PR is not open or a Stale-main guard hold
-of yours stands: it says so, and the rest still happens); `request` when your findings stand; `--no-mark` on an
-early stop. It prints each step; exit 1 names what failed.
+of yours stands: it says so, and the rest still happens); `request` when your findings stand; `comment` where the
+PR's settings keep the approval from the pass (below); `--no-mark` on an early stop. It prints each step; exit 1
+names what failed.
+
+**What a pass may post: its review level.** `start-pass` prints `review level:` and `verdict:` for this PR (rules
+in pr-watch's Settings, per repo and author, most specific wins). Keep to them:
+- **Full review**, Approve by itself on: as above.
+- **Full review**, Approve by itself off (the default): never `--verdict approve`. Nothing outstanding:
+  `--verdict comment` posts "Reviewed: nothing outstanding, ready for approval" and the person approves from the
+  dashboard; findings stand: `--verdict request`.
+- **Comments only**: `start-pass` posts no lock (`lock: none`) and the status stays on this Mac. Findings go up as
+  COMMENT reviews as always, then the triage note; never REQUEST_CHANGES, never APPROVE; end with
+  `--verdict comment` ("Reviewed: 2 comments, nothing blocking from me" or "Reviewed: nothing to add").
+- **Not reviewed**: `start-pass` refuses (exit 3): no pass.
+`end-pass` refuses a verdict the level forbids (exit 4, nothing done): run it again with `--verdict comment`.
+Why: the maintainer, after a pass approved a PR of another team's developer in a shared repo: "I can't approve
+their PRs ... pr watch can still review them, so we need to be able to configure what actions are possible per
+person, or list of people"; then "I want automatic approval to be togglable, off by default".
 <!-- one plain command per Bash call -->
 ```bash
 <watch-prs.py> end-pass <repo> <pr> <session> <head> --verdict approve --note <note-file>
@@ -988,6 +1004,8 @@ zero and does not re-chase a ghost.
 - [ ] Author is not the reviewer (`$ME`); PR is OPEN — re-checked right before posting
 - [ ] `watch-prs.py start-pass` before reading the diff (claim, lock, status loop; exit 3: skip; other exit: stop
       and say so); `end-pass` at the end of the pass, and on every early stop after it (`--no-mark`)
+- [ ] The verdict its `review level:` and `verdict:` lines allow: `comment` for Comments only, and instead of
+      `approve` while Approve by itself is off
 - [ ] `REQUEST_CHANGES` "reviewing: <step>" posted before reading the diff; status loop running,
       file rewritten at every step, progress only
 - [ ] Ticket read, or its absence stated

@@ -1266,6 +1266,39 @@ class Pages(unittest.TestCase):
         self.assertEqual([page.js(line), field("f_me"), page.js("document.getElementById('cfgSave').hidden")], ["", [False, "", "false"], True])
         self.assertEqual(page.errors(), [])
 
+    def test_settings_rules_and_groups_read_back_as_save_sends_them(self):
+        """Settings → Rules: a rule on a repo and a group, a group with its logins; the form sends them as config.json
+        keeps them, and a login in two groups whose rules set the same thing at the same level is named."""
+        page = self.page()
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('addRule')")
+        self.assertFalse(page.js("cfgChanged()"), "no rules yet: nothing changed")
+        page.click("#addGroup")
+        page.click("#addGroup")
+        page.click("#addRule")
+        page.click("#addRule")
+        page.js("""(() => {
+            const set = (el, value) => { el.value = value; el.dispatchEvent(new Event("input")); };
+            const [one, two] = document.querySelectorAll("#groupRows .gline");
+            set(one.querySelector('[data-g="name"]'), "web team"); set(one.querySelector('[data-g="logins"]'), "mia, james");
+            set(two.querySelector('[data-g="name"]'), "ops"); set(two.querySelector('[data-g="logins"]'), "mia");
+            document.querySelectorAll("#ruleRows .ruleline").forEach((row, i) => {
+                row.querySelector('[data-q="repo"]').value = "api";
+                set(row.querySelector('[data-q="who"]'), i ? "ops" : "web team");
+                row.querySelector('[data-q="review_level"]').value = i ? "none" : "comments";
+                row.querySelector('[data-q="auto_approve"]').value = i ? "" : "off";
+                row.querySelector("select").dispatchEvent(new Event("change"));
+            });
+            return true; })()""")
+        self.assertEqual(page.js("(({groups, rules}) => ({groups, rules}))(readForm())"), {
+            "groups": {"web team": ["mia", "james"], "ops": ["mia"]},
+            "rules": [{"repo": "api", "group": "web team", "review_level": "comments", "auto_approve": False},
+                      {"repo": "api", "group": "ops", "review_level": "none"}]})
+        self.assertEqual(page.js("document.getElementById('ruleWarn').textContent"),
+                         "mia is in web team and ops (api): the lower rule wins")
+        self.assertTrue(page.js("cfgChanged() && !document.getElementById('cfgSave').hidden"))
+        self.assertEqual(page.errors(), [])
+
     def test_settings_check_as_you_type_says_what_save_says(self):
         """The page checks as you type with its own few lines, Save with the server's; both read the same rules, and
         the same value must get the same answer. Each value goes into its field, then the form goes to the server as
@@ -1276,7 +1309,7 @@ class Pages(unittest.TestCase):
         page.wait("cfgDrawn && !!document.getElementById('f_update_check_interval')")
         rules = page.js("cfgRules")
         lists = sorted(key for key, rule in rules.items() if rule.get("choices"))   # a list: only its choices are typed
-        self.assertEqual(lists, ["auto_review.effort", "auto_review.model"])
+        self.assertEqual(lists, ["auto_review.effort", "auto_review.model", "review_level"])
         rules = {key: rule for key, rule in rules.items() if key not in lists}
         both = """(async values => {
             drawConfig(cfgLoaded, {});

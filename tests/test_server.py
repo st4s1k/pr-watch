@@ -217,6 +217,24 @@ class Dashboard(unittest.TestCase):
         code, answer = self.api.call("/api/config", {"config": bad_repo, "check": True})
         self.assertIn("not readable", answer["errors"]["repos.2"])
 
+    def test_rules_and_groups_are_checked_like_every_field(self):
+        _, saved = self.api.call("/api/config")
+        self.assertEqual((saved["defaults"]["review_level"], saved["defaults"]["auto_approve"]), ("full", False))
+        self.assertEqual([value for value, _ in saved["rules"]["review_level"]["choices"]], ["full", "comments", "none"])
+        good = dict(saved["config"], review_level="comments", groups={"web team": ["mia", "james"]}, rules=[
+            {"repo": "api", "group": "web team", "review_level": "none"}, {"author": "lena", "auto_approve": True}])
+        code, answer = self.api.call("/api/config", {"config": good, "check": True})
+        self.assertEqual((code, answer["ok"]), (200, True), answer)
+        wrong = [({"review_level": "maybe"}, "review_level", "Full review, Comments only or Not reviewed"),
+                 ({"rules": [{"group": "nobody", "review_level": "none"}]}, "rules", "rule 1: no group named nobody"),
+                 ({"rules": [{"author": "lena"}]}, "rules", "rule 1: set what it changes (review level or Approve by itself)"),
+                 ({"rules": [{"review_level": "none"}]}, "rules", "rule 1: pick a repo, a login or a group (for everyone, use the settings above)"),
+                 ({"groups": {"empty": []}}, "groups", "group empty: add at least one login")]
+        for change, field, said in wrong:
+            with self.subTest(field=field, said=said):
+                code, answer = self.api.call("/api/config", {"config": dict(good, **change), "check": True})
+                self.assertEqual((code, answer["errors"].get(field)), (400, said), answer)
+
     def test_a_field_left_out_null_or_empty_takes_its_default(self):
         _, saved = self.api.call("/api/config")
         defaults = saved["defaults"]
@@ -295,7 +313,7 @@ class Dashboard(unittest.TestCase):
                  "after_hours_interval": 299,
                  "auto_review.session_minutes": 0, "auto_review.stay_open_minutes": -1, "update_check_interval": 299,
                  "update_branch": "no branch", "auto_review.quiet_minutes": -1, "auto_review.model": "Opus",
-                 "auto_review.effort": "extreme"}
+                 "auto_review.effort": "extreme", "review_level": "maybe"}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         code, answer = self.api.call("/api/config", {"config": config(wrong), "check": True})
         self.assertEqual((code, answer["errors"]), (400, {key: rule["rule"] for key, rule in rules.items()}))
@@ -1927,6 +1945,76 @@ class WorkingHours(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (200, "Working hours: 08:00–19:00 (paused until tomorrow 08:00)"),
                          "an empty field takes its default, as in Settings")
         self.assertEqual(self.hours(), {"from": "08:00", "to": "19:00"})
+
+
+class ReviewSettings(unittest.TestCase):
+    """Settings per repo and author on the cards: Not reviewed folded, never hidden; Comments only said on the card;
+    a pass that left the approval to you (Approve by itself off) puts its card under Ready for your approval, and
+    Approve posts your approval only at the head it reviewed."""
+    HEAD = "2150000000000000000000000000000000000215"
+
+    def test_levels_on_the_cards_and_approve_at_the_reviewed_head_only(self):
+        with Sandbox() as box:
+            box.edit_config(lambda c: c.update(groups={"frontend": ["mia"]}, rules=[
+                {"author": "james", "review_level": "none"}, {"repo": "api", "group": "frontend", "review_level": "comments"}]))
+            marks = json.loads(box.state_file("review/api.json"))
+            marks["215"] = {"at": stamp(datetime.now(timezone.utc) - timedelta(minutes=5)), "head": self.HEAD,
+                            "main": "a0" * 20, "ready": True}
+            with open(os.path.join(box.state, "review", "api.json"), "w") as out:
+                json.dump(marks, out)
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            d = api.status()
+            self.assertEqual((pr(d, "api", 209)["turn"], pr(d, "api", 209)["level"]), ("skipped", "none"),
+                             "a Not reviewed PR: no Your turn, folded")
+            self.assertEqual(pr(d, "api", 209)["reason"], "Not reviewed (james)")
+            self.assertEqual((pr(d, "api", 214)["level"], pr(d, "api", 214)["levelWhy"]), ("comments", "api · frontend"))
+            self.assertEqual(pr(d, "api", 215)["turn"], "ready")
+            self.assertEqual(pr(d, "api", 215)["reason"], "Reviewed at 2150000: nothing outstanding, ready for your approval")
+
+            code, answer = api.call("/api/approve", {"repo": "api", "pr": 209, "head": "2090000"})
+            self.assertEqual((code, answer["ok"]), (409, False), "no pass left it ready")
+            code, answer = api.call("/api/approve", {"repo": "api", "pr": 215, "head": "2150000"})
+            self.assertEqual((code, answer["message"]), (200, "api #215 approved at 2150000"), answer)
+            [approval] = [m for m in box.mutations() if m["method"] == "POST"]
+            self.assertEqual((approval["path"], approval["fields"]["event"], approval["fields"]["commit_id"],
+                              approval["fields"]["body"]),
+                             ("repos/acme/api/pulls/215/reviews", "APPROVE", self.HEAD, "Approved: reviewed at 2150000."))
+            self.assertNotIn("ready", json.loads(box.state_file("review/api.json"))["215"])
+
+    def test_approve_never_lifts_a_change_request_of_yours(self):
+        """GitHub counts only your latest review: an approval over your change request (or a guard hold) would lift it."""
+        with Sandbox() as box:
+            marks = json.loads(box.state_file("review/api.json"))
+            marks["215"] = {"at": stamp(datetime.now(timezone.utc)), "head": self.HEAD, "main": "a0" * 20, "ready": True}
+            with open(os.path.join(box.state, "review", "api.json"), "w") as out:
+                json.dump(marks, out)
+            box.repo("acme/api", lambda data: data["reviews"].update({"215": [
+                {"id": 21501, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED",
+                 "submitted_at": "{{now-1m}}", "body": "Please rename the flag."}]}))
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            self.assertNotEqual(pr(api.status(), "api", 215)["turn"], "ready")
+            code, answer = api.call("/api/approve", {"repo": "api", "pr": 215, "head": "2150000"})
+            self.assertEqual(code, 409)
+            self.assertIn("your change request stands on it; an approval would lift it", answer["message"])
+            self.assertFalse([m for m in box.mutations() if m["method"] == "POST"], "nothing posted")
+
+    def test_a_new_push_takes_approve_away(self):
+        with Sandbox() as box:
+            marks = json.loads(box.state_file("review/api.json"))
+            marks["215"] = {"at": stamp(datetime.now(timezone.utc)), "head": self.HEAD, "main": "a0" * 20, "ready": True}
+            with open(os.path.join(box.state, "review", "api.json"), "w") as out:
+                json.dump(marks, out)
+            box.repo("acme/api", lambda data: next(p for p in data["prs"] if p["number"] == 215).update(
+                headRefOid="2151111111111111111111111111111111111215"))
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            self.assertEqual(pr(api.status(), "api", 215)["turn"], "me", "the push: its card goes back to its band")
+            code, answer = api.call("/api/approve", {"repo": "api", "pr": 215, "head": "2150000"})
+            self.assertEqual(code, 409)
+            self.assertIn("a new push (2151111) since the review at 2150000: not approved", answer["message"])
+            self.assertFalse([m for m in box.mutations() if m["method"] == "POST"], "nothing posted")
 
 
 class TeamPresets(unittest.TestCase):

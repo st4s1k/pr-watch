@@ -86,6 +86,9 @@ while someone looks at it.
                            dismisses those holds only (never a real review, never while a "reviewing" lock is
                            on) and records the PR's head in <state_dir>/unblocked.json, so the watcher does not
                            hold it again until a new push. DRY_RUN=1: says what it would dismiss.
+    POST /api/approve      {"repo", "pr", "head"}: Approve on a Ready for your approval card: your approval at that
+                           head, only while it is the head the last pass found nothing outstanding in (the mark's
+                           "ready"), the PR is open and a Full review. DRY_RUN=1: says what it would post.
     GET  /api/refs         the reference repos (config reference_repos), as the last fetch left them: per repo the
                            default branch, the commit read, when it was fetched, the last failure (bin/refs.py
                            status: <state_dir>/refs.json, no git, no network)
@@ -921,10 +924,13 @@ def after_pass(pr, read_from):
 
 def turn_of(pr):
     """Whose turn it is: "reviewing" (a review runs: its lock, or a background pass that has not posted it yet),
-    "me", "author", or "done" (approved or draft)."""
+    "skipped" (Not reviewed, a rule), "me", "ready" (a pass found nothing outstanding at this head and left the
+    approval to you), "author", or "done" (approved or draft)."""
     ci = pr.get("ci") or {}
     if pr.get("liveLock") or (pr.get("background") or {}).get("phase") == "reviewing":
         return "reviewing"
+    if pr.get("level") == "none":
+        return "skipped"
     if pr.get("waitingForReview"):
         return "me"
     if pr.get("draft"):
@@ -933,6 +939,8 @@ def turn_of(pr):
         or ci.get("state") == "red" or pr.get("myOpenThreads")
     if pr.get("reviewDecision") == "APPROVED" and not author_must:
         return "done"
+    if pr.get("readyAt") and pr.get("level", "full") == "full" and not author_must:
+        return "ready"
     return "author"
 
 
@@ -963,6 +971,10 @@ def reason_of(pr, turn):
         if moved:
             return f"{moved.group(1)} moved after your approval"
         return why or "Needs your review"
+    if turn == "skipped":
+        return f"Not reviewed ({pr.get('levelWhy') or 'global'})"
+    if turn == "ready":
+        return f"Reviewed at {pr.get('head')}: nothing outstanding, ready for your approval"
     if turn == "author":
         if pr.get("rebaseBlock") and not pr.get("holdOverFinding"):   # your own finding comes first
             if pr.get("rebaseKind") == "waiting":
@@ -1004,13 +1016,26 @@ def event_lines(count=4000):
     return found_lines
 
 
-def marks_of(name):
-    """{PR number (str): when the last review pass on it was marked}, from <state_dir>/review/<name>.json."""
+def marks_of(name, whole=False):
+    """{PR number (str): when the last review pass on it was marked}, from <state_dir>/review/<name>.json. whole:
+    {PR number: the mark} ({"head", "at", "ready", ...})."""
     try:
         with open(os.path.join(WATCH_DIR, "review", f"{name}.json")) as saved:
-            return {number: entry.get("at") for number, entry in json.load(saved).items() if isinstance(entry, dict)}
+            return {number: entry if whole else entry.get("at") for number, entry in json.load(saved).items()
+                    if isinstance(entry, dict)}
     except (OSError, ValueError, AttributeError):
         return {}
+
+
+def with_level(config, entry, pr, mark):
+    """The card with its review settings (prwatch.pr_settings: the rules on its repo and author): "level", "levelWhy"
+    ("api · Other team"), "autoApprove"; and "readyAt" while its last pass left the approval to you at this head."""
+    if not entry:
+        return pr
+    settings = prwatch.pr_settings(config, entry, pr.get("author"))
+    ready = (mark or {}).get("ready") and str((mark or {}).get("head") or "")[:7] == pr.get("head")
+    return dict(pr, level=settings["review_level"], levelWhy=settings["why"]["review_level"],
+                autoApprove=settings["auto_approve"], readyAt=(mark or {}).get("at") if ready else None)
 
 
 def since_of(pr, turn, events, marked=None):
@@ -1021,6 +1046,8 @@ def since_of(pr, turn, events, marked=None):
     newest_event = events[-1][0] if events else None
     if turn == "reviewing":
         return (pr.get("lock") or {}).get("changedAt") or (pr.get("background") or {}).get("startedAt")
+    if turn == "ready":
+        return pr.get("readyAt")
     if turn == "me":
         why = pr.get("waitingForReview") or ""
         # the watcher logs each new reason once, after your last review pass: a line with the same words
@@ -1189,16 +1216,18 @@ def status(fresh=False):
     repos, last_end = [], 0
     for repo in data["repos"]:
         entry = by_name.get(repo["name"], {})
-        marks = marks_of(repo["name"])
+        marks = marks_of(repo["name"], whole=True)
         prs = []
         for pr in repo.get("prs", []):
             key = f"{repo['name']}#{pr['number']}"
+            pr = with_level(config, entry, pr, marks.get(str(pr["number"])))
             pr = with_progress(dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key)))
             ended = after_pass(pr, repo.get("readFrom") or repo.get("fetchedAt"))
             if ended:
                 pr, last_end = ended, max(last_end, utc(pr["background"]["endedAt"]).timestamp())
             turn = turn_of(pr)
-            since = since_of(pr, turn, events.get((repo["name"], pr["number"])), marks.get(str(pr["number"])))
+            since = since_of(pr, turn, events.get((repo["name"], pr["number"])),
+                             (marks.get(str(pr["number"])) or {}).get("at"))
             prs.append(dict(pr, review=decision(config, entry, pr, done_today), turn=turn,
                             reason=reason_of(pr, turn), since=since, repo=repo["name"],
                             claim=claims.get((repo["name"], pr["number"]))))
@@ -1400,6 +1429,59 @@ def unblock(name, number, ids=None, preview=False):
     if failures:
         return False, f"{name} #{number}: some dismissals failed: " + "; ".join(failures)[:200], listed
     return True, f"{name} #{number} unblocked", listed
+
+
+def approve(name, number, head):
+    """Approve on a Ready for your approval card: your approval at the head its last pass reviewed and found nothing
+    outstanding in, posted as you. Only while the PR is open, its head is still that one, and a Full review (never
+    Comments only or Not reviewed); the mark's "ready" goes once it is posted. Returns (ok, message)."""
+    config = prwatch.load(allow_missing=True)
+    entry = next((c for c in config["repos"] if c["name"] == name), None)
+    if entry is None or not isinstance(number, int) or not isinstance(head, str) or len(head) < 7:
+        return False, "unknown repo or PR"
+    what = f"{name} #{number}"
+    mark = marks_of(name, whole=True).get(str(number)) or {}
+    if not mark.get("ready") or not str(mark.get("head") or "").startswith(head):
+        return False, f"{what}: its last pass did not leave it ready for approval at {head[:7]}: nothing posted"
+    problem = prwatch.login_problem(entry["host"], entry["me"], "posted")
+    if problem:                                           # another account would approve under its own name
+        return False, f"{what}: {problem}"
+    pr = gh(entry["host"], "pr", "view", str(number), "-R", entry["repo"], "--json", "state,headRefOid,author")
+    if pr["state"] != "OPEN":
+        return False, f"{what} is {pr['state'].lower()}: nothing posted"
+    if pr["headRefOid"] != mark["head"]:
+        return False, (f"{what}: a new push ({pr['headRefOid'][:7]}) since the review at {mark['head'][:7]}: "
+                       "not approved; it gets its own review")
+    level = prwatch.pr_settings(config, entry, (pr.get("author") or {}).get("login"))["review_level"]
+    if level != "full":
+        return False, f"{what} is {prwatch.LEVEL_NAMES[level]}: no approval from pr-watch"
+    if (name, number) in prwatch.live_claims(config):
+        return False, f"{what}: a review is running on it: not approved"
+    reviews = gh(entry["host"], "api", f"repos/{entry['repo']}/pulls/{number}/reviews?per_page=100") or []
+    mine = [review for review in reviews if (review.get("user") or {}).get("login") == entry["me"]
+            and review.get("state") in ("APPROVED", "CHANGES_REQUESTED")]
+    if mine and mine[-1]["state"] == "CHANGES_REQUESTED":   # GitHub counts your latest: an approval would lift it
+        kind = "the Stale-main guard's hold" if prwatch.is_guard_ask(mine[-1]) else \
+            "a reviewing lock" if prwatch.is_lock(mine[-1]) else "your change request"
+        return False, f"{what}: {kind} stands on it; an approval would lift it: not approved"
+    if DRY_RUN:
+        return True, f"{what}: would approve at {mark['head'][:7]} (dry run)"
+    gh(entry["host"], "api", f"repos/{entry['repo']}/pulls/{number}/reviews", "-f", "event=APPROVE",
+       "-f", f"commit_id={mark['head']}", "-f", f"body=Approved: reviewed at {mark['head'][:7]}.")
+    path = os.path.join(WATCH_DIR, "review", f"{name}.json")
+    with open(path + ".lock", "w") as held:              # watch-prs.py marks under the same lock
+        fcntl.flock(held, fcntl.LOCK_EX)
+        try:
+            with open(path) as saved:
+                marks = json.load(saved)
+            if (marks.get(str(number)) or {}).get("head") == mark["head"]:
+                marks[str(number)].pop("ready", None)
+                prwatch.write_json(path, marks)
+        except (OSError, ValueError, AttributeError):
+            pass
+    log_action(f"{name} PR {number}: approved from the dashboard at {mark['head'][:7]}")
+    cache["at"] = 0.0
+    return True, f"{what} approved at {mark['head'][:7]}"
 
 
 class Turn:
@@ -1941,6 +2023,10 @@ def preset_checks(preset, local=False):
     every = preset.get("check_interval")
     if every is not None and (not isinstance(every, int) or setup.broken("check_interval", every)):
         checks.append(("check_interval", setup.RULES["check_interval"]["rule"]))
+    if preset.get("groups") is not None or preset.get("rules") is not None:
+        _, _, problem = setup.review_rules({"groups": preset.get("groups") or {}, "rules": preset.get("rules") or []})
+        if problem or not isinstance(preset.get("rules") or [], list):
+            checks.append(("rules", problem[1] if problem else "rules: a list"))
     return checks
 
 
@@ -1949,7 +2035,8 @@ def preset_problems(raw, local=False):
     presets/default-presets.json): {"host", "org", "presets": [{"title", "host" (optional: its own), "jira_team"
     (optional), "repos": [{"repo" (owner/name), "name" (short name), "host" (optional: its own), "blocker" (the
     Stale-main guard), "auto_review", "evidence" (why it is the team's)}], "hours": {"from", "to"} and
-    "check_interval" (both optional)}], "excluded": {team: why} (optional)}. Keys that start with "_" are notes.
+    "check_interval" (both optional), "groups": {name: [logins]} and "rules": [{repo, group or author,
+    review_level, auto_approve}] (both optional)}], "excluded": {team: why} (optional)}. Keys that start with "_" are notes.
     Your own file (local: <state_dir>/presets.json) has each preset's host instead of the file's, needs no
     evidence, and lists the built-in presets you hid: "hidden": [titles]."""
     if not isinstance(raw, dict):
@@ -1976,7 +2063,7 @@ def preset_problems(raw, local=False):
         for field, text in preset_checks(dict(preset, host=preset.get("host") or "") if local else preset, local):
             if field.startswith("repos."):
                 problems.append(f"{where}: {preset['repos'][int(field[6:])]['repo']}: {text}")
-            elif field in ("host", "hours", "check_interval"):
+            elif field in ("host", "hours", "check_interval", "rules"):
                 problems.append(f"{where}: {field}: {text}")
             else:
                 problems.append(f"{where}: {text}")
@@ -1995,6 +2082,9 @@ def kept_preset(preset, host):
         kept["repos"].append(item)
     for key in ("hours", "check_interval"):
         if preset.get(key) is not None:
+            kept[key] = preset[key]
+    for key in ("groups", "rules"):
+        if preset.get(key):
             kept[key] = preset[key]
     return kept
 
@@ -2157,7 +2247,49 @@ def apply_preset(config, preset):
     if preset.get("jira_team") and not str(merged.get("jira_team") or "").strip():
         settings.append({"what": "Jira team", "from": "none", "to": preset["jira_team"]})
         merged["jira_team"] = preset["jira_team"]
+    settings += preset_rules(merged, preset)
     return merged, {"added": added, "changed": changed, "same": same, "kept": kept, "settings": settings}
+
+
+def rule_text(rule):
+    """What a rule sets, for the preview: "Comments only, you approve"."""
+    parts = [prwatch.LEVEL_NAMES[rule["review_level"]]] if rule.get("review_level") in prwatch.LEVEL_NAMES else []
+    if isinstance(rule.get("auto_approve"), bool):
+        parts.append("approves by itself" if rule["auto_approve"] else "you approve")
+    return ", ".join(parts) or "nothing"
+
+
+def preset_rules(merged, preset):
+    """A preset's groups and rules into `merged` (in place), adding only: a group gets the preset's logins it lacks;
+    a rule on the same repo and author takes the preset's settings, another is added. [{what, from, to}]."""
+    said = []
+    groups = merged["groups"] = dict(merged.get("groups") if isinstance(merged.get("groups"), dict) else {})
+    for name, logins in (preset.get("groups") or {}).items():
+        have = list(groups.get(name) or [])
+        new = [login for login in logins if login.lower() not in {known.lower() for known in have}]
+        if new:
+            said.append({"what": f"Group {name}", "from": ", ".join(have) or "none", "to": ", ".join(have + new)})
+            groups[name] = have + new
+    rules = merged["rules"] = [rule for rule in merged.get("rules") or [] if isinstance(rule, dict)]
+
+    def match(rule):
+        return tuple(str(rule.get(key) or "").strip().lower() for key in ("repo", "author", "group"))
+    for item in preset.get("rules") or []:
+        where = " · ".join(part for part in (item.get("repo", "").split("/")[-1], item.get("group") or item.get("author"))
+                           if part)
+        found = next((rule for rule in rules if match(rule) == match(item)), None)
+        if found is None:
+            rules.append(dict(item))
+            said.append({"what": f"Rule {where}", "from": "none", "to": rule_text(item)})
+        elif any(found.get(key) != item.get(key) for key in prwatch.RULE_KEYS if key in item):
+            before = rule_text(found)
+            found.update({key: item[key] for key in prwatch.RULE_KEYS if key in item})
+            said.append({"what": f"Rule {where}", "from": before, "to": rule_text(found)})
+    if not groups:
+        merged.pop("groups")
+    if not rules:
+        merged.pop("rules")
+    return said
 
 
 def missing_preset(title, what):
@@ -2244,6 +2376,9 @@ def preset_from_form(raw, host):
     every = text(raw.get("check_interval"))
     if every:
         preset["check_interval"] = int(every) if every.isdigit() else every
+    for key in ("groups", "rules"):                       # carried as they came: the manager does not edit them
+        if raw.get(key):
+            preset[key] = raw[key]
     return preset
 
 
@@ -3152,6 +3287,14 @@ class Handler(BaseHTTPRequestHandler):
             preview = bool(request.get("preview"))
             self.send(200 if ok else 500, {"ok": ok, "message": message, "holds": holds,
                                            "status": None if preview else status(fresh=ok)})
+            return
+        if path == "/api/approve":
+            try:
+                ok, message = approve(request.get("repo"), request.get("pr"), request.get("head"))
+            except Exception as failure:
+                ok, message = False, f"not approved: {str(failure)[:200]}"
+                report("dashboard", "error", f"Approve failed: {failure}", traceback.format_exc())
+            self.send(200 if ok else 409, {"ok": ok, "message": message, "status": status(fresh=ok)})
             return
         if path.startswith("/api/setup/"):
             self.setup_post(path[len("/api/setup/"):], request)

@@ -3,7 +3,7 @@
     "what": "Built-in team presets: the setup page's 'Your team' step and Settings' 'Apply a team preset…' add a team's repos with their switches in one go, after showing every change. Nothing is removed. Exempt from the company-string check.",
     "org": "The GitHub organisation the repos belong to.",
     "host": "The GitHub host every repo here is on. It becomes your default host only while you watch no repo yet; otherwise a repo gets it as its own host when it differs.",
-    "presets": "One per team: title; jira_team (optional: the team's value in the Jira Team field, filled in only when yours is empty); repos: repo (owner/name), name (the short name), blocker (the Stale-main guard), auto_review, evidence (why the repo is the team's); hours {from, to} and check_interval (optional: they replace yours).",
+    "presets": "One per team: title; jira_team (optional: the team's value in the Jira Team field, filled in only when yours is empty); repos: repo (owner/name), name (the short name), blocker (the Stale-main guard), auto_review, evidence (why the repo is the team's); hours {from, to} and check_interval (optional: they replace yours); groups {name: [logins]} and rules [{repo (owner/name), group or author, review_level, auto_approve}] (optional: added to yours; a rule on the same repo and author takes the preset's settings). acme: auth's iCore .NET developers (their PRs touch svc-auth-icore/) get Comments only: the Java developers may not approve them.",
     "excluded": "Teams left out on purpose, with the reason.",
     "evidence": "Built 2026-09-26, read only: CODEOWNERS of every repo of the org; the last 200 PRs of each repo, the tickets named in their branches and titles looked up by their Jira Team (a sub-task takes its parent's); the PR authors by GitHub team. A repo is in a team's preset when the team owns it in CODEOWNERS, or when at least 10 tickets are linked from its PRs and 60% or more of them are the team's. acme also keeps the maintainer's own list (auth, shared with Brake). Shared, so in no preset: acme-platform, acme-ledger."
   },
@@ -21,7 +21,9 @@
        "evidence": "Jira: 88 of 89 tickets in its PRs are Team = Acme-Shop · PRs: 135 of 154 by @acme"},
       {"repo": "acme/acme-auth", "name": "auth", "blocker": true, "auto_review": true,
        "evidence": "The team's own list · Jira: 89 of 154 tickets in its PRs are Team = Acme-Shop, 63 API-Brake (shared)"}
-    ]},
+    ],
+     "groups": {"iCore .NET": ["riley-scott", "morgan-hill", "pat-chen", "alex-kim"]},
+     "rules": [{"repo": "acme/acme-auth", "group": "iCore .NET", "review_level": "comments"}]},
     {"title": "Brake", "jira_team": "API-Brake", "repos": [
       {"repo": "acme/acme-pricing", "name": "pricing", "blocker": true, "auto_review": true,
        "evidence": "CODEOWNERS: * @acme/brake · Jira: 95 of 96 tickets in its PRs are Team = API-Brake"},

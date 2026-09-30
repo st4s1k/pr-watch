@@ -130,9 +130,10 @@ its values written in: no ;, &&, $(...) or VAR=value (the skill's "In a backgrou
 pr-watch's scripts, written exactly so in each call: {watch}, {review_status} and {refs}.
 Start the pass in one call: {watch} start-pass {repo} {pr} {session} (it claims the head, posts the lock, starts \
 the status loop and prints what the pass needs; exit 3: another session has it, or the PR is not for a pass: stop, \
-nothing was posted).
-End it in one call: {watch} end-pass {repo} {pr} {session} <the head start-pass printed> [--verdict approve] \
-[--note <triage note file>] (the lock off, the verdict, the note, the mark and the release).
+nothing was posted). Its "review level" and "verdict" lines say what this pass may post: keep to them.
+End it in one call: {watch} end-pass {repo} {pr} {session} <the head start-pass printed> [--verdict \
+approve|request|comment, as its verdict line says] [--note <triage note file>] (the lock off, the verdict, the note, \
+the mark and the release).
 Every early stop ends the pass too, even one before start-pass: after it, end-pass with --no-mark; before it, \
 {watch} release {repo} {pr} {session}. That tells pr-watch the pass is over.
 Write files only in {tickets} (the review record) and {own} (the status file, {status}, and any other file of \
@@ -1149,6 +1150,9 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
     if pr["state"] != "OPEN" or pr["isDraft"] or pr["author"]["login"] == repo["me"]:
         what = pr["state"].lower() if pr["state"] != "OPEN" else "a draft" if pr["isDraft"] else "your own PR"
         return False, f"{short} is {what}: no review", False
+    settings = prwatch.pr_settings(config, repo, pr["author"]["login"])
+    if settings["review_level"] == "none":
+        return False, f"{short} is Not reviewed ({settings['why']['review_level']}, ⚙ Settings → Rules): no review", False
     line = waiting_line(repo, number)                     # e.g. a card still in Your turn after its pass
     if line is None:
         return False, f"{short}: no review: nothing new since its last pass", False

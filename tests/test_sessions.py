@@ -144,6 +144,7 @@ class PassCommands(unittest.TestCase):
     def setUp(self):
         self.box = Sandbox(seed=False)
         self.addCleanup(self.box.close)
+        self.box.edit_config(lambda c: c.update(auto_approve=True))   # these passes approve by themselves
         self.status = os.path.join(self.box.state, "background", "pr-watch-api-215", "status")
         log = os.path.join(self.box.home, ".claude", "projects", "-work-api", "session-a.jsonl")
         os.makedirs(os.path.dirname(log))
@@ -357,6 +358,118 @@ class PassCommands(unittest.TestCase):
         self.assertEqual(stopped.returncode, 0, stopped.stdout + stopped.stderr)
         self.assertEqual((self.claim_files(), self.box.state_file("review/api.json")), ([], ""))
         self.assertIn("released api PR 215", stopped.stdout)
+
+
+class ReviewLevels(unittest.TestCase):
+    """Settings per repo and author (the maintainer: "I can't approve their PRs cause I'm a java dev, pr watch can
+    still review them ... configure what actions are possible per person, or list of people", then "this should be
+    a situation of configs per repo & author, to generalize", and "I want automatic approval to be togglable, off by
+    default"). api #215 is lena's, #209 james's."""
+
+    def setUp(self):
+        self.box = Sandbox(seed=False)
+        self.addCleanup(self.box.close)
+        self.status = os.path.join(self.box.state, "background", "pr-watch-api-215", "status")
+        self.addCleanup(lambda: os.path.exists(self.status) and os.remove(self.status))   # a loop left: it stops
+
+    def watch(self, *args):
+        return self.box.run(WATCH + list(args), env=at())
+
+    def posted(self):
+        return [m for m in self.box.mutations() if m["method"] != "AUTH"]
+
+    def rules(self, **top):
+        self.box.edit_config(lambda c: c.update(groups={"dotnet": ["Lena", "mia"]}, **top, rules=[
+            {"repo": "acme/api", "group": "dotnet", "review_level": "comments"}]))
+
+    def test_settings_resolve_global_repo_author_repo_and_author_the_most_specific_wins(self):
+        config = {"review_level": "full", "auto_approve": False, "groups": {"dotnet": ["lena", "mia"]}, "rules": [
+            {"author": "lena", "review_level": "none"},                               # author
+            {"repo": "api", "review_level": "comments", "auto_approve": True},        # repo, below it in the list
+            {"repo": "acme/api", "group": "dotnet", "review_level": "full"},          # repo + group
+            {"group": "dotnet", "review_level": "comments"},                          # author (a group), later: wins
+            {"group": "nobody", "review_level": "none"}]}                             # a group that is not there
+        api, web = ({"repo": f"acme/{name}", "name": name, "host": "github.com"} for name in ("api", "web"))
+        settings = prwatch.pr_settings
+        self.assertEqual(settings(config, api, "LENA")["review_level"], "full", "repo + author beats every other")
+        self.assertEqual(settings(config, api, "LENA")["why"], {"review_level": "api · dotnet", "auto_approve": "api"})
+        self.assertEqual(settings(config, web, "lena")["review_level"], "comments", "the later author rule wins")
+        self.assertEqual(settings(config, web, "lena")["why"]["review_level"], "dotnet")
+        self.assertEqual(settings(config, api, "james")["review_level"], "comments", "a repo rule beats the global one")
+        self.assertTrue(settings(config, api, "james")["auto_approve"])
+        self.assertEqual(settings(config, web, "james"), {"review_level": "full", "auto_approve": False,
+                                                          "why": {"review_level": "global", "auto_approve": "global"}})
+        self.assertEqual(settings(dict(config, rules=[]), dict(web, review_level="none"), "james")["why"],
+                         {"review_level": "web", "auto_approve": "global"}, "a repo's own key is its repo layer")
+        self.assertEqual(settings({}, web, "james")["review_level"], "full", "a config without the keys: as before")
+
+    def test_comments_only_never_locks_approves_or_requests_changes(self):
+        self.rules(auto_approve=True)
+        started = self.watch("start-pass", "api", "215", "session-a")
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        for said in ("lock: none (Comments only", "review level: Comments only (set by api · dotnet)",
+                     "verdict: Comments only"):
+            self.assertIn(said, started.stdout)
+        with open(self.status + ".pass.json") as source:
+            self.assertEqual(json.load(source)["marker"], "-")
+        def counted():
+            try:
+                with open(self.status + ".log") as log:
+                    return "counted" in log.read()
+            except OSError:
+                return False
+        self.assertTrue(self.box.wait_for(counted, timeout=10), "its status loop runs, for the card")
+        self.assertEqual(self.posted(), [], "no lock, and the loop posts nothing")
+        for verdict in ("approve", "request"):
+            refused = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", verdict)
+            self.assertEqual(refused.returncode, 4, refused.stdout + refused.stderr)
+            self.assertIn(f"refused: --verdict {verdict} on api PR 215: it is Comments only (set by api · dotnet)",
+                          refused.stdout)
+        self.assertEqual(self.posted(), [], "a refused verdict posts nothing")
+        self.assertTrue(os.path.exists(self.status), "and ends nothing: the pass goes on")
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        [verdict] = self.posted()
+        self.assertEqual((verdict["path"], verdict["fields"]["event"], verdict["fields"]["body"],
+                          verdict["fields"]["commit_id"]),
+                         ("repos/acme/api/pulls/215/reviews", "COMMENT", "Reviewed: nothing to add.", HEAD))
+        self.assertIn("comments only: no lock to take off", ended.stdout)
+        self.assertNotIn("ready", json.loads(self.box.state_file("review/api.json"))["215"])
+
+    def test_approve_by_itself_is_off_by_default_the_pass_leaves_the_approval_to_you(self):
+        started = self.watch("start-pass", "api", "215", "session-a")
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        self.assertIn("verdict: Approve by itself is off (set by global)", started.stdout)
+        before = len(self.posted())
+        refused = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
+        self.assertEqual(refused.returncode, 4, refused.stdout + refused.stderr)
+        self.assertIn("Approve by itself is off (set by global)", refused.stdout)
+        self.assertEqual(len(self.posted()), before, "nothing posted, the lock still on")
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertFalse([m for m in self.posted() if m["fields"].get("event") == "APPROVE"], "never an approval")
+        [verdict] = [m for m in self.posted() if m["fields"].get("event") == "COMMENT"]
+        self.assertEqual(verdict["fields"]["body"], "Reviewed: nothing outstanding, ready for approval.")
+        self.assertIn("dismissed and kept shown", ended.stdout)
+        mark = json.loads(self.box.state_file("review/api.json"))["215"]
+        self.assertEqual((mark["head"], mark.get("ready")), (HEAD, True))
+
+    def test_a_repo_rule_turns_approve_by_itself_on_while_the_global_one_is_off(self):
+        self.box.edit_config(lambda c: c.update(rules=[{"repo": "api", "auto_approve": True}]))
+        self.watch("start-pass", "api", "215", "session-a")
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertIn("approved api PR 215 at 2150000", ended.stdout)
+
+    def test_not_reviewed_no_event_and_no_pass(self):
+        self.box.edit_config(lambda c: c.update(rules=[{"author": "lena", "review_level": "none"}]))
+        lines = self.watch("check", "api").stdout
+        self.assertNotIn("PR 215", lines)
+        self.assertIn("PR 209", lines, "other authors as before")
+        refused = self.watch("start-pass", "api", "215", "session-a")
+        self.assertEqual(refused.returncode, 3, refused.stdout + refused.stderr)
+        self.assertIn("whose PRs are not reviewed here (lena: Not reviewed)", refused.stdout)
+        self.assertEqual(self.posted(), [])
 
 
 class WatchOwner(unittest.TestCase):
@@ -856,6 +969,7 @@ class Background(unittest.TestCase):
 
     def test_a_pass_does_its_bookkeeping_in_two_calls(self):
         """The fake session runs the pass as the skill says: start-pass, then end-pass (about 20 calls before)."""
+        self.box.edit_config(lambda c: c.update(auto_approve=True))       # the fake session approves
         self.cycle(FAKE_CLAUDE="two")
         self.assertTrue(self.pass_over("pr-watch-api-215"), self.box.lines("claude.log"))
         logged = lambda: [(entry["step"], entry["rc"]) for entry in self.box.lines("claude.log") if "step" in entry]

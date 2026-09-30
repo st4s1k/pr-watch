@@ -1863,6 +1863,38 @@ class TeamPresets(unittest.TestCase):
         self.assertEqual((again, [changes[key] for key in ("added", "changed", "settings")]), (merged, [[], [], []]),
                          "applied twice: nothing more to change")
 
+    def test_groups_and_rules_are_added_and_a_rule_on_the_same_repo_and_author_takes_the_preset_s(self):
+        """Team presets carry the groups and levels (a built-in one: another team's developers in a shared repo,
+        Comments only)."""
+        preset = dict(self.preset("Rockets"), groups={"dotnet": ["lena", "mia"]}, rules=[
+            {"repo": "acme/api", "group": "dotnet", "review_level": "comments"},
+            {"author": "bot-1", "review_level": "none"}])
+        self.assertEqual(server.preset_checks(preset), [])
+        self.assertEqual(server.kept_preset(preset, "github.com")["rules"], preset["rules"])
+        self.assertEqual(server.kept_preset(dict(preset, check_interval=0), "github.com")["check_interval"], 0,
+                         "a preset set to Manual keeps it")
+        config = dict(self.CONFIG, groups={"dotnet": ["Lena", "ana"], "mine": ["zed"]}, rules=[
+            {"repo": "acme/api", "group": "dotnet", "review_level": "none", "auto_approve": True},
+            {"repo": "web", "review_level": "none"}])
+        merged, changes = server.apply_preset(config, preset)
+        self.assertEqual(merged["groups"], {"dotnet": ["Lena", "ana", "mia"], "mine": ["zed"]}, "logins added only")
+        self.assertEqual(merged["rules"], [
+            {"repo": "acme/api", "group": "dotnet", "review_level": "comments", "auto_approve": True},
+            {"repo": "web", "review_level": "none"}, {"author": "bot-1", "review_level": "none"}])
+        said = [x for x in changes["settings"] if x["what"].startswith(("Group", "Rule"))]
+        self.assertEqual(said, [
+            {"what": "Group dotnet", "from": "Lena, ana", "to": "Lena, ana, mia"},
+            {"what": "Rule api · dotnet", "from": "Not reviewed, approves by itself", "to": "Comments only, approves by itself"},
+            {"what": "Rule bot-1", "from": "none", "to": "Not reviewed"}])
+        broken = dict(preset, rules=[{"repo": "acme/api", "group": "nobody", "review_level": "comments"}])
+        self.assertEqual(server.preset_checks(broken), [("rules", "rule 1: no group named nobody")])
+        with open(self.BUILT_IN) as source:
+            built_in = json.load(source)
+        [(preset, rule)] = [(preset, rule) for preset in built_in["presets"] for rule in preset.get("rules", [])]
+        self.assertEqual(rule["review_level"], "comments")
+        self.assertIn(rule["repo"], [entry["repo"] for entry in preset["repos"]], "a repo of the same preset")
+        self.assertTrue(preset["groups"][rule["group"]], "its group, with its logins")
+
     def test_a_jira_team_you_have_stays_and_a_taken_name_gets_a_number(self):
         moons = self.preset("Moons")
         preset = dict(moons, host="github.example.com", jira_team="ACME-Moons",

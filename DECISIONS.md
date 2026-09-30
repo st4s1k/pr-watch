@@ -266,12 +266,20 @@ shipped is in `CHANGELOG.md`.
   is fine at home, not on public Wi-Fi.
   Why: the Mac's tailnet is the company's VPN, the phone's another, so Tailscale could not reach it; the maintainer:
   "is it possible to avoid all that and use local network access only?", then "undo tailscale integration".
-- **Whose PRs get reviewed is a rule per repo, with a global default, and team presets carry it.** Everyone, Only
-  these, or Everyone but these; a repo's own rule replaces the global one; a preset sets the lists (e.g. a shared
-  platform repo: only the team's members). A PR left out is shown folded, never hidden; the Stale-main guard ignores
-  the rule.
-  Why: the maintainer: "white/black lists per repo", "and global", "members of each team should be allowed to review
-  each other's PRs in platform repo", "populated in presets".
+- **Settings resolve per repo and author; the first is what a review may do.** Rules on a repo, an author (a login
+  or a named group) or both set a PR's settings; the most specific wins (repo and author, author, repo, global), and
+  of two at the same level the later. The review level: Full review, Comments only (comments and a closing comment;
+  never a lock, an approval or a change request; end-pass refuses them), Not reviewed (no pass, no card in Your
+  turn, shown folded, never hidden). The Stale-main guard ignores it. Team presets carry the groups and rules.
+  Why: the maintainer: "I can't approve their PRs cause I'm a java dev, pr watch can still review them, so we need
+  to be able to configure what actions are possible per person, or list of people" (a pass approved another team's
+  PR in a shared repo), then "this should be a situation of configs per repo & author, to generalize"; it replaces
+  the queued Allow/Deny list ("white/black lists per repo", "and global"): Not reviewed covers both.
+- **A review approves by itself only when Approve by itself is on; off by default.** Off: a pass with nothing
+  outstanding posts "Reviewed: nothing outstanding, ready for approval", end-pass refuses an approval, and the card
+  waits under Ready for your approval with Approve, which posts yours only at the reviewed head. Global, per repo
+  and per author, like every setting above.
+  Why: the maintainer: "I want automatic approval to be togglable, off by default, global and per repo".
 
 ## How we build
 

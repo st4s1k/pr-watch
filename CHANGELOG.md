@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.18.0 · 2026-09-30
 
 ### Skill edits stay active across updates
 - **Changed** The review skills are now your own copy, in pr-watch's state folder (`skills/`), linked from

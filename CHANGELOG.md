@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Phone-friendly dashboard
+
+At phone width nothing runs off the right edge any more: the cards, the repo switches (Auto review, Guard) and the
+Recent pager stay inside the window, and the page no longer scrolls sideways. A long card title ends in "…" instead
+of widening the page. Checked at 390, 360 and 320 px, with many repos, the Update button and a Recent pager.
+
 ## v1.15.0 · 2026-09-30
 
 ### Open the dashboard from your phone (Tailscale)

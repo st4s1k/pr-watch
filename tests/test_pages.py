@@ -584,10 +584,38 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(layout), {"under": True, "full": True, "fits": True, "inside": True}, "a long title keeps the line")
         self.assertEqual(page.js("[...document.querySelectorAll('.card .top')].filter(t => t.scrollWidth > t.clientWidth"
                                  " || t.getBoundingClientRect().right > t.closest('.card').getBoundingClientRect().right).length"), 0,
-                         "no title line runs off its card (the page's own width at 390 px is queue item 8)")
+                         "no title line runs off its card")
         page.js("quietOpen = true; render(); 0")            # approved and drafts: api #203 by mia, #212 by james
         self.assertEqual(sorted(page.js("[...document.querySelectorAll('.quiet .row .by')].map(b => [b.textContent, b.title])")),
                          [["· James Okafor", "james"], ["· mia", "mia"]], "a quiet row names its author too")
+        page.call("Emulation.clearDeviceMetricsOverride", {})
+        self.assertEqual(page.errors(), [])
+
+    def test_nothing_runs_off_the_side_at_phone_width(self):
+        """At phone width the header, the controls row, the repo tabs and their links, the cards, the repo switches
+        and the Recent pager all wrap inside the window: no sideways scroll, nothing past the right edge. With many
+        repos (long names), the Update button and a Recent pager."""
+        page = self.page()
+        offenders = """(() => {
+            const more = ['payments-gateway', 'notifications-service', 'ledger', 'frontend-admin', 'reporting'];
+            state.repos = state.repos.filter(r => !more.includes(r.name)).concat(more.map(name => ({name, url: '#', prs: [], autoReview: true, blocker: true})));
+            state.update = Object.assign({}, state.update, {newVersion: 'v9.9.9', behind: 3, autoUpdate: false});
+            state.timeline = Array.from({length: 40}, (_, i) => ({kind: 'new', repo: 'web', number: i, short: 'web #' + i + ': new PR', at: new Date().toISOString()}));
+            recentPage = 4; render(); renderVersion();
+            const width = document.documentElement.clientWidth, out = [];
+            for (const e of document.body.querySelectorAll('*')) {
+              const b = e.getBoundingClientRect();
+              if (b.width && b.height && b.right > width + 0.5 && !e.closest('.modal, .menu, [hidden]'))
+                out.push((e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + e.className) + ' right=' + Math.round(b.right));
+            }
+            return [document.documentElement.scrollWidth - width, out.slice(0, 12)]; })()"""
+        for width in (390, 360, 320):
+            page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+            page.js(f"new Promise(done => {{ const wait = () => innerWidth === {width}"
+                    " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+            with self.subTest(width=width):
+                self.assertEqual(page.js(offenders), [0, []])
+                self.assertTrue(page.js("$('updBtn').getBoundingClientRect().width > 0"), "the Update button is shown")
         page.call("Emulation.clearDeviceMetricsOverride", {})
         self.assertEqual(page.errors(), [])
 

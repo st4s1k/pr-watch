@@ -53,13 +53,15 @@ it is not blocked again until a new push, which clears the entry.
 
 3. Updates. Every update_check_interval seconds (0 = never) it fetches this repo's upstream branch and its
    release tags (bin/update.py) and writes <state_dir>/update.json; the dashboard also looks once when it
-   starts. A release newer than this copy's, found by either, is announced once, at the next cycle: with
-   auto_update, `update.py auto` installs it and sends the one notification; otherwise, or while that waits
-   for a review to end (it tries again each cycle), one notification ("Update available: v1.2.0") and one
-   line in events.log. A failing fetch is recorded in update.json and errors.log (the Errors panel, as is a
-   refused automatic update), is tried again after 30 min at most, and never stops the PR checks. Pause and
-   Manual stop the PR checks, never this step: while paused (every 5 min, prwatch.UPDATE_TICK), and in Manual
-   (check_interval 0) on each start Check now did not ask for (the LaunchAgent starts one every 5 min), the
+   starts. Between two, every 5 min (prwatch.RELEASE_LOOK) and at the first start after the Mac wakes, a quick
+   look asks GitHub for the release list with the ETag of the last answer (update.quick_check): unchanged is a
+   304, tiny and not counted against the API limit (with a gh login); a changed list runs the full look at
+   once. A release newer than this copy's, found by any, is announced once, at the next cycle: with auto_update,
+   `update.py auto` installs it and sends the one notification; otherwise, or while that waits for a review to end
+   (it tries again each cycle), one notification ("Update available: v1.2.0") and one line in events.log. A
+   failing fetch is recorded in update.json and errors.log (the Errors panel, as is a refused automatic update),
+   is tried again after 30 min at most, and never stops the PR checks. Pause and Manual stop the PR checks, never
+   this step: while paused (every 5 min, prwatch.UPDATE_TICK), and in Manual (check_interval 0) on each start Check now did not ask for (the LaunchAgent starts one every 5 min), the
    watcher runs step 3 alone. An update posts nothing on GitHub. The pause stays through an update and its reload.
 
 Working hours ("working_hours", local time): outside them a start checks only after_hours_interval after the end
@@ -567,8 +569,10 @@ def main():
         if not dry_run:
             mark(prwatch.ALONE_FILE, prwatch.clock().strftime(prwatch.STAMP))   # paused: again 5 min later
         check_for_update()
-    elif quiet_only(asked):
-        start_after_quiet()
+    elif quiet_only(asked):                            # no check due: a quiet wait ended, or the quick look is due
+        if prwatch.quiet_due(CONFIG, prwatch.clock()):
+            start_after_quiet()
+        check_for_update()
     else:
         with open(os.path.join(STATE, ".pr-watchd.lock"), "w") as lock:
             try:
@@ -712,13 +716,19 @@ def run_background(current):
 
 
 def check_for_update():
-    """Step 3: a look for a new release when one is due, then the announcement of a new release, also of one the
-    dashboard found when it started. Never raises. Shut down meanwhile: none (off: no updates)."""
+    """Step 3: a look for a new release when one is due (the full look every update_check_interval, a failed one
+    again after 30 min; between two, the quick look every few minutes, which runs the full look at once when the
+    release list changed), then the announcement of a new release, also of one the dashboard found when it started.
+    Never raises. Shut down meanwhile: none (off: no updates)."""
     if prwatch.off_state(CONFIG) and not dry_run:
         return
     try:
-        if update.due(CONFIG):
-            info = update.check(CONFIG, write=not dry_run)
+        quick = prwatch.release_look_due(CONFIG)
+        if quick and not dry_run:
+            mark(prwatch.LOOK_FILE, prwatch.clock().strftime(prwatch.STAMP))
+        info = update.check(CONFIG, write=not dry_run) if update.due(CONFIG) else \
+            quick and update.quick_check(CONFIG, write=not dry_run)
+        if info:
             if dry_run:
                 print(f"UPDATE checked: {info.get('version')}, newest release {info.get('newVersion')}, behind "
                       f"{info.get('behind')}, ahead {info.get('ahead')}, error {info.get('error')}")

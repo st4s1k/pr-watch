@@ -17,6 +17,9 @@ Usage:
     update.py check                  fetch the upstream branch and its release tags, write
                                      <state_dir>/update.json, print it (a failed fetch, or no release on the
                                      upstream branch, also goes to errors.log, the dashboard's Errors panel)
+    update.py quick-check            the watcher's quick look every 5 min: one conditional request (If-None-Match,
+                                     the last answer's ETag) for the release list; unchanged (a 304, not counted
+                                     against the API limit): prints null; changed: runs `check` and prints it
     update.py apply                  fetch, fast-forward only to the newest release, then run `reapply` from
                                      the NEW code
     update.py reapply <old> <new>    re-apply what install.sh would change between two commits:
@@ -77,6 +80,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 from datetime import date, datetime, timezone
 
@@ -90,6 +94,7 @@ APP = prwatch.APP                                      # the desktop app this co
 MAX_TITLES = 10
 SKILL_MANIFEST = "skills.sha256"                       # what an app shipped in skills/ (bin/build-app.sh)
 RETRY = 1800                                           # a look that failed is tried again after this long at most
+ETAG_FILE = ".release-etag"                            # the release list's ETag at the last quick look (quick_check)
 RELEASE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 # CHANGELOG.md headings: a release, the changes not released yet, a section from before releases, one change
 RELEASE_HEADING = re.compile(r"^##\s+(v\d+\.\d+\.\d+)\s+·\s+(\d{4}-\d{2}-\d{2})\s*$")
@@ -529,6 +534,77 @@ def due(config):
     if saved.get("error"):
         every = min(every, RETRY)
     return age(last) >= every
+
+
+def release_place(config):
+    """(host, "owner/repo") whose release list the quick look reads: the app's UPSTREAM, or the checkout's remote
+    on GitHub (as git reaches it, or as configured: a url.<base>.insteadOf may send git elsewhere); None for a
+    local folder."""
+    if APP:
+        return app_upstream()
+    try:
+        remote = upstream(config)[0]
+        for url in (git("remote", "get-url", remote, check=False), git("config", f"remote.{remote}.url", check=False)):
+            if prwatch.remote_address(url):
+                return prwatch.remote_address(url)
+    except Exception:
+        pass
+    return None
+
+
+def ask_releases(host, repo, etag):
+    """One conditional request for the release list (If-None-Match): (status, ETag). 304: unchanged since `etag`;
+    a tiny answer that does not count against the API limit (with a login; without, github.com counts it). gh when
+    it answers; on github.com without a login the address (a file:// one in the tests has no ETag: the list's hash
+    stands in). (None, None) when neither answers:
+    no tries again, the next quick look is minutes away."""
+    path = f"repos/{repo}/releases?per_page=30"
+    try:
+        result = subprocess.run(["gh", "api", "-i", path, *(["-H", f"If-None-Match: {etag}"] if etag else [])],
+                                capture_output=True, text=True, env=prwatch.gh_env(host), timeout=30)
+        head = result.stdout.replace("\r\n", "\n").partition("\n\n")[0]
+        status = re.match(r"^HTTP/\S+ (200|304)\b", head)           # gh exits 1 on a 304, its head printed
+        if status:
+            found = re.search(r"(?im)^etag:\s*(.+?)\s*$", head)
+            return int(status.group(1)), found.group(1) if found else etag
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    if host != "github.com":
+        return None, None
+    url = os.environ.get("PR_WATCH_RELEASES_API") or f"https://api.github.com/{path}"
+    try:
+        if url.startswith("file://"):
+            found = "sha256:" + hashlib.sha256(read_url(url)).hexdigest()
+            return (304 if found == etag else 200), found
+        if os.environ.get("PR_WATCH_LOCAL_REMOTES_ONLY") == "1":
+            return None, None
+        request = urllib.request.Request(url, headers={"If-None-Match": etag} if etag else {})
+        with urllib.request.urlopen(request, timeout=30) as answer:
+            return answer.status, answer.headers.get("ETag")
+    except urllib.error.HTTPError as answer:
+        return (304, etag) if answer.code == 304 else (None, None)
+    except Exception:
+        return None, None
+
+
+def quick_check(config, write=True):
+    """The quick look for a new release, every few minutes (the watcher, prwatch.release_look_due): one conditional
+    request for the release list. Unchanged (304): None, nothing else. Changed, or the first look: the full look
+    (check) at once, and its answer; one that fails is tried again after RETRY, as any. Neither answers: None (the
+    full look's own schedule stays)."""
+    found = release_place(config)
+    if not found:
+        return None
+    path = os.path.join(config["state_dir"], ETAG_FILE)
+    status, etag = ask_releases(*found, read_file(path) or None)
+    if status != 200:
+        return None
+    info = check(config, write=write)
+    if write and etag:
+        with open(path + ".tmp", "w") as out:
+            out.write(etag + "\n")
+        os.replace(path + ".tmp", path)
+    return info
 
 
 def check(config, write=True, seen=False):
@@ -1065,6 +1141,8 @@ def main():
         print(json.dumps(status(config), indent=1))
     elif action == "check":
         print(json.dumps(check(config, write=os.environ.get("DRY_RUN") != "1"), indent=1))
+    elif action == "quick-check":
+        print(json.dumps(quick_check(config, write=os.environ.get("DRY_RUN") != "1"), indent=1))
     elif action == "apply":
         result = apply(config)
         print(json.dumps(result, indent=1))

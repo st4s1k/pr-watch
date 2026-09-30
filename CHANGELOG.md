@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A new release arrives within 5 minutes
+- **Added** Between the 6-hour looks, the watcher asks GitHub every 5 minutes, and right after the Mac wakes,
+  whether the release list changed. An unchanged answer is tiny (a 304) and, with a gh login, does not count
+  against the API limit. A changed list runs the normal look at once: one notification, or the automatic update
+  when it is on.
+- **Added** For app installs and checkouts, on github.com and an Enterprise host. The 6-hour look and the 30-min
+  retry after a failed look stay; `update_check_interval` 0 turns the quick look off too.
+
 ## v1.15.1 · 2026-09-30
 
 ### Phone-friendly dashboard

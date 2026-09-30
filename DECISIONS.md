@@ -177,6 +177,11 @@ shipped is in `CHANGELOG.md`.
 - **The update check runs when the dashboard starts and then every 6 hours** (`update_check_interval` 21600). A
   config with its own value keeps it; **Check for updates** stays; one notification per new release.
   Why: that is how normal apps do it: look at launch, then on a long timer.
+- **Between two update checks, a quick look every 5 minutes and right after a wake: a conditional request for the
+  release list.** An unchanged answer is a 304; a changed one runs the normal look at once. The 6 h look and the
+  30-min retry stay; `update_check_interval` 0 turns it off too.
+  Why: the maintainer asked for a push from GitHub; a push needs a public address or Apple's push service, and a
+  304 is tiny and, with a gh login, not counted against the API limit.
 - **With auto-update on, Check for updates installs what it finds at once**, on the Update button's safe path. When
   that is not safe now (a review or another update runs, local changes, diverged) it says why and the Update button
   stays.

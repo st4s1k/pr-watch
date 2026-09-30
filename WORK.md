@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: a new release arrives within 5 minutes.
+The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: Spring Boot themes, light and dark.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -40,29 +40,23 @@ One feature per commit, pushed to `main` as soon as its tests pass.
 By use: faster builds, reviews that are right, reviews that run by themselves, errors, teams. The README pictures
 are retaken at every release (item 2).
 
-1. **A new release arrives within 5 minutes.** The maintainer asked for a push from GitHub; a push needs a public
-   address or Apple's push service, so instead: a conditional request (ETag / If-None-Match) to the releases API every
-   5 minutes and on wake from sleep. An unchanged answer is a 304: tiny, and it does not count against the API limit.
-   A new tag then goes through the normal look (notification once, auto-install when on). The full look's 6 h timer
-   and the 30-min retry stay. Works for app installs and checkouts, on the Enterprise host too; tests with the fake gh
-   answering 304 and a new tag, on the injectable clock.
-2. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
+1. **Spring Boot themes, light and dark.** Two colour themes inspired by the Spring Boot look (its green on a
    light page and on a dark one). Inspiration only, not a copy: take the palette from spring.io when built and tune
    it with the contrast checks. They go under "Colour themes" in the picker and into `docs/themes.png`. Names to
    settle when built: the brand name, or a neutral one as with Ocean Breeze.
-3. **Skill edits stay active.** The maintainer: "other sessions can edit skills, pay attention to that in the
+2. **Skill edits stay active.** The maintainer: "other sessions can edit skills, pay attention to that in the
    process". The installed skills become a writable copy outside the app (today a link into it, so every edit is
    lost at the next update, or blocked by macOS); an update merges the edits with the new release, and a real
    conflict keeps yours, puts the new one next to it and says so. Spec: `~/Workspace/pr-watch-tools/specs/skillsync.md`.
-4. **Events log and Actions log open in a window, not as a file.** Today they open the file in another app. A Logs
+3. **Events log and Actions log open in a window, not as a file.** Today they open the file in another app. A Logs
    window instead: Events / Actions tabs, a filter, lines grouped by day with the page's date rule, the repo tag and
    the PR number as a link, holds amber and errors red, newest at the bottom, new lines appear live (Follow new
    lines). In the desktop app it is its own app window (the app opens its own 127.0.0.1 pages in a new window
    instead of the browser); in a browser a popup window. "Show the file in Finder" stays as the second way.
-5. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
+4. **Terminal in the dashboard.** An "Open terminal" button on the reviewing card opens that Claude session in the
    page: xterm.js (vendored, MIT) talks to a PTY on the local server running `tmux attach`. Type into it and answer
    permission prompts there. Safety: localhost only, token required, Origin checked on every terminal request.
-6. **A panel from the menu-bar icon.** The maintainer asked for "a tray app with a view and some controls". Today
+5. **A panel from the menu-bar icon.** The maintainer asked for "a tray app with a view and some controls". Today
    the icon opens a plain menu. Click it: a small panel in the page's theme with the chip's state and time, Check now,
    Pause / Resume, Manual and 1m to 1h, the switches (Stale-main guard, Automatic review, Notifications), then Your
    turn, Reviewing now (step and progress) and Held by the guard, up to 5 rows each ("and 3 more" opens the
@@ -70,13 +64,13 @@ are retaken at every release (item 2).
    at the foot Dashboard, Logs, Errors (with its count), Settings, Quit. The icon keeps its count, greys when paused
    or Manual, and gets a red dot on a critical error. The panel is a page of the local server in the app's popover,
    so it reuses the themes; the plain menu stays on right-click.
-7. **Whose PRs get reviewed: Allow list or Deny list.** One switch in Settings between two modes (the maintainer's
+6. **Whose PRs get reviewed: Allow list or Deny list.** One switch in Settings between two modes (the maintainer's
    words: "a whitelist and a blacklist, two switchable modes, for whose PRs to review"): Deny list (default; review
    everyone but these people; empty = everyone, as today) or Allow list (review only these people). A PR left out gets
    no Your turn card, no automatic review, no review notifications, but is not invisible: a collapsed "Not reviewed
    (Deny list): 3" line. The stale-main guard ignores the lists (merge safety, not reviews). Setup page and Settings;
    the watcher, the dashboard and the background sessions read the same rule.
-8. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
+7. **A guided tour after the first setup.** The page dims and lights up one element at a time; a small card next to it
    explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
    "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
    moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
@@ -87,7 +81,7 @@ are retaken at every release (item 2).
    a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
    is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
    Readable in every theme and at phone width. A test checks every step points at an element that exists.
-9. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
+8. **Uninstall leaves nothing behind, from the UI.** First rule: nothing of pr-watch keeps running (the maintainer's
    words: "all I care is that those agents and other apps and processes are stopped"): the watcher's launchd job
    (booted out, plist deleted), the tmux review sessions (a running pass stopped, its lock off the PR), every dashboard
    server of this install, the login item, and the app itself; at the end it checks and shows "Nothing of PR Watch is
@@ -99,11 +93,11 @@ are retaken at every release (item 2).
    touches the user's own files (ticket notes, review records in the tickets folder). The app then moves itself to the
    Trash and quits; a checkout removes its Desktop app instead. Dragging the app to the Trash without Uninstall: the
    watcher notices its scripts are gone and says so once (Errors), instead of failing every minute.
-10. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
-    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
-    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
-    broken state, read-only folders, launchctl and notification failures).
-11. **My PRs: a private review of your own PRs.** A separate My PRs view (the maintainer: "a separate review page for
+9. **Errors, part 3.** Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+   per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
+   and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
+   broken state, read-only folders, launchctl and notification failures).
+10. **My PRs: a private review of your own PRs.** A separate My PRs view (the maintainer: "a separate review page for
     the user itself, that won't display comments or status in the GitHub PR, all will happen in that separate view,
     otherwise it would look like the user is leaving themselves comments"). It lists your open PRs with Review now;
     with automatic review on, a new push is reviewed again (in the working hours). Nothing goes to GitHub: no lock, no

@@ -23,6 +23,8 @@ while someone looks at it.
     GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age,
                            and the session that claimed its review pass), the session that watches the events,
                            timeline (GitHub data cached for 20 s; a repo that fails keeps its last good PRs)
+    GET  /api/live         the reviewing cards of the passes this Mac runs, from local files only (no GitHub call):
+                           {running, cards: {"web#77": {lock, reason}}}; the page asks every 3 s (live())
     POST /api/action       {"action": "shutdown" [, "review": "finish"|"stop", "release": [...]] | "power-on"}:
                            Shut down stops everything (PR checks, reviews, updates; the job disabled and booted
                            out, off after a restart too, <state_dir>/.pr-watchd.off); "stop" ends the running
@@ -134,7 +136,8 @@ while someone looks at it.
 /api/status also carries "background" ({"active", "why", "failing", "wanted", "running"}: whether the watcher starts
 the review sessions itself, {why, since} while no PR can start (not logged in), and the passes that run ["web#77"];
 each PR has its "background" session {name, phase reviewing|open, startedAt, endsAt, closesAt, asking, attach}
-(asking: since when a pass with no claim may wait for an answer) and its "queued" entry {why auto|hours, at, asked,
+(asking: since when a pass with no claim may wait for an answer; progress: what its status file says, which the
+card's lock shows ahead of GitHub's copy: the lock then has "actions" and "local") and its "queued" entry {why auto|hours, at, asked,
 place}: Review now's answer carries it, so its card says at once where it stands),
 "version" and "update" (see bin/update.py), "errors"
 ({open, worst}: the Errors button's badge), "notices" (the errors announced in the last 15 minutes: the page toasts
@@ -817,6 +820,22 @@ def unblocked():
 
 # ---------- what each card says ----------
 
+def with_progress(pr):
+    """A pass this Mac runs: the card reads its step, detail, waiting and action count from the files its lock is made
+    of (background.progress), so it moves as soon as the pass does and says what the lock says; the lock's link and
+    its time on GitHub stay. A pass run by hand elsewhere (no session of the watcher) keeps the lock GitHub shows."""
+    session = pr.get("background") or {}
+    progress = session.get("progress") if session.get("phase") == "reviewing" else None
+    if not progress:
+        return pr
+    lock = dict(pr.get("lock") or {"of": len(prwatch.REVIEW_STEPS)})
+    changed = max(moment for moment in (lock.get("changedAt"), progress["changedAt"]) if moment)
+    age = max(0, int((datetime.now(timezone.utc) - utc(changed)).total_seconds()))
+    lock.update({key: progress[key] for key in ("step", "of", "name", "detail", "waiting", "actions")},
+                changedAt=changed, age=age, state=lock_state(age), local=True)
+    return dict(pr, lock=lock)
+
+
 def turn_of(pr):
     """Whose turn it is: "reviewing" (a review runs: its lock, or a background pass that has not posted it yet),
     "me", "author", or "done" (approved or draft)."""
@@ -985,6 +1004,22 @@ def refresh():
         refreshing.release()
 
 
+def live():
+    """The reviewing cards of the passes this Mac runs, from local files only (sessions.json and each pass's status
+    file), never GitHub: the page asks every 3 s. {"running": ["web#77"], "cards": {"web#77": {lock, reason}}}; a
+    "running" list other than the page's means a pass started or ended: the page loads /api/status."""
+    config = prwatch.load(allow_missing=True)
+    with cache_lock:
+        data = cache["data"] or {"repos": []}
+    github = {f"{repo['name']}#{pr['number']}": pr for repo in data["repos"] for pr in repo.get("prs", [])}
+    cards = {}
+    for key, session in background.listing(config)["sessions"].items():
+        if session["phase"] == "reviewing":
+            pr = with_progress(dict(github.get(key) or {}, background=session))
+            cards[key] = {"lock": pr.get("lock"), "reason": reason_of(pr, "reviewing")}
+    return {"running": sorted(cards), "cards": cards}
+
+
 def status(fresh=False):
     """Answers at once from the cache; a stale cache is refreshed in the background. `fresh` waits."""
     if fresh:
@@ -1008,7 +1043,7 @@ def status(fresh=False):
         prs = []
         for pr in repo.get("prs", []):
             key = f"{repo['name']}#{pr['number']}"
-            pr = dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key))
+            pr = with_progress(dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key)))
             turn = turn_of(pr)
             since = since_of(pr, turn, events.get((repo["name"], pr["number"])), marks.get(str(pr["number"])))
             prs.append(dict(pr, review=decision(config, entry, pr, done_today), turn=turn,
@@ -1091,11 +1126,13 @@ def last_cards():
 def menu_summary():
     """/api/summary: the desktop app asks every 30 s, also with no page open, so it reads only local files. Your
     turn as the dashboard counts it: the PRs waiting at the watcher's last check, less those a review pass claimed
-    here and those with a live "reviewing" lock on the last cards (cards older than LOCK_STUCK: their locks are
-    not trusted)."""
+    here, those a background pass of the watcher runs (before its claim too), and those with a live "reviewing" lock
+    on the last cards (cards older than LOCK_STUCK: their locks are not trusted)."""
     config = prwatch.load(allow_missing=True)
     health = prwatch.read_health(config).get("repos") or {}
     reviewing = set(prwatch.live_claims(config))
+    reviewing |= {(repo, int(number)) for repo, number in
+                  (key.rsplit("#", 1) for key in background.listing(config)["running"]) if number.isdigit()}
     now = datetime.now(timezone.utc)
     for repo in last_cards():
         if repo.get("fetchedAt") and (now - utc(repo["fetchedAt"])).total_seconds() < LOCK_STUCK:
@@ -2525,6 +2562,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, page("setup.html").encode(), "text/html; charset=utf-8")
         elif path == "/api/status":
             self.send(200, status())
+        elif path == "/api/live":
+            self.send(200, live())
         elif path == "/api/summary":
             self.send(200, menu_summary())
         elif path == "/api/config":

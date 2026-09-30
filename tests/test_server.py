@@ -903,6 +903,21 @@ class Changes(unittest.TestCase):
         for name in os.listdir(claims):                   # a pass that runs elsewhere: only its lock on GitHub
             os.remove(os.path.join(claims, name))
         self.assertEqual(self.api.call("/api/summary")[1]["yourTurn"], len(me))
+        repo, number = sorted(me)[0]                      # a background pass just started: no claim, no lock yet
+        name = f"pr-watch-{repo}-{number}"
+        os.makedirs(os.path.join(self.box.state, "background", name), exist_ok=True)
+        with open(os.path.join(self.box.state, "background", "sessions.json"), "w") as out:
+            json.dump({name: {"name": name, "repo": repo, "pr": number, "session": "s1", "limit": 30, "stay": 30,
+                              "startedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}}, out)
+        with open(os.path.join(self.box.state, "background", name, "status"), "w") as out:
+            out.write("2 reading the ticket\n")
+        calls = len(self.box.calls())
+        self.assertEqual(self.api.call("/api/summary")[1]["yourTurn"], len(me) - 1)
+        code, live = self.api.call("/api/live")
+        self.assertEqual((code, live["running"]), (200, [f"{repo}#{number}"]))
+        card = live["cards"][f"{repo}#{number}"]
+        self.assertEqual((card["reason"], card["lock"]["detail"]), ("Reviewing · step 2 of 6 · Ticket", "reading the ticket"))
+        self.assertEqual(len(self.box.calls()), calls, "no gh call")
         self.api.call("/api/action", {"action": "pause"})
         self.assertTrue(self.api.call("/api/summary")[1]["paused"])
 
@@ -2073,7 +2088,8 @@ class BackgroundSessions(unittest.TestCase):
                          ("reviewing", "Starting in the background", self.started), "no lock posted yet")
         self.assertEqual(running["background"], {"name": "pr-watch-api-209", "phase": "reviewing", "startedAt": self.started,
                                                  "endsAt": stamp(utc(self.started) + timedelta(minutes=30)),
-                                                 "closesAt": None, "asking": None, "attach": "tmux attach -t pr-watch-api-209"})
+                                                 "closesAt": None, "asking": None, "attach": "tmux attach -t pr-watch-api-209",
+                                                 "progress": None})
         done = pr(data, "web", 77)
         self.assertEqual((done["turn"], done["background"]["phase"], done["background"]["closesAt"]),
                          ("author", "open", stamp(utc(self.ended) + timedelta(minutes=30))))

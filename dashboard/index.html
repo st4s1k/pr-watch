@@ -909,7 +909,8 @@ function lockHtml(pr) {
   const link = lock.url ? `<a href="${esc(lock.url)}" target="_blank" rel="noopener" title="The lock on GitHub">` : "<span>";
   return `<div class="lockbox ${level}" data-lock="${esc(changed || "")}">${link}<span class="what">${what}</span>${lock.url ? "</a>" : "</span>"}
     <span class="bar">${segs}</span><span class="age" data-age="${esc(changed || "")}">${esc(ago(changed))}</span>
-    ${lock.detail ? `<span class="meta">${esc(lock.detail)}</span>` : ""}
+    ${lock.detail || lock.actions != null ? `<span class="meta">${esc([lock.detail, lock.actions != null
+      ? `${lock.actions} action${lock.actions === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · "))}</span>` : ""}
     ${pr.claim ? `<span class="meta" title="Session ${esc(pr.claim.session)} claimed this pass at ${esc(when(pr.claim.at))}">by session ${esc(pr.claim.session.slice(0, 8))}</span>` : ""}
     ${lock.waiting ? `<span class="waiting">Waiting for: ${esc(lock.waiting)}</span>` : ""}${bgHtml(pr)}</div>`;
 }
@@ -1740,6 +1741,29 @@ function refreshDue(w) {                              // a check runs or just la
 }
 // also while Check now waits for its answer: the chip follows the check that runs, then the one right after it
 setInterval(() => { if (!busy && !dialogBusy && state && refreshDue(state.watcher)) load(); }, 5000);
+let liveBusy = false;
+async function loadLive() {                           // the reviewing cards of this Mac's passes, from local files
+  const bg = (state && state.background) || {};
+  if (liveBusy || busy || dialogBusy || runBusy || !state || !(bg.active || (bg.running || []).length)) return;
+  liveBusy = true;
+  const mine = state, seen = acted;                    // a newer page or a control pressed meanwhile wins
+  try {
+    const answer = await fetch("/api/live" + Q, {cache: "no-store"});
+    if (!answer.ok) return;
+    const live = await answer.json();
+    if (state !== mine || seen !== acted || busy || dialogBusy) return;
+    if (live.running.join() !== (bg.running || []).join()) { await load(); return; }   // a pass started or ended
+    const facts = lock => JSON.stringify(Object.assign({}, lock, {age: 0, state: ""}));   // the age moves by itself
+    let moved = false;
+    (state.repos || []).forEach(r => (r.prs || []).forEach(pr => {
+      const card = live.cards[`${r.name}#${pr.number}`];
+      if (!card || pr.turn !== "reviewing" || (facts(card.lock) === facts(pr.lock) && card.reason === pr.reason)) return;
+      pr.lock = card.lock; pr.reason = card.reason; moved = true;
+    }));
+    if (moved) { const saved = remember(); renderPrs(); keepFocus(saved); }
+  } catch (failure) { /* the 10 s load says the server is down */ } finally { liveBusy = false; }
+}
+setInterval(loadLive, 3000);
 load();
 
 // ---------- Settings: every key of config.json ----------

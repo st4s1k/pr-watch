@@ -1336,6 +1336,29 @@ def is_lock(review):
     return bool(LOCK_HEAD.match((body or "").lstrip()))
 
 
+# The six steps of a review pass: the lock names them (review-status.py) and the reviewing card reads them.
+REVIEW_STEPS = [
+    ("Lock", "Holds the merge while the review runs"),
+    ("Ticket", "Reads the story and its acceptance criteria"),
+    ("Code", "Reads every changed file at the PR head"),
+    ("Find", "Looks for problems and tries to disprove each one"),
+    ("Comments", "Posts one comment per problem, on its line, with a fix"),
+    ("Verdict", "Posts the verdict and takes the lock off"),
+]
+
+
+def read_review_status(path):
+    """A pass's status file: line 1 "<step number> <what is happening>", line 2, optional, what it waits for.
+    (step or None, detail, waiting); raises OSError without the file. The lock and the reviewing card both read it."""
+    with open(path) as status_file:
+        line = status_file.readline().strip().rstrip(".")
+        waiting = status_file.readline().strip()
+    number, _, detail = line.partition(" ")
+    if number.isdigit() and 1 <= int(number) <= len(REVIEW_STEPS):
+        return int(number), detail, waiting
+    return None, line, waiting
+
+
 def by_time(reviews):
     return sorted(reviews, key=lambda r: (r.get("submitted_at") or "", r["id"]))
 

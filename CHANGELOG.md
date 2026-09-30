@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.21.5 · 2026-09-30
 
 ### Can't reach GitHub, never "Stopped": a check gives up on a host at once
 - **Fixed** With the VPN off, every GitHub call of a check waited about 2 minutes for its timeout: 5 repos made one check last over 20 minutes, and the chip said red "Stopped" while the watcher ran. Now the first call of a check to each host waits 10 seconds at most; once a call cannot reach a host, the check's other calls to it fail at once with the same error. A check with the VPN off ends in about 10 seconds, and the chip says "Can't reach GitHub · VPN?". The next check tries again.

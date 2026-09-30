@@ -1,5 +1,5 @@
 // PR Watch, the desktop app: a window with the dashboard and a menu-bar item with the "your turn" count. A click on
-// the item opens its panel (the server's /panel page in a popover); a right click or Control-click the plain menu.
+// the item opens its panel (the server's /panel page in a panel under the icon); a right click or Control-click the plain menu.
 //
 // The dashboard is the local Python server (dashboard/server.py): the app starts it, or finds the one already
 // running (the server prints its address either way), and shows it in a WKWebView. The watcher stays a
@@ -142,9 +142,17 @@ struct Summary: Decodable {
     let update: String?
 }
 
+/// The icon's panel. It never activates the app: that would take you to the Space of the dashboard window (the
+/// desktop), so it opens on the Space you are on, also over a full-screen app. It still takes the keys.
+final class MenuPanel: NSPanel {
+    var dismiss: @MainActor () -> Void = {}
+    override var canBecomeKey: Bool { true }
+    override func cancelOperation(_ sender: Any?) { dismiss() }   // Escape the page did not use
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate,
-                         UNUserNotificationCenterDelegate, NSPopoverDelegate, WKScriptMessageHandler {
+                         UNUserNotificationCenterDelegate, WKScriptMessageHandler {
     var window: NSWindow!
     var web: WKWebView!
     var logsWindow: NSWindow?                             // the Logs window (window.open of /logs), while it is open
@@ -152,8 +160,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var titleWatch: NSKeyValueObservation?
     let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
-    let popover = NSPopover()                             // the icon's panel: /panel, closed by a click outside it
+    var panel: MenuPanel?                                 // the icon's panel: /panel, closed by a click outside it
     var panelWeb: WKWebView?
+    var panelSpot = NSRect.zero                           // the icon, on the screen: the panel hangs under it
+    var panelScreen: NSScreen?                            // the icon's screen, as it opened
+    var panelOpened = Date.distantPast
+    var panelWatch: [Any] = []                            // while it is open: clicks outside it
+    var spaceWatch: NSObjectProtocol?                     // while it is open: a change of Space
     var panelWaiting = false                              // the panel shows "Starting…" until the server answers
     var panelClosed = Date.distantPast                    // a click on the icon while it is open only closes it
     var dashboard: URL?                                   // http://127.0.0.1:<port>/?t=<token>
@@ -203,8 +216,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         status.button?.target = self                      // a click: the panel; a right click: the menu
         status.button?.action = #selector(statusClicked(_:))
         status.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        popover.behavior = .transient
-        popover.delegate = self
         rebuildMenu()
         if checkoutHome == nil {   // a checkout's app sends no notifications and opens at login only when asked
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
@@ -489,20 +500,83 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     @objc func statusClicked(_ sender: Any?) {
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
-            popover.performClose(nil)
+            closePanel()
             status.menu = menu                            // the plain menu, as it always was
             status.button?.performClick(nil)
             status.menu = nil
             return
         }
-        if popover.isShown { popover.performClose(nil); return }
+        if panel?.isVisible == true { closePanel(); return }
         if Date().timeIntervalSince(panelClosed) < 0.3 { return }   // the press that closed it (outside the panel)
-        guard let button = status.button else { return }
+        guard let button = status.button, let spot = button.window?.convertToScreen(button.convert(button.bounds, to: nil))
+        else { return }
         let view = panelWeb ?? buildPanel()
         loadPanel()
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        NSApp.activate(ignoringOtherApps: true)
+        openPanel(under: spot)
         view.evaluateJavaScript("typeof panelShown === 'function' && panelShown(true)")
+    }
+
+    /// Under the icon, on the Space you are on, without activating the app; it closes on a click outside it, Escape,
+    /// another app in front (it stops being key) or a change of Space.
+    func openPanel(under spot: NSRect) {
+        guard let panel = panel else { return }
+        stopPanelWatch()
+        panelSpot = spot
+        panelScreen = NSScreen.screens.first { $0.frame.intersects(spot) } ?? NSScreen.main
+        panelOpened = Date()
+        placePanel(height: panel.frame.height)
+        panel.makeKeyAndOrderFront(nil)                   // key for its keys; the app stays inactive
+        panel.makeFirstResponder(panelWeb)
+        let icon = status.button?.window?.windowNumber ?? -1
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        panelWatch = [
+            NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in   // another app's window
+                Task { @MainActor in self?.closePanel() }
+            } as Any,
+            NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in   // the dashboard or Logs window
+                let number = event.windowNumber                                     // (the icon toggles it itself)
+                Task { @MainActor in
+                    if let self = self, number != self.panel?.windowNumber, number != icon { self.closePanel() }
+                }
+                return event
+            } as Any,
+        ].compactMap { $0 }
+        spaceWatch = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in   // the click on another display's icon may change the Space as it opens
+                if let self = self, Date().timeIntervalSince(self.panelOpened) > 0.5 { self.closePanel() }
+            }
+        }
+    }
+
+    func stopPanelWatch() {
+        panelWatch.forEach { NSEvent.removeMonitor($0) }
+        panelWatch = []
+        if let watch = spaceWatch { NSWorkspace.shared.notificationCenter.removeObserver(watch) }
+        spaceWatch = nil
+    }
+
+    func windowDidResignKey(_ notification: Notification) {   // Cmd-Tab or another app in front: the panel closes
+        if notification.object as? NSWindow === panel { closePanel() }
+    }
+
+    /// Centred under the icon, kept on its screen; its top stays where it is as the page's height changes.
+    func placePanel(height: CGFloat) {
+        guard let panel = panel else { return }
+        let screen = (panelScreen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let width: CGFloat = 380
+        let x = min(max(panelSpot.midX - width / 2, screen.minX + 8), screen.maxX - width - 8)
+        panel.setFrame(NSRect(x: x, y: panelSpot.minY - 6 - height, width: width, height: height), display: true)
+        panel.invalidateShadow()
+    }
+
+    /// Closed: the page asks nothing until it opens again.
+    func closePanel() {
+        stopPanelWatch()                                  // also when it went with the app (Hide)
+        guard let panel = panel, panel.isVisible else { return }
+        panel.orderOut(nil)
+        panelClosed = Date()
+        panelWeb?.evaluateJavaScript("typeof panelShown === 'function' && panelShown(false)")
     }
 
     func buildPanel() -> WKWebView {
@@ -513,10 +587,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 380, height: 480), configuration: config)
         view.navigationDelegate = self
         view.uiDelegate = self
-        let holder = NSViewController()
-        holder.view = view
-        popover.contentViewController = holder
-        popover.contentSize = NSSize(width: 380, height: 480)
+        view.autoresizingMask = [.width, .height]
+        let back = NSVisualEffectView(frame: view.frame)  // the popover's look: its material, rounded corners
+        back.material = .popover
+        back.state = .active
+        back.wantsLayer = true
+        back.layer?.cornerRadius = 10
+        back.layer?.masksToBounds = true
+        back.addSubview(view)
+        let panel = MenuPanel(contentRect: view.frame, styleMask: [.borderless, .nonactivatingPanel],
+                              backing: .buffered, defer: true)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]   // over a full-screen app
+        panel.level = .popUpMenu
+        panel.hidesOnDeactivate = false                   // it closes by its own rules (openPanel)
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.contentView = back
+        panel.dismiss = { [weak self] in self?.closePanel() }
+        panel.delegate = self
+        self.panel = panel
         panelWeb = view
         return view
     }
@@ -538,9 +629,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         panelWaiting = true
         view.loadHTMLString("<body style=\"font: 13px -apple-system; color: gray; text-align: center; padding-top: 60px;"
             + " background: transparent\">Starting…</body>", baseURL: nil)
-        popover.contentSize = NSSize(width: 380, height: 160)
+        placePanel(height: 160)
         let retry = { [weak self] in                      // closed meanwhile: the next click loads it
-            guard let self = self, self.panelWaiting, self.popover.isShown else { return }
+            guard let self = self, self.panelWaiting, self.panel?.isVisible == true else { return }
             self.panelWaiting = false
             self.loadPanel()
         }
@@ -552,14 +643,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         if message.body as? String == "quit" { NSApp.terminate(nil); return }
         guard let asked = (message.body as? [String: Any])?["height"] as? Double else { return }
-        let room = (NSScreen.main?.visibleFrame.height ?? 800) - 60
-        popover.contentSize = NSSize(width: 380, height: min(max(CGFloat(asked), 160), room))
-    }
-
-    /// Closed: the page asks nothing until it opens again.
-    func popoverDidClose(_ notification: Notification) {
-        panelClosed = Date()
-        panelWeb?.evaluateJavaScript("typeof panelShown === 'function' && panelShown(false)")
+        let room = ((panelScreen ?? NSScreen.main)?.visibleFrame.height ?? 800) - 60
+        placePanel(height: min(max(CGFloat(asked), 160), room))
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -572,7 +657,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         // the panel: the dashboard, its Settings, Errors or a card open in the app's window, and the panel closes
         if webView === panelWeb, let url = action.request.url, url.host == "127.0.0.1", url.path != "/panel" {
             decisionHandler(.cancel)
-            popover.performClose(nil)
+            closePanel()
             leaveSetup { go in if go { self.showPage(url) } }
             return
         }
@@ -580,6 +665,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         guard let url = action.request.url, url.host != "127.0.0.1", url.scheme != "about" else {
             decisionHandler(.allow); return
         }
+        if webView === panelWeb { closePanel() }
         NSWorkspace.shared.open(url)
         decisionHandler(.cancel)
     }
@@ -589,6 +675,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard let url = action.request.url else { return nil }
+        if webView === panelWeb {                         // from the panel: it closes, the app comes to the front
+            closePanel()
+            if url.host == "127.0.0.1" { NSApp.activate(ignoringOtherApps: true) }
+        }
         guard url.host == "127.0.0.1", url.port == dashboard?.port else {
             NSWorkspace.shared.open(url)
             return nil

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The menu-bar panel opens over a full-screen app
+
+A click on the menu-bar icon opens the panel where you are, also over a full-screen app, instead of taking you to
+the desktop. It closes on a click outside it, Escape, another app in front, or a change of Space. Dashboard and
+Settings from the panel still bring up the app's window.
+
 ## v1.21.2 · 2026-09-30
 
 ### A finished pass leaves Reviewing now at once

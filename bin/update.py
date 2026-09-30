@@ -187,7 +187,10 @@ def sections(text):
             entry["parts"].append({"title": PART.match(line).group(1), "lines": []})
             into = entry["parts"][-1]["lines"]
         elif into is not None and line.strip():
-            into.append(line.rstrip())
+            if into and line[:1].isspace() and not line.lstrip().startswith(("- ", "* ")):
+                into[-1] += " " + line.strip()        # a bullet's wrapped line: one paragraph, not a line of its own
+            else:
+                into.append(line.rstrip())
     return entries
 
 

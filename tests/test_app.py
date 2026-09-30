@@ -343,49 +343,63 @@ class Built(unittest.TestCase, App):
         after = json.loads(self.py("update.py", "status").stdout)
         self.assertEqual((after["version"], after["behind"], after["current"]["title"]), ("v1.1.0", 0, "v1.1.0"))
 
-    def test_the_watcher_and_the_skill_links_follow_the_swap(self):
+    def test_the_watcher_and_the_skills_follow_the_swap(self):
         """The new app's code redoes what install.sh did from the old one: the watcher reloaded (its template
-        changed) and the new skill linked, into the app that is now in Applications."""
+        changed), the new skill installed; an edit made in an installed skill stays."""
         quiet = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
         installed = self.box.run([os.path.join(self.app, PART, "install.sh"), "--skills", "--no-wait"],
                                  env=dict(self.env, **quiet))
         self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+        copies = os.path.join(self.support, "state", "skills")
+        with open(os.path.join(self.box.home, ".claude", "skills", "pr-review", "SKILL.md"), "a") as out:
+            out.write("\nmy edit\n")
         self.listing(dmg=self.grown)
         applied = self.py("update.py", "apply", env=quiet)
         steps = json.loads(applied.stdout)["steps"]
-        self.assertEqual(steps[2:], ["watcher reloaded", "skill new-skill linked"], applied.stdout + applied.stderr)
+        self.assertEqual(steps[2:], ["watcher reloaded", "skill new-skill installed"], applied.stdout + applied.stderr)
         link = os.path.join(self.box.home, ".claude", "skills", "new-skill")
-        self.assertEqual(os.readlink(link), os.path.join(self.app, PART, "skills", "new-skill"))
+        self.assertEqual(os.readlink(link), os.path.join(copies, "new-skill"))
         self.assertTrue(os.path.isfile(os.path.join(link, "SKILL.md")))
+        with open(os.path.join(copies, "pr-review", "SKILL.md")) as source:
+            self.assertTrue(source.read().endswith("\nmy edit\n"), "the edit stays")
+        with open(os.path.join(copies, ".pr-watch")) as source:
+            self.assertEqual(source.read(), os.path.join(self.app, PART) + "\n")
         with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist")) as plist:
             self.assertIn("<!-- v1.1.0 -->", plist.read())
 
-    def test_edits_to_a_skill_are_kept_before_the_swap(self):
-        """The app ships skills.sha256; a skill file changed through its link, and one added, are kept in the state
-        folder before the old app goes, named in the Errors panel and in one notification."""
+    def test_a_skill_linked_into_the_app_is_copied_out_with_its_edits(self):
+        """An older install linked the skills into the app, so an edit landed inside it: the update copies the
+        skill out of the app it replaces (its skills.sha256 says what it shipped), with the edit and a file added,
+        into the state folder, and links it there. The new app stays as it shipped; nothing to warn about."""
         skill = os.path.join(self.app, PART, "skills", "jira-ticket")
         with open(os.path.join(self.app, PART, "skills.sha256")) as source:
             self.assertIn("  skills/jira-ticket/SKILL.md\n", source.read())
-        with open(os.path.join(skill, "SKILL.md"), "a") as out:
+        link = os.path.join(self.box.home, ".claude", "skills", "jira-ticket")
+        if os.path.lexists(link):                        # the setup installed a copy: the older layout instead
+            os.remove(link)
+        os.makedirs(os.path.dirname(link), exist_ok=True)
+        os.symlink(skill, link)
+        with open(os.path.join(link, "SKILL.md"), "a") as out:
             out.write("\nmy edit\n")
-        with open(os.path.join(skill, "notes.md"), "w") as out:
+        with open(os.path.join(link, "notes.md"), "w") as out:
             out.write("my notes\n")
         self.listing()
         applied = self.py("update.py", "apply", env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         steps = json.loads(applied.stdout)["steps"]
-        edits = os.path.join(self.support, "state", "skill-edits")
-        [stamp] = os.listdir(edits)
-        where = os.path.join(edits, stamp)
-        self.assertEqual(steps[2], f"your edits to the skill jira-ticket kept in {where}", applied.stdout + applied.stderr)
-        self.assertEqual(sorted(os.listdir(os.path.join(where, "jira-ticket"))), ["SKILL.md", "notes.md"])
-        with open(os.path.join(where, "jira-ticket", "SKILL.md")) as source:
+        self.assertIn("skill jira-ticket: copied out of pr-watch, your edits kept (2 files)", steps,
+                      applied.stdout + applied.stderr)
+        copy = os.path.join(self.support, "state", "skills", "jira-ticket")
+        self.assertEqual(os.readlink(link), copy)
+        with open(os.path.join(copy, "SKILL.md")) as source:
             self.assertTrue(source.read().endswith("\nmy edit\n"))
+        self.assertTrue(os.path.isfile(os.path.join(copy, "notes.md")))
+        self.assertTrue(os.access(os.path.join(copy, "config.sh"), os.X_OK))
         self.assertFalse(os.path.exists(os.path.join(skill, "notes.md")), "the new app is as it shipped")
-        record = self.errors()[f"The update replaced your edits to the skill jira-ticket; kept in {where}"]
-        self.assertEqual((record["severity"], record["detail"]),
-                         ("warning", "skills/jira-ticket/SKILL.md\nskills/jira-ticket/notes.md"))
-        self.assertEqual([note[note.index("-message") + 1] for note in self.box.notifications()],
-                         [f"The update replaced your edits to the skill jira-ticket; kept in {where}."])
+        self.assertFalse(os.path.exists(os.path.join(self.support, "state", "skill-edits")))
+        self.assertEqual([m for m in self.errors() if "skill" in m.lower()], [])
+        self.assertEqual(self.box.notifications(), [])
+        tickets = self.box.run([os.path.join(link, "config.sh"), "state_dir"], env=self.env)
+        self.assertEqual(tickets.stdout.strip(), os.path.join(self.support, "state"), "its helper finds pr-watch")
 
     def test_a_release_is_an_update_once_its_dmg_is_attached(self):
         """bin/release.sh and the workflow attach the DMG after the release exists: until both files are there it

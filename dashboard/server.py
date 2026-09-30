@@ -196,6 +196,7 @@ import prwatch  # noqa: E402
 import qr  # noqa: E402
 import refs  # noqa: E402
 import setup  # noqa: E402
+import skillsync  # noqa: E402
 import update  # noqa: E402
 
 CTL = os.path.join(BIN, "pr-watch-ctl.sh")
@@ -2580,6 +2581,17 @@ def phone_switch(request):
     return {"ok": ok, "message": message, "link": link.group(0) if link else None, "phone": phone_answer()}
 
 
+def skills_repoint():
+    """The installed skills' helpers find pr-watch through <state_dir>/skills/.pr-watch: kept pointing at this copy
+    (an app moved or renamed since the last update)."""
+    try:
+        config = prwatch.load(allow_missing=True)
+        if os.path.isdir(skillsync.copy_dir(config)):
+            skillsync.point(config)
+    except (OSError, ValueError):
+        pass
+
+
 def phone_repoint():
     """At start: phone access on and the rule at another port (a new port after a restart): serve this one."""
     try:
@@ -3085,6 +3097,7 @@ def main():
         threading.Thread(target=refresh, daemon=True).start()   # warm the cache while the browser opens
         threading.Thread(target=look_for_update, daemon=True).start()
         threading.Thread(target=phone_repoint, daemon=True).start()
+        skills_repoint()
     threading.Thread(target=health_loop, daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
     if opening:

@@ -560,7 +560,8 @@ function stepExtras() {
   $("step").innerHTML = `<h2>${at(stepExtras) + 1} · Extras</h2><p class="lead">All optional. The defaults work; you can change each one later in ⚙ Settings.</p>
     <div class="opt"><label class="switch"><input type="checkbox" id="oSkills" ${a.skills ? "checked" : ""}><span class="track"></span></label>
       <div class="text"><b>Install the review skills</b>
-        <span class="why">What Claude follows to review a PR the pr-watch way.</span><span id="because"></span></div></div>
+        <span class="why">What Claude follows to review a PR the pr-watch way. Edits you or Claude make in them stay: an update merges them with the new release.</span><span id="because"></span>
+        <span class="detail">A copy of each in pr-watch's state folder (skills/), linked from ~/.claude/skills.</span></div></div>
     <div class="opt"><label class="switch"><input type="checkbox" id="oSessions" ${a.sessionList ? "checked" : ""}><span class="track"></span></label>
       <div class="text"><b>Show waiting PRs when you start Claude in one of these repos</b>
         <span class="why">A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. Nothing is written in the repo.</span>
@@ -752,7 +753,7 @@ const STEP_WORDS = [
   [/^watcher paused: /, () => "Watcher paused: press Resume on the dashboard", "amber"],
   [/^manual checking/, () => "Manual checking: press Check now on the dashboard"],
   [/^Desktop app: /, () => "Desktop app ready"],
-  [/^skill \S+: /, () => "Review skills linked"],
+  [/^skill \S+[: ]/, () => "Review skills installed"],
   [/^session hook: (added|present)/, () => "Waiting PRs shown when you start Claude"],
   [/^session hook: removed/, () => "Session hook removed"],
   [/: pr-watch's hook taken out|: settings\.local\.json removed/, () => "Old session hooks taken out of your repos"],

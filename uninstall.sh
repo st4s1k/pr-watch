@@ -22,7 +22,7 @@ APP=0; case "$REPO_DIR" in *.app/Contents/Resources/pr-watch) APP=1 ;; esac   # 
 [ -f "$PR_WATCH_CONFIG" ] || { echo "no config at $PR_WATCH_CONFIG: nothing to uninstall"; exit 0; }
 PRWATCH=(/usr/bin/python3 "$REPO_DIR/bin/prwatch.py")
 cfg() { "${PRWATCH[@]}" get "$1"; }
-LABEL=$(cfg label); TITLE=$(cfg title); STATE=$(cfg state_dir)
+LABEL=$(cfg label); TITLE=$(cfg title); STATE=$(cfg state_dir); STATE=${STATE%/}
 DOMAIN=gui/$(id -u)
 
 # The guard's holds, read from GitHub before anything is removed: nothing releases them after this.
@@ -68,10 +68,13 @@ if [ $RELEASE = 1 ]; then                                  # after the bootout, 
 fi
 run rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
 [ $APP = 1 ] || run rm -rf "$HOME/Desktop/$TITLE.app"
-for skill in "$REPO_DIR"/skills/*/; do
-  [ -d "$skill" ] || continue
-  target="$HOME/.claude/skills/$(basename "$skill")"
-  if [ -L "$target" ] && [ "$(readlink "$target")" = "${skill%/}" ]; then run rm "$target"; fi
+# the skill links: to the copies in the state folder (they stay, with your edits, unless --purge), or from an
+# older install into this repo
+for target in "$HOME"/.claude/skills/*; do
+  [ -L "$target" ] || continue
+  case "$(readlink "$target")" in
+    "$STATE/skills/$(basename "$target")"|"$REPO_DIR/skills/$(basename "$target")") run rm "$target" ;;
+  esac
 done
 # the session hook in ~/.claude/settings.json, and what an older version wrote in the repos' folders
 SETUP=(/usr/bin/python3 "$REPO_DIR/bin/setup.py"); [ $DRY = 1 ] && SETUP_DRY=(--dry-run) || SETUP_DRY=()

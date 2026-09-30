@@ -65,7 +65,7 @@ class Installer(unittest.TestCase):
         with Sandbox() as box:
             out = box.run(["./install.sh", "--check"]).stdout
             self.assertIn("OK        tmux 3.5a: reviews run in the background\n", out)
-            self.assertIn("OPTIONAL  skill pr-review not linked (reviews in the background need it)\n"
+            self.assertIn("OPTIONAL  skill pr-review not installed (reviews in the background need it)\n"
                           "            to enable: ./install.sh --skills (or the Extras step of the setup)\n", out)
             self.assertIn("OK        Claude Code 2.9.0 (Claude Code, fake), logged in\n", out)
             out = box.run(["./install.sh", "--check"], env={"FAKE_CLAUDE": "logged-out"}).stdout
@@ -132,9 +132,10 @@ class Installer(unittest.TestCase):
                 self.assertIs(json.load(source)["session_list"], True)
             self.assertTrue(os.path.exists(plist(box)))
             self.assertIn(["bootstrap", f"gui/{os.getuid()}", plist(box)], box.launchctl())
-            for skill in ("pr-review", "check-reference"):
+            for skill in ("pr-review", "check-reference"):               # a copy you may edit, not the repo's
                 self.assertEqual(os.path.realpath(os.path.join(box.home, ".claude", "skills", skill)),
-                                 os.path.realpath(os.path.join(REPO, "skills", skill)), skill)
+                                 os.path.realpath(os.path.join(box.state, "skills", skill)), skill)
+            self.assertIn("• skill pr-review installed", out)
             linked = box.run([os.path.join(box.home, ".claude", "skills", "check-reference", "refs.sh"), "status"])
             self.assertEqual((linked.returncode, linked.stdout), (0, "no reference repos (Settings → Reference repos, "
                                                                      "or reference_repos in config.json)\n"), linked.stderr)
@@ -277,9 +278,14 @@ class Installer(unittest.TestCase):
             os.makedirs(os.path.dirname(settings))
             with open(settings, "w") as out:
                 json.dump({"model": "yours"}, out)
-            box.run(["./install.sh", "--no-wait", "--session-list"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            box.run(["./install.sh", "--no-wait", "--session-list", "--skills"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
             with open(settings) as source:
                 self.assertIn("hooks", json.load(source))
+            links = os.path.join(box.home, ".claude", "skills")
+            self.assertEqual(os.readlink(os.path.join(links, "pr-review")), os.path.join(box.state, "skills", "pr-review"))
+            os.remove(os.path.join(links, "simple-message"))                # an older install's link into the repo
+            os.symlink(os.path.join(REPO, "skills", "simple-message"), os.path.join(links, "simple-message"))
+            os.makedirs(os.path.join(links, "mine"))                        # a skill of your own
             dry = box.run(["./uninstall.sh", "--dry-run"]).stdout
             self.assertIn("Dry run: nothing was removed.", dry)
             self.assertIn("session hook: would remove", dry)
@@ -287,6 +293,9 @@ class Installer(unittest.TestCase):
             self.assertTrue(os.path.exists(plist(box)))
             real = box.run(["./uninstall.sh"]).stdout
             self.assertIn("Removed the LaunchAgent, the Desktop app, the skill links and the session hook", real)
+            self.assertEqual(os.listdir(links), ["mine"], "pr-watch's skill links go, yours stays")
+            self.assertTrue(os.path.isdir(os.path.join(box.state, "skills", "pr-review")), "the copies stay, with "
+                            "your edits, for a reinstall (--purge takes the state folder)")
             self.assertFalse(os.path.exists(plist(box)))
             with open(settings) as source:
                 self.assertEqual(json.load(source), {"model": "yours"}, "only pr-watch's hook goes")

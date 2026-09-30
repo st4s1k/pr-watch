@@ -141,7 +141,7 @@ MISSING = {                                            # why active() is off -> 
                              "turn off Review in the background in ⚙ Settings: a session you open follows the events.",
     "Claude Code is not installed": "Install it: ⚙ Settings → Re-run setup → Check, Fix next to Claude Code. Or turn "
                                     "Automatic review off.",
-    "the pr-review skill is not installed": "Link it: ⚙ Settings → Re-run setup → Extras, Install the review skills. "
+    "the pr-review skill is not installed": "Install it: ⚙ Settings → Re-run setup → Extras, Install the review skills. "
                                             "Without it a pass would have no rules to follow.",
 }
 
@@ -160,7 +160,7 @@ def tool(name):
 
 
 def skill_file():
-    """The pr-review skill a background session is told to use (./install.sh --skills links it)."""
+    """The pr-review skill a background session is told to use (./install.sh --skills installs it)."""
     return os.path.join(os.path.expanduser("~"), ".claude", "skills", "pr-review", "SKILL.md")
 
 

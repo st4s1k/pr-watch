@@ -8,7 +8,7 @@
 #   ./install.sh --session-list      show the PRs waiting for you when you start Claude in a clone of a watched repo:
 #                                    one SessionStart hook in ~/.claude/settings.json, nothing in the repos
 #                                    (config.json "session_list"; the install follows it on or off)
-#   ./install.sh --skills            also link the repo's skills into ~/.claude/skills (see README)
+#   ./install.sh --skills            also install the repo's skills for Claude (a copy you may edit, see README)
 #   ./install.sh --force-skills      like --skills, and replace existing skill folders (moved to a backup)
 #   ./install.sh --rules             print the permission rules a coding agent needs for this install
 #   ./install.sh --jira              ask for your Jira email and API token and save them (mode 600)
@@ -163,25 +163,11 @@ if [ $APP = 1 ]; then
   else echo "$out" | tail -3 | sed 's/^/  /'; say "WARNING: Desktop app not built; the dashboard opens with: $PY dashboard/server.py --open"; fi
 fi
 
-# 7. Optional: skills for a coding agent (links, never copies)
+# 7. Optional: skills for a coding agent: a writable copy of each in <state_dir>/skills, linked from
+#    ~/.claude/skills; an update merges your edits with the new release (bin/skillsync.py)
 if [ $SKILLS = 1 ]; then
-  for skill in "$REPO_DIR"/skills/*/; do
-    [ -d "$skill" ] || continue
-    name=$(basename "$skill"); target="$HOME/.claude/skills/$name"
-    if [ -L "$target" ]; then
-      run ln -sfn "${skill%/}" "$target"; say "skill $name: link updated"
-    elif [ -e "$target" ]; then
-      if [ $FORCE_SKILLS = 1 ]; then
-        backup="$HOME/.claude/skill-backups/$name-$(date +%Y%m%d%H%M%S)"   # outside skills/: no duplicate skill
-        run mkdir -p "$HOME/.claude/skill-backups"
-        run mv "$target" "$backup"; run ln -s "${skill%/}" "$target"; say "skill $name: old folder moved to $backup, linked"
-      else
-        say "skill $name: $target is a real folder, left alone (use --force-skills to replace it)"
-      fi
-    else
-      run mkdir -p "$HOME/.claude/skills"; run ln -s "${skill%/}" "$target"; say "skill $name: linked"
-    fi
-  done
+  SKILL_ARGS=(); [ $DRY = 1 ] && SKILL_ARGS+=(--dry-run); [ $FORCE_SKILLS = 1 ] && SKILL_ARGS+=(--force)
+  setup_py skills ${SKILL_ARGS[@]+"${SKILL_ARGS[@]}"} | sed 's/^/• /' || say "WARNING: the skills were not installed"
 fi
 
 # 8. Nothing in the repos: what older versions wrote there goes; the PR list for Claude sessions you open is one

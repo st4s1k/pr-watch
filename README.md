@@ -48,7 +48,7 @@ opens a small panel with the same controls.
 | To | Do this |
 |---|---|
 | Check right now | **Check now**. It says what it found ("held web #77", "nothing new"). |
-| Check more or less often | The hand (**Manual**: only Check now checks) or **1m** to **1h** next to the countdown. |
+| Check more or less often | **every 1m ▾** at the end of the chip: **manual** (only Check now checks) or 1 min to 1 hour. |
 | Stop the PR checks for a while | **Pause**: for an hour, or until you resume. Updates still run. |
 | Turn the watcher off | **Shut down**: no checks, reviews or updates, also after a restart, until **Power on**. |
 | Review one PR now | **Review now** on its card in **Your turn**: a Claude Code pass in the background. |

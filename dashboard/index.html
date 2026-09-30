@@ -19,6 +19,18 @@
 .ring.checking .fg { animation: spin 1s linear infinite; transform-origin: 50% 50%; stroke: var(--blue); }
 .chip .hand { display: none; } .chip.manual .ring { display: none; }   /* Manual: a still hand, nothing counts down */
 .chip.manual .hand { display: flex; } .chip .hand svg { width: 18px; height: 18px; }
+/* the interval: a small pill at the end of the chip ("every 1m ▾", "manual ▾"), its narrow menu under it (the panel
+   keeps its row of presets instead) */
+.every { position: relative; flex: none; }
+#everyBtn { padding: 2px 8px 2px 9px; border: 0; border-radius: 999px; background: var(--grey-bg); color: var(--text);
+  font-size: 12.5px; font-weight: 650; white-space: nowrap; cursor: pointer; }
+#everyBtn:hover { background: var(--line); }
+#everyBtn .caret { margin-left: 4px; font-size: 11px; color: var(--muted); }
+#everyMenu { width: max-content; padding: 4px; border-radius: 10px; }
+#everyMenu button { padding: 5px 14px; font-size: 13px; font-weight: 550; color: var(--text); }
+.every.busy { opacity: .5; pointer-events: none; }
+body.panel .every { display: none; }
+body:not(.panel) #presets { display: none; }
 .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 14px;
   padding: 10px 12px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); }
 .sep { width: 1px; height: 24px; background: var(--line); }
@@ -49,7 +61,7 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .controls.tight #powerBtn + .sep { display: none; }
 .controls.tighter { gap: 7px; } .controls.tighter > .sep { display: none; }
 /* Shut down: every other control waits for Power on */
-.controls.off > :not(#powerBtn):not(.sep), .presets.off { opacity: .45; pointer-events: none; }
+.controls.off > :not(#powerBtn):not(.sep), .presets.off, .every.off { opacity: .45; pointer-events: none; }
 .dialog .pick { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
 .dialog .pick label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
 .dialog .pick .meta { color: var(--muted); font-size: 12.5px; }
@@ -352,7 +364,7 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
 .updbtn.show ~ .coffee, header.manual .coffee { padding: 9px; }
 .updbtn.show ~ .coffee span, header.manual .coffee span { display: none; }
 @media (max-width: 1239px) { .coffee { padding: 9px; } .coffee span { display: none; } }
-/* Settings: its gear alone, round (the name is in its tooltip), so the header keeps to one line with Manual's hand */
+/* Settings: its gear alone, round (the name is in its tooltip), so the header keeps to one line */
 #gearBtn { width: 34px; height: 34px; padding: 0; justify-content: center; font-size: 16px; }
 .themepick { position: relative; }
 .themebtn { padding: 9px; }                             /* 34 px round: as tall as its neighbours */
@@ -510,6 +522,12 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
       <svg class="ring" id="ring" viewBox="0 0 22 22" aria-hidden="true"><circle class="bg" cx="11" cy="11" r="8"/>
         <circle class="fg" id="ringFg" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"/></svg>
       <span class="hand" aria-hidden="true"></span><span class="text" id="chipText">…</span><span class="next" id="chipNext"></span>
+      <div class="every" id="everyPick">
+        <button id="everyBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="everyMenu"></button>
+        <div class="menu" id="everyMenu" role="menu" aria-label="Check PRs every" title="" hidden>
+          <button role="menuitem" tabindex="-1" data-every="0" title="Only when you press Check now">manual</button><button role="menuitem" tabindex="-1" data-every="60">1 min</button><button role="menuitem" tabindex="-1" data-every="300">5 min</button><button role="menuitem" tabindex="-1" data-every="900">15 min</button><button role="menuitem" tabindex="-1" data-every="1800">30 min</button><button role="menuitem" tabindex="-1" data-every="3600">1 hour</button>
+        </div>
+      </div>
     </div>
     <div class="presets" id="presets" role="group" aria-label="Check PRs every">
       <button data-interval="0" title="Manual: checks only when you press Check now" aria-label="Manual"></button><button data-interval="60" title="Check every minute">1m</button><button data-interval="300" title="Check every 5 minutes">5m</button><button data-interval="900" title="Check every 15 minutes">15m</button><button data-interval="1800" title="Check every 30 minutes">30m</button><button data-interval="3600" title="Check every hour">1h</button>
@@ -960,8 +978,9 @@ function renderPower(off) {                           // Shut down / Power on, f
   $("powerBtn").setAttribute("aria-label", off ? "Power on" : "Shut down");
   $("powerBtn").title = off ? "Start the watcher again: PR checks, reviews and updates" + (Number(w.interval) === 0 || w.paused ? "" : ", and a check at once")
     : "Stop everything: PR checks, reviews and updates, also after a restart, until you power it on";
-  $("controls").classList.toggle("off", off); $("presets").classList.toggle("off", off);
-  document.querySelectorAll("#controls > :not(#powerBtn):not(.sep), #presets").forEach(el => {
+  $("controls").classList.toggle("off", off); $("presets").classList.toggle("off", off); $("everyPick").classList.toggle("off", off);
+  if (off) closeEveryMenu(false);
+  document.querySelectorAll("#controls > :not(#powerBtn):not(.sep), #presets, #everyPick").forEach(el => {
     el.inert = off;
     if (off) el.setAttribute("aria-disabled", "true"); else el.removeAttribute("aria-disabled");
   });
@@ -996,8 +1015,17 @@ async function saveHours() {                           // on change (Enter or le
   if (body && !body.ok && state) showHours(true);      // back to the hours in force
 }
 
-function renderPresets() {                             // Manual 1m 5m 15m 30m 1h: the one the watcher runs at is lit
+function everyText(seconds) {                           // the chip's pill: "manual", "every 1m", "every 2m" (120 s from Settings), "every 1h"
+  if (!seconds) return "manual";
+  if (seconds < 60) return `every ${seconds}s`;
+  const t = timeShown(seconds);
+  return `every ${t.number}${t.unit === 3600 ? "h" : "m"}`;
+}
+function renderPresets() {                             // the chip's pill says the interval; the panel's presets: the one in force lit
   const every = Number(state.watcher.interval);
+  $("everyBtn").innerHTML = `${esc(everyText(every))}<span class="caret" aria-hidden="true">▾</span>`;
+  $("everyBtn").title = every ? `Checks PRs ${everyText(every)}; click to change` : "Manual: checks only when you press Check now; click to change";
+  $("everyBtn").setAttribute("aria-label", every ? `Check PRs ${everyText(every)}, change` : "Manual checking, change");
   document.querySelectorAll("#presets [data-interval]").forEach(b => {
     const on = Number(b.dataset.interval) === every;
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
@@ -1433,6 +1461,7 @@ function giveBack(saved) {
 let dialogDone = null, dialogReturn = null;
 function ask({title, sub = "", body = "", buttons, focus}) {
   return new Promise(resolve => {
+    closeEveryMenu(true);                               // an open menu would sit over the dialog; the focus goes back to its pill
     if (!dialogDone) dialogReturn = remember();         // a dialog that replaces another keeps the first return
     dialogDone = resolve;
     $("dlgTitle").textContent = title; $("dlgSub").innerHTML = sub; $("dlgBody").innerHTML = body;
@@ -1456,6 +1485,7 @@ $("dialog").addEventListener("click", e => { if (e.target.id === "dialog") close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape" || $("termScreen").contains(e.target)) return;   // in the terminal Esc is the session's
   if (!$("themeMenu").hidden) closeThemeMenu(true);
+  else if (!$("everyMenu").hidden) closeEveryMenu(true);
   else if ($("dialog").classList.contains("open")) closeDialog();
   else if (termShown()) closeTerminal();
   else if (presetsOpen()) tryClosePresets();
@@ -1685,7 +1715,7 @@ async function setEvery(seconds) {                     // a preset: rewrites and
       body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Manual", value: "manual", primary: true}], focus: "cancel"});
     if (choice !== "manual") return;
   }
-  act("interval", $("presets"), {seconds}, w => { w.interval = seconds; });
+  act("interval", PANEL ? $("presets") : $("everyPick"), {seconds}, w => { w.interval = seconds; });
 }
 
 // The Stale-main guard: say what switching it will do on GitHub, before it happens.
@@ -1806,6 +1836,43 @@ document.querySelectorAll("button[data-logs]").forEach(b => b.onclick = () => op
 document.querySelectorAll('#presets [data-interval="0"], #chip .hand').forEach(el => el.innerHTML = ICON.hand);
 document.querySelectorAll("#presets [data-interval]").forEach(b => b.onclick = () => setEvery(Number(b.dataset.interval)));
 $("coffeeBtn").onclick = showCoffee;
+
+// ---------- the interval: the chip's pill and its menu (manual, 1 min … 1 hour); a pick does what a preset does ----------
+function openEveryMenu() {
+  const menu = $("everyMenu");
+  menu.hidden = false; $("everyBtn").setAttribute("aria-expanded", "true");
+  menu.style.right = menu.style.top = menu.style.bottom = "";   // right-aligned under the pill, then kept on screen
+  const box = menu.getBoundingClientRect(), edge = 8;
+  if (box.left < edge) menu.style.right = `${box.left - edge}px`;
+  else if (box.right > innerWidth - edge) menu.style.right = `${box.right - innerWidth + edge}px`;
+  if (box.bottom > innerHeight - edge && $("everyBtn").getBoundingClientRect().top > box.height + 14) {   // no room below: above
+    menu.style.top = "auto"; menu.style.bottom = "calc(100% + 6px)";
+  }
+  const items = [...menu.querySelectorAll("[role=menuitem]")];
+  (items.find(b => Number(b.dataset.every) === Number(state && state.watcher.interval)) || items[0]).focus();
+}
+function closeEveryMenu(focusButton) {
+  if ($("everyMenu").hidden) return;
+  $("everyMenu").hidden = true; $("everyBtn").setAttribute("aria-expanded", "false");
+  if (focusButton) $("everyBtn").focus();
+}
+$("everyBtn").onclick = () => $("everyMenu").hidden ? openEveryMenu() : closeEveryMenu(false);
+$("everyBtn").addEventListener("keydown", e => {
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && $("everyMenu").hidden) { e.preventDefault(); openEveryMenu(); }
+});
+$("everyMenu").querySelectorAll("[data-every]").forEach(b => b.onclick = () => {   // the one in force: nothing to save
+  closeEveryMenu(true);
+  if (!state || Number(b.dataset.every) !== Number(state.watcher.interval)) setEvery(Number(b.dataset.every));
+});
+$("everyMenu").addEventListener("keydown", e => {        // arrows move, Enter picks (the button's own click), Tab leaves, Escape closes
+  const items = [...$("everyMenu").querySelectorAll("[role=menuitem]")], at = items.indexOf(document.activeElement);
+  const go = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1}[e.key];
+  if (go !== undefined) { e.preventDefault(); items[(go + items.length) % items.length].focus(); }
+  else if (e.key === "Tab") closeEveryMenu(false);
+});
+["pointerdown", "click"].forEach(kind => document.addEventListener(kind, e => {   // a tap on a phone may send no click
+  if (!$("everyPick").contains(e.target)) closeEveryMenu(false);
+}));
 
 // ---------- theme: the header menu and the rows in Settings (common.js keeps the choice) ----------
 function themeName(id) { return (THEMES.find(t => t.id === id) || THEMES[0]).name; }

@@ -536,7 +536,7 @@ def review_rules(raw):
         if isinstance(rule.get("auto_approve"), bool):
             cleaned["auto_approve"] = rule["auto_approve"]
         if not any(key in cleaned for key in prwatch.RULE_KEYS):
-            return groups, rules, ("rules", f"{where}: set what it changes (review level or Approve by itself)")
+            return groups, rules, ("rules", f"{where}: set what it changes (review level or approval)")
         if not any(key in cleaned for key in ("repo", "author", "group")):
             return groups, rules, ("rules", f"{where}: pick a repo, a login or a group (for everyone, use the "
                                             "settings above)")

@@ -1941,7 +1941,7 @@ class TeamPresets(unittest.TestCase):
         said = [x for x in changes["settings"] if x["what"].startswith(("Group", "Rule"))]
         self.assertEqual(said, [
             {"what": "Group dotnet", "from": "Lena, ana", "to": "Lena, ana, mia"},
-            {"what": "Rule api · dotnet", "from": "Not reviewed, approves by itself", "to": "Comments only, approves by itself"},
+            {"what": "Rule api · dotnet", "from": "Not reviewed, auto approve", "to": "Comments only, auto approve"},
             {"what": "Rule bot-1", "from": "none", "to": "Not reviewed"}])
         broken = dict(preset, rules=[{"repo": "acme/api", "group": "nobody", "review_level": "comments"}])
         self.assertEqual(server.preset_checks(broken), [("rules", "rule 1: no group named nobody")])

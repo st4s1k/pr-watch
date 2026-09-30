@@ -266,8 +266,18 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
 .rulesf .ruleline, .rulesf .gline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
 .rulesf .ruleline input { flex: 1 1 120px; min-width: 0; }
 .rulesf .ruleline select { flex: 0 1 auto; min-width: 0; }
-.rulesf .gline [data-g="name"] { flex: 0 1 160px; min-width: 0; }
-.rulesf .gline [data-g="logins"] { flex: 1 1 220px; min-width: 0; }
+.rulesf .gline { flex-direction: column; align-items: stretch; gap: 4px; }
+.rulesf .ghead, .rulesf .gadd { display: flex; gap: 6px; align-items: center; }
+.rulesf .gline [data-g="name"] { flex: 0 1 220px; min-width: 0; }
+.rulesf .members { list-style: none; margin: 0; padding: 0; max-width: 320px; }
+.rulesf .members li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 4px 2px 8px;
+  border-bottom: 1px solid var(--line); min-width: 0; }
+.rulesf .members li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rulesf .members li:focus { outline: 2px solid var(--blue); outline-offset: -2px; }
+.rulesf .members li > button { font-size: 16px; line-height: 1; padding: 0 4px; }
+.rulesf .gadd { max-width: 320px; }
+.rulesf .gadd [data-g="add"] { flex: 1 1 auto; min-width: 0; }
+.rulesf .ruleline select[data-q="auto_approve"][hidden] { display: none; }
 .rulesf .help.warn { color: var(--amber); }
 .rline, .radd { padding: 8px 12px; }
 .rline + .rline, .radd { border-top: 1px solid var(--line); }
@@ -2367,7 +2377,7 @@ const FIELDS = [
   ["tickets_dir", "Tickets folder", "text", "Where Claude keeps its notes on each ticket and its review records."],
   ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional."],
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage); a background pass already running finishes (Stop on its card ends it)."],
-  ["auto_approve", "Approve by itself when nothing is outstanding", "checkbox", "Off: you stay the one who signs off, pr-watch prepares it. A review that finds nothing outstanding says so in a comment, and its card moves to Ready for your approval, with an Approve button. On: the review approves by itself. Rules below can set it per repo or author."],
+  ["auto_approve", "Auto approve when nothing is outstanding", "checkbox", "Off (manual approve): you stay the one who signs off, pr-watch prepares it. A review that finds nothing outstanding says so in a comment, and its card moves to Ready for your approval, with an Approve button. On: the review approves by itself. Rules below can set it per repo or author."],
   ["review_level", "What a review may do", "select", "Full review: comments, the short lock while it reviews, and its verdict. Comments only: comments and a closing comment, never a lock, an approval or a change request (for PRs you may not approve). Not reviewed: no review and no Your turn card; the PR shows folded under Not reviewed. This is for every PR; Rules below set it per repo or author."],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit."],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit."],
@@ -2495,12 +2505,30 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
 }
 // Rules: settings per repo and author (prwatch.pr_settings), most specific wins; groups: named sets of logins
 const RULE_LEVELS = [["", "Level: as above"], ["full", "Full review"], ["comments", "Comments only"], ["none", "Not reviewed"]];
-const RULE_APPROVE = [["", "Approve: as above"], ["on", "Approves by itself"], ["off", "You approve"]];
+const RULE_APPROVE = [["", "as above"], ["on", "auto approve"], ["off", "manual approve"]];
+const CAN_APPROVE = ["", "full"];                        // the levels that can approve: the approval box shows only on them
 function options(list, value) { return list.map(([v, name]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(name)}</option>`).join(""); }
+function memberLine(login) {                           // one author of a group: the login (the name on hover) and ×
+  const name = (allPrs().find(p => p.author === login && p.authorName) || {}).authorName;
+  return `<li tabindex="0" data-login="${esc(login)}"${name ? ` title="${esc(name)}"` : ""}><span>${esc(login)}</span>`
+    + `<button class="linkbtn" data-unmember title="Remove ${esc(login)}" aria-label="Remove ${esc(login)}">×</button></li>`;
+}
 function groupLine(name, logins) {
-  return `<div class="gline"><input type="text" data-g="name" value="${esc(name)}" placeholder="Group name" aria-label="Group name">`
-    + `<input type="text" data-g="logins" value="${esc((logins || []).join(", "))}" placeholder="logins, comma between" aria-label="Its GitHub logins" list="ruleAuthors">`
-    + `<button class="linkbtn" data-drop title="Remove this group">Remove</button></div>`;
+  return `<div class="gline"><div class="ghead"><input type="text" data-g="name" value="${esc(name)}" placeholder="Group name" aria-label="Group name">`
+    + `<button class="linkbtn" data-drop title="Remove this group">Remove</button></div>`
+    + `<ul class="members" aria-label="Its GitHub logins">${(logins || []).map(memberLine).join("")}</ul>`
+    + `<div class="gadd"><input type="text" data-g="add" placeholder="GitHub login" aria-label="Add a GitHub login to this group" list="memberAuthors">`
+    + `<button data-g="plus" title="Add" aria-label="Add">+</button></div></div>`;
+}
+function splitLogins(text) { return String(text || "").split(/[\s,]+/).map(x => x.trim().replace(/^@/, "")).filter(Boolean); }   // "@mia" is mia
+function addMembers(group) {                           // Enter or +: the typed logins (a paste with commas or spaces: several), none twice
+  const box = group.querySelector('[data-g="add"]'), list = group.querySelector(".members");
+  const have = new Set([...list.children].map(li => li.dataset.login.toLowerCase()));
+  splitLogins(box.value).forEach(login => {
+    if (have.has(login.toLowerCase())) return;
+    have.add(login.toLowerCase()); list.insertAdjacentHTML("beforeend", memberLine(login));
+  });
+  box.value = "";
 }
 function ruleLine(rule, repos) {
   const repo = rule.repo || "", who = rule.group || rule.author || "";
@@ -2510,7 +2538,7 @@ function ruleLine(rule, repos) {
   return `<div class="ruleline"><select data-q="repo" aria-label="Repo">${options([["", "Any repo"], ...names.map(n => [n, n])], repo)}</select>`
     + `<input type="text" data-q="who" value="${esc(who)}" placeholder="Anyone (or a login, a group)" aria-label="Author: a login or a group; empty for anyone" list="ruleAuthors">`
     + `<select data-q="review_level" aria-label="What a review may do">${options(RULE_LEVELS, rule.review_level || "")}</select>`
-    + `<select data-q="auto_approve" aria-label="Approve by itself">${options(RULE_APPROVE, approve)}</select>`
+    + `<select data-q="auto_approve" aria-label="Approval: auto approve, manual approve (you approve), or as above"${CAN_APPROVE.includes(rule.review_level || "") ? "" : " hidden"}>${options(RULE_APPROVE, approve)}</select>`
     + `<button class="linkbtn" data-drop title="Remove this rule">Remove</button></div>`;
 }
 function rulesField(cfg, errors) {
@@ -2525,7 +2553,7 @@ function rulesField(cfg, errors) {
     <div id="groupRows">${Object.entries(groups).map(([name, logins]) => groupLine(name, logins)).join("")}</div>
     <div class="repo-actions"><button id="addGroup">Add group</button></div>
     <div class="help warn" id="ruleWarn" hidden></div>
-    <datalist id="ruleAuthors"></datalist></div>`;
+    <datalist id="ruleAuthors"></datalist><datalist id="memberAuthors"></datalist></div>`;
 }
 function wireRules() {
   const repos = () => readForm().repos;
@@ -2536,19 +2564,41 @@ function wireRules() {
   authorChoices(); ruleWarnings();
 }
 function wireRuleRows(again) {
-  document.querySelectorAll("#rulesField [data-drop]").forEach(b => b.onclick = () => { b.parentElement.remove(); again(); });
+  document.querySelectorAll("#rulesField [data-drop]").forEach(b => b.onclick = () => { b.closest(".ruleline, .gline").remove(); again(); });
   document.querySelectorAll("#rulesField input, #rulesField select").forEach(el => { el.oninput = el.onchange = again; });
+  document.querySelectorAll('#ruleRows [data-q="review_level"]').forEach(el => el.onchange = () => {   // the approval box only where it can approve
+    el.parentElement.querySelector('[data-q="auto_approve"]').hidden = !CAN_APPROVE.includes(el.value); again();
+  });
+  document.querySelectorAll("#groupRows .gline").forEach(group => {
+    const add = () => { addMembers(group); wireMembers(group, again); group.querySelector('[data-g="add"]').focus(); again(); };
+    group.querySelector('[data-g="plus"]').onclick = add;
+    group.querySelector('[data-g="add"]').onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); add(); } };
+    wireMembers(group, again);
+  });
+}
+function wireMembers(group, again) {                   // × or Delete/Backspace on a row removes it; the focus moves to the next one
+  const drop = li => {
+    const next = li.nextElementSibling || li.previousElementSibling;
+    li.remove(); (next || group.querySelector('[data-g="add"]')).focus(); again();
+  };
+  group.querySelectorAll(".members li").forEach(li => {
+    li.querySelector("[data-unmember]").onclick = () => drop(li);
+    li.onkeydown = e => { if (e.target === li && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); drop(li); } };
+  });
 }
 function authorChoices() {                              // the groups, then the authors of the PRs on the page
   const groups = Object.keys(readRules().groups);
   const logins = [...new Set(allPrs().map(p => p.author).filter(Boolean))].sort();
   $("ruleAuthors").innerHTML = [...groups, ...logins.filter(l => !groups.includes(l))].map(v => `<option value="${esc(v)}">`).join("");
+  $("memberAuthors").innerHTML = logins.map(v => `<option value="${esc(v)}">`).join("");
 }
 function readRules() {                                  // {groups, rules} as Save sends them
   const groups = {};
   document.querySelectorAll("#groupRows .gline").forEach(row => {
     const name = row.querySelector('[data-g="name"]').value.trim();
-    const logins = row.querySelector('[data-g="logins"]').value.split(/[\s,]+/).map(x => x.trim()).filter(Boolean);
+    const logins = [];                                  // the list, then what is typed and not yet added (Save keeps it)
+    [...row.querySelectorAll(".members li")].map(li => li.dataset.login).concat(splitLogins(row.querySelector('[data-g="add"]').value))
+      .forEach(login => { if (!logins.some(l => l.toLowerCase() === login.toLowerCase())) logins.push(login); });
     if (name || logins.length) groups[name] = logins;
   });
   const rules = [...document.querySelectorAll("#ruleRows .ruleline")].map(row => {
@@ -2556,7 +2606,7 @@ function readRules() {                                  // {groups, rules} as Sa
     if (get("repo")) rule.repo = get("repo");
     if (who) rule[Object.prototype.hasOwnProperty.call(groups, who) ? "group" : "author"] = who;
     if (get("review_level")) rule.review_level = get("review_level");
-    if (get("auto_approve")) rule.auto_approve = get("auto_approve") === "on";
+    if (get("auto_approve") && CAN_APPROVE.includes(get("review_level"))) rule.auto_approve = get("auto_approve") === "on";   // Comments only, Not reviewed: never approve
     return rule;
   });
   return {groups, rules};

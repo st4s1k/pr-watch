@@ -38,7 +38,7 @@ is made up.
 | `notifications` | macOS notifications for PR events and errors | `true` |
 | `errors` | `{still_failing_minutes}`: when an error that goes on notifies again | `{"still_failing_minutes": 30}` |
 | `review_level` | What a review may do: `full`, `comments` (never a lock, an approval or a change request) or `none` | `full` |
-| `auto_approve` | A review that finds nothing outstanding approves by itself; off: you approve from the dashboard | `false` |
+| `auto_approve` | Auto approve: a review that finds nothing outstanding approves by itself; off (manual approve): you approve from the dashboard | `false` |
 | `groups` | `{name: [logins]}`: named lists of authors, used in rules | `{}` |
 | `rules` | `[{repo?, author? or group?, review_level?, auto_approve?}]`: settings per repo and author, most specific wins ([Reviews](reviews.md#what-a-review-may-do-per-repo-and-author)) | `[]` |
 | `state_dir` | Logs, review state, switches, your own team presets | `~/.pr-watch` |

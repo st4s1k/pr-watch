@@ -2282,10 +2282,10 @@ def apply_preset(config, preset):
 
 
 def rule_text(rule):
-    """What a rule sets, for the preview: "Comments only, you approve"."""
+    """What a rule sets, for the preview: "Full review, manual approve"."""
     parts = [prwatch.LEVEL_NAMES[rule["review_level"]]] if rule.get("review_level") in prwatch.LEVEL_NAMES else []
     if isinstance(rule.get("auto_approve"), bool):
-        parts.append("approves by itself" if rule["auto_approve"] else "you approve")
+        parts.append("auto approve" if rule["auto_approve"] else "manual approve")
     return ", ".join(parts) or "nothing"
 
 

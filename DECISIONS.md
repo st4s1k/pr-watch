@@ -190,6 +190,11 @@ shipped is in `CHANGELOG.md`.
   examples: `~/Workspace/pr-watch-tools/specs/actions.md` (the maintainer's tools folder).
   Why: the maintainer: "for transparency, for the author to understand what is being checked"; "steps" meant two
   things; the old dismissal repeated the finish time.
+- **A review pass does pr-watch's bookkeeping in two commands: `watch-prs.py start-pass` and `end-pass`.** The start
+  claims, locks and starts the status loop; the end takes the lock off (kept shown), posts the verdict and the triage
+  note, marks and releases, the release also when a step fails. The single steps stay for a pass by hand.
+  Why: the maintainer: "bookkeeping takes a lot of actions, I wonder why"; each action is a model turn, and about 20
+  of one pass's 47 were pr-watch's own steps.
 - **Every review pass ends with one triage note**, the last thing on the PR: what is still open, or "Nothing
   outstanding" and how each earlier comment ended.
   Why: the maintainer: "there are no triage notes anymore, saying that nothing is outstanding" (a PR was approved

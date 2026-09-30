@@ -77,6 +77,7 @@ import plistlib
 import random
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -1345,6 +1346,43 @@ REVIEW_STEPS = [
     ("Comments", "Posts one comment per problem, on its line, with a fix"),
     ("Verdict", "Posts the verdict and takes the lock off"),
 ]
+
+
+def stop_status_loops(status):
+    """Stops the review-status.py loops that push this status file to a lock (never a --final), and waits until they
+    and a gh call each may have started are gone, so none can land over the finished body. A loop start-pass started
+    leads its own process group: the whole group goes. Returns how many loops there were."""
+    listed = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout
+    pids = []
+    for line in listed.splitlines():
+        pid, _, command = line.strip().partition(" ")
+        if pid.isdigit() and "review-status.py" in command and f" {status} " in f"{command} " \
+                and "--final" not in command.split():
+            pids.append(int(pid))
+    groups = []
+    for pid in pids:
+        try:
+            if os.getpgid(pid) == pid:                    # its own group (start-pass): its gh call goes with it
+                os.killpg(pid, signal.SIGTERM)
+                groups.append(pid)
+            else:                                         # a loop a session started itself: that process only
+                os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+    end = time.time() + 5
+    while time.time() < end and any(_running(pid, pid in groups) for pid in pids):
+        time.sleep(0.05)
+    return len(pids)
+
+
+def _running(pid, group):
+    """True while the process (or, with `group`, any process of its group) is there and not a zombie."""
+    listed = subprocess.run(["ps", "-axo", "pid=,pgid=,stat="], capture_output=True, text=True).stdout
+    for line in listed.splitlines():
+        found = line.split()
+        if len(found) == 3 and int(found[1 if group else 0]) == pid and not found[2].startswith("Z"):
+            return True
+    return False
 
 
 def read_review_status(path):

@@ -113,6 +113,163 @@ class Claims(unittest.TestCase):
         self.assertEqual(self.claim_files(), [])
 
 
+class PassCommands(unittest.TestCase):
+    """A pass's bookkeeping in two calls (the maintainer: "bookkeeping takes a lot of actions, I wonder why"; each is a
+    model turn): start-pass claims, locks and starts the status loop; end-pass takes it all off. api #215 is lena's."""
+
+    def setUp(self):
+        self.box = Sandbox(seed=False)
+        self.addCleanup(self.box.close)
+        self.status = os.path.join(self.box.state, "background", "pr-watch-api-215", "status")
+        log = os.path.join(self.box.home, ".claude", "projects", "-work-api", "session-a.jsonl")
+        os.makedirs(os.path.dirname(log))
+        with open(log, "w") as out:                       # the session's own log: the lock counts its actions
+            out.write(json.dumps({"message": {"content": [{"type": "tool_use", "id": "t1", "name": "Skill",
+                                                           "input": {"skill": "pr-review"}}]}}) + "\n")
+
+    def watch(self, *args):
+        return self.box.run(WATCH + list(args), env=at())
+
+    def posted(self):
+        return [m for m in self.box.mutations() if m["method"] != "AUTH"]
+
+    def claim_files(self):
+        folder = os.path.join(self.box.state, "claims")
+        return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+
+    def start(self):
+        started = self.watch("start-pass", "api", "215", "session-a")
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        with open(self.status + ".pass.json") as source:
+            kept = json.load(source)
+        return started.stdout, kept
+
+    def test_start_pass_claims_locks_and_starts_the_loop_end_pass_takes_it_all_off(self):
+        out, kept = self.start()
+        [lock] = [m for m in self.posted() if m["path"] == "repos/acme/api/pulls/215/reviews"]
+        self.assertEqual((lock["fields"]["event"], lock["fields"]["body"], lock["fields"]["commit_id"]),
+                         ("REQUEST_CHANGES", "reviewing: starting.", HEAD))
+        for said in ("claimed api PR 215 at 2150000 for session-a", f"lock: {kept['marker']}",
+                     f"status file: {self.status} ", f"head: {HEAD} (", "me: octo-reviewer",
+                     f"tickets_dir: {self.box.home}/tickets", f"repo_dir: {REPO}", "reference_repos: ", "threads: "):
+            self.assertIn(said, out)
+        self.assertEqual(self.claim_files(), ["api.215.2150000.json"])
+        with open(self.status) as source:
+            self.assertEqual(source.read(), "2 reading the ticket\n")
+        loop = subprocess.run(["ps", "-o", "command=", "-p", str(kept["pid"])], capture_output=True, text=True).stdout
+        self.assertIn(f"review-status.py github.com/acme/api 215 {kept['marker']} {self.status} "
+                      f"{self.box.home}/.claude/projects/-work-api/session-a", loop, "detached, with the session's log")
+
+        self.box.repo("acme/api", lambda data: data["issue_comments"].update({"215": [
+            {"id": 801, "user": {"login": "octo-reviewer"}, "created_at": "2026-09-25T09:00:00Z",
+             "body": "**Triage — head `1234567`.** Rename the flag."},
+            {"id": 802, "user": {"login": "lena"}, "created_at": "2026-09-25T09:01:00Z", "body": "**Triage** me too"}]}))
+        note = os.path.join(self.box.tmp, "note.md")
+        with open(note, "w") as out:
+            out.write("**Triage — head `2150000`.** Nothing outstanding.\n")
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--note", note)
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertFalse(alive(kept["pid"]), "the loop is stopped")
+        self.assertFalse(os.path.exists(self.status))
+        lock_path = f"repos/acme/api/pulls/215/reviews/{kept['marker']}"
+        running = lambda m: m["path"] == lock_path and "reviewed:" not in m["fields"].get("body", "")   # the loop's
+        self.assertEqual([(m["method"], m["path"]) for m in self.posted() if not running(m)],
+                         [("POST", "repos/acme/api/pulls/215/reviews"), ("PUT", lock_path),
+                          ("PUT", lock_path + "/dismissals"), ("POST", "repos/acme/api/pulls/215/reviews"),
+                          ("POST", "repos/acme/api/issues/215/comments"), ("DELETE", "repos/acme/api/issues/comments/801")],
+                         "final status, lock off, approval, the note last, only our older note deleted")
+        [final] = [m for m in self.posted() if m["path"] == lock_path and not running(m)]
+        [dismissal] = [m for m in self.posted() if m["path"] == lock_path + "/dismissals"]
+        [approval] = [m for m in self.posted() if m["fields"].get("event") == "APPROVE"]
+        self.assertTrue(final["fields"]["body"].startswith("### 🟢 reviewed:"), final)
+        self.assertEqual(dismissal["fields"]["message"], "Lock off: this review no longer holds the merge.")
+        self.assertEqual((approval["fields"].get("body"), approval["fields"]["commit_id"]), (None, HEAD))
+        self.assertFalse([m for m in self.posted() if m["path"] == "graphql"], "the finished lock stays shown")
+        self.assertEqual(self.claim_files(), [])
+        self.assertEqual(json.loads(self.box.state_file("review/api.json"))["215"]["head"], HEAD)
+        for said in ("status loop stopped", "final status pushed", f"lock {kept['marker']} dismissed and kept shown",
+                     "approved api PR 215 at 2150000", "; 1 older note deleted", "marked api PR 215 at 2150000",
+                     "released api PR 215"):
+            self.assertIn(said, ended.stdout)
+
+    def test_start_pass_refuses_and_posts_nothing(self):
+        other = self.box.run(WATCH + ["claim", "api", "215", HEAD, "session-b"], env=at())
+        self.assertEqual(other.returncode, 0)
+        for number, said in (("215", "is claimed by session-b"), ("199", "is your own (octo-reviewer)"),
+                             ("214", "your reviewing lock 71401 is on api PR 214")):
+            with self.subTest(pr=number):
+                refused = self.watch("start-pass", "api", number, "session-a")
+                self.assertEqual(refused.returncode, 3, refused.stdout + refused.stderr)
+                self.assertIn(said, refused.stdout)
+        self.box.repo("acme/api", lambda data: [pr.update(state="MERGED") for pr in data["prs"] if pr["number"] == 209])
+        merged = self.watch("start-pass", "api", "209", "session-a")
+        self.assertEqual((merged.returncode, merged.stdout.strip()), (3, "refused: api PR 209 is MERGED: no pass on it"))
+        self.assertEqual(self.posted(), [])
+        self.assertEqual(self.claim_files(), ["api.215.2150000.json"], "the claim it took on 214 is released")
+        self.assertFalse(os.path.exists(self.status))
+
+    def test_end_pass_after_a_push_does_not_approve_but_still_ends_the_pass(self):
+        _, kept = self.start()
+        refused = self.watch("end-pass", "api", "215", "session-b", HEAD)
+        self.assertEqual(refused.returncode, 3, refused.stdout)
+        self.assertIn("claimed by session-a, not session-b: nothing done", refused.stdout)
+        self.assertTrue(alive(kept["pid"]), "nothing done: the loop runs on")
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid="f" * 40) for pr in data["prs"]
+                                                if pr["number"] == 215])
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD[:7], "--verdict", "approve")
+        self.assertEqual(ended.returncode, 1, ended.stdout + ended.stderr)
+        self.assertIn("not approved: its head moved to fffffff since the pass read 2150000", ended.stdout)
+        self.assertFalse([m for m in self.posted() if m["fields"].get("event") == "APPROVE"])
+        self.assertTrue([m for m in self.posted() if m["path"].endswith(f"/{kept['marker']}/dismissals")])
+        self.assertEqual((self.claim_files(), json.loads(self.box.state_file("review/api.json"))["215"]["head"]),
+                         ([], HEAD), "released, and the head it read marked whole: the push shows as new")
+        again = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
+        self.assertIn("verdict: the findings stand, no approval", again.stdout)
+        self.assertFalse([m for m in self.posted() if m["fields"].get("event") == "APPROVE"])
+
+    def test_the_head_a_pass_read_is_marked_whole_and_approved_once(self):
+        """A short head marked would read as a push at the next check: another pass on the same commit."""
+        self.start()
+        runs = [self.watch("end-pass", "api", "215", "session-a", HEAD[:7], "--verdict", "approve") for _ in range(2)]
+        self.assertEqual([run.returncode for run in runs], [0, 0], "run again, it has nothing left to do")
+        self.assertIn("already approved at this head", runs[1].stdout)
+        self.assertEqual(len([m for m in self.posted() if m["fields"].get("event") == "APPROVE"]), 1)
+        self.assertEqual(len([m for m in self.posted() if m["path"].endswith("/dismissals")]), 1)
+        self.assertEqual(json.loads(self.box.state_file("review/api.json"))["215"]["head"], HEAD)
+        self.assertNotIn("PR 215", self.box.run(WATCH + ["check", "api"], env=at()).stdout, "nothing new: no pass")
+
+    def test_a_merged_pr_gets_no_note_and_a_failure_still_releases(self):
+        _, kept = self.start()
+        self.box.repo("acme/api", lambda data: [pr.update(state="MERGED") for pr in data["prs"] if pr["number"] == 215])
+        note = os.path.join(self.box.tmp, "note.md")
+        with open(note, "w") as out:
+            out.write("**Triage — head `2150000`.** Nothing outstanding.\n")
+        merged = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--note", note)
+        self.assertEqual(merged.returncode, 1, merged.stdout + merged.stderr)
+        self.assertIn("no verdict and no note: the PR is MERGED", merged.stdout)
+        self.assertFalse([m for m in self.posted() if "issues" in m["path"] or m["fields"].get("event") == "APPROVE"])
+        self.assertEqual(self.claim_files(), [])
+        self.start_again_on_a_broken_repo()
+
+    def start_again_on_a_broken_repo(self):
+        self.box.repo("acme/api", lambda data: [pr.update(state="OPEN") for pr in data["prs"] if pr["number"] == 215])
+        _, kept = self.start()
+        self.box.repo("acme/api", lambda data: data.update(error="gh: Bad credentials (HTTP 401)"))
+        broken = self.watch("end-pass", "api", "215", "session-a", HEAD)
+        self.assertEqual(broken.returncode, 1, broken.stdout + broken.stderr)
+        self.assertNotIn("Traceback", broken.stderr)
+        self.assertIn("lock not dismissed", broken.stdout)
+        self.assertFalse(alive(kept["pid"]))
+        self.assertEqual(self.claim_files(), [], "every failure still ends with the release")
+
+    def test_an_early_stop_marks_nothing(self):
+        self.start()
+        stopped = self.watch("end-pass", "api", "215", "session-a", HEAD, "--no-mark")
+        self.assertEqual(stopped.returncode, 0, stopped.stdout + stopped.stderr)
+        self.assertEqual((self.claim_files(), self.box.state_file("review/api.json")), ([], ""))
+        self.assertIn("released api PR 215", stopped.stdout)
+
+
 class WatchOwner(unittest.TestCase):
     def setUp(self):
         self.box = Sandbox(seed=False)
@@ -561,8 +718,10 @@ class Background(unittest.TestCase):
         prompt, session = run["args"][0], run["args"][run["args"].index("--session-id") + 1]
         self.assertTrue(prompt.startswith("Review PR 215 of acme/api (https://github.com/acme/api/pull/215) with the "
                                           "pr-review skill: one pass, then stop."), prompt)
-        self.assertIn(f"{REPO}/bin/watch-prs.py claim api 215 <head> {session} (exit 3", prompt)
-        self.assertIn(f"{REPO}/bin/watch-prs.py release api 215 {session}.", prompt)
+        self.assertIn(f"Start the pass in one call: {REPO}/bin/watch-prs.py start-pass api 215 {session} (", prompt)
+        self.assertIn(f"End it in one call: {REPO}/bin/watch-prs.py end-pass api 215 {session} <the head start-pass "
+                      "printed>", prompt)
+        self.assertIn(f"{REPO}/bin/watch-prs.py release api 215 {session}. That tells pr-watch", prompt)
         self.assertIn(f"pr-watch's scripts, written exactly so in each call: {REPO}/bin/watch-prs.py, "
                       f"{REPO}/bin/review-status.py and {REPO}/bin/refs.py.", prompt)
         self.assertIn(f"Write files only in {self.box.home}/tickets (the review record) and "
@@ -604,6 +763,20 @@ class Background(unittest.TestCase):
         self.assertIn("Background review sessions: on (tmux)\n  api#220: done, open for questions until 10:31 "
                       "(tmux attach -t pr-watch-api-220)\n  api#221: ", listed)
         self.assertEqual(self.box.unhandled(), [])
+
+    def test_a_pass_does_its_bookkeeping_in_two_calls(self):
+        """The fake session runs the pass as the skill says: start-pass, then end-pass (about 20 calls before)."""
+        self.cycle(FAKE_CLAUDE="two")
+        self.assertTrue(self.pass_over("pr-watch-api-215"), self.box.lines("claude.log"))
+        logged = lambda: [(entry["step"], entry["rc"]) for entry in self.box.lines("claude.log") if "step" in entry]
+        self.box.wait_for(lambda: len(logged()) >= 2, timeout=20, step=0.1)   # the release comes before its exit
+        self.assertEqual(logged(), [("start-pass", 0), ("end-pass", 0)], self.box.lines("claude.log"))
+        [lock] = [m for m in self.locks() if m["fields"].get("event") == "REQUEST_CHANGES"]
+        self.assertEqual(len(self.dismissals()), 1)
+        self.assertEqual([m["fields"].get("event") for m in self.locks()], ["REQUEST_CHANGES", "APPROVE"])
+        self.assertEqual(self.claims(), [])
+        self.assertEqual(json.loads(self.box.state_file("review/api.json"))["215"]["head"], HEAD)
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, "background", "pr-watch-api-215", "status")))
 
     def test_pause_during_a_check_starts_no_pass_and_posts_no_hold(self):
         """A pause leaves the watcher loaded (updates go on), so it no longer ends a check that runs: the pause file
@@ -711,6 +884,18 @@ class Background(unittest.TestCase):
         self.cycle()
         self.assertEqual(self.started(), ["pr-watch-api-215"])
         self.assertEqual(self.box.state_file("background/queue.json").strip(), "[]")
+
+    def test_a_stopped_pass_stops_its_status_loop(self):
+        """start-pass's loop runs detached: the end of the tmux session does not end it, the Stop does."""
+        self.cycle(FAKE_CLAUDE="start")
+        kept = os.path.join(self.box.state, "background", "pr-watch-api-215", "status.pass.json")
+        self.assertTrue(self.box.wait_for(lambda: os.path.exists(kept) and self.claims(), step=0.1))
+        with open(kept) as source:
+            pid = json.load(source)["pid"]
+        self.assertTrue(alive(pid))
+        self.stop(215)
+        self.assertFalse(alive(pid), "no loop left to write on the dismissed lock")
+        self.assertEqual((self.claims(), len(self.dismissals())), ([], 1))
 
     def test_stop_ends_a_running_pass_and_close_a_finished_one(self):
         self.new_pr(220, 5)
@@ -1377,7 +1562,9 @@ class SessionSteps(unittest.TestCase):
                 self.assertNotRegex(tokens[0], r"^\w+=", "no VAR=value in front")
                 self.assertNotIn(tokens[0], ("ls", "find"), "not on the list: the Glob tool finds files")
         steps = "\n".join(commands)
-        for step in ("config.sh me", "<watch-prs.py> claim", "<review-status.py> --final", "<watch-prs.py> hide",
+        for step in ("config.sh me", "<watch-prs.py> start-pass <repo> <pr> <session>",
+                     "<watch-prs.py> end-pass <repo> <pr> <session> <head>", "<watch-prs.py> claim",
+                     "<review-status.py> --final", "<watch-prs.py> hide",
                      "<watch-prs.py> resolve", "<watch-prs.py> threads", "<watch-prs.py> mark", "<watch-prs.py> release",
                      "<refs.py> sync", "rm <status-file>"):
             self.assertIn(step, steps)

@@ -28,6 +28,7 @@ or another one (tests/run.sh runs tests side by side, and another checkout may r
 a test that stops a server and starts it again gets the same port back.
 """
 import atexit
+import glob
 import json
 import os
 import re
@@ -309,7 +310,7 @@ class Sandbox:
 
     def jobs(self):
         """The pids of the jobs the fake launchctl started (bootstrap with RunAtLoad, kickstart), and of the sessions the
-        fake tmux started."""
+        fake tmux started, and the status loops `watch-prs.py start-pass` started (each leads its own session too)."""
         pids = []
         for name in ("launchd", "tmux"):
             try:
@@ -317,6 +318,14 @@ class Sandbox:
                     pids += [int(line) for line in listed if line.strip().isdigit()]
             except OSError:
                 pass
+        for kept in glob.glob(os.path.join(self.state, "background", "*", "status.pass.json")):
+            try:
+                with open(kept) as source:
+                    pid = json.load(source).get("pid")
+            except (OSError, ValueError):
+                continue
+            if isinstance(pid, int):
+                pids.append(pid)
         return pids
 
     def stop_jobs(self, timeout=10):

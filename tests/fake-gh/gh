@@ -393,7 +393,8 @@ def write(method, path, fields, stdin, expr):
             answer = {"id": max(ids + [9000]) + 1, "user": {"login": host_state(HOST).get("login")},
                       "state": {"REQUEST_CHANGES": "CHANGES_REQUESTED", "APPROVE": "APPROVED",
                                 "COMMENT": "COMMENTED"}.get(body.get("event"), "COMMENTED"),
-                      "body": body.get("body", ""), "submitted_at": now()}
+                      "body": body.get("body", ""), "submitted_at": now(),
+                      **({"commit_id": body["commit_id"]} if body.get("commit_id") else {})}   # the head it was on
             reviews.append(answer)
         save(repo_path(full), data)
     if answer:                                         # as GitHub answers: the review's own page

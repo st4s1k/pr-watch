@@ -1,0 +1,278 @@
+# Using the dashboard
+
+Every action on the dashboard, the health chip, Errors, Activity, the logs, the menu-bar panel and the phone.
+Back to the [README](../README.md).
+
+![Dashboard: your turn first, then reviews running, then the author's turn](dashboard-all.png)
+
+## Everyday actions
+
+**See what needs you.** Glance at the menu bar, or open the app.
+
+- **Your turn** is on top, smallest first. One colour per card; each says why, and how long ago that happened (amber
+  after 3 h).
+
+**Jump to a PR.** Click the card title, a pill (CI red, the hold, a change request) or a row in **Recent**.
+
+- **Recent** shows 5 a page, newest first, with **Previous** / **Next**.
+- A notification link like `#api/209` opens that card on the dashboard.
+
+**Check right now.** **Check now**. It says what it found ("held web #77", "nothing new").
+
+- Pressed while a check runs, it checks again right after that one; the chip says **checking now · again right after**.
+
+**Check more or less often.** The hand (**Manual**) and **1m 5m 15m 30m 1h** next to the countdown; the current one
+is lit.
+
+- It saves `check_interval`, like ⚙ Settings. The next check counts from the end of the last one, with no reload.
+  Switching Manual on or off reloads the watcher.
+- **Manual**: no PR check by itself, not even at login. Only **Check now** checks, and **Pause** turns that off too.
+  Updates still run on their own schedule.
+- Where the Stale-main guard holds PRs, Manual asks first: they stay blocked until you press **Check now**.
+
+**Turn the watcher off.** **Shut down**, first in the controls row: no PR checks, no reviews, no updates, also after a
+restart, until **Power on**.
+
+- It asks first about a review that runs (let it finish, or stop it) and about the Stale-main guard's holds (release
+  them).
+- The dashboard stays open.
+
+**Stop the PR checks for a while.** **Pause** → *1 hour* or *until I resume*: no PR checks, holds or PR
+notifications.
+
+- It stays paused after a restart and after an update. Updates still run.
+
+**Silence notifications.** The **Notifications** switch. A critical error still notifies.
+
+**Stop, or limit, automatic reviews.** The **Automatic review** switch and its hours next to it, per repo **Auto
+review**, and the limits in ⚙ Settings. See [Reviews → On, off, or limited](reviews.md#automatic-review-on-off-or-limited).
+
+**Watch, stop or close a review running in the background.** On its card:
+
+- **Open terminal** shows that Claude session in the page. Type into it, answer its questions and permission
+  prompts; Esc and Tab go to the session; Close leaves it running.
+- **Stop** ends the pass. **Close** closes a finished one's window.
+- The tooltip has `tmux attach -t pr-watch-web-77`, which opens it in a terminal.
+- More: [Reviews → Background review sessions](reviews.md#background-review-sessions).
+
+**Review one PR now, in the background.** **Review now** on its card in **Your turn**, also after a pass that was
+stopped or failed.
+
+- It goes ahead of the PRs that only came in (several cards: in the order you press them), and starts at once when no
+  other review runs. Each card says its place.
+- Outside the working hours it waits for them.
+- With nothing new since its last pass, or over the size or the daily limit, it does not start, and the card says why.
+
+**Turn the Stale-main guard on or off.** The switch: for all repos in the top bar, per repo in **Repos**.
+
+- It lists the PRs it will hold before it starts.
+- It asks **Also release the PRs it blocked?** when it goes off. So do ⚙ Settings, **Undo last save**, the setup and
+  **Uninstall**.
+
+**Let one held PR go.** **Unblock** on its card.
+
+- It dismisses only the guard's hold, never your review findings. The PR stays free until the author pushes again.
+- Unblock and release do nothing while `gh` is logged in as someone else than `me`.
+- They never touch a hold that sits on your own change request: GitHub counts only your latest review, so dismissing
+  that hold would lift your finding.
+
+**Change the look.** The theme button next to ⚙ Settings, or ⚙ Settings → **Theme**, in two groups:
+
+- **Default**: Auto, Light, Dark. Auto follows macOS and is the default.
+- **Colour themes**: Ocean Breeze, Cosmic, Steampunk, Spring, Spring Night.
+- This browser keeps your choice.
+
+**Read the logs.** **Events log** / **Actions log** open the Logs window: by day, filtered, new lines live, and
+**Show the file in Finder**.
+
+**See what went wrong.** **Errors**, at the end of the tabs row, with the health check on top. See [Errors](#errors).
+
+**See what pr-watch did under your name.** **Activity**, next to **Errors**. See [Activity](#activity).
+
+**Get the newest version.** **Update** in the top bar. See [Install → Updating](install.md#updating).
+
+![One repo's tab](dashboard-tab.png)
+
+### The same in a terminal
+
+| To | Run |
+|---|---|
+| Check now | `bin/pr-watch-ctl.sh run` |
+| See the status, the version and any update | `bin/pr-watch-ctl.sh status` |
+| Shut down / power on | `pr-watch-ctl.sh shutdown` / `power-on` |
+| Pause / resume | `pr-watch-ctl.sh pause [seconds]` / `resume` |
+| Silence notifications | `pr-watch-ctl.sh notify-off` |
+| Send a test notification | `bin/pr-watch-ctl.sh notify-test` |
+| Turn automatic review off | `pr-watch-ctl.sh auto-review-off [repo]` |
+| Set the working hours | `pr-watch-ctl.sh auto-review-hours 08:00 19:00` |
+| Review one PR now | `pr-watch-ctl.sh review-now web 77` |
+| Stop a background review | `pr-watch-ctl.sh review-stop web 77` |
+| Read the logs | `pr-watch-ctl.sh events` / `log` |
+| List the errors | `bin/prwatch.py errors` (`all`: the acknowledged ones too) |
+| Run the health check | `bin/prwatch.py health` |
+
+## The health chip
+
+The chip next to the title is the watcher's health.
+
+- Green **OK · 30 s ago**: counted from the end of the last check, as is the countdown to the next one. **checking
+  now** alone while a check runs.
+- In Manual: **manual · last check Sat 14:41**, with a still hand instead of the countdown. Outside the working
+  hours: **after hours**.
+- Amber: **Can't reach GitHub · VPN?** (this Mac cannot reach the host: no network, or the VPN is off), **GitHub down
+  since 14:02** (GitHub answers 502–504), **Checking… slow** (a check that runs long), **GitHub error in api, web**,
+  **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from
+  the first failed check).
+- Red: **Stopped**, **gh not logged in** or **Not installed**. Grey: **Paused since Sat 03:11**, or **Off since Sat
+  03:11** after **Shut down**.
+
+When something fails:
+
+- The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one
+  "recovered" line when it works again. **Errors** counts it every time.
+- When GitHub fails, the cards stay as they were, greyed, "as of 14:01", also after the dashboard restarts.
+- When the page's data is old, the cards turn grey and the chip keeps its state and adds **data from 12:04**, or
+  **page not updated since 12:04** when the dashboard server stopped.
+
+**Times** on the page and the setup page read the same way: **14:41** today, **yesterday 14:41**, **Sat 14:41** within
+a week, then **26 Sept 14:41**.
+
+## Notifications
+
+- A PR opened, pushed or answered, or one of your comments on it that someone else resolves, is a macOS notification.
+  A click opens the PR.
+- When something of pr-watch's own breaks, it tells you too, and again when it works. See [Errors](#errors).
+- In the desktop app they come in its name. Turned off for PR Watch in System Settings, they are off: nothing else
+  sends them.
+
+## The Stale-main guard
+
+It holds a PR until its checks have run on the latest main.
+
+- When a PR's latest checks ran against an older commit of the default branch (or it conflicts with it), the watcher
+  posts one change request: *"Checks ran against main@abc1234; main is now def5678. Rebase on main and push so they run
+  again."*
+- When CI runs on the latest commit, it dismisses that request by itself.
+- It never touches your own PRs, drafts, or a PR you are in the middle of reviewing.
+- On a PR your own change request already blocks, it posts no hold on top of your finding and releases none from under
+  it. It leaves one plain comment with the same words instead, once per push.
+- It posts nothing when `gh` is logged in as someone else than `me`.
+- A card always shows your open change request, also under a hold.
+
+## Errors
+
+Every error pr-watch runs into goes to `<state_dir>/errors.log`, once per distinct error. The same error again only
+counts up. What goes there:
+
+- A check that failed, GitHub down, `gh` logged in as someone else.
+- An update check, an update or a reference-repo fetch that failed. In the desktop app also its download, or a DMG that
+  fails its checks or cannot be swapped in. An automatic update that was refused.
+- A Settings save or a watcher that would not load; **Run it from here** or **Import its settings** that failed.
+- A release whose DMG did not build or attach.
+- A background review that did not start, was stopped at its time limit, whose session died or whose lock stayed on the
+  PR; a step a background review was refused (once per command); a finished lock that could not be folded away.
+- tmux, Claude Code or the review skill missing while background reviews are on.
+- As Info: an upstream branch with no release to update to yet.
+
+**The panel.** **Errors** shows a count while some are open, red when one is an error or critical.
+
+- It lists them newest first: how bad (Critical, Error, Warning, Info), where from, how often and when, what to do, and
+  a link. Filter by severity and source.
+- **Copy details** puts the whole record on the clipboard.
+- **Acknowledge** (one, all, or the ones a filter shows) takes it off the count.
+- An acknowledged error comes back when it happens again after it stopped: a check step, a reference repo, an update
+  check or a background review that worked in between; any other error after an hour without it.
+- Tokens and passwords are blanked out before anything is written. Above 256 KB the oldest records move to
+  `errors.log.1`.
+
+**Notifications.** An Error or a Critical one is also a macOS notification.
+
+- The first time; then **Still failing since 14:02** every 30 minutes while it goes on, until you acknowledge it
+  (⚙ Settings → **Still failing after (min)**, `errors.still_failing_minutes`; `0`: only the first time).
+- Once it has worked again for 10 minutes: **web watch works again**, or **Fixed: …**. An error that comes and goes in
+  between stays one notification, and an acknowledged one stays acknowledged.
+- A warning or an info shows only in the panel. So does an automatic update that failed: it is tried again by itself
+  30 minutes later.
+- A critical error always notifies, also with the **Notifications** switch off. **Pause** stops them all.
+- The watcher and the dashboard never announce the same event twice. Errors with one cause at once (`gh` logged out
+  fails every repo, the same failure in two repos) are one notification.
+- While the dashboard is open, the same words show there as a toast.
+
+**Health.** On top of the panel: one line per part, green, amber or red, with the fix under a problem.
+
+- **The watcher**: loaded, and its last finished check no older than three intervals or than the end of a timed pause,
+  or one running now. Paused says so, and whether updates go on. Manual says so, and is late only when a **Check now**
+  started no check (its start every 5 minutes for updates checks no PR). One that runs another copy, e.g. the app next
+  to a checkout, is amber with **Run it from here**.
+- **Each repo's last good check**: amber once it is older than three intervals.
+- **The login of `gh` on each host**: asked every 5 minutes; **Check again** asks now. Amber **cannot reach
+  github.com** while GitHub or the network is out of reach.
+- **Background reviews**, while they are on: whether one can start (tmux, Claude Code and the pr-review skill there,
+  and no start that fails for every PR, such as Claude Code logged out) and which one runs.
+- **The state folder**: can it be written, also on a full disk.
+- **The installed skills**: the files you edited, kept on updates; amber while one is kept in two versions.
+- **`config.json`**: checked as ⚙ Settings checks it, without asking GitHub.
+- **The last look for updates.**
+
+The dashboard runs the same check every 5 minutes while it runs.
+
+- A watcher that is not loaded or no longer checks, `gh` logged out or as someone else, and a `config.json` Settings
+  would refuse go to **Errors** (and, the critical ones, a notification).
+- A state folder it cannot write to is a notification only (**Errors** lives in that folder).
+- A failing repo or look for updates is there already.
+
+## Activity
+
+**Activity**, next to **Errors**, lists everything pr-watch did under your name, newest first, 20 a page:
+
+- The Stale-main guard's holds and plain comments posted; holds released (checks on the latest main, the guard turned
+  off, replaced by a new one).
+- PRs you unblocked.
+- Review passes: the last one marked on each PR, the ones running now, and each background review session started,
+  finished, stopped or closed.
+- Updates installed (the app's too, and those installed while paused or in Manual).
+- Settings changes, with the keys they changed.
+
+Filter by kind and repo. A row opens what it is about: the hold or comment on GitHub, the PR, ⚙ Settings or
+**What's new**.
+
+It is read from `actions.log` (each change on GitHub there ends with its link), `settings.log` and the review marks.
+Each change to `config.json` adds one line to `settings.log`, e.g. `config changed: check_interval, repos.web.blocker`:
+
+- From ⚙ Settings, the Automatic review switch and hours, a repo's switches, the check presets, the setup page and
+  `pr-watch-ctl.sh`.
+- So does each team preset of yours saved, deleted, hidden or shown again (`team preset saved: Payments`), **Import its
+  settings** and **Run it from here** (`watcher moved here from /Applications/PR Watch.app`).
+
+## The menu-bar panel
+
+<img src="menubar-panel.png" alt="The menu-bar panel: the watcher, its controls, your turn, reviewing now, held by the guard" width="320">
+
+**The icon** shows the count: the PRs waiting for your review pass at the watcher's last check, less the ones being
+reviewed now.
+
+- It greys while paused or in Manual. A red dot means a critical error.
+
+**A click** opens its panel, in your theme:
+
+- The watcher's state and time, **Check now**, **Pause** / **Resume**, the interval, and the three switches.
+- **Your turn**, **Reviewing now** (its step and progress) and **Held by the guard**: 5 rows each, with **Review**,
+  **Terminal** or **Unblock**.
+- A new release, with **Update**.
+- At the foot: **Dashboard**, **Logs**, **Errors**, **Settings** and **Quit**.
+
+**A right click** (or Control-click) opens the plain menu: **Open Dashboard**, **Check Now**, **Pause** / **Resume**,
+**Settings…** and **Open at Login** (on from the first launch).
+
+Closing the window keeps the app in the menu bar. Quitting it leaves the watcher running, as it is a background job.
+
+## Open on your phone
+
+⚙ Settings → **Open on your phone**: see your PRs and press the buttons from your phone, over Tailscale, your private
+network. Nothing is opened to the internet.
+
+- On, it adds one Tailscale serve rule on this Mac and shows the address (`https://<mac>.<tailnet>.ts.net/?t=…`) with
+  Copy and a QR code to scan. Off removes only pr-watch's rule.
+- Never Funnel; nothing else in Tailscale changes; a rule of someone else's is never replaced.
+- Only your own Tailscale account gets in, and the token is still needed.
+- The setup, updates and a review's terminal open only on the Mac.

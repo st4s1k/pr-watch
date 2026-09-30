@@ -1,8 +1,8 @@
 #!/bin/bash
-# Takes the README's pictures of the dashboard and the setup page, in the Dark theme, from the test fixtures
-# (tests/fixtures/default: acme/api and acme/web, reviewed by octo-reviewer). bin/release.sh runs it before each
-# release commit, with the version it releases, and make-theme-preview.sh, which cuts docs/themes.png from the
-# shots this takes with --themes.
+# Takes the README's pictures of the dashboard, its menu-bar panel and the setup page, in the Spring Night theme
+# (a dark one), from the test fixtures (tests/fixtures/default: acme/api and acme/web, reviewed by octo-reviewer).
+# bin/release.sh runs it before each release commit, with the version it releases, and make-theme-preview.sh, which
+# cuts docs/themes.png from the shots this takes with --themes.
 #   docs/make-screenshots.sh [--version vX.Y.Z] [out-dir]   default: docs/, and the newest release tag here
 #     dashboard-all.png       1240 wide, as tall as the page (about 1080): All, with Your turn, Reviewing now
 #                                        (its step and what it waits for), Author's turn, Quiet, Repos and Recent
@@ -10,6 +10,8 @@
 #     dashboard-settings.png  1240x1000  ⚙ Settings, at its top
 #     dashboard-update.png    1240x1000  the update dialog: the next release (a fixture), what changed, Update now
 #     setup-wizard.png        1100x760   a first setup's step 2, You & repos, with acme/api and acme/web ticked
+#     menubar-panel.png       380 wide, as tall as the panel: the desktop app's menu-bar panel (/panel), with rows
+#                                        in Your turn, Reviewing now and Held by the guard
 #   docs/make-screenshots.sh [--version vX.Y.Z] --themes light,dark,... out-dir
 #                             instead: the dashboard's top, 1240x900, in each of these themes (<id>.png)
 # The header shows the version, as a release shows it (v1.2.0): never a commit; each picture written is printed with
@@ -67,6 +69,7 @@ SEEN = AT + timedelta(seconds=20)                        # the page's clock: no 
 CHECK, NOW = (moment.strftime("%Y-%m-%dT%H:%M:%SZ") for moment in (AT, SEEN))
 SHIFT = (14 * 60 + 30 - AT.hour * 60 - AT.minute + 720) % 1440 - 720   # minutes from UTC to where AT is 14:30
 ZONE = f"GMT{'-' if SHIFT < 0 else '+'}{abs(SHIFT) // 60:02d}:{abs(SHIFT) % 60:02d}"
+THEME = "springnight"                                     # the pictures' theme: a dark one
 RELEASED = "2026-09-22T10:00:00Z"                        # the next release's date
 STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 major, minor, _ = version[1:].split(".")
@@ -148,9 +151,9 @@ try:
                                                          "mobile": False})
         time.sleep(1.2)                                  # laid out at this size, and one tick drawn
 
-    def shot(name, width, height, ready, theme="dark", header=True):
-        """height None: as tall as the page, so nothing is cut off. header: the version is in it (the setup page
-        has none)."""
+    def shot(name, width, height, ready, theme=THEME, header=True, tall="document.documentElement.scrollHeight"):
+        """height None: as tall as the page (tall: what measures it), so nothing is cut off. header: the version is in
+        it (the setup page and the panel have none)."""
         size(width, height or 1000)
         page.wait(ready)
         looks = f"document.documentElement.dataset.theme === {json.dumps(theme)}" + (
@@ -164,7 +167,7 @@ try:
         page.js("document.fonts.ready.then(() => true)")
         page.wait("!document.querySelector('.toast.show')")
         page.js("document.activeElement.matches('input, textarea') && document.activeElement.blur()")   # no caret
-        size(width, height or page.js("document.documentElement.scrollHeight"))
+        size(width, height or page.js(tall))
         page.js(TIDY % json.dumps(box.home))
         with open(os.path.join(out, name + ".png"), "wb") as file:
             file.write(base64.b64decode(page.call("Page.captureScreenshot", {"format": "png"}, timeout=60)["data"]))
@@ -173,7 +176,7 @@ try:
     if not themes:                                       # a first setup, before anything is installed: step 2
         page.dark(True)
         proc, base, token = box.start_server(env=env, repo=inside)
-        page.open(f"{base}/setup?t={token}&theme=dark")
+        page.open(f"{base}/setup?t={token}&theme={THEME}")
         page.wait("typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         page.click('#stepper [data-step="1"]')
         page.wait("document.querySelectorAll('[data-pick]').length")
@@ -205,7 +208,7 @@ try:
         page.open(f"{url}&theme={theme}")
         shot(theme, 1240, 900, cards, theme=theme)
     if not themes:
-        page.open(f"{url}&theme=dark")
+        page.open(f"{url}&theme={THEME}")
         shot("dashboard-all", 1240, None, cards)
         page.click("#gearBtn")
         shot("dashboard-settings", 1240, 1000, "document.getElementById('settings').classList.contains('open')"
@@ -216,12 +219,19 @@ try:
                                          " && !document.getElementById('settings').classList.contains('open')")
         page.click('[data-tab="all"]')
 
+        # the menu-bar panel, at the popover's width, as tall as it is; the app's "closed", so no refresh redraws it
+        page.open(f"{base}/panel?t={token}&theme={THEME}")
+        page.wait("document.querySelectorAll('#panelBody .prow').length > 0")
+        page.js("panelShown(false); 0")
+        shot("menubar-panel", 380, None, "document.querySelectorAll('#panelBody .pband').length === 3", header=False,
+             tall="document.getElementById('page').offsetHeight")        # the height the page gives the app's panel
+
         # the next release is out: the update dialog, as its link opens it
         releases((NEXT, NOTES), (version, ""))
         run(PY, "bin/update.py", "check")
         settle()
         page.open("about:blank")
-        page.open(f"{url}&theme=dark#update")
+        page.open(f"{url}&theme={THEME}#update")
         shot("dashboard-update", 1240, 1000, "document.getElementById('dialog').classList.contains('open')"
                                              " && document.getElementById('dlgTitle').textContent === 'Update available'")
     if page.errors():

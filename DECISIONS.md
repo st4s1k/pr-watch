@@ -215,7 +215,8 @@ shipped is in `CHANGELOG.md`.
   Steampunk, Spring, Spring Night, and every later one).
   Why: the plain vs colourful split the maintainer asked for, in words people know from Discord ("Default Themes" /
   "Color Themes"); a new theme always has an obvious place.
-- **README pictures are in the Dark theme**, except `themes.png`, which shows every theme.
+- **README and docs pictures are in the Spring Night theme**, except `themes.png`, which shows every theme.
+  Why: the maintainer: "use spring dark for readme screenshots examples".
 - **The update check runs when the dashboard starts and then every 6 hours** (`update_check_interval` 21600). A
   config with its own value keeps it; **Check for updates** stays; one notification per new release.
   Why: that is how normal apps do it: look at launch, then on a long timer.

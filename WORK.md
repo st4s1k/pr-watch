@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: a short README, the details in docs/ (item 1).
+The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: open on your phone over the same Wi-Fi, instead of Tailscale (item 1).
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -41,23 +41,18 @@ Order: size ascending (S, M, L, XL), then importance descending: bug (wrong thin
 behaviour (what runs by itself) > feature > docs > polish (and what the maintainer called not important). Each
 item says its size and kind after its title; a new item goes in by the same rule.
 
-1. **A short README, the details in docs/.** *(M · docs)* The maintainer: "can we move some of the text from readme to docs/ seems
-   very verbose and unformatted". README under ~120 lines (pitch, pictures, install in steps, the most used actions,
-   links); the rest moved, reformatted, into docs/install.md, using.md, configuration.md, reviews.md,
-   how-it-works.md, troubleshooting.md, development.md. Nothing dropped. Also a picture of the menu-bar panel
-   (the maintainer: "there's no tray view preview in the readme"), taken with the others at each release. Spec: `~/Workspace/pr-watch-tools/specs/readme.md`.
-2. **Open on your phone over the same Wi-Fi, instead of Tailscale.** *(M · polish)* The maintainer: "is it possible to avoid all that
+1. **Open on your phone over the same Wi-Fi, instead of Tailscale.** *(M · polish)* The maintainer: "is it possible to avoid all that
    and use local network access only?" (the Mac's tailnet is the company's VPN, the phone's another), then "undo
    tailscale integration". The Tailscale code goes; Settings → Open on your phone: the dashboard listens on the Mac's
    Wi-Fi address only while on, answers only the local network, token still required, stops by itself on another
    network; the terminal and setup stay Mac-only. Spec: `~/Workspace/pr-watch-tools/specs/wifi.md`.
-3. **Whose PRs get reviewed: Allow list or Deny list.** *(L · feature)* One switch in Settings between two modes (the maintainer's
+2. **Whose PRs get reviewed: Allow list or Deny list.** *(L · feature)* One switch in Settings between two modes (the maintainer's
    words: "a whitelist and a blacklist, two switchable modes, for whose PRs to review"): Deny list (default; review
    everyone but these people; empty = everyone, as today) or Allow list (review only these people). A PR left out gets
    no Your turn card, no automatic review, no review notifications, but is not invisible: a collapsed "Not reviewed
    (Deny list): 3" line. The stale-main guard ignores the lists (merge safety, not reviews). Setup page and Settings;
    the watcher, the dashboard and the background sessions read the same rule.
-4. **Uninstall leaves nothing behind, from the UI.** *(L · feature)* First rule: nothing of pr-watch keeps running (the maintainer's
+3. **Uninstall leaves nothing behind, from the UI.** *(L · feature)* First rule: nothing of pr-watch keeps running (the maintainer's
    words: "all I care is that those agents and other apps and processes are stopped"): the watcher's launchd job
    (booted out, plist deleted), the tmux review sessions (a running pass stopped, its lock off the PR), every dashboard
    server of this install, the login item, and the app itself; at the end it checks and shows "Nothing of PR Watch is
@@ -69,7 +64,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    touches the user's own files (ticket notes, review records in the tickets folder). The app then moves itself to the
    Trash and quits; a checkout removes its Desktop app instead. Dragging the app to the Trash without Uninstall: the
    watcher notices its scripts are gone and says so once (Errors), instead of failing every minute.
-5. **A guided tour after the first setup.** *(L · polish)* The page dims and lights up one element at a time; a small card next to it
+4. **A guided tour after the first setup.** *(L · polish)* The page dims and lights up one element at a time; a small card next to it
    explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
    "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
    moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
@@ -80,11 +75,11 @@ item says its size and kind after its title; a new item goes in by the same rule
    a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
    is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
    Readable in every theme and at phone width. A test checks every step points at an element that exists.
-6. **Errors, part 3.** *(XL · behaviour)* Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+5. **Errors, part 3.** *(XL · behaviour)* Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
    broken state, read-only folders, launchctl and notification failures).
-7. **My PRs: a private review of your own PRs.** *(XL · feature)* A separate My PRs view (the maintainer: "a separate review page for
+6. **My PRs: a private review of your own PRs.** *(XL · feature)* A separate My PRs view (the maintainer: "a separate review page for
    the user itself, that won't display comments or status in the GitHub PR, all will happen in that separate view,
    otherwise it would look like the user is leaving themselves comments"). It lists your open PRs with Review now;
    with automatic review on, a new push is reviewed again (in the working hours). Nothing goes to GitHub: no lock, no

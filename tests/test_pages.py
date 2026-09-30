@@ -3707,8 +3707,9 @@ class Pages(unittest.TestCase):
 @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
 class Pictures(unittest.TestCase):
     def test_the_readme_pictures_are_taken_each_at_its_size(self):
-        """docs/make-screenshots.sh and docs/make-theme-preview.sh, as bin/release.sh runs them: the five pictures
-        (the whole dashboard as tall as it is, the others as the README had them), and themes.png with its shots,
+        """docs/make-screenshots.sh and docs/make-theme-preview.sh, as bin/release.sh runs them: the six pictures
+        (the whole dashboard and the menu-bar panel as tall as they are, the others as the README had them; the
+        script stops on a page not in Spring Night), and themes.png with its shots,
         each with v9.8.7 in its header (the setup page has none). A second run gives the same picture again."""
         out = tempfile.mkdtemp(prefix="pictures-")
         self.addCleanup(shutil.rmtree, out, True)
@@ -3733,6 +3734,8 @@ class Pictures(unittest.TestCase):
         taken = sizes(out)
         width, height = taken.pop("dashboard-all.png")
         self.assertEqual((width, height >= 1000), (1240, True), height)
+        width, height = taken.pop("menubar-panel.png")   # the panel as tall as its rows, not the window's 1000
+        self.assertEqual((width, 450 <= height <= 800), (380, True), height)
         self.assertEqual(taken, {"dashboard-tab.png": (1240, 760), "dashboard-settings.png": (1240, 1000),
                                  "dashboard-update.png": (1240, 1000), "setup-wizard.png": (1100, 760),
                                  "themes.png": (1240, 900)})

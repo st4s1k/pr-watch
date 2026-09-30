@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Release notes: a tag on every line, wrapped lines joined
+- **Fixed** What's new and the update dialog show a bullet that wraps over several lines as one paragraph, not as one
+  paragraph per line.
+- **Fixed** Every release's notes have their **Added**, **Changed** or **Fixed** tag again, v1.24.3's among them; a
+  test fails any line of a release or of Unreleased without one.
+
 ## v1.25.2 · 2026-10-01
 
 ### Review now: never held by the working hours, and says at once when there is nothing to review

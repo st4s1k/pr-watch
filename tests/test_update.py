@@ -7,6 +7,7 @@ import fcntl
 import json
 import os
 import plistlib
+import re
 import shutil
 import signal
 import subprocess
@@ -131,6 +132,46 @@ class ReviewLoops(unittest.TestCase):
         import update
         listing = "/bin/sleep 97531\n/bin/zsh -c sleep 97531\n/usr/bin/sleep 1"
         self.assertEqual(update.review_loops(listing, "sleep 97531"), ["/bin/sleep 97531"])
+
+
+def untagged(text):
+    """The lines of a CHANGELOG.md text under "## Unreleased" or a "## vX.Y.Z" heading that are neither a "### "
+    title, a bullet that starts with **Added**, **Changed** or **Fixed**, nor a bullet's indented wrapped line: What's
+    new shows no tag for them, and bin/release.sh bumps a minor on **Added**."""
+    found, release = [], False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            release = bool(re.match(r"## (Unreleased|v\d+\.\d+\.\d+)\b", line))
+        elif release and line.strip() and not line[:1].isspace() and not line.startswith("### ") \
+                and not re.match(r"[-*] \*\*(Added|Changed|Fixed)\*\* ", line):
+            found.append(line)
+    return found
+
+
+class ReleaseNotes(unittest.TestCase):
+    """What's new and the update dialog: a tag on every bullet, a wrapped bullet read as one paragraph."""
+
+    def test_every_bullet_of_a_release_or_unreleased_starts_with_its_tag(self):
+        with open(os.path.join(REPO, "CHANGELOG.md")) as file:
+            text = file.read()
+        self.assertEqual(untagged(text), [])
+        self.assertIn("## v1.24.3 · 2026-09-30", text, "the section the maintainer found without tags is checked")
+        unreleased = "## Unreleased\n\n### A change\n- **Added** A thing.\n- Another thing, with no tag.\n"
+        self.assertEqual(untagged(HEADER + unreleased + OLD), ["- Another thing, with no tag."])
+        self.assertEqual(untagged(HEADER + "## v1.0.0 · 2030-01-01\n- **Changed:** a colon hides the tag.\n"),
+                         ["- **Changed:** a colon hides the tag."])
+        self.assertEqual(untagged(HEADER + "## v1.0.0 · 2030-01-01\n### A change\nA paragraph with no bullet.\n"),
+                         ["A paragraph with no bullet."])
+        self.assertEqual(untagged(HEADER + "## 2029-12-30 · Before releases\n- An old line stays as it is.\n"), [])
+
+    def test_a_wrapped_bullet_is_one_line(self):
+        import update
+        entry = update.sections(HEADER + "## v1.2.0 · 2030-01-03\n\n### A change\n"
+                                "- **Added** A thing that wraps\n  over a second line\n  and a third.\n"
+                                "- **Fixed** A short one.\n  - a nested bullet stays its own line\n")[0]
+        self.assertEqual(entry["parts"][0]["lines"], ["- **Added** A thing that wraps over a second line and a third.",
+                                                      "- **Fixed** A short one.",
+                                                      "  - a nested bullet stays its own line"])
 
 
 class AutoUpdate(Copies):

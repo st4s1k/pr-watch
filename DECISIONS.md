@@ -135,12 +135,22 @@ shipped is in `CHANGELOG.md`.
   tried again: Review now on its card, or its next event, starts another.**
   Why: a stopped pass left its PR with no way back but a new event; a pass that hits the limit twice will likely hit
   it again, and each try uses usage.
-- **Review now follows the rules of an event: only a PR with something new since its last pass, in the working
-  hours, within the size limit and the daily limit (and it counts toward it). It puts the PR ahead of the ones that
-  only came in; several go in the order they were pressed.**
+- **What you press runs now; the working hours only pace what runs on its own.** Review now, Check now, Approve,
+  Unblock, Resume, Power on, Stop, Close and Update are never held or put off by the working hours; the hours pace
+  only automatic work (passes from events, notifications, the slow after-hours check). A limit that does apply to a
+  press says so at once on the card, with its reason; never a silent "starts at 08:00".
+  Why: the maintainer: "so I'm a hostage of working hours", then "do you see the problem with working hours having
+  the last say?" (Review now queued a pass "at 08:00" for a PR already approved at its head).
+- **Review now follows the rules of an event, at any hour: only a PR with something new since its last pass (same
+  head, no reply, resolve or change request since: main that moved after the approval is nothing new), then within
+  the size limit and the daily limit (and it counts toward it). It puts the PR ahead of the ones that only came in;
+  several go in the order they were pressed. In line, its card shows only its queue line and the button reads In
+  line.**
   Why: those limits are how a person keeps automatic review within their usage plan; the button must not be a way
   around them. A card can still show Your turn for a moment after its pass: pressed then, it would be counted and
-  then dropped without a word. The person asked for that PR, so it goes before the ones that only came in.
+  then dropped without a word. The person asked for that PR, so it goes before the ones that only came in. "Nothing
+  new" is checked first and said at once: the maintainer's "that's weird" was a queued pass for a head already
+  approved, next to a "notify only (outside …)" note.
 - **A pass starts only if its switches say so at that moment; Review now starts also with its repo's Auto review
   off.** The start step reads config.json again just before a pass starts, the watcher when it writes an event
   line; switching Auto review off (a repo's, or all) takes those PRs off the line at once, never a running pass.

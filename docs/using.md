@@ -60,8 +60,9 @@ stopped or failed.
 
 - It goes ahead of the PRs that only came in (several cards: in the order you press them), and starts at once when no
   other review runs. Each card says its place.
-- Outside the working hours it waits for them.
-- With nothing new since its last pass, or over the size or the daily limit, it does not start, and the card says why.
+- It starts at any hour: the working hours pace only what runs by itself. The button reads **In line** until it starts.
+- With nothing new since its last pass (main that moved after your approval is not new), or over the size or the daily
+  limit, it does not start, and the card says why at once.
 
 **Turn the Stale-main guard on or off.** The switch: for all repos in the top bar, per repo in **Repos**.
 

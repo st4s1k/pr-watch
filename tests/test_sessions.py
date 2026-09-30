@@ -128,6 +128,13 @@ class Claims(unittest.TestCase):
         self.watch("claim", "api", "215", HEAD, "session-a")
         self.assertEqual(self.watch("release", "api", "215", "session-a").returncode, 0)
         self.assertFalse(os.path.exists(flag), "outside the working hours: no check by itself")
+        os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)   # a Review now waits behind the pass
+        with open(os.path.join(self.box.state, "background", "queue.json"), "w") as out:
+            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": "2026-09-30T20:51:28Z",
+                        "asked": True}], out)
+        self.watch("claim", "api", "215", HEAD, "session-a")
+        self.assertEqual(self.watch("release", "api", "215", "session-a").returncode, 0)
+        self.assertTrue(os.path.exists(flag), "what you press runs now: the hours do not hold the PR asked for")
 
     def test_bad_arguments_write_nothing(self):
         for args in (["claim", "api", "215", "../../x", "s"], ["claim", "api", "x", HEAD, "s"],
@@ -1619,21 +1626,63 @@ class Background(unittest.TestCase):
         self.assertEqual((now.returncode, now.stdout), (0, "api #215: review starting in the background\n"), now.stderr)
         self.assertEqual((self.started()[-1], len(self.started()), self.queued()), ("pr-watch-api-215", 4, []))
 
+    def test_review_now_outside_the_hours_starts_at_once(self):
+        """The maintainer: "so I'm a hostage of working hours" (Review now queued a pass "at 08:00"). You pressed it:
+        it starts now, at any hour, counted then; an event outside the hours still waits for the morning."""
+        self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "19:00"}))
+        self.set_clock(minutes=11 * 60)                                     # 21:00 UTC
+        self.new_pr(220, 5)
+        self.cycle(TZ="UTC")                                                # their events: for the morning
+        self.assertEqual([(e["pr"], e["why"]) for e in json.loads(self.box.state_file("background/queue.json"))],
+                         [(215, "hours"), (220, "hours")])
+        now = self.review_now(215, TZ="UTC", FAKE_CLAUDE="hang")
+        self.assertEqual((now.returncode, now.stdout), (0, "api #215: review starting in the background\n"), now.stderr)
+        self.assertEqual((self.started(), self.queued(), self.counted()), (["pr-watch-api-215"], [220], 1),
+                         "its event's entry taken into the ask, counted now; 220's event waits for the hours")
+        self.stop(215)
+        self.cycle(TZ="UTC", FAKE_CLAUDE="hang")
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], [220]), "an event still waits")
+
+    def test_review_now_on_an_event_in_line_when_the_hours_ended_starts_it(self):
+        """Its event came in the hours and waited behind another pass until they ended: the press starts it now,
+        counted once, as its event was."""
+        self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "19:00"}))
+        os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)
+        with open(os.path.join(self.box.state, "background", "queue.json"), "w") as out:
+            json.dump([{"repo": "api", "pr": 215, "lines": 2, "why": "auto", "at": "2026-09-30T18:50:00Z"}], out)
+        self.set_clock(minutes=11 * 60)                                     # 21:00 UTC
+        now = self.review_now(215, TZ="UTC", FAKE_CLAUDE="hang")
+        self.assertEqual((now.returncode, now.stdout), (0, "api #215: review starting in the background\n"), now.stderr)
+        self.assertEqual((self.started(), self.queued(), self.counted()), (["pr-watch-api-215"], [], 0))
+
+    def test_review_now_in_line_starts_outside_the_hours(self):
+        """Asked for in the hours, still in line when they end (another pass ran): it starts at the next turn, also
+        after the hours; so does one asked for by an older version, which waited for the hours."""
+        self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "19:00"}))
+        entry = {"repo": "api", "pr": 215, "lines": 2, "why": "hours", "at": "2026-09-30T20:51:28Z", "asked": True}
+        os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)
+        with open(os.path.join(self.box.state, "background", "queue.json"), "w") as out:
+            json.dump([entry], out)
+        self.set_clock(minutes=11 * 60)                                     # 21:00 UTC
+        self.cycle(TZ="UTC", FAKE_CLAUDE="hang")
+        self.assertEqual((self.started(), self.queued(), self.counted()), (["pr-watch-api-215"], [], 1))
+
     def test_review_now_says_why_it_waits_or_does_not_start(self):
         self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "19:00"}, max_lines=100))
         self.set_clock(minutes=11 * 60)                                     # 21:00 UTC
-        waits = self.review_now(215, TZ="UTC")
-        self.assertEqual((waits.returncode, waits.stdout),
-                         (0, "api #215 waits for the working hours: its review starts at 08:00\n"), waits.stderr)
-        self.assertEqual([entry["why"] for entry in json.loads(self.box.state_file("background/queue.json"))], ["hours"])
-        self.assertEqual((self.box.tmux(), self.counted()), ([], 0), "nothing starts, nothing counted yet")
+        self.box.repo("acme/api", lambda data: data.update(main_sha="7" * 40))   # main moved after 203's approval
+        for number in (203, 203):                                           # the orders case: at once, at any hour
+            nothing = self.review_now(number, TZ="UTC")
+            self.assertEqual((nothing.returncode, nothing.stderr),
+                             (1, "api #203: nothing new since the last pass at 2030000\n"))
+        self.assertEqual((self.queued(), self.box.tmux(), self.counted()), ([], [], 0), "nothing queued, nothing counted")
         self.set_clock()                                                    # 10:00 UTC, in the hours
         refused = {number: self.review_now(number, TZ="UTC") for number in (209, 199, 212, 203)}
         self.assertEqual([(found.returncode, found.stderr) for found in refused.values()],
                          [(1, "api #209: no review: it has 291 lines, over automatic review's limit of 100 "
                               "(⚙ Settings)\n"),
                           (1, "api #199 is your own PR: no review\n"), (1, "api #212 is a draft: no review\n"),
-                          (1, "api #203: no review: nothing new since its last pass\n")])   # approved at its head
+                          (1, "api #203: nothing new since the last pass at 2030000\n")])
         self.box.edit_config(lambda c: c["auto_review"].update(max_lines=None, max_per_day=1))
         with open(os.path.join(self.box.state, "review-count.json"), "w") as out:   # today, here and in UTC
             json.dump({datetime.now().date().isoformat(): 1, datetime.now(timezone.utc).date().isoformat(): 1}, out)
@@ -1649,7 +1698,7 @@ class Background(unittest.TestCase):
         self.assertEqual(claimed.returncode, 0, claimed.stdout + claimed.stderr)
         self.assertEqual(self.review_now(209, TZ="UTC").stderr, "api #209: session c1c2c3c4 reviews it now\n",
                          "a session you opened reviews it")
-        self.assertEqual((self.queued(), self.box.tmux(), self.counted()), ([215], [], counted), "none counted")
+        self.assertEqual((self.queued(), self.box.tmux(), self.counted()), ([], [], counted), "none counted")
 
     def test_a_step_the_session_was_refused_is_in_the_errors_panel_once(self):
         """Seen live: a background session was refused six steps (don't-ask mode), and nothing told the person."""
@@ -2000,16 +2049,16 @@ class Background(unittest.TestCase):
         self.assertEqual((self.started(), self.queued(), self.counted()), (["pr-watch-api-215"], [], before),
                          "it starts now, counted once as its event was")
 
-    def test_review_now_in_the_quiet_wait_after_the_hours_ended_says_it_waits_for_them(self):
+    def test_review_now_in_the_quiet_wait_after_the_hours_ended_starts_it(self):
         self.quiet(15)
         self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "10:05"}))
         self.working()
         self.cycle(TZ="UTC")                                                # 10:00: in the hours, in line
         self.set_clock(minutes=6)                                           # 10:06: the hours ended, still quiet-waiting
-        late = self.review_now(215, TZ="UTC")
-        self.assertEqual((late.returncode, late.stdout),
-                         (0, "api #215 waits for the working hours: its review starts at 08:00\n"), late.stderr)
-        self.assertEqual((self.started(), self.queued()), ([], [215]))
+        late = self.review_now(215, TZ="UTC", FAKE_CLAUDE="hang")
+        self.assertEqual((late.returncode, late.stdout), (0, "api #215: review starting in the background\n"),
+                         late.stderr)
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []), "the hours never hold it")
 
     def test_model_and_effort_reach_claude_only_when_chosen(self):
         self.quiet(0, model="sonnet", effort="low")

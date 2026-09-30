@@ -677,15 +677,27 @@ def interval_of(config):
 def ask_check(config):
     """Asks the watcher for a PR check at its next tick (10 s), as Check now does (CHECK_NOW_FILE), e.g. when a review
     pass ended, so the watcher's facts follow it at once. Only while it checks by itself: never paused, shut down, in
-    Manual (only Check now checks then) or outside the working hours (the slow check, or none, is theirs). True when
-    asked."""
-    if off_state(config) or pause_state(config) or not interval_of(config) or after_hours(config):
+    Manual (only Check now checks then) or outside the working hours (the slow check, or none, is theirs), unless a
+    PR asked for with Review now waits in line: what you press runs now. True when asked."""
+    if off_state(config) or pause_state(config) or not interval_of(config) or (after_hours(config)
+                                                                               and not asked_in_line(config)):
         return False
     try:
         with open(os.path.join(config["state_dir"], CHECK_NOW_FILE), "a"):
             return True
     except OSError:
         return False
+
+
+def asked_in_line(config):
+    """True when a PR asked for with Review now waits in line for a background pass (<state_dir>/background/
+    queue.json, bin/background.py)."""
+    try:
+        with open(os.path.join(config["state_dir"], "background", "queue.json")) as source:
+            entries = json.load(source)
+    except (OSError, ValueError):
+        return False
+    return isinstance(entries, list) and any(isinstance(entry, dict) and entry.get("asked") for entry in entries)
 
 
 def after_hours_every(config):
@@ -2477,16 +2489,17 @@ def working_hours(config, now=None):
             "text": text}
 
 
-def review_decision(config, repo, lines, done_today=None, now=None):
-    """(auto, text) for one event: ("auto") or ("notify only (<reason>)"). Nothing is counted here."""
+def review_decision(config, repo, lines, done_today=None, now=None, hours=True):
+    """(auto, text) for one event: ("auto") or ("notify only (<reason>)"). Nothing is counted here. hours False:
+    a Review now, which the working hours never hold."""
     settings = config["auto_review"]
     if not settings.get("enabled", True):
         return False, "notify only (off)"
     if not repo.get("auto_review", True):
         return False, "notify only (repo off)"
-    hours = working_hours(config, now)
-    if not hours["active"]:
-        return False, f"{OUTSIDE}{hours['window']})"
+    window = working_hours(config, now)
+    if hours and not window["active"]:
+        return False, f"{OUTSIDE}{window['window']})"
     max_lines = settings.get("max_lines")
     if max_lines and lines is not None and lines > int(max_lines):
         return False, f"notify only (over {int(max_lines)} lines)"

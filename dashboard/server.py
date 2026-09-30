@@ -46,8 +46,8 @@ while someone looks at it.
                            released, its lock dismissed), Close closes a finished pass's window now (DRY_RUN=1:
                            says it would), or
                            {"action": "review-now", "repo": "<short name>", "pr": <number>}: Review now, that PR in
-                           line for a background pass, decided as its event would be (outside the working hours it
-                           waits for them; with nothing new since its last pass, over the size or the daily limit
+                           line for a background pass, decided as its event would be, at any hour (the working hours
+                           never hold it; with nothing new since its last pass, over the size or the daily limit
                            it does not start: the message says so), and started at once when no pass runs or starts
                            and the watcher is not paused, or
                            {"action": "interval", "seconds": 0|60|300|900|1800|3600}: a header preset; sets
@@ -1519,11 +1519,11 @@ class Turn:
 
 def review_now(name, number, turn=None):
     """Review now on a card: the PR in line for a background pass (bin/background.py review_now: nothing new since
-    its last pass, its working hours, size and daily limit say why it waits or does not start). Only that: several
-    cards may be pressed at once, each put in line in press order. Returns (ok, message, start): start is the start
-    step to run once the answer is sent (start_review), when it may start now: a first clone or a fetch takes a
-    while, and the page shows the pass once it runs. turn: its Turn, taken as the request came in. DRY_RUN=1: says
-    what it would do."""
+    its last pass, its size and daily limit say why it does not start; the working hours never hold it). Only that:
+    several cards may be pressed at once, each put in line in press order. Returns (ok, message, start): start is
+    the start step to run once the answer is sent (start_review), when it may start now: a first clone or a fetch
+    takes a while, and the page shows the pass once it runs. turn: its Turn, taken as the request came in.
+    DRY_RUN=1: says what it would do."""
     config = prwatch.load()
     repo = next((entry for entry in config["repos"] if entry["name"] == name), None)
     if repo is None or not isinstance(number, int):

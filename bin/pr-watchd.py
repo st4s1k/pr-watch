@@ -76,8 +76,8 @@ the hours.
    starts it alone, prwatch.quiet_due; not in Manual or paused).
    A pass over its time limit is stopped (and put back in line once), and a finished one's window closes after its
    time open for questions; between two cycles (Manual, a pause) the time keeper in tmux session pr-watch-timer does
-   that. Review now on a card puts a PR first in line and starts it at once when none runs. Lines in actions.log:
-   "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...".
+   that. Review now on a card puts a PR in line (asks in press order) and starts it at once when none runs. Lines
+   in actions.log: "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...".
 
 Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for
 the same PR replaces the older), else osascript. Text: "api #209: reply from james".

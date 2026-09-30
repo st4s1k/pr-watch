@@ -1225,8 +1225,8 @@ class Background(unittest.TestCase):
         with open(os.path.join(self.box.state, "background", "start.lock"), "w") as held:
             fcntl.flock(held, fcntl.LOCK_EX)                                # another PR's start: its fetch runs
             starting = self.review_now(220)
-        self.assertEqual(starting.stdout, "api #220 is first in line: it starts at the first Check now after the "
-                                          "review starting now\n", starting.stderr)
+        self.assertEqual(starting.stdout, "api #220 is 3rd in line: it starts at the first Check now after api "
+                                          "#209\n", starting.stderr)   # in press order, behind 215 and 209
         self.assertEqual((self.box.tmux(), self.queued()), ([], [209, 215, 220]))
 
     def quiet(self, minutes=5, **more):

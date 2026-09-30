@@ -1209,25 +1209,54 @@ def unblock(name, number, ids=None, preview=False):
     return True, f"{name} #{number} unblocked", listed
 
 
-def review_now(name, number):
+class Turn:
+    """One Review now press's place: presses read GitHub side by side, then each goes in line once every press that
+    came in before it has (or was refused), so the line keeps press order also when an earlier one reads longer."""
+    lock, issued, low, finished = threading.Condition(), 0, 0, set()   # low: the first press not finished yet
+
+    def __init__(self):
+        with Turn.lock:
+            self.number, Turn.issued = Turn.issued, Turn.issued + 1
+
+    def __enter__(self):
+        with Turn.lock:
+            Turn.lock.wait_for(lambda: Turn.low == self.number)
+
+    def __exit__(self, *failure):
+        self.finish()
+
+    def finish(self):                                     # once: after its turn, or when refused before it
+        with Turn.lock:
+            if self.number < Turn.low:
+                return
+            Turn.finished.add(self.number)
+            while Turn.low in Turn.finished:
+                Turn.finished.discard(Turn.low)
+                Turn.low += 1
+            Turn.lock.notify_all()
+
+
+def review_now(name, number, turn=None):
     """Review now on a card: the PR in line for a background pass (bin/background.py review_now: nothing new since
-    its last pass, its working hours, size and daily limit say why it waits or does not start), and the start step
-    at once, in a thread of its own, when it may start now: a first clone or a fetch takes a while, and the page
-    shows the pass once it runs.
-    Returns (ok, message). DRY_RUN=1: says what it would do."""
+    its last pass, its working hours, size and daily limit say why it waits or does not start). Only that: several
+    cards may be pressed at once, each put in line in press order. Returns (ok, message, start): start is the start
+    step to run once the answer is sent (start_review), when it may start now: a first clone or a fetch takes a
+    while, and the page shows the pass once it runs. turn: its Turn, taken as the request came in. DRY_RUN=1: says
+    what it would do."""
     config = prwatch.load()
     repo = next((entry for entry in config["repos"] if entry["name"] == name), None)
     if repo is None or not isinstance(number, int):
-        return False, "which PR?"
+        return False, "which PR?", None
     if DRY_RUN:
-        return True, f"{name} #{number}: would put it in line for a review (dry run)"
+        return True, f"{name} #{number}: would put it in line for a review (dry run)", None
+    turn = turn or Turn()
     try:
-        ok, message, start = background.review_now(config, repo, number)
+        ok, message, start = background.review_now(config, repo, number, turn=turn)
     except Exception as failure:                          # gh could not read the PR, or the check failed
-        return False, f"{name} #{number}: no review: {prwatch.one_line(failure, 200)}"
-    if start:
-        threading.Thread(target=start_review, args=(config,), daemon=True).start()
-    return ok, message
+        return False, f"{name} #{number}: no review: {prwatch.one_line(failure, 200)}", None
+    finally:
+        turn.finish()                                     # also a press refused before its turn: the next go on
+    return ok, message, config if start else None
 
 
 def start_review(config):
@@ -2657,10 +2686,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200 if ok else 500, {"ok": ok, "message": message, "status": status()})
             return
         if action == "review-now":
-            number = str(request.get("pr"))
-            ok, message = review_now(str(repo or ""), int(number) if number.isdigit() else None)
+            turn, number = Turn(), str(request.get("pr"))  # its place in press order: taken first
+            try:
+                ok, message, start = review_now(str(repo or ""), int(number) if number.isdigit() else None, turn)
+            finally:
+                turn.finish()                             # a press refused before it had one: the next go on
             cache["at"] = 0.0
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
+            if start:                                     # after the answer: the page never waits for a start
+                threading.Thread(target=start_review, args=(start,), daemon=True).start()
             return
         if action in ("review-stop", "review-close"):
             try:

@@ -561,7 +561,7 @@ const ICON = {
 const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], resolved: ["me", "check"], main: ["me", "main"],
   held: ["amber", "lock"], released: ["green", "unlock"], replaced: ["", "lock"], failed: ["red", "error"],
   recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
-let state = null, busy = false, acted = 0, resumedAt = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
+let state = null, busy = 0, acted = 0, resumedAt = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
 const OPEN_SETTINGS = location.hash === "#settings";
 let tab = "all";
 let recentPage = 1;                                     // Recent's page: kept across the 10 s refresh, 1 on a new tab
@@ -953,7 +953,7 @@ function cardOf(pr) {
   const reviewNow = asked ? `<button class="linkbtn revnow" disabled title="In line for a background review: the line under the title says when it starts">Queued ✓</button>`
     : reviewNowPending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
     : bg.active && pr.turn === "me" && (!pr.queued || quiet) && !pr.claim   // also after a pass that was stopped or failed; in the quiet wait: no wait
-    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this PR in the background now: it goes first in line, and starts at once when no other review runs">Review now</button>` : "";
+    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs">Review now</button>` : "";
   const unblock = pr.rebaseBlock && !pr.liveLock && !pr.holdOverFinding   // dismissing it would lift your finding
     ? `<button class="linkbtn unblock" data-unblock="${esc(key)}" title="Dismiss the Stale-main guard's hold on this PR">Unblock</button>` : "";
   const acts = reviewNow || unblock ? `<span class="acts">${reviewNow}${unblock}</span>` : "";
@@ -973,10 +973,12 @@ function queuedHtml(pr) {                               // Review now's answer, 
   const bg = state.background || {}, q = pr.queued, running = (bg.running || []).map(k => k.replace("#", " #"));
   const hours = (state.autoReview || {}).hours || {}, manual = Number((state.watcher || {}).interval) === 0;
   const place = q.place > 1 ? `${ordinal(q.place)} in line · ` : "";
+  const ahead = q.place > 1 ? allPrs().filter(p => p.queued && p.queued.place === q.place - 1)
+    .map(p => `${p.repo} #${p.number}`) : running;      // the one it starts after: the PR before it in line, or the pass
   const text = q.why === "hours" || hours.active === false ? `Review queued · starts at ${hours.from || "the start of the hours"}`
     : (state.watcher || {}).paused ? `Review queued · starts when you resume`
-    : running.length ? `Review queued · ${place}starts ${manual ? "at the first Check now " : ""}after ${running.join(", ")}`
-    : bg.failing ? `Review queued · can't start yet: ${bg.failing.why}`
+    : bg.failing && !running.length ? `Review queued · can't start yet: ${bg.failing.why}`
+    : ahead.length ? `Review queued · ${place}starts ${manual ? "at the first Check now " : ""}after ${ahead.join(", ")}`
     : q.place > 1 ? `Review queued · ${place}starts after the one before it` : "";
   return `<div class="bgline queued"><span class="meta">${text ? esc(text) : ICON.spinner + "Review starting…"}</span></div>`;
 }
@@ -1224,23 +1226,31 @@ async function post(path, body) {
 }
 // early: the change as the page shows it at once (Pause, Resume, an interval preset); the server's answer, with the
 // state after the change, then replaces it, and an answer without one puts back what the server says
+// Each control is busy only for its own request (the pause button, a switch, one card's Review now): the others stay
+// usable meanwhile. busy counts the requests on their way: an answer's state replaces the page's only when no other
+// is out (it may predate that one's change); else the page reads the status once the last one is back
+const locks = new Set();
+let behind = false;
 async function act(action, control, extra = {}, early = null) {
-  if (busy) return;
-  busy = true; acted++;
+  const lock = control && control.id || [action.replace(/-(on|off)$/, ""), extra.repo || "", extra.pr || ""].join(":");
+  if (locks.has(lock)) return;
+  locks.add(lock); busy++; acted++;
   if (control) control.classList.add("busy");
   if (early && state) { early(state.watcher); render(); }
   let undo = !!early;
   try {
     const body = await post("/api/action", Object.assign({action}, extra));
-    if (body.status) { state = body.status; render(); undo = false; }
+    if (body.status && busy === 1) { state = body.status; render(); undo = false; }
+    else if (body.status) { behind = true; undo = false; }
     toast(body.message || action, !body.ok);
     return body;
   } catch (failure) {
     toast("Action failed: the dashboard did not answer", true);
   } finally {
-    busy = false;
+    locks.delete(lock); busy--;
     if (control) control.classList.remove("busy");
-    if (undo) load();
+    if (!busy && (undo || behind)) { behind = false; load(); }
+    else if (undo) behind = true;
   }
 }
 
@@ -1401,16 +1411,19 @@ async function endSession(button) {                     // Stop asks first: the 
 async function reviewNow(button) {                      // in line for a background pass; the toast and the card say what next
   const key = button.dataset.revnow, [repo, pr] = key.split("#");
   reviewNowPending.add(key); delete reviewNowSaid[key]; renderPrs();   // the button answers at once
-  while (busy) await new Promise(done => setTimeout(done, 100));   // another control's answer first
   const body = await act("review-now", null, {repo, pr: Number(pr)});
   reviewNowPending.delete(key);
   if (!body) { renderPrs(); return; }
+  const find = s => ((s && s.repos) || []).flatMap(r => r.prs || []).find(p => p.repo === repo && p.number === Number(pr));
+  const mine = find(state), told = find(body.status);   // another press still out: its card's line from this answer
+  if (state !== body.status && mine && told) mine.queued = told.queued;
   const card = allPrs().find(p => p.repo === repo && p.number === Number(pr));
   if (!body.ok && card) reviewNowSaid[key] = {text: body.message.replace(/^\S+ #\d+: /, ""), facts: cardFacts(card)};
   renderPrs();
 }
 async function unblockPr(repo, pr) {                    // only the guard's own holds; lists each one first
-  if (busy) return;
+  const lock = `unblock:${repo}:${pr}`;
+  if (locks.has(lock)) return;
   let preview;
   try { preview = await post("/api/unblock", {repo, pr, preview: true}); }
   catch (e) { toast("Unblock failed: the dashboard did not answer", true); return; }
@@ -1421,14 +1434,19 @@ async function unblockPr(repo, pr) {                    // only the guard's own 
     buttons: [{label: "Cancel", value: "cancel"}, {label: holds.length === 1 ? "Dismiss 1 hold" : `Dismiss ${holds.length} holds`, value: "go", danger: true}],
     focus: "cancel"});
   if (choice !== "go") return;
-  busy = true;
+  locks.add(lock); busy++; acted++;
   try {
     const body = await post("/api/unblock", {repo, pr, ids: holds.map(h => h.id)});
-    if (body.status) { state = body.status; render(); }
+    if (body.status && busy === 1) { state = body.status; render(); }
+    else behind = true;                                 // read again once the last request is back
     toast(body.message || "Unblock sent", !body.ok);
   } catch (failure) {
     toast("Unblock failed", true);
-  } finally { busy = false; }
+    behind = true;
+  } finally {
+    locks.delete(lock); busy--;
+    if (!busy && behind) { behind = false; load(); }
+  }
 }
 
 $("powerBtn").onclick = powerOrShutDown;
@@ -1442,7 +1460,7 @@ $("autoReview").onchange = e => act(e.target.checked ? "auto-review-on" : "auto-
 $("autoCount").onclick = e => e.preventDefault();       // the count under the switch's name does not flip it
 $("hoursFrom").onchange = saveHours;
 $("hoursTo").onchange = saveHours;
-document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => act(a.dataset.action));
+document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => act(a.dataset.action, a));
 document.querySelectorAll('#presets [data-interval="0"], #chip .hand').forEach(el => el.innerHTML = ICON.hand);
 document.querySelectorAll("#presets [data-interval]").forEach(b => b.onclick = () => setEvery(Number(b.dataset.interval)));
 $("coffeeBtn").onclick = showCoffee;

@@ -125,7 +125,8 @@ shipped is in `CHANGELOG.md`.
   Why: a stopped pass left its PR with no way back but a new event; a pass that hits the limit twice will likely hit
   it again, and each try uses usage.
 - **Review now follows the rules of an event: only a PR with something new since its last pass, in the working
-  hours, within the size limit and the daily limit (and it counts toward it). It puts the PR first in line.**
+  hours, within the size limit and the daily limit (and it counts toward it). It puts the PR ahead of the ones that
+  only came in; several go in the order they were pressed.**
   Why: those limits are how a person keeps automatic review within their usage plan; the button must not be a way
   around them. A card can still show Your turn for a moment after its pass: pressed then, it would be counted and
   then dropped without a word. The person asked for that PR, so it goes before the ones that only came in.

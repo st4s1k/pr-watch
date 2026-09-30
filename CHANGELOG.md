@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Review now on several cards at once
+- **Fixed** Review now can be pressed on several cards one after the other. Each card waits only for its own answer;
+  the other cards, Pause and the switches stay usable meanwhile.
+- **Changed** Several presses go in line in the order you pressed them, ahead of the PRs that only came in. Each card
+  says its place and the PR it starts after ("2nd in line · starts after web #81").
+- **Changed** A press only puts the PR in line and answers; the review starts right after the answer. Review now reads
+  only its own PR on GitHub, not every PR of the repo, so the answer comes sooner.
+
 ## v1.13.0 · 2026-09-30
 
 ### Jira team and tickets folder in the setup

@@ -140,6 +140,11 @@ shipped is in `CHANGELOG.md`.
   by hand elsewhere shows from its lock on GitHub.
   Why: the maintainer: "UI was out of date showing your turn, and not showing same steps in sync with github lock
   progress"; the GitHub data is read every 20 s or slower, the local files at no cost.
+- **A pass never starts for a head already reviewed with nothing new since.** The watcher reads the PR's mark
+  again just before it reports an event, and a background pass checks the PR again just before it starts; one
+  already reviewed leaves the line with one line in the actions log.
+  Why: the maintainer: "why are we reviewing again? did the checksum of the branch change?"; a check that read the
+  marks just before a pass saved its own reported the push again, and a second pass approved the same head.
 - **A background pass waits until its PR is quiet** (`auto_review.quiet_minutes`, default 5): each new event of the
   PR starts the wait again; Review now does not wait, Check now does. The daily limit still counts each event.
   Why: the maintainer: "is there a way to be more conservative on the token usage?"; one PR got three passes in ten

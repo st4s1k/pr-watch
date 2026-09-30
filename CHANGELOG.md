@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### No second pass for a head already reviewed
+- **Fixed** A PR could be reviewed twice on the same head: a check that read the review marks just before a pass
+  saved its own still reported the push, and a second pass followed. The watcher now reads the mark again before it
+  reports an event.
+- **Fixed** Before a background pass starts, the PR is checked again: one already reviewed at its head with nothing
+  new since does not start and leaves the line ("already reviewed at 7a39580, nothing new since", once in the
+  actions log).
+
 ## v1.21.0 · 2026-09-30
 
 ### A panel from the menu-bar icon

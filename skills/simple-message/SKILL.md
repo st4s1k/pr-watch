@@ -114,6 +114,8 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   question and two fyis") and put each ask first in its item. **Why:** 2026-09-29, three questions to the
   architect got no reply; two were already answered by the architect's own docs, and every ask sat at the end
   of a long paragraph. The maintainer: "maybe the points are too obfuscated?"
+  Same for a closing "ok?" on a limit nobody can change: 2026-09-30, "a crash can still leave a gap, ok?" was
+  left open in a ticket as a question; the maintainer: "I thought we resolved all". State the limit as a fact.
 
 - **Cite the architecture as named links.** In a question to the architect, name the rule it rests on as a
   link whose words say what it is, "[the refund cut-off rule](…#when-a-refund-is-allowed)",

@@ -44,6 +44,9 @@ At the end of each cycle, tick():
     (<claude config>/projects/<folder>/<session id>.jsonl) is read for steps Claude Code refused ("Permission to use
     Bash has been denied"): each one goes to errors.log once, as a warning with the command, so a gap in the list
     below is seen;
+  - before a queued PR starts, its line is checked again (`watch-prs.py check <repo> <pr>`): a PR marked meanwhile
+    at the same head with nothing new since (a pass that ended just after a check read the marks) does not start
+    ("already reviewed at 7a39580", once in actions.log) and leaves the line;
   - queued PRs that no longer need a pass (marked, merged, closed) are dropped, and so is the whole queue while
     background sessions are off (automatic review off, auto_review.background false, tmux, claude or the skill
     missing);
@@ -564,9 +567,19 @@ def start_next(config, needs, now):
             skip.add(repo["name"])
             said += not_started(config, failing, repo, entry, failure, now)
             continue
-        started_again(config, failing, repo["name"])
         if prwatch.off_state(config) or prwatch.pause_state(config):   # Shut down or Pause during the clone or
             break                                                      # fetch: it stays in line, nothing starts
+        try:                                              # marked while it waited (a pass that ended just
+            line = waiting_line(repo, entry["pr"])        # after a check read the marks): no second pass
+        except Exception as failure:
+            skip.add(repo["name"])
+            said += not_started(config, failing, repo, entry, failure, now)
+            continue
+        started_again(config, failing, repo["name"])
+        if line is None:
+            queue(config, repo, entry["pr"], None, None)
+            said.append((f"{tag}: background review not started: {nothing_new(config, repo, entry['pr'])}", None))
+            continue
         try:
             with locked(path):
                 sessions = load(path, {})
@@ -1036,6 +1049,18 @@ def waiting_line(repo, number):
         last = (run.stderr.strip().splitlines() or ["watch-prs.py check failed"])[-1]
         raise RuntimeError(prwatch.one_line(re.sub(r"^\w*(Error|Exception): ", "", last), 200))
     return next((line for line in run.stdout.splitlines() if line.startswith(f"PR {number} ")), None)
+
+
+def nothing_new(config, repo, number):
+    """Why a PR in line needs no pass any more: "already reviewed at 7a39580, nothing new since" when it is marked at
+    its head, else (closed, a draft, gh not answering) "it needs no review now"."""
+    head = (load(prwatch.review_state_file(config, repo), {}).get(str(number)) or {}).get("head")
+    try:
+        now = head and prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
+                                  "headRefOid", timeout=60)["headRefOid"]
+    except Exception:
+        now = None
+    return f"already reviewed at {head[:7]}, nothing new since" if head and head == now else "it needs no review now"
 
 
 def starting(config):

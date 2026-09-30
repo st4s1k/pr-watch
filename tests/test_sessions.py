@@ -1475,6 +1475,64 @@ class Background(unittest.TestCase):
         self.cycle(PR_WATCH_TICK="1")
         self.assertEqual((self.started(), self.queued()), ([], [215]), "paused: nothing starts")
 
+    def test_a_check_that_read_the_marks_before_a_pass_marked_its_pr_reports_no_event(self):
+        """Seen live: a check read the marks, a pass marked its PR, and the check still reported the push it had
+        reviewed; a second pass followed on the same head. The mark is read again before an event is reported."""
+        gate = os.path.join(self.box.home, "gate")
+        open(gate, "w").close()                                             # the check waits at its first gh call,
+        before = len(self.box.calls())                                      # the marks read already
+        check = subprocess.Popen(WATCH + ["check", "api"], cwd=REPO, env=dict(self.box.env, FAKE_GH_GATE=gate),
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(check.kill)
+        self.assertTrue(self.box.wait_for(lambda: len(self.box.calls()) > before), "the check runs")
+        self.mark(215, HEAD)                                                # the pass ends meanwhile
+        os.remove(gate)
+        out, err = check.communicate(timeout=60)
+        self.assertEqual(check.returncode, 0, err)
+        self.assertNotIn("PR 215 ", out)
+        self.assertIn("PR 209 ", out, "the other PRs are reported as before")
+
+    def test_a_pr_in_line_marked_meanwhile_does_not_start_and_a_new_push_does(self):
+        """A pass never starts for a head already reviewed with nothing new since: it leaves the line, said once."""
+        self.quiet(5)
+        self.box.edit_config(lambda c: c.update(check_interval=3600))
+        self.cycle()
+        self.assertEqual(self.queued(), [215])
+        self.mark(215, HEAD)                                                # reviewed meanwhile (a pass by hand)
+        tick = {"PR_WATCH_TICK": "1"}
+        self.set_clock(minutes=5, seconds=10)
+        self.cycle(**tick)
+        self.assertEqual((self.started(), self.queued()), ([], []))
+        self.set_clock(minutes=5, seconds=20)
+        self.cycle(**tick)
+        self.assertEqual(self.said(), ["api PR 215: background review not started: already reviewed at 2150000, "
+                                       "nothing new since"], "once")
+        self.push(215, "3" * 40)                                            # a real push after the mark
+        self.set_clock(minutes=6)
+        self.cycle()
+        self.set_clock(minutes=11, seconds=10)
+        self.cycle(**tick)
+        self.assertEqual(self.started(), ["pr-watch-api-215"], "reviewed as before")
+
+    def test_a_pr_in_line_waits_when_its_check_before_the_start_fails(self):
+        """gh fails on the check before the start: the PR stays in line, said once, and starts once gh answers."""
+        self.quiet(5)
+        self.box.edit_config(lambda c: c.update(check_interval=3600))
+        self.cycle()
+        flaky = os.path.join(self.box.home, ".fake-gh", "fixtures", "flaky.json")
+        with open(flaky, "w") as out:
+            json.dump([{"match": "pr view 215", "times": 9, "error": "HTTP 403: Forbidden"}], out)
+        self.set_clock(minutes=5, seconds=10)
+        self.cycle(PR_WATCH_TICK="1")                                       # its wait is over: the start step
+        self.set_clock(minutes=6)
+        self.cycle()                                                        # and the next check tries again
+        self.assertEqual((self.started(), self.queued()), ([], [215]))
+        self.assertEqual(len([line for line in self.said() if "not started: gh pr view: HTTP 403" in line]), 1, self.said())
+        os.remove(flaky)
+        self.set_clock(minutes=7)
+        self.cycle()
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []))
+
     def test_review_now_does_not_wait_for_a_quiet_pr(self):
         self.quiet(5)
         self.cycle()

@@ -280,29 +280,46 @@ def check_with_count(config, repo, only=None):
                 save(path, fresh)
     branch = default_branch(repo)
     latest = branch_sha(repo, branch)
-    lines, baselines = [], {}
+    baselines = {}
+
+    def reason_of(pr, seen):
+        number = str(pr["number"])
+        if seen is None:
+            return f"new PR by {pr['author']['login']}: {pr['title']}"
+        if pr["headRefOid"] != seen["head"]:
+            return f"pushed {seen['head'][:7]} -> {pr['headRefOid'][:7]}"
+        reviews = pr_reviews(repo, number)
+        who = others_since(repo, number, seen["at"], reviews)
+        resolved = [] if who else resolved_since(repo, number, seen, reviews, baselines)
+        if who:
+            return f"new replies or reviews from {', '.join(who)}"
+        if resolved:
+            return resolved_reason(resolved)
+        if latest != seen.get("main") and my_latest_review(repo, reviews) == "APPROVED":
+            return f"{branch} moved to {latest[:7]} after the approval"
+        return None
+
+    found = {}
     for pr in prs:
-        number, size = str(pr["number"]), pr["additions"] + pr["deletions"]
         if pr["author"]["login"] == repo["me"] or pr["isDraft"]:
             continue
-        seen = state.get(number)
-        reason = None
-        if seen is None:
-            reason = f"new PR by {pr['author']['login']}: {pr['title']}"
-        elif pr["headRefOid"] != seen["head"]:
-            reason = f"pushed {seen['head'][:7]} -> {pr['headRefOid'][:7]}"
-        else:
-            reviews = pr_reviews(repo, number)
-            who = others_since(repo, number, seen["at"], reviews)
-            resolved = [] if who else resolved_since(repo, number, seen, reviews, baselines)
-            if who:
-                reason = f"new replies or reviews from {', '.join(who)}"
-            elif resolved:
-                reason = resolved_reason(resolved)
-            elif latest != seen.get("main") and my_latest_review(repo, reviews) == "APPROVED":
-                reason = f"{branch} moved to {latest[:7]} after the approval"
+        reason = reason_of(pr, state.get(str(pr["number"])))
         if reason:
-            lines.append((size, f"PR {number} ({size} lines): {reason}"))
+            found[str(pr["number"])] = (pr, reason)
+    if found:                                         # a pass that ended while this check ran marked its PR: the
+        with locked(path):                            # marks read at the start are old for it (a second pass on
+            marks = load(path)                        # a head already reviewed)
+        for number, (pr, reason) in list(found.items()):
+            if marks.get(number) != state.get(number):
+                reason = reason_of(pr, marks.get(number))
+                if reason:
+                    found[number] = (pr, reason)
+                else:
+                    del found[number]
+    lines = []
+    for number, (pr, reason) in found.items():
+        size = pr["additions"] + pr["deletions"]
+        lines.append((size, f"PR {number} ({size} lines): {reason}"))
     if baselines:
         with locked(path):
             fresh = load(path)

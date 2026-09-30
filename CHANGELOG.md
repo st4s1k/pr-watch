@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.19.0 · 2026-09-30
 
 ### Events and Actions logs open in their own window
 - **Changed** **Events log** and **Actions log** open a Logs window instead of the file in another app: Events and

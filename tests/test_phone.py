@@ -247,6 +247,8 @@ class Phone(unittest.TestCase):
             self.assertIsNone(answer.headers["Set-Cookie"], "no cookie on the Mac")
         self.assertEqual(request(self.base, "/", "", host=NAME, login=ME, cookie=cookie, follow=False),
                          (302, f"/?t={self.token}"))
+        self.assertEqual(request(self.base, "/logs", "", host=NAME, login=ME, cookie=cookie, follow=False),
+                         (302, f"/logs?t={self.token}"), "the Logs window reloaded: itself again")
         self.assertEqual(request(self.base, "/", "", host=NAME, login=ME, cookie="pr-watch-token=old", follow=False)[0], 403)
         self.assertEqual(request(self.base, "/api/status", "", host=NAME, login=ME, cookie=cookie)[0], 403)
         self.assertEqual(request(self.base, "/api/action", "", host=NAME, login=ME, cookie=cookie,

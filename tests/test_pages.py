@@ -3144,7 +3144,7 @@ class Pages(unittest.TestCase):
 
     # ---------- the controls row, and its links in the tabs row ----------
 
-    LINKS = ["open-events", "open-log", "checkUpd", "activityBtn", "errorsBtn"]
+    LINKS = ["eventsLog", "actionsLog", "checkUpd", "activityBtn", "errorsBtn"]
     # what the Automatic review group can say: switched off (its hours stay, their state goes), then each state of
     # its hours; as [on, the hours' state]
     AUTO_STATES = {"off": "[false, '']", "all day": "[true, 'all day']", "active now": "[true, 'active now']",
@@ -3227,16 +3227,96 @@ class Pages(unittest.TestCase):
             with self.subTest(tabs=9, width=width):
                 self.assertEqual([list(line) for line in rows["tabs"]], [["tabs"], self.LINKS], "together, on a line of their own")
                 self.assertEqual(rows["tabs"][1]["errorsBtn"][1], right, "at its right end")
-        opened = len(self.box.lines("open.log"))
-        for action, log in (("open-events", "events.log"), ("open-log", "actions.log")):
-            page.click(f".tabrow [data-action='{action}']")
-            self.assertTrue(self.box.wait_for(lambda: len(self.box.lines("open.log")) > opened), f"{action} opened nothing")
-            self.assertTrue(self.box.lines("open.log")[-1][-1].endswith("/" + log), self.box.lines("open.log")[-1])
-            opened += 1
-            page.wait("!busy")
+        page.js("window.opened = []; window.open = (...args) => { opened.push(args); return null; }; 0")
+        for button, name in (("eventsLog", "events"), ("actionsLog", "actions")):
+            page.click(f".tabrow #{button}")
+            self.assertEqual(page.js("opened.pop()"), [f"/logs?t={self.token}#{name}", "prwatch-logs", "popup,width=1000,height=760"],
+                             "the Logs window, one of it, at that tab")
         page.js("window.asked = []; post = async path => { asked.push(path); return {ok: true, update: state.update}; }")
         page.click(".tabrow #checkUpd")
         self.assertEqual(page.wait("asked.length && asked"), ["/api/update/check"], "Check for updates looks now")
+        self.assertEqual(page.errors(), [])
+
+    # ---------- the Logs window ----------
+
+    def test_the_logs_window_groups_the_lines_by_day_and_follows_new_ones(self):
+        """/logs: Events and Actions tabs (the hash picks one), the lines grouped by day under Today, Yesterday or
+        the day in full, each with its time, repo tag and PR link; holds amber, errors red; a filter; the newest
+        at the bottom, and a line written to the file appears there by itself; scrolling up pauses the follow;
+        the last 1000 lines first, Show older for the rest; the foot names the file and its lines."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        _, base, token = box.start_server()
+        noon = datetime.now().replace(hour=12, minute=5, second=0, microsecond=0)
+        at = lambda days, minutes=0: (noon - timedelta(days=days, minutes=-minutes)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with open(os.path.join(box.state, "events.log"), "w") as log:
+            log.write(f"{at(3)} web PR 81 (120 lines): new PR by lena: Move the footer\n"
+                      f"{at(1)} api PR 209 (291 lines): new replies or reviews from james\n"
+                      f"{at(0)} web PR 80 (52 lines): pushed 0700000 -> 0800000\n")
+        with open(os.path.join(box.state, "actions.log"), "w") as log:
+            log.write(f"{at(0)} web PR 80: request changes: Checks ran against main@c0c0c0c; main is now b0b0b0b.\n"
+                      f"{at(0, 1)} api PR 205: gh pr review failed: HTTP 502\n"
+                      f"{at(0, 2)} web PR 80: dismiss 8001 (runs on main b0b0b0b)\n")
+        page = self.page(f"{base}/logs?t={token}#events", ready="document.querySelectorAll('.line').length === 3", box=box)
+        three = (noon - timedelta(days=3))
+        full = f"{('Monday Tuesday Wednesday Thursday Friday Saturday Sunday').split()[three.weekday()]} {three.day} " \
+               f"{'Jan Feb Mar Apr May Jun Jul Aug Sept Oct Nov Dec'.split()[three.month - 1]}"
+        self.assertEqual(page.js("[...document.querySelectorAll('.day h3')].map(h => h.textContent)"), [full, "Yesterday", "Today"])
+        self.assertEqual(page.js("[...document.querySelectorAll('.line')].map(l => [...l.children].map(c => c.textContent))"), [
+            ["12:05", "web", "#81", "(120 lines): new PR by lena: Move the footer"],
+            ["12:05", "api", "#209", "(291 lines): new replies or reviews from james"],
+            ["12:05", "web", "#80", "(52 lines): pushed 0700000 -> 0800000"]])
+        self.assertEqual(page.js("(a => [a.href, a.target])(document.querySelector('.line a.pr'))"),
+                         ["https://github.com/acme/web/pull/81", "_blank"])
+        self.assertEqual(page.js("[document.querySelector('[data-log=events]').classList.contains('on'), $('follow').checked,"
+                                 " $('footText').textContent, document.title]"),
+                         [True, True, "events.log · 3 lines · newest at the bottom", "Test PR watch · Logs"])
+        page.click("[data-log=actions]")
+        page.wait("location.hash === '#actions' && document.querySelectorAll('.line').length === 3")
+        self.assertEqual(page.js("[...document.querySelectorAll('.line')].map(l => l.className)"),
+                         ["line hold", "line error", "line plain"])
+        amber, red, plain = page.js("(() => { const probe = document.createElement('span'); document.body.append(probe);"
+                                    " const of = v => (probe.style.color = v, getComputedStyle(probe).color);"
+                                    " const out = [of('var(--amber)'), of('var(--red)'), of('var(--text)')]; probe.remove(); return out; })()")
+        self.assertEqual(page.js("[...document.querySelectorAll('.line .x')].map(x => getComputedStyle(x).color)"), [amber, red, plain])
+        page.js("$('filter').value = '205'; $('filter').dispatchEvent(new Event('input')); 0")
+        self.assertEqual(page.js("[...document.querySelectorAll('.line .pr')].map(p => p.textContent)"), ["#205"])
+        page.js("$('filter').value = 'nothing like it'; $('filter').dispatchEvent(new Event('input')); 0")
+        self.assertEqual(page.js("[document.querySelectorAll('.day').length, document.querySelector('.empty').textContent]"),
+                         [0, "No line matches “nothing like it”."])
+        page.js("$('filter').value = ''; $('filter').dispatchEvent(new Event('input')); 0")
+        with open(os.path.join(box.state, "actions.log"), "a") as log:   # enough to scroll, then one more, live
+            log.writelines(f"{at(0, 3)} web PR {100 + i}: unblocked from the dashboard\n" for i in range(60))
+        page.wait("document.querySelectorAll('.line').length === 63", timeout=10)
+        self.assertTrue(page.js("atBottom()"), "follow keeps the newest in view")
+        self.assertEqual(page.js("$('footText').textContent"), "actions.log · 63 lines · newest at the bottom")
+        with open(os.path.join(box.state, "actions.log"), "a") as log:
+            log.write(f"{at(0, 3)} web PR 99: unblocked from the dashboard\n")
+        page.js("Promise.all([follow(), follow(), showOlder()]) && 0")   # a slow answer while the next ask is due: once
+        page.wait("document.querySelectorAll('.line').length >= 64", timeout=10)
+        self.assertEqual(page.js("new Promise(done => setTimeout(() => done([document.querySelectorAll('.line').length, total]), 3500))"),
+                         [64, 64])
+        page.js("$('list').scrollTop = 0; $('list').dispatchEvent(new Event('scroll')); 0")
+        self.assertFalse(page.js("$('follow').checked"), "scrolling up pauses the follow")
+        page.js("$('follow').click(); 0")
+        self.assertTrue(page.js("atBottom()"))
+        with open(os.path.join(box.state, "actions.log"), "a") as log:
+            log.writelines(f"{at(0, 4)} api PR {300 + i}: unblocked from the dashboard\n" for i in range(1000))
+        page.js("location.hash = '#events'; 0")
+        page.wait("document.querySelector('[data-log=events]').classList.contains('on') && document.querySelectorAll('.line').length === 3")
+        self.assertFalse(page.js("!!$('older')"))
+        page.js("location.hash = '#actions'; 0")
+        page.wait("document.querySelectorAll('.line').length === 1000")
+        self.assertEqual(page.js("[document.querySelector('.line .pr').textContent, $('footText').textContent]"),
+                         ["#300", "actions.log · 1064 lines · newest at the bottom"], "the last 1000 first")
+        page.js("showOlder(); showOlder(); 0")               # pressed twice while it loads: once
+        page.wait("document.querySelectorAll('.line').length === 1064 && !$('older')")
+        time.sleep(0.5)
+        self.assertEqual(page.js("document.querySelectorAll('.line').length"), 1064)
+        self.assertEqual(page.js("[!!$('older'), document.querySelector('.line .pr').textContent]"), [False, "#80"])
+        self.assertTrue(page.js("!$('reveal').hidden"), "Show the file in Finder, on the Mac")
+        page.click("#reveal")
+        page.wait("$('toastText').textContent === 'actions.log shown in Finder'")
         self.assertEqual(page.errors(), [])
 
     # ---------- the update dialog and What's new ----------

@@ -32,7 +32,9 @@ while someone looks at it.
                            listed. Power on loads it again and checks at once (Manual or paused: none), or
                            {"action": "pause" [, "seconds": 3600] | "resume" | "run" | "blocker-on" |
                                       "blocker-off" [, "release": [...]] | notify-on|notify-off|auto-review-on|
-                                      auto-review-off|open-events|open-log}, or
+                                      auto-review-off}, or
+                           {"action": "reveal-log", "name": "events"|"actions"}: shows that log in Finder (open -R;
+                           a log not written yet: the state folder), the Logs window's second way, or
                            {"action": "repo-blocker-on|repo-blocker-off|repo-auto-review-on|repo-auto-review-off",
                             "repo": "<short name>" [, "release": ["web#80", ...]]}  -> pr-watch-ctl.sh, or
                            {"action": "review-stop|review-close", "repo": "<short name>", "pr": <number>}: a
@@ -107,6 +109,14 @@ while someone looks at it.
                            state folder, config, updates), one line each, for the Errors panel's Health section;
                            ?fresh=1 asks gh again. A problem it finds goes to errors.log. The server runs it every
                            5 min too (PR_WATCH_HEALTH_EVERY seconds in the tests)
+    GET  /logs             logs.html, the Logs window: events.log and actions.log, grouped by day, new lines live
+    GET  /api/logs         ?name=events|actions[&after=<end>|&before=<n>][&limit=1000]: that log's entries, oldest
+                           first, each {n (its byte offset), at, repo, number, url, kind (hold, error or plain),
+                           text}. No after/before: the last `limit`; after: the ones written since the answer that
+                           said that end; before: the last `limit` before entry n (Show older). With {file, path,
+                           end (where the next after starts), older (entries before the first sent), total (the
+                           file's entries; only without after and before), reset (the file was started again)}. A line with no time (an older log's multi-line error)
+                           is skipped, as everywhere
     GET  /api/activity     what pr-watch did under your name, newest first, a page at a time (?kind=&repo=&page=):
                            actions.log (holds, notes, releases, unblocks, background review sessions, updates),
                            settings.log (settings changes, team presets, an import, the watcher moved here) and the
@@ -210,8 +220,7 @@ AGE_OLD = 3 * 3600                                   # a card's age turns amber 
 ACTIONS = {"pause": "pause", "resume": "resume", "run": "run", "shutdown": "shutdown", "power-on": "power-on",
            "blocker-on": "blocker-on",
            "blocker-off": "blocker-off", "notify-on": "notify-on", "notify-off": "notify-off",
-           "auto-review-on": "auto-review-on", "auto-review-off": "auto-review-off",
-           "open-events": "events", "open-log": "log"}
+           "auto-review-on": "auto-review-on", "auto-review-off": "auto-review-off"}
 REPO_ACTIONS = {"repo-blocker-on": "blocker-on", "repo-blocker-off": "blocker-off",
                 "repo-auto-review-on": "auto-review-on", "repo-auto-review-off": "auto-review-off"}
 INTERVAL_PRESETS = (0, 60, 300, 900, 1800, 3600)    # the header's Manual (0) 1m 5m 15m 30m 1h
@@ -1004,6 +1013,62 @@ def tail(name, source, urls, count=80, hosts=None):
                       "repo": said["name"], "number": said["number"], "author": author,
                       "url": f"{url}/pull/{said['number']}" if url and said["number"] else None})
     return items
+
+
+LOG_NAMES = {"events": ("events.log", "event"), "actions": ("actions.log", "action")}
+LOG_LIMIT = 1000                                      # the Logs window's first load, and each Show older
+LOG_KINDS = {"held": "hold", "failed": "error"}       # amber and red; the rest plain
+
+
+def log_entries(name, after=None, before=None, limit=LOG_LIMIT):
+    """/api/logs: one log's entries, oldest first. Each entry's n is its byte offset in the file, so a follow
+    reads only what came after its last answer (end), and Show older asks for what lies before its first entry.
+    Only whole lines: one being written counts at the next ask. A file shorter than `after` was started again:
+    everything, with "reset"."""
+    file, source = LOG_NAMES[name]
+    path = os.path.join(WATCH_DIR, file)
+    answer = {"name": name, "file": file, "path": path, "lines": [], "end": 0, "older": False}
+    try:
+        with open(path, "rb") as log:
+            size = log.seek(0, os.SEEK_END)
+            if after is not None and after > size:
+                after, answer["reset"] = None, True
+            start = after or 0
+            log.seek(start)
+            data = log.read(max(0, (size if before is None else min(before, size)) - start))
+    except OSError:
+        return dict(answer, total=0)
+    config = prwatch.load(allow_missing=True)
+    urls = {repo["name"]: f"https://{repo['host']}/{repo['repo']}" for repo in config["repos"]}
+    whole = data[:data.rfind(b"\n") + 1]
+    entries, offset = [], start
+    for raw in whole.splitlines(keepends=True):
+        line = raw.decode("utf-8", "replace").rstrip("\n")
+        if LOG_LINE.match(line):
+            entries.append((offset, line))
+        offset += len(raw)
+    answer["end"] = start + len(whole)
+    if after is None:
+        if before is None:
+            answer["total"] = len(entries)
+        if len(entries) > limit:
+            entries, answer["older"] = entries[-limit:], True
+    elif len(entries) > limit:                        # a burst: the rest at the next ask
+        answer["end"] = entries[limit][0]
+        entries = entries[:limit]
+    for n, line in entries:
+        at, _, text = line.partition(" ")
+        said = prwatch.describe(text, source)
+        found = prwatch.PR_LINE.match(text)
+        repo = found.group("name") if found else said["name"] if said["name"] in urls and \
+            text.startswith(said["name"] + " ") else None
+        number = int(found.group("number")) if found else None
+        rest = text[found.end():].lstrip(":").strip() if found else text[len(repo):].strip() if repo else text
+        url = urls.get(repo)
+        answer["lines"].append({"n": n, "at": at, "repo": repo, "number": number, "text": rest,
+                                "kind": LOG_KINDS.get(said["kind"], "plain"),
+                                "url": f"{url}/pull/{number}" if url and number else None})
+    return answer
 
 
 def refresh():
@@ -2672,14 +2737,14 @@ class Handler(BaseHTTPRequestHandler):
         query = urllib.parse.parse_qs(parsed.query)
         given = query.get("t", [""])[0]
         self.keep_token = remote and given == TOKEN        # the phone: kept in a cookie (send)
-        if remote and not given and self.command == "GET" and parsed.path in ("/", "/index.html"):
+        if remote and not given and self.command == "GET" and parsed.path in ("/", "/index.html", "/logs"):
             cookie = SimpleCookie()                       # the page opened again without the token (a reload, a
             try:                                          # home-screen icon): back to it with the token, which the
                 cookie.load(self.headers.get("Cookie") or "")   # page then takes out of the address again
             except CookieError:
                 pass
-            if COOKIE in cookie and cookie[COOKIE].value == TOKEN:
-                self.send(302, b"", "text/plain", {"Location": f"/?t={TOKEN}"})
+            if COOKIE in cookie and cookie[COOKIE].value == TOKEN:   # the Logs window keeps its tab (the hash)
+                self.send(302, b"", "text/plain", {"Location": f"{'/logs' if parsed.path == '/logs' else '/'}?t={TOKEN}"})
                 return False
         if given != TOKEN:
             self.send(403, {"error": "forbidden"})
@@ -2742,6 +2807,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, presets_answer())
         elif path == "/api/health":
             self.send(200, health_answer(fresh=query.get("fresh") == ["1"]))
+        elif path == "/logs":
+            self.send(200, page("logs.html").encode(), "text/html; charset=utf-8")
+        elif path == "/api/logs":
+            name = query.get("name", [""])[0]
+            try:
+                where = {key: int(query[key][0]) for key in ("after", "before") if query.get(key, [""])[0]}
+                limit = min(max(int(query.get("limit", [LOG_LIMIT])[0]), 1), 5000)
+            except ValueError:
+                name = None
+            if name not in LOG_NAMES or len(where) > 1 or min(where.values(), default=0) < 0:
+                self.send(400, {"error": "which log? name=events or actions, and after or before as a number"})
+            else:
+                self.send(200, log_entries(name, limit=limit, **where))
         elif path == "/api/activity":
             self.send(200, activity(*(query.get(key, [""])[0] for key in ("kind", "repo", "page"))))
         elif path == "/api/phone":
@@ -2914,6 +2992,20 @@ class Handler(BaseHTTPRequestHandler):
                 ok, message = False, "which PR?"
             cache["at"] = 0.0
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
+            return
+        if action == "reveal-log":                       # the Logs window's "Show the file in Finder"
+            if request.get("name") not in LOG_NAMES:
+                self.send(400, {"ok": False, "message": "which log?"})
+                return
+            path = os.path.join(WATCH_DIR, LOG_NAMES[request["name"]][0])
+            there = os.path.exists(path)
+            result = subprocess.run(["open", "-R", path] if there else ["open", WATCH_DIR], capture_output=True,
+                                    text=True, timeout=30)
+            ok = result.returncode == 0
+            message = (f"{os.path.basename(path)} shown in Finder" if there else
+                       f"{os.path.basename(path)} is not written yet: its folder is open") if ok else \
+                f"Finder did not open: {(result.stderr or result.stdout).strip()[:200]}"
+            self.send(200 if ok else 500, {"ok": ok, "message": message})
             return
         if action == "interval":
             try:

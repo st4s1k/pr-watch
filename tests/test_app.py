@@ -121,6 +121,25 @@ class Source(unittest.TestCase):
         relaunch = self.method("relaunch")
         self.assertLess(relaunch.index("relaunching = true"), relaunch.index("NSApp.terminate(nil)"), "an update does not ask")
 
+    def test_its_own_pages_open_in_a_window_of_the_app_and_the_rest_in_the_browser(self):
+        """window.open of the dashboard's own address (the Logs window) makes one app window, remembered in size;
+        opened again it loads the page asked for in that window and brings it up; closing it closes only it. Any
+        other address goes to the browser. The setup's close question is only the dashboard window's."""
+        start = self.swift.index("func webView(_ webView: WKWebView, createWebViewWith")
+        opened = self.swift[start:self.swift.index("\n    }\n", start)]
+        for line in ('guard url.host == "127.0.0.1", url.port == dashboard?.port else {', "NSWorkspace.shared.open(url)",
+                     "if let open = logsWindow, let view = logsWeb {", "view.load(action.request)", "return view",
+                     "WKWebView(frame: .zero, configuration: configuration)", 'logs.setFrameAutosaveName("Logs")',
+                     'logs.title = "\\(bundleName) · Logs"', "logs.isReleasedWhenClosed = false", "logs.delegate = self"):
+            self.assertIn(line, opened)
+        start = self.swift.index("func webView(_ webView: WKWebView, decidePolicyFor action")
+        self.assertIn("if webView === logsWeb, action.sourceFrame.webView === web { logsWindow?.makeKeyAndOrderFront(nil) }",
+                      self.swift[start:self.swift.index("\n    }\n", start)], "opened again by its name: to the front")
+        closing = self.method("windowWillClose")
+        for line in ("closing === logsWindow else { return }", "logsWindow = nil", "logsWeb = nil"):
+            self.assertIn(line, closing)
+        self.assertIn("guard sender === window, web.url?.path == \"/setup\" else { return true }", self.method("windowShouldClose"))
+
     @unittest.skipUnless(SWIFTC, "no swiftc (Apple's Command Line Tools)")
     def test_it_typechecks(self):
         with Sandbox(config=False, seed=False) as box:    # swiftc leaves a folder in TMPDIR: the sandbox's

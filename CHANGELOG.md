@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.17.0 · 2026-09-30
 
 ### Spring and Spring Night themes
 - **Added** Two colour themes with the Spring Boot green: **Spring** on a light grey-green page, **Spring Night** on

@@ -43,7 +43,8 @@ STORAGE_OFF = ("Object.defineProperty(window, 'localStorage', {configurable: tru
 
 def themes():
     """{"light": {"--bg": "#f4f5f7", ...}, "dark (auto)": ..., "dark": ..., "ocean": ..., "cosmic": ...,
-    "steampunk": ...}, from the blocks that follow a "/* theme: <name> */" comment in common.css."""
+    "steampunk": ..., "spring": ..., "springnight": ...}, from the blocks that follow a "/* theme: <name> */"
+    comment in common.css."""
     with open(CSS) as source:
         text = source.read()
     found = {}
@@ -142,6 +143,9 @@ def pixel(page, x, y):
     return "#" + zlib.decompress(data)[1:4].hex()        # the filter byte, then the pixel: no filter changes a lone one
 
 
+# every theme but Auto, in the picker's order
+THEMES = ("light", "dark", "ocean", "cosmic", "steampunk", "spring", "springnight")
+
 # (text, on background): 4.5 is WCAG AA for text; the focus ring needs 3 against what it sits on
 TEXT_PAIRS = [("--text", "--bg"), ("--text", "--panel"), ("--text", "--grey-bg"), ("--muted", "--panel"),
               ("--muted", "--bg"), ("--muted", "--grey-bg"), ("--grey", "--grey-bg"), ("--blue", "--panel"),
@@ -155,7 +159,7 @@ TEXT_PAIRS = [("--text", "--bg"), ("--text", "--panel"), ("--text", "--grey-bg")
 class Colours(unittest.TestCase):
     def test_every_theme_has_every_token_and_both_darks_match(self):
         found = themes()
-        self.assertEqual(sorted(found), ["cosmic", "dark", "dark (auto)", "light", "ocean", "steampunk"])
+        self.assertEqual(sorted(found), sorted(THEMES + ("dark (auto)",)))
         names = set(found["light"])
         for name, tokens in found.items():
             self.assertEqual(set(tokens), names, name)
@@ -177,6 +181,21 @@ class Colours(unittest.TestCase):
                 with self.subTest(theme=name, pair=f"--focus on {background}"):
                     self.assertGreaterEqual(contrast(tokens["--focus"], tokens[background]), 3)
 
+    def test_every_theme_has_its_icon_and_swatch(self):
+        """The header's theme button shows the theme's icon, the picker its swatch: one of each for every theme."""
+        with open(os.path.join(REPO, "dashboard", "common.js")) as source:
+            script = source.read()
+        with open(os.path.join(REPO, "dashboard", "index.html")) as source:
+            page = source.read()
+        themes_list = re.search(r"const THEMES = \[(.*?)\n\];", script, re.S).group(1)
+        listed = re.findall(r'\{id: "([a-z]+)", name:', themes_list)
+        self.assertEqual(listed, ["auto"] + [theme for theme in THEMES])
+        icons = re.search(r"const THEME_ICON = \{(.*?)\n\};", script, re.S).group(1)
+        for theme in listed:
+            with self.subTest(theme=theme):
+                self.assertRegex(icons, rf"\n  {theme}: '<svg ")
+                self.assertRegex(page, rf"\.sw-{theme} \{{ background: ")
+
     def page_is_readable(self, name):
         """A theme that paints its own page: section titles, muted lines, links and "your turn" sit on it, so each
         passes 4.5 on every colour of it (page_colours)."""
@@ -185,6 +204,8 @@ class Colours(unittest.TestCase):
             for text in ("--text", "--muted", "--me", "--blue"):
                 with self.subTest(theme=name, pair=f"{text} on {background}"):
                     self.assertGreaterEqual(contrast(tokens[text], background), 4.5)
+            with self.subTest(theme=name, pair=f"--focus on {background}"):   # a ring on the page itself
+                self.assertGreaterEqual(contrast(tokens["--focus"], background), 3)
 
     def test_cosmic_sky_keeps_the_headings_readable(self):
         """The sky's gradient, also under the faint violet glows."""
@@ -197,6 +218,11 @@ class Colours(unittest.TestCase):
     def test_steampunk_page_keeps_the_headings_readable(self):
         """Gunmetal, also under the brass and verdigris glows."""
         self.page_is_readable("steampunk")
+
+    def test_spring_pages_keep_the_headings_readable(self):
+        """Spring's grey-green and Spring Night's night grey, also under their green glows."""
+        self.page_is_readable("spring")
+        self.page_is_readable("springnight")
 
     def test_steampunk_buttons_stay_off_white_under_the_mouse(self):
         """Under the mouse the filter scales a filled button's text and fill: Steampunk's own hover darkens, so
@@ -1751,7 +1777,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(bg), "rgb(15, 17, 21)")
         page.click("#themeBtn")                           # the header menu: two headings, each group's themes under it
         self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu .menuhead, #themeMenu [role=menuitemradio] b')].map(e => e.textContent)"),
-                         ["Default", "Auto", "Light", "Dark", "Colour themes", "Ocean Breeze", "Cosmic", "Steampunk"])
+                         ["Default", "Auto", "Light", "Dark", "Colour themes", "Ocean Breeze", "Cosmic", "Steampunk", "Spring",
+                          "Spring Night"])
         picked = "[document.getElementById('themeMenu').hidden, document.documentElement.dataset.theme," \
                  " [...document.querySelectorAll('#themeMenu [aria-checked=true]')].map(b => b.dataset.themePick)," \
                  " document.activeElement.dataset.themePick]"
@@ -1791,14 +1818,15 @@ class Pages(unittest.TestCase):
                                  " document.getElementById(g.getAttribute('aria-labelledby')).textContent,"
                                  " [...g.querySelectorAll('[role=menuitemradio] b')].map(b => b.textContent)])"),
                          [["group", "Default", ["Auto", "Light", "Dark"]],
-                          ["group", "Colour themes", ["Ocean Breeze", "Cosmic", "Steampunk"]]])
+                          ["group", "Colour themes", ["Ocean Breeze", "Cosmic", "Steampunk", "Spring", "Spring Night"]]])
         heads = page.js("[...document.querySelectorAll('#themeMenu .menuhead')].map(h => [h.textContent,"
                         " h.matches('button, a[href], input, [role], [tabindex]') || (h.focus(), document.activeElement === h),"
                         " h.getClientRects().length > 0])")
         self.assertEqual(heads, [["Default", False, True], ["Colour themes", False, True]], "shown, not items, no focus")
         self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu button, #themeMenu a[href], #themeMenu input,"
                                  " #themeMenu [tabindex]')].map(e => e.dataset.themePick)"),
-                         ["auto", "light", "dark", "ocean", "cosmic", "steampunk"], "only the themes can take the focus")
+                         ["auto", "light", "dark", "ocean", "cosmic", "steampunk", "spring", "springnight"],
+                         "only the themes can take the focus")
         self.assertEqual(page.js("document.activeElement.dataset.themePick"), "dark", "the current theme has the focus")
         self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu [aria-checked=true]')].map(b => b.dataset.themePick)"),
                          ["dark"])
@@ -1806,7 +1834,8 @@ class Pages(unittest.TestCase):
         for name, code in (("ArrowDown", 40), ("ArrowUp", 38), ("End", 35), ("ArrowDown", 40), ("ArrowUp", 38), ("Home", 36)):
             page.key(name, code)
             moves.append(page.js("document.activeElement.dataset.themePick"))
-        self.assertEqual(moves, ["ocean", "dark", "steampunk", "auto", "steampunk", "auto"], "over the headings, round the ends")
+        self.assertEqual(moves, ["ocean", "dark", "springnight", "auto", "springnight", "auto"],
+                         "over the headings, round the ends")
         page.key("Escape", 27)
         page.click("#gearBtn")                            # Settings: a label above each row, still one radio group
         page.wait("cfgLoaded && document.querySelector('#themeRadios input[value=\"dark\"]').checked")
@@ -1815,7 +1844,8 @@ class Pages(unittest.TestCase):
                        " new Set([...r.children].map(l => l.getBoundingClientRect().top)).size,"
                        " r.previousElementSibling.getBoundingClientRect().bottom <= r.getBoundingClientRect().top])")
         self.assertEqual(rows, [["themegroup", "Default", ["auto", "light", "dark"], 1, True],
-                                ["themegroup", "Colour themes", ["ocean", "cosmic", "steampunk"], 1, True]])
+                                ["themegroup", "Colour themes", ["ocean", "cosmic", "steampunk", "spring", "springnight"], 2,
+                                 True]])
         self.assertEqual(page.js("document.querySelectorAll('#settings [role=radiogroup]:not(.presets)').length"), 1)
         self.assertEqual(page.js("[...new Set([...document.querySelectorAll('#themeRadios input')].map(i => i.name))]"), ["theme"])
         page.js("document.querySelector('#themeRadios input[value=\"dark\"]').focus()")
@@ -1893,7 +1923,7 @@ class Pages(unittest.TestCase):
                         "the band adds no sideways scroll")
         page.click('#themeMenu [data-theme-pick="light"]')
         self.assertEqual(page.js("getComputedStyle(document.getElementById('title')).color"), "rgb(22, 24, 29)")
-        for theme in ("light", "auto", "dark", "cosmic"):   # no band in the other themes
+        for theme in ("auto",) + tuple(t for t in THEMES if t != "ocean"):   # no band in the other themes
             page.js(f"applyTheme('{theme}')")
             with self.subTest(theme=theme):
                 self.assertEqual(page.js("getComputedStyle(document.querySelector('header')).borderImageSource"), "none")
@@ -2092,7 +2122,7 @@ class Pages(unittest.TestCase):
                 " while (getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)') under = under.parentElement;"
                 " return [e.className || e.tagName, e.textContent.trim().slice(0, 30), getComputedStyle(e).color,"
                 " getComputedStyle(under).backgroundColor]; })")
-        for theme in ("light", "dark", "ocean", "cosmic", "steampunk"):
+        for theme in THEMES:
             page.js(f"applyTheme('{theme}')")
             self.assertEqual(page.js("getComputedStyle(document.querySelector('#errorsPanel .sheet')).backgroundColor"),
                              page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="
@@ -2868,7 +2898,7 @@ class Pages(unittest.TestCase):
                 " while (getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)') under = under.parentElement;"
                 " return [e.className || e.id || e.tagName, e.textContent.trim().slice(0, 30), getComputedStyle(e).color,"
                 " getComputedStyle(under).backgroundColor]; })")
-        for theme in ("light", "dark", "ocean", "cosmic", "steampunk"):
+        for theme in THEMES:
             page.js(f"applyTheme('{theme}')")
             found = page.js(seen)
             self.assertGreater(len(found), 40)
@@ -2895,7 +2925,7 @@ class Pages(unittest.TestCase):
     def test_every_theme_shows_dialogs_and_focus_rings(self):
         colour = "(v => { const e = document.createElement('i'); e.style.color = `var(${v})`; document.body.append(e);" \
                  " const c = getComputedStyle(e).color; e.remove(); return c; })"
-        for theme in ("light", "dark", "ocean", "cosmic", "steampunk"):
+        for theme in THEMES:
             with self.subTest(theme=theme):
                 page = self.page(f"{self.url}&theme={theme}")
                 self.assertEqual(page.js("document.documentElement.dataset.theme"), theme)
@@ -3077,7 +3107,7 @@ class Pages(unittest.TestCase):
         stays on the header's bottom edge."""
         page, show_update, watched = self.header_page()
         show_update()
-        for theme in ("light", "dark", "ocean", "cosmic", "steampunk"):
+        for theme in THEMES:
             page.js(f"applyTheme('{theme}')")
             for owner in self.OWNERS:
                 watched(owner)
@@ -3101,7 +3131,7 @@ class Pages(unittest.TestCase):
         page, show_update, _ = self.header_page()
         show_update()
         self.header_at(page, 1440)
-        for theme in ("light", "dark", "ocean", "cosmic", "steampunk"):
+        for theme in THEMES:
             page.js(f"applyTheme('{theme}')")
             x, y, top = page.js("(b => [b.left + b.width / 2, b.top + b.height / 2, b.top].map(Math.round))"
                                 "(document.querySelector('#versionBtn .auto').getBoundingClientRect())")
@@ -3400,7 +3430,7 @@ class Pictures(unittest.TestCase):
         self.addCleanup(shutil.rmtree, out, True)
         shots, again = os.path.join(out, "shots"), os.path.join(out, "again")
         for script, args, headers in (("make-screenshots.sh", [out], 4),
-                                      ("make-theme-preview.sh", [os.path.join(out, "themes.png"), shots], 5),
+                                      ("make-theme-preview.sh", [os.path.join(out, "themes.png"), shots], 7),
                                       ("make-screenshots.sh", ["--themes", "dark", again], 1)):
             taken = subprocess.run([os.path.join(REPO, "docs", script), "--version", "v9.8.7", *args],
                                    cwd=REPO, capture_output=True, text=True, timeout=300)
@@ -3423,7 +3453,8 @@ class Pictures(unittest.TestCase):
                                  "dashboard-update.png": (1240, 1000), "setup-wizard.png": (1100, 760),
                                  "themes.png": (1240, 900)})
         self.assertEqual(sizes(shots), {f"{theme}.png": (1240, 900)
-                                        for theme in ("light", "ocean", "steampunk", "dark", "cosmic")})
+                                        for theme in ("light", "ocean", "spring", "springnight", "steampunk", "dark",
+                                                      "cosmic")})
 
 
 if __name__ == "__main__":

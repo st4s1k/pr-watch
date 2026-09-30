@@ -19,6 +19,8 @@ W=1240; H=900                                          # one shot, and the whole
 # id|label|label style, left to right. A new theme is one more line; the slices share the width evenly.
 THEMES='light|Light|background: #ffffff; color: #16181d; box-shadow: 0 0 0 1px #e3e6ea, 0 6px 20px rgba(0,0,0,.14);
 ocean|Ocean Breeze|background: linear-gradient(135deg, #0077b8, #1d63ed); color: #ffffff; box-shadow: 0 0 0 1px rgba(255,255,255,.4), 0 6px 22px rgba(0,98,160,.35);
+spring|Spring|background: linear-gradient(135deg, #6db33f, #5fa134); color: #0d1a08; box-shadow: 0 0 0 1px rgba(255,255,255,.5), 0 6px 20px rgba(95,161,52,.35);
+springnight|Spring Night|background: #23292d; color: #e8eded; box-shadow: 0 0 0 1.5px #6db33f, 0 6px 20px rgba(0,0,0,.45);
 steampunk|Steampunk|background: linear-gradient(135deg, #343c40, #2a3135); color: #e6ecef; box-shadow: 0 0 0 1.5px #d89841, 0 6px 20px rgba(0,0,0,.5);
 dark|Dark|background: #171a21; color: #e7e9ee; box-shadow: 0 0 0 1px #343a46, 0 6px 20px rgba(0,0,0,.4);
 cosmic|Cosmic|background: linear-gradient(135deg, #5b63c9, #715cb4); color: #ffffff; box-shadow: 0 0 0 1px rgba(214,218,255,.35), 0 6px 24px rgba(91,99,201,.4);'
@@ -50,7 +52,9 @@ THEMES="$THEMES" "$PY" - "$W" "$H" > "$work/slices.html" << 'PY'
 import html, os, sys
 width, height = int(sys.argv[1]), int(sys.argv[2])
 themes = [line.split("|", 2) for line in os.environ["THEMES"].strip().splitlines()]
-n, slant = len(themes), 18                             # slant: how far a seam leans, in % of the width
+n = len(themes)
+slant = 90 / n                                         # how far a seam leans, in % of the width: 18 for 5 slices,
+                                                       # less for more, so the first and last stay wide at the labels
 top = [100 * k / n + slant / 2 for k in range(n + 1)]
 bottom = [100 * k / n - slant / 2 for k in range(n + 1)]
 top[0] = bottom[0] = 0; top[n] = bottom[n] = 100
@@ -76,7 +80,7 @@ for k in reversed(range(n)):                           # the last whole at the b
         print(f'  <div class="over"><img src="{id_}.png" alt="" style="{clip}"></div>')
 for k, (id_, name, style) in enumerate(themes):
     seams = [t + (b - t) * label_y for t, b in ((top[k], bottom[k]), (top[k + 1], bottom[k + 1]))]
-    x = max(8, min(92, sum(seams) / 2))                 # the middle of the slice at the labels' height
+    x = max(5, min(95, sum(seams) / 2))                 # the middle of the slice at the labels' height
     print(f'  <span class="label" style="left: {x:.2f}%; {html.escape(style)}">{html.escape(name)}</span>')
 print("</div>")
 PY

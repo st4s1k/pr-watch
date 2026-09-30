@@ -11,6 +11,8 @@ const THEMES = [                                        // picker order; a new t
   {id: "ocean", name: "Ocean Breeze", hint: "Light sea blue", group: "colour"},
   {id: "cosmic", name: "Cosmic", hint: "Night sky, a hint of violet", group: "colour"},
   {id: "steampunk", name: "Steampunk", hint: "Steel, brass and copper", group: "colour"},
+  {id: "spring", name: "Spring", hint: "Fresh green on white", group: "colour"},
+  {id: "springnight", name: "Spring Night", hint: "Fresh green on night grey", group: "colour"},
 ];
 const THEME_GROUPS = [                                  // the picker's groups, in order, with their headings
   {id: "default", name: "Default"},
@@ -24,6 +26,8 @@ const THEME_ICON = {
   ocean: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 6.2c1.6 0 1.6-1.7 3.25-1.7S6.4 6.2 8 6.2s1.6-1.7 3.25-1.7 1.65 1.7 3.25 1.7"/><path d="M1.5 11c1.6 0 1.6-1.7 3.25-1.7S6.4 11 8 11s1.6-1.7 3.25-1.7 1.65 1.7 3.25 1.7"/></svg>',
   cosmic: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6.5 1.8c.5 2.9 1.4 3.8 4.3 4.3-2.9.5-3.8 1.4-4.3 4.3-.5-2.9-1.4-3.8-4.3-4.3 2.9-.5 3.8-1.4 4.3-4.3z"/><path d="M12 9.6c.25 1.4.7 1.85 2.1 2.1-1.4.25-1.85.7-2.1 2.1-.25-1.4-.7-1.85-2.1-2.1 1.4-.25 1.85-.7 2.1-2.1z"/></svg>',
   steampunk: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="7.6" r="5.6"/><path d="M8 2.7v.9M3.76 5.15l.78.45M12.24 5.15l-.78.45M8 7.6l2.4-2.4M8 13.2V15M6.3 15h3.4"/><circle cx="8" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>',
+  spring: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.6 2.4C7.6 2.4 3 4.9 3 9.8c0 1.5.5 2.8 1.3 3.8 5.7 0 9.3-3.9 9.3-11.2z"/><path d="M2.4 14.3c2.2-3.4 4.8-5.8 8.1-7.6"/></svg>',
+  springnight: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.6 4.4C8.6 4.4 5 6.5 5 10.6c0 1.2.4 2.3 1.1 3.1 4.7 0 7.5-3.3 7.5-9.1z"/><path d="M4.4 14.3c1.8-2.8 3.9-4.8 6.6-6.3"/><path d="M4.2 1.6c.2 1.3.6 1.7 1.9 1.9-1.3.2-1.7.6-1.9 1.9-.2-1.3-.6-1.7-1.9-1.9 1.3-.2 1.7-.6 1.9-1.9z"/></svg>',
 };
 
 function themeKnown(id) { return THEMES.some(t => t.id === id); }

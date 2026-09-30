@@ -545,44 +545,253 @@ class AutoUpdate(Copies):
             self.box.wait_for(lambda: not alive(pid))
 
 
-class EditedSkills(unittest.TestCase):
-    """Which files of an app's skills are not as the app shipped them: its skills.sha256, or without one (an app
-    from before it) a time after its VERSION file."""
+class SkillSync(unittest.TestCase):
+    """The installed skills (bin/skillsync.py): a copy of each in the state folder, linked from ~/.claude/skills, and
+    at each update a three-way merge of your edits with the new release. Here "the release" is a folder standing in
+    for this copy of pr-watch; it is never written."""
+
+    SKILL = "one\ntwo\nthree\nfour\nfive\nsix\nseven\n"
 
     def setUp(self):
         import tempfile
-        self.folder = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.folder)
-        os.makedirs(os.path.join(self.folder, "skills", "a"))
-        for name, text in (("VERSION", "v1.0.0\n"), ("skills/a/SKILL.md", "the skill\n"), ("skills/a/x.sh", "echo\n")):
-            with open(os.path.join(self.folder, name), "w") as out:
-                out.write(text)
+        from unittest import mock
+        import skillsync
+        self.sync = skillsync
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        self.home, self.release = os.path.join(self.root, "home"), os.path.join(self.root, "release")
+        self.config = {"state_dir": os.path.join(self.root, "state")}
+        self.reports = []
+        for patch in (mock.patch.dict(os.environ, HOME=self.home), mock.patch.object(prwatch, "REPO_DIR", self.release),
+                      mock.patch.object(prwatch, "report", lambda *a, **k: self.reports.append(a[2]))):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.put(self.release, "skills/a/SKILL.md", self.SKILL)
+        self.put(self.release, "skills/a/x.sh", "echo\n", mode=0o755)
+        self.copy = os.path.join(self.config["state_dir"], "skills", "a")
 
-    def write(self, name, text, at=None):
-        with open(os.path.join(self.folder, name), "w") as out:
+    def put(self, folder, rel, text, mode=None):
+        path = os.path.join(folder, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as out:
             out.write(text)
-        if at:
-            os.utime(os.path.join(self.folder, name), (at, at))
+        if mode:
+            os.chmod(path, mode)
 
-    def test_a_file_changed_or_added_after_the_build_counts(self):
-        import update
-        with open(os.path.join(self.folder, "skills.sha256"), "w") as out:
-            for name in ("skills/a/SKILL.md", "skills/a/x.sh"):
-                out.write(f"{update.sha256(os.path.join(self.folder, name))}  {name}\n")
-        self.assertEqual(update.edited_skills(self.folder), [])
-        self.write("skills/a/x.sh", "echo mine\n")
-        self.write("skills/a/notes.md", "my notes\n")
-        self.write("skills/a/.DS_Store", "finder\n")
-        self.assertEqual(update.edited_skills(self.folder), ["skills/a/notes.md", "skills/a/x.sh"])
+    def mine(self, rel="SKILL.md"):
+        with open(os.path.join(self.copy, rel)) as source:
+            return source.read()
 
-    def test_an_app_without_its_list_goes_by_the_times(self):
-        import update
-        built = os.stat(os.path.join(self.folder, "VERSION")).st_mtime
-        self.write("skills/a/SKILL.md", "the skill\n", at=built - 3600)
-        self.write("skills/a/x.sh", "echo mine\n", at=built + 3600)
-        self.assertEqual(update.edited_skills(self.folder), ["skills/a/x.sh"])
-        os.remove(os.path.join(self.folder, "VERSION"))
-        self.assertEqual(update.edited_skills(self.folder), [], "no VERSION: nothing to tell by")
+    def edit(self, rel, old, new, where=None):
+        path = os.path.join(where or self.copy, rel)
+        with open(path) as source:
+            text = source.read()
+        with open(path, "w") as out:
+            out.write(text.replace(old, new))
+
+    def release_files(self):
+        found = {}
+        for where, _, names in os.walk(self.release):
+            for name in names:
+                path = os.path.join(where, name)
+                found[path] = (self.sync.digest(path), os.stat(path).st_mtime)
+        return found
+
+    def health(self):
+        """The Errors panel's Health line of the skills: (level, text)."""
+        import setup
+        [line] = setup.skills_lines(self.config)
+        return line["level"], line["text"]
+
+    def install(self):
+        self.assertEqual(__import__("setup").skills_lines(self.config), [], "no skills installed: no line")
+        steps = self.sync.install(self.config)
+        self.snapshot = self.release_files()
+        return steps
+
+    def update(self, **options):
+        steps = self.sync.update(self.config, **options)
+        self.assertEqual(self.release_files(), self.snapshot, "the release's own files are never written")
+        return steps
+
+    def change_release(self, rel, old, new):
+        self.edit(os.path.join("skills", rel), old, new, where=self.release)
+        self.snapshot = self.release_files()
+
+    def test_an_install_is_a_copy_linked_from_claudes_skills(self):
+        self.assertEqual(self.install(), ["skill a installed"])
+        link = os.path.join(self.home, ".claude", "skills", "a")
+        self.assertEqual(os.readlink(link), self.copy)
+        self.assertEqual(self.mine(), self.SKILL)
+        self.assertTrue(os.access(os.path.join(self.copy, "x.sh"), os.X_OK), "a helper stays runnable")
+        with open(os.path.join(self.config["state_dir"], "skills", ".pr-watch")) as source:
+            self.assertEqual(source.read(), self.release + "\n", "the helpers find pr-watch through it")
+        self.assertEqual(self.sync.edited(self.config), ({}, []))
+        self.assertEqual(self.health(), ("green", "as the release has them; edits made in them are kept on updates"))
+        self.assertEqual(self.update(), ["skills unchanged"])
+
+    def test_an_edit_survives_an_update_that_changes_the_file_elsewhere(self):
+        self.install()
+        self.edit("SKILL.md", "one\n", "one, mine\n")
+        self.assertEqual(self.sync.edited(self.config), ({"a": ["SKILL.md"]}, []))
+        self.change_release("a/SKILL.md", "seven\n", "seven, the release's\n")
+        self.assertEqual(self.update(), ["skill a updated, your edits kept (1 file)"])
+        self.assertEqual(self.mine(), self.SKILL.replace("one\n", "one, mine\n").replace("seven\n", "seven, the release's\n"))
+        self.assertFalse(os.path.exists(os.path.join(self.copy, "SKILL.md.new")))
+        self.assertEqual(self.reports, [])
+        self.assertEqual(self.sync.edited(self.config), ({"a": ["SKILL.md"]}, []), "still yours after the merge")
+        self.assertEqual(self.health(), ("green", "1 file edited by you (kept on updates): a/SKILL.md"))
+
+    def test_a_conflicting_edit_keeps_yours_active_and_puts_the_release_next_to_it(self):
+        self.install()
+        self.edit("SKILL.md", "four\n", "four, mine\n")
+        self.change_release("a/SKILL.md", "four\n", "four, the release's\n")
+        self.assertEqual(self.update(), ["skill a: your edits kept; the release's version next to them as SKILL.md.new"])
+        self.assertIn("four, mine\n", self.mine())
+        self.assertIn("four, the release's\n", self.mine("SKILL.md.new"))
+        self.assertEqual(self.reports, ["Skill a: kept both versions of SKILL.md"])
+        self.assertEqual(self.sync.edited(self.config)[1], [("a", "SKILL.md")])
+        self.assertEqual(self.health(), ("amber", "kept in two versions: a/SKILL.md (yours active, the release's next "
+                                                  "to it as .new)"))
+        self.update()
+        self.sync.install(self.config)                                       # Install again: the same
+        self.assertEqual(len(self.reports), 1, "said once, not at every sync")
+        self.assertIn("four, the release's\n", self.mine("SKILL.md.new"), "it stays until you delete it")
+        self.assertEqual(self.health()[0], "amber")
+        self.edit("SKILL.md", "four, mine\n", "four, the release's\n")        # you take the release's
+        self.update()
+        self.assertFalse(os.path.exists(os.path.join(self.copy, "SKILL.md.new")), "no conflict left: .new goes")
+        self.assertEqual(self.sync.edited(self.config), ({}, []))
+
+    def test_a_new_file_you_delete_stays_deleted(self):
+        self.install()
+        self.edit("SKILL.md", "four\n", "four, mine\n")
+        self.change_release("a/SKILL.md", "four\n", "four, the release's\n")
+        self.update()
+        os.remove(os.path.join(self.copy, "SKILL.md.new"))                   # you keep yours
+        self.assertEqual(self.update(), ["skills unchanged"])
+        self.assertFalse(os.path.exists(os.path.join(self.copy, "SKILL.md.new")))
+        self.assertIn("four, mine\n", self.mine())
+        self.assertEqual(self.health(), ("green", "1 file edited by you (kept on updates): a/SKILL.md"))
+
+    def test_a_merged_helper_stays_runnable(self):
+        self.put(self.release, "skills/a/x.sh", "echo one\necho two\necho three\necho four\n", mode=0o755)
+        self.install()
+        self.edit("x.sh", "echo one\n", "echo mine\n")
+        self.change_release("a/x.sh", "echo four\n", "echo the release's\n")
+        self.update()
+        self.assertEqual(self.mine("x.sh"), "echo mine\necho two\necho three\necho the release's\n")
+        self.assertTrue(os.access(os.path.join(self.copy, "x.sh"), os.X_OK))
+
+    def test_an_unedited_file_takes_the_release_and_new_and_removed_files_follow(self):
+        self.install()
+        self.put(self.copy, "notes.md", "my notes\n")
+        self.edit("x.sh", "echo\n", "echo mine\n")
+        self.change_release("a/SKILL.md", "two\n", "two, the release's\n")
+        os.remove(os.path.join(self.release, "skills", "a", "x.sh"))
+        self.put(self.release, "skills/a/new.md", "new\n")
+        self.snapshot = self.release_files()
+        self.update()
+        self.assertEqual(self.mine(), self.SKILL.replace("two\n", "two, the release's\n"))
+        self.assertEqual(self.mine("new.md"), "new\n")
+        self.assertEqual(self.mine("notes.md"), "my notes\n", "a file of yours stays")
+        self.assertEqual(self.mine("x.sh"), "echo mine\n", "one the release removed stays, as you edited it")
+        os.remove(os.path.join(self.release, "skills", "a", "new.md"))
+        self.snapshot = self.release_files()
+        self.update()
+        self.assertFalse(os.path.exists(os.path.join(self.copy, "new.md")), "unedited and removed: it goes")
+
+    def test_a_skill_the_release_adds_is_installed_one_it_removes_goes(self):
+        self.install()
+        self.put(self.release, "skills/b/SKILL.md", "b\n")
+        self.snapshot = self.release_files()
+        self.assertEqual(self.update(added={"b"}), ["skill b installed"])
+        self.assertTrue(os.path.islink(os.path.join(self.home, ".claude", "skills", "b")))
+        shutil.rmtree(os.path.join(self.release, "skills", "b"))
+        self.snapshot = self.release_files()
+        self.assertEqual(self.update(), ["skill b removed (pr-watch no longer has it)"])
+        self.assertFalse(os.path.lexists(os.path.join(self.home, ".claude", "skills", "b")))
+
+    def test_the_old_link_into_the_app_is_copied_out_with_its_edits(self):
+        """An older install linked the skill into the app; the update swapped the app, so the link's path shows the
+        new release, and the edits are in the app it replaced (its skills.sha256 says what it shipped)."""
+        old = os.path.join(self.root, "old", "app")
+        self.put(old, "skills/a/SKILL.md", self.SKILL)
+        self.put(old, "skills/a/x.sh", "echo\n")
+        with open(os.path.join(old, "skills.sha256"), "w") as out:
+            for rel in ("skills/a/SKILL.md", "skills/a/x.sh"):
+                out.write(f"{self.sync.digest(os.path.join(old, rel))}  {rel}\n")
+        self.edit("skills/a/SKILL.md", "one\n", "one, mine\n", where=old)
+        self.put(old, "skills/a/notes.md", "my notes\n")
+        self.change_release("a/x.sh", "echo\n", "echo new\n")
+        link = os.path.join(self.home, ".claude", "skills", "a")
+        os.makedirs(os.path.dirname(link))
+        os.symlink(os.path.join(self.release, "skills", "a"), link)
+        self.assertEqual(self.sync.state(self.config, "a"), "old")
+        self.assertEqual(self.update(sources=(old,)), ["skill a: copied out of pr-watch, your edits kept (2 files)"])
+        self.assertEqual(os.readlink(link), self.copy)
+        self.assertEqual((self.mine(), self.mine("notes.md"), self.mine("x.sh")),
+                         (self.SKILL.replace("one\n", "one, mine\n"), "my notes\n", "echo new\n"))
+        self.assertEqual(self.sync.edited(self.config), ({"a": ["SKILL.md", "notes.md"]}, []))
+
+    def test_an_app_from_before_its_manifest_tells_edits_by_their_time(self):
+        old = os.path.join(self.root, "old", "app")
+        self.put(old, "skills/a/SKILL.md", self.SKILL)
+        self.put(old, "skills/a/x.sh", "echo\n")
+        self.put(old, "VERSION", "v1.0.0\n")
+        for rel in ("skills/a/SKILL.md", "skills/a/x.sh", "VERSION"):
+            os.utime(os.path.join(old, rel), (1_000_000, 1_000_000))
+        self.edit("skills/a/SKILL.md", "one\n", "one, mine\n", where=old)   # now: after the app was built
+        self.change_release("a/SKILL.md", "seven\n", "seven, the release's\n")
+        link = os.path.join(self.home, ".claude", "skills", "a")
+        os.makedirs(os.path.dirname(link))
+        os.symlink(os.path.join(self.release, "skills", "a"), link)
+        self.update(sources=(old,))
+        self.assertIn("one, mine\n", self.mine(), "the edit is not lost")
+        self.assertIn("seven, the release's\n", self.mine("SKILL.md.new"), "its base unknown: both kept")
+
+    def test_a_skill_the_release_dropped_on_an_old_link_goes_unless_edited(self):
+        old = os.path.join(self.root, "old", "app")
+        for name in ("b", "c"):
+            self.put(old, f"skills/{name}/SKILL.md", f"{name}\n")
+        with open(os.path.join(old, "skills.sha256"), "w") as out:
+            for rel in ("skills/b/SKILL.md", "skills/c/SKILL.md"):
+                out.write(f"{self.sync.digest(os.path.join(old, rel))}  {rel}\n")
+        self.put(old, "skills/c/SKILL.md", "c, mine\n")
+        links = os.path.join(self.home, ".claude", "skills")
+        os.makedirs(links)
+        for name in ("b", "c"):                          # into the app's path: the new app has no such skill
+            os.symlink(os.path.join(self.release, "skills", name), os.path.join(links, name))
+        self.snapshot = self.release_files()
+        self.update(sources=(old,))
+        self.assertFalse(os.path.lexists(os.path.join(links, "b")), "unedited: gone with the release")
+        self.assertEqual(os.readlink(os.path.join(links, "c")), os.path.join(self.config["state_dir"], "skills", "c"))
+        with open(os.path.join(links, "c", "SKILL.md")) as source:
+            self.assertEqual(source.read(), "c, mine\n", "edited: kept as yours")
+
+    def test_a_checkout_linked_by_an_older_install_is_copied_out_and_left_as_committed(self):
+        """A checkout's working tree holds the edits made through the old link: the release is its HEAD."""
+        subprocess.run(GIT + ["init", "-q", self.release], check=True)
+        subprocess.run(GIT + ["-C", self.release, "add", "-A"], check=True)
+        subprocess.run(GIT + ["-C", self.release, "commit", "-qm", "release"], check=True)
+        link = os.path.join(self.home, ".claude", "skills", "a")
+        os.makedirs(os.path.dirname(link))
+        os.symlink(os.path.join(self.release, "skills", "a"), link)
+        with open(os.path.join(link, "SKILL.md"), "a") as out:
+            out.write("mine\n")
+        self.assertEqual(self.sync.update(self.config), ["skill a: copied out of pr-watch, your edits kept (1 file)"])
+        self.assertEqual(self.mine(), self.SKILL + "mine\n")
+        self.assertTrue(os.access(os.path.join(self.copy, "x.sh"), os.X_OK))
+        self.assertEqual(self.sync.edited(self.config), ({"a": ["SKILL.md"]}, []), "the base is the committed file")
+        status = subprocess.run(["git", "-C", self.release, "status", "--porcelain"], capture_output=True, text=True)
+        self.assertEqual(status.stdout, "", "the checkout's skill is as committed again")
+
+    def test_a_folder_of_your_own_is_left_alone(self):
+        own = os.path.join(self.home, ".claude", "skills", "a")
+        os.makedirs(own)
+        self.assertIn("is a real folder, left alone", self.install()[0])
+        self.assertFalse(os.path.islink(own))
+        self.assertEqual(self.update(), ["skills unchanged"])
 
 
 class SkillEdits(Copies):

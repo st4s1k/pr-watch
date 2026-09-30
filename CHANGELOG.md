@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Skill edits stay active across updates
+- **Changed** The review skills are now your own copy, in pr-watch's state folder (`skills/`), linked from
+  `~/.claude/skills`. Edits you or any Claude session make there stay; nothing lands inside the app any more.
+- **Added** Each update merges your edits with the new release, file by file: a file you did not edit takes the
+  release's, one the release did not change stays yours, both changed: merged. When both changed the same lines,
+  yours stays active and the release's goes next to it as `<file>.new`, named once in the Errors panel.
+- **Added** The Health line **Skills** lists the files you edited, and turns amber while a file is kept in two
+  versions.
+- **Changed** An older install's links into the app or the checkout are copied out at the next update, with the
+  edits made through them.
+
 ## v1.17.0 · 2026-09-30
 
 ### Spring and Spring Night themes

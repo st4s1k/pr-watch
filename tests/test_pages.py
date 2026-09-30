@@ -2492,7 +2492,9 @@ class Pages(unittest.TestCase):
                           ["oSessions", "Show waiting PRs when you start Claude in one of these repos"], ["oJira", "Jira"]])
         said = "[...document.querySelectorAll('#step .why, #step .detail')].map(e => [e.className, e.textContent.replace(/\\s+/g, ' ')])"
         self.assertEqual(setup.js(said), [
-            ["why", "What Claude follows to review a PR the pr-watch way."],
+            ["why", "What Claude follows to review a PR the pr-watch way. Edits you or Claude make in them stay: "
+                    "an update merges them with the new release."],
+            ["detail", "A copy of each in pr-watch's state folder (skills/), linked from ~/.claude/skills."],
             ["why", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. "
                     "Nothing is written in the repo."],
             ["detail", "Adds one hook to ~/.claude/settings.json; it finds the repo by its GitHub address."],

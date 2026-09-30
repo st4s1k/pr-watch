@@ -7,9 +7,9 @@ metadata:
   skill-docs-version: "1"
 ---
 
-<!-- From PR Watch. An update replaces this folder: your edits are kept in pr-watch's state folder
-     (skill-edits/) and named in the dashboard's Errors panel. To change it for good, copy this folder to a
-     skill of your own under another name, or change skills/pr-review/ in the pr-watch repository. -->
+<!-- From PR Watch. This is your copy: edits made here stay. An update merges them with the new release; when
+     both changed the same lines, yours stays and the release's goes next to it as <file>.new, named in the
+     dashboard's Errors panel. For everyone: change skills/pr-review/ in the pr-watch repository. -->
 
 Works in whichever service repo you are standing in. A pass on one PR starts with `start-pass` (§5): it prints
 these values with the rest the pass needs. Before that (picking a PR, a question), resolve them once, one

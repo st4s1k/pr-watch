@@ -348,7 +348,7 @@ class Dashboard(unittest.TestCase):
         said = {c["key"]: c["text"] for c in state["checks"]}             # an optional line says what it adds
         self.assertEqual((said["jira"], said["skill:jira-ticket"]),
                          ("Jira token (Claude reads the ticket behind a PR)",
-                          "skill jira-ticket not linked (Claude reads the ticket behind a PR)"))
+                          "skill jira-ticket not installed (Claude reads the ticket behind a PR)"))
         code, fixed = self.api.call("/api/setup/fix", {"action": "brew-claude"})
         self.assertEqual(code, 200, fixed)
         self.assertIn('["install", "--cask", "claude-code"]', self.box.read(".fake-gh", "brew.log"))

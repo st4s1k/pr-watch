@@ -18,13 +18,16 @@ Usage:
     setup.py clean-repos [--dry-run] [--no-hook]   take what older versions wrote into the repos' folders out (their
                                      hook in .claude/settings.local.json, its backups); with such a hook, session_list
                                      on and the one hook in ~/.claude/settings.json (--no-hook: not; the uninstall)
+    setup.py skills [--force] [--dry-run]   install pr-watch's skills for Claude: a copy of each in
+                                     <state_dir>/skills, linked from ~/.claude/skills (bin/skillsync.py); a real
+                                     folder of that name is left alone (--force: moved to ~/.claude/skill-backups)
     setup.py rules                   the permission rules a coding agent needs, with this install's paths
     setup.py first-check <since> [<timeout s>]   wait for the watcher's first check after <since> (UTC stamp)
     setup.py jira                    ask for your Jira email and API token, save them (mode 600)
 
 Everything here only reads, except: init (config.json), hook, unhook and merge_rules (~/.claude/settings.json,
 after a backup into <state_dir>/backups/; merge_rules is Settings' "Add them for me"), clean-repos (only what
-pr-watch wrote in a repo's .claude/), jira (~/.config/jira/credentials)
+pr-watch wrote in a repo's .claude/), skills (<state_dir>/skills, ~/.claude/skills), jira (~/.config/jira/credentials)
 and health_report (errors.log). gh is called as the user; nothing is posted.
 """
 import errno
@@ -51,6 +54,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import background  # noqa: E402
 import prwatch  # noqa: E402
+import skillsync  # noqa: E402
 import update  # noqa: E402
 
 REPO_DIR = prwatch.REPO_DIR
@@ -376,11 +380,11 @@ def optional_checks(raw, brew):
                           "you can open)", "brew install tmux", "brew-tmux" if brew else None, key="tmux"))
     for name, linked in skills_state().items():
         if linked:
-            items.append(item("optional", "ok", f"skill {name} linked", key=f"skill:{name}"))
+            items.append(item("optional", "ok", f"skill {name} installed", key=f"skill:{name}"))
         else:
             why = ("reviews in the background need it" if name == "pr-review"
                    and not os.path.isfile(background.skill_file()) else SKILL_WHY.get(name))
-            items.append(item("optional", "optional", f"skill {name} not linked" + (f" ({why})" if why else ""),
+            items.append(item("optional", "optional", f"skill {name} not installed" + (f" ({why})" if why else ""),
                               extras if prwatch.APP else f"./install.sh --skills (or {extras})",
                               "setup" if prwatch.APP else None, key=f"skill:{name}"))
     if which("docker"):
@@ -392,16 +396,10 @@ def optional_checks(raw, brew):
 
 
 def skills_state():
-    """{skill name: linked from ~/.claude/skills to this repo}."""
-    state = {}
-    folder = os.path.join(REPO_DIR, "skills")
-    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
-        source = os.path.join(folder, name)
-        if not os.path.isdir(source):
-            continue
-        target = os.path.join(HOME, ".claude", "skills", name)
-        state[name] = os.path.islink(target) and os.path.realpath(target) == os.path.realpath(source)
-    return state
+    """{skill name: installed for Claude: ~/.claude/skills/<name> links to its copy in the state folder, or, from an
+    older install, into this copy of pr-watch (the next update copies it out)}."""
+    config = prwatch.load(allow_missing=True)
+    return {name: skillsync.state(config, name) in ("copy", "old") for name in sorted(skillsync.names(REPO_DIR))}
 
 
 def report(items):
@@ -688,12 +686,13 @@ def health_line(part, name, level, text, fix=None, problem=None):
 def health(config, fresh=False, now=None):
     """The health self-check: the watcher (loaded, its last finished check within 3 intervals or one running now, or
     Manual), each repo's last good check (health.json), gh's login on each host, the background reviews (while they
-    are on), the state folder, config.json (checked as Settings does, GitHub not asked) and the last look for
-    updates. One line each: {id, name, level (green, amber, red), text, fix, problem}. It only reads;
+    are on), the state folder, the installed skills (what you edited in them), config.json (checked as Settings does,
+    GitHub not asked) and the last look for updates. One line each: {id, name, level (green, amber, red), text, fix, problem}. It only reads;
     health_report() records what it found. fresh: ask gh again, not its answer of 5 min."""
     now = now or prwatch.clock()
     return ([watcher_line(config, now)] + repo_lines(config, now) + login_lines(config, fresh)
-            + background_lines(config) + [state_line(config), config_line(), update_line(config, now)])
+            + background_lines(config) + [state_line(config)] + skills_lines(config)
+            + [config_line(), update_line(config, now)])
 
 
 def watcher_line(config, now):
@@ -922,6 +921,30 @@ def state_line(config):
                            f"{fix}, or choose another State folder in ⚙ Settings.",
                            ("critical", "State folder: cannot write to it"))
     return health_line("state", "State folder", "green", f"{folder} is writable")
+
+
+def skills_lines(config):
+    """The installed skills: none when there are none; the files you (or a Claude session) edited, kept on updates;
+    amber while a file is kept in two versions (yours active, the release's as <file>.new)."""
+    try:
+        edited, both = skillsync.edited(config)
+        if not any(how == "copy" for how in skillsync.installed(config).values()):
+            return []
+    except OSError as failure:
+        return [health_line("skills", "Skills", "amber", f"cannot read the installed skills: {failure}")]
+    if both:
+        listed = ", ".join(f"{name}/{rel}" for name, rel in both)
+        return [health_line("skills", "Skills", "amber",
+                            f"kept in two versions: {listed} (yours active, the release's next to it as .new)",
+                            "Compare them, take what you want from the .new file, then delete it: "
+                            + ", ".join(os.path.join(skillsync.copy_dir(config, name), rel + ".new")
+                                        for name, rel in both))]
+    count = sum(len(rels) for rels in edited.values())
+    if not count:
+        return [health_line("skills", "Skills", "green", "as the release has them; edits made in them are kept on updates")]
+    listed = ", ".join(f"{name}/{rel}" for name, rels in edited.items() for rel in rels)
+    return [health_line("skills", "Skills", "green",
+                        f"{count} file{'s' if count > 1 else ''} edited by you (kept on updates): {listed}")]
 
 
 def stops_at_start(config):
@@ -1584,6 +1607,10 @@ def main():
         if status != "absent":                             # never had it: nothing to say
             print(f"session hook: {status} ({path})" + (f", backup {backup}" if backup else ""))
         sys.exit(1 if status.startswith("failed") else 0)
+    if action == "skills":
+        for step in skillsync.install(prwatch.load(), force="--force" in sys.argv, dry="--dry-run" in sys.argv):
+            print(step)
+        return
     if action == "clean-repos":
         for step in clean_repos(dry="--dry-run" in sys.argv, adopt="--no-hook" not in sys.argv):
             print(step)

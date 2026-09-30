@@ -24,11 +24,11 @@ Usage:
                                      the NEW code
     update.py reapply <old> <new>    re-apply what install.sh would change between two commits:
                                      Desktop app (rebuilt when it changed), LaunchAgent (only if its plist
-                                     changed, or a pause from before took it out of launchd), skill links
+                                     changed, or a pause from before took it out of launchd), the installed
+                                     skills merged with the new release (bin/skillsync.py)
     update.py reapply-app <old app>  the same after the desktop app was swapped (run by the new app's code;
-                                     <old app> is the one it replaced): the skill files changed in the old app
-                                     (not as its skills.sha256 says) kept in <state_dir>/skill-edits/<time>/,
-                                     LaunchAgent, skill links
+                                     <old app> is the one it replaced): LaunchAgent, the installed skills (ones
+                                     still linked into the app copied out, with the edits made in the old app)
     update.py changelog [<commit>]   the CHANGELOG.md sections of a commit (default HEAD), as JSON
     update.py cut <vX.Y.Z> [--dry-run]   bin/release.sh's changelog step: checks that the version is newer
                                      than every release tag here and that CHANGELOG.md starts with a
@@ -88,11 +88,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
+import skillsync  # noqa: E402
 
 REPO_DIR = prwatch.REPO_DIR
 APP = prwatch.APP                                      # the desktop app this copy sits in, or None
 MAX_TITLES = 10
-SKILL_MANIFEST = "skills.sha256"                       # what an app shipped in skills/ (bin/build-app.sh)
 RETRY = 1800                                           # a look that failed is tried again after this long at most
 ETAG_FILE = ".release-etag"                            # the release list's ETag at the last quick look (quick_check)
 RELEASE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
@@ -922,49 +922,10 @@ def skill_names(commit):
     return set(listing.split()) if listing else set()
 
 
-def skill_folders(folder):
-    """The skills in a copy of pr-watch on disk (an app's)."""
-    skills = os.path.join(folder, "skills")
-    return {name for name in os.listdir(skills) if os.path.isdir(os.path.join(skills, name))} \
-        if os.path.isdir(skills) else set()
-
-
 def changed_files(*paths):
     """The tracked files of this checkout with local changes (under `paths`, when given)."""
     listing = git("status", "--porcelain", "--untracked-files=no", *(["--", *paths] if paths else []), strip=False)
     return [path for line in listing.splitlines() if line.strip() for path in line[3:].split(" -> ")]  # a rename: both
-
-
-def sha256(path):
-    with open(path, "rb") as source:
-        return hashlib.sha256(source.read()).hexdigest()
-
-
-def edited_skills(folder):
-    """The files under <folder>/skills (a copy of pr-watch in an app) that are not as that copy shipped them:
-    changed, or added. What it shipped is its skills.sha256 (bin/build-app.sh writes it); an app from before that
-    file has only its times: a file changed after the app's VERSION file was written."""
-    try:
-        with open(os.path.join(folder, SKILL_MANIFEST)) as source:
-            shipped = dict(reversed(line.rstrip("\n").split("  ", 1)) for line in source if "  " in line)
-        since = None
-    except OSError:
-        shipped = None
-        try:
-            since = os.stat(os.path.join(folder, "VERSION")).st_mtime + 2
-        except OSError:
-            return []
-    found = []
-    for where, _, names in os.walk(os.path.join(folder, "skills")):
-        for name in names:
-            path = os.path.join(where, name)
-            rel = os.path.relpath(path, folder)
-            if name == ".DS_Store" or not os.path.isfile(path):
-                continue
-            edited = os.stat(path).st_mtime > since if shipped is None else shipped.get(rel) != sha256(path)
-            if edited:
-                found.append(rel)
-    return sorted(found)
 
 
 def keep_skill_edits(config, folder, files, revert=False):
@@ -995,18 +956,19 @@ def keep_skill_edits(config, folder, files, revert=False):
     where = f"kept in {kept}" if copied else "nothing to keep: you had deleted the files"
     prwatch.report("updates", "warning", f"The update replaced your edits to the {which}; {where}",
                    detail="\n".join(files), state_dir=config["state_dir"],
-                   fix_hint="Copy back what you still need. To change a skill for good, copy its folder to a skill "
-                            "of your own under another name: an update replaces pr-watch's skills.")
+                   fix_hint="Copy back what you still need. These were edits to the checkout's own files; the skills "
+                            "Claude uses are the copies in the state folder (skills/), and edits there stay across "
+                            "updates.")
     if not prwatch.pause_state(config) and prwatch.notifications_on(config) and not prwatch.after_hours(config):
         prwatch.notify(config, f"The update replaced your edits to the {which}; {where}.", group="pr-watch-skill-edits")
     return [f"your edits to the {which} {where}"]
 
 
-def reapply(config, before, after, commits=None):
+def reapply(config, before, after, commits=None, sources=()):
     """What install.sh would change after an update: the LaunchAgent, the Desktop app of a checkout (`commits`:
-    (old, new); none for the desktop app, which was swapped whole), the links of the skills (`before` and
-    `after`: their names) and what an older version wrote in the repos (setup.clean_repos). Returns a list of
-    short steps."""
+    (old, new); none for the desktop app, which was swapped whole), the installed skills (`before` and `after`:
+    their names; `sources`: the app it replaced, see skillsync.update) and what an older version wrote in the repos
+    (setup.clean_repos). Returns a list of short steps."""
     dry = os.environ.get("PR_WATCH_APPLY_DRY") == "1" or os.environ.get("DRY_RUN") == "1"
     home = os.path.expanduser("~")
     steps = []
@@ -1063,34 +1025,18 @@ def reapply(config, before, after, commits=None):
         steps.append("Desktop app rebuilt" if built.returncode == 0 else
                      "Desktop app rebuild FAILED: " + prwatch.one_line(built.stderr or built.stdout, 120))
 
-    # Skills: only when the set of skills changed, and only links that point into this repo.
-    skills_dir = os.path.join(home, ".claude", "skills")
-    ours = os.path.join(REPO_DIR, "skills")
-    linked = [name for name in before | after
-              if os.path.islink(os.path.join(skills_dir, name))
-              and os.path.realpath(os.path.join(skills_dir, name)).startswith(os.path.realpath(ours) + os.sep)]
-    if before == after:
-        steps.append("skills unchanged")
-    elif not linked:
-        steps.append("skills changed; none are linked here (install.sh --skills links them)")
+    # Skills: the installed copies merged with the new release; ones still linked into a copy of pr-watch (an
+    # older install's) copied out first, with the edits made through the link (`sources`: the app it replaced).
+    if dry:
+        steps.append("would sync the installed skills")
     else:
-        for name in sorted(after - before):
-            target = os.path.join(skills_dir, name)
-            if os.path.lexists(target):
-                steps.append(f"skill {name}: {target} exists, left alone")
-            elif dry:
-                steps.append(f"would link skill {name}")
-            else:
-                os.symlink(os.path.join(ours, name), target)
-                steps.append(f"skill {name} linked")
-        for name in sorted(before - after):
-            target = os.path.join(skills_dir, name)
-            if name in linked:
-                if dry:
-                    steps.append(f"would remove the link to the removed skill {name}")
-                else:
-                    os.remove(target)
-                    steps.append(f"link to the removed skill {name} removed")
+        try:
+            steps += skillsync.update(config, sources, added=after - before)
+        except (OSError, subprocess.SubprocessError) as failure:     # the next update or Install tries again
+            steps.append(f"skills not synced: {prwatch.one_line(str(failure), 120)}")
+            prwatch.report("updates", "error", "The update could not sync the installed skills",
+                           detail=str(failure), state_dir=config["state_dir"],
+                           fix_hint="⚙ Settings → Re-run setup → Install syncs them again.")
 
     # Nothing in the repos: what an older version wrote in their folders goes (its hook in .claude/, the backups);
     # the PR list for sessions you open is one hook in ~/.claude/settings.json, kept pointing at this copy.
@@ -1152,13 +1098,7 @@ def main():
         print(json.dumps({"steps": reapply(config, skill_names(old), skill_names(new), commits=(old, new))}))
     elif action == "reapply-app":
         old = os.path.join(sys.argv[2], prwatch.APP_PART)
-        try:
-            kept = keep_skill_edits(config, old, edited_skills(old))
-        except OSError as failure:
-            kept = [f"your edits to the skills could NOT be kept: {failure}"]
-            prwatch.report("updates", "error", "The update replaced your edits to the skills and could not keep them",
-                           detail=str(failure), state_dir=config["state_dir"])
-        print(json.dumps({"steps": kept + reapply(config, skill_folders(old), skill_folders(REPO_DIR))}))
+        print(json.dumps({"steps": reapply(config, skillsync.names(old), skillsync.names(REPO_DIR), sources=(old,))}))
     elif action == "auto":
         print(json.dumps(auto(config)))
     elif action == "summary":                          # one line for `pr-watch-ctl.sh status`

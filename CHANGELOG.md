@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.24.2 · 2026-09-30
 
 ### The running step's action count moves while it runs
 - **Fixed** A review card said "0 actions so far" and then "done, 14 actions", with nothing in between. The card's count now follows the pass within about 5 s of each action.

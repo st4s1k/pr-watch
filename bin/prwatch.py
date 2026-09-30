@@ -120,6 +120,10 @@ DEFAULTS = {
     "auto_review": {},
     "errors": {},
     "repos": [],
+    "review_level": "full",                             # what a review may do: LEVELS; rules may set it per repo, author
+    "auto_approve": False,                              # a pass that finds nothing outstanding approves by itself
+    "groups": {},                                       # {name: [login, ...]}: named sets of authors, used in rules
+    "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]
 }
 AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,
                  "stay_open_minutes": 30, "quiet_minutes": 5, "model": "", "effort": ""}   # model, effort: "": Claude Code's
@@ -246,8 +250,8 @@ def expand(raw):
 
 def reread(config, repo=None):
     """`config` with its switches read again from config.json, as they are now: a check takes a while, and a switch
-    may have changed since `config` was read. Only the switches: automatic review's settings, the working hours
-    and each repo's Auto review (a repo no longer there is left out); the rest (the state folder, a repo's names)
+    may have changed since `config` was read. Only the switches: automatic review's settings, the working hours,
+    the review level, Approve by itself, the groups and the rules, and each repo's Auto review (a repo no longer there is left out); the rest (the state folder, a repo's names)
     stays as the cycle began with it. As it was when config.json does not read (gone, half written). With repo:
     (config, that repo's entry, by its name, or None when it is no longer watched)."""
     try:
@@ -255,9 +259,11 @@ def reread(config, repo=None):
     except (SystemExit, Exception):
         now = config
     switches = {entry["name"]: entry.get("auto_review", True) for entry in now["repos"]}
+    own = {entry["name"]: {key: entry.get(key) for key in RULE_KEYS} for entry in now["repos"]}
     fresh = dict(config, auto_review=now["auto_review"], working_hours=now["working_hours"],
-                 repos=[dict(entry, auto_review=switches[entry["name"]]) for entry in config["repos"]
-                        if entry["name"] in switches])
+                 **{key: now.get(key) for key in RULE_KEYS + ("groups", "rules")},
+                 repos=[dict(entry, auto_review=switches[entry["name"]], **own[entry["name"]])
+                        for entry in config["repos"] if entry["name"] in switches])
     if repo is None:
         return fresh
     return fresh, next((entry for entry in fresh["repos"] if entry["name"] == repo["name"]), None)
@@ -299,6 +305,7 @@ def repo_entry(config, entry):
         "me": entry.get("me") or config["me"],
         "blocker": guard_of(entry),
         "auto_review": entry.get("auto_review", True),
+        **{key: entry[key] for key in RULE_KEYS if entry.get(key) is not None},   # this repo's own review settings
         "folder": os.path.expanduser(entry["folder"]) if entry.get("folder") else None,   # the local clone, optional
     }
 
@@ -330,6 +337,57 @@ def session_repo(config, folder):
         if (repo["host"].lower(), repo["repo"].lower()) == address:
             return repo
     return None
+
+
+LEVELS = [["full", "Full review"], ["comments", "Comments only"], ["none", "Not reviewed"]]
+LEVEL_NAMES = dict(LEVELS)
+RULE_KEYS = ("review_level", "auto_approve")            # the per-PR settings a rule may set
+
+
+def rule_repo(rule, repo):
+    """True when the rule's repo part is this repo (owner/name, its short name or host/owner/name, any case)."""
+    given = str(rule.get("repo") or "").strip().lower()
+    return given in (repo["repo"].lower(), repo["name"].lower(), f"{repo['host']}/{repo['repo']}".lower())
+
+
+def rule_author(config, rule):
+    """(the logins a rule's author part names, lower case; its name on a card): a group's members and its name, or
+    one login; (None, None) for a rule on anyone."""
+    if str(rule.get("group") or "").strip():
+        members = (config.get("groups") or {}).get(rule["group"].strip())
+        return {str(login).strip().lower() for login in members or [] if str(login).strip()}, rule["group"].strip()
+    if str(rule.get("author") or "").strip():
+        return {rule["author"].strip().lower()}, rule["author"].strip()
+    return None, None
+
+
+def pr_settings(config, repo, author):
+    """The per-PR settings (RULE_KEYS) of a PR by `author` in `repo` (its entry), resolved in layers, most specific
+    wins: global (config.json's own keys) < the repo (its entry's keys, then rules on that repo) < the author (rules
+    on a login or a group, any repo) < repo and author; within a layer, the later rule wins. Each reader calls this
+    one. With "why": {key: what decided it, "global", "api", "Other team" or "api · Other team"}."""
+    level = config.get("review_level") if config.get("review_level") in LEVEL_NAMES else "full"
+    settings, why = {"review_level": level, "auto_approve": bool(config.get("auto_approve"))}, {}
+    login = str(author or "").strip().lower()
+    layers = [(1, repo["name"], {key: repo[key] for key in RULE_KEYS if repo.get(key) is not None})]
+    for rule in config.get("rules") or []:
+        if not isinstance(rule, dict):
+            continue
+        if str(rule.get("repo") or "").strip() and not rule_repo(rule, repo):
+            continue
+        logins, name = rule_author(config, rule)
+        if logins is not None and login not in logins:
+            continue
+        on_repo = bool(str(rule.get("repo") or "").strip())
+        layer = (1 if on_repo else 0) + (2 if logins is not None else 0)
+        if layer:
+            layers.append((layer, " · ".join(part for part in (repo["name"] if on_repo else "", name) if part), rule))
+    for _, name, rule in sorted(layers, key=lambda layer: layer[0]):   # sorted() keeps the order within a layer
+        for key in RULE_KEYS:
+            value = rule.get(key)
+            if key == "review_level" and value in LEVEL_NAMES or key == "auto_approve" and isinstance(value, bool):
+                settings[key], why[key] = value, name
+    return dict(settings, why={key: why.get(key, "global") for key in RULE_KEYS})
 
 
 def guard_of(entry):

@@ -188,8 +188,9 @@ While a session runs, it follows the watcher live with a background monitor on `
 
 - `bin/watch-prs.py start-pass <repo> <pr> <session>` claims the PR, posts the reviewing lock, starts its status loop
   and prints what the pass needs.
-- `bin/watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve] [--note <file>]` pushes the finished
-  status, takes the lock off, posts the verdict and the triage note, marks the head and releases the claim.
+- `bin/watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment] [--note <file>]`
+  pushes the finished status, takes the lock off, posts the verdict and the triage note, marks the head and releases
+  the claim. A verdict the PR's settings forbid (below) is refused with exit 4, and nothing is done.
 - A second session is refused (exit 3, with the holder) and skips the event.
 - A claim expires after 2 hours. `bin/watch-prs.py release <repo> <pr> <session>` drops it on a stop before the lock
   (only its holder can). `claim`, `mark` and `release` stay as single steps.
@@ -235,6 +236,30 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 - A later event of that PR that only notifies (over 400 lines, the daily limit) takes it out of the line.
 - The first check of a repo lists its open PRs as **notify only (first look)**: none is reviewed by itself, and none
   counts toward the daily limit.
+
+## What a review may do, per repo and author
+
+Some PRs are not yours to approve: a shared repo with another team's developers, say. So each PR gets settings from
+rules on its repo and its author, set in ⚙ Settings → Rules:
+
+| Setting | Effect |
+|---|---|
+| **Full review** (default) | Comments, the short "reviewing" lock, and its verdict |
+| **Comments only** | Comments and a closing comment ("Reviewed: 2 comments, nothing blocking from me"); never a lock, an approval or a change request |
+| **Not reviewed** | No pass, no Your turn card, no notification; the PR shows folded under **Not reviewed** |
+| **Approve by itself** (off by default) | On: a review that finds nothing outstanding approves. Off: it says "Reviewed: nothing outstanding, ready for approval", and the card waits under **Ready for your approval** with **Approve** |
+
+- **Most specific wins**: a rule on a repo and an author, then one on an author, then one on a repo, then the global
+  settings (`review_level`, `auto_approve`). Of two rules at the same level, the lower one in the list.
+- **An author** is a login, or a **group**: a named list of logins, used in any rule. A login in two groups whose
+  rules are at the same level: Settings says so.
+- **Approve** posts your approval only at the head the review found nothing outstanding in; a new push takes it
+  away, and the PR gets its own review.
+- `start-pass` prints the PR's level and the verdicts it allows, and does not lock a Comments-only PR; `end-pass`
+  refuses an approval or a change request the settings forbid, so a slip of the model posts nothing.
+- A card's pill (**Comments only**) says which rule decided it on hover ("api · Other team → Comments only").
+- The Stale-main guard ignores these settings: it is about merge safety, not reviews.
+- Team presets carry groups and rules; applying one adds them and never removes yours.
 
 ## Permission rules
 

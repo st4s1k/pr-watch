@@ -85,6 +85,9 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .card.me { border-left-color: var(--me); background: linear-gradient(90deg, var(--me-bg), var(--panel) 45%); }
 .card.reviewing { border-left-color: var(--blue); }
 .card.author { border-left-color: var(--grey-bg); }
+.card.ready { border-left-color: var(--green); }   /* Ready for your approval */
+.band.ready > h2, .card.ready .why { color: var(--green); }
+.card .approve { font-weight: 650; color: var(--green); }
 .card.stale, body.stale .card, body.stale .row, body.stale .timeline, body.stale .repos { filter: grayscale(1); opacity: .6; }
 .card.flash { animation: flash 1.6s ease-out 2; }
 @keyframes flash { 30% { box-shadow: 0 0 0 4px var(--blue); } }
@@ -233,6 +236,14 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
 .repos .legend { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 2px; }
 .repos .legend b { color: var(--text); font-weight: 600; }
 .rlist { border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; }
+.field.rulesf { display: block; }
+.rulesf > .help, .rulesf > .err { margin-top: 4px; }
+.rulesf .ruleline, .rulesf .gline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.rulesf .ruleline input { flex: 1 1 120px; min-width: 0; }
+.rulesf .ruleline select { flex: 0 1 auto; min-width: 0; }
+.rulesf .gline [data-g="name"] { flex: 0 1 160px; min-width: 0; }
+.rulesf .gline [data-g="logins"] { flex: 1 1 220px; min-width: 0; }
+.rulesf .help.warn { color: var(--amber); }
 .rline, .radd { padding: 8px 12px; }
 .rline + .rline, .radd { border-top: 1px solid var(--line); }
 .rline.bad { box-shadow: inset 3px 0 0 var(--red); }
@@ -1116,6 +1127,8 @@ function cardOf(pr) {
       "The review does not wait for it"));
   else if (ci.state === "running") pills.push(pill("", "CI running", "spinner", ci.url, "The run"));
   if (pr.base && pr.defaultBranch && pr.base !== pr.defaultBranch) pills.push(pill("", "→ " + pr.base, "main"));
+  if (LEVEL_TEXT[pr.level]) pills.push(pill("level", LEVEL_TEXT[pr.level], "", null, `${pr.levelWhy} → ${LEVEL_TEXT[pr.level]}`
+    + (pr.level === "comments" ? ": its review posts comments, never a lock, an approval or a change request" : "") + " (⚙ Settings → Rules)"));
   const notes = [];
   if (pr.unblockedByMe) notes.push("unblocked by you until the next push");
   if (pr.guardNoted) notes.push(pr.guardNoted);          // your own finding blocks it: a comment, not a hold
@@ -1129,8 +1142,8 @@ function cardOf(pr) {
   else if (pr.review && pr.turn !== "reviewing" && !reviewNowSaid[key]) notes.push(pr.review.auto ? "review: auto" : pr.review.text);
   const said = reviewNowSaid[key] && !asked   // why Review now did not start it: in red, where Queued would say when
     ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
-  const reviewNow = reviewNowHtml(pr, asked, "Review now"), unblock = unblockHtml(pr);
-  const acts = reviewNow || unblock ? `<span class="acts">${reviewNow}${unblock}</span>` : "";
+  const reviewNow = reviewNowHtml(pr, asked, "Review now"), unblock = unblockHtml(pr), approve = approveHtml(pr);
+  const acts = reviewNow || unblock || approve ? `<span class="acts">${approve}${reviewNow}${unblock}</span>` : "";
   const stale = pr.repoStale ? ` <span class="age">· as of ${esc(when(pr.asOf))}</span>` : "";
   const short = fileNames(pr.reason), full = short !== String(pr.reason ?? "") ? ` title="${esc(pr.reason)}"` : "";
   const why = pr.turn === "reviewing" ? "" : `<div class="why"${full}>${esc(short)}${ageHtml(pr)}${stale}</div>`;
@@ -1150,8 +1163,30 @@ function reviewNowHtml(pr, asked, label) {              // Review now on a Your 
   return asked ? `<button class="linkbtn revnow" disabled title="In line for a background review: the line under the title says when it starts">Queued ✓</button>`
     : reviewNowPending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
     : bg.active && pr.turn === "me" && (!pr.queued || quiet) && !pr.claim   // also after a pass that was stopped or failed; waiting for its author: no wait
-    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs">${label}</button>` : "";
+    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs${pr.level === "comments" ? `. Comments only (${esc(pr.levelWhy)}): comments, never a lock, an approval or a change request` : ""}">${label}${pr.level === "comments" ? " · comments only" : ""}</button>` : "";
 }
+function approveHtml(pr) {                              // a Ready for your approval card: your approval, at the reviewed head
+  const key = `${pr.repo}#${pr.number}`;
+  return pr.turn === "ready" ? `<button class="linkbtn approve" data-approve="${esc(key)}" data-head="${esc(pr.head)}" ${locks.has("approve:" + key) ? "disabled" : ""} title="Post your approval of ${esc(pr.head)}, the head its review found nothing outstanding in. A new push takes this away.">Approve</button>` : "";
+}
+async function approvePr(button) {
+  const [repo, pr] = button.dataset.approve.split("#"), lock = `approve:${repo}#${pr}`;
+  if (locks.has(lock)) return;
+  locks.add(lock); busy++; acted++; button.disabled = true;
+  try {
+    const body = await post("/api/approve", {repo, pr: Number(pr), head: button.dataset.head});
+    if (body.status && busy === 1) { state = body.status; render(); }
+    else behind = true;
+    toast(body.message || "Approve sent", !body.ok);
+  } catch (failure) {
+    toast("Approve failed: the dashboard did not answer", true);
+    behind = true;
+  } finally {
+    locks.delete(lock); busy--;
+    if (!busy && behind) { behind = false; load(); }
+  }
+}
+const LEVEL_TEXT = {comments: "Comments only", none: "Not reviewed"};
 function unblockHtml(pr) {
   return pr.rebaseBlock && !pr.liveLock && !pr.holdOverFinding   // dismissing it would lift your finding
     ? `<button class="linkbtn unblock" data-unblock="${esc(pr.repo)}#${pr.number}" title="Dismiss the Stale-main guard's hold on this PR">Unblock</button>` : "";
@@ -1186,7 +1221,7 @@ function quietRow(pr) {
     <span class="head"><a href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)}">${esc(pr.title)}</a>${byline(pr)}</span>
     <span class="state ${pr.draft ? "draft" : ""}">${esc(pr.reason)}</span></div>`;
 }
-let quietOpen = false;
+let quietOpen = false, skippedOpen = false;
 const reviewNowSaid = {};                              // "web#77": {text, facts}: why Review now did not start it, on its card
 const reviewNowPending = new Set();                    // "web#77": pressed, the answer not in yet
 const cardFacts = pr => [pr.turn, pr.head, pr.reason, !!pr.queued, (pr.review || {}).text].join(" ");   // ... while these stay
@@ -1201,13 +1236,18 @@ function renderPrs() {
   const reviewing = by("reviewing"), author = by("author"), done = by("done");
   const band = (cls, title, list, empty) => `<div class="band ${cls}"><h2>${title} <span class="n">${list.length || ""}</span></h2>`
     + (list.length ? list.map(cardOf).join("") : `<div class="clear">${empty}</div>`) + "</div>";
+  const ready = by("ready"), skipped = by("skipped");
   let html = band("me", "Your turn", me, "☀︎ Nothing needs you right now");
+  if (ready.length) html += band("ready", "Ready for your approval", ready, "");
   if (reviewing.length) html += band("reviewing", "Reviewing now", reviewing, "");
   if (author.length) html += band("author", "Author's turn", author, "");
   if (done.length) html += `<details class="quiet band" ${quietOpen ? "open" : ""}><summary><h2>Quiet <span class="n">${done.length}</span><span class="n">· approved, drafts</span></h2></summary>${done.map(quietRow).join("")}</details>`;
+  if (skipped.length) html += `<details class="quiet band skipped" ${skippedOpen ? "open" : ""}><summary><h2>Not reviewed <span class="n">${skipped.length}</span><span class="n">· a rule in ⚙ Settings leaves them out</span></h2></summary>${skipped.map(quietRow).join("")}</details>`;
   $("prs").innerHTML = html;
-  const d = document.querySelector("details.quiet");
+  const d = document.querySelector("details.quiet:not(.skipped)"), sk = document.querySelector("details.skipped");
   if (d) d.ontoggle = () => { quietOpen = d.open; };
+  if (sk) sk.ontoggle = () => { skippedOpen = sk.open; };
+  document.querySelectorAll("#prs [data-approve]").forEach(button => button.onclick = () => approvePr(button));
   document.querySelectorAll("[data-unblock]").forEach(button => button.onclick = () => {
     const [repo, pr] = button.dataset.unblock.split("#");
     unblockPr(repo, Number(pr));
@@ -2123,18 +2163,21 @@ function renderPanel() {
     const prs = allPrs(), w = state.watcher || {};
     const me = prs.filter(p => p.turn === "me").sort((a, b) => a.lines - b.lines || a.number - b.number);   // smallest first
     const reviewing = prs.filter(p => p.turn === "reviewing"), held = prs.filter(p => p.rebaseBlock);
+    const ready = prs.filter(p => p.turn === "ready");
     const asOf = w.lastFinished || state.fetchedAt;
     const bg = state.background || {};
     body.innerHTML = panelUpdate()
       + panelBand("me", "Your turn", me, pr => panelRow(pr, panelWhy(pr.reason, pr),
           reviewNowHtml(pr, pr.queued && pr.queued.asked && !pr.queued.quietUntil && bg.active, "Review")),
         "Nothing waits for you" + (asOf ? ` (as of ${when(asOf)})` : ""))
+      + panelBand("ready", "Ready for your approval", ready, pr => panelRow(pr, panelWhy("nothing outstanding at " + pr.head, pr), approveHtml(pr)))
       + panelBand("reviewing", "Reviewing now", reviewing, pr => panelRow(pr, panelStep(pr),
           (pr.background || {}).phase === "reviewing" && LOCAL_PAGE
             ? `<a class="linkbtn" href="${panelAt(`${encodeURIComponent(pr.repo)}/${pr.number}/terminal`)}" title="This Claude session in a terminal, on the dashboard">Terminal</a>`
             : `<a class="linkbtn" href="${panelAt(`${encodeURIComponent(pr.repo)}/${pr.number}`)}" title="Its card on the dashboard">Open</a>`))
       + panelBand("held", "Held by the guard", held, pr => panelRow(pr, panelWhy(heldText(pr), pr), unblockHtml(pr)));
     body.querySelectorAll("[data-revnow]").forEach(button => button.onclick = () => reviewNow(button));
+    body.querySelectorAll("[data-approve]").forEach(button => button.onclick = () => approvePr(button));
     body.querySelectorAll("[data-unblock]").forEach(button => button.onclick = () => {
       const [repo, pr] = button.dataset.unblock.split("#");
       unblockPr(repo, Number(pr));
@@ -2191,6 +2234,8 @@ const FIELDS = [
   ["tickets_dir", "Tickets folder", "text", "Where Claude keeps its notes on each ticket and its review records."],
   ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional."],
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage); a background pass already running finishes (Stop on its card ends it)."],
+  ["auto_approve", "Approve by itself when nothing is outstanding", "checkbox", "Off: you stay the one who signs off, pr-watch prepares it. A review that finds nothing outstanding says so in a comment, and its card moves to Ready for your approval, with an Approve button. On: the review approves by itself. Rules below can set it per repo or author."],
+  ["review_level", "What a review may do", "select", "Full review: comments, the short lock while it reviews, and its verdict. Comments only: comments and a closing comment, never a lock, an approval or a change request (for PRs you may not approve). Not reviewed: no review and no Your turn card; the PR shows folded under Not reviewed. This is for every PR; Rules below set it per repo or author."],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit."],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit."],
   ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, one at a time, in the repo's local folder (below; without one, in a copy it keeps). Needs tmux, Claude Code and the review skills. Off: a session you open follows the events."],
@@ -2276,6 +2321,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
         <div class="raddrow"><input type="text" id="addRepoName" autocomplete="off" placeholder="owner/name" aria-describedby="addRepoErr" aria-controls="repoChoices"><button id="addRepo">Add</button></div>
         <div class="err" id="addRepoErr" hidden></div><div class="rchoices" id="repoChoices" role="listbox" aria-label="Your repos" hidden></div></div></div>
     <div class="repo-actions"><span id="teamBox"></span></div></div>
+    ${rulesField(cfg, errors)}
     <div class="field" id="permField"><span class="name">Permission rules</span>
       <div class="help">Only matter for Claude in auto mode (it acts without asking you): they let it install pr-watch or change its switches for you. The dashboard and the reviews do not need them.
         Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it.</div>
@@ -2305,9 +2351,91 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   const drawn = new Set((cfg.repos || []).map(r => (r.repo || "").toLowerCase()));
   stopped.filter(row => !drawn.has(row.dataset.repo.toLowerCase())).forEach(row => $("repoRows").append(row));
   wireRepos();
+  wireRules();
   drawRefs();
   drawTeams();
   cfgEdited();
+}
+// Rules: settings per repo and author (prwatch.pr_settings), most specific wins; groups: named sets of logins
+const RULE_LEVELS = [["", "Level: as above"], ["full", "Full review"], ["comments", "Comments only"], ["none", "Not reviewed"]];
+const RULE_APPROVE = [["", "Approve: as above"], ["on", "Approves by itself"], ["off", "You approve"]];
+function options(list, value) { return list.map(([v, name]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(name)}</option>`).join(""); }
+function groupLine(name, logins) {
+  return `<div class="gline"><input type="text" data-g="name" value="${esc(name)}" placeholder="Group name" aria-label="Group name">`
+    + `<input type="text" data-g="logins" value="${esc((logins || []).join(", "))}" placeholder="logins, comma between" aria-label="Its GitHub logins" list="ruleAuthors">`
+    + `<button class="linkbtn" data-drop title="Remove this group">Remove</button></div>`;
+}
+function ruleLine(rule, repos) {
+  const repo = rule.repo || "", who = rule.group || rule.author || "";
+  const approve = rule.auto_approve === true ? "on" : rule.auto_approve === false ? "off" : "";
+  const names = repos.map(r => r.name || (r.repo || "").split("/").pop()).filter(Boolean);
+  if (repo && !names.includes(repo)) names.push(repo);  // a rule on a repo written by hand, or no longer watched: kept
+  return `<div class="ruleline"><select data-q="repo" aria-label="Repo">${options([["", "Any repo"], ...names.map(n => [n, n])], repo)}</select>`
+    + `<input type="text" data-q="who" value="${esc(who)}" placeholder="Anyone (or a login, a group)" aria-label="Author: a login or a group; empty for anyone" list="ruleAuthors">`
+    + `<select data-q="review_level" aria-label="What a review may do">${options(RULE_LEVELS, rule.review_level || "")}</select>`
+    + `<select data-q="auto_approve" aria-label="Approve by itself">${options(RULE_APPROVE, approve)}</select>`
+    + `<button class="linkbtn" data-drop title="Remove this rule">Remove</button></div>`;
+}
+function rulesField(cfg, errors) {
+  const groups = cfg.groups && typeof cfg.groups === "object" ? cfg.groups : {};
+  const bad = errors.rules || errors.groups;
+  return `<div class="field rulesf ${bad ? "bad" : ""}" id="rulesField"><span class="name">Rules</span>
+    <div class="help">For PRs you may not approve, or authors whose PRs you do not review: a rule on a repo, an author or both sets what a review may do and whether it approves by itself. The most specific wins: a rule on a repo and an author, then one on an author, then one on a repo, then the settings above; of two at the same level, the lower one.</div>
+    <div class="err" id="e_rules"${bad ? "" : " hidden"}>${esc(bad || "")}</div>
+    <div id="ruleRows">${(Array.isArray(cfg.rules) ? cfg.rules : []).map(r => ruleLine(r, cfg.repos || [])).join("")}</div>
+    <div class="repo-actions"><button id="addRule">Add rule</button></div>
+    <div class="help"><b>Groups</b>: a name for a list of authors, used in any rule, e.g. the members of another team.</div>
+    <div id="groupRows">${Object.entries(groups).map(([name, logins]) => groupLine(name, logins)).join("")}</div>
+    <div class="repo-actions"><button id="addGroup">Add group</button></div>
+    <div class="help warn" id="ruleWarn" hidden></div>
+    <datalist id="ruleAuthors"></datalist></div>`;
+}
+function wireRules() {
+  const repos = () => readForm().repos;
+  const again = () => { authorChoices(); ruleWarnings(); cfgEdited(); };
+  $("addRule").onclick = () => { $("ruleRows").insertAdjacentHTML("beforeend", ruleLine({}, repos())); wireRuleRows(again); $("ruleRows").lastElementChild.querySelector("input").focus(); again(); };
+  $("addGroup").onclick = () => { $("groupRows").insertAdjacentHTML("beforeend", groupLine("", [])); wireRuleRows(again); $("groupRows").lastElementChild.querySelector("input").focus(); again(); };
+  wireRuleRows(again);
+  authorChoices(); ruleWarnings();
+}
+function wireRuleRows(again) {
+  document.querySelectorAll("#rulesField [data-drop]").forEach(b => b.onclick = () => { b.parentElement.remove(); again(); });
+  document.querySelectorAll("#rulesField input, #rulesField select").forEach(el => { el.oninput = el.onchange = again; });
+}
+function authorChoices() {                              // the groups, then the authors of the PRs on the page
+  const groups = Object.keys(readRules().groups);
+  const logins = [...new Set(allPrs().map(p => p.author).filter(Boolean))].sort();
+  $("ruleAuthors").innerHTML = [...groups, ...logins.filter(l => !groups.includes(l))].map(v => `<option value="${esc(v)}">`).join("");
+}
+function readRules() {                                  // {groups, rules} as Save sends them
+  const groups = {};
+  document.querySelectorAll("#groupRows .gline").forEach(row => {
+    const name = row.querySelector('[data-g="name"]').value.trim();
+    const logins = row.querySelector('[data-g="logins"]').value.split(/[\s,]+/).map(x => x.trim()).filter(Boolean);
+    if (name || logins.length) groups[name] = logins;
+  });
+  const rules = [...document.querySelectorAll("#ruleRows .ruleline")].map(row => {
+    const get = k => row.querySelector(`[data-q="${k}"]`).value.trim(), rule = {}, who = get("who");
+    if (get("repo")) rule.repo = get("repo");
+    if (who) rule[Object.prototype.hasOwnProperty.call(groups, who) ? "group" : "author"] = who;
+    if (get("review_level")) rule.review_level = get("review_level");
+    if (get("auto_approve")) rule.auto_approve = get("auto_approve") === "on";
+    return rule;
+  });
+  return {groups, rules};
+}
+function ruleWarnings() {                              // a login in two groups whose rules set the same thing at the same level: the later wins
+  const {groups, rules} = readRules(), seen = {}, said = new Set();
+  rules.forEach(rule => {
+    if (!rule.group) return;
+    const place = rule.repo || "any repo";
+    (groups[rule.group] || []).forEach(login => ["review_level", "auto_approve"].filter(k => k in rule).forEach(k => {
+      const key = [place, login.toLowerCase(), k].join("\n"), before = seen[key];
+      if (before && before !== rule.group) said.add(`${login} is in ${before} and ${rule.group} (${place}): the lower rule wins`);
+      seen[key] = rule.group;
+    }));
+  });
+  $("ruleWarn").textContent = [...said].join(" · "); $("ruleWarn").hidden = !said.size;
 }
 // Open on your phone: the address on this Mac's Wi-Fi and its QR code, and each state in one plain line
 let phoneNow = null, phoneBusy = false;
@@ -2541,10 +2669,15 @@ function presetFromConfig(cfg) {                        // your saved config: th
   return {title: "", host, jira_team: cfg.jira_team || "", check_interval: inForce(cfg, "check_interval"),
     hours: {from: inForce(cfg, "working_hours.from"), to: inForce(cfg, "working_hours.to")},
     repos: (cfg.repos || []).map(r => ({repo: r.repo, name: r.name || "", host: r.host && r.host !== host ? r.host : "",
-      blocker: r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false, auto_review: r.auto_review !== false}))};
+      blocker: r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false, auto_review: r.auto_review !== false})),
+    groups: cfg.groups || {}, rules: (cfg.rules || []).map(rule => {   // a rule on a short name: on owner/name in a preset
+      const repo = (cfg.repos || []).find(r => rule.repo && (r.name || (r.repo || "").split("/").pop()) === rule.repo);
+      return repo ? Object.assign({}, rule, {repo: repo.repo}) : rule;
+    })};
 }
 function editPreset(draft, was, heading) {              // was: the title of the one of yours it replaces ("": a new one)
-  presetEdit = {was, heading, base: was ? draft : null}; // base: that one as loaded, so a change from another tab is not lost
+  presetEdit = {was, heading, base: was ? draft : null,   // base: that one as loaded, so a change from another tab is not lost
+    carry: Object.fromEntries(["groups", "rules"].filter(k => draft[k] && Object.keys(draft[k]).length).map(k => [k, draft[k]]))};   // its groups and rules: kept as they are
   drawPresetEditor(draft, {});
   presetDrawn = JSON.stringify(readPreset());
   $("p_title").focus();
@@ -2585,7 +2718,7 @@ function readPreset() {                                 // the editor as the ser
       const get = k => row.querySelector(`[data-r="${k}"]`);
       return {repo: get("repo").value.trim(), name: get("name").value.trim(), host: get("host").value.trim(),
         blocker: get("blocker").checked, auto_review: get("auto_review").checked, evidence: get("evidence").value.trim()};
-    }).filter(r => r.repo || r.name)};
+    }).filter(r => r.repo || r.name), ...((presetEdit || {}).carry || {})};
 }
 async function savePreset(how) {                        // how "over": over another tab's change; "new": as a new preset
   if (presetBusy) return;
@@ -2816,6 +2949,7 @@ function readForm() {
     setKey(cfg, key, value);
   });
   const old = {}; (cfgLoaded.repos || []).forEach(r => old[r.repo] = r);
+  Object.assign(cfg, readRules());
   cfg.repos = [...document.querySelectorAll("#repoRows .rline:not(.gone)")].map(row => {   // Stop watching: out on Save
     const get = k => row.querySelector(`[data-r="${k}"]`);
     const entry = Object.assign({}, old[row.dataset.repo] || {});

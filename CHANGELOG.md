@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### What a review may do, per repo and author; approval is yours by default
+- **Rules** in ⚙ Settings: a rule on a repo, an author or a **group** of authors (a named list of logins) sets what
+  a review may do there. The most specific wins: repo and author, then author, then repo, then the global setting.
+- **Full review** (as before), **Comments only** (comments and a closing comment, never a lock, an approval or a
+  change request: for PRs you may not approve), **Not reviewed** (no pass, no Your turn card, no notification; the
+  PR shows folded under Not reviewed). A Comments-only card says so, and which rule decided it on hover.
+- **Approve by itself when nothing is outstanding** is a new switch, **off by default, also on this update**. Off, a
+  review with nothing outstanding says "Reviewed: nothing outstanding, ready for approval" and its card moves to
+  **Ready for your approval**, with **Approve**: your approval, only at the head that was reviewed. Turn it on in
+  Settings (or per repo or author in Rules) to have reviews approve by themselves as before.
+- `end-pass` refuses an approval or a change request that the PR's settings forbid, so a slip of the model posts
+  nothing; `start-pass` posts no lock on a Comments-only PR.
+- Team presets carry groups and rules; applying one adds them and never removes yours.
+
 ## v1.24.2 · 2026-09-30
 
 ### The running step's action count moves while it runs

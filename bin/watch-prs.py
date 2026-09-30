@@ -34,21 +34,30 @@ Usage:
     watch-prs.py start-pass <repo> <pr> <session>
                                               the start of a review pass in one call (each action of a pass is a
                                               model turn): exit 3, nothing posted, when the PR is not open, is your
-                                              own, is claimed by another session, or has your live lock at its head;
+                                              own, is Not reviewed (a rule), is claimed by another session, or has
+                                              your live lock at its head;
                                               else it claims the head, posts the lock, writes the status file
                                               ("2 reading the ticket") and starts review-status.py on it, detached,
-                                              and prints the lock id, the status file, the settings a pass needs
+                                              and prints the lock id, the review level and the verdicts it allows
+                                              (Comments only: no lock; prwatch.pr_settings), the status file, the
+                                              settings a pass needs
                                               (me, tickets_dir, repo_dir, reference_repos, ...), the PR's head and
                                               base, its reviews and its threads. The status file is
                                               <state_dir>/background/pr-watch-<repo>-<pr>/status (the one a
                                               background session's prompt names); <status>.pass.json keeps the lock
                                               and the loop for end-pass.
-    watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|none] [--note <file>] [--no-mark]
+    watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment|none] [--note <file>]
+                                              [--no-mark]
                                               the end of the pass in one call: the loop stopped, the finished status
                                               pushed (review-status.py --final), the lock dismissed ("Lock off: ...")
                                               and kept shown; approve: an empty approval at <head>, not when the head
                                               moved, the PR is not open or a Stale-main guard hold of yours stands;
-                                              request: the findings stand, nothing more posted; --note: the triage
+                                              request: the findings stand, nothing more posted; comment: a COMMENT
+                                              review ("Reviewed: 2 comments, nothing blocking from me", "... nothing
+                                              outstanding, ready for approval": the mark says ready, the dashboard
+                                              offers Approve); exit 4, nothing done, for a verdict the PR's settings
+                                              forbid (approve or request on Comments only, approve with Approve by
+                                              itself off); --note: the triage
                                               note posted last and your older ones deleted; then mark <head> (not
                                               with --no-mark: an early stop) and release. Each step is tried, the
                                               release always; exit 1 when one failed, 3 when another session holds
@@ -304,6 +313,8 @@ def check_with_count(config, repo, only=None):
     for pr in prs:
         if pr["author"]["login"] == repo["me"] or pr["isDraft"]:
             continue
+        if prwatch.pr_settings(config, repo, pr["author"]["login"])["review_level"] == "none":
+            continue                                  # Not reviewed (a rule): no event, no pass, no notification
         reason = reason_of(pr, state.get(str(pr["number"])))
         if reason:
             found[str(pr["number"])] = (pr, reason)
@@ -348,7 +359,9 @@ def waiting(config):
     return lines
 
 
-def mark(config, repo, number, head):
+def mark(config, repo, number, head, ready=False):
+    """ready: the pass found nothing outstanding and left the approval to the person (Approve by itself off): the
+    dashboard offers Approve while the PR's head is still this one."""
     path = prwatch.review_state_file(config, repo)
     try:                                              # read before the time is taken: a thread resolved in
         threads = thread_marks(my_threads(repo, number))   # between is reported, never lost
@@ -361,6 +374,8 @@ def mark(config, repo, number, head):
                               "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
         if threads is not None:
             state[str(number)]["threads"] = threads
+        if ready:
+            state[str(number)]["ready"] = True
         save(path, state)
     print(f"marked {repo['name']} PR {number} at {head[:7]}")
 
@@ -418,6 +433,7 @@ def steps_main(config, action, args):
 
 
 REFUSED = 3                                           # exit code: another session holds it
+VERDICT_REFUSED = 4                                   # exit code: end-pass's verdict is not allowed on this PR
 SESSION_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
 
@@ -600,6 +616,13 @@ def start_pass(config, repo, number, session):
     if (pr.get("author") or {}).get("login") == repo["me"]:
         print(f"refused: {what} is your own ({repo['me']}): no pass on it")
         return REFUSED
+    author = (pr.get("author") or {}).get("login")
+    settings = prwatch.pr_settings(config, repo, author)
+    level = settings["review_level"]
+    if level == "none":
+        print(f"refused: {what} is by {author}, whose PRs are not reviewed here "
+              f"({settings['why']['review_level']}: Not reviewed): no pass on it")
+        return REFUSED
     problem = prwatch.login_problem(host, repo["me"])
     if problem:
         print(f"not started: {problem}")
@@ -621,10 +644,13 @@ def start_pass(config, repo, number, session):
             print(f"refused: your reviewing lock {live[-1]['id']} is on {what} at {head[:7]}: another pass holds it; "
                   "claim released, nothing posted")
             return REFUSED
-        posting = True
-        marker = prwatch.gh(host, "api", f"repos/{full}/pulls/{number}/reviews", "-f", "event=REQUEST_CHANGES",
-                            "-f", f"commit_id={head}", "-f", "body=reviewing: starting.", "--jq", "{id: .id}",
-                            timeout=60)["id"]
+        if level == "comments":                           # never a lock: the pass may not block the merge
+            marker = NO_LOCK
+        else:
+            posting = True
+            marker = prwatch.gh(host, "api", f"repos/{full}/pulls/{number}/reviews", "-f", "event=REQUEST_CHANGES",
+                                "-f", f"commit_id={head}", "-f", "body=reviewing: starting.", "--jq", "{id: .id}",
+                                timeout=60)["id"]
     except Exception as failure:                          # nothing may leave the claim behind
         left = withdraw_lock(repo, number, head) if "posting" in locals() else ""
         release(config, repo, number, session)
@@ -650,7 +676,9 @@ def start_pass(config, repo, number, session):
         running, pid = f"not started: {prwatch.one_line(failure)}", None
     prwatch.write_json(status + ".pass.json", {"session": session, "repo": repo["name"], "pr": number, "head": head,
                                                "marker": marker, "pid": pid, "sessionDir": folder})
-    print(f"lock: {marker}")
+    print(f"lock: {marker}" if marker != NO_LOCK else "lock: none (Comments only: this pass never blocks the merge)")
+    print(f"review level: {prwatch.LEVEL_NAMES[level]} (set by {settings['why']['review_level']})")
+    print("verdict: " + verdict_line(settings))
     print(f"status file: {status} (line 1 \"<step> <what is happening>\", rewritten at every change)")
     print(f"status loop: {running}")
     print(f"PR {number}: {pr.get('title')} by {(pr.get('author') or {}).get('login')} · {pr.get('url')}")
@@ -674,6 +702,53 @@ def start_pass(config, repo, number, session):
     except Exception as failure:
         print(f"threads: not read ({prwatch.one_line(failure, 160)})")
     return 0
+
+
+NO_LOCK = "-"                                         # a Comments-only pass's lock: none (review-status.py knows it)
+
+
+def verdict_line(settings):
+    """What a pass of this level may end with, for start-pass's output (the skill follows it)."""
+    if settings["review_level"] == "comments":
+        return ("Comments only: post findings in COMMENT reviews, never REQUEST_CHANGES or APPROVE; end with "
+                "end-pass --verdict comment")
+    if settings["auto_approve"]:
+        return "nothing outstanding: end-pass --verdict approve; findings stand: --verdict request"
+    return (f"Approve by itself is off (set by {settings['why']['auto_approve']}): the approval is the person's. "
+            "Nothing outstanding: end-pass --verdict comment (\"ready for approval\"); findings stand: --verdict request")
+
+
+def verdict_refused(config, repo, number, verdict):
+    """Why this PR's settings forbid the verdict, or None: a Comments-only (or Not reviewed) PR gets no approval and
+    no change request; with Approve by itself off, no pass approves. Read before end-pass does anything, so a slip
+    of the model posts nothing."""
+    if verdict not in ("approve", "request"):
+        return None
+    try:
+        pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "author", timeout=60)
+    except Exception as failure:
+        return f"its author was not read ({prwatch.one_line(failure, 160)}), so its settings are not known" \
+            if verdict == "approve" else None
+    settings = prwatch.pr_settings(config, repo, (pr.get("author") or {}).get("login"))
+    level, why = settings["review_level"], settings["why"]
+    if level != "full":
+        return (f"it is {prwatch.LEVEL_NAMES[level]} (set by {why['review_level']}): no approval, no change request; "
+                "end with --verdict comment")
+    if verdict == "approve" and not settings["auto_approve"]:
+        return (f"Approve by itself is off (set by {why['auto_approve']}): the approval is the person's; end with "
+                "--verdict comment")
+    return None
+
+
+def comment_verdict(repo, number, head, level):
+    """The COMMENT review a pass ends with when it may not approve: (body, ready). ready: nothing outstanding at a
+    Full review, the approval left to the person."""
+    opened = thread_marks(my_threads(repo, number))["open"]
+    if opened:
+        return f"Reviewed: {opened} comment{'s' if opened > 1 else ''}, nothing blocking from me.", False
+    if level != "full":                               # Comments only (or a rule changed during the pass)
+        return "Reviewed: nothing to add.", False
+    return "Reviewed: nothing outstanding, ready for approval.", True
 
 
 def withdraw_lock(repo, number, head):
@@ -750,17 +825,24 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
     if held and not [found for found in held if found.get("session") == session]:
         print(f"refused: {what} is claimed by {held[0].get('session')}, not {session}: nothing done")
         return REFUSED
+    refused = verdict_refused(config, repo, number, verdict)
+    if refused:
+        print(f"refused: --verdict {verdict} on {what}: {refused}. Nothing done")
+        return VERDICT_REFUSED
     status = pass_status(config, repo, number)
     saved = load(status + ".pass.json")
     saved = saved if saved.get("session") == session and saved.get("pr") == number else {}
-    problems = []
+    problems, ready = [], False
 
     def failed(text):
         problems.append(text)
         print(text)
     try:
         marker = saved.get("marker")
-        if not marker:
+        if marker == NO_LOCK:
+            print("comments only: no lock to take off")
+            marker = None
+        elif not marker:
             try:
                 mine = [review for review in pr_reviews(repo, number) if review["user"]["login"] == repo["me"]
                         and review["state"] == "CHANGES_REQUESTED" and prwatch.is_lock(review)]
@@ -802,12 +884,12 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
         elif not problems and not saved.get("marker"):
             print(f"no reviewing lock of yours on {what}: nothing to dismiss")
         try:
-            pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "state,headRefOid",
-                            timeout=60)
+            pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
+                            "state,headRefOid,author", timeout=60)
         except Exception as failure:
             pr = {"state": f"not read ({prwatch.one_line(failure, 160)})", "headRefOid": ""}
         head = full_head(saved.get("head"), head, pr["headRefOid"])
-        if pr["state"] != "OPEN" and (verdict == "approve" or note):
+        if pr["state"] != "OPEN" and (verdict in ("approve", "comment") or note):
             failed(f"no verdict and no note: the PR is {pr['state']}")
         elif verdict == "approve":
             try:
@@ -824,6 +906,18 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                 failed(f"not approved: {prwatch.one_line(failure)}")
         elif verdict == "request":
             print("verdict: the findings stand, no approval")
+        elif verdict == "comment":
+            try:
+                level = prwatch.pr_settings(config, repo, (pr.get("author") or {}).get("login"))["review_level"]
+                if pr["headRefOid"] != head:
+                    failed(f"no verdict: its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}")
+                else:
+                    body, ready = comment_verdict(repo, number, head, level)
+                    prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews", "-f",
+                               "event=COMMENT", "-f", f"commit_id={head}", "-f", f"body={body}", timeout=60)
+                    print(f"verdict posted at {head[:7]}: {body}")
+            except Exception as failure:
+                failed(f"verdict not posted: {prwatch.one_line(failure)}")
         if note and pr["state"] == "OPEN":
             try:
                 print(post_note(repo, number, note))
@@ -831,7 +925,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                 failed(f"triage note not posted: {prwatch.one_line(failure)}")
         if do_mark:
             try:
-                mark(config, repo, number, head)
+                mark(config, repo, number, head, ready=ready)
             except Exception as failure:
                 failed(f"not marked: {prwatch.one_line(failure)}")
     finally:                                              # a claim left behind blocks the PR for 2 h
@@ -847,7 +941,7 @@ def pass_main(config, action, args):
             sys.exit("usage: watch-prs.py start-pass <repo> <pr> <session>")
         repo, number = pr_args(config, args)
         sys.exit(start_pass(config, repo, number, session_arg(args[2])))
-    usage = ("usage: watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|none] "
+    usage = ("usage: watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment|none] "
              "[--note <file>] [--no-mark]")
     if len(args) < 4:
         sys.exit(usage)
@@ -861,7 +955,7 @@ def pass_main(config, action, args):
             do_mark = False
         elif option in ("--verdict", "--note") and rest:
             value = rest.pop(0)
-            if option == "--verdict" and value not in ("approve", "request", "none"):
+            if option == "--verdict" and value not in ("approve", "request", "comment", "none"):
                 sys.exit(usage)
             verdict, note = (value, note) if option == "--verdict" else (verdict, value)
         else:

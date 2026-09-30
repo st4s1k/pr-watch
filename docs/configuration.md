@@ -37,6 +37,10 @@ is made up.
 | `after_hours_interval` | Seconds between checks outside the working hours: 300 or more; `0`: none | `3600` (1 h) |
 | `notifications` | macOS notifications for PR events and errors | `true` |
 | `errors` | `{still_failing_minutes}`: when an error that goes on notifies again | `{"still_failing_minutes": 30}` |
+| `review_level` | What a review may do: `full`, `comments` (never a lock, an approval or a change request) or `none` | `full` |
+| `auto_approve` | A review that finds nothing outstanding approves by itself; off: you approve from the dashboard | `false` |
+| `groups` | `{name: [logins]}`: named lists of authors, used in rules | `{}` |
+| `rules` | `[{repo?, author? or group?, review_level?, auto_approve?}]`: settings per repo and author, most specific wins ([Reviews](reviews.md#what-a-review-may-do-per-repo-and-author)) | `[]` |
 | `state_dir` | Logs, review state, switches, your own team presets | `~/.pr-watch` |
 | `label` | Name of the background job | `local.pr-watch` |
 | `auto_review` | Automatic reviews by a coding agent, see below | on, no limits |
@@ -98,7 +102,7 @@ More on each:
 ## Team presets
 
 A team preset is a team's repos with their switches (Stale-main guard, automatic review), and optionally the
-automatic-review hours, the check interval and the Jira team.
+automatic-review hours, the check interval, the Jira team, and groups and rules (what a review may do per author).
 
 **Where they live:**
 

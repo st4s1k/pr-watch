@@ -5,6 +5,9 @@ Usage (run in the background, keep the task id):
     review-status.py <repo> <pr> <marker-review-id> <status-file> [session-dir]
     review-status.py --final <repo> <pr> <marker-review-id> <status-file> [session-dir]
 
+<marker-review-id>      the lock's review id; "-" for a Comments-only pass (no lock): the loop only keeps the card's
+                        counts (steps.json) and posts nothing, --final posts nothing.
+
 <repo>                  owner/repo, host/owner/repo, or a short name from config.json.
 
 <status-file>           line 1: "<step number> <what is happening>", e.g. "3 reading the code, 9 of 19
@@ -56,6 +59,7 @@ from datetime import datetime, timezone
 args = [arg for arg in sys.argv[1:] if arg != "--final"]
 final = "--final" in sys.argv[1:] or os.environ.get("FINAL") == "1"
 repo, pr, marker, status = args[0:4]
+no_lock = marker == "-"                                 # a Comments-only pass: no lock on the PR; the card's counts only
 # <owner/repo> may also be a short name from config.json, or host/owner/repo; the host goes to gh via GH_HOST.
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -634,6 +638,8 @@ if final:
     body = final_body(moment)
     if dry_run:
         print(body)
+    elif no_lock:
+        print(f"no lock to update (comments only); finished {moment:%Y-%m-%dT%H:%M:%SZ}")
     elif pr_open():
         subprocess.run(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f", f"body={body}"],
                        capture_output=True)
@@ -690,14 +696,16 @@ while os.path.exists(status):
         if not pr_open():
             print(f"PR {pr} is not open, stopping")
             break
-        if lock_dismissed():
+        if not no_lock and lock_dismissed():
             print(f"lock {marker} is dismissed, stopping")
             break
         if not os.path.exists(status):
             break
-        subprocess.run(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f", f"body={body}"],
-                       capture_output=True)
-        print(f"{datetime.now(timezone.utc):%H:%M:%S} pushed, running={running}, next heartbeat {wait}s", flush=True)
+        if not no_lock:
+            subprocess.run(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f",
+                            f"body={body}"], capture_output=True)
+        print(f"{datetime.now(timezone.utc):%H:%M:%S} {'counted' if no_lock else 'pushed'}, running={running}, "
+              f"next heartbeat {wait}s", flush=True)
         last_key, next_at, last_push, pushed_shown = (current, detail, waiting, milestone), now + wait, now, shown
     time.sleep(POLL)
 print("status loop stopped")

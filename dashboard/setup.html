@@ -205,6 +205,8 @@ function initialAnswers() {
     // one switch for every watched repo; an older install that hooked a repo's folder had it on (S.oldHooks)
     sessionList: c.session_list === undefined ? !!S.oldHooks : c.session_list === true,
     skills: skillsFor(auto), skillsTouched: false,     // the review skills follow automatic review until switched
+    autoApprove: c.auto_approve === true,               // off by default: you sign off, pr-watch prepares it
+    groups: c.groups || {}, rules: c.rules || [],       // who gets which review (a preset fills them; ⚙ Settings edits them)
   };
 }
 function guardOf(r) { return r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false; }
@@ -232,6 +234,7 @@ function buildConfig() {
     auto_review: Object.assign({}, c.auto_review, {enabled: a.autoReview,   // keys this page does not ask (background, ...) stay
                   max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null}),
     working_hours: {from: a.hoursFrom.trim(), to: a.hoursTo.trim()},
+    auto_approve: a.autoApprove, groups: a.groups, rules: a.rules,
     repos: a.repos.map(r => {
       const e = Object.assign({}, r, {blocker: guardFor(r)});   // its local folder, if any, stays (⚙ Settings sets it)
       delete e.stale_main_guard;
@@ -463,7 +466,7 @@ function teamTag(repo) {                                // the preset that ticke
   return t ? `<span class="tag teamtag" title="${esc(t.evidence || "")}">${esc(t.title)}</span>` : "";
 }
 // what a preset changes in the answers: Undo puts back only these, so what you changed elsewhere after it stays
-const TEAM_KEYS = ["host", "me", "repos", "guard", "guardSaved", "guardTouched", "guardOff", "hoursFrom", "hoursTo", "interval", "jiraTeam"];
+const TEAM_KEYS = ["host", "me", "repos", "guard", "guardSaved", "guardTouched", "guardOff", "hoursFrom", "hoursTo", "interval", "jiraTeam", "groups", "rules"];
 let teamBusy = false;                                   // a preview on its way: one Use it at a time
 async function useTeam(preset) {                        // it adds, never removes; nothing is saved until Install
   if (teamBusy) return;
@@ -501,12 +504,18 @@ function takeConfig(c) {                                // an applied preset's c
   a.guard = c.repos.some(guardOf); a.guardTouched = false; a.guardOff = [];
   a.hoursFrom = savedHours(c).from || a.hoursFrom; a.hoursTo = savedHours(c).to || a.hoursTo;
   a.interval = c.check_interval; a.jiraTeam = c.jira_team;
+  a.groups = c.groups || {}; a.rules = c.rules || [];
   if (a.host === before) { checkReadable(); return; }
   const known = (S.hosts || []).find(h => h.host === a.host);   // the preset's host: your login there
   if (known && known.login) a.me = known.login;
   owners = {}; loadRepos();
 }
 
+function ruleSaid(rule) {                               // "api · Other team: Comments only"
+  const levels = {full: "Full review", comments: "Comments only", none: "Not reviewed"};
+  const what = [levels[rule.review_level], rule.auto_approve === true ? "approves by itself" : rule.auto_approve === false ? "you approve" : ""].filter(Boolean);
+  return [(rule.repo || "").split("/").pop(), rule.group || rule.author].filter(Boolean).join(" · ") + ": " + what.join(", ");
+}
 function sw(id, on, label, hint, detail) {             // detail: what it needs, smaller, under the hint
   return `<div class="opt"><label class="switch"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><span class="track"></span></label>
     <div class="text"><b>${esc(label)}</b><span class="hint">${esc(hint)}</span>${detail ? `<span class="detail">${esc(detail)}</span>` : ""}<div class="more" id="${id}More"></div></div></div>`;
@@ -524,6 +533,8 @@ function stepOptions() {
     ${sw("oNotify", a.notifications, "Notifications", "A macOS notification for each new PR event and each error. A critical error always notifies.")}
     ${sw("oAuto", a.autoReview, "Automatic review", "Claude reviews a PR by itself when something new happens on it, one PR at a time, in the background. Off: you only get notified.",
       `Needs Claude Code and tmux (step ${at(stepCheck) + 1}) and the review skills (step ${at(stepExtras) + 1}).`)}
+    ${sw("oApprove", a.autoApprove, "Approve by itself when nothing is outstanding", "Off: you stay the one who signs off. A review that finds nothing outstanding says so, and its card waits under Ready for your approval with an Approve button. On: the review approves by itself.",
+      a.rules.length ? "Rules from your team: " + a.rules.map(ruleSaid).join("; ") + ". ⚙ Settings → Rules changes them." : "")}
     ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}`;
   const saved = a.repos.filter(r => r.repo in a.guardSaved);
   const on = saved.filter(r => a.guardSaved[r.repo]).map(r => r.name), off = saved.filter(r => !a.guardSaved[r.repo]).map(r => r.name);
@@ -540,6 +551,7 @@ function stepOptions() {
   $("oNotify").onchange = e => a.notifications = e.target.checked;
   $("oAuto").onchange = e => { a.autoReview = e.target.checked; if (!a.skillsTouched) a.skills = skillsFor(a.autoReview); };
   $("oUpdate").onchange = e => a.autoUpdate = e.target.checked;
+  $("oApprove").onchange = e => a.autoApprove = e.target.checked;
   $("interval").oninput = () => { a.interval = timeSeconds($("interval")); intervalRule(); };
   intervalRule();
   $("maxLines").oninput = e => a.maxLines = e.target.value;

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.24.1 · 2026-09-30
 
 ### The page says why it is grey: an overlay with a spinner and a line
 - **Fixed** Grey cards with nothing saying why: over the cards (not the header or the controls) a line now says it: "Reading GitHub… last read 17:39 (3 min ago)", "GitHub is slow to answer" after a minute, "Can't reach github.com · VPN or network?" with Retry and when it tries again, "The dashboard is restarting…", then "The dashboard stopped" (in the app, with Open the log). It goes the moment fresh data comes.

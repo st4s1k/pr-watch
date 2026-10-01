@@ -397,6 +397,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(box.mutations(), [])
         page.click('[data-tab="all"]')
         self.assertEqual(page.js("[location.hash, document.querySelectorAll('.minecard').length]"), ["", 0])
+        # the inline spinner is text-sized wherever it lands (it filled a My PRs card's width on a phone)
+        sizes = page.js("""[document.querySelector('.card') || document.body, document.querySelector('.linkbtn') || document.body]
+            .map(host => { const d = document.createElement('div'); d.innerHTML = ICON.spinner + 'Reviewing'; host.appendChild(d);
+              const r = d.querySelector('svg').getBoundingClientRect(); d.remove(); return Math.round(Math.max(r.width, r.height)); })""")
+        self.assertTrue(all(0 < size <= 20 for size in sizes), sizes)
         self.assertEqual(page.errors(), [])
 
     def test_the_chips_pill_sets_the_interval_and_needs_no_reload(self):

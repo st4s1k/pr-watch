@@ -218,6 +218,9 @@ details.quiet[open] > summary h2::before { transform: rotate(90deg); }
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; padding: 14px 18px;
   background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
   font-size: 14px; text-align: center; }
+svg.spin { width: 1em; height: 1em; flex: none; vertical-align: -0.15em; margin-right: .35em;   /* the inline spinner (ICON.spinner): text-sized */
+  animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .coverbox .spin { display: inline-block; flex: none; width: 18px; height: 18px; border-radius: 50%;
   border: 2.5px solid var(--line); border-top-color: var(--blue); }
 .coverbox .sub { color: var(--muted); font-size: 12.5px; flex-basis: 100%; }
@@ -837,7 +840,7 @@ const ICON = {
   eye: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg>',
   check: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg>',
   cross: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
-  spinner: '<svg class="spin" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2a6 6 0 1 0 6 6"/></svg>',
+  spinner: '<svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6"/></svg>',
   dot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor"/></svg>',
   update: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 12.5v1h11v-1"/></svg>',
   ext: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h4v4M13 3L7 9M11 10v3H3V5h3"/></svg>',

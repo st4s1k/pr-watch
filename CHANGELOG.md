@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The spinner is text-sized again
+- **Fixed** The small spinner next to "Reviewing in private", "Queuing…", "Checking…" and "Review starting…" had no size
+  of its own and stretched to fill its card or button (on a phone, a My PRs card was mostly spinner). It is now as tall
+  as the text beside it, and it turns.
+
 ## v1.32.0 · 2026-10-01
 
 ### My PRs: a private review of your own PRs

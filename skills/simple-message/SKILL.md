@@ -42,8 +42,8 @@ The message must work with zero context.
 ## Format
 
 - **Jira**: plain text only. Jira markup does NOT render in comments — no `*bold*`, no `# ` lists,
-  no `{{monospace}}`. Use `1.` `2.` for numbered lines, a plain heading line for each section, and
-  double quotes around literal values.
+  no `{{monospace}}`. Use `1.` `2.` for numbered lines and a plain heading line for each section. Put
+  literal names and values (metrics, tags, fields, statuses) in backticks; see the learned rule on inline code.
 - **Slack / chat**: max ~10 lines, written as the user types. See "Slack is compact and casual" below.
 - Always write the result **to a file** so it can be copied, and say the path. When working a
   ticket, put it in the ticket folder: `<tickets_dir>/<service>/<STORY-KEY>/` (`tickets_dir` from the pr-watch
@@ -132,3 +132,20 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   "agreed" under a topic label. Name the thing and the action, "duplicate counter: I'll delete X and keep
   Y, in the follow-up ticket". **Why:** 2026-09-30, "counter: will do" in a reply to a colleague, and the
   maintainer asked "what does will do mean for the counter? it's an answer to what?"
+
+- **Literal names and values in a Jira comment go in backticks, not double quotes.** `invoice_retries_total`,
+  `generation`, `initial`. Double quotes stay for section titles and quoted text. **Why:** 2026-10-01, a comment
+  with metric names in double quotes: "use inline code formatting for a bit more contrast in the message".
+
+- **A Jira comment that reports a difference is labelled lines, not paragraphs.** One headline sentence, then
+  short `Label: value` lines (`Story:`, `Built:`, `Tags:`, `Source:`) written as a `- ` list, then one `For QA:` line.
+  Plain consecutive lines merge into one paragraph in the rendered preview the text is copied from, so each
+  separate line must be a list item or have a blank line around it (2026-10-01, "it's rendered as same line"). About 7 lines,
+  no item numbering for a single point, no restating the same name in prose. **Why:** 2026-10-01, a one-point
+  comment written as a numbered paragraph with every name repeated: "the message is too noisy and unstructured".
+
+- **Never cite what only we have seen.** Our local notes, briefings, review findings we never posted, and earlier
+  sessions mean nothing to the reader; "it came up in reviews" invites "which reviews?". Cite only what the reader
+  can open (Jira, a posted PR comment, a Slack message, the architecture), or leave the history out. **Why:**
+  2026-10-01, a thread reply to a colleague said "it came up in two earlier reviews"; the maintainer: "what
+  reviews? local reviews that they have no idea about?"

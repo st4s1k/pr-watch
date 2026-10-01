@@ -228,6 +228,19 @@ def when(stamp, now=None):
     return f"{moment.day} {MONTHS[moment.month - 1]}{year} {at}"
 
 
+def span(seconds):
+    """A span as every page says it: "42 s", "25 min", "3 h", "2 d", then whole weeks ("18 w"), never months (they
+    vary). Rounded as the dashboard's span(), never "60 min", "24 h" or "7 d": those are "1 h", "1 d", "1 w"."""
+    seconds = max(0, int(seconds))
+    if seconds < 60:
+        return f"{seconds} s"
+    for size, unit, top in ((60, "min", 60), (3600, "h", 24), (86400, "d", 7)):
+        count = int(seconds / size + 0.5)
+        if count < top:
+            return f"{count} {unit}"
+    return f"{int(seconds / 604800 + 0.5)} w"
+
+
 def config_path():
     default = os.path.join(APP_SUPPORT if APP else REPO_DIR, "config.json")
     return os.path.expanduser(os.environ.get("PR_WATCH_CONFIG") or default)

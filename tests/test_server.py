@@ -1112,7 +1112,7 @@ class Health(unittest.TestCase):
         result = box.run(["bin/prwatch.py", "health"], env={"PR_WATCH_NOW": "2026-09-28T03:00:00Z", "TZ": "Asia/Tokyo"})
         lines = result.stdout.splitlines()
         for line in ("warn  Watcher: paused since Sat 03:11, until tomorrow 08:00",
-                     "FAIL  web: watch failing since yesterday 14:41 (last good check 21 h ago): gh: Server Error (HTTP 500)",
+                     "FAIL  web: watch failing since yesterday 14:41 (last good check 22 h ago): gh: Server Error (HTTP 500)",
                      "FAIL  Background reviews: none started since Fri 09:30: Claude Code is not logged in (claude auth login)"):
             self.assertIn(line, lines, result.stdout)
 

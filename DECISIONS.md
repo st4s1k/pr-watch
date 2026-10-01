@@ -139,6 +139,11 @@ shipped is in `CHANGELOG.md`.
   "26 Sept 14:41".** 24 h, whatever the Mac's language. The dashboard's `when()` and `prwatch.when()` (the setup page,
   the Health lines, notifications) keep the same rule.
   Why: a bare "09:53" hides its day; the maintainer read a time two days old as one from this morning.
+- **Every span reads s, min, h, d, then w: weeks are the largest unit.** "42 s", "25 min", "3 h", "2 d", from 7 days
+  whole weeks ("18 w"), never months or years; rounded, never "60 min", "24 h" or "7 d". The dashboard's `span()` and
+  `prwatch.span()` (the setup page, the Health lines, the reference repos) keep the same rule.
+  Why: the maintainer, on "CI red · 126 d": "more than 24h 1d, 7d - 1w, max in weeks, months are variable, don't want
+  to mess with calendars".
 - **The chip never hides its state.** Manual and Paused always say it with its real time ("manual · last check Sat
   14:41", "Paused since Sat 03:11"); a page with old data adds "data from …" next to it, one that lost its server
   "page not updated since …".

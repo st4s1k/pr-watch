@@ -277,7 +277,7 @@ def use_settings(config):
     RUNFILE = os.path.join(WATCH_DIR, ".dashboard.json")
 
 
-use_settings(prwatch.load(allow_missing=True))
+use_settings(prwatch.settings_or_defaults())   # config.json does not parse: the last good one (settings_now)
 
 
 def saved_address():
@@ -369,7 +369,7 @@ def config_problems(raw):
 
 def repos_config():
     """Re-read on every call: switches change config.json while the server runs."""
-    return prwatch.load(allow_missing=True)["repos"]
+    return settings_now()["repos"]
 
 
 # ---------- watcher state and health ----------
@@ -383,7 +383,7 @@ def watcher(config=None):
     start that runs checks again at its end). Outside the working hours afterHours is {"every":
     after_hours_interval (0: Off), "next": when the next check starts, "from": when the hours start}, and
     secondsAgo counts from the later of the last check and the start of the hours (a long night is not late)."""
-    config = config or prwatch.load(allow_missing=True)
+    config = config or settings_now()
     running = prwatch.agent_loaded(LABEL)
     last, end = prwatch.mark_of(WATCH_DIR, ".pr-watchd.last"), prwatch.last_end(config)
     latest = max(filter(None, (last, end)), default=None)   # stamps sort as times
@@ -1188,7 +1188,7 @@ def log_entries(name, after=None, before=None, limit=LOG_LIMIT):
             data = log.read(max(0, (size if before is None else min(before, size)) - start))
     except OSError:
         return dict(answer, total=0)
-    config = prwatch.load(allow_missing=True)
+    config = settings_now()
     urls = {repo["name"]: f"https://{repo['host']}/{repo['repo']}" for repo in config["repos"]}
     whole = data[:data.rfind(b"\n") + 1]
     entries, offset = [], start
@@ -1251,7 +1251,7 @@ def live():
     """The reviewing cards of the passes this Mac runs, from local files only (sessions.json and each pass's status
     file), never GitHub: the page asks every 3 s. {"running": ["web#77"], "cards": {"web#77": {lock, reason}}}; a
     "running" list other than the page's means a pass started or ended: the page loads /api/status."""
-    config = prwatch.load(allow_missing=True)
+    config = settings_now()
     with cache_lock:
         data = cache["data"] or {"repos": []}
     github = {f"{repo['name']}#{pr['number']}": pr for repo in data["repos"] for pr in repo.get("prs", [])}
@@ -1279,7 +1279,7 @@ def status(fresh=False):
             if cache["reading"] else None
         data["readAt"] = stamp(datetime.fromtimestamp(cache["at"], timezone.utc)) if cache["at"] else None
         data["readEvery"] = CACHE_SECONDS                # the next read: readEvery s after readAt, at a page's ask
-    config = prwatch.load(allow_missing=True)             # switches change config.json while the server runs
+    config = settings_now()             # switches change config.json while the server runs
     by_name = {repo["name"]: repo for repo in config["repos"]}
     done_today = prwatch.auto_today(config)
     events = event_lines()
@@ -1337,7 +1337,7 @@ def status(fresh=False):
                  if broken else None,
                  "limits": {"stale": STALE_SECONDS, "lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
                  "watchOwner": prwatch.watch_owner(config), "support": support_info(),
-                 "errors": errors_badge(), "notices": recent_notices()})
+                 "errors": errors_badge(), "notices": recent_notices(), "configProblem": config_problem()})
     return data
 
 
@@ -1401,7 +1401,7 @@ def menu_summary():
     turn as the dashboard counts it: the PRs waiting at the watcher's last check, less those a review pass claimed
     here, those a background pass of the watcher runs (before its claim too), and those with a live "reviewing" lock
     on the last cards (cards older than LOCK_STUCK: their locks are not trusted)."""
-    config = prwatch.load(allow_missing=True)
+    config = settings_now()
     health = prwatch.read_health(config).get("repos") or {}
     reviewing = set(prwatch.live_claims(config))
     reviewing |= {(repo, int(number)) for repo, number in
@@ -1426,7 +1426,7 @@ def new_code_check(info):
     port and token, so the page reconnects and then reloads with the new version. Not while the update still runs
     (its re-apply, maybe in this server: Update now restarts it once done)."""
     if SERVER is not None and START_HEAD and info.get("local") and info["local"] != START_HEAD \
-            and not RESTART["requested"].is_set() and not update.installing_now(prwatch.load(allow_missing=True)):
+            and not RESTART["requested"].is_set() and not update.installing_now(settings_now()):
         restart_after_update()
     return info
 
@@ -1434,7 +1434,7 @@ def new_code_check(info):
 def update_info():
     """This repo's version and what an update would bring (local git only; the watcher does the fetching)."""
     try:
-        return update.status(prwatch.load(allow_missing=True))
+        return update.status(settings_now())
     except Exception as failure:                          # e.g. not a git checkout: no badge, no button
         return {"error": str(failure)[:200]}
 
@@ -1497,7 +1497,7 @@ def approve(name, number, head):
     """Approve on a Ready for your approval card: your approval at the head its last pass reviewed and found nothing
     outstanding in, posted as you. Only while the PR is open, its head is still that one, and a Full review (never
     Comments only or Not reviewed); the mark's "ready" goes once it is posted. Returns (ok, message)."""
-    config = prwatch.load(allow_missing=True)
+    config = settings_now()
     entry = next((c for c in config["repos"] if c["name"] == name), None)
     if entry is None or not isinstance(number, int) or not isinstance(head, str) or len(head) < 7:
         return False, "unknown repo or PR"
@@ -1729,7 +1729,7 @@ def restart_after_update():
 
 def fetch_refs():
     """Fetch now: git fetch every reference repo (refs.sync). Returns {ok, message (for the toast), repos}."""
-    records = refs.sync(prwatch.load(allow_missing=True))
+    records = refs.sync(settings_now())
     failed = [record for record in records if record["error"]]
     if failed:
         message = "; ".join(f"{record['name']}: {record['error']}" for record in failed)[:300]
@@ -1894,6 +1894,9 @@ def reload_agent(old_label, config, move=False):
 
 
 def apply_config(raw, check_only, request=None, remote=False, by=None):
+    broken = prwatch.config_broken()
+    if broken and by != "dashboard: Undo last save":     # Settings showed no form of it: a Save would write defaults
+        return {"ok": False, "errors": {"_": f"{broken}: Undo last save, or fix it by hand first"}, "config": raw}
     errors, clean = setup.validate(raw)
     if remote and not errors and config_exists():      # from the phone: what points at other places stays
         now = setup.validate(prwatch.read_raw())[1]
@@ -2367,7 +2370,7 @@ def save_preset(request):
     built-in preset never changes: Duplicate makes one of yours from it. The one it replaces changed since the page
     loaded it ("conflict": "changed"; without "base" it is saved over), or is gone ("conflict": "gone"): another tab
     did that, and nothing is written. Answers {ok, errors {field: text}, message} and the presets."""
-    preset = preset_from_form(request.get("preset"), prwatch.load(allow_missing=True)["github_host"])
+    preset = preset_from_form(request.get("preset"), settings_now()["github_host"])
     was, base = str(request.get("title") or "").strip(), request.get("base")
     base = {key: value for key, value in base.items() if key != "builtIn"} if isinstance(base, dict) else None
     errors = {}
@@ -2456,9 +2459,9 @@ def setup_state():
             raw = prwatch.read_raw()
         except (OSError, ValueError):
             raw = None
-    config = prwatch.load(allow_missing=True)
+    config = settings_now()
     email, token, mode = setup.jira_saved()
-    return {"configured": raw is not None, "config": prwatch.hours_moved(raw), "checks": setup.checks(raw),
+    return {"configured": config_exists(), "config": prwatch.hours_moved(raw), "checks": setup.checks(raw),
             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS, errors=prwatch.ERRORS_DEFAULTS),
             "rules": setup.RULES, "hosts": setup.gh_hosts(), "repoDir": REPO_DIR, "home": HOME, "configPath": prwatch.config_path(),
             "installed": os.path.exists(PLIST), "label": config["label"], "stateDir": config["state_dir"],
@@ -2469,7 +2472,7 @@ def setup_state():
             "oldHooks": raw is not None and "session_list" not in raw and setup.old_hooks(config),
             "brew": bool(setup.which("brew")), "dryRun": DRY_RUN, "support": support_info(), "app": bool(prwatch.APP),
             "watcherElsewhere": prwatch.watcher_elsewhere(config),
-            "importFrom": prwatch.other_install() if prwatch.APP and raw is None else None}
+            "importFrom": prwatch.other_install() if prwatch.APP and not config_exists() else None}
 
 
 def setup_import():
@@ -2571,7 +2574,7 @@ def install_job(options, config_file, first_lines=()):
                 job["lines"].append(line.rstrip()[:300])
         proc.wait()
         job["ok"], job["done"] = proc.returncode == 0, True
-        use_settings(prwatch.load(allow_missing=True))
+        use_settings(settings_now())
         cache["at"] = 0.0
         if not job["ok"]:
             report("setup", "error", "Install failed: " + (job["lines"][-1] if job["lines"] else "no output"),
@@ -2621,7 +2624,7 @@ def setup_rules():
     ~/.claude/settings.json, after a backup into <state_dir>/backups/. Returns
     {ok, status, added, present, path, backup, message}; a file it cannot use is left alone, and said in the
     Errors panel too."""
-    rules = list(dict.fromkeys(rule[1:-1] for rule in setup.rules(prwatch.load(allow_missing=True))))   # no quotes
+    rules = list(dict.fromkeys(rule[1:-1] for rule in setup.rules(settings_now())))   # no quotes
     status_text, path, backup, added = setup.merge_rules(rules, dry=DRY_RUN)
 
     def short(where):                                     # as the page says it: ~/.claude/settings.json
@@ -2682,7 +2685,7 @@ def support_bundle(remote=False):
     """(ok, message): a support bundle (prwatch.support_bundle: the logs, errors and state, tokens blanked out) in
     <state_dir>/support/, shown in Finder; from the phone it is made on the Mac and only named."""
     try:
-        path = prwatch.support_bundle(prwatch.load(allow_missing=True), about=dict(
+        path = prwatch.support_bundle(settings_now(), about=dict(
             {key: value for key, value in update_info().items() if key in ("version", "kind", "error")},
             dashboard=f"http://127.0.0.1:{SERVER.server_address[1]}" if SERVER else None))
     except Exception as failure:
@@ -2708,13 +2711,49 @@ def acknowledge(request):
 HEALTH_EVERY = float(os.environ.get("PR_WATCH_HEALTH_EVERY") or 300)   # seconds; the tests make it short
 
 
+CONFIG_SAID = {"broken": "?", "lock": threading.Lock()}   # what was last said of config.json ("?": nothing yet)
+
+
 def settings_now():
-    """config.json as it is now; while it does not parse, the settings this dashboard runs with (its label and state
-    folder), so the health check still sees the watcher, and its Config line says what is wrong."""
-    try:
-        return prwatch.load(allow_missing=True)
-    except Exception:
-        return SETTINGS
+    """config.json as it is now; while it does not read (a typo by hand), the settings this dashboard runs with (its
+    label and state folder): the page still loads and says what is wrong (configProblem), the health check still
+    sees the watcher, and the Config line is reported at once, critical, closed the moment it reads again."""
+    for again in (True, False):
+        try:
+            config = prwatch.load(allow_missing=True)
+            break
+        except Exception:
+            if again and CONFIG_SAID["broken"] in (None, "?"):
+                time.sleep(0.5)                          # an editor that rewrites it in place: read again first
+                continue
+            config_said(prwatch.config_broken() or "config.json cannot be read")
+            return SETTINGS
+    config_said(None)
+    return config
+
+
+def config_said(broken):
+    """The Config line in errors.log, once per change: a broken config.json is a critical record (and a
+    notification) the moment the dashboard meets it, not at the next health check; a fixed one closes it."""
+    with CONFIG_SAID["lock"]:
+        if broken == CONFIG_SAID["broken"]:
+            return
+        CONFIG_SAID["broken"] = broken
+        try:
+            if broken is None:                           # it reads: only the record of a file that did not closes
+                prwatch.recovered("health", "Config: config.json", state_dir=WATCH_DIR, repo="config", prefix=True)
+                return
+            setup.health_report([setup.config_line()], WATCH_DIR)
+        except Exception as failure:
+            report("dashboard", "error", f"The Config line was not recorded: {failure}", traceback.format_exc())
+
+
+def config_problem():
+    """For the page's red line: what is wrong with config.json, while it does not read; else None."""
+    broken = CONFIG_SAID["broken"]
+    if broken in (None, "?"):
+        return None
+    return {"text": broken, "path": prwatch.config_path(), "hasBackup": os.path.exists(prwatch.config_path() + ".bak")}
 
 
 def health_answer(fresh=False):
@@ -2912,7 +2951,7 @@ def skills_repoint():
     """The installed skills' helpers find pr-watch through <state_dir>/skills/.pr-watch: kept pointing at this copy
     (an app moved or renamed since the last update)."""
     try:
-        config = prwatch.load(allow_missing=True)
+        config = settings_now()
         if os.path.isdir(skillsync.copy_dir(config)):
             skillsync.point(config)
     except (OSError, ValueError):
@@ -2937,7 +2976,7 @@ def page(name):
         html = html.replace("/*{{COMMON_CSS}}*/", css.read())
     with open(os.path.join(HERE, "common.js"), encoding="utf-8") as script:
         html = html.replace("/*{{COMMON_JS}}*/", script.read())
-    return html.replace("{{TITLE}}", escape(prwatch.load(allow_missing=True)["title"]))
+    return html.replace("{{TITLE}}", escape(settings_now()["title"]))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -3068,7 +3107,7 @@ class Handler(BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             self.send(400, {"ok": False, "message": "which PR?"})
             return
-        session = background.listing(prwatch.load(allow_missing=True)).get("sessions", {}).get(f"{repo}#{number}")
+        session = background.listing(settings_now()).get("sessions", {}).get(f"{repo}#{number}")
         if not session or not background.alive(session["name"]):
             self.send(404, {"ok": False, "message": f"{repo} #{number}: no background session"})
             return
@@ -3130,15 +3169,16 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/summary":
             self.send(200, menu_summary())
         elif path == "/api/config":
-            raw = prwatch.read_raw() if config_exists() else None
-            self.send(200, {"config": prwatch.hours_moved(raw), "path": prwatch.config_path(), "home": HOME,
+            broken = prwatch.config_broken()            # a typo by hand: Settings says it, with Undo last save
+            raw = prwatch.read_raw() if config_exists() and not broken else None
+            self.send(200, {"config": prwatch.hours_moved(raw), "broken": broken, "path": prwatch.config_path(), "home": HOME,
                             "hasBackup": os.path.exists(prwatch.config_path() + ".bak"),
                             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS,
                                              errors=prwatch.ERRORS_DEFAULTS), "rules": setup.RULES,
-                            "permissionRules": setup.rules(prwatch.load(allow_missing=True)),
+                            "permissionRules": setup.rules(settings_now()),
                             "errors": config_problems(raw)})
         elif path == "/api/refs":
-            self.send(200, {"repos": refs.status(prwatch.load(allow_missing=True))})
+            self.send(200, {"repos": refs.status(settings_now())})
         elif path == "/api/errors":
             self.send(200, errors_answer())
         elif path == "/api/presets":
@@ -3221,13 +3261,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/update/check":
             install, later = False, None
             try:
-                config = prwatch.load()
+                config = settings_now()             # a look also with a config.json that does not parse, no install
                 info = update.check(config, write=not DRY_RUN, seen=True)
                 ok, message = not info.get("error"), info.get("error") or (
                     f"{info['newVersion']} is available" if info.get("behind")
                     else "up to date" if info.get("newVersion") else f"no release on {info.get('ref')} yet")
                 if ok and info.get("behind") and config.get("auto_update"):   # the page installs it at once
-                    later = update.not_now(config, info)
+                    broken = prwatch.config_broken()   # its setup step after the swap reads config.json
+                    later = f"{broken}: Undo last save first" if broken else update.not_now(config, info)
                     install = not later
                     message += f"; not installed now: {later}" if later else "; installing it now"
             except Exception as failure:
@@ -3263,8 +3304,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200 if result["ok"] else 409 if result.get("conflict") else 400, result)
             return
         if path == "/api/update":
+            broken = prwatch.config_broken()
             try:
-                result = update.apply(prwatch.load())
+                result = {"ok": False, "message": f"Not updated: {broken}. Undo last save first."} if broken \
+                    else update.apply(prwatch.load())
             except Exception as failure:
                 result = {"ok": False, "message": f"update failed: {str(failure)[:200]}"}
                 report("updates", "error", f"Update failed: {failure}", traceback.format_exc())
@@ -3337,7 +3380,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 number = int(request.get("pr"))
                 ok, message = (True, f"{repo} #{number}: would {action[len('review-'):]} its session (dry run)") if DRY_RUN \
-                    else background.end(prwatch.load(), str(repo or ""), number)
+                    else background.end(settings_now(), str(repo or ""), number)
             except (TypeError, ValueError):
                 ok, message = False, "which PR?"
             cache["at"] = 0.0
@@ -3441,7 +3484,7 @@ class Handler(BaseHTTPRequestHandler):
                 keep = request.get("keep", not request.get("purge"))
                 result = setup_uninstall(not keep, bool(request.get("inApp")))
             elif name == "notify-test":
-                sender = prwatch.notify(prwatch.load(allow_missing=True), "Notifications work: one for each new "
+                sender = prwatch.notify(settings_now(), "Notifications work: one for each new "
                                         "PR event.", subtitle="Test", group="pr-watch-test")
                 result = {"ok": sender != "off", "message": prwatch.APP_OFF if sender == "off" else f"sent ({sender})"}
             else:

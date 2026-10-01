@@ -396,8 +396,9 @@ def optional_checks(raw, brew):
 
 def skills_state():
     """{skill name: installed for Claude: ~/.claude/skills/<name> links to its copy in the state folder, or, from an
-    older install, into this copy of pr-watch (the next update copies it out)}."""
-    config = prwatch.load(allow_missing=True)
+    older install, into this copy of pr-watch (the next update copies it out)}. A config.json that does not parse:
+    as the last good one has them (Re-run setup still opens)."""
+    config = prwatch.settings_or_defaults()
     return {name: skillsync.state(config, name) in ("copy", "old") for name in sorted(skillsync.names(REPO_DIR))}
 
 
@@ -1021,35 +1022,37 @@ def stops_at_start(config):
 
 
 def raw_config():
-    """(config.json as saved, None), or (None, why the watcher cannot read it: it does not parse, is no JSON object,
-    or has a shape Settings never writes)."""
+    """(config.json as saved, None), or (None, why the watcher cannot read it: prwatch.config_broken(), "config.json
+    does not parse: line 12: …")."""
+    why = prwatch.config_broken()
+    if why:
+        return None, why
     try:
-        raw = prwatch.read_raw()
-        if not isinstance(raw, dict):
-            return None, "not a JSON object"
-        prwatch.expand(raw)
-        return raw, None
-    except Exception as failure:
-        return None, f"cannot be read: {prwatch.one_line(failure, 160)}"
+        return prwatch.read_raw(), None
+    except Exception as failure:                        # gone since: as the watcher would meet it
+        return None, f"config.json cannot be read: {prwatch.one_line(failure, 160)}"
 
 
 def config_line():
-    """config.json checked as Settings checks it, GitHub not asked. One that cannot be read at all stops each check,
-    and Settings cannot open it either: it is fixed by hand."""
+    """config.json checked as Settings checks it, GitHub not asked. One that cannot be read at all stops each check
+    and keeps Settings from opening the form: critical, put back with Undo last save (on the page's red line and in
+    Settings) or fixed by hand. The dashboard reports this line too, the moment it meets such a file."""
     raw, why = raw_config()
     try:
         problems = validate(raw, remote=False)[0] if raw is not None else {"_": why}
     except Exception as failure:                        # a shape Settings never writes
-        problems = {"_": f"cannot be read: {prwatch.one_line(failure, 160)}"}
+        problems = {"_": f"config.json cannot be read: {prwatch.one_line(failure, 160)}"}
     if not problems:
         return health_line("config", "Config", "green", "config.json is valid")
     field, why = sorted(problems.items())[0]
     text = (why if field == "_" else f"{field}: {why}") + (f" (+{len(problems) - 1} more)" if len(problems) > 1 else "")
+    if field != "_":
+        return health_line("config", "Config", "red", text,
+                           "Open ⚙ Settings: it marks each field to fix, then Save.", ("error", f"Config: {text}"))
     path = prwatch.config_path()
-    fix = ("Open ⚙ Settings: it marks each field to fix, then Save." if field != "_" else
-           f"Fix {path} by hand" + (", or copy config.json.bak back over it" if os.path.exists(path + ".bak") else "")
-           + ": ⚙ Settings cannot open it.")
-    return health_line("config", "Config", "red", text, fix, ("error", f"Config: {text}"))
+    fix = ("Undo last save puts back the version before the last save; or fix " if os.path.exists(path + ".bak")
+           else "Fix ") + f"{path} by hand."
+    return health_line("config", "Config", "red", text, fix, ("critical", f"Config: {text}"))
 
 
 def update_line(config, now):

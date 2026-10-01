@@ -20,6 +20,7 @@ done
 LAUNCHCTL=${PR_WATCH_LAUNCHCTL:-launchctl}
 run() { if [ $DRY = 1 ]; then echo "  would run: $*"; else "$@"; fi; }
 export PR_WATCH_CONFIG=${PR_WATCH_CONFIG:-$(/usr/bin/python3 "$REPO_DIR/bin/prwatch.py" config-path)}
+export PR_WATCH_ANY_CONFIG=1   # a config.json that does not parse: the version before the last save, else the defaults
 APP=0; case "$REPO_DIR" in *.app/Contents/Resources/pr-watch) APP=1 ;; esac   # the desktop app runs this itself
 [ -f "$PR_WATCH_CONFIG" ] || { echo "no config at $PR_WATCH_CONFIG: nothing to uninstall"; exit 0; }
 PRWATCH=(/usr/bin/python3 "$REPO_DIR/bin/prwatch.py")

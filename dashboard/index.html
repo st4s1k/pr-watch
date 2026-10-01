@@ -342,6 +342,7 @@ a.item:hover { background: var(--grey-bg); }
 .cfgmain > .path { margin: 18px 0 0; }
 .field .help .more { font-size: inherit; margin-left: 2px; }
 /* a Save with a problem says so at the top of the section; the line stays in view while the section scrolls to the field */
+#settings.broken :is(#cfgNav, #cfgForm, #cfgSearch, #cfgCheck, #cfgSetup) { display: none; }   /* config.json does not read: only the problem, Undo */
 #cfgProblems { position: sticky; top: -14px; z-index: 1; box-shadow: 0 -10px 0 var(--panel), var(--shadow); margin-bottom: 8px; }
 #settings .actions { flex: none; margin: 0; padding: 12px 22px; border-top: 1px solid var(--line); background: var(--panel); }
 #settings .actions.pinned .linkbtn, #settings .actions.pinned #cfgUndo { display: none; }   /* changes: Save and what goes with it */
@@ -1264,8 +1265,12 @@ function renderBanner() {                              // one short line, never 
   const b = $("banner");
   let html = "", amber = false;
   const away = state && state.watcher && state.watcher.elsewhere;   // the LaunchAgent runs another copy
+  const bad = state && state.configProblem;              // a typo in config.json: the page shows the last good settings
   if (serverDown) html = "Dashboard server stopped. Open the app again: this page reconnects by itself.";
-  else if (away) {
+  else if (bad) {
+    html = `${esc(bad.text)} · nothing is checked until it reads again. <button class="linkbtn" id="badSettings">Open Settings</button>`
+      + (bad.hasBackup ? ` · <button class="linkbtn" id="badUndo">Undo last save</button>` : `<span class="detail">fix ${esc(bad.path)} by hand</span>`);
+  } else if (away) {
     html = `The watcher runs ${esc(away.where)}, with its settings, not this copy. <button class="linkbtn" id="takeWatcher">Run it from here</button>`;
     amber = true;
   } else if (state.github) {
@@ -1281,6 +1286,8 @@ function renderBanner() {                              // one short line, never 
   b.className = "banner" + (html ? " show" : "") + (amber ? " amber" : "");
   b.innerHTML = html;
   if ($("takeWatcher")) $("takeWatcher").onclick = () => act("take-watcher", $("takeWatcher"));
+  if ($("badSettings")) $("badSettings").onclick = () => PANEL ? $("panelSettings").click() : openSettings();   // the panel: in the app's window
+  if ($("badUndo")) $("badUndo").onclick = undoConfig;
 }
 
 function renderVersion() {                             // short, so the header keeps to one line: the rest is in the tooltips
@@ -2793,6 +2800,7 @@ const FIELDS = [
 ];
 let cfgLoaded = null, cfgHome = "", cfgDefaults = {}, cfgRules = {}, cfgPermissions = [], cfgDrawn = "", saving = false, settingsReturn = null;
 let cfgErrors = {};                                     // what the server found wrong in config.json as Settings opened
+let cfgBroken = "";                                     // config.json does not read (a typo by hand): no form, Undo last save
 function openSettings() {                               // at General (a phone: the list of sections); #settings/<section or key>: there
   const m = location.hash.match(/^#settings\/(.+)$/), at = m ? decodeURIComponent(m[1]) : "";
   if (!$("settings").classList.contains("open")) {
@@ -2835,6 +2843,13 @@ async function loadConfig(at) {                         // at: a section or a fi
   loadPhone();
   cfgErrors = data.errors || {};
   drawConfig(cfgLoaded, cfgErrors, true);               // a value already wrong in config.json is red from the start
+  cfgBroken = data.broken || "";
+  $("settings").classList.toggle("broken", !!cfgBroken);
+  if (cfgBroken) {                                      // a form of the defaults would look like your settings were lost
+    $("cfgProblems").innerHTML = `${esc(cfgBroken)}. Nothing is checked until it reads again. `
+      + (data.hasBackup ? "Undo last save puts back the version before the last save; or fix it by hand." : "Fix it by hand, then open Settings again.");
+    $("cfgProblems").hidden = false;
+  }
   cfgDrawn = formNow();                                 // what a change is measured against
   const key = at && $("f_" + at.replace(/\./g, "_")), target = key && (key.querySelector(".tnum") || key);   // a field's key: the cursor in it
   if (target) target.focus();
@@ -3672,6 +3687,7 @@ function readForm() {
 function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo", "cfgDiscard"].forEach(id => $(id).disabled = on || (id === "cfgUndo" && !cfgLoaded)); }
 async function sendConfig(check) {
   if (saving) return;                                   // no double save while one runs
+  if (cfgBroken) { $("cfgNote").textContent = "Not saved: config.json does not read."; return; }
   const bad = [...$("cfgForm").querySelectorAll("[data-key]")].filter(el => broken(el));
   bad.forEach(el => markField(el, broken(el)));
   if (bad.length) { $("cfgNote").textContent = ""; showProblems(); return; }   // nothing is sent: no half save
@@ -3707,7 +3723,7 @@ async function undoConfig() {
   if (choice !== "go") return;
   const data = await post("/api/config/rollback", {});
   toast(data.message || (data.ok ? "Restored" : "Could not restore"), !data.ok);
-  if (data.ok) { closeSettings(); load(); }
+  if (data.ok) { if ($("settings").classList.contains("open")) closeSettings(); load(); }   // also from the page's red line
 }
 $("gearBtn").onclick = openSettings;
 $("cfgClose").onclick = tryCloseSettings;

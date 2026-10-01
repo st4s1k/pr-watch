@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.28.0 · 2026-10-01
 
 ### Settings: Save within reach, also from "Save changes?"
 - **Added** Leaving ⚙ Settings with changes (Close, Escape, a click outside) asks **Save changes?** with **Save**,

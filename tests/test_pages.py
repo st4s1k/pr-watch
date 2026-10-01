@@ -407,6 +407,78 @@ class Pages(unittest.TestCase):
         self.assertTrue(all(0 < size <= 20 for size in sizes), sizes)
         self.assertEqual(page.errors(), [])
 
+    def test_my_prs_says_a_branch_behind_main_with_a_prompt_that_rebases_and_pushes(self):
+        """An own PR whose branch lacks main's head: a red line under the status ("Behind main (a0a0a0a): rebase on
+        main and force-push ..."; "Behind main" links the repo's Stale main run), and Copy as prompt, whose prompt
+        rebases and pushes with --force-with-lease. Conflicts say so; a repo without the workflow is asked compare
+        main...head; an up-to-date PR has no line. Nothing goes to GitHub. The maintainer: "no action I can take here
+        from UI", "only prompts ... or at least a message visible in UI red"."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        run = "https://github.com/acme/api/actions/runs/1990"
+        own = lambda change: box.repo("acme/api", lambda d: change(next(p for p in d["prs"] if p["number"] == 199)))
+        own(lambda pr: pr.update(statusCheckRollup=[{"__typename": "StatusContext", "context": "Stale main",
+                                                     "state": "FAILURE", "targetUrl": run}]))
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
+        line = "(e => e && [e.querySelector('span').textContent, (e.querySelector('a') || {}).href || null])(document.querySelector('#mine-api-199 .behind'))"
+        self.assertEqual(page.js(line), ["Behind main (a0a0a0a): rebase on main and force-push, so the checks run on it.", run])
+        self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-199'))")[2:4],
+                         ["why", "behind"], "under the status line, before the rest")
+        page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
+                " value: {writeText: text => { copied.push(text); return Promise.resolve(); }}}); 0")
+        button = "document.querySelector('#mine-api-199 .behind [data-rebase]')"
+        self.assertEqual(page.js(f"[{button}.textContent, !!{button}.querySelector('svg.robot')]"), ["Copy as prompt", True])
+        page.click("#mine-api-199 .behind [data-rebase]")
+        self.assertEqual(page.wait("copied.length && copied[0]"),
+                         "This branch is behind main (main is at a0a0a0a). Fetch, rebase it on origin/main, fix any "
+                         "conflicts, run the tests, then push with git push --force-with-lease. Check that the PR on "
+                         "GitHub shows the new head.")
+        page.wait("document.getElementById('toastText').textContent === 'Copied the prompt'")
+        for theme in THEMES:                              # red, readable on the card
+            with self.subTest(theme=theme):
+                page.js(f"applyTheme('{theme}')")
+                colour = page.js("getComputedStyle(document.querySelector('#mine-api-199 .behind span')).color")
+                under = page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="
+                                " getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))")
+                self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
+        outside = """(c => [...c.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(), b = c.getBoundingClientRect();
+            return r.width && (r.left < b.left - 0.5 || r.right > b.right + 0.5); }).map(e => e.className || e.tagName))(document.getElementById('mine-api-199'))"""
+        for width in (1240, 390):
+            with self.subTest(width=width):
+                page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": width < 700})
+                page.js("render(); 0")
+                self.assertEqual(page.js(outside), [], "the line stays inside the card")
+        reread = lambda: page.js("fetch('/api/status' + Q + '&fresh=1', {cache: 'no-store'}).then(() => load()); 0")
+        own(lambda pr: (pr.pop("statusCheckRollup"), pr.update(mergeable="CONFLICTING")))
+        reread()
+        self.assertEqual(page.wait(f"(l => l && l[0].startsWith('Conflicts') && l)({line})"),
+                         ["Conflicts with main: rebase on main, fix them and force-push.", None])
+        compares = lambda: [c for c in box.calls() if "/compare/" in " ".join(c.get("args") or [])]
+        self.assertEqual(len(compares()), 1, "no workflow on the head: compare asked, once for this head and main")
+        new_head = "1991000000000000000000000000000000000199"
+        box.repo("acme/api", lambda d: d.update(behind={new_head: 3}))
+        own(lambda pr: pr.update(mergeable="MERGEABLE", headRefOid=new_head))
+        reread()
+        self.assertEqual(page.wait(f"(l => l && l[0].startsWith('Behind') && l)({line})"),
+                         ["Behind main (a0a0a0a): rebase on main and force-push, so the checks run on it.", None])
+        box.repo("acme/api", lambda d: d.update(main_sha="a1" * 20, behind={}))
+        reread()
+        page.wait("!document.querySelector('#mine-api-199 .behind') && state.myPrs.length === 1")
+        self.assertEqual(len(compares()), 3, "asked again after main moved")
+        box.repo("acme/api", lambda d: d.update(default_branch="develop"))
+        own(lambda pr: pr.update(mergeable="CONFLICTING", baseRefName="release"))
+        reread()
+        self.assertEqual(page.wait(f"{line}"), ["Conflicts with release: rebase on release, fix them and force-push.", None],
+                         "the PR's own base, by name")
+        page.click("#mine-api-199 .behind [data-rebase]")
+        self.assertIn("rebase it on origin/release,", page.wait("copied.length > 1 && copied[1]"))
+        self.assertEqual(len(compares()), 3, "no compare for a base that is not the default branch")
+        self.assertEqual(box.mutations(), [])
+        self.assertEqual(box.unhandled(), [])
+        self.assertEqual(page.errors(), [])
+
     def test_my_prs_findings_read_cleanly_at_both_widths(self):
         """The findings panel in normal flow: no finding's box runs into the next, nothing wider than its card at 1240
         and 390 px, code lines wrap (no sideways scroll) and a long box folds with Show all. A file heading is the name
@@ -2189,18 +2261,19 @@ class Pages(unittest.TestCase):
         self.assertEqual(pills([{"name": "test", "state": "running"}]), [["CI running", "The run"]], "a server without the key")
         self.assertEqual(page.errors(), [])
 
-    def test_a_card_shows_the_repos_stale_main_check_as_an_amber_pill_not_ci_red(self):
-        """The Stale-main check is the repo's own workflow: web #80 (its status red in the fixture) shows an amber Stale
-        main pill linking its run, apart from the PR's own CI pill; no Unblock, no Held pill."""
+    def test_a_card_shows_the_repos_stale_main_check_as_a_red_pill_not_ci_red(self):
+        """The Stale-main check is the repo's own workflow: web #80 (its status red in the fixture) shows a red Stale
+        main pill linking its run, apart from the PR's own CI pill; no Unblock, no Held pill. Red, as its check blocks the
+        merge (the maintainer: "why not red? dev ops made this check merge blocking")."""
         page = self.page()
         card = page.js("(c => [[...c.querySelectorAll('.pill')].map(p => [p.textContent.trim(), p.className, p.getAttribute('href')]),"
                        " !!c.querySelector('[data-unblock]')])(document.getElementById('pr-web-80'))")
-        self.assertEqual(card[0][0], ["Stale main", "pill amber", "https://github.com/acme/web/actions/runs/8000"])
+        self.assertEqual(card[0][0], ["Stale main", "pill red", "https://github.com/acme/web/actions/runs/8000"])
         self.assertFalse([pill for pill in card[0] if pill[0].startswith("Held")], card[0])
         self.assertEqual([pill[2] for pill in card[0] if pill[0] == "CI red"], ["https://github.com/acme/web/actions/runs/80"],
                          "its own CI run, not the Stale main check")
         self.assertFalse(card[1])
-        self.assertIn("update the branch", page.js("document.querySelector('#pr-web-80 .pill.amber').title"))
+        self.assertIn("update the branch", page.js("document.querySelector('#pr-web-80 .pill').title"))
         self.assertEqual(page.js("(c => c.querySelector('.why').textContent.split(' · ')[0])(document.getElementById('pr-web-80'))"),
                          "Author must fix: changes requested by anna")
         self.assertEqual(page.errors(), [])
@@ -2282,7 +2355,7 @@ class Pages(unittest.TestCase):
         reads 4.5:1 in every theme."""
         page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
         steps = page.js("TOUR.map(part => part.map(step => [step.title, tourTargets(step).length]))")
-        self.assertEqual([len(part) for part in steps], [7, 8])
+        self.assertEqual([len(part) for part in steps], [7, 9])
         for title, found in steps[0] + steps[1]:
             with self.subTest(step=title):
                 self.assertGreater(found, 0, "no element on the page")
@@ -2304,11 +2377,11 @@ class Pages(unittest.TestCase):
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
         self.assertEqual(page.js(self.TOUR_NOW), [False, "7 of 7", "Settings.", "Done", False, False])
         page.click("#tourMore")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 8", "Notifications."])
-        for _ in range(7):
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 9", "Notifications."])
+        for _ in range(8):
             page.key("ArrowRight", 39)
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 8 of 8", "Themes.", "Done", True])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 9 of 9", "Themes.", "Done", True])
         page.js("tourBegin(1)")
         page.key("ArrowLeft", 37)
         self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["7 of 7", "Settings."], "Back from More: the last essential")
@@ -2333,7 +2406,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.TOUR_NOW)[:2], [False, "1 of 7"], "Automatic review lights its switch alone")
         self.assertFalse(page.js("$('settings').classList.contains('open')"), "Settings closes first")
         page.js("tourBegin(1)")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 7", "One tab per repo."])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 8", "One tab per repo."])
         for theme in THEMES:
             page.js(f"applyTheme('{theme}')")
             colours = page.js("[...document.querySelectorAll('#tourCard .count, #tourCard p, #tourCard button:not(.primary)')].map(e =>"

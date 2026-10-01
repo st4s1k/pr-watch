@@ -75,6 +75,11 @@ stopped or failed.
 - **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: a prompt to paste into a coding
   assistant session already open in that repo. It fixes only that, adds or fixes the test, runs the tests, and does
   not push.
+- A branch behind main says so in red under its status: *"Behind main (a718468): rebase on main and force-push, so
+  the checks run on it."* (the repo's Stale main check is red, or, without that workflow, main's head is not in the
+  branch), or *"Conflicts with main: ..."*. Its **Copy as prompt** rebases on `origin/main`, runs the tests and pushes
+  with `git push --force-with-lease`: a rebase only on your Mac changes nothing on GitHub. Nothing goes to GitHub from
+  the page. The line goes at the next read once the branch has main's head.
 - With automatic review on, a PR reviewed there once is reviewed again after each push, in the working hours, within
   the size and daily limits. The card then says what the push fixed and what is new.
 - It counts toward the daily limit, and runs in the same line as the other reviews, one at a time.
@@ -157,8 +162,9 @@ a week, then **26 Sept 14:41**.
 Whether a PR's checks ran on the latest main is the repo's own business: a **Stale main** workflow in the repo sets a
 commit status of that name on the PR's head. pr-watch holds no PR.
 
-- A card shows that status when it is red: an amber **Stale main** pill (a click opens the run) and *"Author must
-  update the branch: main moved"*. It is not counted as CI red.
+- A card shows that status when it is red: a red **Stale main** pill (a click opens the run, as GitHub's Details
+  does) and *"Author must update the branch: main moved"*. It is not counted as CI red.
+- Your own PR behind main says so on **My PRs**, with a prompt to rebase (see there).
 - Reviews never wait for it, as for CI. A required check blocks the merge by itself.
 - pr-watch had its own Stale-main guard before. The first check after the update releases the holds it left standing
   (only its own requests, never a finding of yours, never one on top of your own change request) and folds away its

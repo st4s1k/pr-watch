@@ -136,6 +136,10 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .card.minecard { border-left-color: var(--blue); }
 .card.minecard .why { color: var(--muted); font-weight: 500; }
 .card.minecard .why b { color: var(--text); font-weight: 600; }
+.card .behind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: -4px 0 8px; color: var(--red);
+  font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }   /* My PRs: behind main, rebase; Copy as prompt after it */
+.card .behind a { color: inherit; }
+.card .behind .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
 .findings { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
 .findings .fhead { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; color: var(--muted); font-weight: 600; margin: 2px 0 4px; }
 .findings .fhead .linkbtn, .finding .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
@@ -1332,7 +1336,7 @@ function bgHtml(pr) {                                   // the tmux session the 
 function cardOf(pr) {
   const ci = pr.ci || {state: "none"}, pills = [];
   const stale = pr.staleMain || {};                     // the repo's own Stale main check: not CI, the author updates the branch
-  if (stale.state === "red") pills.push(pill("amber", "Stale main", "main", stale.url,
+  if (stale.state === "red") pills.push(pill("red", "Stale main", "main", stale.url,
     (stale.text ? stale.text + ". " : "") + "The repo's Stale main check: the author must update the branch"));
   if (pr.changesRequested) pills.push(pill("", "Changes requested", "cross", pr.changesUrl, "The change request, on GitHub"));
   if (pr.mergeable === "CONFLICTING") pills.push(pill("red", "Conflicts", "cross"));
@@ -1488,6 +1492,10 @@ function renderMine() {
   document.querySelectorAll("[data-term]").forEach(button => button.onclick = () => openTerminal(button));
   document.querySelectorAll("select[data-mark]").forEach(box => box.onchange = () => markFinding(box));
   document.querySelectorAll("[data-copy]").forEach(button => button.onclick = () => copyPrompt(button));
+  document.querySelectorAll("[data-rebase]").forEach(button => button.onclick = () => {
+    const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.rebase);
+    if (pr && pr.behindMain) copyText(rebasePrompt(pr.behindMain), "the prompt");
+  });
   document.querySelectorAll("pre.fold").forEach(box => {   // Show all only under a box its fold cuts
     const more = box.nextElementSibling;
     if (box.scrollHeight <= box.clientHeight + 1) { box.classList.remove("fold"); more.remove(); return; }
@@ -1522,8 +1530,21 @@ function mineCard(pr) {
     <div class="top"><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>${button ? `<span class="acts">${button}</span>` : ""}</div>
     <div class="byline">#${pr.number} · ${pr.lines} lines${pr.draft ? " · draft" : ""}</div>
-    <div class="why">${status}</div>${said}${b ? bgHtml(pr) : ""}
+    <div class="why">${status}</div>${behindHtml(pr)}${said}${b ? bgHtml(pr) : ""}
     ${r && !running ? findingsHtml(pr) : ""}</div>`;
+}
+function behindHtml(pr) {                               // the branch lacks its base's head: a red line and a prompt; nothing goes to GitHub
+  const m = pr.behindMain;
+  if (!m) return "";
+  const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : `Behind ${b}`;
+  return `<div class="behind"><span>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="The repo's Stale main check on GitHub">${what}</a>` : what}${m.conflicts
+    ? `: rebase on ${b}, fix them and force-push.` : `${m.main ? ` (${esc(m.main)})` : ""}: rebase on ${b} and force-push, so the checks run on it.`}</span>`
+    + `<button class="linkbtn" data-rebase="${esc(pr.repo)}#${pr.number}" title="A prompt that rebases this branch on ${b} and pushes it, to paste into a coding assistant session open in this repo">Copy as prompt${ICON.robot}</button></div>`;
+}
+function rebasePrompt(m) {                              // unlike the findings' prompts it pushes: a rebase only on the Mac changes nothing on GitHub
+  const b = m.branch || "main";
+  return `This branch is behind ${b}${m.main ? ` (${b} is at ${m.main})` : ""}. Fetch, rebase it on origin/${b}, fix any conflicts, `
+    + "run the tests, then push with git push --force-with-lease. Check that the PR on GitHub shows the new head.";
 }
 function findingsHtml(pr) {                             // per file: what is wrong, the fix, its line on GitHub, your mark
   const r = pr.review, all = r.findings || [], key = `${pr.repo}#${pr.number}`;
@@ -1563,7 +1584,9 @@ function copyPrompt(button) {
   const all = ((pr && pr.review) || {}).findings || [];
   const chosen = button.dataset.copyId ? all.filter(f => f.id === button.dataset.copyId) : all.filter(f => !f.mark);
   if (!chosen.length) return;
-  const text = promptOf(chosen), what = chosen.length === 1 ? "the prompt" : `the prompt for ${chosen.length} findings`;
+  copyText(promptOf(chosen), chosen.length === 1 ? "the prompt" : `the prompt for ${chosen.length} findings`);
+}
+function copyText(text, what) {                         // "Copied the prompt"; without clipboard access shown for ⌘C
   const fallback = () => {                              // no clipboard access: shown, selected for ⌘C
     ask({title: "Copy the prompt", sub: "Press ⌘C to copy it.", body: `<pre class="prompt" id="promptText">${esc(text)}</pre>`,
       buttons: [{label: "Close", value: "close"}], focus: "close"});
@@ -3659,6 +3682,7 @@ const TOUR = [[
 ], [
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},
   {at: "#tabs", title: "One tab per repo.", text: "All shows every repo you watch; a repo's tab shows only its PRs."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A branch behind main says so in red, with a prompt that rebases it and pushes."},
   {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switch for automatic review."},
   {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first."},
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},

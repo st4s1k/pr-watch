@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### My PRs: a PR behind main says so, with a prompt to rebase
+
+- **Added** My PRs: a branch behind main says so in red under its status: "Behind main (a718468): rebase on main and
+  force-push, so the checks run on it." It shows when the repo's Stale main check is red (the words link its run),
+  or, in a repo without that workflow, when main's head is not in the branch. A PR in conflict with main says
+  "Conflicts with main: rebase on main, fix them and force-push." A PR into another branch names that branch.
+- **Added** Its **Copy as prompt** gives a prompt that rebases on `origin/main`, runs the tests and pushes with
+  `git push --force-with-lease`. Nothing goes to GitHub from the page.
+- **Changed** The **Stale main** pill on the other cards is red, not amber: its check blocks the merge. It is still
+  not counted as CI red, and reviews still never wait for it.
+- **Added** The tour has a stop for **My PRs**.
+
 ## v1.34.0 · 2026-10-01
 
 ### An update says the app will restart, and restarts at once

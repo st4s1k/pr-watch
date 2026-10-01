@@ -337,6 +337,68 @@ class Pages(unittest.TestCase):
         self.assertEqual(set(page.js(greyed)), {False})
         self.assertEqual(page.errors(), [])
 
+    def test_my_prs_shows_the_findings_per_file_copies_them_as_prompts_and_keeps_the_marks(self):
+        """My PRs (#my-prs): your own PRs with their private review. Findings per file (the problem, the fix, the line
+        on GitHub), each with Copy as prompt on the right and a mark; Copy all as prompt takes the open ones. The
+        prompt is for a coding assistant session already open in the repo: no repo, PR or branch line."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        head = "1990000000000000000000000000000000000199"
+        link = f"https://github.com/acme/api/blob/{head}/src/retry.py#L42"
+        record = {"repo": "api", "pr": 199, "head": head, "reviewedAt": "2026-09-25T10:00:00Z", "summary": "",
+                  "previousHead": "1" * 40, "fixed": [{"id": "f1", "file": "src/client.py", "line": 8, "problem": "No timeout."}],
+                  "findings": [
+                      {"id": "f2", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.",
+                       "fix": "for attempt in range(3):", "since": "earlier", "mark": "", "link": link},
+                      {"id": "f3", "file": "src/retry.py", "line": 50, "problem": "The wait does not grow.",
+                       "fix": "time.sleep(2 ** attempt)", "since": "new", "mark": "", "link": link[:-2] + "50"},
+                      {"id": "f4", "file": "tests/test_retry.py", "line": None, "problem": "No test for it.", "fix": "",
+                       "since": "earlier", "mark": "not relevant", "link": "https://github.com/acme/api/pull/199"}]}
+        os.makedirs(os.path.join(box.state, "self-review", "api"))
+        with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
+            json.dump(record, out)
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
+        self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 2", "2 findings open")
+        why = page.js("document.querySelector('.minecard .why').textContent")
+        self.assertRegex(why, r"^Reviewed at 1990000 · .+ · 3 findings, 2 open · since 1111111: 1 fixed, 1 new$")
+        self.assertEqual(page.js("[...document.querySelectorAll('.ffile')].map(e => e.textContent)"),
+                         ["src/retry.py", "tests/test_retry.py"])
+        self.assertEqual(page.js("[...document.querySelectorAll('.finding .fline')].map(a => [a.textContent, a.href])"),
+                         [["L42", link], ["L50", link[:-2] + "50"]])
+        self.assertEqual(page.js("[...document.querySelectorAll('.finding')].map(f => [f.classList.contains('marked'),"
+                                 " !!f.querySelector('.fnew'), f.querySelector('select').value])"),
+                         [[False, False, ""], [False, True, ""], [True, False, "not relevant"]])
+        self.assertIn("Fixed since 1111111: 1", page.js("document.querySelector('.findings details').textContent"))
+        self.assertEqual(page.js("document.querySelectorAll('.minecard [data-revmine]').length"), 0, "its head is reviewed")
+        page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
+                " value: {writeText: text => { copied.push(text); return Promise.resolve(); }}}); 0")
+        row = "document.querySelector('[data-copy-id=\"f2\"]')"
+        self.assertEqual(page.js(f"[{row}.textContent, !!{row}.querySelector('svg.robot'), {row}.closest('.fside') !== null]"),
+                         ["Copy as prompt", True, True], "the robot after the text, on the right of the row")
+        page.click('[data-copy-id="f2"]')
+        self.assertEqual(page.wait("copied.length && copied[0]"),
+                         "Fix this review finding:\nsrc/retry.py:42\nThe retry never stops.\n\nThe fix:\n"
+                         "for attempt in range(3):\n\nChange only what this needs, add or fix the test, run the tests, "
+                         "do not push.")
+        page.click(".fhead [data-copy]")
+        self.assertEqual(page.wait("copied.length > 1 && copied[1]"),
+                         "Fix these review findings:\n\n1. src/retry.py:42\nThe retry never stops.\n\nThe fix:\n"
+                         "for attempt in range(3):\n\n2. src/retry.py:50\nThe wait does not grow.\n\nThe fix:\n"
+                         "time.sleep(2 ** attempt)\n\nChange only what these need, add or fix the tests, run the tests, "
+                         "do not push.", "the open ones only")
+        page.js("(b => { b.value = 'done'; b.dispatchEvent(new Event('change')); })"
+                "(document.querySelector('select[data-id=\"f2\"]')); 0")
+        page.wait("document.getElementById('toastText').textContent === 'api #199: f2 marked done'")
+        with open(os.path.join(box.state, "self-review", "api", "199.json")) as saved:
+            self.assertEqual([f["mark"] for f in json.load(saved)["findings"]], ["done", "", "not relevant"])
+        self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 1")
+        self.assertEqual(box.mutations(), [])
+        page.click('[data-tab="all"]')
+        self.assertEqual(page.js("[location.hash, document.querySelectorAll('.minecard').length]"), ["", 0])
+        self.assertEqual(page.errors(), [])
+
     def test_the_chips_pill_sets_the_interval_and_needs_no_reload(self):
         """The interval is one small pill at the end of the chip ("every 1m ▾"), not six buttons: its narrow menu
         (manual, 1 min … 1 hour; no icons, nothing ticked) picks one. The watcher reads check_interval at each start

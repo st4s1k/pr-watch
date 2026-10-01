@@ -19,6 +19,8 @@
 #                   review-now <repo> <pr>               puts that PR in line for a background review pass,
 #                                        asks in press order, as its event would at any hour (nothing new,
 #                                        size, daily limit say at once why it does not start)
+#                   review-mine <repo> <pr>              a private review of your own PR (My PRs): nothing goes
+#                                        to GitHub; its findings show on the dashboard's My PRs page
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
@@ -188,6 +190,7 @@ case "$1" in
   auto-review-hours) "$PY" "$HERE/prwatch.py" set-auto-review-hours ${2:+"$2"} ${3:+"$3"} ;;
   review-stop) "$PY" "$HERE/background.py" stop ${2:+"$2"} ${3:+"$3"} ;;
   review-now)  "$PY" "$HERE/background.py" review-now ${2:+"$2"} ${3:+"$3"} ;;
+  review-mine) "$PY" "$HERE/background.py" review-mine ${2:+"$2"} ${3:+"$3"} ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
@@ -203,5 +206,6 @@ case "$1" in
                echo "       $me auto-review-on [repo] | auto-review-off [repo] | auto-review-hours <from> <to>|on|off"
                echo "       $me review-stop <repo> <pr>    ends a background review session (or closes its window)"
                echo "       $me review-now <repo> <pr>     puts that PR in line for a background review"
+               echo "       $me review-mine <repo> <pr>    a private review of your own PR (nothing on GitHub)"
                exit 2 ;;
 esac

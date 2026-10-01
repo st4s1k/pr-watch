@@ -35,6 +35,36 @@ Ticket folders follow the `jira-ticket` skill: `$TICKETS/<service>/<ROOT-KEY>/`,
 story under an epic sits at `<service>/<EPIC>/<STORY>/`. Before writing a `WORK.md`, look for it with the Glob
 tool (`<tickets_dir>/<service>/*/*/WORK.md`, `<tickets_dir>/<service>/*/WORK.md`), never `ls` or `find`.
 
+## Private mode: a review of your own PR, nothing on GitHub
+
+The dashboard's My PRs page starts it ("Review your own PR ... in private mode"). The PR is the reviewer's own:
+the findings are for them alone, so nothing goes to GitHub. Why: the maintainer, "otherwise it would look like the
+user is leaving themselves comments".
+
+- **Nothing on GitHub:** no claim, no lock, no comment, no review, no approval, no status, no triage note. The
+  session may run only `gh pr view`, `gh pr diff`, `gh pr checks`, git's reading commands (`git fetch` plain, no
+  `git grep`: the Grep tool), `refs.py` and `config.sh`, and the Read, Grep and Glob tools; anything else is
+  refused.
+- **Start:** `watch-prs.py self-start <repo> <pr> <session>` (instead of `start-pass`). It prints the head, the
+  base, the settings, the earlier findings (id, file:line, mark, problem) and the findings file to write.
+- **Method:** §3 and §4 as in a normal pass: read the ticket (the files already in `tickets_dir`; nothing is
+  written there), then the whole files; find, disprove, check it is not a decision already taken. Skip §1 (the
+  gates are for others' PRs), §2, §5 to §8: no posting, no verdict, no record in `tickets_dir`.
+- **Write one file, the findings file self-start named** (the Write tool), and nothing else anywhere:
+
+```json
+{"head": "<the head self-start printed>", "summary": "<one line>",
+ "findings": [{"file": "src/app.py", "line": 42, "problem": "<plain words, one problem>",
+               "fix": "<a small snippet>", "earlier": "<id of the earlier finding, when it is still there>"}],
+ "fixed": ["<ids of the earlier findings this head fixed>"]}
+```
+
+  Each finding as a comment would say it (§5): one problem, plain short words, the fix as a small snippet, the
+  line the problem is on in the new file. An earlier finding still there goes in again with its id as "earlier"
+  (it keeps the person's mark); an earlier one not named again counts as fixed.
+- **End:** `watch-prs.py self-end <repo> <pr> <session>`. It reads the file into the record the page shows; when
+  it says the file does not read, fix the file and run it again. An early stop: `self-end ... --none`.
+
 ## The review advises; it never has the last word
 
 This review is a helper: it finds problems people might miss, and it can be wrong. The author and the

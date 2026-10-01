@@ -54,6 +54,12 @@ while someone looks at it.
                            never hold it; with nothing new since its last pass, over the size or the daily limit
                            it does not start: the message says so), and started at once when no pass runs or starts
                            and the watcher is not paused, or
+                           {"action": "review-mine", "repo": "<short name>", "pr": <number>}: the My PRs page's Review
+                           now: a private review of your own PR (bin/selfreview.py, nothing goes to GitHub), put in
+                           line as Review now puts another's, or
+                           {"action": "mark-finding", "repo": "<short name>", "pr": <number>, "id": "f2",
+                            "mark": "done"|"not relevant"|""}: one finding of a private review marked on that page
+                           ("": open again), or
                            {"action": "interval", "seconds": 0|60|300|900|1800|3600}: a header preset; sets
                            check_interval in config.json, which the watcher reads at its next start ("checking
                            every 5 min"; one that runs another copy is left there). 0 is Manual, and a new plist
@@ -235,6 +241,7 @@ import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
 import refs  # noqa: E402
+import selfreview  # noqa: E402
 import setup  # noqa: E402
 import skillsync  # noqa: E402
 import terminal  # noqa: E402
@@ -794,6 +801,9 @@ def repo_data(config, pool):
     head = pool.submit(gh, host, "api", f"repos/{repo}/branches/{branch}", "--jq", "{sha: .commit.sha}")
     listed = listing.result() or []
     others = [pr for pr in sorted(listed, key=lambda p: p["number"]) if pr["author"]["login"] != config["me"]]
+    mine = [{"number": pr["number"], "title": pr["title"], "url": pr["url"], "head": pr["headRefOid"],
+             "lines": pr["additions"] + pr["deletions"], "draft": pr["isDraft"], "base": pr["baseRefName"]}
+            for pr in sorted(listed, key=lambda p: p["number"]) if pr["author"]["login"] == config["me"]]
     pending = pool.submit(waiting, config["name"])
     reads = {pr["number"]: (pool.submit(gh, host, "api", f"repos/{repo}/pulls/{pr['number']}/reviews?per_page=100"),
                             pool.submit(runs_of, config, pr["headRefOid"])) for pr in others}
@@ -823,8 +833,8 @@ def repo_data(config, pool):
                            + ": noted in a comment") if plan["noted"] else None,
         }))
     return {"name": config["name"], "repo": repo, "host": host, "url": f"https://{host}/{repo}/pulls",
-            "branch": branch, "main": main[:7], "prs": prs, "error": None, "stale": False, "readFrom": read_from,
-            "fetchedAt": stamp()}
+            "branch": branch, "main": main[:7], "prs": prs, "mine": mine, "error": None, "stale": False,
+            "readFrom": read_from, "fetchedAt": stamp()}
 
 
 def cards_path():
@@ -1254,6 +1264,7 @@ def status(fresh=False):
     if last_end and cache["began"] < last_end:           # a pass ended after the last read began: its PR's GitHub
         threading.Thread(target=refresh, daemon=True).start()   # facts follow within seconds, not at the next read
     data["repos"] = repos
+    data["myPrs"] = my_prs(config, repos, sessions)
     settings = config["auto_review"]
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
@@ -1287,6 +1298,30 @@ def status(fresh=False):
                  "watchOwner": prwatch.watch_owner(config), "support": support_info(),
                  "errors": errors_badge(), "notices": recent_notices()})
     return data
+
+
+def my_prs(config, repos, sessions):
+    """The My PRs page: your open PRs in the watched repos (read with the others, no GitHub call of its own), each
+    with its private review (bin/selfreview.py: findings, fixed, marks), whether that review is of its head
+    ("current"), and its pass running or in line. Nothing of it is on GitHub."""
+    found = []
+    for repo in repos:
+        records = selfreview.records(config, repo["name"])
+        for pr in repo.get("mine") or []:
+            key, record = f"{repo['name']}#{pr['number']}", records.get(pr["number"])
+            found.append(dict(pr, repo=repo["name"], review=record, background=sessions["sessions"].get(key),
+                              queued=sessions["queue"].get(key), stale=bool(repo.get("stale")),
+                              current=bool(record and record.get("head") and pr["head"].startswith(record["head"]))))
+    return found
+
+
+def mark_finding(request):
+    """mark-finding: (ok, message)."""
+    name, number, finding = str(request.get("repo") or ""), request.get("pr"), str(request.get("id") or "")
+    config = prwatch.load()
+    if not any(repo["name"] == name for repo in config["repos"]) or not isinstance(number, int):
+        return False, "which PR?"
+    return selfreview.mark(config, name, number, finding, request.get("mark"))
 
 
 def errors_badge():
@@ -1529,7 +1564,7 @@ class Turn:
             Turn.lock.notify_all()
 
 
-def review_now(name, number, turn=None):
+def review_now(name, number, turn=None, mine=False):
     """Review now on a card: the PR in line for a background pass (bin/background.py review_now: nothing new since
     its last pass, its size and daily limit say why it does not start; the working hours never hold it). Only that:
     several cards may be pressed at once, each put in line in press order. Returns (ok, message, start): start is
@@ -1544,7 +1579,8 @@ def review_now(name, number, turn=None):
         return True, f"{name} #{number}: would put it in line for a review (dry run)", None
     turn = turn or Turn()
     try:
-        ok, message, start = background.review_now(config, repo, number, turn=turn)
+        ok, message, start = (background.review_mine if mine else background.review_now)(config, repo, number,
+                                                                                         turn=turn)
     except Exception as failure:                          # gh could not read the PR, or the check failed
         return False, f"{name} #{number}: no review: {prwatch.one_line(failure, 200)}", None
     finally:
@@ -3407,10 +3443,15 @@ class Handler(BaseHTTPRequestHandler):
                            "Press Run it from here again. If it fails again: ⚙ Settings → Re-run setup → Install.")
             self.send(200 if ok else 500, {"ok": ok, "message": message, "status": status()})
             return
-        if action == "review-now":
+        if action == "mark-finding":
+            ok, message = mark_finding(request)
+            self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
+            return
+        if action in ("review-now", "review-mine"):
             turn, number = Turn(), str(request.get("pr"))  # its place in press order: taken first
             try:
-                ok, message, start = review_now(str(repo or ""), int(number) if number.isdigit() else None, turn)
+                ok, message, start = review_now(str(repo or ""), int(number) if number.isdigit() else None, turn,
+                                                mine=action == "review-mine")
             finally:
                 turn.finish()                             # a press refused before it had one: the next go on
             cache["at"] = 0.0

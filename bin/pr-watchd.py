@@ -82,6 +82,8 @@ the hours.
    time open for questions; between two cycles (Manual, a pause) the time keeper in tmux session pr-watch-timer does
    that. Review now on a card puts a PR in line (asks in press order) and starts it at once when none runs. Lines
    in actions.log: "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...".
+   Your own PRs (My PRs): one reviewed in private before (bin/selfreview.py) and pushed since goes in line for a
+   private review, once per head, decided as an event (background.pushed_mine); nothing of it goes to GitHub.
 
 Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for
 the same PR replaces the older), else osascript. Text: "api #209: reply from james".
@@ -145,6 +147,7 @@ UNBLOCKED = {}                                         # "<name>#<pr>" -> head, 
 AUTO = {"today": 0, "background": False}               # automatic reviews today, counted as this cycle decides;
                                                        # background: the watcher starts the sessions (tmux)
 WAITS = []                                             # (repo, pr, lines, "auto"|"hours"|None, line) for step 4
+MINE = []                                              # (repo, pr, head, lines): your own PRs, for step 4
 CLEARED = {}                                           # entries a new push made obsolete this cycle
 LOGINS = {}                                            # host -> (login or None, error or None), once per cycle
 NOTES_FILE = "guard-notes.json"                         # the PRs with a shown note of the guard, and its head
@@ -204,6 +207,10 @@ def watch(repo, reported):
     for line in run.stdout.splitlines():
         if line.startswith("# open "):
             HEALTH["repos"][repo["name"]]["prs"] = int(line.split()[-1])
+        elif line.startswith("# mine "):                 # your own PR: a push there is reviewed again in private
+            number, head, size = line.split()[2:5]
+            if AUTO["background"]:
+                MINE.append((repo, int(number), head, int(size)))
         elif line.startswith("# unreachable "):          # a PR's read gave up on the host: the other repos give up
             host, error = line.split(" ", 3)[2:]
             prwatch.give_up(host, error)
@@ -746,6 +753,10 @@ def run_background(current):
         said = []
         for repo, number, lines, why, line in WAITS:
             said += background.queue(CONFIG, repo, number, lines, why, event=line)
+        for repo, number, head, lines in MINE:         # My PRs: one reviewed in private, pushed since
+            settings, now_repo = prwatch.reread(CONFIG, repo)
+            if now_repo:
+                said += background.pushed_mine(settings, now_repo, number, head, lines)
         background.tell(CONFIG, said)                  # a wait for the author that starts or ends
         if paused_meanwhile():                         # no pass starts; the time keeper watches the running ones
             return

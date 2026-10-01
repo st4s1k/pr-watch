@@ -2467,6 +2467,36 @@ class BackgroundSessions(unittest.TestCase):
         self.assertIn("api PR 209: background review stopped from Shut down", self.box.state_file("actions.log"))
         self.assertEqual(list(json.loads(self.box.state_file("background/sessions.json"))), ["pr-watch-web-77"])
 
+    def test_my_prs_lists_your_own_prs_with_their_private_review_and_marks(self):
+        """My PRs: your own open PRs (api #199) with their private review; Review now there puts one in line as a
+        private pass (nothing on GitHub); a finding's mark is kept in its record."""
+        mine = lambda status: next(p for p in status["myPrs"] if (p["repo"], p["number"]) == ("api", 199))
+        self.assertEqual([(p["repo"], p["number"]) for p in self.api.status()["myPrs"]], [("api", 199)])
+        self.assertEqual(mine(self.api.status())["review"], None)
+        code, answer = self.api.call("/api/action", {"action": "review-mine", "repo": "web", "pr": 80})
+        self.assertEqual((code, answer["message"]), (400, "web #80 is not yours: no private review"))
+        code, answer = self.api.call("/api/action", {"action": "review-mine", "repo": "api", "pr": 199})
+        self.assertEqual((code, answer["message"]),
+                         (200, "api #199 is first in line: it starts at the first check after the review that runs now"))
+        self.assertEqual({key: mine(answer["status"])["queued"].get(key) for key in ("asked", "private", "place")},
+                         {"asked": True, "private": True, "place": 1})
+        self.assertIn("api PR 199: private review asked for from the dashboard", self.box.state_file("actions.log"))
+        record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "findings": [
+            {"id": "f1", "file": "a.py", "line": 2, "problem": "One.", "fix": "", "since": "new", "mark": ""}], "fixed": []}
+        os.makedirs(os.path.join(self.box.state, "self-review", "api"))
+        with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
+            json.dump(record, out)
+        code, answer = self.api.call("/api/action", {"action": "mark-finding", "repo": "api", "pr": 199, "id": "f1",
+                                                     "mark": "done"})
+        self.assertEqual((code, answer["message"]), (200, "api #199: f1 marked done"))
+        self.assertEqual((mine(answer["status"])["review"]["findings"][0]["mark"], mine(answer["status"])["current"]),
+                         ("done", True))
+        for wrong, said in (({"id": "f9", "mark": "done"}, "api #199: no finding f9"),
+                            ({"id": "f1", "mark": "fixed"}, "not a mark: 'fixed'")):
+            code, answer = self.api.call("/api/action", dict({"action": "mark-finding", "repo": "api", "pr": 199}, **wrong))
+            self.assertEqual((code, answer["message"]), (400, said))
+        self.assertEqual([m for m in self.box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
+
     def test_review_now_puts_a_card_first_in_line_and_starts_it(self):
         """Seen live: a PR whose pass was stopped had no way back from the dashboard; only a new event queued it."""
         def review_now(repo, number):

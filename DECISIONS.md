@@ -206,6 +206,13 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "need a smarter debounce, I set it to 0 now cause it kept PRs waiting, debounce only when
   there are unaddressed comments"; before, every PR waited 5 min after each event, also a new one. The first wait
   came from "is there a way to be more conservative on the token usage?" (three passes in ten minutes on one PR).
+- **Your own PRs get a private review on My PRs: nothing of it goes to GitHub.** No claim, lock, comment, approval or
+  status; its session may only read GitHub (gh pr view/diff/checks, git's reading commands, no option of git that
+  runs a command or writes a file) and writes only its findings into `<state_dir>/self-review/`. It takes the same
+  line and limits as the other passes; with automatic review on, a PR reviewed there once is reviewed again after
+  each push. Copy as prompt gives a prompt for a session already open in that repo: no repo, PR or branch line.
+  Why: the maintainer: "a separate review page for the user itself, that won't display comments or status in the
+  GitHub PR ... otherwise it would look like the user is leaving themselves comments".
 - **A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact
   spelling on the list, never a broader rule.**
   Why: the session runs with nobody watching; a broad rule (any Bash, rm anywhere) would let a review do anything on

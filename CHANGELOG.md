@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### My PRs: a private review of your own PRs
+- **Added** **My PRs**, a tab after the repo tabs: your open PRs in the watched repos, with **Review now**. The review
+  is the same as for others' PRs, but nothing goes to GitHub: no lock, no comment, no approval, no status. Its session
+  may only read GitHub and writes only its findings, in `<state_dir>/self-review/`.
+- **Added** The findings show per file: what is wrong, a small fix, a link to the line on GitHub. Mark each **Done** or
+  **Not relevant**; the tab counts the open ones. **Copy as prompt** on a finding, and **Copy all as prompt** for the
+  open ones, give a prompt to paste into a coding assistant session already open in that repo.
+- **Added** With automatic review on, a PR reviewed there once is reviewed again after each push (working hours, size
+  and daily limits). The card then says what the push fixed and what is new. `pr-watch-ctl.sh review-mine <repo> <pr>`
+  does the same as Review now.
+
 ## v1.31.0 · 2026-10-01
 
 ### Errors, part 3: outside calls that fail, broken files, a support bundle
@@ -118,18 +131,20 @@ shows it before an update and in "What's new". The sections from before the firs
 ## v1.24.3 · 2026-09-30
 
 ### What a review may do, per repo and author; approval is yours by default
-- **Rules** in ⚙ Settings: a rule on a repo, an author or a **group** of authors (a named list of logins) sets what
-  a review may do there. The most specific wins: repo and author, then author, then repo, then the global setting.
-- **Full review** (as before), **Comments only** (comments and a closing comment, never a lock, an approval or a
-  change request: for PRs you may not approve), **Not reviewed** (no pass, no Your turn card, no notification; the
-  PR shows folded under Not reviewed). A Comments-only card says so, and which rule decided it on hover.
-- **Approve by itself when nothing is outstanding** is a new switch, **off by default, also on this update**. Off, a
-  review with nothing outstanding says "Reviewed: nothing outstanding, ready for approval" and its card moves to
-  **Ready for your approval**, with **Approve**: your approval, only at the head that was reviewed. Turn it on in
-  Settings (or per repo or author in Rules) to have reviews approve by themselves as before.
-- `end-pass` refuses an approval or a change request that the PR's settings forbid, so a slip of the model posts
-  nothing; `start-pass` posts no lock on a Comments-only PR.
-- Team presets carry groups and rules; applying one adds them and never removes yours.
+- **Added** **Rules** in ⚙ Settings: a rule on a repo, an author or a **group** of authors (a named list of logins)
+  sets what a review may do there. The most specific wins: repo and author, then author, then repo, then the global
+  setting.
+- **Added** **Full review** (as before), **Comments only** (comments and a closing comment, never a lock, an approval
+  or a change request: for PRs you may not approve), **Not reviewed** (no pass, no Your turn card, no notification;
+  the PR shows folded under Not reviewed). A Comments-only card says so, and which rule decided it on hover.
+- **Changed** Approval is yours by default: **Approve by itself when nothing is outstanding** is a new switch, **off
+  by default, also on this update**. Off, a review with nothing outstanding says "Reviewed: nothing outstanding,
+  ready for approval" and its card moves to **Ready for your approval**, with **Approve**: your approval, only at the
+  head that was reviewed. Turn it on in Settings (or per repo or author in Rules) to have reviews approve by
+  themselves as before.
+- **Changed** `end-pass` refuses an approval or a change request that the PR's settings forbid, so a slip of the
+  model posts nothing; `start-pass` posts no lock on a Comments-only PR.
+- **Added** Team presets carry groups and rules; applying one adds them and never removes yours.
 
 ## v1.24.2 · 2026-09-30
 
@@ -158,7 +173,7 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** Settings → Open on your phone now works on the same Wi-Fi as the Mac: one switch, then the address and its QR code. The dashboard also listens on the Mac's Wi-Fi address (never a VPN's), answers only devices of that network, and the token is still needed. Plain http: fine at home, not on public Wi-Fi.
 - **Added** It remembers the network it was turned on in: on another network it stops by itself, back there it starts again. No network, or the port used by another app, is said in one line.
 - **Changed** From the phone, the setup, updates, Undo last save, the terminal and settings that point elsewhere (login, folders, reference repos, update branch and a few more) change only on the Mac. Uninstall switches it off.
-- **Removed** The Tailscale way. After this update pr-watch's old serve rule is removed once (only that rule), and Open on your phone starts off: switch it on again in Settings.
+- **Changed** The Tailscale way is removed. After this update pr-watch's old serve rule is removed once (only that rule), and Open on your phone starts off: switch it on again in Settings.
 
 ## v1.22.0 · 2026-09-30
 
@@ -202,9 +217,9 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ### The menu-bar panel opens over a full-screen app
 
-A click on the menu-bar icon opens the panel where you are, also over a full-screen app, instead of taking you to
-the desktop. It closes on a click outside it, Escape, another app in front, or a change of Space. Dashboard and
-Settings from the panel still bring up the app's window.
+- **Fixed** A click on the menu-bar icon opens the panel where you are, also over a full-screen app, instead of taking you to
+  the desktop. It closes on a click outside it, Escape, another app in front, or a change of Space. Dashboard and
+  Settings from the panel still bring up the app's window.
 
 ## v1.21.2 · 2026-09-30
 
@@ -291,9 +306,9 @@ Settings from the panel still bring up the app's window.
 
 ### Phone-friendly dashboard
 
-At phone width nothing runs off the right edge any more: the cards, the repo switches (Auto review, Guard) and the
-Recent pager stay inside the window, and the page no longer scrolls sideways. A long card title ends in "…" instead
-of widening the page. Checked at 390, 360 and 320 px, with many repos, the Update button and a Recent pager.
+- **Fixed** At phone width nothing runs off the right edge any more: the cards, the repo switches (Auto review, Guard) and the
+  Recent pager stay inside the window, and the page no longer scrolls sideways. A long card title ends in "…" instead
+  of widening the page. Checked at 390, 360 and 320 px, with many repos, the Update button and a Recent pager.
 
 ## v1.15.0 · 2026-09-30
 
@@ -430,64 +445,64 @@ of widening the page. Checked at 390, 360 and 320 px, with many repos, the Updat
 
 ### The countdown in minutes
 
-The chip's countdown no longer counts seconds at long intervals ("next in 3533 s"). It says seconds only in the last
-minute ("next in 42 s"), then whole minutes ("next in 59 min"), then hours and minutes ("next in 1 h 5 min"). Before
-the last minute the text and the ring move once a minute.
+- **Fixed** The chip's countdown no longer counts seconds at long intervals ("next in 3533 s"). It says seconds only in the last
+  minute ("next in 42 s"), then whole minutes ("next in 59 min"), then hours and minutes ("next in 1 h 5 min"). Before
+  the last minute the text and the ring move once a minute.
 
 ## v1.9.9 · 2026-09-29
 
 ### Pause and Resume answer at once
 
-Pause, Resume and the interval presets change the page the moment you press them: the button flips, the chip says
-"Paused since …" or "resumed · checking now", the preset lights up. The watcher's answer then confirms it, or puts
-back what is true when it refused. Resume now starts a check right away, as Check now does (not in Manual); before,
-the next check came only an interval after the last one.
+- **Changed** Pause, Resume and the interval presets change the page the moment you press them: the button flips, the chip says
+  "Paused since …" or "resumed · checking now", the preset lights up. The watcher's answer then confirms it, or puts
+  back what is true when it refused. Resume now starts a check right away, as Check now does (not in Manual); before,
+  the next check came only an interval after the last one.
 
 ## v1.9.8 · 2026-09-29
 
 ### Working hours for the whole checker
 
-- **Changed:** the hours next to Automatic review are now the **Working hours** of the whole app. Inside them all
+- **Changed** The hours next to Automatic review are now the **Working hours** of the whole app. Inside them all
   stays as before. Outside them the watcher checks once an hour, not every minute, and sends no notifications, only
   critical errors. That check still holds and releases PRs for the Stale-main guard; reviews wait for the morning.
-- **Added:** ⚙ Settings → **Outside the hours, check every**: Off, 30m, 1h (default) or 2h. Off means no check
+- **Added** ⚙ Settings → **Outside the hours, check every**: Off, 30m, 1h (default) or 2h. Off means no check
   until the hours start; the first check of the day then comes at once.
-- **Added:** outside the hours the chip says "after hours · next check 01:00". Manual, Pause, Check now and
+- **Added** Outside the hours the chip says "after hours · next check 01:00". Manual, Pause, Check now and
   updates keep their rules.
-- **Changed:** `config.json` keeps the hours in `working_hours`; an older `auto_review.hours` still works and
+- **Changed** `config.json` keeps the hours in `working_hours`; an older `auto_review.hours` still works and
   moves there on the next save. The new key `after_hours_interval` is in seconds (0: Off).
 
 ## v1.9.7 · 2026-09-29
 
 ### Background reviews look for files with Glob
 
-A background review ran `ls` on the tickets folder to find its review record, and its don't-ask list refused it.
-The pr-review skill now says to look for files and folders with the Glob tool, and to find the record of a head with
-the Grep tool, never `ls` or `find`. No new permission; the test of the background steps fails on `ls` and `find`.
+- **Fixed** A background review ran `ls` on the tickets folder to find its review record, and its don't-ask list refused it.
+  The pr-review skill now says to look for files and folders with the Glob tool, and to find the record of a head with
+  the Grep tool, never `ls` or `find`. No new permission; the test of the background steps fails on `ls` and `find`.
 
 ## v1.9.6 · 2026-09-29
 
 ### Times in minutes and hours, with presets
 
-No more working out seconds in your head. ⚙ Settings' **Check PRs every** has the header's buttons (Manual, 1m, 5m,
-15m, 30m, 1h), and **Look for updates every** has Off, 5m, 30m, 1h, 6h and 1 day; the one in force is lit. Or type a
-number and pick **min** or **h**: 2 h, 1.5 min. A value too short says so as you type ("at least 5 min, or Off").
-The setup page and the team preset editor have the same field. The buttons are one Tab stop; the arrow keys choose.
-`config.json` still keeps seconds.
+- **Changed** No more working out seconds in your head. ⚙ Settings' **Check PRs every** has the header's buttons (Manual, 1m, 5m,
+  15m, 30m, 1h), and **Look for updates every** has Off, 5m, 30m, 1h, 6h and 1 day; the one in force is lit. Or type a
+  number and pick **min** or **h**: 2 h, 1.5 min. A value too short says so as you type ("at least 5 min, or Off").
+  The setup page and the team preset editor have the same field. The buttons are one Tab stop; the arrow keys choose.
+  `config.json` still keeps seconds.
 
-The setup's interval is now called **Check PRs every** and sits first in Options, away from **Install updates
-automatically**, so it no longer reads as the update check.
+- **Changed** The setup's interval is now called **Check PRs every** and sits first in Options, away from **Install updates
+  automatically**, so it no longer reads as the update check.
 
 ## v1.9.5 · 2026-09-28
 
 ### Your team is chosen in the repos step
 
-The setup no longer has a separate "Your team" step: step 2 (You & repos) has a "Your team (optional)" box between
-your login and the repo list. Pick your team and press **Use it**: its repos are ticked in the list below, each tagged
-with the team's name (its evidence on hover), with their switches, and its hours, interval and (when yours is empty)
-Jira team are filled in. A green line says what changed, with **Undo**; a second team adds on top of the first. Repos
-you ticked yourself stay, you can still change every repo after, and nothing is saved until **Install**. ⚙ Settings'
-**Apply a team preset…** is unchanged.
+- **Changed** The setup no longer has a separate "Your team" step: step 2 (You & repos) has a "Your team (optional)" box between
+  your login and the repo list. Pick your team and press **Use it**: its repos are ticked in the list below, each tagged
+  with the team's name (its evidence on hover), with their switches, and its hours, interval and (when yours is empty)
+  Jira team are filled in. A green line says what changed, with **Undo**; a second team adds on top of the first. Repos
+  you ticked yourself stay, you can still change every repo after, and nothing is saved until **Install**. ⚙ Settings'
+  **Apply a team preset…** is unchanged.
 
 ## v1.9.4 · 2026-09-28
 
@@ -526,10 +541,10 @@ you ticked yourself stay, you can still change every repo after, and nothing is 
 
 ### Reviews wait for a quiet PR, and you choose their model and effort
 
-- A background review starts only once its PR has had no new push, reply or resolved comment for 5 minutes, so a burst
+- **Changed** A background review starts only once its PR has had no new push, reply or resolved comment for 5 minutes, so a burst
   of events gets one review instead of three. Each new event starts the wait again. The card says "review in 3 min,
   after the PR is quiet". **Review now** does not wait. ⚙ Settings → **Wait for a quiet PR** (0: start at once).
-- ⚙ Settings → **Review with** (Default, Sonnet, Opus) and **Effort** (Default, Low to Max): the model and effort
+- **Added** ⚙ Settings → **Review with** (Default, Sonnet, Opus) and **Effort** (Default, Low to Max): the model and effort
   background reviews run with. Sonnet or a lower effort uses less of your plan. Default is Claude Code's own, as before.
 
 ## v1.9.0 · 2026-09-28

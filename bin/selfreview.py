@@ -1,0 +1,305 @@
+"""My PRs: a private review of your own PRs. Nothing goes to GitHub: no claim, no lock, no comment, no approval, no
+status. The pass runs as a background review session does (bin/background.py: one pass at a time, in tmux, the same
+line), with a prompt and an allowed list of its own: read-only GitHub commands (gh pr view/diff/checks), git,
+reading files, and writing only its findings into <state_dir>/self-review/<repo>/.
+
+Files, per PR, in <state_dir>/self-review/<repo>/:
+    <pr>.start.json the head `watch-prs.py self-start` printed: self-end records that head, whole
+    <pr>.new.json   what a pass writes: {"head", "summary", "findings": [{"file", "line", "problem", "fix",
+                    "earlier" (the id of the earlier finding it is, when one is still there)}], "fixed": [ids of the
+                    earlier findings this head fixed]}; `watch-prs.py self-end` reads it into <pr>.json and removes it
+    <pr>.json       the record the My PRs page shows: {"repo", "pr", "head" (the head reviewed), "reviewedAt",
+                    "summary", "findings": [{"id", "file", "line", "problem", "fix", "link" (the line on GitHub at
+                    that head), "since": "new"|"earlier", "mark": ""|"done"|"not relevant"}], "fixed": [the earlier
+                    findings this head fixed: id, file, line, problem], "previousHead", "pushSeen" (the newest head
+                    the watcher put in line for a pass: once per head)}
+An earlier finding the pass does not name again (neither "earlier" of a finding nor in "fixed") counts as fixed: the
+review did not find it at this head. A finding that is still there keeps its id and your mark.
+With automatic review on, a PR reviewed here once is reviewed again after each push (pushed()): decided as an event
+(the working hours, the size and daily limits, its repo's Auto review), and counted then.
+"""
+import fcntl
+import json
+import os
+import re
+import shlex
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+import prwatch  # noqa: E402
+
+FOLDER = "self-review"
+MARKS = ("", "done", "not relevant")
+PROMPT = """Review your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass, then stop. \
+pr-watch started this session in the background (tmux session {name}); its session id is {session}.
+Private mode: nothing goes to GitHub. No claim, no lock, no comment, no review, no approval, no status: the person \
+reads the findings on the My PRs page of the dashboard. Only read-only GitHub commands are allowed (gh pr view, gh \
+pr diff, gh pr checks), git, and reading files.
+It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
+its values written in: no ;, &&, $(...) or VAR=value.
+Start the pass in one call: {watch} self-start {repo} {pr} {session} (it prints the head, the base, the earlier \
+findings and the file to write).
+Write the findings to {draft}, and nothing else anywhere: one JSON object, {{"head": the head self-start printed, \
+"summary": one line, "findings": [{{"file", "line", "problem" (plain words, one problem), "fix" (a small snippet), \
+"earlier" (the id of the earlier finding it is, when one is still there)}}], "fixed": [the ids of the earlier \
+findings this head fixed]}}.
+End it in one call: {watch} self-end {repo} {pr} {session} (it reads that file into the record). Every early stop \
+ends the pass too: {watch} self-end {repo} {pr} {session} --none. That tells pr-watch the pass is over.
+The pass has {limit} minutes; then pr-watch stops this session.
+When it is done, say so in one line and wait: the person may attach (tmux attach -t {name}) and ask questions. \
+This window closes {stay} minutes after the end."""
+GIT_READS = ("diff", "log", "show", "status", "blame", "rev-parse", "merge-base", "ls-files", "cat-file")
+# git options that run a command or write a file: refused even after an allowed start (`git diff --output=~/x`)
+GIT_DENIED = ("--output", "--upload-pack", "--open-files-in-pager", "--ext-diff", "--textconv")
+
+
+def folder(config, repo_name):
+    return os.path.join(config["state_dir"], FOLDER, repo_name)
+
+
+def record_path(config, repo_name, number):
+    return os.path.join(folder(config, repo_name), f"{int(number)}.json")
+
+
+def draft_path(config, repo_name, number):
+    return os.path.join(folder(config, repo_name), f"{int(number)}.new.json")
+
+
+def start_path(config, repo_name, number):
+    """The head self-start printed: self-end records that head, and only a draft of it."""
+    return os.path.join(folder(config, repo_name), f"{int(number)}.start.json")
+
+
+class locked:
+    """One writer of a PR's record at a time: a pass's end, a mark from the page, the watcher's pushSeen."""
+
+    def __init__(self, path):
+        self.path = path + ".lock"
+
+    def __enter__(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        self.handle = open(self.path, "w")
+        fcntl.flock(self.handle, fcntl.LOCK_EX)
+
+    def __exit__(self, *failure):
+        fcntl.flock(self.handle, fcntl.LOCK_UN)
+        self.handle.close()
+
+
+def read(config, repo_name, number):
+    """A PR's record, or None (never reviewed here, or a file that does not read)."""
+    try:
+        with open(record_path(config, repo_name, number)) as source:
+            data = json.load(source)
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def records(config, repo_name):
+    """{PR number: record} of one repo."""
+    found = {}
+    try:
+        names = os.listdir(folder(config, repo_name))
+    except OSError:
+        return found
+    for name in names:
+        if re.fullmatch(r"\d+\.json", name):
+            record = read(config, repo_name, int(name[:-5]))
+            if record:
+                found[int(name[:-5])] = record
+    return found
+
+
+def line_link(repo, head, path, line):
+    """The line on GitHub at the head the pass read."""
+    where = f"https://{repo['host']}/{repo['repo']}/blob/{head}/{path}"
+    return where + (f"#L{line}" if line else "")
+
+
+def text(value, limit):
+    return str(value if value is not None else "").strip()[:limit]
+
+
+def merge(repo, number, old, draft, now):
+    """The new record from the earlier one and what the pass wrote. Raises ValueError for a draft that is not one."""
+    if not isinstance(draft, dict) or not isinstance(draft.get("findings", []), list):
+        raise ValueError("not a findings file: an object with a findings list")
+    head = text(draft.get("head"), 40)
+    if not re.fullmatch(r"[0-9a-fA-F]{7,40}", head):
+        raise ValueError(f"head {head!r} is not a commit")
+    old = old or {}
+    earlier = {item.get("id"): item for item in old.get("findings") or [] if isinstance(item, dict)}
+    used = {int(key[1:]) for key in earlier if isinstance(key, str) and key[1:].isdigit()}
+    count, findings, kept = max(used, default=0), [], set()
+    for item in draft["findings"]:
+        if not isinstance(item, dict) or not text(item.get("problem"), 10):
+            raise ValueError("each finding needs a problem")
+        before = earlier.get(item.get("earlier")) if isinstance(item.get("earlier"), str) else None
+        if before and before["id"] not in kept:
+            key, mark, since = before["id"], before.get("mark") or "", "earlier"
+            kept.add(key)
+        else:
+            count += 1
+            key, mark, since = f"f{count}", "", "new"
+        path = text(item.get("file"), 300).lstrip("/")
+        try:
+            line = max(0, int(item.get("line") or 0))
+        except (TypeError, ValueError):
+            line = 0
+        findings.append({"id": key, "file": path, "line": line or None, "problem": text(item.get("problem"), 2000),
+                         "fix": text(item.get("fix"), 4000), "since": since, "mark": mark,
+                         "link": line_link(repo, head, path, line) if path else prwatch.pr_url(repo, number)})
+    fixed = [{key: item.get(key) for key in ("id", "file", "line", "problem")}
+             for key, item in earlier.items() if key not in kept]
+    return {"repo": repo["name"], "pr": int(number), "head": head, "reviewedAt": now,
+            "summary": text(draft.get("summary"), 300), "findings": findings, "fixed": fixed,
+            "previousHead": old.get("head"), "pushSeen": old.get("pushSeen")}
+
+
+def mark(config, repo_name, number, finding, value):
+    """A finding marked done or not relevant on the page ("" takes the mark off). Returns (ok, message)."""
+    if value not in MARKS:
+        return False, f"not a mark: {value!r}"
+    path = record_path(config, repo_name, number)
+    with locked(path):
+        record = read(config, repo_name, number)
+        found = next((item for item in (record or {}).get("findings") or [] if item.get("id") == finding), None)
+        if not found:
+            return False, f"{repo_name} #{number}: no finding {finding}"
+        found["mark"] = value
+        prwatch.write_json(path, record)
+    return True, f"{repo_name} #{number}: {finding} " + (f"marked {value}" if value else "open again")
+
+
+def start_info(config, repo, number):
+    """`watch-prs.py self-start`: what the pass needs, printed; exit 3 when the PR is not open or not yours."""
+    what = f"{repo['name']} PR {number}"
+    try:
+        pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
+                        "number,title,state,author,headRefOid,headRefName,baseRefName,additions,deletions,"
+                        "changedFiles,url", timeout=60)
+    except RuntimeError as failure:
+        print(f"not started: {what} not read: {prwatch.one_line(failure)}")
+        return 1
+    if pr["state"] != "OPEN":
+        print(f"refused: {what} is {pr['state']}: no pass on it")
+        return 3
+    if (pr.get("author") or {}).get("login") != repo["me"]:
+        print(f"refused: {what} is not yours: a private review is for your own PRs")
+        return 3
+    os.makedirs(folder(config, repo["name"]), exist_ok=True)
+    draft = draft_path(config, repo["name"], number)
+    if os.path.exists(draft):
+        os.remove(draft)                                  # an older pass's, never read
+    prwatch.write_json(start_path(config, repo["name"], number), {"head": pr["headRefOid"]})
+    print(f"PR {number}: {pr.get('title')} · {pr.get('url')}")
+    print(f"head: {pr['headRefOid']} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
+          f"-{pr.get('deletions')} in {pr.get('changedFiles')} files")
+    print(f"repo: {repo['repo']} ({repo['name']}) on {repo['host']} · me: {repo['me']}")
+    for key in ("tickets_dir", "jira_site"):
+        if config.get(key):
+            print(f"{key}: {config[key]} (read only)")
+    print("reference_repos: " + (", ".join(config.get("reference_repos") or []) or "none"))
+    print(f"findings file: {draft}")
+    old = read(config, repo["name"], number) or {}
+    findings = old.get("findings") or []
+    if not findings:
+        print("earlier findings: none" + (f" (reviewed at {old['head'][:7]})" if old.get("head") else ""))
+    else:
+        print(f"earlier findings, at {str(old.get('head'))[:7]} (id, file:line, mark, problem): name each one still "
+              "there as the \"earlier\" of its finding, and each one fixed in \"fixed\"")
+        for item in findings:
+            print(f"  {item.get('id')} {item.get('file')}:{item.get('line') or ''} {item.get('mark') or 'open'} "
+                  f"{prwatch.one_line(item.get('problem') or '', 160)}")
+    return 0
+
+
+def end(config, repo, number, none=False):
+    """`watch-prs.py self-end`: the findings file read into the record (not with none: an early stop). Returns
+    (exit code, message)."""
+    draft, started = draft_path(config, repo["name"], number), start_path(config, repo["name"], number)
+    if none:
+        for path in (draft, started):
+            if os.path.exists(path):
+                os.remove(path)
+        return 0, f"{repo['name']} PR {number}: private review ended, nothing recorded"
+    try:
+        with open(started) as source:
+            head = json.load(source)["head"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return 1, f"no self-start for {repo['name']} PR {number}: run self-start first, or end with --none"
+    try:
+        with open(draft) as source:
+            found = json.load(source)
+    except FileNotFoundError:
+        return 1, f"no findings file: {draft} (write it, or end with --none)"
+    except ValueError as failure:
+        return 1, f"{draft} is not JSON: {prwatch.one_line(failure, 160)} (fix it and run self-end again)"
+    given = str(found.get("head") or "").strip().lower() if isinstance(found, dict) else ""
+    if given and not (re.fullmatch(r"[0-9a-f]{7,40}", given) and head.startswith(given)):
+        return 1, f"{draft}: head {given} is not {head}, the head self-start printed (fix it and run self-end again)"
+    path = record_path(config, repo["name"], number)
+    with locked(path):
+        try:
+            record = merge(repo, number, read(config, repo["name"], number),   # the head self-start read, whole
+                           dict(found, head=head) if isinstance(found, dict) else found,
+                           prwatch.clock().strftime(prwatch.STAMP))
+        except ValueError as failure:
+            return 1, f"{draft}: {failure} (fix it and run self-end again)"
+        prwatch.write_json(path, record)
+    os.remove(draft)
+    os.remove(started)
+    fixed = len(record["fixed"]) if record["previousHead"] else 0
+    new = sum(1 for item in record["findings"] if item["since"] == "new")
+    prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review at {record['head'][:7]}: "
+                       f"{len(record['findings'])} finding{'' if len(record['findings']) == 1 else 's'}"
+                       + (f" ({new} new, {fixed} fixed)" if record["previousHead"] else ""))
+    return 0, (f"recorded {len(record['findings'])} findings for {repo['name']} PR {number} at {record['head'][:7]}"
+               + (f": {new} new, {fixed} fixed since {record['previousHead'][:7]}" if record["previousHead"] else ""))
+
+
+def pushed(config, repo, number, head):
+    """The watcher saw `head` on a PR of yours: True once per head, when the PR was reviewed here before at another
+    head (a new push is reviewed again). Records the head, so the next check does not ask again."""
+    path = record_path(config, repo["name"], number)
+    with locked(path):
+        record = read(config, repo["name"], number)
+        if not record or not record.get("head") or head.startswith(record["head"]) or record.get("pushSeen") == head:
+            return False
+        record["pushSeen"] = head
+        prwatch.write_json(path, record)
+    return True
+
+
+def prompt(config, repo, number, session, name, limit, stay):
+    """The session's prompt; paths quoted as in a shell (the desktop app's have spaces)."""
+    watch = shlex.quote(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch-prs.py"))
+    return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, name=name,
+                         repo=repo["name"], watch=watch, draft=shlex.quote(draft_path(config, repo["name"], number)),
+                         limit=limit, stay=stay)
+
+
+def allowed_tools(config, repo_name, spelled):
+    """What a private pass may run without asking: the skill, reading files, gh pr view/diff/checks, git's reading
+    commands (git fetch only plain: an option of it runs a command), watch-prs.py self-start and self-end, refs.py
+    (the reference repos, fetched and read) and the skill's config.sh, and writing only in its repo's self-review
+    folder."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
+    return (["Skill", "Read", "Grep", "Glob"]
+            + [f"Bash(gh pr {what} *)" for what in ("view", "diff", "checks")]
+            + [rule for what in GIT_READS for rule in (f"Bash(git {what})", f"Bash(git {what} *)")]
+            + ["Bash(git fetch)", "Bash(git fetch origin)"]
+            + [f"Bash({start} {what} *)" for start in spelled(os.path.join(here, "watch-prs.py"))
+               for what in ("self-start", "self-end")]
+            + [f"Bash({start} *)" for path in (os.path.join(here, "refs.py"), f"{skills}/pr-review/config.sh")
+               for start in spelled(path)]
+            + ["Bash(~/.claude/skills/pr-review/config.sh *)"]
+            + [f"Edit(/{folder(config, repo_name)}/**)"])
+
+
+def denied_tools():
+    """What a private pass may never run, also after an allowed start: git's options that run a command or write a
+    file."""
+    return [f"Bash(git * {option}*)" for option in GIT_DENIED]

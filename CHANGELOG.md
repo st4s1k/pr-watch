@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.44.3 · 2026-10-02
 
 ### Error records close when the problem is fixed; a failed watcher reload is critical
 - **Fixed** A watcher step that works again closes every open record it left, not only the one with its last

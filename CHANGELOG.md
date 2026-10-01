@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.43.1 · 2026-10-01
 
 ### A broken config.json never takes the dashboard down
 - **Fixed** One typo in config.json no longer empties the page or kills the dashboard at start. It shows the

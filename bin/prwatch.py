@@ -93,6 +93,21 @@ sys.dont_write_bytecode = True                         # `prwatch.py health` imp
 
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_PART = os.path.join("Contents", "Resources", "pr-watch")
+# a command's description, "<what it does> — to <why>" (the pr-review skill; review-status.py reads the why from it)
+WHY = re.compile(r"\s+(?:[\u2014\u2013]|--?)\s+(?=to\b)", re.I)
+WHY_ASKED = "to the description: what you want to know"         # background.py why: its refusal, and what
+WHY_REFUSED = f"Add ' — to <why>' {WHY_ASKED}"                    # review-status.py finds a refused call by
+GH_FIELDS = re.compile(r"\s(?:-f|-F|--field|--raw-field|--input)\s|-X\s*(?:POST|PATCH|PUT|DELETE)\b")
+
+
+def gh_writes(command):
+    """True for a gh api call that changes something on GitHub: fields without -X GET, and a GraphQL call only
+    when it is a mutation (a GraphQL read passes its query as a field too)."""
+    if not re.search(r"\bgh\s+api\b", command):
+        return False
+    if re.search(r"\bgh\s+api\s+graphql\b", command):
+        return "mutation" in command
+    return bool(GH_FIELDS.search(command)) and not re.search(r"(?:-X|--method)\s*GET\b", command)
 
 
 def app_of(folder):

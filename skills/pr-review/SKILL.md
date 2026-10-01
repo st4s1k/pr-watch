@@ -31,6 +31,16 @@ other value (`reference_repos`, ...).
 Why one per call: a background session runs in don't-ask mode, and a compound command (`VAR=$(...)`, `;`,
 `&&`) is refused there (§2, "In a background session").
 
+**Every Bash description is "<what it does> — to <why>"**, the why being what the review wants to know: "read the
+REST exception handler at the PR head — to see how errors map to HTTP status", "read the PR's check states —
+to know if CI is green on this head". It is shown on the PR (§5, "What the review did"), so it is plain, and never
+what it found: no verdict or suspicion as fact ("broken", "a bug", "leaks", "missing"); those come only as comments,
+after they are verified (a why that reads like one is dropped from the table). pr-watch's own scripts and the
+skills' helpers need none. In a background session pr-watch refuses a description without " — to <why>".
+Why: the maintainer: "it would be nice to see why the agent is performing these actions, not just that it is doing
+them"; then "there's no why here": the rule stood only in §5, deep in this skill, and a session wrote none in 30
+descriptions.
+
 Ticket folders follow the `jira-ticket` skill: `$TICKETS/<service>/<ROOT-KEY>/`, and a
 story under an epic sits at `<service>/<EPIC>/<STORY>/`. Before writing a `WORK.md`, look for it with the Glob
 tool (`<tickets_dir>/<service>/*/*/WORK.md`, `<tickets_dir>/<service>/*/WORK.md`), never `ls` or `find`.
@@ -635,12 +645,8 @@ runs.
   in fixed words, and pr-watch's own bookkeeping as one row per step. Its × column adds up to the step's count.
   Never a finding's text, never this Mac's paths or user name. Why: "for the author to understand what is being
   checked", folded so it is not noisy.
-- **Every description is "<what it does> — to <why>"**, the why being what the review wants to know: "read the
-  REST exception handler at the PR head — to see how errors map to HTTP status", "read the PR's check states —
-  to know if CI is green on this head". It is shown on the PR, so it is plain, and never what it found: no
-  verdict or suspicion as fact ("broken", "a bug", "leaks", "missing"); those come only as comments, after they
-  are verified (a why that reads like one is dropped from the table). Why: the maintainer: "it would be nice to
-  see why the agent is performing these actions, not just that it is doing them".
+- **Every description is "<what it does> — to <why>"** (the rule is at the top, with the commands). The Why
+  column is the why; a table with none (an older pass, a step of only bookkeeping) has no Why column.
 - **Counts are only what is known.** `k of n done` and `step 4 of 6` are exact; an action count is how
   many tool calls happened so far. There is no "N / total": an agent's total is not known in advance,
   and an estimate from past runs is a guess (why: "don't guess … I asked if you know precisely").

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The review writes its whys
+
+- **Fixed** a background review says why it runs each command ("read the error handler — to see how errors map to
+  HTTP status"), so **What the review did** on the PR has its whys: its prompt asks for it, and a command without
+  one is refused with what to add. pr-watch's own steps and posts need none.
+- **Changed** a table in **What the review did** with no why in it (an older pass, a step of only bookkeeping) has no
+  Why column; a command refused for its missing why is not counted.
+
 ## v1.36.4 · 2026-10-01
 
 ### My PRs: the "Fixed since" list reads like the findings

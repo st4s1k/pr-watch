@@ -27,6 +27,8 @@ Usage:
                                          push (the watcher's check, decided as an event: pushed_mine)
     background.py end-all                every session, as Stop or Close (uninstall.sh: nothing closes them later)
     background.py timer                  the time keeper (below); the watcher starts it
+    background.py why                    the sessions' PreToolUse hook: reads the call on stdin and refuses (exit 2)
+                                         a Bash call whose description has no " — to <why>"
 
 The watcher (pr-watchd.py) queues each new event decided "review: auto", and, while background sessions are on, each
 one outside the working hours (automatic review is only paused then: those get their pass when the hours start).
@@ -74,7 +76,9 @@ At the end of each cycle, tick():
             reading files, the skill, pr-watch's scripts, the skills' helpers, writing only in tickets_dir and the
             session's own folder, rm only there>
     (dontAsk: what is not on the list is refused, nothing waits for a person; so is a compound command, and the
-    prompt says to run one plain command per call), in repos[].folder, else in
+    prompt says to run one plain command per call) --settings <one PreToolUse hook, `background.py why`: a Bash
+    call whose description has no " — to <why>" is refused with what to add; pr-watch's own scripts and the skills'
+    helpers need none. Passed for this session only, never written into ~/.claude/settings.json>, in repos[].folder, else in
     <state_dir>/checkouts/<repo>, a clone pr-watch keeps (gh repo clone the first time; marked trusted for Claude
     Code in ~/.claude.json, so the first review there does not stop at "Is this a project you trust?"), never a
     folder of yours it was not given. A private review (My PRs) in pr-watch's own clone runs in a worktree of it of
@@ -138,6 +142,7 @@ PROMPT = """Review PR {pr} of {full} ({url}) with the pr-review skill: one pass,
 session in the background (tmux session {name}); its session id is {session}.
 It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
 its values written in: no ;, &&, $(...) or VAR=value (the skill's "In a background session" has each step).
+{why}
 pr-watch's scripts, written exactly so in each call: {watch}, {review_status} and {refs}.
 Start the pass in one call: {watch} start-pass {repo} {pr} {session} (it claims the head, posts the lock, starts \
 the status loop and prints what the pass needs; exit 3: another session has it, or the PR is not for a pass: stop, \
@@ -153,6 +158,12 @@ The pass has {limit} minutes; then pr-watch stops this session.
 When it is done, say so in one line and wait: the person may attach (tmux -L pr-watch attach -t {name}) and ask \
 questions. \
 This window closes {stay} minutes after the release."""
+
+
+WHY_LINE = ("Every Bash description is \"<what it does> — to <why>\", the why being what you want to know, never what \
+you found: \"Read the error handler at the PR head — to see how errors map to HTTP status\". They show on the PR \
+under \"What the review did\"; a description without \" — to <why>\" is refused. pr-watch's scripts need none.")
+OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh")   # pr-watch's own: a description needs no why
 
 
 DIED = "{tag}: {what} failed: the session ended before its pass did"         # what: noun(), "private review" too
@@ -633,6 +644,32 @@ def allowed_tools(config, own):
             + [f"Edit(/{config['tickets_dir']}/**)", f"Edit(/{own}/**)"])      # "//path": an absolute path
 
 
+def why_refusal(call):
+    """Why a session's tool call is refused, "" when it may run: a Bash call whose description has no " — to <why>".
+    None needed where the table on the PR never shows the description: pr-watch's own scripts, the skills' helpers,
+    rm in its own folder, a post on GitHub and the setup lookups (fixed words, bookkeeping), and a helper agent's call
+    (the table shows the agent's own description)."""
+    if not isinstance(call, dict) or call.get("tool_name") != "Bash" or not isinstance(call.get("tool_input"), dict) \
+            or call.get("agent_id"):
+        return ""
+    command, said = str(call["tool_input"].get("command") or ""), str(call["tool_input"].get("description") or "")
+    try:
+        first = shlex.split(command)[0] if command.strip() else ""
+    except ValueError:                                    # an unclosed quote: Claude Code refuses it anyway
+        first = command.split()[0] if command.split() else ""
+    if first == "rm" or os.path.basename(first) in OWN_STEPS or "/skills/jira-ticket/" in first \
+            or prwatch.gh_writes(command) or re.match(r"\s*gh\s+(?:repo\s+view|auth)\b", command):
+        return ""
+    what, *why = prwatch.WHY.split(said.strip(), 1)
+    return "" if what.strip() and why and why[0].strip().lower() != "to" else prwatch.WHY_REFUSED
+
+
+def hook_settings():
+    """--settings for a session: its PreToolUse hook (`background.py why`), for this session only."""
+    hook = {"type": "command", "command": shlex.quote(os.path.join(HERE, "background.py")) + " why"}
+    return json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [hook]}]}})
+
+
 def pane_path(claude):
     """PATH inside the session: claude's and gh's folders first, then the watcher's, then the usual places."""
     folders = [os.path.dirname(claude), os.path.dirname(prwatch.gh_path())] + os.environ.get("PATH", "").split(":") \
@@ -666,7 +703,7 @@ def start(config, repo, entry, where, now):
                 "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}", "-e", NO_BYTECODE,
                 claude, prompt, "--session-id", session,
                 "--name", f"{'private review' if private else 'review'} {repo['name']} #{number}",
-                "--permission-mode", "dontAsk", *chosen(config), "--allowedTools", *tools,
+                "--permission-mode", "dontAsk", "--settings", hook_settings(), *chosen(config), "--allowedTools", *tools,
                 *(["--disallowedTools", *selfreview.denied_tools()] if private else []),
                 ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
     # claude can end; a session that ends keeps its last screen and exit status for settle() (last_screen())
@@ -696,7 +733,7 @@ def prompt_of(config, repo, number, session, own):
     return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session,
                          name=session_name(repo["name"], number), repo=repo["name"], watch=watch,
                          review_status=review_status, refs=refs_py, tickets=shlex.quote(config["tickets_dir"]),
-                         own=shlex.quote(own), status=shlex.quote(own) + "/status",
+                         own=shlex.quote(own), status=shlex.quote(own) + "/status", why=WHY_LINE,
                          limit=minutes(config, "session_minutes"), stay=minutes(config, "stay_open_minutes"))
 
 
@@ -1632,8 +1669,18 @@ def hhmm(text):
 
 def main():
     args = sys.argv[1:]
-    if not args or args[0] not in ("active", "list", "stop", "close", "review-now", "review-mine", "end-all", "timer"):
+    if not args or args[0] not in ("active", "list", "stop", "close", "review-now", "review-mine", "end-all", "timer",
+                                   "why"):
         sys.exit(__doc__)
+    if args[0] == "why":                                  # Claude Code's hook: exit 2 refuses, stderr says why
+        try:
+            refused = why_refusal(json.load(sys.stdin))
+        except ValueError:
+            refused = ""                                  # never block a session on a call it cannot read
+        if refused:
+            print(refused, file=sys.stderr)
+            sys.exit(2)
+        return
     if args[0] == "timer":
         keep_time()
         return

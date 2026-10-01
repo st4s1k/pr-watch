@@ -3681,22 +3681,27 @@ $("checkUpd").onclick = checkForUpdates;
 // More part; a step whose element is not shown (no card, no update) is skipped.
 const TOUR = [[
   {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check."},
-  {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or Manual: then it checks only when you ask. Outside your working hours it checks slower."},
+  {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or Manual: then it checks only when you ask. Outside your working hours it checks slower, and the same menu sets how often."},
+  {at: "#powerBtn", title: "Shut down and Power on.", text: "Shut down stops everything: checks, reviews and updates, also after a restart, until you press Power on. Pause, next to it, keeps the updates going."},
   {at: ["#pauseBtn", "#runBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away. Pause stops the checks and the notifications until you resume; updates still come."},
-  {at: ["#autoSw", "#autoHours"], title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. The hours next to it say when it may run."},
-  {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn holds the PRs that wait for you, smallest first. Below it: the ones being reviewed now, and the ones waiting for their author."},
-  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show what holds it: Stale main, a change request, conflicts, red CI."},
-  {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, reviews, Jira, updates, your phone. This tour is there too, under Take the tour."},
+  {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
+  {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
+  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: CI, Stale main, a change request, conflicts; a check's pill opens what GitHub's Details opens. Review now puts it ahead in line for a review."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. Its prompts fix, commit and push, so the next review sees the fix. A branch behind main says so in red, with a prompt that rebases it and pushes."},
+  {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, team presets, reviews, Jira, updates, your phone. This tour is there too, under Take the tour."},
 ], [
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},
+  {at: "#autoHours", title: "Working hours.", text: "Off: it works at any hour. On: inside the hours it checks at your pace, notifies and reviews; outside them it checks slower, keeps reviews for the morning and notifies only of critical errors. What you press runs at any hour."},
   {at: "#tabs", title: "One tab per repo.", text: "All shows every repo you watch; a repo's tab shows only its PRs."},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. Its prompts fix, commit and push, so the next review sees the fix. A branch behind main says so in red, with a prompt that rebases it and pushes."},
-  {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switch for automatic review."},
+  {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switch for automatic review. A whole team's repos come in at once with a team preset, in Settings under Repos & rules."},
   {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first."},
+  {at: ["#eventsLog", "#actionsLog"], title: "The logs.", text: "Events log: what the watcher saw on GitHub. Actions log: what pr-watch did under your name. Both open in the Logs window."},
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},
-  {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name on GitHub: reviews, and what the old Stale-main guard did before it left."},
+  {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name: review passes, updates, settings changes."},
   {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on. The app then restarts by itself within seconds: the page says so first, and what came after."},
+  {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what each release changed."},
   {at: "#themeBtn", title: "Themes.", text: "Light, Dark, Auto (follows your Mac) and the colour themes. Your pick is kept."},
+  {at: "#coffeeBtn", title: "Support.", text: "How to thank the person who builds PR Watch; a click shows the details."},
 ]];
 let tourPart = 0, tourSteps = [], tourAt = 0, tourReturn = null, tourTimer = null, tourMissed = 0;
 function tourShown() { return !$("tour").hidden; }

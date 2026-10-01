@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The tour shows every part of the page
+
+- **Changed** the tour has new stops: Shut down and Power on, and My PRs among the essentials (9 now). Under More:
+  the working hours, the Events and Actions logs, What's new and Support. The other stops now match what the page
+  does today.
+- **Changed** nothing in the tour speaks of the old Stale-main guard any more, and the Repos stop says where team
+  presets are.
+
 ## v1.36.1 · 2026-10-01
 
 ### What the review did says why

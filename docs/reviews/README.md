@@ -133,7 +133,8 @@ that PR, with the claim and release steps and the session's id.
   Stopped there a second time, it only notifies, and **Review now** on its card starts another.
 - After its pass, a session stays open `stay_open_minutes` (30) for your questions, then closes.
 - Between two checks (Manual, a pause) a small time keeper, tmux session `pr-watch-timer`, does this. It ends when no
-  session is left.
+  session is left. A turn that fails (a tmux call that hangs) is a warning in Errors, and the next turn runs; a time
+  keeper that is gone while sessions are open is started again by the health check, within 5 min, and said in Errors.
 
 **Stop and Close** on its card (**Reviewing now**: "by session 35fba710 · Open terminal · Stop"):
 

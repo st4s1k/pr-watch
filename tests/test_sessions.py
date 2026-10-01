@@ -42,6 +42,22 @@ gh api repos/acme/api/pulls/215/reviews --input - <<'EOF'
 EOF
 """
 
+# the time keeper, the first call of argv[2] raising: tmux as a hung one does after its 30 s, or prwatch.load
+FLAKY_KEEPER = """
+import subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import background, prwatch
+owner = background if sys.argv[2] == "tmux" else prwatch
+real, calls = getattr(owner, sys.argv[2]), []
+def flaky(*args, **kw):
+    calls.append(args)
+    if len(calls) == 1:
+        raise subprocess.TimeoutExpired(["tmux", *args], 30) if owner is background else RuntimeError("disk busy")
+    return real(*args, **kw)
+setattr(owner, sys.argv[2], flaky)
+background.keep_time()
+"""
+
 
 def at(minutes=0, seconds=0):
     return {"PR_WATCH_NOW": (T0 + timedelta(minutes=minutes, seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")}
@@ -1733,6 +1749,56 @@ class Background(unittest.TestCase):
                                           step=0.1))
         self.assertTrue(self.box.wait_for(lambda: self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + TIMER])
                                           .returncode, step=0.1), "no session left: it ends")
+
+    def timer_runs(self):
+        return self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + TIMER]).returncode == 0
+
+    def keep_time_failing_once(self, what):
+        """A pass over its time limit, between two checks; the time keeper's first call of `what` raises."""
+        self.box.edit_config(lambda c: c["auto_review"].update(session_minutes=10))
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
+        self.set_clock(minutes=10)
+        keeper = self.box.run([sys.executable, "-c", FLAKY_KEEPER, os.path.join(REPO, "bin"), what], timeout=60,
+                              env={"PR_WATCH_NOW": self.clock, "PR_WATCH_BEAT": "0.05"})
+        self.assertEqual(keeper.returncode, 0, keeper.stderr)
+        self.assertEqual(self.sessions(), {}, "the next turn stopped the pass over its limit")
+        self.assertEqual(self.said()[-1], "api PR 215: background review stopped: over its 10 min limit (tmux "
+                                          "pr-watch-api-215); in line again, once")
+        self.assertFalse(self.timer_runs(), "no session left: it ends")
+
+    def test_a_session_whose_turn_fails_is_reported_and_its_next_turn_runs(self):
+        """Error audit: one hung tmux call (it raises after 30 s) killed the keeper, and in Manual, a pause or after
+        hours nothing started it again: a hung pass ran past its limit. Here its first tmux call raises."""
+        self.keep_time_failing_once("tmux")
+        record = self.errors()["A turn failed for background session pr-watch-api-215; it is tried again at the next "
+                               "turn"]
+        self.assertEqual(record["severity"], "warning")
+        self.assertIn("TimeoutExpired", record["detail"])
+
+    def test_a_turn_of_the_time_keeper_that_fails_is_reported_and_the_next_one_runs(self):
+        self.keep_time_failing_once("load")
+        record = self.errors()["The review timer's turn failed while reading the settings; it goes on"]
+        self.assertEqual(record["severity"], "warning")
+        self.assertIn("disk busy", record["detail"])
+        self.assertTrue(record["recoveredAt"], "the next turn worked: closed")
+
+    def test_the_health_check_starts_a_time_keeper_that_died_while_a_session_is_open(self):
+        revive = "import background, prwatch; print(background.revive_timer(prwatch.load()))"
+        none = self.box.run([sys.executable, "-c", revive], env={"PYTHONPATH": os.path.join(REPO, "bin")})
+        self.assertEqual((none.stdout.strip(), self.started(), self.timer_runs()), ("None", [], False),
+                         "no session (after Quit or end-all): none started")
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.claims(), step=0.1))
+        self.box.run(["tmux", "-L", "pr-watch", "kill-session", "-t", "=" + TIMER])
+        self.assertFalse(self.timer_runs())
+        self.box.start_server(env={"PR_WATCH_HEALTH_EVERY": "0.3", "PR_WATCH_NOW": self.clock, "PR_WATCH_BEAT": "3600"})
+        self.assertTrue(self.box.wait_for(self.timer_runs, timeout=30, step=0.1), "the health check started it")
+        self.assertIn("background review timer was not running while sessions were open: the health check started it "
+                      "again", self.said())
+        self.assertIn("The review timer had stopped while review sessions were open; the health check started it again",
+                      self.errors())
+        self.assertEqual(list(self.sessions()), ["pr-watch-api-215"], "the pass goes on")
 
     def test_sessions_an_older_version_left_on_the_default_tmux_server(self):
         """Item: macOS said "PR Watch was prevented from modifying apps" while the maintainer's own tmux sessions ran

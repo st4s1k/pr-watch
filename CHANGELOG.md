@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.31.0 · 2026-10-01
 
 ### Errors, part 3: outside calls that fail, broken files, a support bundle
 - **Added** **Logs folder** and **Support bundle** in the Errors panel. Support bundle makes one zip of the logs, the

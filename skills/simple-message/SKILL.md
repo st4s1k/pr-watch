@@ -149,3 +149,13 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   can open (Jira, a posted PR comment, a Slack message, the architecture), or leave the history out. **Why:**
   2026-10-01, a thread reply to a colleague said "it came up in two earlier reviews"; the maintainer: "what
   reviews? local reviews that they have no idea about?"
+
+- **A thread reply is two or three short lines.** The thread already holds the context: no recap, no "after
+  looking closer", no explaining why a change is small. One line per point, the ask first, links on the words.
+  **Why:** 2026-10-01, the maintainer called the first message to a colleague "a bit verbose" and the thread
+  follow-up "too verbose"; the accepted version was 2 lines.
+
+- **Tag someone only after checking their role.** A ticket in Testing is assigned to its QA, not to whoever built
+  it; the builder is the author of the ticket's PRs (`gh pr list --search <subtask key>`). Check before writing
+  "cc @…", and check whether the work is the user's own. **Why:** 2026-10-01, a reply tagged a QA colleague as a
+  subtask's owner because Jira listed them; they were its QA, and the subtask was the maintainer's own work.

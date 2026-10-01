@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.45.1 · 2026-10-02
 
 ### My PRs: room to breathe, a colour per state, every card folds
 - **Changed** Each card on My PRs has one colour, on its edge and in a word on its first line: amber "2 findings",

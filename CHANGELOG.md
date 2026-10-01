@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The menu-bar panel uses the same interval picker as the dashboard
+
+- **Changed** the panel's chip ends with the dashboard's pill ("every 1m ▾", its menu, "after hours" with the moon
+  outside the working hours); the row of preset buttons is gone.
+- **Changed** the panel grows to hold the open menu, so it is never cut.
+
 ## v1.41.0 · 2026-10-01
 
 ### Docs: one folder per doc, shown when opened

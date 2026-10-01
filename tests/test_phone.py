@@ -407,7 +407,7 @@ class PhonePages(unittest.TestCase):
         port = base.rsplit(":", 1)[1]
         page = browser.Browser(box)
         self.addCleanup(page.close)
-        page.open(f"{base}/?t={token}#settings")
+        page.open(f"{base}/?t={token}#settings/phone")   # Settings at its Phone section
         page.wait("document.getElementById('phoneState') && document.getElementById('phoneState').textContent !== 'Looking at the network…'")
         self.assertEqual(page.js("[$('phoneOn').checked, $('phoneOn').disabled, $('phoneState').textContent]"), [False, False, ""])
         self.assertIn("Plain http on your Wi-Fi: fine at home, not on public Wi-Fi.", page.js("$('phoneField').textContent"))

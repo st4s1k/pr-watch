@@ -312,3 +312,4 @@ dl.coffee-details button { padding: 4px 12px; }
 .timefield .or { color: var(--muted); font-size: 12.5px; }
 .timefield input.tnum[type=number] { width: 80px; }
 .timefield select.tunit { width: auto; min-width: 0; }
+.timefield select.tpick { width: auto; min-width: 120px; flex: none; }

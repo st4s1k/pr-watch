@@ -28,6 +28,15 @@ shipped is in `CHANGELOG.md`.
   is the sheet's Save, with its checks.
   Why: the maintainer: "when I click outside the settings popup I want to see a save button as well, cause it's a
   long settings popup ... to scroll down to the bottom and save".
+- **Settings is in sections with a sidebar.** General, Checking, Reviews, Repos & rules, Jira & references, Updates,
+  Claude Code, Phone, then Advanced apart; one section at a time, a search over all of them, one line of help per
+  field with More, the Save bar pinned with the sections it changes. Below 700 px: the list of sections (each with a
+  line of what it holds), then one section with "‹ Settings" back. `#settings/<section or key>` opens there.
+  Why: the maintainer: "anything about improving the layout of the settings to be more intuitive?", picked the
+  sidebar; then "there should be a different display for phone settings, those we agreed on are good on desktop".
+- **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
+  h; a list of names has × on each row.
+  Why: the maintainer: "don't want pills everywhere, getting annoying".
 - **A team preset adds; it never removes.** Applying one adds its repos and sets their switches (and its hours and
   interval, when it has them); a repo you watch that it does not list stays, and is only named. Every change is
   shown before anything is saved.

@@ -81,7 +81,7 @@ More on each:
   time and when it works again).
 - **`state_dir`**: the app's is `~/Library/Application Support/PR Watch/state`.
 - **`auto_review`**: `{enabled, max_lines, max_per_day, background, session_minutes, stay_open_minutes, quiet_minutes,
-  model, effort}`.
+  max_wait, model, effort}`.
   - `enabled`: whether a coding agent reviews new events by itself, in the working hours (`working_hours`; a config
     from before kept them here, as `hours: {from, to}`).
   - `max_lines`, `max_per_day`: its limits (`null`: none).
@@ -90,6 +90,8 @@ More on each:
     questions after its pass (30).
   - `quiet_minutes`: while the author is working through your unanswered comments, how long a PR must have no new
     event before its pass starts, at most 3 times this long (5).
+  - `max_wait`: seconds after which a PR in line goes ahead of smaller ones, oldest first, so they cannot keep a big
+    one waiting (900, 15 min; 0: always smallest first). Its wait counts only while it could start.
   - `model` (`sonnet`, `opus`) and `effort` (`low` to `max`): what the background session runs with. Default: Claude
     Code's own.
   - Defaults: on, 08:00–19:00, no limits, in the background. More in [Reviews](reviews.md).

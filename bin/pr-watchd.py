@@ -56,7 +56,8 @@ the hours.
 4. Background reviews (bin/background.py), while automatic review is on with auto_review.background (the
    default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
    hours, queues its PR (any other decision takes it off the queue); at the end of the cycle the next one starts
-   in a tmux session of its own (pr-watch-<repo>-<pr>), smallest first, one pass at a time, in its working hours,
+   in a tmux session of its own (pr-watch-<repo>-<pr>), smallest first (one that waited auto_review.max_wait goes
+   first, oldest first), one pass at a time, in its working hours,
    at once, or, while its author is working through the reviewer's unanswered comments, when they are answered, after
    auto_review.quiet_minutes with no new event, or at 3 x quiet_minutes (a wait whose time ends between two checks:
    the next tick starts it alone, prwatch.quiet_due; not in Manual or paused).

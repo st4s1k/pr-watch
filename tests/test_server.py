@@ -251,12 +251,12 @@ class Dashboard(unittest.TestCase):
         nulls = dict(saved["config"], working_hours={"from": None, "to": " "}, after_hours_interval=" ",
                      auto_review={"enabled": None, "max_lines": None, "max_per_day": " ", "background": None,
                                                    "session_minutes": "", "stay_open_minutes": None,
-                                                   "quiet_minutes": " ", "model": None, "effort": ""})
+                                                   "quiet_minutes": " ", "max_wait": None, "model": None, "effort": ""})
         code, answer = self.api.call("/api/config", {"config": nulls, "check": True})
         self.assertEqual(answer["config"]["auto_review"], {"enabled": True, "max_lines": None, "max_per_day": None,
                                                            "background": True,
                                                            "session_minutes": 30, "stay_open_minutes": 30,
-                                                           "quiet_minutes": 5, "model": "", "effort": ""})
+                                                           "quiet_minutes": 5, "max_wait": 900, "model": "", "effort": ""})
         self.assertEqual((answer["config"]["working_hours"], answer["config"]["after_hours_interval"]),
                          ({"on": False, "from": "08:00", "to": "19:00"}, 3600), "empty hours: the defaults, off")
         spelled = dict(saved["config"], check_interval="600", update_check_interval=3600.0,
@@ -268,7 +268,7 @@ class Dashboard(unittest.TestCase):
         before = {key: value for key, value in saved["config"].items() if key != "working_hours"}   # a config from before
         wrong = dict(before, check_interval="soon", update_check_interval=100, label="a label", me="",
                      auto_review={"hours": {"from": "25:00", "to": "7:30"}, "session_minutes": 0, "stay_open_minutes": "x",
-                                  "quiet_minutes": -1, "model": "gpt", "effort": "extreme"},
+                                  "quiet_minutes": -1, "max_wait": 30, "model": "gpt", "effort": "extreme"},
                      repos=[dict(saved["config"]["repos"][0], folder=self.box.home)], errors={"still_failing_minutes": -5})
         code, answer = self.api.call("/api/config", {"config": wrong, "check": True})
         self.assertEqual(answer["errors"], {"check_interval": "at least 30 seconds, or Manual",
@@ -278,6 +278,7 @@ class Dashboard(unittest.TestCase):
                                             "auto_review.session_minutes": "a whole number of minutes, 1 or more",
                                             "auto_review.stay_open_minutes": "a whole number of minutes, 0 or more",
                                             "auto_review.quiet_minutes": "a whole number of minutes, 0 or more",
+                                            "auto_review.max_wait": "at least 1 min, or Off",
                                             "auto_review.model": "Default, sonnet or opus",
                                             "auto_review.effort": "Default, low, medium, high, xhigh or max",
                                             "repos.0": f"local folder: {self.box.home} is not a git folder",
@@ -306,7 +307,7 @@ class Dashboard(unittest.TestCase):
         wrong = {"github_host": "git hub", "me": "", "label": "a label", "check_interval": 29,
                  "errors.still_failing_minutes": -1, "jira_site": "http://acme.atlassian.net", "auto_review.max_lines": -1,
                  "auto_review.max_per_day": 2.5, "working_hours.from": "24:00", "working_hours.to": "7pm",
-                 "after_hours_interval": 59,
+                 "after_hours_interval": 59, "auto_review.max_wait": 59,
                  "auto_review.session_minutes": 0, "auto_review.stay_open_minutes": -1, "update_check_interval": 299,
                  "update_branch": "no branch", "auto_review.quiet_minutes": -1, "auto_review.model": "Opus",
                  "auto_review.effort": "extreme", "review_level": "maybe"}

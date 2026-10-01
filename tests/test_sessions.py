@@ -2447,6 +2447,74 @@ class MineLast(unittest.TestCase):
         self.assertEqual(self.started(), ["pr-watch-api-199", "pr-watch-api-220"])
 
 
+class NoStarve(unittest.TestCase):
+    """The maintainer, on a 516-line PR in line for 28 min behind smaller ones: "this is waiting very long time". A PR
+    that waited auto_review.max_wait (15 min) or longer goes ahead of the smaller ones, oldest first; Review now still
+    first; max_wait 0: smallest first always."""
+    cycle, set_clock, sessions, started, new_pr, push, stop = (
+        Background.cycle, Background.set_clock, Background.sessions, Background.started, Background.new_pr,
+        Background.push, Background.stop)
+    setUp, line = Background.setUp, MineLast.line
+
+    def test_a_big_pr_goes_first_once_it_waited_15_min_and_a_push_does_not_reset_its_wait(self):
+        self.new_pr(230, 300)
+        self.cycle(FAKE_CLAUDE="hang")                    # 215 (2 lines) runs, 230 waits
+        self.assertEqual(self.started(), ["pr-watch-api-215"])
+        for minutes, number, lines in ((5, 220, 5), (10, 221, 8)):   # a smaller one comes while each pass runs
+            self.new_pr(number, lines)
+            if minutes == 10:
+                self.push(230, "f" * 40)                  # a newer event of the big one: its wait goes on
+            self.stop(self.started()[-1].rsplit("-", 1)[1])
+            self.set_clock(minutes=minutes)
+            self.cycle(FAKE_CLAUDE="hang")
+            self.assertEqual(self.started()[-1], f"pr-watch-api-{number}", "smaller ones first, under 15 min")
+        self.assertNotIn("waitingSince", self.line()["api#230"])
+        self.new_pr(222, 3)
+        self.set_clock(minutes=16)
+        waited = self.line()["api#230"]
+        self.assertEqual((waited["place"], waited["waitingSince"]), (1, at()["PR_WATCH_NOW"]),
+                         "its wait counts from its first time in line")
+        self.stop(221)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-215", "pr-watch-api-220", "pr-watch-api-221", "pr-watch-api-230"])
+        self.assertNotIn("waitingSince", self.line()["api#222"])
+
+    def order(self, entries, minutes, **review):
+        config = {"auto_review": review, "repos": []}
+        return [entry["pr"] for entry in background.in_order(entries, config, T0 + timedelta(minutes=minutes))]
+
+    def test_review_now_first_then_the_ones_that_waited_oldest_first_then_smallest_a_retry_last(self):
+        stamp = lambda minutes: at(minutes=minutes)["PR_WATCH_NOW"]   # noqa: E731
+        entries = [{"repo": "api", "pr": 1, "lines": 900, "at": stamp(5), "since": stamp(-30)},
+                   {"repo": "api", "pr": 2, "lines": 700, "at": stamp(-20)},
+                   {"repo": "api", "pr": 3, "lines": 4, "at": stamp(0)},
+                   {"repo": "api", "pr": 4, "lines": 999, "asked": True, "at": stamp(1)},
+                   {"repo": "api", "pr": 5, "lines": 1, "retried": True, "at": stamp(-60)}]
+        self.assertEqual(self.order(entries, 0), [4, 1, 2, 3, 5])
+        self.assertEqual(self.order(entries, 0, max_wait=0), [4, 3, 2, 1, 5], "0: smallest first only")
+        self.assertEqual(self.order(entries, -10), [4, 1, 3, 2, 5], "2 waited 10 min only")
+        self.assertEqual([e["pr"] for e in background.in_order(entries)], [4, 3, 2, 1, 5], "no config: no wait")
+
+    def test_its_wait_counts_only_while_it_could_start(self):
+        stamp = lambda minutes: at(minutes=minutes)["PR_WATCH_NOW"]   # noqa: E731
+        quiet = {"repo": "api", "pr": 1, "lines": 900, "at": stamp(-12), "since": stamp(-30),
+                 "wait": {"since": stamp(-20), "unanswered": 1, "open": 1}}   # its author answered until 7 min ago
+        small = {"repo": "api", "pr": 2, "lines": 5, "why": "auto", "at": stamp(0)}
+        self.assertEqual(self.order([quiet, small], 0), [2, 1])
+        self.assertEqual(self.order([quiet, small], 8), [1, 2])
+        local = T0.astimezone()                           # the hours began 10 min ago; it came in the night before
+        hours = {"on": True, "from": (local - timedelta(minutes=10)).strftime("%H:%M"),
+                 "to": (local + timedelta(hours=3)).strftime("%H:%M")}
+        night = {"repo": "api", "pr": 3, "lines": 900, "why": "hours", "at": stamp(-600)}
+        config = {"auto_review": {}, "working_hours": hours, "repos": []}
+        self.assertEqual([e["pr"] for e in background.in_order([night, small], config, T0)], [2, 3])
+        self.assertEqual([e["pr"] for e in background.in_order([night, small], config, T0 + timedelta(minutes=5))],
+                         [3, 2])
+        later = dict(night, pr=4, lines=10, at=stamp(-500))   # both from the night: they waited as long, smallest first
+        self.assertEqual([e["pr"] for e in background.in_order([night, later, small], config, T0 + timedelta(minutes=5))],
+                         [4, 3, 2])
+
+
 class SelfReviewRecord(unittest.TestCase):
     """bin/selfreview.py's record: what a pass wrote merged with the round before. No sandbox."""
     REPO = {"name": "api", "repo": "acme/api", "host": "github.com"}

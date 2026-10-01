@@ -145,6 +145,8 @@ const TIME_PRESETS = {                                  // [seconds, name in the
           [900, "15 min", "Every 15 minutes"], [1800, "30 min", "Every 30 minutes"], [3600, "1 h", "Every hour"]],
   after: [[0, "Manual", "Manual: after hours only Check now checks"], [60, "1 min", "Every minute"], [300, "5 min", "Every 5 minutes"],
           [900, "15 min", "Every 15 minutes"], [1800, "30 min", "Every 30 minutes"], [3600, "1 h", "Every hour"]],
+  wait: [[0, "Off", "Off: always smallest first"], [300, "5 min", "After 5 minutes"], [900, "15 min", "After 15 minutes"],
+         [1800, "30 min", "After 30 minutes"], [3600, "1 h", "After an hour"]],
   update: [[0, "Off", "Off: no look by itself; Check for updates still works"], [300, "5 min", "Every 5 minutes"], [1800, "30 min", "Every 30 minutes"],
            [3600, "1 h", "Every hour"], [21600, "6 h", "Every 6 hours"], [86400, "1 day", "Once a day"]],
 };
@@ -159,7 +161,7 @@ function timeText(seconds) {                            // 30 s, 1.5 min, 5 min,
   const t = timeShown(seconds);
   return `${t.number} ${t.unit === 3600 ? "h" : "min"}`;
 }
-// o: {id, key (Settings' data-key), kind ("check" / "after" / "update"), value (seconds; "" or null: empty), fallback (the seconds
+// o: {id, key (Settings' data-key), kind ("check" / "after" / "update" / "wait"), value (seconds; "" or null: empty), fallback (the seconds
 // an empty field means, chosen; null: none), label, escape, described (aria-describedby of its number)}
 // A compact dropdown of the presets (no pill row), "or", a number and its unit; another value: the dropdown says Other
 function timeField(o) {

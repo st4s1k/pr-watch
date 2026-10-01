@@ -255,7 +255,7 @@ owner in the header.
 **Background sessions: the watcher starts the pass itself.** With automatic review on and
 `auto_review.background` (the default; needs tmux and Claude Code), no session follows the events: the watcher
 starts one interactive session per PR that needs a pass, in tmux (`pr-watch-<repo>-<pr>`), one pass at a time,
-smallest first, in its working hours, in the repo's folder (`repos[].folder`, else a clone in
+smallest first (one in line for `auto_review.max_wait`, 15 min, goes first), in its working hours, in the repo's folder (`repos[].folder`, else a clone in
 `<state_dir>/checkouts/`), fetched just before (`git fetch origin`: `origin/main` is today's). Its prompt names the
 PR, the session id to claim and release with, pr-watch's scripts as its list spells them, the two folders it may
 write in (the review record in `tickets_dir`, and its own folder for the status file) and the time limit

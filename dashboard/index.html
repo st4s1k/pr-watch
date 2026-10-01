@@ -1358,7 +1358,8 @@ function cardOf(pr) {
   const asked = pr.queued && pr.queued.asked && !quiet && bg.active && pr.turn !== "reviewing";   // Review now put it in line
   if (pr.queued && !asked && bg.active && pr.turn !== "reviewing") notes.push(quiet ? {quiet, unanswered: pr.queued.unanswered, open: pr.queued.open} : pr.queued.why === "hours"   // waits for a background pass
     ? `review: at ${((state.autoReview || {}).hours || {}).from || "the start of the hours"}, in the background`
-    : pr.queued.retried ? "review: once more in the background (stopped at its time limit)" : "review: next in the background");
+    : pr.queued.retried ? "review: once more in the background (stopped at its time limit)"
+    : "review: next in the background" + (pr.queued.waitingSince ? ` · waited ${span(secondsSince(pr.queued.waitingSince))}, goes first` : ""));
   else if (pr.review && !asked && pr.turn !== "reviewing" && !reviewNowSaid[key])   // in line: its queue line alone says what next
     notes.push(pr.review.auto ? "review: auto" : pr.review.text);
   const said = reviewNowSaid[key] && !asked   // why Review now did not start it: in red, where Queued would say when
@@ -2598,6 +2599,7 @@ const FIELDS = [
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit.", "reviews"],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit.", "reviews"],
   ["auto_review.quiet_minutes", "Wait while the author answers (min)", "number", "A background review waits only while the author is working through your comments: some are still unanswered and they keep pushing or replying, so their changes get one review, not three. It starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a push with none of your comments open, starts at once; so does Review now. 0: never wait.", "reviews"],
+  ["auto_review.max_wait", "Goes first after waiting", "time", "A big PR goes first once it has waited this long, so smaller ones cannot keep it waiting. Those that waited go oldest first; the others smallest first. Its wait counts only while it could start (not outside the working hours, not while it waits for its author). Off: always smallest first.", "reviews"],
   ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, one at a time, in the repo's local folder (a repo's ⋯ in Repos & rules; without one, in a copy it keeps). Needs tmux, Claude Code and the review skills. Off: a session you open follows the events.", "reviews"],
   ["auto_review.session_minutes", "Time limit per pass (min)", "number", "A background review still running after this is stopped: its claim and its lock come off.", "reviews"],
   ["auto_review.stay_open_minutes", "Open for questions (min)", "number", "After its pass a background session stays open this long for your questions (e.g. tmux -L pr-watch attach -t pr-watch-web-77), then closes. 0: it closes at once.", "reviews"],
@@ -2676,7 +2678,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
       if (value && !choices.some(([v]) => v === value)) choices.push([value, value]);   // a hand-written one: shown, and red
       input = `<select id="${id}" data-key="${key}" ${told}>${choices.map(([v, name]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(name)}</option>`).join("")}</select>`;
     } else if (kind === "time") {                       // presets, or a number in min / h (common.js); the value in seconds
-      input = timeField({id, key, kind: {check_interval: "check", after_hours_interval: "after"}[key] || "update", value: getKey(cfg, key) ?? "", fallback: fallback ?? null,
+      input = timeField({id, key, kind: {check_interval: "check", after_hours_interval: "after", "auto_review.max_wait": "wait"}[key] || "update", value: getKey(cfg, key) ?? "", fallback: fallback ?? null,
         label, escape: esc, described: `e_${id}`});
     } else if (kind === "textarea") input = `<textarea id="${id}" data-key="${key}" ${told}>${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
     else input = `<input id="${id}" type="${kind}" data-key="${key}" ${told} value="${esc(String(value))}"${fallback ? ` placeholder="${esc(String(fallback))}"` : ""}>`;

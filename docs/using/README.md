@@ -164,7 +164,10 @@ The chip next to the title is the watcher's health.
 When something fails:
 
 - The actions log gets a failure once, a "still failing" line at most every 30 minutes while it goes on, and one
-  "recovered" line when it works again. **Errors** counts it every time.
+  "recovered" line when it works again. **Errors** counts it every time; a step that works again closes all its
+  records, also one from an earlier, different failure.
+- An update that cannot load the watcher again says **Updated, not finished**, and **Errors** has a critical record
+  with launchctl's own error: press **Resume**.
 - When GitHub fails, the cards stay as they were, greyed, "as of 14:01", also after the dashboard restarts.
 - When the page's data is old, the PRs, Repos and Recent blur, and the chip keeps its state and adds **data from
   12:04**, or **page not updated since 12:04** when the dashboard server stopped. A line over them says why: **Reading

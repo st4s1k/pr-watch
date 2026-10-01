@@ -468,12 +468,12 @@ def install_app(config, info, how):
     log_action(config, f"{how} {span} (app): " + "; ".join(steps))
     if ok:
         steps_may_work(config)
-    else:
+    elif not unfinished(steps):                          # a watcher not loaded again: reapply's critical record
         prwatch.report("updates", "error", f"Updated {span}, but re-applying it failed",
                        detail="\n".join(steps + [result.stderr.strip()]), state_dir=config["state_dir"],
                        fix_hint="⚙ Settings → Re-run setup → Install applies it again.")
     write_state(config, dict(read_state(config), **local_state(config), checkedAt=now()))
-    return {"ok": ok, "message": f"updated {span}", "steps": steps, "old": info["local"],
+    return {"ok": ok, "message": finished(span, steps, ok), "steps": steps, "old": info["local"],
             "new": release, "from": info["version"], "to": release, "updated": True}
 
 
@@ -811,12 +811,12 @@ def fast_forward(config, info, how):
     log_action(config, f"{how} {span} ({old[:7]} -> {new[:7]}): " + "; ".join(steps))
     if ok:
         steps_may_work(config)
-    else:
+    elif not unfinished(steps):                          # a watcher not loaded again: reapply's critical record
         prwatch.report("updates", "error", f"Updated {span}, but re-applying it failed",
                        detail="\n".join(steps + [result.stderr.strip()]), state_dir=config["state_dir"],
                        fix_hint="⚙ Settings → Re-run setup → Install applies it again.")
     write_state(config, dict(read_state(config), **local_state(config), checkedAt=now()))
-    return {"ok": ok, "message": f"updated {span}", "steps": steps, "old": old, "new": new,
+    return {"ok": ok, "message": finished(span, steps, ok), "steps": steps, "old": old, "new": new,
             "from": info["version"], "to": release, "updated": True}
 
 
@@ -871,7 +871,8 @@ def first_change(commit="HEAD"):
 
 
 def auto(config):
-    """One automatic update attempt. Returns {"action": "none"|"deferred"|"busy"|"updated"|"refused", "message"}.
+    """One automatic update attempt. Returns {"action": "none"|"deferred"|"busy"|"updated"|"unfinished"|"refused",
+    "message"}.
     Tries each release once: a refusal (local changes, diverged) is not retried until a newer release, and the
     Update button stays, with the reason. A failure that may pass by itself (a fetch, the app's download or its
     checks) sends no notification and is tried again after RETRY. "busy": another update (Update on the
@@ -901,6 +902,12 @@ def auto(config):
         release = result["to"]                             # the newest release now, maybe newer than the look's
         text = f"PR watch updated to {release}: {first_change('HEAD')}"[:220]
         message = text
+    elif result.get("updated"):                            # installed, not finished: its record says why, and
+        release = result["to"]                             # notifies (no second notification here)
+        message = f"Updated to {release}, but it did not finish: see Errors"
+        log_action(config, f"auto-update not finished: {result['message']}")
+        remember(config, autoTried=release, notified=release, autoResult={"ok": False, "message": message, "at": now()})
+        return {"action": "unfinished", "message": message}
     elif result.get("ok"):                                 # nothing to do after all (someone updated by hand)
         return {"action": "none", "message": result.get("message")}
     elif result.get("retry"):                              # e.g. the workflow still replaces the DMG: again later
@@ -1004,6 +1011,24 @@ def keep_skill_edits(config, folder, files, revert=False):
     return [f"your edits to the {which} {where}"]
 
 
+RELOAD_FAILED = "watcher reload FAILED: "
+
+
+def finished(span, steps, ok):
+    """The message of an update that was installed: done, or what it did not finish."""
+    if ok:
+        return f"updated {span}"
+    why = unfinished(steps)
+    return f"updated {span}, but it did not finish: " + (
+        f"the watcher could not be loaded again ({why}). Press Resume; if it fails again: ⚙ Settings → Re-run "
+        "setup → Install" if why else "re-applying it failed. ⚙ Settings → Re-run setup → Install applies it again")
+
+
+def unfinished(steps):
+    """What keeps an update from being done, from reapply's steps: the watcher it could not load again, or None."""
+    return next((step[len(RELOAD_FAILED):] for step in steps if step.startswith(RELOAD_FAILED)), None)
+
+
 def reapply(config, before, after, commits=None, sources=()):
     """What install.sh would change after an update: the LaunchAgent, the Desktop app of a checkout (`commits`:
     (old, new); none for the desktop app, which was swapped whole), the installed skills (`before` and `after`:
@@ -1046,8 +1071,16 @@ def reapply(config, before, after, commits=None, sources=()):
             if unloaded:
                 prwatch.launchctl("enable", f"{domain}/{config['label']}")
             loaded = prwatch.launchctl("bootstrap", domain, plist)
-            steps.append("watcher reloaded" if loaded.returncode == 0
-                         else "watcher reload FAILED: " + loaded.stderr.strip()[:120])
+            if loaded.returncode == 0:
+                steps.append("watcher reloaded")
+            else:                                        # nothing checks, reviews or updates until it loads
+                problem = "launchctl bootstrap failed: " + (prwatch.one_line(loaded.stderr or loaded.stdout, 160)
+                                                            or f"exit status {loaded.returncode}")
+                steps.append(RELOAD_FAILED + problem)
+                prwatch.report("background job", "critical", f"The watcher is not loaded: {problem}",
+                               detail=f"After the update: {loaded.stderr or loaded.stdout}",
+                               state_dir=config["state_dir"],
+                               fix_hint="Press Resume. If it fails again: ⚙ Settings → Re-run setup → Install.")
 
     # Desktop app of a checkout: rebuilt where one is installed (install.sh --no-app leaves none) when its code
     # changed, or when it is still the older AppleScript app.
@@ -1135,10 +1168,14 @@ def main():
         sys.exit(0 if result.get("ok") else 1)
     elif action == "reapply":
         old, new = sys.argv[2], sys.argv[3]
-        print(json.dumps({"steps": reapply(config, skill_names(old), skill_names(new), commits=(old, new))}))
+        steps = reapply(config, skill_names(old), skill_names(new), commits=(old, new))
+        print(json.dumps({"steps": steps}))
+        sys.exit(1 if unfinished(steps) else 0)
     elif action == "reapply-app":
         old = os.path.join(sys.argv[2], prwatch.APP_PART)
-        print(json.dumps({"steps": reapply(config, skillsync.names(old), skillsync.names(REPO_DIR), sources=(old,))}))
+        steps = reapply(config, skillsync.names(old), skillsync.names(REPO_DIR), sources=(old,))
+        print(json.dumps({"steps": steps}))
+        sys.exit(1 if unfinished(steps) else 0)
     elif action == "auto":
         print(json.dumps(auto(config)))
     elif action == "summary":                          # one line for `pr-watch-ctl.sh status`

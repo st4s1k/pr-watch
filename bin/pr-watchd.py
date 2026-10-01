@@ -350,20 +350,30 @@ def failure_line(failing, previous, key, text, at):
 
 def log_recoveries():
     """After the last step of a cycle: one "recovered" line for each step that failed in the last cycle and
-    worked in this one, and its record in errors.log marked recovered; then "works again" for each announced error
+    worked in this one; every open record in errors.log of a step that worked in this one marked recovered, whatever
+    its message (it may have failed in two ways, or two cycles ago); then "works again" for each announced error
     that stayed fixed 10 min (prwatch.announce_recovered)."""
     for key, line in recovery_lines(HEALTH["was_failing"], HEALTH["failing"], RAN_OK):
         if dry_run:
             print(f"RECOVERED {line}")
             continue
         append("actions.log", line)
-        # key: "<repo> <step>", or "background" (step 4: no repo)
-        prwatch.recovered("watcher", f"{key} failed: {HEALTH['was_failing'][key].get('error')}", state_dir=STATE,
-                          at=now(), repo=key.split(" ", 1)[0] if " " in key else None)
     if not dry_run:
+        close_records(RAN_OK - set(HEALTH["failing"]))
         for host in reached_hosts(CONFIG.get("repos") or [], RAN_OK, HEALTH["failing"]):
             prwatch.network_recovered(host, STATE, at=now())
         prwatch.announce_recovered(STATE, at=now())
+
+
+def close_records(worked):
+    """The open records of the steps that worked (keys "<repo> <step>", or "background": no repo) are marked
+    recovered: every "<key> failed: …", by its start. errors.log is read once; only a step with one open is written."""
+    open_keys = [record.get("key") or "" for record in prwatch.read_errors(STATE) if not record.get("recoveredAt")]
+    for key in sorted(worked):
+        repo = key.split(" ", 1)[0] if " " in key else None
+        start = f"{key} failed:"
+        if any(found.startswith(prwatch.error_key("watcher", start, repo)) for found in open_keys):
+            prwatch.recovered("watcher", start, state_dir=STATE, at=now(), repo=repo, prefix=True)
 
 
 def reached_hosts(repos, ran_ok, failing):
@@ -649,7 +659,7 @@ def check_for_update():
         release = info["newVersion"]
         if CONFIG.get("auto_update") and info.get("autoTried") != release:
             automatic = run_auto_update()
-            if automatic and automatic.get("action") in ("updated", "refused", "busy"):
+            if automatic and automatic.get("action") in ("updated", "unfinished", "refused", "busy"):
                 return                                 # update.py auto sent the one notification, or another
                                                        # install (Update on the dashboard) runs and says it
         if info.get("notified") != release and not prwatch.after_hours(CONFIG):   # else when the hours start

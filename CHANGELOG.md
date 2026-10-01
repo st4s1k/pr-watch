@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Error records close when the problem is fixed; a failed watcher reload is critical
+- **Fixed** A watcher step that works again closes every open record it left, not only the one with its last
+  message: logged out, then a network drop, then both fixed no longer leaves a red dot behind.
+- **Fixed** An update that cannot load the watcher again is a critical record with launchctl's own error, and the
+  update says it did not finish ("Updated, not finished"), instead of "updated" with the watcher off.
+
 ## v1.44.2 · 2026-10-02
 
 ### The review timer never dies silently

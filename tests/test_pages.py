@@ -389,6 +389,12 @@ class Pages(unittest.TestCase):
         self.assertEqual([page.js(f"{card}(Object.assign({{}}, state.myPrs[0], {extra}), true)")
                           for extra in ("{background: {phase: 'reviewing', startedAt: '2026-09-25T10:00:00Z'}}",
                                         "{queued: {place: 1}}")], [None, None], "no hint while it runs or waits in line")
+        line = ("(q => { const d = document.createElement('div'); d.innerHTML = mineCard(Object.assign({},"
+                " state.myPrs[0], {queued: q})); return d.querySelector('.why').textContent; })")
+        self.assertEqual([page.js(f"{line}({q})") for q in ("{why: 'auto', place: 3, others: 2}",
+                                                            "{why: 'auto', place: 2}", "{why: 'auto', place: 1}")],
+                         ["In line · after the others' reviews (2)", "In line · 2nd", "In line · starts next"],
+                         "yours waits behind the others' reviews, and says so")
         page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
                 " value: {writeText: text => { copied.push(text); return Promise.resolve(); }}}); 0")
         row = "document.querySelector('[data-copy-id=\"f2\"]')"

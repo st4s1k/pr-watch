@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: The menu-bar panel uses the same interval picker as the dashboard.
+The review line, in one place.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,37 +43,34 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Your own PRs never hold up the others' reviews.** *(S · behaviour)* The maintainer: "I don't want my PR to block PR
-   reviews by making them wait their turn". Private reviews (My PRs) start only when no pass on someone else's PR waits;
-   a running one is never stopped; a Review now on your card says it waits for the others. Spec:
-   `~/Workspace/pr-watch-tools/specs/minelast.md`.
-2. **The review line, in one place.** *(S · feature)* The maintainer: "I want to have a watch queue visible somewhere,
+1. **The review line, in one place.** *(S · feature)* The maintainer: "I want to have a watch queue visible somewhere,
    cause I assume it is sequential not in parallel". A "Review line" panel above Repos: the pass running now, then the
    PRs in the order they start, each with why it is there or what it waits for; a click goes to its card. Spec:
    `~/Workspace/pr-watch-tools/specs/reviewline.md`.
-3. **The menu-bar panel uses the same interval picker as the dashboard.** *(S · polish)* The maintainer: "you didn't add
+2. **The menu-bar panel uses the same interval picker as the dashboard.** *(S · polish)* The maintainer: "you didn't add
    the same style picker for the check interval in menu bar view". The panel's preset pills go; its chip ends with the
    same "every 1m ▾" button and plain menu (with the after-hours value and moon), fitting the 380 px popover. Spec:
    `~/Workspace/pr-watch-tools/specs/panelpicker.md`.
-4. **Ages read in weeks past 7 days.** *(S · polish)* The maintainer, on "CI red · 126 d": "we should format this as well
+3. **Ages read in weeks past 7 days.** *(S · polish)* The maintainer, on "CI red · 126 d": "we should format this as well
    as we did with time, more than 24h 1d, 7d - 1w, max in weeks, months are variable, don't want to mess with
    calendars". s, min, h, d, then w from 7 days ("18 w"); never months; the page and setup.py the same. Spec:
    `~/Workspace/pr-watch-tools/specs/spans.md`.
 
-5. **Show all has Show less.** *(S · polish)* The maintainer: "having show all needs show less as well in my PRs". An
+4. **Show all has Show less.** *(S · polish)* The maintainer: "having show all needs show less as well in my PRs". An
    opened code box on My PRs folds again with Show less (kept across re-renders); other openers on the pages get their
    way back too. Spec: `~/Workspace/pr-watch-tools/specs/showless.md`.
-6. **Every failing check is a pill: red when required, amber when not.** *(M · behaviour)* The maintainer: "CI red
+5. **Every failing check is a pill: red when required, amber when not.** *(M · behaviour)* The maintainer: "CI red
    should ignore PR size labeler, its non blocking", then "we can display all the checks that fail, even those non
    required, but with another color, not red" (auth#210 sat under Author must fix with only the labeler failing). One
    pill per failing check, its click = GitHub's Details; only a red (required) one makes Author must fix. Spec:
    `~/Workspace/pr-watch-tools/specs/checkpills.md`.
 
-7. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
+6. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
    queues as well, just like horizontal scaling with pods, I want to choose how many agents work at the same time for
    given jobs, like PR reviews and My PRs". Two lines, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
    set on the Review line panel and in Settings; each pass in its own worktree. Spec:
    `~/Workspace/pr-watch-tools/specs/pools.md`.
+
 ## Later (parked, not in the queue)
 
 - **Public copy on the maintainer's public GitHub.** A separate public repository with no mention of internal

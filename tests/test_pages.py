@@ -299,7 +299,7 @@ class Pages(unittest.TestCase):
 
     def test_shut_down_greys_the_row_and_power_on_brings_it_back(self):
         """Shut down, first in the row: one dialog with only what applies (a running review: Let it finish or Stop
-        it); then the chip says "Off since", every other control and the presets are greyed and cannot be used, and a
+        it); then the chip says "Off since", every other control and the interval pill are greyed and cannot be used, and a
         strip says what stops, with its own Power on."""
         box = Sandbox()
         self.addCleanup(box.close)
@@ -328,7 +328,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[$('powerBtn').textContent, $('offStrip').classList.contains('show'), "
                                  "$('pausedStrip').classList.contains('show'), $('chip').classList.contains('manual')]"),
                          ["Power on", True, False, True])
-        greyed = "[...document.querySelectorAll('#controls > :not(#powerBtn):not(.sep), #presets, #everyPick')].map(e => e.inert && getComputedStyle(e).opacity)"
+        greyed = "[...document.querySelectorAll('#controls > :not(#powerBtn):not(.sep), #everyPick')].map(e => e.inert && getComputedStyle(e).opacity)"
         self.assertEqual(set(page.js(greyed)), {"0.45"})
         page.click("#stripPower")
         page.wait("document.getElementById('toastText').textContent === 'Watcher on, checking now'")
@@ -614,8 +614,8 @@ class Pages(unittest.TestCase):
         (manual, 1 min … 1 hour; no icons, nothing ticked) picks one. The watcher reads check_interval at each start
         (every 10 s), so a pick only saves it. A value from Settings that is not a preset shows as it is."""
         page = self.page()
-        self.assertEqual(page.js("[$('everyBtn').textContent, $('everyBtn').closest('#chip') !== null, $('presets').offsetWidth]"),
-                         ["every 1m▾", True, 0], "in the chip; the panel's presets are not on the page")
+        self.assertEqual(page.js("[$('everyBtn').textContent, $('everyBtn').closest('#chip') !== null, $('presets')]"),
+                         ["every 1m▾", True, None], "in the chip; no row of presets on the page")
         self.assertEqual(page.js("[...document.querySelectorAll('#everyMenu [role=menuitem]')].map(b => b.textContent)"),
                          ["manual", "1 min", "5 min", "15 min", "30 min", "1 hour"])
         self.assertEqual(page.js("[document.querySelectorAll('#everyMenu svg, #everyMenu [aria-checked]').length,"
@@ -4918,17 +4918,15 @@ class Pages(unittest.TestCase):
         page = self.panel()
         self.assertTrue(page.js("document.body.classList.contains('panel')"))
         shown = "(e => !!(e && e.getClientRects().length))"
-        self.assertEqual(page.js(f"['title', 'panelOpen', 'chip', 'runBtn', 'pauseBtn', 'presets', 'autoSw', 'notifySw',"
+        self.assertEqual(page.js(f"['title', 'panelOpen', 'chip', 'everyPick', 'runBtn', 'pauseBtn', 'autoSw', 'notifySw',"
                                  f" 'panelBody', 'panelFoot'].filter(id => !{shown}($(id)))"), [])
-        self.assertEqual(page.js(f"['powerBtn', 'autoHours', 'tabs', 'prs', 'repoList', 'timeline', 'themeBtn', 'gearBtn', 'owner', 'everyPick']"
+        self.assertEqual(page.js(f"['powerBtn', 'autoHours', 'tabs', 'prs', 'repoList', 'timeline', 'themeBtn', 'gearBtn', 'owner']"
                                  f".filter(id => {shown}($(id)))"), [], "the dashboard's other parts stay on the dashboard")
         self.assertEqual(page.js("[...$('controls').children].filter(e => e.getClientRects().length).map(e => e.id || e.className)"),
-                         ["runBtn", "pauseBtn", "presets", "pswitches"])
-        self.assertEqual(page.js("[...document.querySelectorAll('#presets button')].filter(b => b.getClientRects().length)"
-                                 ".map(b => b.getAttribute('aria-label') || b.textContent)"), ["Manual", "1m", "5m", "15m", "1h"])
-        self.assertEqual(page.js("$('runBtn').getBoundingClientRect().top === $('presets').getBoundingClientRect().top"
-                                 " || Math.abs($('runBtn').getBoundingClientRect().top - $('presets').getBoundingClientRect().top) < 8"),
-                         True, "one row: Check now, Pause, the interval")
+                         ["runBtn", "pauseBtn", "pswitches"], "no row of presets: the interval is the chip's pill")
+        self.assertIsNone(page.js("$('presets')"))
+        self.assertEqual(page.js("Math.abs($('runBtn').getBoundingClientRect().top - $('pauseBtn').getBoundingClientRect().top) < 8"),
+                         True, "one row: Check now, Pause")
         self.assertRegex(page.js("$('chipText').textContent"), r"^(OK|checking now)")
         self.assertEqual(page.js("$('panelOpen').getAttribute('href')"), f"/?t={self.token}")
         self.assertEqual(page.js("[...document.querySelectorAll('.pband')].map(b => [b.querySelector('h2').textContent,"
@@ -4982,7 +4980,7 @@ class Pages(unittest.TestCase):
                 " window.opened = []; window.open = (...args) => { opened.push(args); return null; }; 0")
         page.click("#runBtn")
         page.wait("asked.length === 1")
-        page.click('#presets [data-interval="300"]')
+        self.pick(page, 300)
         page.wait("asked.length === 2")
         page.click("#notifySw")
         page.wait("asked.length === 3")
@@ -5016,6 +5014,53 @@ class Pages(unittest.TestCase):
         self.assertEqual(dashboard.wait("window.termOpened"), "api#214")
         self.assertEqual(dashboard.js("location.hash"), "#api/214", "a reload does not open it again")
         self.assertEqual(dashboard.errors(), [])
+
+    def test_the_panel_s_chip_has_the_dashboard_s_interval_pill(self):
+        """The panel's chip ends with the dashboard's pill ("every 1m ▾"), not a row of presets: its menu opens inside
+        the 380 px popover (the app's panel grows to hold it), a pick saves at once and the pill says it; outside the
+        working hours the pill says "after hours" with its moon, and the chip says its state."""
+        page = self.panel()
+        page.js("window.sized = []; bridge = message => { sized.push(message); return true; }; $('panelBody').style.display = 'none'; 0")   # a short panel
+        self.assertEqual(page.js("[$('everyBtn').textContent, $('everyBtn').closest('#chip') !== null,"
+                                 " $('everyBtn').getBoundingClientRect().right <= $('chip').getBoundingClientRect().right]"),
+                         ["every 1m▾", True, True])
+        page.click("#everyBtn")
+        page.wait("!document.getElementById('everyMenu').hidden")
+        self.assertEqual(page.js("[...document.querySelectorAll('#everyMenu [role=menuitem]')].map(b => b.textContent)"),
+                         ["manual", "1 min", "5 min", "15 min", "30 min", "1 hour"])
+        box = page.js("(b => [b.left, b.right, b.bottom])($('everyMenu').getBoundingClientRect())")
+        self.assertGreaterEqual(box[0], 0)
+        self.assertLessEqual(box[1], 380, "inside the popover, never cut")
+        tall = page.js("[sized[sized.length - 1].height, $('page').offsetHeight]")
+        self.assertGreater(tall[0], tall[1], "the app's panel grows past the page")
+        self.assertGreaterEqual(tall[0], box[2], "as tall as the open menu")
+        page.key("Escape", 27)
+        self.assertEqual(page.js("[$('everyMenu').hidden, sized[sized.length - 1].height === $('page').offsetHeight]"), [True, True],
+                         "closed: back to the page's height")
+        page.js("$('panelBody').style.display = ''; 0")
+        self.pick(page, 900)
+        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "every 15m▾"], "at once")
+        page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent === 'checking every 15 min'")
+        with open(self.box.config) as saved:
+            self.assertEqual(json.load(saved)["check_interval"], 900)
+        self.pick(page, 60)
+        page.wait("document.getElementById('toastText').textContent === 'checking every 1 min'")
+        page.js("state.health = {level: 'green', kind: 'ok', text: 'OK'}; state.autoReview.hours = {on: true, window: '08:00–19:00',"
+                " afterEvery: 3600}; Object.assign(state.watcher, {running: true, paused: null, interval: 60, checking: false, asked: false,"
+                " lastFinished: new Date().toISOString(), afterHours: {every: 3600, next: null, from: '08:00'}});"
+                " renderChip(); renderPresets(); 0")
+        self.assertEqual(page.js("[$('everyBtn').textContent, !!$('everyBtn').querySelector('svg.moon'), $('chipText').textContent.startsWith('OK')]"),
+                         ["after hours · every 1h▾", True, True], "the pill says after hours; the chip its state")
+        page.click("#everyBtn")
+        page.wait("!document.getElementById('everyMenu').hidden")
+        self.assertEqual(page.js("[...document.querySelectorAll('#everyMenu .msec')].map(e => e.textContent)"), ["after hours", "hours"])
+        self.assertLessEqual(page.js("$('everyMenu').getBoundingClientRect().right"), 380)
+        self.assertEqual(page.js("(c => [...c.children].filter(e => e.getClientRects().length).filter(e => { const b = e.getBoundingClientRect(),"
+                                 " o = c.getBoundingClientRect(); return b.left < o.left || b.right > o.right; }).length)($('chip'))"), 0,
+                         "the state, its next check and the pill all inside the chip")
+        self.assertLess(page.js("$('chip').offsetHeight"), 80, "two lines at most")
+        self.assertLessEqual(page.js("document.documentElement.scrollWidth"), 380)
+        self.assertEqual(page.errors(), [])
 
     def test_the_panel_follows_the_theme_and_is_readable_in_each(self):
         """The theme picked on the dashboard (the same storage), and every text in the panel 4.5:1 on what it sits on."""

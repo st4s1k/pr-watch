@@ -279,7 +279,8 @@ reviewed now.
 
 **A click** opens its panel, in your theme:
 
-- The watcher's state and time, **Check now**, **Pause** / **Resume**, the interval, and the two switches.
+- The watcher's state and time, ending with the dashboard's interval pill (**every 1m ▾**, its menu, the moon
+  after hours); **Check now**, **Pause** / **Resume**, and the two switches.
 - **Your turn**, **Ready for your approval** and **Reviewing now** (its step and progress): 5 rows each, with
   **Review**, **Approve** or **Terminal**.
 - The **Review line**, compact: the pass running, then the PRs in line; a row opens its card on the dashboard.

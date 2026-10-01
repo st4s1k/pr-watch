@@ -19,8 +19,8 @@
 .ring.checking .fg { animation: spin 1s linear infinite; transform-origin: 50% 50%; stroke: var(--blue); }
 .chip .hand { display: none; } .chip.manual .ring { display: none; }   /* Manual: a still hand, nothing counts down */
 .chip.manual .hand { display: flex; } .chip .hand svg { width: 18px; height: 18px; }
-/* the interval: a small pill at the end of the chip ("every 1m ▾", "manual ▾"), its narrow menu under it (the panel
-   keeps its row of presets instead) */
+/* the interval: a small pill at the end of the chip ("every 1m ▾", "manual ▾"), its narrow menu under it; the
+   menu-bar panel has the same one */
 .every { position: relative; flex: none; }
 #everyBtn { padding: 2px 8px 2px 9px; border: 0; border-radius: 999px; background: var(--grey-bg); color: var(--text);
   font-size: 12.5px; font-weight: 650; white-space: nowrap; cursor: pointer; }
@@ -35,8 +35,6 @@
 #everyMenu .msec { padding: 4px 14px 2px; font-size: 11.5px; font-weight: 650; color: var(--muted); }
 #everyMenu .msec + button { margin-top: 0; } #everyMenu button + .msec { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 6px; }
 .every.busy { opacity: .5; pointer-events: none; }
-body.panel .every { display: none; }
-body:not(.panel) #presets { display: none; }
 .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 14px;
   padding: 10px 12px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); }
 .sep { width: 1px; height: 24px; background: var(--line); }
@@ -72,7 +70,7 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .controls.tightest { gap: 5px; } .controls.tightest .auto { gap: 6px; }
 .controls.tightest .hours { gap: 2px; } .controls.tightest .hours input { width: 40px; }
 /* Shut down: every other control waits for Power on */
-.controls.off > :not(#powerBtn):not(.sep), .presets.off, .every.off { opacity: .45; pointer-events: none; }
+.controls.off > :not(#powerBtn):not(.sep), .every.off { opacity: .45; pointer-events: none; }
 .dialog .pick { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
 .dialog .pick label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
 .dialog .pick .meta { color: var(--muted); font-size: 12.5px; }
@@ -610,10 +608,9 @@ body.panel .popen svg { width: 15px; height: 15px; }
 body.panel .popen:hover { color: var(--text); }
 body.panel .chip { order: 3; flex: 1 1 100%; box-shadow: none; border: 1px solid var(--line); }
 body.panel .controls { margin: 0 0 10px; padding: 8px; gap: 8px 6px; }
-body.panel .controls .presets { box-shadow: none; border: 1px solid var(--line); margin-left: auto; }
 body.panel .controls > button { padding: 6px 10px; }
-body.panel .presets button { padding: 3px 5px; }
-body.panel .presets button[data-interval="1800"]:not(.on) { display: none; }   /* Manual, 1m, 5m, 15m, 1h (30m while in force) */
+body.panel .chip { flex-wrap: wrap; row-gap: 4px; border-radius: 14px; }   /* a long state: the pill goes under it, right */
+body.panel .every { margin-left: auto; }
 .pswitches { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
 .pswitches .switch { padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; }
 .pswitches .autocount { display: none; }
@@ -679,9 +676,6 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
         <button id="everyBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="everyMenu"></button>
         <div class="menu" id="everyMenu" role="menu" aria-label="Check PRs every" title="" hidden></div>
       </div>
-    </div>
-    <div class="presets" id="presets" role="group" aria-label="Check PRs every">
-      <button data-interval="0" title="Manual: checks only when you press Check now" aria-label="Manual"></button><button data-interval="60" title="Check every minute">1m</button><button data-interval="300" title="Check every 5 minutes">5m</button><button data-interval="900" title="Check every 15 minutes">15m</button><button data-interval="1800" title="Check every 30 minutes">30m</button><button data-interval="3600" title="Check every hour">1h</button>
     </div>
     <div class="hright">
     <button class="updbtn" id="updBtn"></button>
@@ -1055,8 +1049,7 @@ function renderChip() {
   const manual = Number(w.interval) === 0;               // Manual: only Check now starts a check
   const slow = !manual && w.afterHours;                  // outside the working hours: a slow check, or none (Off)
   let level = h.level, text = h.text, next = "";
-  if (h.kind === "ok" && slow && PANEL) text = "after hours";   // the panel has no pill to say it
-  else if (h.kind === "ok" && manual) text = "manual · " + (w.lastFinished ? "last check " + when(w.lastFinished) : "no check yet");
+  if (h.kind === "ok" && manual) text = "manual · " + (w.lastFinished ? "last check " + when(w.lastFinished) : "no check yet");
   else if (h.kind === "ok") text = w.lastFinished ? "OK · " + ago(w.lastFinished) : "OK";   // from the last finished check
   if (h.kind === "down") text = "GitHub down since " + when(h.since);
   if (h.kind === "off") text = "Off since " + when(h.since);
@@ -1163,9 +1156,9 @@ function renderPower(off) {                           // Shut down / Power on, f
   $("powerBtn").setAttribute("aria-label", off ? "Power on" : "Shut down");
   $("powerBtn").title = off ? "Start the watcher again: PR checks, reviews and updates" + (Number(w.interval) === 0 || w.paused ? "" : ", and a check at once")
     : "Stop everything: PR checks, reviews and updates, also after a restart, until you power it on";
-  $("controls").classList.toggle("off", off); $("presets").classList.toggle("off", off); $("everyPick").classList.toggle("off", off);
+  $("controls").classList.toggle("off", off); $("everyPick").classList.toggle("off", off);
   if (off) closeEveryMenu(false);
-  document.querySelectorAll("#controls > :not(#powerBtn):not(.sep), #presets, #everyPick").forEach(el => {
+  document.querySelectorAll("#controls > :not(#powerBtn):not(.sep), #everyPick").forEach(el => {
     el.inert = off;
     if (off) el.setAttribute("aria-disabled", "true"); else el.removeAttribute("aria-disabled");
   });
@@ -1226,7 +1219,7 @@ function everyMenuHtml(hours, night) {                 // Working hours on: "hou
   const part = after => `<div class="msec" role="presentation">${after ? "after hours" : "hours"}</div>${items(after)}`;
   return night ? part(true) + part(false) : part(false) + part(true);
 }
-function renderPresets() {                             // the chip's pill says the interval; the panel's presets: the one in force lit
+function renderPresets() {                             // the chip's pill says the interval (the panel's chip too)
   const w = state.watcher, hours = (state.autoReview || {}).hours || {}, every = Number(w.interval);
   const night = !!w.afterHours;                          // outside the working hours: the after-hours interval is in force
   const after = Number(hours.afterEvery ?? 3600), shown = night ? Number(w.afterHours.every) : every;
@@ -1238,10 +1231,6 @@ function renderPresets() {                             // the chip's pill says t
   $("everyBtn").setAttribute("aria-label", (night ? "After hours: " : "") + (shown ? `Check PRs ${everyText(shown)}, change` : "Manual checking, change"));
   const menu = everyMenuHtml(hours, night);
   if ($("everyMenu").dataset.drawn !== menu) { $("everyMenu").innerHTML = menu; $("everyMenu").dataset.drawn = menu; }
-  document.querySelectorAll("#presets [data-interval]").forEach(b => {
-    const on = Number(b.dataset.interval) === every;
-    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
-  });
 }
 function renderCoffee() {                              // hidden when support.json is missing or empty
   const s = state.support, b = $("coffeeBtn");
@@ -1912,7 +1901,7 @@ document.addEventListener("keydown", e => {
 function remember() {                                   // the focused element, and how to find its twin after a re-render
   const el = document.activeElement;
   if (!el || el === document.body) return null;
-  const attr = ["data-auto-repo", "data-bg", "data-term", "data-action", "data-tab", "data-page", "data-interval",
+  const attr = ["data-auto-repo", "data-bg", "data-term", "data-action", "data-tab", "data-page",
     "data-err-ack", "data-err-copy", "data-act-page", "data-act-open"].find(a => el.hasAttribute(a));
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
 }
@@ -2172,14 +2161,14 @@ async function pauseOrResume() {
 
 async function setEvery(seconds, after) {              // a preset: rewrites and reloads the LaunchAgent; after: after hours
   if (after) {                                         // after_hours_interval: the watcher reads it at each start
-    act("interval", PANEL ? $("presets") : $("everyPick"), {seconds, after: true}, w => {
+    act("interval", $("everyPick"), {seconds, after: true}, w => {
       const hours = (state.autoReview || {}).hours;
       if (hours) hours.afterEvery = seconds;
       if (w.afterHours) w.afterHours.every = seconds;
     });
     return;
   }
-  act("interval", PANEL ? $("presets") : $("everyPick"), {seconds}, w => { w.interval = seconds; });
+  act("interval", $("everyPick"), {seconds}, w => { w.interval = seconds; });
 }
 
 async function endSession(button) {                     // Stop asks first: the pass is lost; Close does not
@@ -2225,8 +2214,7 @@ function openLogs(name) {
   if (win) { try { win.focus(); } catch (e) { /* the app's window */ } }
 }
 document.querySelectorAll("button[data-logs]").forEach(b => b.onclick = () => openLogs(b.dataset.logs));
-document.querySelectorAll('#presets [data-interval="0"], #chip .hand').forEach(el => el.innerHTML = ICON.hand);
-document.querySelectorAll("#presets [data-interval]").forEach(b => b.onclick = () => setEvery(Number(b.dataset.interval)));
+document.querySelector("#chip .hand").innerHTML = ICON.hand;
 $("coffeeBtn").onclick = showCoffee;
 
 // ---------- the interval: the chip's pill and its menu (manual, 1 min … 1 hour); a pick does what a preset does ----------
@@ -2243,11 +2231,13 @@ function openEveryMenu() {
   const items = [...menu.querySelectorAll("[role=menuitem]")], w = state && state.watcher;   // the one in force: first part
   const now = w && (w.afterHours ? Number(w.afterHours.every) : Number(w.interval));
   (items.find(b => Number(b.dataset.every) === now && !!b.dataset.after === !!(w && w.afterHours)) || items[0]).focus();
+  panelSize();                                           // the panel grows to hold it, never cuts it
 }
 function closeEveryMenu(focusButton) {
   if ($("everyMenu").hidden) return;
   $("everyMenu").hidden = true; $("everyBtn").setAttribute("aria-expanded", "false");
   if (focusButton) $("everyBtn").focus();
+  panelSize();
 }
 $("everyBtn").onclick = () => $("everyMenu").hidden ? openEveryMenu() : closeEveryMenu(false);
 $("everyBtn").addEventListener("keydown", e => {
@@ -2665,17 +2655,18 @@ function renderPanel() {
   $("panelErrors").setAttribute("aria-label", $("errorsBtn").getAttribute("aria-label"));
   panelSize();
 }
-function panelSize() {                                  // the app's panel takes the page's height (a dialog: room for it)
+function panelSize() {                                  // the app's panel takes the page's height (a dialog, the pill's menu: room for it)
   if (!PANEL) return;
   const part = name => document.querySelector(`#dialog .${name}`);   // what the dialog needs, not its height capped to the panel
   const box = $("dialog").classList.contains("open")
     ? part("head").offsetHeight + part("body").scrollHeight + part("foot").offsetHeight + 60 : 0;
-  bridge({height: Math.max($("page").offsetHeight, box)});
+  const menu = $("everyMenu").hidden ? 0 : Math.ceil($("everyMenu").getBoundingClientRect().bottom + scrollY) + 8;
+  bridge({height: Math.max($("page").offsetHeight, box, menu)});
 }
 if (PANEL) {
   document.body.classList.add("panel");
   const row = $("controls"), switches = document.createElement("div");
-  row.prepend($("runBtn"), $("pauseBtn"), $("presets"));   // Check now, Pause, the interval; then the switches
+  row.prepend($("runBtn"), $("pauseBtn"));            // Check now, Pause; then the switches (the interval: the chip's pill)
   switches.className = "pswitches";
   switches.append($("autoSw"), $("notifySw"));
   row.append(switches);

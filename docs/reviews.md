@@ -213,7 +213,8 @@ While a session runs, it follows the watcher live with a background monitor on `
 **The finished lock** stays on the PR, dismissed so it holds nothing.
 
 - One line ("reviewed: all 6 steps done · Finished 18:59 UTC"), with the steps and **What the review did** folded
-  under it: per step what it read, searched, checked and posted ("done, 14 actions").
+  under it: per step what it read, searched, checked and posted ("done, 14 actions"), each row with why ("read the
+  PR's check states | to know if CI is green on this head").
 - The release folds away (GitHub's Hide → Outdated) your older finished locks on that PR, so only the latest pass's
   stays shown, and a stopped pass's lock, while `gh` posts as `me`.
 

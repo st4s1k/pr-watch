@@ -630,12 +630,17 @@ runs.
   the session made in that step ("actions"; "step" means only the six), read from its own log, so a solo
   review shows movement too. Why: the maintainer: "what do steps mean? is it unknown how many steps are there?"
 - **Under it, folded: "What the review did (N actions)"**, one fold per step (the running one open, orange; the
-  others folded, green), each a table `What it did | Kind | ×`: the session's own description of each command
-  (it is shown on the PR, so write a plain one about what the command does, "read the PR's check states",
-  never what it checks for or found), files read by their repo-relative path, searches by
-  their pattern, what it posted in fixed words, and pr-watch's own bookkeeping as one row per step. Its ×
-  column adds up to the step's count. Never a finding's text, never this Mac's paths or user name. Why: "for
-  the author to understand what is being checked", folded so it is not noisy.
+  others folded, green), each a table `What it did | Why | ×`: the session's own description of each command
+  (and of each helper agent), files read by their repo-relative path, searches by their pattern, what it posted
+  in fixed words, and pr-watch's own bookkeeping as one row per step. Its × column adds up to the step's count.
+  Never a finding's text, never this Mac's paths or user name. Why: "for the author to understand what is being
+  checked", folded so it is not noisy.
+- **Every description is "<what it does> — to <why>"**, the why being what the review wants to know: "read the
+  REST exception handler at the PR head — to see how errors map to HTTP status", "read the PR's check states —
+  to know if CI is green on this head". It is shown on the PR, so it is plain, and never what it found: no
+  verdict or suspicion as fact ("broken", "a bug", "leaks", "missing"); those come only as comments, after they
+  are verified (a why that reads like one is dropped from the table). Why: the maintainer: "it would be nice to
+  see why the agent is performing these actions, not just that it is doing them".
 - **Counts are only what is known.** `k of n done` and `step 4 of 6` are exact; an action count is how
   many tool calls happened so far. There is no "N / total": an agent's total is not known in advance,
   and an estimate from past runs is a guess (why: "don't guess … I asked if you know precisely").

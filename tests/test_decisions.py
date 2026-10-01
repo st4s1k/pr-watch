@@ -232,6 +232,9 @@ def status_body(status, session=None, final=False, **env):
     return found.stdout
 
 
+BOOK_WHY, TICKET_WHY = "to keep the lock and the status current", "to know what the PR must do"
+
+
 class WhatTheReviewDid(unittest.TestCase):
     """The lock shows what the review did, per step, for the author: "done, 14 actions" and a folded table under the
     steps whose × adds up. The maintainer: "for the author to understand what is being checked"; "what do steps mean?"
@@ -283,12 +286,12 @@ class WhatTheReviewDid(unittest.TestCase):
         ], {2: 4, 3: 6, 4: 11, 5: 13, 6: 15}
 
     def tables(self, body):
-        """{step title: [(what it did, kind, ×)]} from the folded tables."""
+        """{step title: [(what it did, why, ×)]} from the folded tables."""
         found = {}
         for title, table in re.findall(r"<summary><b>(\d\. \w+)</b>[^\n]*</summary>\n<dl><dd>\n<br>\n\n(\| What it did.*?)"
                                        r"\n\n</dd></dl>", body, re.S):
             rows = [line.strip("|").rsplit(" | ", 2) for line in table.splitlines()[2:]]
-            found[title] = [(what.strip(), kind.strip(), int(count)) for what, kind, count in rows]
+            found[title] = [(what.strip(), why.strip(), int(count)) for what, why, count in rows]
         return found
 
     def test_the_finished_body_is_one_line_with_the_rest_folded(self):
@@ -311,18 +314,18 @@ class WhatTheReviewDid(unittest.TestCase):
                                   body).group(1))
             self.assertEqual(sum(n for _, _, n in rows), count, f"{title}: the × column adds up to its count")
             self.assertIn(f"| {title} |", body)
-        self.assertEqual(tables["1. Lock"], [("read PR 7 gate fields", "check", 1),
-                                             ("pr-watch bookkeeping (setup, claim, lock)", "bookkeeping", 3)])
-        self.assertEqual(tables["2. Ticket"], [("read the ticket ABC-12", "ticket", 1),
-                                               ("pr-watch bookkeeping (status)", "bookkeeping", 1)])
-        self.assertEqual(tables["3. Code"][:3], [("read `src/Order.java`", "read", 2), ("read `src/Price.java`", "read", 1),
-                                                 ('searched the code for "cancel\\|refund&lt;T&gt;"', "search", 1)])
-        self.assertEqual(tables["3. Code"][3], ("read a local file and a local file", "check", 1))
-        self.assertEqual(tables["4. Find"], [("a helper agent: checks one finding", "helper", 1),
-                                             ("a helper agent: read the adapters", "helper", 1)])
-        self.assertEqual(tables["5. Comments"], [("post a comment on a line", "post", 2)])
-        self.assertEqual(tables["6. Verdict"], [("approve the PR", "post", 1), ("post the triage note", "post", 1),
-                                                ("pr-watch bookkeeping (status)", "bookkeeping", 2)])
+        self.assertEqual(tables["1. Lock"], [("read PR 7 gate fields", "", 1),
+                                             ("pr-watch bookkeeping (setup, claim, lock)", BOOK_WHY, 3)])
+        self.assertEqual(tables["2. Ticket"], [("read the ticket ABC-12", TICKET_WHY, 1),
+                                               ("pr-watch bookkeeping (status)", BOOK_WHY, 1)])
+        self.assertEqual(tables["3. Code"][:3], [("read `src/Order.java`", "", 2), ("read `src/Price.java`", "", 1),
+                                                 ('searched the code for "cancel\\|refund&lt;T&gt;"', "", 1)])
+        self.assertEqual(tables["3. Code"][3], ("read a local file and a local file", "", 1))
+        self.assertEqual(tables["4. Find"], [("a helper agent: checks one finding", "", 1),
+                                             ("a helper agent: read the adapters", "", 1)])
+        self.assertEqual(tables["5. Comments"], [("post a comment on a line", "", 2)])
+        self.assertEqual(tables["6. Verdict"], [("approve the PR", "", 1), ("post the triage note", "", 1),
+                                                ("pr-watch bookkeeping (status)", BOOK_WHY, 2)])
         for private in (UNIT_HOME, os.path.basename(UNIT_HOME), "/Users/", self.checkout, "null check"):
             self.assertNotIn(private, body, "never this Mac's paths or user name, never a finding's text")
         self.assertTrue(prwatch.is_lock(body) and prwatch.is_finished_lock(body))
@@ -415,8 +418,8 @@ class WhatTheReviewDid(unittest.TestCase):
                                       "--note /x/note.md"})]
         session, status = self.pass_log(calls, {2: 2, 3: 2, 6: 3}, before=before)
         tables = self.tables(status_body(status, session, final=True))
-        self.assertEqual(tables["1. Lock"], [("pr-watch bookkeeping (session, start of pass)", "bookkeeping", 2)])
-        self.assertEqual(tables["6. Verdict"], [("pr-watch bookkeeping (end of pass)", "bookkeeping", 1)])
+        self.assertEqual(tables["1. Lock"], [("pr-watch bookkeeping (session, start of pass)", BOOK_WHY, 2)])
+        self.assertEqual(tables["6. Verdict"], [("pr-watch bookkeeping (end of pass)", BOOK_WHY, 1)])
         self.assertNotIn("before.java", json.dumps(tables))
 
     def test_what_could_mislead_on_the_pr_is_written_plainly(self):
@@ -435,10 +438,46 @@ class WhatTheReviewDid(unittest.TestCase):
                  ("Grep", {"pattern": "a\\|b", "path": self.checkout})]
         session, status = self.pass_log(calls, {2: 3})
         rows = self.tables(status_body(status, session, final=True))["2. Ticket"]
-        self.assertEqual(rows, [("checked a finding", "check", 1), ("read the review threads", "check", 1),
-                                ("resolve a thread", "post", 1), ("list the reviews", "check", 1),
-                                ('searched the code for "@\u2060Transactional"', "search", 1),
-                                ('searched the code for "a\\\\\\|b"', "search", 1)])
+        self.assertEqual(rows, [("checked a finding", "", 1), ("read the review threads", "", 1),
+                                ("resolve a thread", "", 1), ("list the reviews", "", 1),
+                                ('searched the code for "@\u2060Transactional"', "", 1),
+                                ('searched the code for "a\\\\\\|b"', "", 1)])
+
+    def test_every_row_says_why(self):
+        """"<what> — to <why>" (or " - to ") fills the Why column: what the review wanted to know, never a verdict;
+        repeats merge per what and why; an older description without a why leaves the cell empty. The
+        maintainer: "it would be nice to see why the agent is performing these actions"."""
+        changed = "Read the PR's changed files — to see what the PR touches"
+        calls = [("Bash", {"command": "'/x/bin/watch-prs.py' start-pass api 7 s1"}),
+                 ("Read", {"file_path": os.path.join(UNIT_HOME, "tickets", "api", "ABC-1", "ABC-12.xml")}),
+                 ("Bash", {"command": "gh pr view 7 --json files", "description": changed}),
+                 ("Bash", {"command": "gh pr view 7 --json files", "description": changed}),
+                 ("Bash", {"command": "gh pr view 7 --json files",
+                           "description": "Read the PR's changed files – to see how big it is"}),
+                 ("Bash", {"command": "cat a", "description": "Read the error handler — to see if errors are broken"}),
+                 ("Bash", {"command": "cat b", "description": "Read the mapper — to verify finding 2"}),
+                 ("Bash", {"command": "cat c", "description": "Read the price rules - to see how prices round"}),
+                 ("Bash", {"command": "gh api repos/acme/api/pulls/7/reviews -X GET", "description": "List the reviews"}),
+                 ("Agent", {"description": "Read the adapters — to see how events are sent"}),
+                 ("Read", {"file_path": os.path.join(self.checkout, "src/Order.java")}),
+                 ("Grep", {"pattern": "cancel", "path": self.checkout})]
+        session, status = self.pass_log(calls, {2: 1})
+        body = status_body(status, session, final=True)
+        self.assertIn("| What it did | Why | × |", body)
+        self.assertNotIn("Kind", body)
+        tables = self.tables(body)
+        self.assertEqual(tables["2. Ticket"], [("read the ticket ABC-12", TICKET_WHY, 1),
+                                               ("read the PR's changed files", "to see what the PR touches", 2),
+                                               ("read the PR's changed files", "to see how big it is", 1),
+                                               ("read the error handler", "", 1), ("checked a finding", "", 1),
+                                               ("read the price rules", "to see how prices round", 1),
+                                               ("list the reviews", "", 1),
+                                               ("a helper agent: read the adapters", "to see how events are sent", 1),
+                                               ("read `src/Order.java`", "", 1), ('searched the code for "cancel"', "", 1)])
+        self.assertEqual(tables["1. Lock"], [("pr-watch bookkeeping (start of pass)", BOOK_WHY, 1)])
+        self.assertEqual(sum(n for _, _, n in tables["2. Ticket"]), 11, "the × still adds up")
+        self.assertNotIn("broken", body)
+        self.assertNotIn("mapper", body, "a finding check shows no subject either")
 
     def test_without_saved_step_starts_no_counts_are_made_up(self):
         """The loop never saved where each step began (or saved it for another log): the steps say "done", with no

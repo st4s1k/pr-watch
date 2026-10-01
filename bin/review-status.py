@@ -148,6 +148,11 @@ TICKET_FILE = re.compile(r"/([A-Z][A-Z0-9]+-\d+)\.xml$")
 PASS_END = re.compile(r"watch-prs\.py['\"]?\s+(?:release|end-pass)\b|review-status\.py['\"]?\s+--final\b")
 WRITES = re.compile(r"\s(?:-f|-F|--field|--raw-field|--input)\s|-X\s*(?:POST|PATCH|PUT|DELETE)\b")
 FINDING_CHECK = re.compile(r"\b(?:verify|verifies|disprove|finding|critic)", re.I)
+VERDICT = re.compile(r"\b(?:bugs?|buggy|broken|breaks|leaks?|leaking|wrong|incorrect|missing|vulnerab\w*|unsafe|insecure"
+                     r"|flaw\w*)\b", re.I)             # a suspicion said as a fact: only a verified comment says it
+WHY = re.compile(r"\s+(?:[\u2014\u2013]|--?)\s+(?=to\b)", re.I)  # "<what it does> — to <why>", as the skill asks
+TICKET_WHY = "to know what the PR must do"
+BOOK_WHY = "to keep the lock and the status current"
 LOCAL_PATH = re.compile(r"(?:~|/(?:Users|home|private|var|tmp|Applications|Volumes|opt|Library))/[^\s'\"`,;)]*")
 MAX_ROWS = 15
 BODY_LIMIT = 60000                                     # GitHub refuses a review body over 65536 characters
@@ -179,11 +184,21 @@ def repo_path(path, roots):
 
 def plain(said, roots):
     """The session's own words for a command, with this Mac's paths and user name taken out."""
+    if not said:
+        return ""
     said = LOCAL_PATH.sub(lambda found: repo_path(found.group(0).replace("~", HOME, 1), roots) or "a local file", said)
     if len(USER) > 2:
         said = re.sub(re.escape(USER), "…", said, flags=re.I)
     said = " ".join(said.split())[:90]
     return said[:1].lower() + said[1:]
+
+
+def described(said, roots):
+    """(what it did, why) from the session's "<what it does> — to <why>": the why is what the review wanted to know,
+    dropped when it reads as a verdict (an old description has none: an empty why)."""
+    what, why = (WHY.split(said, 1) + [""])[:2]
+    why = "" if VERDICT.search(why) else why
+    return plain(what, roots), plain(why, roots)
 
 
 def posted(command):
@@ -207,13 +222,20 @@ def posted(command):
 
 
 def action(name, given, roots):
-    """(kind, what it did) for one tool call. Kinds: read, search, check, post, helper, ticket, and BOOK for
-    pr-watch's own bookkeeping (setup lookups, claim, lock, status, review notes, end of pass)."""
+    """(kind, what it did, why) for one tool call; the why is "" when nothing says it. Kinds: read, search, check,
+    post, helper, ticket, and BOOK for pr-watch's own bookkeeping (setup lookups, claim, lock, status, review notes,
+    end of pass)."""
+    kind, what, *why = act(name, given, roots)
+    return kind, what, BOOK_WHY if kind == BOOK else (why[0] if why else "")
+
+
+def act(name, given, roots):
+    """(kind, what it did) or (kind, what it did, why) for one tool call."""
     if name in ("Read", "NotebookRead"):
         path = str(given.get("file_path") or given.get("notebook_path") or "")
         key = TICKET_FILE.search(path)
         if key:
-            return "ticket", f"read the ticket {key.group(1)}"
+            return "ticket", f"read the ticket {key.group(1)}", TICKET_WHY
         inside = repo_path(path, roots)
         if inside:
             return "read", f"read `{inside}`"
@@ -228,14 +250,17 @@ def action(name, given, roots):
         verb = "searched the code for" if name == "Grep" else "looked for files named"
         return "search", f'{verb} "{pattern[:60]}"' + (f" in {where}" if where else "")
     if name in ("Agent", "Task"):
-        said = str(given.get("description") or "")
+        said = str(given.get("description") or "").strip()
         if not said or FINDING_CHECK.search(said):
             return "helper", "a helper agent: checks one finding" if said else "a helper agent"
-        return "helper", "a helper agent: " + plain(said, roots)
+        what, why = described(said, roots)
+        return "helper", "a helper agent: " + what, why
     if name == "Workflow":
         return "helper", "a workflow of helper agents"
     if name == "Skill":
-        return ("ticket", "used the jira-ticket skill") if "jira" in str(given.get("skill")) else (BOOK, "session")
+        if "jira" in str(given.get("skill")):
+            return "ticket", "used the jira-ticket skill", TICKET_WHY
+        return BOOK, "session"
     if name in ("WebFetch", "WebSearch"):
         return "check", "looked something up on the web"
     if name != "Bash":
@@ -257,7 +282,7 @@ def action(name, given, roots):
     if said and FINDING_CHECK.search(said):
         return "check", "checked a finding"               # the session's words may carry the finding: not shown
     if said:
-        return "check", plain(said, roots)
+        return "check", *described(said, roots)
     if re.search(r"gh pr diff|git diff", command):
         return "check", "read the diff"
     if "gh pr checks" in command:
@@ -294,7 +319,7 @@ def pass_start(calls, before):
 
 
 def per_step(calls, starts):
-    """{step: [(kind, what it did)]}: each call in the step it happened in. Step 1 begins where the pass did (the
+    """{step: [(kind, what it did, why)]}: each call in the step it happened in. Step 1 begins where the pass did (the
     loop starts after the lock, so it never saw step 1 begin); a call in a step the status never named counts in
     the step before it."""
     begins = dict(starts)
@@ -320,23 +345,23 @@ def cell_text(text):
 
 
 def actions_table(done, limit):
-    """One step's actions: "What it did | Kind | ×", repeats merged, pr-watch's bookkeeping one row, at most `limit`
-    rows then "and N more". The × column adds up to the step's count."""
+    """One step's actions: "What it did | Why | ×", repeats of the same what and why merged, pr-watch's bookkeeping
+    one row, at most `limit` rows then "and N more". The × column adds up to the step's count."""
     rows, book = {}, {}
-    for kind, text in done:
+    for kind, text, why in done:
         if kind == BOOK:
             book[text] = book.get(text, 0) + 1
         else:
-            rows.setdefault(text, [kind, 0])[1] += 1
-    lines = ["| What it did | Kind | × |", "|---|---|---|"]
+            rows[(text, why)] = rows.get((text, why), 0) + 1
+    lines = ["| What it did | Why | × |", "|---|---|---|"]
     listed = list(rows.items())
     shown = listed if len(listed) <= limit else listed[:max(0, limit - 1)]
-    lines += [f"| {cell_text(text)} | {kind} | {count} |" for text, (kind, count) in shown]
+    lines += [f"| {cell_text(text)} | {cell_text(why)} | {count} |" for (text, why), count in shown]
     rest = listed[len(shown):]
     if rest:
-        lines.append(f"| and {len(rest)} more | … | {sum(count for _, (_, count) in rest)} |")
+        lines.append(f"| and {len(rest)} more | … | {sum(count for _, count in rest)} |")
     if book:
-        lines.append(f"| pr-watch bookkeeping ({', '.join(book)}) | {BOOK} | {sum(book.values())} |")
+        lines.append(f"| pr-watch bookkeeping ({', '.join(book)}) | {BOOK_WHY} | {sum(book.values())} |")
     return "\n".join(lines)
 
 

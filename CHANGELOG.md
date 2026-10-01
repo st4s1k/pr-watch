@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### What the review did says why
+
+- **Changed** the "What the review did" table on a PR's lock is now **What it did | Why | ×**: each row says what
+  the review wanted to know ("read the PR's check states | to know if CI is green on this head"). The Kind column
+  is gone.
+- **Changed** the pr-review skill asks for each command's description as "<what it does> — to <why>", never a
+  verdict; a why that reads like one is left out, and a pass from before shows an empty Why.
+
 ## v1.36.0 · 2026-10-01
 
 ### My PRs: the prompts push, so the next review sees the fix

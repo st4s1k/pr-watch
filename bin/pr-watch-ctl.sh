@@ -8,6 +8,10 @@
 #                   shutdown             stops everything (PR checks, reviews, updates): the job is disabled and
 #                                        booted out, and stays off after a login or a restart until power-on
 #                   power-on             loads it again and checks at once, as resume (Manual or paused: none)
+#                   quit                 the app's Quit: shutdown (it stays off: the app's next start powers it on,
+#                                        unless you had shut it down), every review session and the timer ended,
+#                                        every dashboard of this install stopped
+#                   reopen               the app's start: power-on when its Quit turned the watcher off, else nothing
 #                   notify-on | notify-off
 #                   auto-review-on [repo] | auto-review-off [repo]   automatic review by a coding agent
 #                   auto-review-hours <from> <to>|on|off the working hours, local time, 24 h (08:00 19:00),
@@ -35,7 +39,7 @@ PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 loaded() { "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; }
 on_off() { [ -e "$STATE/$1" ] && echo off || echo on; }
 paused() { "$PY" "$HERE/prwatch.py" pause-state; }
-off() { "$PY" "$HERE/prwatch.py" off-state; }                   # "since <iso>" while shut down
+off() { "$PY" "$HERE/prwatch.py" off-state; }                   # "since <iso> by <shut down|quit>" while off
 manual() { [ "$(cfg check_interval)" = 0 ]; }                   # check_interval 0: only Check now checks
 hhmm() { date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$1" +%s 2>/dev/null | xargs -I{} date -r {} "+%H:%M"; }
 looks() { [ "$(cfg update_check_interval)" != 0 ]; }            # update_check_interval 0: no update look by itself
@@ -90,8 +94,8 @@ off_first() { [ -z "$(off)" ] || { echo "The watcher is off: Power on first"; ex
 shutdown() {
   # the marker first: a start that comes meanwhile does nothing (pr-watchd.py, tick_due), and a check that runs skips
   # what is left of it; it is waited for (up to 45 s), so no review starts half recorded and no update stops half way.
-  # disable keeps launchd from loading the job at the next login, bootout ends it
-  "$PY" "$HERE/prwatch.py" off-write || exit 1
+  # disable keeps launchd from loading the job at the next login, bootout ends it. $1: who ("quit": the app's Quit)
+  "$PY" "$HERE/prwatch.py" off-write --by "${1:-shut down}" || exit 1
   rm -f "$STATE/.pr-watchd.check-now"
   "$PY" "$HERE/prwatch.py" wait-idle 45 || true
   "$LAUNCHCTL" disable "$DOMAIN/$LABEL"
@@ -105,7 +109,7 @@ shutdown() {
 
 power_on() {
   # a Power on that fails leaves it off, as it was (the marker put back, the job disabled again)
-  since=$(off); since=${since#since }
+  since=$(off); by=${since#* by }; since=${since#since }; since=${since%% by *}
   "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
   if [ -n "$(paused)" ]; then check=; running="Watcher on, still paused: Resume to check PRs"
   elif manual; then check=; running="Watcher on, manual: checks only when you press Check now"
@@ -126,8 +130,29 @@ power_on() {
   [ -f "$PLIST" ] || failed "Watcher not installed: run the setup's Install"
   "$PY" "$HERE/prwatch.py" off-clear               # RunAtLoad: the start the bootstrap makes must find it gone
   out=$("$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST" 2>&1) && { echo "$running"; return; }
-  [ -z "$since" ] || "$PY" "$HERE/prwatch.py" off-write "$since"
+  [ -z "$since" ] || "$PY" "$HERE/prwatch.py" off-write "$since" --by "$by"
   failed "Could not start the watcher: $out"
+}
+
+quit_all() {
+  # the app's Quit: nothing of PR Watch runs after it. Off as Shut down, marked "quit" (one you shut down yourself
+  # stays yours: then the app's next start leaves it off); a running pass is stopped as its Stop (claim released,
+  # lock dismissed) and every session and the timer closed; the dashboards last (the app's own runs this). A step
+  # that fails never keeps the next from running. No watcher installed: nothing to turn off
+  failed=
+  if [ -z "$(off)" ] && { loaded || [ -f "$PLIST" ]; }; then (shutdown quit) || failed=1; fi
+  "$PY" "$HERE/background.py" end-all --by Quit || { echo "Closing the review sessions failed"; failed=1; }
+  "$PY" "$HERE/prwatch.py" stop-running --leave-app || { echo "Stopping the dashboards failed"; failed=1; }
+  [ -z "$failed" ] || exit 1
+  echo "Everything stopped: the watcher starts again when you open the app"
+}
+
+reopen() {
+  # the app's start: a watcher its Quit turned off goes on again (a Shut down of yours stays, until Power on)
+  case "$(off)" in
+    *" by quit") power_on ;;
+    *) echo "Nothing to do" ;;
+  esac
 }
 
 pause() {
@@ -180,6 +205,8 @@ case "$1" in
   resume)      resume ;;
   shutdown)    shutdown ;;
   power-on)    power_on ;;
+  quit)        quit_all ;;
+  reopen)      reopen ;;
   run)         run_now ;;
   auto-review-on)  "$PY" "$HERE/prwatch.py" set-auto-review true ${2:+"$2"} ;;
   auto-review-off) "$PY" "$HERE/prwatch.py" set-auto-review false ${2:+"$2"} ;;

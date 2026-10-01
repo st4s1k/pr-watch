@@ -788,7 +788,7 @@ class Changes(unittest.TestCase):
         code, summary = self.api.call("/api/summary")
         summary.pop("critical")                           # other tests of this sandbox report errors
         self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "manual": False,
-                                                 "checking": False, "yourTurn": len(me), "update": offered}))
+                                                 "checking": False, "yourTurn": len(me), "running": [], "update": offered}))
         self.assertEqual(len(self.box.calls()), calls, "no gh call")
         claims = os.path.join(self.box.state, "claims")
         for name in os.listdir(claims):                   # a pass that runs elsewhere: only its lock on GitHub
@@ -2290,7 +2290,7 @@ class BackgroundSessions(unittest.TestCase):
             json.dump([{"repo": "api", "pr": 215, "lines": 2, "why": "hours", "at": self.started}], out)
         with open(os.path.join(self.box.state, "claims", "api.209.2090000.json"), "w") as out:
             json.dump({"session": record["session"], "repo": "api", "pr": 209, "head": "2" * 40, "at": self.started}, out)
-        proc, base, token = self.box.start_server()
+        self.proc, base, token = self.box.start_server()
         self.api = Client(base, token)
 
     def test_the_cards_show_each_session_and_what_waits(self):
@@ -2401,6 +2401,87 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual(os.listdir(os.path.join(self.box.state, "claims")), ["api.214.2140000.json"], "its claim released")
         self.assertIn("api PR 209: background review stopped from Shut down", self.box.state_file("actions.log"))
         self.assertEqual(list(json.loads(self.box.state_file("background/sessions.json"))), ["pr-watch-web-77"])
+
+    def quit(self):
+        """The app's Quit: pr-watch-ctl.sh quit. Returns the launchctl calls it made (no print)."""
+        before = len(self.box.launchctl())
+        done = self.box.run([os.path.join(REPO, "bin", "pr-watch-ctl.sh"), "quit"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("Everything stopped: the watcher starts again when you open the app", done.stdout)
+        return [call for call in self.box.launchctl()[before:] if call[0] != "print"]
+
+    def reopen(self):
+        before = len(self.box.launchctl())
+        done = self.box.run([os.path.join(REPO, "bin", "pr-watch-ctl.sh"), "reopen"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        return done.returncode, done.stdout.strip(), [call for call in self.box.launchctl()[before:] if call[0] != "print"]
+
+    def test_quit_stops_everything_and_opening_the_app_powers_it_on(self):
+        """The app's Quit: the watcher off as Shut down, marked "quit"; api #209's pass stopped as its Stop, web #77's
+        window closed, the timer too; the dashboard stopped. Nothing of PR Watch runs after it (the uninstall's
+        check). The app's next start (reopen) powers it on and checks at once, once."""
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertEqual(self.api.call("/api/summary")[1]["running"], ["api #209"], "the app names it before it quits")
+        target = f"gui/{os.getuid()}/test.pr-watch.{self.box.id}"
+        self.assertEqual(self.quit(), [["disable", target], ["bootout", target]])
+        self.assertEqual(json.loads(self.box.state_file(".pr-watchd.off"))["by"], "quit")
+        self.assertEqual([args for args in self.box.tmux() if args[0] == "kill-session"],
+                         [["kill-session", "-t", "=pr-watch-api-209"], ["kill-session", "-t", "=pr-watch-web-77"],
+                          ["kill-session", "-t", "=pr-watch-timer"]])
+        self.assertEqual(os.listdir(os.path.join(self.box.state, "claims")), ["api.214.2140000.json"], "its claim released")
+        self.assertIn("api PR 209: background review stopped from Quit", self.box.state_file("actions.log"))
+        self.assertTrue(self.box.wait_for(lambda: self.proc.poll() is not None, timeout=10), "the dashboard stopped")
+        left = self.box.run([os.path.join(REPO, "bin", "prwatch.py"), "still-running", "--leave-app"])
+        self.assertEqual((left.returncode, left.stdout.strip()), (0, "Nothing of PR Watch is running any more."))
+        code, said, calls = self.reopen()
+        self.assertEqual((code, said), (0, "Watcher on, checking now"))
+        self.assertEqual(calls, [["enable", target], ["bootstrap", f"gui/{os.getuid()}",
+                                  os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist")]])
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.off")))
+        self.assertTrue(os.path.exists(os.path.join(self.box.state, ".pr-watchd.check-now")))
+        self.assertEqual(self.reopen()[1:], ("Nothing to do", []), "on: a second start changes nothing")
+
+    def test_a_power_on_at_start_that_fails_stays_a_quit(self):
+        """launchd refuses the job at the app's start: still off, and still "quit", so the next start tries again. A
+        step of Quit that fails never keeps the next from running."""
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        label = f"test.pr-watch.{self.box.id}"
+        with open(os.path.join(self.box.fake, "launchd", label + ".stuck"), "w"):
+            pass
+        done = self.box.run([os.path.join(REPO, "bin", "pr-watch-ctl.sh"), "quit"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("Watcher off, but launchd still lists it", done.stdout)
+        self.assertIn(["kill-session", "-t", "=pr-watch-api-209"], self.box.tmux(), "the sessions end all the same")
+        self.assertTrue(self.box.wait_for(lambda: self.proc.poll() is not None, timeout=10), "the dashboard stopped")
+        os.remove(os.path.join(self.box.fake, "launchd", label + ".stuck"))
+        self.box.run(["launchctl", "bootout", f"gui/{os.getuid()}/{label}"])
+        marker = self.box.state_file(".pr-watchd.off")
+        self.assertEqual(json.loads(marker)["by"], "quit")
+        with open(os.path.join(self.box.fake, "launchd", label + ".refused"), "w"):
+            pass
+        code, said, calls = self.reopen()
+        self.assertEqual(code, 1, said)
+        self.assertEqual(self.box.state_file(".pr-watchd.off"), marker, "still off, still a quit")
+        self.assertEqual(calls[-1], ["disable", f"gui/{os.getuid()}/{label}"])
+
+    def test_a_shut_down_of_yours_stays_off_through_quit_and_reopen(self):
+        """Shut down, then Quit, then the app's start: still off until Power on (the marker keeps its "shut down"
+        and its time); the sessions and the dashboard stop all the same. A marker of a version before Quit (no
+        "by") is a Shut down too."""
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.assertEqual(self.api.call("/api/action", {"action": "shutdown"})[0], 200)
+        marker = self.box.state_file(".pr-watchd.off")
+        self.assertEqual(json.loads(marker)["by"], "shut down")
+        self.assertEqual(self.quit(), [], "off already: launchd is left as it is")
+        self.assertEqual(self.box.state_file(".pr-watchd.off"), marker)
+        self.assertIn(["kill-session", "-t", "=pr-watch-api-209"], self.box.tmux())
+        self.assertTrue(self.box.wait_for(lambda: self.proc.poll() is not None, timeout=10), "the dashboard stopped")
+        self.assertEqual(self.reopen(), (0, "Nothing to do", []))
+        self.assertEqual(self.box.state_file(".pr-watchd.off"), marker)
+        with open(os.path.join(self.box.state, ".pr-watchd.off"), "w") as out:
+            json.dump({"since": json.loads(marker)["since"]}, out)
+        self.assertEqual(self.reopen(), (0, "Nothing to do", []))
+        out = self.box.run([os.path.join(REPO, "bin", "prwatch.py"), "off-state"]).stdout.strip()
+        self.assertEqual(out, f"since {json.loads(marker)['since']} by shut down")
 
     def test_my_prs_lists_your_own_prs_with_their_private_review_and_marks(self):
         """My PRs: your own open PRs (api #199) with their private review; Review now there puts one in line as a

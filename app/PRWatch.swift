@@ -136,6 +136,7 @@ struct Summary: Decodable {
     let yourTurn: Int
     let paused: Bool
     let off: Bool?                         // Shut down on the dashboard (an older server leaves it out)
+    let running: [String]?                 // the review passes this Mac runs ("api #209"): Quit names them first
     let manual: Bool?                      // Manual: only Check now checks (the icon greys)
     let critical: Bool?                    // an open critical error (a red dot on the icon)
     let checking: Bool
@@ -180,6 +181,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var uninstalling = false                              // Uninstall PR Watch… runs: its server stops, none starts again
     var uninstalled = false                               // it ran: any quit (or closing the window) ends the app
     var trashOnQuit = false                               // it ran from this app's page: the quit moves the app to the Trash
+    var quitting = false                                  // Quit stops everything first (pr-watch-ctl.sh quit), then quits
+    var stopped = false                                   // that stop is done: the quit goes now
+    var serverTask: Process?                              // the dashboard it started: Quit stops it, also with no config
     var uninstallSignals: [DispatchSourceSignal] = []     // an uninstall run elsewhere (a browser, uninstall.sh) tells it so
     let binary = Bundle.main.executablePath ?? ""
     lazy var binaryStamp = stamp(of: binary)
@@ -222,6 +226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         status.button?.action = #selector(statusClicked(_:))
         status.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         rebuildMenu()
+        if relaunched == nil { reopenWatcher() }          // an update's relaunch: the watcher was never stopped
         if checkoutHome == nil {   // a checkout's app sends no notifications and opens at login only when asked
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
             if !UserDefaults.standard.bool(forKey: "loginItemAsked") {   // open at login, once by default
@@ -247,6 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if quitting { return false }                      // its Quit runs: the dashboard is being stopped
         showDashboard(nil)
         return true
     }
@@ -296,7 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     /// Anything else (a Python error, a licence to accept) is logged; a server that ends without an address is
     /// shown by its last line (a traceback's says what went wrong), once until a start works.
     func startServer(then done: @escaping @MainActor () -> Void) {
-        if starting || uninstalling { return }            // an uninstall stopped it: it stays stopped
+        if starting || uninstalling || quitting { return }   // an uninstall or Quit stopped it: it stays stopped
         starting = true
         let task = Process()
         task.executableURL = URL(fileURLWithPath: python)
@@ -308,6 +314,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         task.standardError = pipe
         let log = self.log
         do { try task.run() } catch { starting = false; return }
+        serverTask = task
         DispatchQueue.global().async {
             let output = pipe.fileHandleForReading
             var head = Data()                             // what came and is not a whole line yet
@@ -346,7 +353,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                 let first = self.failure == nil
                 self.failure = last.isEmpty ? "It stopped without a message." : last
                 self.rebuildMenu()
-                if first { self.serverFailed() }
+                if first && !self.quitting { self.serverFailed() }   // Quit stopped it before its address
             }
             while true {                                  // the rest of the server's output goes to the log
                 let chunk = output.availableData
@@ -356,13 +363,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
     }
 
-    func api(_ path: String, post body: [String: Any]? = nil, then done: @escaping @MainActor (Data?) -> Void) {
+    func api(_ path: String, post body: [String: Any]? = nil, timeout: TimeInterval? = nil,
+             then done: @escaping @MainActor (Data?) -> Void) {
         guard let base = dashboard, var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
             done(nil); return
         }
         parts.path = path
         guard let url = parts.url else { done(nil); return }
-        var request = URLRequest(url: url, timeoutInterval: body == nil ? 20 : 180)
+        var request = URLRequest(url: url, timeoutInterval: timeout ?? (body == nil ? 20 : 180))
         if let body = body {
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -375,7 +383,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     func poll() {
-        if uninstalling { return }
+        if uninstalling || quitting { return }
         if relaunchIfSwapped() { return }                 // an update swapped the app
         api("/api/summary") { data in
             guard let data = data, let found = try? JSONDecoder().decode(Summary.self, from: data) else {
@@ -483,12 +491,99 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         return false
     }
 
-    /// Quit (⌘Q, the menus, a logout) waits for the setup's answer. An update's relaunch does not ask.
+    /// Quit (⌘Q, the menus, the panel, a logout) stops everything of PR Watch, then quits: the watcher off as Shut
+    /// down (marked "quit": the next start powers it on), the review sessions and the timer ended, the dashboard
+    /// stopped. A running review is named first (Quit / Cancel), and a changed setup asks before that. An update's
+    /// relaunch and an uninstall go at once, on their own paths.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if relaunching || uninstalled { return .terminateNow }
-        guard web?.url?.path == "/setup" else { return .terminateNow }
-        leaveSetup { quit in sender.reply(toApplicationShouldTerminate: quit) }
+        if relaunching || uninstalled || uninstalling || stopped || window == nil { return .terminateNow }   // nil: it
+        // never started (moved out of the disk image first, no Command Line Tools)
+        if quitting { return .terminateLater }            // its stop runs: that one answers
+        let answer: @MainActor (Bool) -> Void = { quit in sender.reply(toApplicationShouldTerminate: quit) }
+        let reason = NSAppleEventManager.shared().currentAppleEvent?
+            .attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason))?.typeCodeValue
+        let loggingOut = reason.map { [kAELogOut, kAEReallyLogOut, kAEShowRestartDialog, kAEShowShutdownDialog,
+                                       kAERestart, kAEShutDown].map { OSType($0) }.contains($0) } ?? false
+        leaveSetup { go in
+            guard go else { answer(false); return }
+            self.askQuit(loggingOut: loggingOut) { yes in
+                guard yes else { answer(false); return }
+                self.stopEverything { answer(true) }
+            }
+        }
         return .terminateLater
+    }
+
+    /// A review running on this Mac: Quit / Cancel, as Shut down asks. None, or a logout or restart: yes at once.
+    func askQuit(loggingOut: Bool, then go: @escaping @MainActor (Bool) -> Void) {
+        if loggingOut { go(true); return }
+        api("/api/summary", timeout: 5) { data in
+            let fresh = data.flatMap { try? JSONDecoder().decode(Summary.self, from: $0) }
+            let running = (fresh ?? self.summary)?.running ?? []
+            if running.isEmpty { go(true); return }
+            let names = running.count == 1 ? running[0]
+                : running.dropLast().joined(separator: ", ") + " and " + running[running.count - 1]
+            let alert = NSAlert()
+            alert.messageText = "Quit \(bundleName)?"
+            alert.informativeText = (running.count == 1 ? "A review of \(names) is running: it stops now."
+                                     : "Reviews of \(names) are running: they stop now.")
+                + " Checks, reviews and updates stop until you open \(bundleName) again."
+            alert.addButton(withTitle: "Quit")
+            alert.addButton(withTitle: "Cancel")
+            NSApp.activate(ignoringOtherApps: true)
+            go(alert.runModal() == .alertFirstButtonReturn)
+        }
+    }
+
+    /// pr-watch-ctl.sh quit, out of sight: the app's windows, panel and icon go at once; it quits when the stop is
+    /// done (a running check is waited for, up to 45 s), or after 2 min whatever it still does.
+    func stopEverything(then done: @escaping @MainActor () -> Void) {
+        quitting = true
+        closePanel()
+        logsWindow?.orderOut(nil)
+        window.orderOut(nil)
+        status.isVisible = false
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/bash")
+        task.arguments = [home + "/bin/pr-watch-ctl.sh", "quit"]
+        var env = environment()
+        env["PR_WATCH_ANY_CONFIG"] = "1"                  // a config.json with a typo: everything stops all the same
+        task.environment = env
+        task.currentDirectoryURL = URL(fileURLWithPath: home)
+        let log = self.log
+        let server = serverTask
+        let finish: @MainActor () -> Void = { [weak self] in
+            guard let self = self, !self.stopped else { return }
+            self.stopped = true
+            if server?.isRunning == true { server?.terminate() }   // no config yet: the setup's dashboard
+            done()
+        }
+        DispatchQueue.global().async {
+            let pipe = Pipe()
+            task.standardOutput = pipe
+            task.standardError = pipe
+            if (try? task.run()) != nil {
+                let output = pipe.fileHandleForReading.readDataToEndOfFile()
+                task.waitUntilExit()
+                log?.write(Data("Quit: ".utf8) + output)
+            }
+            Task { @MainActor in finish() }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { finish() }
+    }
+
+    /// The app's start (by hand or at login): a watcher its last Quit turned off goes on again; one you shut down
+    /// yourself stays off until Power on (pr-watch-ctl.sh reopen tells them apart).
+    func reopenWatcher() {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/bash")
+        task.arguments = [home + "/bin/pr-watch-ctl.sh", "reopen"]
+        task.environment = environment()
+        task.currentDirectoryURL = URL(fileURLWithPath: home)
+        task.standardOutput = log ?? FileHandle.nullDevice
+        task.standardError = log ?? FileHandle.nullDevice
+        task.terminationHandler = { [weak self] _ in Task { @MainActor in self?.poll() } }
+        try? task.run()
     }
 
     @objc func showDashboard(_ sender: Any?) { show(hash: nil, activate: true) }
@@ -876,7 +971,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             item("Take the Tour", #selector(showTour(_:)), "", target: self),
             .separator(),
             item("Hide \(bundleName)", #selector(NSApplication.hide(_:)), "h"),
-            item("Quit \(bundleName)", #selector(NSApplication.terminate(_:)), "q"),
+            item("Quit \(bundleName) (stops watching)", #selector(NSApplication.terminate(_:)), "q"),
         ])
         submenu("Edit", [
             item("Undo", Selector(("undo:")), "z"),
@@ -949,7 +1044,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         uninstall.target = self
         if !uninstalling { menu.addItem(uninstall) }
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit \(bundleName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit \(bundleName) (stops watching)", action: #selector(NSApplication.terminate(_:)),
+                                keyEquivalent: "q"))
     }
 
     @objc func showUpdate(_ sender: Any?) { leaveSetup { go in if go { self.show(hash: "update", activate: true) } } }

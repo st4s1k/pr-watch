@@ -29,7 +29,8 @@ Usage:
                                          automatic review on, a PR reviewed so once is reviewed again after each
                                          push (the watcher's check, decided as an event: pushed_mine), once
                                          your pushes stop (the wait below, with no threads read)
-    background.py end-all                every session, as Stop or Close (uninstall.sh: nothing closes them later)
+    background.py end-all [--by <who>]   every session, as Stop or Close, and the timer (uninstall.sh, the app's
+                                         Quit: nothing closes them later)
     background.py timer                  the time keeper (below); the watcher starts it
     background.py why                    the sessions' PreToolUse hook: reads the call on stdin and refuses (exit 2)
                                          a Bash call whose description has no " — to <why>"
@@ -1772,7 +1773,8 @@ def main():
         return
     if args[0] == "end-all":
         for record in sorted(load(home(config, "sessions.json"), {}).values(), key=lambda r: r.get("name") or ""):
-            print(end(config, record["repo"], record["pr"], by="the uninstall")[1])
+            print(end(config, record["repo"], record["pr"], by=args[2] if args[1:2] == ["--by"] and args[2:] else
+                      "the uninstall")[1])
         kill(TIMER)
         return
     if len(args) != 3 or not re.fullmatch(r"\d+", args[2]):

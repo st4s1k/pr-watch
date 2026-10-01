@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A private review waits until you stop pushing
+
+- **Changed** a private review of your own PR (My PRs) after a push waits until your pushes stop: it starts 5 min
+  after the last push (`quiet_minutes`), or 15 min after the first at most. Four pushes in 15 minutes get one review,
+  not four, and the others' PRs no longer wait behind them.
+- **Changed** its card says "In line · waits until you stop pushing · starts 16:07" and keeps **Review now**, which
+  does not wait. A review that runs goes on; a push meanwhile gets one more, after the same wait. `0`: no wait.
+
 ## v1.37.0 · 2026-10-01
 
 ### No PR waits forever behind smaller ones

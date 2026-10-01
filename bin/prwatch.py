@@ -698,9 +698,10 @@ def overdue(config, entry, now):
 
 def quiet_until(config, entry):
     """When a queued PR's background pass may start while it waits for its author (its entry's "wait": some of the
-    reviewer's comments were open and unanswered at its event): quiet_minutes after its newest event (its "at"), and
-    never later than 3 x quiet_minutes after the event that started the wait (the wait's "since"). None when it need
-    not wait: no wait, quiet_minutes 0, Review now (asked), its one more try after its time limit (retried)."""
+    reviewer's comments were open and unanswered at its event; a private review's: you pushed): quiet_minutes after
+    its newest event (its "at"), and never later than 3 x quiet_minutes after the event that started the wait (the
+    wait's "since"). None when it need not wait: no wait, quiet_minutes 0, Review now (asked), its one more try after
+    its time limit (retried)."""
     quiet, wait = quiet_minutes(config), entry.get("wait")
     if not quiet or not isinstance(wait, dict) or entry.get("asked") or entry.get("retried"):
         return None

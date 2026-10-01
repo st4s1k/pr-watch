@@ -24,7 +24,8 @@ Usage:
                                          nothing goes to GitHub): a head not reviewed in private yet, the size and
                                          daily limits; the dashboard's My PRs page has the same button. With
                                          automatic review on, a PR reviewed so once is reviewed again after each
-                                         push (the watcher's check, decided as an event: pushed_mine)
+                                         push (the watcher's check, decided as an event: pushed_mine), once
+                                         your pushes stop (the wait below, with no threads read)
     background.py end-all                every session, as Stop or Close (uninstall.sh: nothing closes them later)
     background.py timer                  the time keeper (below); the watcher starts it
     background.py why                    the sessions' PreToolUse hook: reads the call on stdin and refuses (exit 2)
@@ -41,6 +42,8 @@ again), or 3 x quiet_minutes after the wait started, so a burst of events gets o
 and the one more try after a time limit, do not wait. When the wait's time ends between two checks, the watcher's
 next tick (10 s) starts the pass (prwatch.quiet_due); in Manual, the next Check now. actions.log says when a wait
 starts ("waits for the author: 2 of 3 comments unanswered") and ends ("all answered", "quiet 5 min", "waited 15 min").
+A private review of your own PR from a push waits the same way until your pushes stop, threads or not (one running
+goes on; the next waits); Review now does not wait.
 At the end of each cycle, tick():
   - a pass is over when its session runs `watch-prs.py end-pass` or `release` with its session id (the prompt asks
     for that on every stop). Its window stays open stay_open_minutes (default 30) for questions, then its tmux session closes;
@@ -348,7 +351,7 @@ def attach_command(name, server=SERVER):
 
 # ---------- the queue: PRs waiting for a background pass ----------
 
-def queue(config, repo, number, lines, why, retried=False, asked=False, event=None, private=False):
+def queue(config, repo, number, lines, why, retried=False, asked=False, event=None, private=False, pushed=False):
     """Puts one PR in line for a background pass: why "auto" (decided and counted) or "hours" (it came outside the
     working hours; decided when they start). A newer event of the same PR replaces its entry; one with why None
     (notify only: over the size, the daily limit, its repo off) takes it off the queue. asked: Review now (it goes
@@ -356,8 +359,9 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
     event: its line in `watch-prs.py check`; one of the author's (a push, a reply, a resolve), with some of the
     reviewer's comments open and unanswered, waits for the author (the entry's "wait", prwatch.quiet_until): one
     threads read, none when the PR's mark says none of them was open. A Review now in line stays one. private: a
-    private review of your own PR (My PRs, bin/selfreview.py). Returns what to log: a wait that starts, or ends at
-    this event."""
+    private review of your own PR (My PRs, bin/selfreview.py); pushed: its event is a push of yours, and the pass waits
+    until your pushes stop (the entry's "wait" with "pushes", prwatch.quiet_until). Returns what to log: a wait that
+    starts, or ends at this event."""
     path = home(config, "queue.json")
     if not why and not os.path.exists(path):
         return []
@@ -387,7 +391,11 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
                           "since": since if since and not retried else at},
                          **({"retried": True} if retried else {}), **({"asked": True} if asked else {}),
                          **({"private": True} if private else {}))
-            if counts and counts[0]:                      # the author is working through the comments: a new
+            if pushed and not asked and not retried and prwatch.quiet_minutes(config):   # you push: one pass once
+                entry["wait"] = {"since": (waited or {}).get("since") or at, "pushes": True}  # you stop, at the latest
+                if not waited:                                                              # 3 x quiet after the first
+                    said.append((f"{tag}: private review waits until you stop pushing", None))
+            elif counts and counts[0]:                    # the author is working through the comments: a new
                 entry["wait"] = {"since": (waited or {}).get("since") or at,   # event, and the cap stays
                                  "unanswered": counts[0], "open": counts[1]}
                 if not waited:
@@ -458,9 +466,9 @@ def settle_waits(config, now, fresh):
         elif end <= now:
             capped = end == prwatch.parse_stamp(entry["wait"]["since"]) + timedelta(minutes=3 * quiet)
             changes[key] = None
-            said.append((f"{tag}: background review waits no more: "
+            said.append((f"{tag}: {noun(entry)} waits no more: "
                          + (f"waited {3 * quiet} min" if capped else f"quiet {quiet} min"), None))
-        elif fresh is not None and key[:2] not in fresh and key[0] in by_name:
+        elif fresh is not None and key[:2] not in fresh and key[0] in by_name and not entry["wait"].get("pushes"):
             try:
                 unanswered, count = open_comments(by_name[key[0]], key[1])
             except Exception:                             # it waits on; the next check reads again
@@ -1471,11 +1479,11 @@ def pushed_mine(config, repo, number, head, lines):
     tag = f"{repo['name']} PR {number}"
     if auto:
         prwatch.count_auto(config)
-        queue(config, repo, number, lines, "auto", private=True)
-        return [(f"{tag}: pushed {head[:7]}: private review in line", None)]
+        said = queue(config, repo, number, lines, "auto", private=True, pushed=True)
+        return [(f"{tag}: pushed {head[:7]}: private review in line", None)] + said
     if text.startswith(prwatch.OUTSIDE):
-        queue(config, repo, number, lines, "hours", private=True)
-        return [(f"{tag}: pushed {head[:7]}: private review when the working hours start", None)]
+        queue(config, repo, number, lines, "hours", private=True, pushed=True)   # a push at 07:58 and one at 08:02:
+        return [(f"{tag}: pushed {head[:7]}: private review when the working hours start", None)]   # one pass
     return [(f"{tag}: pushed {head[:7]}: no private review: {why_not(config, repo, lines, text)}", None)]
 
 
@@ -1632,7 +1640,8 @@ def listing(config):
     then), asked (Review now: only then), place
     (1 = next to start, among the ones that may start now: only for those), others (a private review's: the passes
     on other people's PRs that start before it; only when some do), quietUntil, unanswered, open (while it waits
-    for its author: when it starts at the latest, and the reviewer's comments unanswered and open; only then)}}, "running": ["web#77"] (the passes that run)}: the files as the last turn (a cycle, the time keeper) left them."""
+    for its author: when it starts at the latest, and the reviewer's comments unanswered and open; only then),
+    pushes (a private review that waits until your pushes stop: only then)}}, "running": ["web#77"] (the passes that run)}: the files as the last turn (a cycle, the time keeper) left them."""
     sessions = {}
     for name, record in load(home(config, "sessions.json"), {}).items():
         try:
@@ -1667,7 +1676,8 @@ def listing(config):
             **({"waitingSince": stamp(late)} if late else {}),
             **({"others": others} if ready and entry.get("private") and others else {}),
             **({"quietUntil": stamp(quiet), "unanswered": entry["wait"].get("unanswered"),
-                "open": entry["wait"].get("open")} if quiet else {}))
+                "open": entry["wait"].get("open")} if quiet else {}),
+            **({"pushes": True} if quiet and entry["wait"].get("pushes") else {}))
     on, why = active(config)
     failing = load(home(config, "failing.json"), {}).get("") if on else None
     running = sorted(key for key, entry in sessions.items() if entry["phase"] == "reviewing")
@@ -1711,8 +1721,10 @@ def main():
             print(f"  {key}: {'private, ' if entry.get('private') else ''}{when} ({entry['attach']})")
         for key, entry in sorted(found["queue"].items()):
             print(f"  {key}: waiting" + (" for the working hours" if entry["why"] == "hours" else "")
-                  + (f" for the author ({entry['unanswered']} of {entry['open']} comments unanswered), until "
-                     f"{hhmm(entry['quietUntil'])} at the latest" if entry.get("quietUntil") else "")
+                  + ((f" until you stop pushing, starts {hhmm(entry['quietUntil'])} if no new push"
+                      if entry.get("pushes") else
+                      f" for the author ({entry['unanswered']} of {entry['open']} comments unanswered), until "
+                      f"{hhmm(entry['quietUntil'])} at the latest") if entry.get("quietUntil") else "")
                   + (", its one more try after its time limit" if entry.get("retried") else ""))
         return
     if args[0] == "end-all":

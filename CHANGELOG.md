@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Show all has Show less
+
+- **Changed** a long code box on My PRs, once opened with Show all, folds again with Show less; the finding stays in
+  view, and the box stays as you left it when the page refreshes.
+
 ## v1.41.2 · 2026-10-01
 
 ### Ages read in weeks past 7 days

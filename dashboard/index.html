@@ -147,7 +147,8 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .ffile { margin: 10px 0 3px; overflow-wrap: anywhere; line-height: 1.3; }   /* the file name, its folder before it smaller */
 .ffile a { color: var(--text); text-decoration: none; } .ffile a:hover, .ffile a:hover .fdir { color: var(--blue); }
 .ffile .fdir { font-size: 11.5px; color: var(--muted); } .ffile .fname { font-size: 13px; font-weight: 600; }
-.finding { padding: 5px 0 5px 10px; border-left: 2px solid var(--line); margin: 0 0 6px 2px; min-width: 0; }   /* in normal flow */
+.finding { padding: 5px 0 5px 10px; border-left: 2px solid var(--line); margin: 0 0 6px 2px; min-width: 0;
+  scroll-margin-top: 12px; }   /* in normal flow; Show less brings its top back a little below the window's edge */
 .finding .frow { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: flex-start; }
 .finding .ftext { flex: 1 1 16em; min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; }
 .finding .fline, .ffix .fline { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); margin-right: 6px; text-decoration: none; }
@@ -155,7 +156,7 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .finding .fnew { font-size: 11px; font-weight: 700; color: var(--blue); margin-right: 6px; text-transform: lowercase; }
 .finding pre { margin: 6px 0 0; padding: 6px 9px; border-radius: 8px; background: var(--grey-bg); font-size: 12px; line-height: 1.45;
   white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }   /* lines wrap: nothing cut, no scrollbar */
-.finding pre.fold { box-sizing: content-box; max-height: calc(12 * 1.45em);   /* folded past ~12 lines; Show all opens it */
+.finding pre.fold { box-sizing: content-box; max-height: calc(12 * 1.45em);   /* folded past ~12 lines (renderMine measures the same 12); Show all opens it, Show less folds it again */
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5em), transparent); }
 .finding .fmore { display: block; margin-top: 2px; } .finding .fmore[hidden] { display: none; }
 .finding .fside { flex: none; margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
@@ -1520,11 +1521,21 @@ function renderMine() {
     const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.rebase);
     if (pr && pr.behindMain) copyText(rebasePrompt(pr.behindMain), "the prompt");
   });
-  document.querySelectorAll("pre.fold").forEach(box => {   // Show all only under a box its fold cuts
-    const more = box.nextElementSibling;
-    if (box.scrollHeight <= box.clientHeight + 1) { box.classList.remove("fold"); more.remove(); return; }
-    more.hidden = false;
-    more.onclick = () => { codeShown.add(more.dataset.code); box.classList.remove("fold"); more.remove(); };
+  document.querySelectorAll(".finding .fmore").forEach(more => {   // Show all only under a box its fold cuts; opened, Show less
+    const box = more.previousElementSibling, css = getComputedStyle(box);   // an opened box is drawn open: the page never jumps
+    const tall = box.scrollHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+    if (tall <= 12 * parseFloat(css.lineHeight) + 1) { box.classList.remove("fold"); more.remove(); return; }   // the fold's 12 lines
+    const show = open => {
+      box.classList.toggle("fold", !open); more.textContent = open ? "Show less" : "Show all"; more.setAttribute("aria-expanded", String(open));
+    };
+    show(codeShown.has(more.dataset.code)); more.hidden = false;
+    more.onclick = () => {
+      const open = !codeShown.has(more.dataset.code);
+      open ? codeShown.add(more.dataset.code) : codeShown.delete(more.dataset.code);
+      show(open);
+      const finding = box.closest(".finding");             // folded again: the finding's top stays in view
+      if (!open && finding.getBoundingClientRect().top < 0) finding.scrollIntoView({block: "start"});
+    };
   });
   flashCard();
 }
@@ -1608,8 +1619,7 @@ function findingsHtml(pr) {                             // per file: what is wro
         <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="This finding as a prompt, to paste into a coding assistant session open in this repo">Copy as prompt${ICON.robot}</button>
           <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${[["", "Open"], ["done", "Done"], ["not relevant", "Not relevant"]]
             .map(([v, t]) => `<option value="${v}"${(f.mark || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div></div>${f.fix
-          ? codeShown.has(`${key} ${r.head} ${f.id}`) ? `<pre>${esc(f.fix)}</pre>`
-          : `<pre class="fold">${esc(f.fix)}</pre><button class="linkbtn fmore" data-code="${esc(key)} ${esc(r.head)} ${esc(f.id)}" hidden>Show all</button>` : ""}</div>`).join("");
+          ? `<pre${codeShown.has(`${key} ${r.head} ${f.id}`) ? "" : ' class="fold"'}>${esc(f.fix)}</pre><button class="linkbtn fmore" data-code="${esc(key)} ${esc(r.head)} ${esc(f.id)}" aria-expanded="false" hidden>Show all</button>` : ""}</div>`).join("");
   }
   const fixed = r.previousHead ? r.fixed || [] : [];
   if (fixed.length) {                                   // the same form, muted, a check before each: done, not new

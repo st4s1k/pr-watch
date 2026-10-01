@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.29.0 · 2026-10-01
 
 ### Settings in sections, a sidebar on the left
 - **Changed** ⚙ Settings is in sections, picked on the left: General, Checking, Reviews, Repos & rules, Jira &

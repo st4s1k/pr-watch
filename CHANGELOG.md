@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.32.0 · 2026-10-01
 
 ### My PRs: a private review of your own PRs
 - **Added** **My PRs**, a tab after the repo tabs: your open PRs in the watched repos, with **Review now**. The review

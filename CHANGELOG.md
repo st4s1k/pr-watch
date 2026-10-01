@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.33.0 · 2026-10-01
 
 ### The Stale-main guard leaves pr-watch
 - **Changed** pr-watch no longer holds PRs whose checks ran on an old main. That check now lives in each repo, as its own "Stale main" workflow. Gone: the guard's switches (header, per repo, Settings, the setup, team presets), Unblock, the Held pills and band, the questions about holds (Manual, Pause, Shut down, Uninstall), and `pr-watch-ctl.sh blocker-on/off`.

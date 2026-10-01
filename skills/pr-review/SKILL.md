@@ -672,8 +672,10 @@ last argument is the session dir (`~/.claude/projects/<project>/<session-id>`: i
 When it pushes: within 15 s of a milestone (the step line changes, or a check finishes); otherwise on a
 heartbeat of 60 s + 10 s per check running + 30 s while a Maven build runs, at most 180 s. More checks
 or a build means a longer step, so fewer refreshes are needed to show it moving. Write seconds into
-`$STATUS.interval` to override. It stops by itself when the PR is no longer OPEN. `DRY_RUN=1` prints
-the body once, to check it before starting.
+`$STATUS.interval` to override. It stops by itself when the PR is closed or merged (a read GitHub does not
+answer is tried again at the next heartbeat). When neither your session's log nor `$STATUS` has moved for
+`auto_review.session_minutes` (30 min), it takes the lock off as Stop does and ends the pass: in a long wait of your
+own, rewrite `$STATUS`. `DRY_RUN=1` prints the body once, to check it before starting.
 
 **The review never waits for CI.** Why: the maintainer: "don't wait for CI ... you can say that you wait for a
 workflow or architecture analysis or something that you own, you don't own the CI, don't wait on it" (a pass sat

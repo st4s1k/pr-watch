@@ -28,8 +28,12 @@ Usage (run in the background, keep the task id):
                           review only, one more table per phase ("k of n done").
 <status-file>.workflows optional: one workflow run id (wf_…) per line, attached to this review. Other
                         workflows of the session are never shown.
-The loop stops by itself when the PR closes or its lock is dismissed, so it can never write over the
-finished table.
+The loop stops by itself when the PR closes or merges, or its lock is dismissed, so it can never write over the
+finished table. A read of the PR's state that gets no answer (a network blip) is tried again at the next heartbeat,
+never an end; three in a row go to errors.log. A session gone quiet ends the loop too: when its log (its helpers' logs,
+the status file) has not moved for auto_review.session_minutes (twice that in a background session, whose timer
+stops it first; a Mac asleep counts as one minute), the loop takes the lock off as Stop does (dismissed, the claim
+released and folded away by `watch-prs.py release`), removes the status file and reports it.
 
 When to push:
   - within 5 s of a new step;
@@ -40,7 +44,7 @@ When to push:
     More checks or a build means a longer step, so fewer refreshes are needed to show it moving.
 The loop looks every 5 s (PR_WATCH_STATUS_POLL: other seconds; local files only) and writes the running step's
 count into <status-file>.steps.json ("shown") as soon as it changes: the dashboard's card reads it every 3 s.
-Stops by itself when the PR is no longer OPEN. DRY_RUN=1 prints the body once and exits.
+Stops by itself when the PR is CLOSED or MERGED. DRY_RUN=1 prints the body once and exits.
 
 --final pushes the finished body once, every step done, one line with the rest folded, prints the time it
 finished and exits. Run it after stopping the loop and right before the lock is dismissed:
@@ -576,10 +580,89 @@ def lock_dismissed():
     return state == "DISMISSED"
 
 
-def pr_open():
-    state = prwatch.outside(["gh", "pr", "view", pr, "-R", repo, "--json", "state", "-q", ".state"],
-                            timeout=60).stdout.strip()
-    return state == "OPEN"
+ENDED = ("CLOSED", "MERGED")
+SOURCE = "review passes"
+MISSES = 3                                              # unanswered reads in a row before one goes to errors.log
+LONGEST_LOOK = 60                                       # a look later than this counts as this: the Mac slept, not the session
+
+
+def pr_state():
+    """"OPEN", "CLOSED" or "MERGED"; "" when gh gave no answer (the network, a timeout): that is not an end. Seen: one
+    Wi-Fi blip ended the loop, the lock stayed at its last "Updated", and the finished table said "skipped"."""
+    return prwatch.outside(["gh", "pr", "view", pr, "-R", repo, "--json", "state", "-q", ".state"],
+                           timeout=60).stdout.strip()
+
+
+def pass_record():
+    """What start-pass kept of this pass ({session, repo, pr, marker, ...}), or {} for a loop a session started."""
+    try:
+        with open(status + ".pass.json") as source:
+            record = json.load(source)
+        return record if isinstance(record, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def where():
+    """"api PR 215" for the records, and the PR's link."""
+    name = pass_record().get("repo") or repo
+    return f"{name} PR {pr}", f"https://{os.environ.get('GH_HOST') or 'github.com'}/{repo}/pull/{pr}", name
+
+
+def activity():
+    """What moves while the session works: its log, its helpers' logs and the status file (size and time each)."""
+    paths = [status] + ([transcript] + glob.glob(os.path.join(session_dir, "subagents", "**", "*.jsonl"),
+                                                 recursive=True) if session_dir else [])
+    seen = []
+    for path in paths:
+        try:
+            found = os.stat(path)
+            seen.append((path, found.st_size, found.st_mtime_ns))
+        except OSError:
+            pass
+    return seen
+
+
+def quiet_limit():
+    """auto_review.session_minutes: a session whose log has not moved that long is gone (closed mid-pass). Twice that
+    in a background session: its timer stops it at its limit first (and tries it once more); this is only the net."""
+    try:
+        minutes = max(1, int(prwatch.settings_or_defaults()["auto_review"].get("session_minutes")))
+    except (TypeError, ValueError, KeyError, SystemExit):
+        minutes = prwatch.AUTO_DEFAULTS["session_minutes"]
+    return minutes * (2 if os.environ.get("PR_WATCH_BACKGROUND") else 1)
+
+
+def give_up(minutes):
+    """The session went quiet: take the lock off as Stop does, so the PR is not held by a review nobody runs. Seen: a
+    pass run by hand whose session closed kept refreshing its lock until the author pushed."""
+    what, link, name = where()
+    why = f"its session did nothing for {minutes} min"
+    problem = ""
+    if not no_lock:
+        done = prwatch.outside(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}/dismissals",
+                                "-f", "event=DISMISS", "-f",
+                                f"message=Lock off: the review pass ended ({why}); it no longer holds the merge."],
+                               timeout=60)
+        problem = "" if done.returncode == 0 else prwatch.one_line(done.stderr or done.stdout or "no answer", 160)
+    try:
+        os.remove(status)                               # the card and "a review is running" end with it
+    except OSError:
+        pass
+    session = pass_record().get("session")
+    if session:                                         # the claim, the watcher told, the dismissed lock folded away
+        released = prwatch.outside([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                                 "watch-prs.py"), "release", name, str(pr), session],
+                                   timeout=120)
+        print(released.stdout.strip(), flush=True)
+    if problem:
+        prwatch.report(SOURCE, "error", f"{what}: reviewing lock not dismissed: {problem}",
+                       fix_hint="It blocks the merge: dismiss that review on the PR (the link).", link=link, repo=name)
+    prwatch.report(SOURCE, "warning", f"{what}: the review session did nothing for {minutes} min: its pass ended"
+                   + ("" if no_lock else (", lock not taken off" if problem else ", lock taken off")),
+                   fix_hint="Review now on its card starts another pass.", link=link, repo=name)
+    print(f"{why}: the pass ended" + ("" if no_lock else f", lock {marker} " + (f"not dismissed: {problem}" if problem
+                                                                                  else "dismissed")), flush=True)
 
 
 def clock(moment=None):
@@ -663,7 +746,7 @@ if final:
         print(body)
     elif no_lock:
         print(f"no lock to update (comments only); finished {moment:%Y-%m-%dT%H:%M:%SZ}")
-    elif pr_open():
+    elif pr_state() not in ENDED:                       # no answer: try the push all the same
         prwatch.outside(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f", f"body={body}"],
                         timeout=120)
         print(f"final status pushed; finished {moment:%Y-%m-%dT%H:%M:%SZ}")
@@ -672,6 +755,8 @@ if final:
 session_log = SessionLog(transcript)
 calls_at_start = load_starts()                  # a restarted loop keeps the counts of the steps before it
 last_key, next_at, last_push, pushed_shown, saved_shown, tables_at = None, 0.0, None, None, False, 0.0
+limit = quiet_limit()
+quiet, looked, last_moved, misses, retry_at = 0.0, prwatch.clock().timestamp(), activity(), 0, 0.0
 while os.path.exists(status):
     try:
         current, detail, waiting = read_status()
@@ -694,10 +779,18 @@ while os.path.exists(status):
         workflows, running, milestone = workflow_tables()
         tables_at = time.monotonic() + MILESTONE_PUSH
     now = prwatch.clock().timestamp()
+    moving = activity()
+    quiet = 0.0 if moving != last_moved else quiet + min(max(0.0, now - looked), LONGEST_LOOK)
+    looked, last_moved = now, moving
+    if quiet >= limit * 60 and not dry_run:
+        if misses >= MISSES:                            # the loop ends: that warning has nothing left to say
+            prwatch.recovered(SOURCE, unread, repo=name)
+        give_up(limit)
+        break
     since = now - last_push if last_push is not None else None
     moved = (current, detail, waiting, milestone) != last_key
-    if (since is None or (last_key and current != last_key[0]) or (moved and since >= MILESTONE_PUSH)
-            or now >= next_at or (shown != pushed_shown and since >= COUNT_PUSH)):
+    if now >= retry_at and (since is None or (last_key and current != last_key[0]) or (moved and since >= MILESTONE_PUSH)
+                            or now >= next_at or (shown != pushed_shown and since >= COUNT_PUSH)):
 
         def running_body(limit):
             body = headline(current, detail, waiting)
@@ -717,9 +810,25 @@ while os.path.exists(status):
             print(body)
             print(f"(next heartbeat {wait}s, running={running})")
             break
-        if not pr_open():
-            print(f"PR {pr} is not open, stopping")
+        state = pr_state()
+        what, link, name = where()
+        unread = f"{what}: the review's lock is not refreshed: GitHub did not answer"
+        if state and misses >= MISSES:                  # it answers again
+            prwatch.recovered(SOURCE, unread, repo=name)
+        if state in ENDED:
+            print(f"PR {pr} is {state.lower()}, stopping")
             break
+        if not state:                                   # a blip: the next heartbeat tries again
+            misses += 1
+            retry_at = now + wait
+            print(f"{datetime.now(timezone.utc):%H:%M:%S} no answer from GitHub ({misses} in a row), "
+                  f"next try in {wait}s", flush=True)
+            if misses == MISSES:
+                prwatch.report(SOURCE, "warning", unread, fix_hint="It tries again at each heartbeat; nothing to do "
+                               "unless the network stays down.", link=link, repo=name)
+            time.sleep(POLL)
+            continue
+        misses = 0
         if not no_lock and lock_dismissed():
             print(f"lock {marker} is dismissed, stopping")
             break

@@ -43,11 +43,60 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
-   queues as well, just like horizontal scaling with pods, I want to choose how many agents work at the same time for
-   given jobs, like PR reviews and My PRs". Two lines, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
-   set on the Review line panel and in Settings; each pass in its own worktree. Spec:
-   `~/Workspace/pr-watch-tools/specs/pools.md`.
+1. **A review's end never fails in silence.** *(S · bug)* From the error audit: a failed step at the end of a pass (lock
+   not dismissed, approval not posted) only printed in its tmux window, so a lock could block a merge with nothing in
+   Errors. Every failed step reports, a lock left behind is tried once more. Spec: `~/Workspace/pr-watch-tools/specs/endpass.md`.
+2. **The review's status loop survives a blip and ends with its session.** *(S · bug)* From the error audit: one failed
+   read ended the loop (the lock froze, later steps "skipped"), and a session that closed mid-pass left a loop refreshing
+   the lock forever. Spec: `~/Workspace/pr-watch-tools/specs/statusloop.md`.
+3. **PR lists read every open PR, not the first 30.** *(S · bug)* From the error audit: `gh pr list` had no limit (30), so a
+   repo with more open PRs lost the oldest, and one coming back was a "new PR" again (second notification, second pass).
+   Spec: `~/Workspace/pr-watch-tools/specs/prlimit.md`.
+4. **A broken config.json never takes the dashboard down.** *(S · bug)* From the error audit: one typo in config.json and
+   the page loaded nothing, the server died at start ("Traceback…" in the app's alert), uninstall stopped early. The
+   page says what is wrong with Undo last save. Spec: `~/Workspace/pr-watch-tools/specs/badconfig.md`.
+5. **Quit stops everything; opening the app starts it again.** *(S · behaviour)* The maintainer: "quit is dangerous, it
+   should shut down everything on quit". Quit = Shut down, then quit (asks first while a review runs); opening the app
+   powers it on again unless you had shut it down yourself; an update's relaunch is untouched. Spec:
+   `~/Workspace/pr-watch-tools/specs/quitstops.md`.
+6. **Your new PRs get a private review by themselves.** *(S · behaviour)* The maintainer: "why are my PRs not being
+   reviewed?" (three never had a private review: only a PR reviewed once was reviewed again after a push). With automatic
+   review on, every PR of yours gets one, behind the others' and after you stop pushing. Spec:
+   `~/Workspace/pr-watch-tools/specs/mineauto.md`.
+7. **The review timer never dies silently.** *(S · behaviour)* From the error audit: one hung tmux call killed the timer, and
+   in Manual, Pause or after hours nothing started it again, so a hung pass ran past its limit. Each beat reports and goes
+   on; the health check restarts a missing timer. Spec: `~/Workspace/pr-watch-tools/specs/keeptime.md`.
+8. **Error records close when the problem is fixed; a failed watcher reload is critical.** *(S · behaviour)* From the error
+   audit: a record closed only on its exact last message (a red dot that never went), and a refused reload after an
+   update counted as success. Spec: `~/Workspace/pr-watch-tools/specs/records.md`.
+9. **The tour walks through Settings too.** *(S · docs)* The maintainer: "the walkthrough guide needs to do the same" (cover
+   the settings). From the ⚙ stop the tour opens Settings and stops at each section, its key field lit, then Search and
+   the Save bar; it saves nothing. Spec: `~/Workspace/pr-watch-tools/specs/toursettings.md`.
+10. **Power and Pause are icon buttons; Quit is red.** *(S · polish)* The maintainer: "red to shut down, green to power on, and it
+    should be a button not just an icon", "quit should be red", "in the app itself, no need for the text on the shutdown
+    button". The header's power button loses its words; red while running, green while shut down; Pause shows pause / play icons ("you can use play/pause icons on check pause"); the
+    panel's Quit is red. Spec: `~/Workspace/pr-watch-tools/specs/powericon.md`.
+11. **The support bundle has the app's dashboard log; the app says why it could not start.** *(S · polish)* From the error
+    audit: the bundle missed the app's dashboard log, a crashing page request died in its thread, Open at Login and the
+    release step failed silently. Spec: `~/Workspace/pr-watch-tools/specs/bundle.md`.
+12. **The menu-bar panel, compact.** *(M · feature)* The maintainer: "this is too big for a tray app and layout is not smartly
+    utilized", then picked a mockup: "we like the status cards from C I want them in A", "I also like native menu stuff".
+    300 px, 12 px text: a toolbar line (Check now and Power with a background), four count tiles (your turn, reviewing, in line, my PRs), one-line PR rows, then native-menu rows
+    (Pause checks, Automatic review, Notifications switches; Dashboard, Logs, Errors, Settings, a red Quit). Look: mockups/panel/panel-final.png.
+    Spec: `~/Workspace/pr-watch-tools/specs/panelcompact.md`.
+13. **Docs: every Settings section explained, with its picture.** *(M · docs)* The maintainer: "docs need to cover settings
+    as well ... configuration can have subdirectories for each tab in configuration with a screenshot and explanation".
+    docs/configuration/<section>/README.md per Settings section: its picture, every field (what it gives first, then key,
+    default, rule from RULES); pictures retaken at each release. Spec: `~/Workspace/pr-watch-tools/specs/configdocs.md`.
+14. **Docs: every part of the dashboard explained, with its picture.** *(M · docs)* The maintainer: "everything needs to be
+    documented and explained with screenshots, well structured docs ... walkthrough is one thing, good documentation is
+    another". docs/using/<part>/README.md per part (header, cards, My PRs, review line, Errors, logs, panel, phone,
+    themes, updates, tour), each with its pictures, retaken at each release. Spec: `~/Workspace/pr-watch-tools/specs/usingdocs.md`.
+15. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
+    queues as well, just like horizontal scaling with pods, I want to choose how many agents work at the same time for
+    given jobs, like PR reviews and My PRs". Two lines, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
+    set on the Review line panel and in Settings; each pass in its own worktree. Spec:
+    `~/Workspace/pr-watch-tools/specs/pools.md`.
 
 ## Later (parked, not in the queue)
 

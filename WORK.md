@@ -48,20 +48,24 @@ item says its size and kind after its title; a new item goes in by the same rule
    fixes" (the prompts said "do not push"; the private review reads GitHub only). The prompts end with "commit and
    push"; a card at its reviewed head says "Fixed them? Commit and push: the next review starts by itself." Spec:
    `~/Workspace/pr-watch-tools/specs/minepush.md`.
-2. **The tour shows every part of the page.** *(S · docs)* The maintainer: "dont forget to update the tour while
+2. **What the review did says why.** *(S · feature)* The maintainer: "it would be nice to see why the agent is
+   performing these actions, not just that it is doing them", then yes to: every row says why, as what the review wanted
+   to know, never a verdict. The table becomes "What it did | Why | ×"; the skill asks for "<what> — to <why>". Spec:
+   `~/Workspace/pr-watch-tools/specs/whycol.md`.
+3. **The tour shows every part of the page.** *(S · docs)* The maintainer: "dont forget to update the tour while
    adding/removing features". Stops for what shipped without one (Power, working hours, My PRs, the logs, team
    presets), stale words fixed; from now on each item changes the tour with its feature. Spec:
    `~/Workspace/pr-watch-tools/specs/tourcatchup.md`.
-3. **The menu-bar panel uses the same interval picker as the dashboard.** *(S · polish)* The maintainer: "you didn't add
+4. **The menu-bar panel uses the same interval picker as the dashboard.** *(S · polish)* The maintainer: "you didn't add
    the same style picker for the check interval in menu bar view". The panel's preset pills go; its chip ends with the
    same "every 1m ▾" button and plain menu (with the after-hours value and moon), fitting the 380 px popover. Spec:
    `~/Workspace/pr-watch-tools/specs/panelpicker.md`.
-4. **Ages read in weeks past 7 days.** *(S · polish)* The maintainer, on "CI red · 126 d": "we should format this as well
+5. **Ages read in weeks past 7 days.** *(S · polish)* The maintainer, on "CI red · 126 d": "we should format this as well
    as we did with time, more than 24h 1d, 7d - 1w, max in weeks, months are variable, don't want to mess with
    calendars". s, min, h, d, then w from 7 days ("18 w"); never months; the page and setup.py the same. Spec:
    `~/Workspace/pr-watch-tools/specs/spans.md`.
 
-5. **Every failing check is a pill: red when required, amber when not.** *(M · behaviour)* The maintainer: "CI red
+6. **Every failing check is a pill: red when required, amber when not.** *(M · behaviour)* The maintainer: "CI red
    should ignore PR size labeler, its non blocking", then "we can display all the checks that fail, even those non
    required, but with another color, not red" (auth#210 sat under Author must fix with only the labeler failing). One
    pill per failing check, its click = GitHub's Details; only a red (required) one makes Author must fix. Spec:

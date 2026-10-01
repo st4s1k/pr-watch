@@ -209,12 +209,20 @@ details.quiet[open] > summary h2::before { transform: rotate(90deg); }
 .row .state { margin-left: auto; flex: none; color: var(--green); font-weight: 600; font-size: 12px; }
 .row .state.draft { color: var(--muted); }
 .clear { color: var(--muted); font-size: 13px; padding: 10px 14px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 18px; }
-/* why the cards are grey: over the cards only, the header and the controls stay usable; the cards under it stay
-   clickable (dimmed, as they were) */
-.prsbox { position: relative; min-width: 0; }
-.cover { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+/* why the cards are grey: over both columns (PRs, Repos, Recent), blurred and dimmed under it; the header, the
+   controls and the tabs row stay usable. The box keeps to the middle of the screen while the page scrolls */
+.prsbox { min-width: 0; }
+.grid { position: relative; }
+.cover { position: absolute; inset: 0; z-index: 5; border-radius: 14px; display: flex; flex-direction: column;
+  justify-content: center; background: color-mix(in srgb, var(--bg) 45%, transparent);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .cover { background: color-mix(in srgb, var(--bg) 70%, transparent); } }   /* no blur: the dim alone */
 .cover[hidden] { display: none; }
-.coverbox { pointer-events: auto; position: sticky; top: 90px; margin: 36px auto 0; width: max-content; max-width: min(460px, 92%);
+body.covered .grid { min-height: 180px; }
+body.covered .grid .card, body.covered .grid .row, body.covered .grid .timeline, body.covered .grid .repos { filter: none; opacity: 1; }
+.coverbox { position: sticky; top: calc(50vh - 50px); bottom: calc(50vh - 50px); margin: 24px auto; width: max-content;
+  max-width: min(460px, 92%); box-sizing: border-box;
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; padding: 14px 18px;
   background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
   font-size: 14px; text-align: center; }
@@ -702,8 +710,8 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
     </span></div>
 
   <div class="grid">
-    <div class="prsbox"><section id="prs" aria-label="Open PRs"></section>
-      <div class="cover" id="cover" hidden><div class="coverbox"><span class="spin" id="coverSpin" aria-hidden="true"></span><span id="coverLine" role="status"></span><span class="sub" id="coverSub"></span><button id="coverRetry" hidden title="Read GitHub again now">Retry</button><button id="coverLog" hidden title="The dashboard's log, where it says why it stopped">Open the log</button></div></div></div>
+    <div class="cover" id="cover" hidden><div class="coverbox"><span class="spin" id="coverSpin" aria-hidden="true"></span><span id="coverLine" role="status"></span><span class="sub" id="coverSub"></span><button id="coverRetry" hidden title="Read GitHub again now">Retry</button><button id="coverLog" hidden title="The dashboard's log, where it says why it stopped">Open the log</button></div></div>
+    <div class="prsbox"><section id="prs" aria-label="Open PRs"></section></div>
     <div class="side">
       <section><h2>Repos</h2><div class="panel repos" id="repoList"></div></section>
       <section><h2>Recent</h2><div class="panel"><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav><div class="timeline" id="timeline"></div></div></section>
@@ -948,7 +956,7 @@ function dataStale() {
   return secondsSince(state.fetchedAt) > limits().stale;
 }
 
-// ---------- the cover: why the cards are grey, over the cards only ----------
+// ---------- the cover: why the data is grey, over both columns, blurred ----------
 function appHandler() {                                // the desktop app's window: it opens the dashboard's log
   return window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app;
 }
@@ -982,6 +990,8 @@ function coverFacts() {                                // {line, sub, spin, retr
 function renderCover() {
   const f = coverFacts();
   $("cover").hidden = !f;
+  document.body.classList.toggle("covered", !!f);       // the cards under it are blurred, not each greyed
+  document.querySelector(".prsbox").inert = document.querySelector(".side").inert = !!f;   // nor reached by Tab
   if (!f) return;
   $("coverSpin").hidden = !f.spin;
   if ($("coverLine").textContent !== f.line) $("coverLine").textContent = f.line;   // said once, not every second

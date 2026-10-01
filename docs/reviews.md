@@ -67,7 +67,7 @@ inside tmux, so it survives a dashboard restart and you can open it.
 - No PR waits forever behind smaller ones: one in line for 15 min or more (`max_wait`; Settings → Reviews, **Goes
   first after waiting**) goes first, oldest first. Its card says **next in the background · waited 18 min, goes
   first**. Its wait counts only while it could start (not outside the working hours, not while it waits for its
-  author). Review now still goes before it.
+  author). Review now still goes before it, and so does **Go first** on a card in line.
 - A PR whose event came outside the working hours gets its pass when they start.
 
 **Wait while the author answers.** A new PR, or a push, reply or resolve with none of your comments open, starts its
@@ -177,7 +177,7 @@ The **My PRs** tab runs a background pass on a PR of yours in private mode (the 
 `bin/selfreview.py`). It takes the same limits as the other passes, one at a time, and counts toward the daily limit.
 It goes in line after every pass on someone else's PR: yours never makes theirs wait.
 
-- It starts only when no pass on someone else's PR may start; among yours, Review now first, then the ones in line
+- It starts only when no pass on someone else's PR may start; among yours, Review now (or Go first) first, then the ones in line
   for 15 min or more (oldest first), then smallest first.
   One that runs is never stopped: a PR that comes in meanwhile starts right after it.
 - Review now on yours while others wait: the card says **In line · after the others' reviews (2)** at once.

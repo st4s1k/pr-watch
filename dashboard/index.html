@@ -1355,7 +1355,7 @@ function cardOf(pr) {
   const bg = state.background || {}, key = `${pr.repo}#${pr.number}`;
   if (reviewNowSaid[key] && reviewNowSaid[key].facts !== cardFacts(pr)) delete reviewNowSaid[key];   // a push, a pass, a new limit: said no more
   const quiet = pr.queued && pr.queued.quietUntil;       // waits for its author: said again each second
-  const asked = pr.queued && pr.queued.asked && !quiet && bg.active && pr.turn !== "reviewing";   // Review now put it in line
+  const asked = sentAhead(pr.queued) && !quiet && bg.active && pr.turn !== "reviewing";   // Review now or Go first put it in line
   if (pr.queued && !asked && bg.active && pr.turn !== "reviewing") notes.push(quiet ? {quiet, unanswered: pr.queued.unanswered, open: pr.queued.open} : pr.queued.why === "hours"   // waits for a background pass
     ? `review: at ${((state.autoReview || {}).hours || {}).from || "the start of the hours"}, in the background`
     : pr.queued.retried ? "review: once more in the background (stopped at its time limit)"
@@ -1380,9 +1380,13 @@ function reviewNowHtml(pr, asked, label) {              // Review now on a Your 
   const bg = state.background || {}, key = `${pr.repo}#${pr.number}`, quiet = pr.queued && pr.queued.quietUntil;
   return asked ? `<button class="linkbtn revnow" disabled title="In line for a background review: the line under the title says when it starts">In line</button>`
     : reviewNowPending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
-    : bg.active && pr.turn === "me" && (!pr.queued || quiet || (!pr.queued.asked && (pr.queued.why === "hours" || ((state.autoReview || {}).hours || {}).active === false))) && !pr.claim   // also after a pass that was stopped or failed; waiting for its author: no wait; for the hours: now
-    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs${pr.level === "comments" ? `. Comments only (${esc(pr.levelWhy)}): comments, never a lock, an approval or a change request` : ""}">${label}${pr.level === "comments" ? " · comments only" : ""}</button>` : "";
+    : bg.active && pr.turn === "me" && (!pr.queued || quiet || (!sentAhead(pr.queued) && (pr.queued.why === "hours" || ((state.autoReview || {}).hours || {}).active === false))) && !pr.claim   // also after a pass that was stopped or failed; waiting for its author: no wait; for the hours: now
+    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs${pr.level === "comments" ? `. Comments only (${esc(pr.levelWhy)}): comments, never a lock, an approval or a change request` : ""}">${label}${pr.level === "comments" ? " · comments only" : ""}</button>`
+    : bg.active && pr.queued && !sentAhead(pr.queued) && !quiet && pr.queued.why === "auto" && hoursOn() && pr.turn !== "reviewing" && !pr.claim   // in line: sent to the front
+    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this one next, ahead of the others in line">Go first</button>` : "";
 }
+const sentAhead = q => !!(q && q.asked && (q.front || !q.retried));   // background.ahead(): a retry waits last unless Go first sent it
+const hoursOn = () => ((state.autoReview || {}).hours || {}).active !== false;
 function approveHtml(pr) {                              // a Ready for your approval card: your approval, at the reviewed head
   const key = `${pr.repo}#${pr.number}`;
   return pr.turn === "ready" ? `<button class="linkbtn approve" data-approve="${esc(key)}" data-head="${esc(pr.head)}" ${locks.has("approve:" + key) ? "disabled" : ""} title="Post your approval of ${esc(pr.head)}, the head its review found nothing outstanding in. A new push takes this away.">Approve</button>` : "";
@@ -1411,7 +1415,7 @@ function byline(pr) {                                  // "#215 by Lena Kim" und
 function queuedHtml(pr) {                               // Review now's answer, on its card at once: when its pass starts
   const bg = state.background || {}, q = pr.queued, running = (bg.running || []).map(k => k.replace("#", " #"));
   const manual = Number((state.watcher || {}).interval) === 0;
-  const place = q.place > 1 ? `${ordinal(q.place)} in line · ` : "";
+  const place = (q.front ? "you sent it to the front · " : "") + (q.place > 1 ? `${ordinal(q.place)} in line · ` : "");
   const ahead = q.place > 1 ? allPrs().filter(p => p.queued && p.queued.place === q.place - 1)
     .map(p => `${p.repo} #${p.number}`) : running;      // the one it starts after: the PR before it in line, or the pass
   const text = (state.watcher || {}).paused ? `Review queued · starts when you resume`
@@ -1514,9 +1518,9 @@ function mineCard(pr) {
   if (running) status = `${ICON.spinner} Reviewing in private · since ${esc(when(b.startedAt))}${b.asking ? " · may be waiting for your answer" : ""}`;
   else if (pushing && (q.why === "hours" || (state.watcher || {}).afterHours)) status = `In line · starts at ${esc(((state.autoReview || {}).hours || {}).from || "the start of the hours")}`
   else if (pushing) status = `<span data-minequiet="${esc(q.quietUntil)}">${esc(mineQuietText(q.quietUntil))}</span>`
-  else if (inLine) status = q.why === "hours" ? `In line · starts at ${esc(((state.autoReview || {}).hours || {}).from || "the start of the hours")}`
+  else if (inLine) status = (q.why === "hours" ? `In line · starts at ${esc(((state.autoReview || {}).hours || {}).from || "the start of the hours")}`
     : q.others ? `In line · after the others' reviews (${q.others})`   // yours never makes theirs wait
-    : q.place > 1 ? `In line · ${ordinal(q.place)}` : "In line · starts next";
+    : q.place > 1 ? `In line · ${ordinal(q.place)}` : "In line · starts next") + (q.front ? " · you sent it to the front" : "");
   else if (!r) status = "Not reviewed yet";
   else if (!pr.current) status = `Pushed since the review of ${short(r.head)}: <b>Review now</b> reviews ${short(pr.head)}`;
   else {
@@ -1530,7 +1534,9 @@ function mineCard(pr) {
     if (open) hint = `<div class="pushhint">Fixed them? Commit and push${pushNext(pr)}</div>`;   // the review reads GitHub, not the Mac
   }
   const said = reviewMineSaid[key] ? `<div class="bgline refused"><span class="meta">${esc(reviewMineSaid[key])}</span></div>` : "";
-  const button = running || inLine && !pushing ? "" : reviewMinePending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
+  const button = reviewMinePending.has(key) && !running ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
+    : inLine && !pushing && !sentAhead(q) && bg.active && q.why === "auto" && hoursOn() ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this one next, ahead of your others in line (the others' reviews still go first)">Go first</button>`
+    : running || inLine && !pushing && (sentAhead(q) || q.why === "auto" && hoursOn()) ? ""   // in line outside the hours: Review now starts it
     : bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this PR in private now, in the background: the findings show here, nothing goes to GitHub">Review now</button>`
     : !bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" disabled title="Private reviews run in the background: ${esc(bg.why || "they are off")}">Review now</button>` : "";
   return `<div class="card minecard${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}">
@@ -2527,7 +2533,7 @@ function renderPanel() {
     const bg = state.background || {};
     body.innerHTML = panelUpdate()
       + panelBand("me", "Your turn", me, pr => panelRow(pr, panelWhy(pr.reason, pr),
-          reviewNowHtml(pr, pr.queued && pr.queued.asked && !pr.queued.quietUntil && bg.active, "Review")),
+          reviewNowHtml(pr, sentAhead(pr.queued) && !pr.queued.quietUntil && bg.active, "Review")),
         "Nothing waits for you" + (asOf ? ` (as of ${when(asOf)})` : ""))
       + panelBand("ready", "Ready for your approval", ready, pr => panelRow(pr, panelWhy("nothing outstanding at " + pr.head, pr), approveHtml(pr)))
       + panelBand("reviewing", "Reviewing now", reviewing, pr => panelRow(pr, panelStep(pr),
@@ -3709,8 +3715,8 @@ const TOUR = [[
   {at: ["#pauseBtn", "#runBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away. Pause stops the checks and the notifications until you resume; updates still come."},
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
-  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: CI, Stale main, a change request, conflicts; a check's pill opens what GitHub's Details opens. Review now puts it ahead in line for a review."},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub, and it waits for the others' reviews in line. After a push it waits until you stop pushing; Review now does not wait. Its prompts fix, commit and push, so the next review sees the fix. A branch behind main says so in red, with a prompt that rebases it and pushes."},
+  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: CI, Stale main, a change request, conflicts; a check's pill opens what GitHub's Details opens. Review now puts it ahead in line for a review; on a card already in line, Go first sends it to the front."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub, and it waits for the others' reviews in line. After a push it waits until you stop pushing; Review now does not wait, and Go first sends one in line ahead of your others. Its prompts fix, commit and push, so the next review sees the fix. A branch behind main says so in red, with a prompt that rebases it and pushes."},
   {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, team presets, reviews, Jira, updates, your phone. This tour is there too, under Take the tour."},
 ], [
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},

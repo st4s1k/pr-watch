@@ -16,7 +16,8 @@
 #                                        pass now (claim released, lock dismissed), or closes its finished window
 #                   review-now <repo> <pr>               puts that PR in line for a background review pass,
 #                                        asks in press order, as its event would at any hour (nothing new,
-#                                        size, daily limit say at once why it does not start)
+#                                        size, daily limit say at once why it does not start); on a PR
+#                                        in line already it sends it to the front (Go first)
 #                   review-mine <repo> <pr>              a private review of your own PR (My PRs): nothing goes
 #                                        to GitHub; its findings show on the dashboard's My PRs page
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).

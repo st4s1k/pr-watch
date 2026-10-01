@@ -51,7 +51,7 @@ while someone looks at it.
                            line for a background pass, decided as its event would be, at any hour (the working hours
                            never hold it; with nothing new since its last pass, over the size or the daily limit
                            it does not start: the message says so), and started at once when no pass runs or starts
-                           and the watcher is not paused, or
+                           and the watcher is not paused; a PR in line already is sent to the front (Go first), or
                            {"action": "review-mine", "repo": "<short name>", "pr": <number>}: the My PRs page's Review
                            now: a private review of your own PR (bin/selfreview.py, nothing goes to GitHub), put in
                            line as Review now puts another's, or

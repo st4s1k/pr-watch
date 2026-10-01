@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: A PR in line can be sent to the front.
+Next: The review line, in one place.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,40 +43,37 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **A PR in line can be sent to the front.** *(S · feature)* The maintainer, on a PR (#66) waiting 28 min: "do you
-   see a button there saying review now?" (a PR in line has none, and the command refuses it: "in line already"). A card
-   in line keeps a **Go first** button; the command moves it too. Spec: `~/Workspace/pr-watch-tools/specs/gofirst.md`.
-2. **The review line, in one place.** *(S · feature)* The maintainer: "I want to have a watch queue visible somewhere,
+1. **The review line, in one place.** *(S · feature)* The maintainer: "I want to have a watch queue visible somewhere,
    cause I assume it is sequential not in parallel". A "Review line" panel above Repos: the pass running now, then the
    PRs in the order they start, each with why it is there or what it waits for; a click goes to its card. Spec:
    `~/Workspace/pr-watch-tools/specs/reviewline.md`.
-3. **The tour shows an example where the page has nothing to show.** *(S · feature)* The maintainer: "if there's nothing
+2. **The tour shows an example where the page has nothing to show.** *(S · feature)* The maintainer: "if there's nothing
    in YOUR TURN the tour should provide an example during the tour and other stuff like that" (a stop with nothing to
    point at is dropped today). An empty band, card, finding or line gets a sample tagged "Example" for that stop only,
    gone after it. Spec: `~/Workspace/pr-watch-tools/specs/tourexample.md`.
-4. **Docs: one folder per doc, shown when opened.** *(S · docs)* The maintainer: "organize docs better a dir with a readme
+3. **Docs: one folder per doc, shown when opened.** *(S · docs)* The maintainer: "organize docs better a dir with a readme
    and required images if any, so that it's displayed already when opened", "dir per doc I mean". docs/install/README.md
    with its pictures, and so on per doc; docs/README.md lists them; the picture scripts go to docs/development/; every
    link follows. Spec: `~/Workspace/pr-watch-tools/specs/docsdirs.md`.
-5. **The menu-bar panel uses the same interval picker as the dashboard.** *(S · polish)* The maintainer: "you didn't add
+4. **The menu-bar panel uses the same interval picker as the dashboard.** *(S · polish)* The maintainer: "you didn't add
    the same style picker for the check interval in menu bar view". The panel's preset pills go; its chip ends with the
    same "every 1m ▾" button and plain menu (with the after-hours value and moon), fitting the 380 px popover. Spec:
    `~/Workspace/pr-watch-tools/specs/panelpicker.md`.
-6. **Ages read in weeks past 7 days.** *(S · polish)* The maintainer, on "CI red · 126 d": "we should format this as well
+5. **Ages read in weeks past 7 days.** *(S · polish)* The maintainer, on "CI red · 126 d": "we should format this as well
    as we did with time, more than 24h 1d, 7d - 1w, max in weeks, months are variable, don't want to mess with
    calendars". s, min, h, d, then w from 7 days ("18 w"); never months; the page and setup.py the same. Spec:
    `~/Workspace/pr-watch-tools/specs/spans.md`.
 
-7. **Show all has Show less.** *(S · polish)* The maintainer: "having show all needs show less as well in my PRs". An
+6. **Show all has Show less.** *(S · polish)* The maintainer: "having show all needs show less as well in my PRs". An
    opened code box on My PRs folds again with Show less (kept across re-renders); other openers on the pages get their
    way back too. Spec: `~/Workspace/pr-watch-tools/specs/showless.md`.
-8. **Every failing check is a pill: red when required, amber when not.** *(M · behaviour)* The maintainer: "CI red
+7. **Every failing check is a pill: red when required, amber when not.** *(M · behaviour)* The maintainer: "CI red
    should ignore PR size labeler, its non blocking", then "we can display all the checks that fail, even those non
    required, but with another color, not red" (auth#210 sat under Author must fix with only the labeler failing). One
    pill per failing check, its click = GitHub's Details; only a red (required) one makes Author must fix. Spec:
    `~/Workspace/pr-watch-tools/specs/checkpills.md`.
 
-9. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
+8. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
    queues as well, just like horizontal scaling with pods, I want to choose how many agents work at the same time for
    given jobs, like PR reviews and My PRs". Two lines, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
    set on the Review line panel and in Settings; each pass in its own worktree. Spec:

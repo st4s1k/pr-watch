@@ -63,6 +63,8 @@ stopped or failed.
 - It goes ahead of the PRs that only came in (several cards: in the order you press them), and starts at once when no
   other review runs. Each card says its place.
 - It starts at any hour: the working hours pace only what runs by itself. The button reads **In line** until it starts.
+- A card already in line has **Go first** instead: it sends that PR to the front, as Review now would, and its card
+  says **you sent it to the front**. The review that runs goes on. On **My PRs** it moves yours ahead of your others.
 - With nothing new since its last pass (main that moved after your approval is not new), or over the size or the daily
   limit, it does not start, and the card says why at once.
 

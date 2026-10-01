@@ -271,6 +271,12 @@ shipped is in `CHANGELOG.md`.
   behind main (its Stale main check red, or main's head not in it) or in conflict with main says so in red, with Copy
   as prompt; that prompt rebases and pushes with --force-with-lease, as a rebase only on the Mac changes nothing.
   Why: the maintainer chose "only prompts ... or at least a message visible in UI red" over an Update branch button.
+- **My PRs: a colour and a word per state, what needs you first, every card folds.** Amber findings, red behind main
+  or conflicts, blue reviewing, grey queued or not reviewed, green clean, on the card's edge and in a word on its
+  first line. The ones that need you come first and open; the rest are one line. A click on the first line opens or
+  folds a card until its word changes; a `#my-prs/<repo>/<n>` link always opens it.
+  Why: the maintainer: "myprs are too crammed, it's blending everything together color-wise as well", then on the
+  mockup: "I want all of them to be collapsible".
 - **A session that ends early says why; a private review works in a folder of its own.** A review session's window
   stays after Claude Code ends, so its error shows the exit status and the last lines of its screen; a private
   review's error never speaks of a claim or a lock. A private review in pr-watch's own clone runs in a worktree of it,

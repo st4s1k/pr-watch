@@ -130,27 +130,56 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .card .acts .revnow svg, .card > .bgline.queued svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
 .card .why { margin: 4px 0 8px; font-size: 13.5px; font-weight: 550; }
 /* My PRs: a private review of your own PRs, findings per file */
-.band > .bandnote { margin: -6px 0 10px; font-size: 12.5px; color: var(--muted); }   /* My PRs: Private: nothing is posted on GitHub. */
-.card.minecard { border-left-color: var(--blue); }
-.card.minecard .why { color: var(--muted); font-weight: 500; }
-.card.minecard .why b { color: var(--text); font-weight: 600; }
-.card .pushhint { margin: -4px 0 8px; font-size: 12.5px; color: var(--muted); }   /* My PRs: Fixed them? Commit and push */
+/* one colour and one word per state (the card's edge, its first line); what needs you open, the rest one line each */
+.band.mine > h2 { text-transform: none; letter-spacing: -.01em; font-size: 18px; color: var(--text); margin: 0 0 4px; }
+.band.mine > h2 .n { font-weight: 500; }
+.band > .bandnote { margin: 0 0 16px; font-size: 13px; color: var(--text); }   /* 2 need you · 1 queued · private, nothing goes to GitHub */
+.band > .bandnote .priv { color: var(--muted); }
+.card.minecard { margin-bottom: 8px; padding: 10px 18px; }
+.card.minecard.open { margin-bottom: 16px; padding-bottom: 14px; }
+.card.minecard.s-amber { border-left-color: var(--amber); } .card.minecard.s-red { border-left-color: var(--red); }
+.card.minecard.s-blue { border-left-color: var(--blue); } .card.minecard.s-grey { border-left-color: var(--muted); }
+.card.minecard.s-green { border-left-color: var(--green); }
+.minecard > .top { align-items: center; gap: 10px; cursor: pointer; }
+.minecard > .top .title { font-weight: 500; } .minecard.open > .top .title { font-weight: 600; }
+.minecard .caret { flex: none; display: inline-flex; padding: 2px; margin: 0 -4px 0 -6px; border: 0; background: none; color: var(--muted);
+  cursor: pointer; border-radius: 5px; } .minecard .caret svg { width: 13px; height: 13px; transition: transform .15s; }
+.minecard.open .caret svg { transform: rotate(90deg); }
+.minecard .state { flex: none; font-size: 12.5px; font-weight: 650; display: inline-flex; align-items: center; gap: 4px; }
+.minecard .state svg { width: 12px; height: 12px; }
+.state.amber { color: var(--amber); } .state.red { color: var(--red); } .state.blue { color: var(--blue); }
+.state.grey { color: var(--muted); } .state.green { color: var(--green); }
+.minecard .mwhen { flex: none; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.minecard .top .acts { margin-left: 2px; }
+.minecard.open > :not(.top) { margin-left: 17px; }   /* under the title, past the › */
+.minecard.open > .byline { margin-top: 6px; }
+.minecard > .byline b { color: var(--text); font-weight: 600; }
+.card.minecard > .behind { margin: 10px 0 2px 17px; font-weight: 550; }
+.minecard > .bgline { margin-top: 10px; }
+.minecard > .foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 4px; }
+.minecard > .foot .linkbtn { margin-left: auto; font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
+.card .pushhint { font-size: 12.5px; color: var(--muted); }   /* My PRs: Fixed it? Commit and push */
+@media (max-width: 700px) {                             /* a phone: the state and its time go under the title */
+  .minecard > .top { flex-wrap: wrap; row-gap: 4px; } .minecard > .top .head { flex: 1 1 calc(100% - 90px); }
+  .minecard > .top .state { margin-left: 21px; } .minecard > .top .mwhen { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .minecard.open > :not(.top), .card.minecard > .behind { margin-left: 0; } .finding { padding: 8px 8px 10px 10px; }   /* the width for the text */
+}
 .card .behind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: -4px 0 8px; color: var(--red);
   font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }   /* My PRs: behind main, rebase; Copy as prompt after it */
 .card .behind a { color: inherit; }
 .card .behind .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
-.findings { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
-.findings .fhead { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; color: var(--muted); font-weight: 600; margin: 2px 0 4px; }
-.findings .fhead .linkbtn, .finding .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
-.findings .fhead .linkbtn { margin-left: auto; }
+.findings { margin-top: 12px; }
+.findings .fhead { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0 0 4px; }   /* the review's summary */
+.finding .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
 .linkbtn .robot { width: 13px; height: 13px; vertical-align: -2px; margin-left: 4px; }
-.ffile { margin: 10px 0 3px; overflow-wrap: anywhere; line-height: 1.3; }   /* the file name, its folder before it smaller */
+.ffile { margin: 16px 0 6px; overflow-wrap: anywhere; line-height: 1.3; }   /* the file name, its folder before it smaller */
 .ffile a { color: var(--text); text-decoration: none; } .ffile a:hover, .ffile a:hover .fdir { color: var(--blue); }
-.ffile .fdir { font-size: 11.5px; color: var(--muted); } .ffile .fname { font-size: 13px; font-weight: 600; }
-.finding { padding: 5px 0 5px 10px; border-left: 2px solid var(--line); margin: 0 0 6px 2px; min-width: 0;
-  scroll-margin-top: 12px; }   /* in normal flow; Show less brings its top back a little below the window's edge */
+.ffile .fdir { font-size: 11.5px; color: var(--muted); } .ffile .fname { font-size: 13.5px; font-weight: 650; }
+.finding { padding: 10px 12px 12px 14px; border-left: 3px solid var(--amber); background: var(--bg); border-radius: 0 10px 10px 0;
+  margin: 0 0 12px; min-width: 0; scroll-margin-top: 12px; }   /* its own block, amber edge; in normal flow, Show less brings its top back a little below the window's edge */
+.finding.marked { border-left-color: var(--line); }
 .finding .frow { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: flex-start; }
-.finding .ftext { flex: 1 1 16em; min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; }
+.finding .ftext { flex: 1 1 16em; min-width: 0; font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .finding .fline, .ffix .fline { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); margin-right: 6px; text-decoration: none; }
 .finding .fline:hover, .ffix a.fline:hover { color: var(--blue); }
 .finding .fnew { font-size: 11px; font-weight: 700; color: var(--blue); margin-right: 6px; text-transform: lowercase; }
@@ -163,7 +192,7 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .finding select { font: inherit; font-size: 12px; padding: 1px 6px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
 .finding.marked .ftext, .finding.marked pre { opacity: .55; }
 .finding.marked .ftext .fproblem { text-decoration: line-through; }
-.findings details { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.findings details { margin-top: 12px; font-size: 12.5px; color: var(--muted); }
 .ffix { padding: 3px 0 3px 10px; border-left: 2px solid var(--line); margin: 0 0 4px 2px; overflow-wrap: anywhere; }   /* a fixed finding */
 .ffix > svg { width: 11px; height: 11px; vertical-align: -1px; margin-right: 6px; color: var(--green); }
 pre.prompt { white-space: pre-wrap; max-height: 50vh; overflow: auto; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: var(--grey-bg); }
@@ -883,6 +912,7 @@ const ICON = {
   ext: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h4v4M13 3L7 9M11 10v3H3V5h3"/></svg>',
   gear: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.2"/>'
     + '<path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg>',
+  chevron: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3.5 10.5 8 6 12.5"/></svg>',
   hand: HAND_ICON,                                    // Manual (common.js: the time fields show it too)
 };
 const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], resolved: ["me", "check"], main: ["me", "main"],
@@ -1528,10 +1558,59 @@ const fixedShown = new Set();                           // "api#199 <head>": its
 function withFindings() {                               // the tab's badge, in PRs as on the other tabs: open findings at their head
   return (state.myPrs || []).filter(p => p.current && p.review && (p.review.findings || []).some(f => !f.mark)).length;
 }
+// one colour and one word per state, on the card's edge and first line; what needs you first (the maintainer: "myprs
+// are too crammed, it's blending everything together color-wise as well")
+function mineState(pr) {                                // {kind, word, colour, rank, needs, when}
+  const r = pr.review, b = pr.background, q = pr.queued, m = pr.behindMain;
+  const n = `#${pr.number}`, hoursFrom = () => ((state.autoReview || {}).hours || {}).from || "the start of the hours";
+  const open = r && pr.current ? (r.findings || []).filter(f => !f.mark).length : 0;
+  if (b && b.phase === "reviewing") return {kind: "reviewing", word: `${ICON.spinner}Reviewing`, colour: "blue", rank: 2,
+    needs: !!(b.asking || m), when: `${n} · since ${when(b.startedAt)}`};   // behind main: open, its red line in view
+  if (q) return {kind: "queued", word: "Queued", colour: "grey", rank: 3, needs: !!m,
+    when: `${n} · ${mineLineText(q, hoursFrom).replace(/^In line · /, "")}`};
+  if (open) return {kind: "findings", word: `${open} finding${open === 1 ? "" : "s"}`, colour: "amber", rank: 0, needs: true,
+    when: `${n} · ${when(r.reviewedAt)}`};
+  if (m) return {kind: "behind", word: m.conflicts ? "Conflicts" : "Behind main", colour: "red", rank: 1, needs: true,
+    when: r ? `${n} · ${when(r.reviewedAt)}` : n};
+  if (!r || !pr.current) return {kind: "unreviewed", word: "Not reviewed yet", colour: "grey", rank: 4, when: n};
+  return {kind: "clean", word: (r.findings || []).length ? "Nothing open" : "Nothing found", colour: "green", rank: 5,
+    when: `${n} · ${when(r.reviewedAt)}`};
+}
+function mineLineText(q, hoursFrom) {                   // "In line · 2nd": where a PR of yours waits, in its card's words
+  const pushing = q.pushes && q.quietUntil;
+  if (pushing && (q.why === "hours" || (state.watcher || {}).afterHours)) return `In line · starts at ${hoursFrom()}`;
+  if (pushing) return mineQuietText(q.quietUntil);
+  return (q.why === "hours" ? `In line · starts at ${hoursFrom()}`
+    : q.others ? `In line · after the others' reviews (${q.others})`   // yours never makes theirs wait
+    : q.place > 1 ? `In line · ${ordinal(q.place)}` : "In line · starts next") + (q.front ? " · you sent it to the front" : "");
+}
+const mineFold = {};                                    // "api#199": {kind, open}: your click, kept until its state changes
+function mineOpen(pr, s) {                              // what needs you is open, the rest folded, unless you clicked
+  const key = `${pr.repo}#${pr.number}`, choice = mineFold[key], kind = s.kind + " " + s.word;
+  if (choice && choice.kind !== kind) delete mineFold[key];   // a new state word: the rule again
+  return mineFold[key] ? mineFold[key].open : reviewMineSaid[key] ? true : !!s.needs;   // a refused Review now opens it
+}
 function renderMine() {
-  const prs = state.myPrs || [];
-  $("prs").innerHTML = `<div class="band mine"><h2>My PRs <span class="n">${prs.length || ""}</span></h2><p class="bandnote">Private: nothing is posted on GitHub.</p>`
-    + (prs.length ? prs.map(mineCard).join("") : '<div class="clear">No open PRs of yours in the watched repos</div>') + "</div>";
+  const prs = state.myPrs || [], want = flashWanted && flashWanted.mine ? `${flashWanted.repo}#${flashWanted.pr}` : "";
+  const shown = prs.map(pr => ({pr, s: mineState(pr)})).sort((a, b) => a.s.rank - b.s.rank);   // stable: the server's order within
+  if (want) { const hit = shown.find(x => `${x.pr.repo}#${x.pr.number}` === want);   // #my-prs/api/199 opens that card
+    if (hit) mineFold[want] = {kind: hit.s.kind + " " + hit.s.word, open: true}; }
+  const count = k => shown.filter(x => k(x.s)).length;
+  const parts = [[count(s => s.needs), "need you"], [count(s => s.kind === "reviewing" && !s.needs), "reviewing"],
+    [count(s => s.kind === "queued"), "queued"], [count(s => s.kind === "unreviewed"), "not reviewed"],
+    [count(s => s.kind === "clean"), "clean"]].filter(([c]) => c).map(([c, w]) => `${c} ${w}`);
+  $("prs").innerHTML = `<div class="band mine"><h2>My PRs <span class="n">${prs.length || ""}</span></h2><p class="bandnote">${parts.join(" · ")}`
+    + `<span class="priv">${parts.length ? " · p" : "P"}rivate, nothing goes to GitHub</span></p>`
+    + (prs.length ? shown.map(x => mineCard(x.pr, x.s)).join("") : '<div class="clear">No open PRs of yours in the watched repos</div>') + "</div>";
+  document.querySelectorAll(".minecard > .top").forEach(top => top.onclick = e => {   // the whole first line folds it,
+    if (e.target.closest("a, select, button:not(.caret)")) return;   // but the title link and the buttons
+    const card = top.parentElement, pr = prs.find(p => `${p.repo}#${p.number}` === card.dataset.key);
+    if (!pr) return;
+    const s = mineState(pr), keys = document.activeElement === top.querySelector(".caret");
+    mineFold[card.dataset.key] = {kind: s.kind + " " + s.word, open: !card.classList.contains("open")};
+    renderPrs();
+    if (keys) $(card.id).querySelector(".caret").focus();   // Enter or Space on ›: the focus stays on it
+  });
   document.querySelectorAll("[data-revmine]").forEach(button => button.onclick = () => reviewMine(button));
   document.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
   document.querySelectorAll("[data-term]").forEach(button => button.onclick = () => openTerminal(button));
@@ -1561,41 +1640,38 @@ function renderMine() {
   });
   flashCard();
 }
-function mineCard(pr) {
+function mineCard(pr, s = mineState(pr)) {
   const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, bg = state.background || {};
   const running = b && b.phase === "reviewing", inLine = q && !running, pushing = inLine && q.pushes && q.quietUntil;
-  const short = h => esc(String(h || "").slice(0, 7));
-  let status, hint = "";
-  if (running) status = `${ICON.spinner} Reviewing in private · since ${esc(when(b.startedAt))}${b.asking ? " · may be waiting for your answer" : ""}`;
-  else if (pushing && (q.why === "hours" || (state.watcher || {}).afterHours)) status = `In line · starts at ${esc(((state.autoReview || {}).hours || {}).from || "the start of the hours")}`
-  else if (pushing) status = `<span data-minequiet="${esc(q.quietUntil)}">${esc(mineQuietText(q.quietUntil))}</span>`
-  else if (inLine) status = (q.why === "hours" ? `In line · starts at ${esc(((state.autoReview || {}).hours || {}).from || "the start of the hours")}`
-    : q.others ? `In line · after the others' reviews (${q.others})`   // yours never makes theirs wait
-    : q.place > 1 ? `In line · ${ordinal(q.place)}` : "In line · starts next") + (q.front ? " · you sent it to the front" : "");
-  else if (!r) status = "Not reviewed yet";
-  else if (!pr.current) status = `Pushed since the review of ${short(r.head)}: <b>Review now</b> reviews ${short(pr.head)}`;
-  else {
-    const all = r.findings || [], open = all.filter(f => !f.mark).length;
-    status = `Reviewed at ${short(r.head)} · ${esc(when(r.reviewedAt))} · ` + (all.length
-      ? `<b>${all.length} finding${all.length === 1 ? "" : "s"}</b>${open !== all.length ? `, ${open} open` : ""}` : "<b>nothing found</b>");
+  const short = h => esc(String(h || "").slice(0, 7)), open = mineOpen(pr, s);
+  let byline = `${pr.lines} lines${pr.draft ? " · draft" : ""}`, hint = "";
+  if (running && b.asking) byline += " · may be waiting for your answer";
+  if (r && pr.current) {
+    const all = r.findings || [], left = all.filter(f => !f.mark).length;
+    byline += ` · reviewed at ${short(r.head)}` + (!all.length ? ": nothing found" : s.kind === "findings" && left === all.length ? ""
+      : `: ${all.length} finding${all.length === 1 ? "" : "s"}${left !== all.length ? `, ${left} open` : ""}`);
     if (r.previousHead) {
       const fresh = all.filter(f => f.since === "new").length, fixed = (r.fixed || []).length;
-      status += ` · since ${short(r.previousHead)}: ${fixed} fixed, ${fresh} new`;
+      byline += ` · since ${short(r.previousHead)}: ${fixed} fixed, ${fresh} new`;
     }
-    if (open) hint = `<div class="pushhint">Fixed them? Commit and push${pushNext(pr)}</div>`;   // the review reads GitHub, not the Mac
-  }
+    if (left) hint = `<span class="pushhint">Fixed ${left === 1 ? "it" : "them"}? Commit and push${pushNext(pr)}</span>`;   // the review reads GitHub, not the Mac
+  } else if (r) byline += ` · pushed since the review of ${short(r.head)}` + (s.kind === "unreviewed" ? `: <b>Review now</b> reviews ${short(pr.head)}` : "");
   const said = reviewMineSaid[key] ? `<div class="bgline refused"><span class="meta">${esc(reviewMineSaid[key])}</span></div>` : "";
   const button = reviewMinePending.has(key) && !running ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
     : inLine && !pushing && !sentAhead(q) && bg.active && q.why === "auto" && hoursOn() ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this one next, ahead of your others in line (the others' reviews still go first)">Go first</button>`
-    : running || inLine && !pushing && (sentAhead(q) || q.why === "auto" && hoursOn()) ? ""   // in line outside the hours: Review now starts it
+    : running ? (open ? "" : `<button class="linkbtn stop" data-bg="${esc(key)}" data-bg-act="review-stop" title="End this review now: its session closes (it stops by itself at ${esc(when(b.endsAt))})">Stop</button>`)
+    : inLine && !pushing && (sentAhead(q) || q.why === "auto" && hoursOn()) ? ""   // in line outside the hours: Review now starts it
     : bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this PR in private now, in the background: the findings show here, nothing goes to GitHub">Review now</button>`
     : !bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" disabled title="Private reviews run in the background: ${esc(bg.why || "they are off")}">Review now</button>` : "";
-  return `<div class="card minecard${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}">
-    <div class="top"><span class="tag">${esc(pr.repo)}</span>
-      <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>${button ? `<span class="acts">${button}</span>` : ""}</div>
-    <div class="byline">#${pr.number} · ${pr.lines} lines${pr.draft ? " · draft" : ""}</div>
-    <div class="why">${status}</div>${hint}${behindHtml(pr)}${said}${b ? bgHtml(pr) : ""}
-    ${r && !running ? findingsHtml(pr) : ""}</div>`;
+  const whenText = pushing && !(q.why === "hours" || (state.watcher || {}).afterHours)   // the wait's end ticks on (tick())
+    ? `#${pr.number} · <span data-minequiet="${esc(q.quietUntil)}" data-short>${esc(s.when.replace(/^#\d+ · /, ""))}</span>` : esc(s.when);
+  const findings = r && !running ? findingsHtml(pr) : "", copyAll = r && !running && (r.findings || []).some(f => !f.mark)
+    ? `<button class="linkbtn" data-copy="${esc(key)}" title="The open findings as one prompt, to paste into a coding assistant session open in this repo">Copy all as prompt${ICON.robot}</button>` : "";
+  return `<div class="card minecard s-${s.colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">
+    <div class="top"><button class="caret" aria-expanded="${open}" title="${open ? "Fold" : "Open"} this card">${ICON.chevron}</button><span class="tag">${esc(pr.repo)}</span>
+      <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>
+      <span class="state ${s.colour}">${s.word}</span><span class="mwhen">${whenText}</span>${button ? `<span class="acts">${button}</span>` : ""}</div>${open
+    ? `<div class="byline">${byline}</div>${behindHtml(pr)}${said}${b ? bgHtml(pr) : ""}${findings}${hint || copyAll ? `<div class="foot">${hint}${copyAll}</div>` : ""}` : ""}</div>`;
 }
 function mineQuietText(until) {                       // "In line · waits until you stop pushing · starts 16:07"
   if (Date.parse(until) <= Date.now()) return "In line · starts next";
@@ -1622,12 +1698,10 @@ function rebasePrompt(m) {                              // it pushes, as the fin
 }
 function findingsHtml(pr) {                             // per file: what is wrong, the fix, its line on GitHub, your mark
   const r = pr.review, all = r.findings || [], key = `${pr.repo}#${pr.number}`;
-  if (!all.length && !(r.fixed || []).length) return "";
+  if (!all.length && !(r.fixed || []).length && !r.summary) return "";   // a clean one keeps its summary
   const files = [...new Set(all.map(f => f.file || ""))];
-  const open = all.filter(f => !f.mark);
   const fileLink = f => f.link ? f.link.replace(/#L\d+$/, "") : pr.url;
-  let html = `<div class="findings"><div class="fhead">${r.summary ? esc(r.summary) : "Findings"}${open.length
-    ? `<button class="linkbtn" data-copy="${esc(key)}" title="The open findings as one prompt, to paste into a coding assistant session open in this repo">Copy all as prompt${ICON.robot}</button>` : ""}</div>`;
+  let html = `<div class="findings">${r.summary ? `<div class="fhead">${esc(r.summary)}</div>` : ""}`;   // Copy all: at the card's foot
   const fileHead = (file, item) => {                    // the folder muted before the name, both wrapping anywhere
     const cut = file.lastIndexOf("/") + 1;
     return `<div class="ffile">${file ? `<a href="${esc(fileLink(item))}" target="_blank" rel="noopener" title="${esc(file)}">${cut
@@ -1690,7 +1764,7 @@ async function reviewMine(button) {
   reviewMinePending.add(key); delete reviewMineSaid[key]; renderPrs();
   const body = await act("review-mine", null, {repo, pr: Number(pr)});
   reviewMinePending.delete(key);
-  if (body && !body.ok) reviewMineSaid[key] = body.message.replace(/^\S+ #\d+: /, "");
+  if (body && !body.ok) { reviewMineSaid[key] = body.message.replace(/^\S+ #\d+: /, ""); delete mineFold[key]; }   // said on the card, open
   renderPrs();
 }
 
@@ -2604,7 +2678,10 @@ setInterval(() => {                                   // keep the ages and the c
   });
   document.querySelectorAll(".lockbox .age[data-age], .pstep .age[data-age]").forEach(el => el.textContent = ago(el.dataset.age));
   document.querySelectorAll("[data-quiet]").forEach(el => el.textContent = quietText(el.dataset.quiet, el.dataset.unanswered, el.dataset.open));
-  document.querySelectorAll("[data-minequiet]").forEach(el => el.textContent = mineQuietText(el.dataset.minequiet));
+  document.querySelectorAll("[data-minequiet]").forEach(el => {
+    const text = mineQuietText(el.dataset.minequiet);
+    el.textContent = el.hasAttribute("data-short") ? text.replace(/^In line · /, "") : text;
+  });
   if (state.watcher.paused) renderHeader();
 }, 1000);
 setInterval(() => { if (!busy && !dialogBusy && !runBusy && !panelAsleep()) load(); }, 10000);
@@ -3914,7 +3991,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in line for a review; on a card already in line, Go first sends it to the front.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review, by itself with automatic review on: nothing of it goes to GitHub, and it waits for the others' reviews in line. After a push it waits until you stop pushing; Review now does not wait, and Go first sends one in line ahead of your others. Its prompts fix, commit and push, so the next review sees the fix. A branch behind main says so in red, with a prompt that rebases it and pushes."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each (a click opens or folds one). With automatic review on they are reviewed by themselves, after the others' reviews and once you stop pushing; Review now does not wait, Go first moves one ahead. Prompts fix, commit and push; a branch behind main says so in red, with a prompt to rebase."},
   {at: "#lineBox", title: "The review line.", text: "One pass at a time, in this order: the one running now, then the PRs in line, each with why it is there or what it waits for. A click goes to its card.",
     example: {say: "nothing is in line right now.", in: "#lineList", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},

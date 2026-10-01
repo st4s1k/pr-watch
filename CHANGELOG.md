@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### My PRs: room to breathe, a colour per state, every card folds
+- **Changed** Each card on My PRs has one colour, on its edge and in a word on its first line: amber "2 findings",
+  red "Behind main" or "Conflicts", blue "Reviewing", grey "Queued" or "Not reviewed yet", green "Nothing found".
+- **Changed** The cards that need you come first and open; the others fold to one line with their button (Stop,
+  Go first, Review now). A click on a card's first line opens or folds it, kept until its state changes.
+- **Changed** More room: each finding is its own block, the summary in normal weight, "Fixed it? Commit and push"
+  and Copy all as prompt on one line at the bottom; the heading counts what needs you, what runs and what waits.
+
 ## v1.45.0 · 2026-10-02
 
 ### The menu-bar icon says paused and shut down

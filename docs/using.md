@@ -70,8 +70,8 @@ stopped or failed.
 
 - **Review now** on one runs the same review as for others' PRs, but nothing goes to GitHub: no lock, no comment, no
   approval, no status. Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings.
-- The findings show per file: what is wrong, a small fix, a link to the line on GitHub. Mark each **Done** or **Not
-  relevant**; the tab's count is the ones still open.
+- The findings show per file: what is wrong, a small fix, a link to the line on GitHub; a long fix folds, **Show
+  all** opens it. Mark each **Done** or **Not relevant**; the tab's count is the PRs with findings still open.
 - **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: a prompt to paste into a coding
   assistant session already open in that repo. It fixes only that, adds or fixes the test, runs the tests, and does
   not push.

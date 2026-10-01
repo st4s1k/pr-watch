@@ -68,6 +68,13 @@ stopped or failed.
 - With nothing new since its last pass (main that moved after your approval is not new), or over the size or the daily
   limit, it does not start, and the card says why at once.
 
+**See what reviews next.** The **Review line** panel, above Repos. Reviews run one at a time.
+
+- First the pass running now: its step and since when. Then the PRs in the order they start, numbered, each with why
+  it is there or what it waits for ("Review now", "waits for its author until 15:40", "starts at 08:00", "private").
+- A click on a row goes to its card, on its repo's tab or My PRs when the tab you are on does not show it.
+- Under it, with a daily limit set: "4 of 10 passes today". With nothing running or waiting: "Nothing in line".
+
 **Review your own PR, in private.** The **My PRs** tab, after the repo tabs: your open PRs in the watched repos.
 
 - **Review now** on one runs the same review as for others' PRs, but nothing goes to GitHub: no lock, no comment, no
@@ -272,6 +279,7 @@ reviewed now.
 - The watcher's state and time, **Check now**, **Pause** / **Resume**, the interval, and the two switches.
 - **Your turn**, **Ready for your approval** and **Reviewing now** (its step and progress): 5 rows each, with
   **Review**, **Approve** or **Terminal**.
+- The **Review line**, compact: the pass running, then the PRs in line; a row opens its card on the dashboard.
 - A new release, with **Update**.
 - At the foot: **Dashboard**, **Logs**, **Errors**, **Settings** and **Quit**.
 

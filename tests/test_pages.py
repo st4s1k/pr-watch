@@ -2421,13 +2421,13 @@ class Pages(unittest.TestCase):
 
     def test_the_tour_lights_one_element_at_a_time_and_walks_by_keys(self):
         """Item: a guided tour. #tour (the first setup's way to the dashboard, the app's Take the Tour) dims the page
-        and lights one element, a card next to it: the 9 essentials, "1 of 9", then an optional More part. Next, Back,
+        and lights one element, a card next to it: the 9 essentials, "1 of 10", then an optional More part. Next, Back,
         the arrows, Escape and Skip tour; every step points at an element of the page; a step whose element is not
         shown is skipped; Settings → Take the tour starts it again. The card stays in the window, also on a phone, and
         reads 4.5:1 in every theme."""
         page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
         steps = page.js("TOUR.map(part => part.map(step => [step.title, tourTargets(step).length]))")
-        self.assertEqual([len(part) for part in steps], [9, 12])
+        self.assertEqual([len(part) for part in steps], [10, 12])
         for title, found in steps[0] + steps[1]:
             with self.subTest(step=title):
                 self.assertGreater(found, 0, "no element on the page")
@@ -2439,7 +2439,7 @@ class Pages(unittest.TestCase):
                                  " return parts.filter(p => !lit.includes(p)); })(%s)" % json.dumps(parts)), [])
         self.assertEqual(page.js("TOUR.flat().filter(s => /guard|\\bhold/i.test(s.title + ' ' + s.text)).map(s => s.title)"), [])
         self.assertIn("team preset", page.js("TOUR[1].find(s => s.title === 'Repos.').text"), "they live in Settings: named, not lit")
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "1 of 9", "The watcher's pulse.", "Next", True, True])
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "1 of 10", "The watcher's pulse.", "Next", True, True])
         self.assertEqual(page.js("location.hash"), "", "the tour starts once from the address")
         lit = ("(() => { const h = $('tourHole').getBoundingClientRect(), c = $('tourCard').getBoundingClientRect();"
                " const t = tourTargets(tourSteps[tourAt]).map(e => e.getBoundingClientRect());"
@@ -2449,13 +2449,13 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(lit), [True, True, True], "lit, the card in the window and beside it")
         self.assertTrue(page.js("$('page').inert && document.activeElement === $('tourNext')"))
         page.key("ArrowRight", 39)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["2 of 9", "How often it checks."])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["2 of 10", "How often it checks."])
         page.key("ArrowLeft", 37)
-        self.assertEqual(page.js(self.TOUR_NOW)[1], "1 of 9")
-        for _ in range(8):
+        self.assertEqual(page.js(self.TOUR_NOW)[1], "1 of 10")
+        for _ in range(9):
             page.click("#tourNext")
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "9 of 9", "Settings.", "Done", False, False])
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "10 of 10", "Settings.", "Done", False, False])
         page.click("#tourMore")
         self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 12", "Notifications."])
         for _ in range(11):
@@ -2464,9 +2464,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 12 of 12", "Support.", "Done", True])
         page.js("tourBegin(1)")
         page.key("ArrowLeft", 37)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["9 of 9", "Settings."], "Back from More: the last essential")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["10 of 10", "Settings."], "Back from More: the last essential")
         page.js("tourBegin(0); tourAt = 6; showTourStep(); tourSteps[6] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; 0")
-        page.wait("document.getElementById('tourCount').textContent === '7 of 8'")   # the card went: so does its step
+        page.wait("document.getElementById('tourCount').textContent === '7 of 9'")   # the card went: so does its step
         self.assertEqual(page.js("$('tourTitle').textContent"), "My PRs.")
         page.js("history.replaceState(null, '', location.pathname + location.search + '#errors');"
                 " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu: what it opens is on top
@@ -2483,7 +2483,7 @@ class Pages(unittest.TestCase):
         page.wait("cfgDrawn !== ''")
         page.click("#cfgTour")
         page.wait("!document.getElementById('tour').hidden")
-        self.assertEqual(page.js(self.TOUR_NOW)[:2], [False, "1 of 9"])
+        self.assertEqual(page.js(self.TOUR_NOW)[:2], [False, "1 of 10"])
         self.assertFalse(page.js("$('settings').classList.contains('open')"), "Settings closes first")
         page.js("tourBegin(1)")
         self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 10", "One tab per repo."], "Notifications and Working hours not shown: skipped")
@@ -2530,7 +2530,7 @@ class Pages(unittest.TestCase):
                     self.assertTrue(setup.js("new Promise(done => setTimeout(() => done($('tour').hidden), 600))"))
                 else:
                     setup.wait("!document.getElementById('tour').hidden")
-                    self.assertEqual(setup.js(self.TOUR_NOW)[1], "1 of 9")
+                    self.assertEqual(setup.js(self.TOUR_NOW)[1], "1 of 10")
             self.assertEqual(setup.errors(), [])
 
     def dialog(self, page, title):
@@ -4703,6 +4703,104 @@ class Pages(unittest.TestCase):
         self.assertNotIn("Desktop app", lead)
         self.assertEqual(page.errors() + setup.errors(), [])
 
+    LINE = ("(() => { const ago = m => new Date(Date.now() - m * 60000).toISOString();"
+            " const pr = (r, n) => state.repos.find(x => x.name === r).prs.find(p => p.number === n);"
+            " pr('api', 209).background = {phase: 'reviewing', startedAt: ago(5)};"
+            " pr('api', 209).lock = Object.assign({}, pr('api', 209).lock, {step: 3, of: 6});"
+            " pr('api', 215).queued = {why: 'auto', at: ago(9), place: 2};"
+            " pr('web', 81).queued = {why: 'auto', at: ago(2), place: 1, asked: true};"
+            " pr('web', 80).queued = {why: 'auto', at: ago(1), quietUntil: new Date(Date.now() + 600000).toISOString()};"
+            " state.myPrs[0].queued = {why: 'auto', at: ago(3), place: 3, private: true, others: 2};"
+            " state.background = Object.assign({}, state.background, {active: true, running: ['api#209']});"
+            " state.autoReview = Object.assign({}, state.autoReview, {maxPerDay: 10, today: 4}); })()")
+
+    def test_the_review_line_shows_the_pass_running_then_the_prs_in_the_order_they_start(self):
+        """The maintainer: "I want to have a watch queue visible somewhere, cause I assume it is sequential not in
+        parallel". A Review line panel above Repos: the pass running now first (its step, since when), then the PRs
+        in place order, each with why it is there or what it waits for; a private one says private; a click goes to
+        its card, on its own tab when this one does not show it; nothing in line says so; under it, the daily limit."""
+        page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
+        page.js("load = () => Promise.resolve(); 0")      # what the test sets stays
+        side = "[...document.querySelectorAll('.side > section > h2')].map(h => h.textContent)"
+        self.assertEqual(page.js(side)[:2], ["Review line", "Repos"], "above Repos")
+        page.js(self.LINE + "; render(); 0")
+        rows = "[...document.querySelectorAll('#lineList .item')].map(r => [r.querySelector('.pos').textContent, r.querySelector('.what').textContent, r.querySelector('.lwhy').textContent])"
+        found = page.js(rows)
+        self.assertEqual([row[1].split(" · ")[0] for row in found], ["api #209", "web #81", "api #215", "api #199", "web #80"],
+                         "the running pass, then by place, then the one that waits for its author")
+        self.assertEqual([row[0] for row in found], ["", "1", "2", "3", "4"])
+        self.assertRegex(found[0][2], r"^Reviewing now · step 3 of 6 · since \d\d:\d\d$")
+        self.assertEqual(found[1][2], "Review now")
+        self.assertEqual(found[3][2], "new push · private")
+        self.assertRegex(found[4][2], r"^waits for its author until \d\d:\d\d$")
+        self.assertEqual(page.js("document.querySelectorAll('#lineList .now svg').length"), 1, "the running one: a spinner")
+        # the numbers are the server's places, as on the cards (one not on the page leaves its gap); a pass that runs
+        # with no card yet still shows, unlinked; a PR running and in line again shows twice
+        page.js("(() => { const pr = (r, n) => state.repos.find(x => x.name === r).prs.find(p => p.number === n);"
+                " pr('web', 81).queued.place = 2; pr('api', 215).queued.place = 3; state.myPrs[0].queued.place = 4;"
+                " pr('api', 209).queued = {why: 'auto', at: 'x'}; state.background.running = ['api#209', 'web#99']; renderLine(); })()")
+        found = page.js(rows)
+        self.assertEqual([[row[0], row[1].split(" · ")[0]] for row in found],
+                         [["", "api #209"], ["", "web #99"], ["2", "web #81"], ["3", "api #215"], ["4", "api #199"],
+                          ["5", "web #80"], ["6", "api #209"]])
+        self.assertEqual([found[1][2], found[6][2]], ["Reviewing now · starting", "again after the pass that runs now"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#lineList .item.now')].map(r => r.tagName)"), ["A", "DIV"])
+        # outside the hours, as bin/background.py in_order(): smallest first, a retry after its time limit last
+        page.js("(() => { const pr = (r, n) => state.repos.find(x => x.name === r).prs.find(p => p.number === n);"
+                " state.repos.forEach(r => r.prs.forEach(p => { delete p.queued; delete p.background; })); delete state.myPrs[0].queued;"
+                " state.background.running = []; pr('api', 215).queued = {why: 'hours', at: 'x', retried: true};"
+                " pr('web', 81).queued = {why: 'hours', at: 'x'}; renderLine(); })()")
+        self.assertEqual([row[1].split(" · ")[0] for row in page.js(rows)], ["web #81", "api #215"])
+        for change, note in (("state.watcher.interval = 0", "Manual: the next one starts at a Check now"),
+                             ("state.watcher.paused = {since: 'x'}", "Paused: nothing starts until you resume")):
+            with self.subTest(note=note):
+                page.js(f"window.was = JSON.stringify(state.watcher); {change}; renderLine(); 0")
+                self.assertIn(note, page.js("[...document.querySelectorAll('#lineList .lfoot')].map(e => e.textContent)"))
+                page.js("state.watcher = JSON.parse(was); 0")
+        page.js(self.LINE + "; render(); 0")
+        self.assertEqual(page.js("[...document.querySelectorAll('#lineList .lfoot')].map(e => e.textContent)"), ["4 of 10 passes today"])
+        # a click: its card, on this tab when it shows here, else on its own tab
+        page.click('#lineList [data-line="1"]')
+        self.assertEqual(page.wait("document.querySelector('#pr-web-81.flash') && tab"), "all", "All shows it: no tab change")
+        page.js("chooseTab('web'); 0")
+        page.click('#lineList [data-line="2"]')
+        self.assertEqual(page.wait("document.querySelector('#pr-api-215.flash') && tab"), "api")
+        page.click('#lineList [data-line="3"]')
+        self.assertEqual(page.wait("document.querySelector('#mine-api-199.flash') && tab"), ":mine", "a private one: My PRs")
+        self.assertEqual(page.js("location.hash"), "#my-prs")
+        page.js("chooseTab('all'); 0")
+        # the other reasons, in the card's words
+        why = "(q => { state.repos.find(x => x.name === 'api').prs.find(p => p.number === 215).queued = q; renderLine(); return [...document.querySelectorAll('#lineList .item')].find(r => r.querySelector('.what').textContent.startsWith('api #215')).querySelector('.lwhy').textContent; })"
+        self.assertEqual(page.js(why + "({why: 'hours', at: 'x'})"), "starts at " + page.js("state.autoReview.hours.from || 'the start of the hours'"))
+        self.assertEqual(page.js(why + "({why: 'auto', at: 'x', place: 2, retried: true})"), "once more (stopped at its time limit)")
+        self.assertEqual(page.js(why + "({why: 'auto', at: 'x', place: 2, asked: true, front: true})"), "you sent it to the front")
+        self.assertRegex(page.js(why + "({why: 'auto', at: 'x', place: 2, waitingSince: new Date(Date.now() - 18 * 60000).toISOString()})"),
+                         r"waited 18 min, goes first$")
+        # widths and themes: nothing sticks out, the blue and the grey readable on the panel
+        outside = """(c => [...c.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(), b = c.getBoundingClientRect();
+            return r.width && (r.left < b.left - 0.5 || r.right > b.right + 0.5); }).map(e => e.className || e.tagName))(document.getElementById('lineList'))"""
+        for width in (1240, 390):
+            with self.subTest(width=width):
+                page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": width < 700})
+                page.js("render(); 0")
+                self.assertEqual(page.js(outside), [])
+                self.assertEqual(page.js("document.documentElement.scrollWidth <= innerWidth"), True)
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                page.js(f"applyTheme('{theme}')")
+                panel = page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="
+                                " getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))")
+                for sel in ("#lineList .now .lwhy", "#lineList .item:not(.now) .lwhy", "#lineList .what", "#lineList .lines", "#lineList .lfoot"):
+                    colour = page.js(f"getComputedStyle(document.querySelector('{sel}')).color")
+                    self.assertGreaterEqual(contrast(hexed(colour), hexed(panel)), 4.5, (sel, colour, panel))
+        page.js("state.repos.forEach(r => r.prs.forEach(p => { delete p.queued; delete p.background; }));"
+                " state.myPrs.forEach(p => { delete p.queued; }); state.background.running = []; state.autoReview.maxPerDay = null; renderLine(); 0")
+        self.assertEqual(page.js("document.getElementById('lineList').textContent"), "Nothing in line", "never hidden")
+        self.assertEqual(page.errors(), [])
+        mine = self.page(f"{self.url}#my-prs/api/199", ready="!!document.querySelector('.minecard')")
+        self.assertEqual(mine.wait("document.querySelector('#mine-api-199.flash') && tab"), ":mine", "the panel's link to a private one")
+        self.assertEqual(mine.errors(), [])
+
     # ---------- /panel: the menu-bar icon's panel ----------
 
     def panel(self, before=None):
@@ -4712,6 +4810,33 @@ class Pages(unittest.TestCase):
         page.call("Emulation.setDeviceMetricsOverride", {"width": 380, "height": 700, "deviceScaleFactor": 1, "mobile": False})
         page.js("panelShown(false); 0")
         return page
+
+    def test_the_panel_shows_the_review_line_compact(self):
+        """The menu-bar panel shows the same review line under its PR list: the running pass, then the line; each
+        row opens its card on the dashboard; nothing in line says so; nothing sticks out at 380 px."""
+        page = self.panel()
+        page.js(self.LINE + "; renderPanel(); 0")
+        found = page.js("[...document.querySelectorAll('.pline .pl')].map(a => [a.querySelector('.pos').textContent,"
+                        " a.querySelector('b').textContent, new URL(a.href).hash])")
+        self.assertEqual([row[:2] for row in found], [["", "api #209"], ["1", "web #81"], ["2", "api #215"], ["3", "api #199"],
+                                                      ["4", "web #80"]])
+        self.assertEqual([row[2] for row in found], ["#api/209", "#web/81", "#api/215", "#my-prs/api/199", "#web/80"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pband > h2')].pop().textContent"), "Review line",
+                         "under the PR list")
+        self.assertIn("4 of 10 passes today", page.js("document.querySelector('.pline').textContent"))
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                page.js(f"applyTheme('{theme}')")
+                panel = page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="
+                                " getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))")
+                for sel in (".pline .now .lwhy", ".pline .pl:not(.now) .lwhy", ".pline .pos", ".pline b"):
+                    colour = page.js(f"getComputedStyle(document.querySelector('{sel}')).color")
+                    self.assertGreaterEqual(contrast(hexed(colour), hexed(panel)), 4.5, (sel, colour, panel))
+        self.assertEqual(page.js("[...document.querySelectorAll('.pline *')].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5).length"), 0)
+        page.js("state.repos.forEach(r => r.prs.forEach(p => { delete p.queued; delete p.background; }));"
+                " state.myPrs.forEach(p => { delete p.queued; }); state.background.running = []; state.autoReview.maxPerDay = null; renderPanel(); 0")
+        self.assertEqual(page.js("document.querySelector('.pline').textContent"), "Nothing in line")
+        self.assertEqual(page.errors(), [])
 
     def test_the_panel_shows_the_chip_the_controls_and_the_bands(self):
         """The head (title, open the dashboard, the chip), Check now, Pause and the interval, the two switches; then
@@ -4735,7 +4860,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("$('panelOpen').getAttribute('href')"), f"/?t={self.token}")
         self.assertEqual(page.js("[...document.querySelectorAll('.pband')].map(b => [b.querySelector('h2').textContent,"
                                  " [...b.querySelectorAll('.prow')].map(r => r.querySelector('.tag').textContent + r.querySelector('.num').textContent)])"),
-                         [["Your turn 2", ["api#215", "api#209"]], ["Reviewing now 1", ["api#214"]]])
+                         [["Your turn 2", ["api#215", "api#209"]], ["Reviewing now 1", ["api#214"]], ["Review line", []]])
         row = "(n => [...document.querySelectorAll('.prow')].find(r => r.querySelector('.num').textContent === '#' + n))"
         [href, target, why, age] = page.js(f"""(() => {{ renderPanel(); const r = {row}(209);   // drawn and read in one go: a minute may turn meanwhile
             return [r.querySelector('.num').href, r.querySelector('.num').target, r.querySelector('.why').textContent,

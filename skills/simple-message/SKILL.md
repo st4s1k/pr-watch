@@ -163,3 +163,9 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
 - **"Eloquent" or "narrated" still means compact.** A Slack post stays at three or four short paragraphs: what it
   is, how it works in two sentences, one concrete example, a closing line. **Why:** 2026-10-01, a narrated Slack
   post about a skill came back with "need a more compact description".
+
+- **A Slack post about something the maintainer built follows their own format.** Normal capitals and sentences, no
+  bold, the name in inline code with a dash after it ("Built a small skill, `/open-channel` - coding sessions …"),
+  inline code for every command and literal value. The full lifecycle gets one sentence each: start, use, and end.
+  **Why:** 2026-10-01, the maintainer reformatted a skill's post that way themselves ("this is how I format it") and
+  pointed out "there's nothing in slack message about closing the channel".

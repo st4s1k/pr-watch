@@ -1,6 +1,6 @@
 # Troubleshooting
 
-The usual problems and their fix. Back to the [README](../README.md).
+The usual problems and their fix. Back to the [README](../../README.md).
 
 **The setup or `./install.sh` says gh is not logged in.**
 Press **Log in** on the setup page (it shows a one-time code and the GitHub page to enter it), or run

@@ -1,8 +1,10 @@
 # Development
 
-The tests, trying the pages by hand, the pictures, building the app, and releases. Back to the [README](../README.md).
+The tests, trying the pages by hand, the pictures, building the app, and releases.
+Back to the [README](../../README.md).
 
-> Working on pr-watch itself? Start with [`WORK.md`](../WORK.md): status, queue and rules, so any session can pick up.
+> Working on pr-watch itself? Start with [`WORK.md`](../../WORK.md): status, queue and rules, so any session can
+> pick up.
 
 ## Tests
 
@@ -47,17 +49,20 @@ tests/sandbox.py --keep --no-config -- /usr/bin/python3 dashboard/server.py --se
 The README and docs pictures are taken in headless Chrome, from the fixtures, and again at each release
 (`bin/release.sh`).
 
-- `docs/make-theme-preview.sh` builds `docs/themes.png`: one shot per theme, cut into diagonal slices by an HTML page.
-- `docs/make-screenshots.sh` takes the other six, in the Spring Night theme: the dashboard, one repo's tab, Settings,
-  the update dialog, the setup page and the menu-bar panel.
+- `docs/development/make-theme-preview.sh` builds `docs/using/themes.png`: one shot per theme, cut into diagonal
+  slices by an HTML page.
+- `docs/development/make-screenshots.sh` takes the other six, in the Spring Night theme: the dashboard, one repo's
+  tab, Settings, the update dialog, the setup page and the menu-bar panel.
 - Both show the version given in the header (default: the last release tag). For the same version, they give the
   same pictures again when nothing on the pages changed.
+- Each picture lives in the folder of the doc that shows it (the README links to it there); a new one goes to
+  `docs/using/` until it is moved to its doc. Both scripts and `bin/release.sh` put them there by that rule.
 
 By hand, after a change to the pages:
 
 ```bash
-docs/make-theme-preview.sh --version v1.2.0          # docs/themes.png
-docs/make-screenshots.sh --version v1.2.0            # the other six into docs/
+docs/development/make-theme-preview.sh --version v1.2.0   # docs/using/themes.png
+docs/development/make-screenshots.sh --version v1.2.0     # the other six, each into its doc's folder
 ```
 
 ## Building the app
@@ -89,9 +94,9 @@ before releases (`## <date> · <title>`) stay as they are.
 **Then:**
 
 1. It runs `tests/run.sh`.
-2. It takes the pictures again (`docs/make-theme-preview.sh` and `docs/make-screenshots.sh`, with `v1.2.0` in the
-   header). Without Google Chrome they stay as they are. A picture script that fails stops the release like a failing
-   test, with its log.
+2. It takes the pictures again (`make-theme-preview.sh` and `make-screenshots.sh` here, with `v1.2.0` in the
+   header), into a temp folder. Without Google Chrome they stay as they are. A picture script that fails stops the
+   release like a failing test, with its log.
 3. It checks that the upstream branch did not move meanwhile.
 4. It turns the heading into `## v1.2.0 · <date>` and commits it with the pictures that changed (the five with the
    header every time: it shows the new version) as "Release v1.2.0", and tags that commit `v1.2.0`.

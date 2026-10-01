@@ -1,6 +1,6 @@
 # Configuration
 
-Every key of `config.json`, how ⚙ Settings edits them, and team presets. Back to the [README](../README.md).
+Every key of `config.json`, how ⚙ Settings edits them, and team presets. Back to the [README](../../README.md).
 
 `config.json` is git-ignored; the app keeps it in `~/Library/Application Support/PR Watch`. The setup writes it.
 `config.example.json` shows every key with a `_help` line. Your team's real values live only in your copy; the example
@@ -48,7 +48,7 @@ is made up.
 | `review_level` | What a review may do: `full`, `comments` (never a lock, an approval or a change request) or `none` | `full` |
 | `auto_approve` | Auto approve: a review that finds nothing outstanding approves by itself; off (manual approve): you approve from the dashboard | `false` |
 | `groups` | `{name: [logins]}`: named lists of authors, used in rules | `{}` |
-| `rules` | `[{repo?, author? or group?, review_level?, auto_approve?}]`: settings per repo and author, most specific wins ([Reviews](reviews.md#what-a-review-may-do-per-repo-and-author)) | `[]` |
+| `rules` | `[{repo?, author? or group?, review_level?, auto_approve?}]`: settings per repo and author, most specific wins ([Reviews](../reviews/README.md#what-a-review-may-do-per-repo-and-author)) | `[]` |
 | `state_dir` | Logs, review state, switches, your own team presets | `~/.pr-watch` |
 | `label` | Name of the background job | `local.pr-watch` |
 | `auto_review` | Automatic reviews by a coding agent, see below | on, no limits |
@@ -76,7 +76,8 @@ More on each:
   `after_hours_interval` with no notifications but critical ones, and reviews wait
   for the morning. The same time twice means all day. A config from before reads `auto_review.hours`.
   `pr-watch-ctl.sh auto-review-hours 08:00 19:00` sets them.
-- **`notifications`**: a critical error notifies also when this is off. See [Using → Errors](using.md#errors).
+- **`notifications`**: a critical error notifies also when this is off.
+  See [Using → Errors](../using/README.md#errors).
 - **`errors.still_failing_minutes`**: an error that goes on notifies again after this many minutes (`0`: only the first
   time and when it works again).
 - **`state_dir`**: the app's is `~/Library/Application Support/PR Watch/state`.
@@ -95,9 +96,10 @@ More on each:
     one waiting (900, 15 min; 0: always smallest first). Its wait counts only while it could start.
   - `model` (`sonnet`, `opus`) and `effort` (`low` to `max`): what the background session runs with. Default: Claude
     Code's own.
-  - Defaults: on, 08:00–19:00, no limits, in the background. More in [Reviews](reviews.md).
-- **`session_list`**: one hook in `~/.claude/settings.json`. See [Reviews](reviews.md#the-list-of-waiting-prs-in-your-sessions).
-- **`phone_access`**: see [Using → Open on your phone](using.md#open-on-your-phone).
+  - Defaults: on, 08:00–19:00, no limits, in the background. More in [Reviews](../reviews/README.md).
+- **`session_list`**: one hook in `~/.claude/settings.json`.
+  See [Reviews](../reviews/README.md#the-list-of-waiting-prs-in-your-sessions).
+- **`phone_access`**: see [Using → Open on your phone](../using/README.md#open-on-your-phone).
 - **`update_check_interval`**: the watcher's looks for a new release of this tool, also while paused and in Manual;
   the dashboard also looks when it starts. Between two, a quick look every 5 min asks whether the release list changed.
   `0` turns all of them off. A value in `config.json` stays until you change it.

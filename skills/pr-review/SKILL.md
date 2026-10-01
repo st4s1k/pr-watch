@@ -14,8 +14,8 @@ metadata:
 Works in whichever service repo you are standing in. A pass on one PR starts with `start-pass` (§5): it prints
 these values with the rest the pass needs. Before that (picking a PR, a question), resolve them once, one
 command per Bash call, and write what each prints into the commands below where they say `$REPO`, `$ME`,
-`$TICKETS` or `$PRW`. The values come from the pr-watch `config.json` (see its docs/configuration.md; everything is
-also editable in the dashboard's Settings):
+`$TICKETS` or `$PRW`. The values come from the pr-watch `config.json` (see its docs/configuration/README.md; everything
+is also editable in the dashboard's Settings):
 
 <!-- one plain command per Bash call -->
 ```bash

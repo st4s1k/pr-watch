@@ -1,6 +1,6 @@
 # How it works
 
-The parts of PR watch, how they talk to each other, and where each file lives. Back to the [README](../README.md).
+The parts of PR watch, how they talk to each other, and where each file lives. Back to the [README](../../README.md).
 
 ## How it fits together
 

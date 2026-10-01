@@ -8,7 +8,7 @@
 #   ./install.sh --session-list      show the PRs waiting for you when you start Claude in a clone of a watched repo:
 #                                    one SessionStart hook in ~/.claude/settings.json, nothing in the repos
 #                                    (config.json "session_list"; the install follows it on or off)
-#   ./install.sh --skills            also install the repo's skills for Claude (a copy you may edit, see docs/reviews.md)
+#   ./install.sh --skills            also install the repo's skills for Claude (a copy you may edit, see docs/reviews/)
 #   ./install.sh --force-skills      like --skills, and replace existing skill folders (moved to a backup)
 #   ./install.sh --rules             print the permission rules a coding agent needs for this install
 #   ./install.sh --jira              ask for your Jira email and API token and save them (mode 600)

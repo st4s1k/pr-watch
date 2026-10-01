@@ -13,8 +13,8 @@ metadata:
 
 Never describe what a ticket says from its key, its title, or a branch name. Fetch it.
 
-The team's values come from the pr-watch `config.json` (docs/configuration.md there; also editable in the dashboard's
-Settings). Read them once:
+The team's values come from the pr-watch `config.json` (docs/configuration/README.md there; also editable in the
+dashboard's Settings). Read them once:
 
 ```bash
 CFG=~/.claude/skills/jira-ticket/config.sh

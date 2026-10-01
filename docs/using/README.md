@@ -1,7 +1,7 @@
 # Using the dashboard
 
 Every action on the dashboard, the health chip, Errors, Activity, the logs, the menu-bar panel and the phone.
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 ![Dashboard: your turn first, then reviews running, then the author's turn](dashboard-all.png)
 
@@ -48,7 +48,7 @@ notifications.
 **Silence notifications.** The **Notifications** switch. A critical error still notifies.
 
 **Stop, or limit, automatic reviews.** The **Automatic review** switch and its hours next to it, per repo **Auto
-review**, and the limits in ⚙ Settings. See [Reviews → On, off, or limited](reviews.md#automatic-review-on-off-or-limited).
+review**, and the limits in ⚙ Settings. See [Reviews → On, off, or limited](../reviews/README.md#automatic-review-on-off-or-limited).
 
 **Watch, stop or close a review running in the background.** On its card:
 
@@ -56,7 +56,7 @@ review**, and the limits in ⚙ Settings. See [Reviews → On, off, or limited](
   prompts; Esc and Tab go to the session; Close leaves it running.
 - **Stop** ends the pass. **Close** closes a finished one's window.
 - The tooltip has `tmux -L pr-watch attach -t pr-watch-web-77`, which opens it in a terminal.
-- More: [Reviews → Background review sessions](reviews.md#background-review-sessions).
+- More: [Reviews → Background review sessions](../reviews/README.md#background-review-sessions).
 
 **Review one PR now, in the background.** **Review now** on its card in **Your turn**, also after a pass that was
 stopped or failed.
@@ -103,6 +103,8 @@ stopped or failed.
 - **Colour themes**: Ocean Breeze, Cosmic, Steampunk, Spring, Spring Night.
 - This browser keeps your choice.
 
+![The dashboard in each theme](themes.png)
+
 **Read the logs.** **Events log** / **Actions log** open the Logs window: by day, filtered, new lines live, and
 **Show the file in Finder**.
 
@@ -110,7 +112,7 @@ stopped or failed.
 
 **See what pr-watch did under your name.** **Activity**, next to **Errors**. See [Activity](#activity).
 
-**Get the newest version.** **Update** in the top bar. See [Install → Updating](install.md#updating).
+**Get the newest version.** **Update** in the top bar. See [Install → Updating](../install/README.md#updating).
 
 ![One repo's tab](dashboard-tab.png)
 

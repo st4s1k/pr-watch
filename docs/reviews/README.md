@@ -1,7 +1,7 @@
 # Reviews with Claude Code
 
 Automatic reviews (optional): the skills, background sessions, a session you open, the limits and the permission rules.
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 **Run `./install.sh` in your own terminal**, not from inside a coding-agent session: in auto mode Claude Code refuses
 to install background jobs ("Unauthorized Persistence").
@@ -258,7 +258,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
   - Next to the fields: **active now**, **paused until 08:00** or **paused until tomorrow 08:00**.
   - A window across midnight works (22:00–06:00); the same time twice means all day.
   - Outside them a slow check runs (`after_hours_interval`; Off: no check until the hours start). See
-    [Configuration](configuration.md#the-keys).
+    [Configuration](../configuration/README.md#the-keys).
 - **The daily limit**: under the **Automatic review** switch, "3 / 5 today".
 
 **Every event says what happens next**, in the log, the notification and the PR card:

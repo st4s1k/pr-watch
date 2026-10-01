@@ -5,8 +5,8 @@ Settings with an older config, its Save after a change and its fields that break
 setup page's Your team box, Settings' Apply a team preset… and Team presets…), the setup page's Cancel, the Errors
 panel with its Health section and toasts, the Activity panel, the themes, the header and the controls row on one
 line (the links in the tabs row), the update dialog and What's new, the page with browser storage off, and the README
-pictures (docs/make-screenshots.sh, once for real). Without Google Chrome those are skipped. An error this process
-reports itself is announced to a file in its own temp folder, never on the screen."""
+pictures (docs/development/make-screenshots.sh, once for real). Without Google Chrome those are skipped. An error
+this process reports itself is announced to a file in its own temp folder, never on the screen."""
 import atexit
 import base64
 import json
@@ -5042,17 +5042,17 @@ class Pages(unittest.TestCase):
 @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
 class Pictures(unittest.TestCase):
     def test_the_readme_pictures_are_taken_each_at_its_size(self):
-        """docs/make-screenshots.sh and docs/make-theme-preview.sh, as bin/release.sh runs them: the six pictures
-        (the whole dashboard and the menu-bar panel as tall as they are, the others as the README had them; the
-        script stops on a page not in Spring Night), and themes.png with its shots,
-        each with v9.8.7 in its header (the setup page has none). A second run gives the same picture again."""
+        """docs/development/make-screenshots.sh and docs/development/make-theme-preview.sh, as bin/release.sh runs
+        them: the six pictures (the whole dashboard and the menu-bar panel as tall as they are, the others as the
+        README had them; the script stops on a page not in Spring Night), and themes.png with its shots, each with
+        v9.8.7 in its header (the setup page has none). A second run gives the same picture again."""
         out = tempfile.mkdtemp(prefix="pictures-")
         self.addCleanup(shutil.rmtree, out, True)
         shots, again = os.path.join(out, "shots"), os.path.join(out, "again")
         for script, args, headers in (("make-screenshots.sh", [out], 4),
                                       ("make-theme-preview.sh", [os.path.join(out, "themes.png"), shots], 7),
                                       ("make-screenshots.sh", ["--themes", "dark", again], 1)):
-            taken = subprocess.run([os.path.join(REPO, "docs", script), "--version", "v9.8.7", *args],
+            taken = subprocess.run([os.path.join(REPO, "docs", "development", script), "--version", "v9.8.7", *args],
                                    cwd=REPO, capture_output=True, text=True, timeout=300)
             self.assertEqual(taken.returncode, 0, taken.stdout + taken.stderr)
             self.assertEqual(taken.stdout.count(".png (header v9.8.7)\n"), headers, taken.stdout)

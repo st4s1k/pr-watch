@@ -56,7 +56,7 @@ review**, and the limits in ⚙ Settings. See [Reviews → On, off, or limited](
 - **Open terminal** shows that Claude session in the page. Type into it, answer its questions and permission
   prompts; Esc and Tab go to the session; Close leaves it running.
 - **Stop** ends the pass. **Close** closes a finished one's window.
-- The tooltip has `tmux attach -t pr-watch-web-77`, which opens it in a terminal.
+- The tooltip has `tmux -L pr-watch attach -t pr-watch-web-77`, which opens it in a terminal.
 - More: [Reviews → Background review sessions](reviews.md#background-review-sessions).
 
 **Review one PR now, in the background.** **Review now** on its card in **Your turn**, also after a pass that was

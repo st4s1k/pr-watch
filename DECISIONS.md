@@ -53,6 +53,10 @@ shipped is in `CHANGELOG.md`.
 - **Reviews run in the background.** When automatic review is on, the watcher starts the Claude session itself
   (inside tmux), and the dashboard has a terminal for it.
   Why: chosen over opening a Terminal window, which must stay open and uses usage while it waits.
+- **pr-watch's tmux sessions run on its own tmux server (`tmux -L pr-watch`), started from your home folder.** Never
+  the default server you use; sessions an older version left there are still found and closed.
+  Why: macOS counts everything on a tmux server pr-watch started as PR Watch's; the maintainer's own sessions on that
+  server built apps, and macOS said "PR Watch was prevented from modifying apps" (2026-10-01).
 - **The review advises; it does not rule.** Only the stale-main guard and the short "reviewing" lock may block a
   merge. Findings are comments.
   Why: the checker can be wrong; the stale-main check is the one thing it knows for sure.

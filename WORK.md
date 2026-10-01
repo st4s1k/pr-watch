@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; the queue is empty: it waits for new items.
+Next: The waiting overlay covers the whole page's data, blurred.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,20 +43,16 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **The App Management pop-up again: nothing may write into the app.** *(S · bug)* macOS said "PR Watch was prevented
-   from modifying apps on your Mac" again (2026-10-01 10:49, no update running; a My PRs private review was open). Every
-   entry point runs in a test from a read-only app copy and fails on any write; every script, the LaunchAgent, the app
-   launcher and the review sessions set PYTHONDONTWRITEBYTECODE before importing anything. Spec:
-   `~/Workspace/pr-watch-tools/specs/appwrite2.md`.
-2. **The waiting overlay covers the whole page's data, blurred.** *(S · bug)* The maintainer: "it is only in the column
+1. **The waiting overlay covers the whole page's data, blurred.** *(S · bug)* The maintainer: "it is only in the column
    with PRs, other elements are affected as well, maybe it could cover them all, blurring background instead of card".
    The overlay spans both columns (PRs, Repos, Recent) under the controls row, blurs them, and centres the message; the
    header and controls stay usable. Spec: `~/Workspace/pr-watch-tools/specs/overlay2.md`.
-3. **My PRs: the findings panel reads cleanly.** *(S · bug)* The maintainer: "this doesn't look good" (findings' code
+2. **My PRs: the findings panel reads cleanly.** *(S · bug)* The maintainer: "this doesn't look good" (findings' code
    boxes overlapped the next finding, file paths ran past the card, code lines were cut behind a thick scrollbar, the
    session line wrapped, an all-caps band heading). Findings in normal flow, file name with a muted folder that wraps,
    code that wraps (folded past ~12 lines), the usual session line, "My PRs 8" with a short muted line. Spec:
    `~/Workspace/pr-watch-tools/specs/mineview.md`.
+
 ## Later (parked, not in the queue)
 
 - **Public copy on the maintainer's public GitHub.** A separate public repository with no mention of internal

@@ -2951,15 +2951,15 @@ class Pages(unittest.TestCase):
         with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:
             json.dump({"pr-watch-api-209": {"session": "s-209", "limit": 30, "stay": 30, "startedAt": started,
                                             "name": "pr-watch-api-209", "repo": "api", "pr": 209}}, out)
-        self.assertEqual(box.run(["tmux", "new-session", "-d", "-s", "pr-watch-api-209", "-c", box.home, "sleep", "300"])
-                         .returncode, 0)
+        self.assertEqual(box.run(["tmux", "-L", "pr-watch", "new-session", "-d", "-s", "pr-watch-api-209", "-c", box.home,
+                                  "sleep", "300"]).returncode, 0)
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
         screen = "(document.querySelector('#termScreen .xterm-rows') || {}).textContent || ''"
         page.click("#pr-api-209 [data-term]")
         self.assertEqual(page.wait(f"({screen}).includes('attached to pr-watch-api-209') && "
                                    "document.getElementById('termTitle').textContent"), "api #209: its review session")
-        self.assertIn("tmux attach -t pr-watch-api-209", page.js("document.getElementById('termPath').textContent"))
+        self.assertIn("tmux -L pr-watch attach -t pr-watch-api-209", page.js("document.getElementById('termPath').textContent"))
         page.wait("document.activeElement && document.activeElement.classList.contains('xterm-helper-textarea')")
         page.call("Input.insertText", {"text": "yes"})
         page.key("Enter", 13)
@@ -2975,7 +2975,7 @@ class Pages(unittest.TestCase):
         self.assertTrue(box.wait_for(lambda: subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True,
                                                             text=True).stdout.strip()[:1] in ("", "Z"), timeout=10),
                         "its tmux client detached")
-        self.assertEqual(box.run(["tmux", "has-session", "-t", "=pr-watch-api-209"]).returncode, 0, "the session goes on")
+        self.assertEqual(box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=pr-watch-api-209"]).returncode, 0, "the session goes on")
         self.assertEqual(page.js("document.activeElement.dataset.term"), "api#209", "the focus back on its button")
         self.assertEqual(page.errors(), [])
 
@@ -3004,7 +3004,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('#pr-api-209 .lockbox .what').textContent"), "Starting in the background")
         [term, stop] = line("api-209")                    # no claim yet: no "by session", no "running in background"
         self.assertEqual((term[0], stop[0]), ("Open terminal", "Stop"))
-        self.assertTrue(term[1].startswith("Open the review's terminal: tmux pr-watch-api-209 (tmux attach -t pr-watch-api-209 in a terminal opens it too)."), term)
+        self.assertTrue(term[1].startswith("Open the review's terminal: tmux pr-watch-api-209 (tmux -L pr-watch attach -t pr-watch-api-209 in a terminal opens it too)."), term)
         self.assertIn("it stops by itself at ", stop[1])
         claimed = ("(() => { state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 209) p.claim = {session: '35fba710-0000-4000-8000-000000000001', at: new Date().toISOString()}; }));"
                    " render(); const b = document.querySelector('#pr-api-209 .lockbox');"
@@ -4484,14 +4484,14 @@ class Pages(unittest.TestCase):
         page.click("#panelLogs")
         self.assertEqual(page.js("opened.pop()"), [f"/logs?t={self.token}#events", "prwatch-logs", "popup,width=1000,height=760"])
         self.assertTrue(page.js("$('panelQuit').hidden"), "a browser has no app to quit")
-        page.js("(p => p.background = {phase: 'reviewing', name: 'pr-watch-api-214', attach: 'tmux attach -t pr-watch-api-214'})"
+        page.js("(p => p.background = {phase: 'reviewing', name: 'pr-watch-api-214', attach: 'tmux -L pr-watch attach -t pr-watch-api-214'})"
                 "(state.repos.find(r => r.name === 'api').prs.find(p => p.number === 214)); renderPrs(); 0")
         self.assertEqual(page.js("(a => [a.textContent, a.getAttribute('href')])(document.querySelector('.pband.reviewing .acts a'))"),
                          ["Terminal", f"/?t={self.token}#api/214/terminal"], "a pass of this Mac: its terminal, on the dashboard")
         self.assertEqual(page.errors(), [])
         dashboard = self.page()                            # the dashboard at #api/214/terminal: that card's Open terminal
         dashboard.js("openTerminal = button => { window.termOpened = button.dataset.term; };"
-                     " (p => p.background = {phase: 'reviewing', name: 'pr-watch-api-214', attach: 'tmux attach -t pr-watch-api-214'})"
+                     " (p => p.background = {phase: 'reviewing', name: 'pr-watch-api-214', attach: 'tmux -L pr-watch attach -t pr-watch-api-214'})"
                      "(state.repos.find(r => r.name === 'api').prs.find(p => p.number === 214)); location.hash = '#api/214/terminal'; 0")
         self.assertEqual(dashboard.wait("window.termOpened"), "api#214")
         self.assertEqual(dashboard.js("location.hash"), "#api/214", "a reload does not open it again")

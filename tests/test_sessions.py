@@ -921,6 +921,10 @@ class Background(unittest.TestCase):
         [timer] = [args for args in self.box.tmux() if args[0] == "new-session" and TIMER in args]
         for started in (start, timer):                    # the scripts they run write no __pycache__ into the app
             self.assertIn("PYTHONDONTWRITEBYTECODE=1", [started[at + 1] for at, arg in enumerate(started) if arg == "-e"])
+        calls = self.box.lines("tmux.log")                # pr-watch's own tmux server, started from your home folder
+        self.assertEqual({entry["server"] for entry in calls if entry["args"][0] != "has-session"}, {"pr-watch"})
+        self.assertNotIn("", {entry["server"] for entry in calls}, "always -L: in a pane, a bare call goes to its $TMUX")
+        self.assertEqual({os.path.realpath(entry["cwd"]) for entry in calls}, {os.path.realpath(self.box.home)})
         [run] = self.box.wait_for(lambda: [entry for entry in self.box.lines("claude.log") if "args" in entry], step=0.1)
         self.assertEqual(start[start.index("-c") + 1], os.path.join(self.box.state, "checkouts", "api"),
                          "no folder in the config: a clone pr-watch keeps")
@@ -977,7 +981,7 @@ class Background(unittest.TestCase):
         self.assertEqual(sorted(self.sessions()), ["pr-watch-api-220", "pr-watch-api-221"])
         listed = self.box.run([CTL, "status"], env={"PR_WATCH_NOW": self.clock, "TZ": "UTC"}).stdout
         self.assertIn("Background review sessions: on (tmux)\n  api#220: done, open for questions until 10:31 "
-                      "(tmux attach -t pr-watch-api-220)\n  api#221: ", listed)
+                      "(tmux -L pr-watch attach -t pr-watch-api-220)\n  api#221: ", listed)
         self.assertEqual(self.box.unhandled(), [])
 
     def test_a_pass_does_its_bookkeeping_in_two_calls(self):
@@ -1062,7 +1066,7 @@ class Background(unittest.TestCase):
     def test_a_session_that_fails_is_cleaned_up_and_the_next_pr_starts(self):
         self.new_pr(220, 5)
         self.cycle(FAKE_CLAUDE="fail")
-        self.assertTrue(self.box.wait_for(lambda: self.box.run(["tmux", "has-session", "-t", "=pr-watch-api-215"]).returncode,
+        self.assertTrue(self.box.wait_for(lambda: self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=pr-watch-api-215"]).returncode,
                                           step=0.1), "Claude Code exited")
         self.set_clock(minutes=1)
         self.cycle()
@@ -1389,7 +1393,7 @@ class Background(unittest.TestCase):
     def test_a_session_that_dies_mid_pass_leaves_no_claim_or_lock(self):
         self.cycle(FAKE_CLAUDE="hang")
         self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
-        self.box.run(["tmux", "kill-session", "-t", "=pr-watch-api-215"])
+        self.box.run(["tmux", "-L", "pr-watch", "kill-session", "-t", "=pr-watch-api-215"])
         self.set_clock(minutes=1)
         self.cycle()
         self.assertEqual((self.claims(), len(self.dismissals()), self.sessions()), ([], 1, {}))
@@ -1402,7 +1406,7 @@ class Background(unittest.TestCase):
 
     def test_a_failed_session_leaves_the_lock_of_a_session_that_claimed_since(self):
         self.cycle(FAKE_CLAUDE="fail")                                      # it dies before its claim
-        self.assertTrue(self.box.wait_for(lambda: self.box.run(["tmux", "has-session", "-t", "=pr-watch-api-215"]).returncode,
+        self.assertTrue(self.box.wait_for(lambda: self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=pr-watch-api-215"]).returncode,
                                           step=0.1))
         hand = self.box.run(["bash", "-c", ON_EVENT, "on-event", "hand-session"], env={"PR_WATCH_NOW": self.clock})
         self.assertEqual((hand.returncode, len(self.locks())), (0, 1), hand.stderr)
@@ -1426,7 +1430,7 @@ class Background(unittest.TestCase):
         self.box.edit_config(lambda c: c["auto_review"].update(session_minutes=10))
         self.cycle(FAKE_CLAUDE="hang", PR_WATCH_BEAT="0.2")                 # Manual or a pause: no cycle after this one
         self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
-        self.assertEqual(self.box.run(["tmux", "has-session", "-t", "=" + TIMER]).returncode, 0)
+        self.assertEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + TIMER]).returncode, 0)
         self.set_clock(minutes=10)
         self.assertTrue(self.box.wait_for(lambda: not self.sessions(), step=0.1))
         self.assertEqual((self.closed(), self.claims(), len(self.dismissals())), (["pr-watch-api-215"], [], 1))
@@ -1435,8 +1439,28 @@ class Background(unittest.TestCase):
         self.assertEqual(self.queued(), [215], "the next check starts its one more try")
         self.assertTrue(self.box.wait_for(lambda: self.notes("api #215: review stopped after 10 min; it gets one more try"),
                                           step=0.1))
-        self.assertTrue(self.box.wait_for(lambda: self.box.run(["tmux", "has-session", "-t", "=" + TIMER]).returncode,
-                                          step=0.1), "no session left: it ends")
+        self.assertTrue(self.box.wait_for(lambda: self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + TIMER])
+                                          .returncode, step=0.1), "no session left: it ends")
+
+    def test_sessions_an_older_version_left_on_the_default_tmux_server(self):
+        """Item: macOS said "PR Watch was prevented from modifying apps" while the maintainer's own tmux sessions ran
+        on the server a review had started: pr-watch now runs its own (tmux -L pr-watch). A pass a version before
+        started on the default server is still seen and stopped there; its time keeper is replaced by one on
+        pr-watch's server (the old one would not see the sessions there)."""
+        old = self.box.run(["tmux", "new-session", "-d", "-s", TIMER, "sleep", "60"])
+        self.assertEqual(old.returncode, 0, old.stderr)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.claims(), step=0.1))
+        self.assertNotEqual(self.box.run(["tmux", "has-session", "-t", "=" + TIMER]).returncode, 0, "the old keeper went")
+        self.assertEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + TIMER]).returncode, 0)
+        fake = os.path.join(self.box.home, ".fake-gh", "tmux")
+        os.replace(os.path.join(fake, "sessions-pr-watch.json"), os.path.join(fake, "sessions.json"))   # as an older
+        self.assertEqual(self.box.run(["tmux", "has-session", "-t", "=pr-watch-api-215"]).returncode, 0)  # one started it
+        self.stop(215)
+        self.assertNotEqual(self.box.run(["tmux", "has-session", "-t", "=pr-watch-api-215"]).returncode, 0, "stopped there")
+        self.assertIn({"args": ["kill-session", "-t", "=pr-watch-api-215"], "server": "default"},
+                      [{key: entry[key] for key in ("args", "server")} for entry in self.box.lines("tmux.log")])
+        self.assertEqual(self.sessions(), {})
 
     def test_a_pass_with_no_claim_after_3_min_may_be_waiting_for_an_answer(self):
         self.cycle(FAKE_CLAUDE="ask")                                       # a question on its screen: trust this folder?
@@ -1572,7 +1596,7 @@ class Background(unittest.TestCase):
     def test_a_window_closed_by_hand_is_dropped(self):
         self.cycle()
         self.assertTrue(self.pass_over("pr-watch-api-215"))
-        self.box.run(["tmux", "kill-session", "-t", "=pr-watch-api-215"])
+        self.box.run(["tmux", "-L", "pr-watch", "kill-session", "-t", "=pr-watch-api-215"])
         self.set_clock(minutes=1)
         self.cycle()
         self.assertEqual(self.sessions(), {}, "not left on the card as open for questions")
@@ -1753,7 +1777,7 @@ class Background(unittest.TestCase):
         self.cycle(FAKE_CLAUDE="hang")                                      # 215's one more try
         self.assertTrue(self.box.wait_for(lambda: self.claims(), step=0.1))
         self.transcript("pr-watch-api-215", ("Bash", {"command": "rm /state/died"}, self.DENIED))
-        self.box.run(["tmux", "kill-session", "-t", "=pr-watch-api-215"])
+        self.box.run(["tmux", "-L", "pr-watch", "kill-session", "-t", "=pr-watch-api-215"])
         self.set_clock(minutes=12)
         self.cycle()
         self.assertIn("api PR 215: background review failed: the session ended before its pass did (tmux "

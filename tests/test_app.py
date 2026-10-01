@@ -45,6 +45,13 @@ def files_in(folder):
             for where, _, names in os.walk(folder) for name in names}
 
 
+def tree(folder):
+    """files_in(), and each folder's entries and modification time: a file made and removed again shows too."""
+    found = files_in(folder)
+    found.update({where: (sorted(folders + names), os.stat(where).st_mtime) for where, folders, names in os.walk(folder)})
+    return found
+
+
 class App:
     """What the tests of the app share: a sandbox with the app's settings folder, an Applications folder, and
     the app's own copy of pr-watch run as the app runs it (PR_WATCH_CONFIG empty: the app's default)."""
@@ -758,6 +765,67 @@ class Unbuilt(unittest.TestCase, App):
                                "health"], env=env, cwd=self.box.home)   # imports setup, background and update
         self.assertIn("gh", health.stdout + health.stderr)
         self.assertEqual([where for where, folders, _ in os.walk(self.app) if "__pycache__" in folders], [])
+
+    def test_a_read_only_app_is_never_written(self):
+        """Item (again, 2026-10-01, no update running, a My PRs private review open): every entry point runs from
+        an app whose files are read-only, from inside it as the app starts its dashboard: the watcher's check with
+        a background and a private review, the dashboard's pages and controls, health, the update check and its
+        quick look, the support bundle. None of them changes the app, and none meets a refused write. The cause it
+        was: pr-watch's sessions ran on the default tmux server, started from inside the app, so the maintainer's
+        own tmux sessions on it were PR Watch's in macOS's eyes; its tmux calls now go to its own server."""
+        inside = os.path.join(self.app, PART)
+        state = os.path.join(self.support, "state")
+        shutil.copytree(self.box.state, state, dirs_exist_ok=True)   # the seeded state: api #215 is new since then
+        self.box.background_on()
+        self.configure()
+        for where, _, names in os.walk(self.app):
+            for name in names + [""]:
+                os.chmod(os.path.join(where, name), os.stat(os.path.join(where, name)).st_mode & ~0o222)
+        self.addCleanup(lambda: run("chmod", "-R", "u+w", self.app))  # the sandbox can go
+        env = dict(self.env, PYTHONDONTWRITEBYTECODE="", PR_WATCH_NOW="2026-09-25T10:00:00Z", PR_WATCH_BEAT="3600")
+        before, said = tree(self.app), []
+
+        def py(script, *args):
+            done = self.box.run(["/usr/bin/python3", os.path.join(inside, "bin", script), *args], env=env, cwd=inside)
+            said.append(f"{script} {' '.join(args)}: {done.returncode}\n{done.stdout}{done.stderr}")
+            return done
+
+        def ended(name):
+            try:
+                with open(os.path.join(state, "background", "sessions.json")) as source:
+                    return json.load(source).get(name, {}).get("passEndedAt")
+            except (OSError, ValueError):
+                return None
+        self.assertEqual(py("pr-watchd.py").returncode, 0, said[-1])
+        self.assertTrue(self.box.wait_for(lambda: ended("pr-watch-api-215"), timeout=20, step=0.1), said[-1])
+        proc, base, token = self.box.start_server(env=env, repo=inside)   # its cwd: inside the app, as the app starts it
+        client = Client(base, token)
+        for page in ("/", "/panel", "/logs", "/setup", "/api/status", "/api/live", "/api/summary", "/api/config",
+                     "/api/refs", "/api/errors", "/api/presets", "/api/health", "/api/logs?name=actions",
+                     "/api/activity", "/api/phone", "/api/setup/state"):
+            said.append(f"{page}: {client.call(page)[0]}")
+        for body in ({"action": "review-mine", "repo": "api", "pr": 199}, {"action": "support-bundle"},
+                     {"action": "pause"}, {"action": "resume"}, {"action": "run"}):
+            said.append(f"{body}: {client.call('/api/action', body)}")
+        said.append(f"update check: {client.call('/api/update/check', {})}")
+        self.assertEqual(py("pr-watchd.py").returncode, 0, said[-1])   # the private review starts at this check
+        self.assertTrue(self.box.wait_for(lambda: ended("pr-watch-api-199"), timeout=20, step=0.1), "\n".join(said))
+        self.box.stop(proc)
+        for args in (("prwatch.py", "health"), ("update.py", "check"), ("update.py", "quick-check"),
+                     ("update.py", "status"), ("setup.py", "check", "--json")):
+            py(*args)
+        self.assertEqual(tree(self.app), before, "nothing is written into the app")
+        calls = [entry for entry in self.box.lines("tmux.log") if entry["args"] != ["-V"]]   # -V starts no server
+        self.assertEqual({entry["server"] for entry in calls if entry["args"][0] != "has-session"}, {"pr-watch"})
+        self.assertEqual({os.path.realpath(entry["cwd"]) for entry in calls}, {os.path.realpath(self.box.home)})
+        logs = said + [json.dumps(entry) for entry in self.box.lines("claude.log")]
+        for name in ("errors.log", "actions.log", "dashboard.log", "pr-watchd.out"):
+            if os.path.exists(os.path.join(state, name)):
+                with open(os.path.join(state, name)) as source:
+                    logs.append(source.read())
+        refused = [line for line in "\n".join(logs).splitlines() if any(
+            word in line for word in ("Permission denied", "Read-only file system", "PermissionError", "not permitted"))]
+        self.assertEqual(refused, [])
 
     def test_the_app_installs_the_watcher_from_inside_itself(self):
         installed = self.box.run([os.path.join(self.app, PART, "install.sh"), "--no-wait"],

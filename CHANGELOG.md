@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### My PRs: the "Fixed since" list reads like the findings
+
+- **Fixed** the open "Fixed since" list on a My PRs card no longer runs past the card: each file name with its folder
+  muted before it, wrapping on a phone too, then each fixed finding with its line (a link to it on GitHub, when
+  known) and its text, muted, with a check before it.
+
 ## v1.36.3 · 2026-10-01
 
 ### Your own PRs never hold up the others' reviews

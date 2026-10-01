@@ -11,8 +11,8 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
     <pr>.json       the record the My PRs page shows: {"repo", "pr", "head" (the head reviewed), "reviewedAt",
                     "summary", "findings": [{"id", "file", "line", "problem", "fix", "link" (the line on GitHub at
                     that head), "since": "new"|"earlier", "mark": ""|"done"|"not relevant"}], "fixed": [the earlier
-                    findings this head fixed: id, file, line, problem], "previousHead", "pushSeen" (the newest head
-                    the watcher put in line for a pass: once per head)}
+                    findings this head fixed: id, file, line, problem, link (at the last head that named it)],
+                    "previousHead", "pushSeen" (the newest head the watcher put in line for a pass: once per head)}
 An earlier finding the pass does not name again (neither "earlier" of a finding nor in "fixed") counts as fixed: the
 review did not find it at this head. A finding that is still there keeps its id and your mark.
 With automatic review on, a PR reviewed here once is reviewed again after each push (pushed()): decided as an event
@@ -151,7 +151,7 @@ def merge(repo, number, old, draft, now):
         findings.append({"id": key, "file": path, "line": line or None, "problem": text(item.get("problem"), 2000),
                          "fix": text(item.get("fix"), 4000), "since": since, "mark": mark,
                          "link": line_link(repo, head, path, line) if path else prwatch.pr_url(repo, number)})
-    fixed = [{key: item.get(key) for key in ("id", "file", "line", "problem")}
+    fixed = [{key: item.get(key) for key in ("id", "file", "line", "problem", "link") if key != "link" or item.get(key)}
              for key, item in earlier.items() if key not in kept]
     return {"repo": repo["name"], "pr": int(number), "head": head, "reviewedAt": now,
             "summary": text(draft.get("summary"), 300), "findings": findings, "fixed": fixed,

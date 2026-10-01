@@ -73,10 +73,9 @@ into stalled PRs.
 
 - **Findings never block.** They are posted as `COMMENT` reviews, never `REQUEST_CHANGES`. Withholding
   our approval is not a block: other reviewers can still approve and merge.
-- **Only two things may block, and both are mechanical:**
-  1. the **stale-main guard** — checks did not run against the latest main (or the branch conflicts);
-  2. the short **"reviewing" lock** while a pass runs — it always comes off at the end of the pass, and
-     the dashboard's Unblock can drop it at any time.
+- **Only one thing of ours may block, and it is mechanical:** the short **"reviewing" lock** while a pass
+  runs; it always comes off at the end of the pass. Checks that ran on an old main are the repo's own
+  **"Stale main"** check (a workflow in the repo, a commit status on the PR's head), not ours.
 - **The author can overrule any finding** by resolving its thread (every comment says so); a resolved
   thread is withdrawn and never raised again.
 - Write findings as plain facts with their sources linked, so they are easy to check — and easy to
@@ -190,9 +189,8 @@ LaunchAgent <label>  (~/Library/LaunchAgents, every check_interval s, survives r
   └─ $PRW/bin/pr-watchd.py   (reads config.json; gh calls, no tokens)
        ├─ watch: per repo `watch-prs.py check <repo>` -> new line -> events.log ("api PR 178 … · review: auto")
        │         + notification; the line ends with the automatic-review decision
-       └─ Stale-main guard ("holds a PR until its checks have run on the latest main"): PR conflicts with
-          the default branch, or its CI ran on an older commit -> REQUEST_CHANGES "Checks ran against
-          main@…"; once CI runs on the latest -> dismiss it. Posts nothing when gh is logged in as
+       └─ once after an update: the sweep (`watch-prs.py tidy`) releases a hold the old Stale-main guard left
+          standing and folds away what of ours no longer holds. Posts nothing when gh is logged in as
           someone else than "me".
 Session: a Monitor on `tail -n 0 -F <state_dir>/events.log
   <state_dir>/actions.log` (tail's `==> file <==` headers and blank lines dropped) wakes the session on each
@@ -317,8 +315,8 @@ gh api -X DELETE repos/<owner/repo>/pulls/comments/<comment-id>
 The end, in one call, after the findings' review is up: `end-pass` stops the loop, pushes the finished body,
 dismisses the lock (kept shown: the record of what the review did), posts the verdict and the triage note (a file you
 wrote; it goes up last and your older notes are deleted), marks `<head>` and releases. `--verdict approve` when
-nothing is outstanding (an empty approval; refused when the head moved, the PR is not open or a Stale-main guard hold
-of yours stands: it says so, and the rest still happens); `request` when your findings stand; `comment` where the
+nothing is outstanding (an empty approval; refused when the head moved or the PR is not open: it says so, and the
+rest still happens); `request` when your findings stand; `comment` where the
 PR's settings keep the approval from the pass (below); `--no-mark` on an early stop. It prints each step; exit 1
 names what failed.
 
@@ -341,8 +339,8 @@ person, or list of people"; then "I want automatic approval to be togglable, off
 <watch-prs.py> end-pass <repo> <pr> <session> <head> --verdict approve --note <note-file>
 ```
 
-The release folds away your older finished locks on the PR (only the latest stays shown), a stopped pass's lock
-and a guard hold you dismissed; pr-watch lists every refused step in its Errors panel.
+The release folds away your older finished locks on the PR (only the latest stays shown) and a stopped pass's
+lock; pr-watch lists every refused step in its Errors panel.
 
 - **Automatic review decides what wakes the session.** Every event line ends with `· review: auto` or
   `· review: notify only (<reason>)`: off, repo off, outside its working hours (`outside 08:00–19:00`),
@@ -359,20 +357,10 @@ and a guard hold you dismissed; pr-watch lists every refused step in its Errors 
   `<state_dir>/review-count.json`.
   Why: not everyone has a large usage plan ("some people don't have [a large plan] like me, limited
   usage"), so automatic review must be switchable per person and per repo, with a size and a daily limit.
-- Repos: `config.json` → `repos` (repo, short name, `blocker` = the Stale-main guard, also read as
-  `stale_main_guard`, optional `host`/`me`/`auto_review`). A repo added without it counts as on (why: "turn
-  on all blockers by default"). Why the name: "Blocker is not descriptive enough".
-- The guard leaves alone: the reviewer's own PRs, drafts, PRs not into the default branch, a PR with a live
-  lock (a body that starts `reviewing:`, or the `### 🟡 reviewing: …` heading of review-status.py; the bare
-  word "reviewing" in a finding is not a lock), and a PR unblocked from the dashboard until its next push.
-  A PR where the reviewer's own change request already blocks it gets no hold on top, and none released
-  from under it (that would lift the finding): when its checks ran on an old main (or it conflicts), the
-  guard leaves one plain comment per push instead, ending with a hidden `<!-- pr-watch:stale-main <head> -->`.
-  GitHub counts only a reviewer's latest review, so an approval or a dismissed review after a rebase
-  request cancels its block: the old request is dismissed ("replaced by the request below") and a fresh one
-  posted; so is a hold whose words no longer hold (one hold at a time, "Checks have not run on <head> against
-  main@<sha> yet" after a rebase fixed a conflict). What the guard dismisses it folds away at once, and its
-  plain comment once a push or a check on the latest main makes it old (`watch-prs.py tidy <repo>` sweeps).
+- Repos: `config.json` → `repos` (repo, short name, optional `host`/`me`/`auto_review`). pr-watch holds no
+  PR: the check that a PR's checks ran on the latest main is each repo's own "Stale main" workflow. Why: the
+  maintainer, of the Stale-main guard pr-watch had: "it's unrelated to this app". A `blocker` key, its old
+  switch, is ignored and dropped on the next Save.
 - `"$PRW/bin/watch-prs.py" check [<repo>]` lists PRs that need a pass: new (not
   the reviewer's, not a draft), pushed, answered by someone else, a thread of ours resolved by someone
   else, or the default branch moved after our approval. After every pass:
@@ -381,9 +369,9 @@ and a guard hold you dismissed; pr-watch lists every refused step in its Errors 
   not the current one (a push mid-pass must still show). `check` and `mark` share a file lock (without
   it a check overwrote a mark made in the same second).
 - State dir `<state_dir>`: `review/<repo>.json` (marks), `events.log`, `actions.log`, `.reported.json`,
-  `unblocked.json`, `.pr-watchd.last` (start of the last check), `.pr-watchd.lock` (held while a check
+  `.pr-watchd.last` (start of the last check), `.pr-watchd.lock` (held while a check
   runs), `health.json` (what the last check found: last good check, failures per repo), flags
-  `.pr-watchd.no-block` (global off), `.pr-watchd.no-notify` and `.pr-watchd.paused` ({since, until}),
+  `.pr-watchd.no-notify` and `.pr-watchd.paused` ({since, until}),
   `pr-watchd.out`, `claims/` (one file per claimed pass), `watch-owner.json` ({session, pid, heartbeat}),
   `background/` (the background sessions and the PRs waiting for one) and `checkouts/` (the clones they run in).
 - A coding agent in auto mode may refuse to install the LaunchAgent ("Unauthorized Persistence")
@@ -396,36 +384,33 @@ and a guard hold you dismissed; pr-watch lists every refused step in its Errors 
 
 **Dashboard.** Why: "control the watchers … from desktop", "more modern … easily visually
 understand what is happening", "different views for each repo", "see the cooldown of the watcher",
-"unblock the PRs from the dashboard", "all the possible configurations to be accessible in the UI".
+"all the possible configurations to be accessible in the UI".
 The desktop app (PR Watch in Applications, or `~/Desktop/<title>.app` on a git checkout) shows it in its window,
 and the "your turn" count in the menu bar:
 
 - Top: one health chip: a ring counting down to the next check and "OK · 30 s ago" (green), amber
-  "GitHub down since 14:02" / "api: block failed 3 times", red "Stopped" / "gh not logged in", grey
+  "GitHub down since 14:02" / "api: watch failed 3 times", red "Stopped" / "gh not logged in", grey
   "Paused since 14:02". Old data (server gone, or fetched over 2 min ago) greys the cards: "data from 12:04".
 - Controls: Pause (1 h, or until resumed; survives a restart) / Resume, Check now (says what the check did),
-  switches Stale-main guard (all repos) and Notifications, logs. Switching the guard on lists the PRs it
-  will hold now; off asks whether to release the holds it posted.
+  switches Automatic review and Notifications, logs.
 - Tabs: All, then one per repo; badge = your turn; a red "!" when GitHub fails for that repo. `#api`
   links to a tab, `#api/209` to a card (it flashes).
 - Cards in bands, one colour per card by whose turn it is: Your turn (smallest first), Reviewing now (step,
   6-part bar, "waiting for", age of the lock; amber after 5 min, red "Lock stuck" after 10), Author's
   turn, Quiet (approved, drafts; folded). Each card: repo tag, one plain sentence with its age ("james
-  replied · 48 min"), pills only for CI red, conflicts, the guard's hold and change requests, each linked.
-  **Unblock** (a quiet link, only on a PR the guard holds, never during a review) lists the holds it will
-  dismiss, Cancel focused; it dismisses only the guard's holds, and the watcher does not hold that PR
-  again until a new push.
+  replied · 48 min"), pills only for the repo's Stale main check (amber: the author updates the branch; never
+  counted as CI red), CI red, conflicts and change requests, each linked.
 - Settings (gear icon): every key of config.json, validated before saving (each repo readable with gh,
   and gh logged in as "me"), previous version kept as `config.json.bak` ("Undo last save"); asks before
   dropping unsaved edits; "Re-run setup" opens the wizard.
 
 Files under `$PRW/dashboard/`: `server.py` (127.0.0.1 only, a random token in the URL guards every request,
 GitHub data cached 20 s, stops after 15 min idle, pid, URL, port and token in `<state_dir>/.dashboard.json`
-so a reopened app keeps the address, `DRY_RUN=1` makes Unblock only say what it would dismiss),
+so a reopened app keeps the address, `DRY_RUN=1` makes Approve only say what it would post),
 `index.html`, `setup.html` (the wizard), `common.css`. The desktop app around them is `app/PRWatch.swift` in the
 git repo (`bin/build-app.sh` builds it; the DMG's app holds `$PRW` itself).
 The buttons run `$PRW/bin/pr-watch-ctl.sh`, which does the same from a terminal: `status | pause [seconds] |
-resume | run | blocker-on [repo] | blocker-off [repo] | notify-on | notify-off | notify-test | events | log`.
+resume | run | notify-on | notify-off | notify-test | events | log`.
 
 ## 3. Read the ticket, then the whole files
 
@@ -586,30 +571,16 @@ deletes them. The review body carries only what cannot be anchored to a changed 
 describes what the PR does. If what is left asks for nothing, the comment has nothing in it for the
 author — do not post it at all. Explaining the change back to the person who wrote it is the most
 common way a comment ends up costing them a read and giving them no action.
-### Checks must have run against the latest `main` — otherwise REQUEST_CHANGES
+### Checks on an old `main`: the repo's Stale main check says it, not the review
 
-Why: "request changes always if the checks didn't run against latest main, we had
-some problems when PRs were merged with green checks, but changes were made on main and checks remained
-green against the old main, and merge broke main." Green checks only prove the PR against the `main`
-they ran on.
+Why it matters: "we had some problems when PRs were merged with green checks, but changes were made on main and
+checks remained green against the old main, and merge broke main." Green checks only prove the PR against the
+`main` they ran on. That check is each repo's own "Stale main" workflow now (a commit status on the PR's head, red
+until the author updates the branch); the maintainer, of pr-watch's old guard: "it's unrelated to this app".
 
-**Method — compare hashes, do not investigate.** Why: "don't check, just find the hash of the main
-that checks were made against, and compare it to the latest, if doesn't match, add a request changes
-with the reason." No test-merge, no build:
-
-```bash
-MAIN=$(gh api "repos/$REPO/branches/main" --jq .commit.sha)
-HEAD=$(gh pr view "$PR" --json headRefOid -q .headRefOid)
-gh api "repos/$REPO/actions/runs?head_sha=$HEAD&event=pull_request" \
-  --jq '.workflow_runs[] | "\(.name) base=\(.pull_requests[0].base.ref)@\(.pull_requests[0].base.sha[0:8]) \(.conclusion)"'
-```
-
-If the base the checks ran on is not `main` at `$MAIN` (behind `main`, or a stacked base like
-`ABC-123`), post a real `REQUEST_CHANGES` (not the `reviewing` lock) with the reason in the body, one
-line: `Checks ran against main@<old>; main is now <new>. Rebase on main and push so they run again.`
-Stacked children get it too. The triage note says it in words, last. Read the reviews right before you post it:
-when a request of `$ME` in the guard's words already stands (the watcher's Stale-main guard posts the same one),
-post nothing. Why: one PR got the same hold twice in the same second; one hold at a time.
+So the review posts **no** `REQUEST_CHANGES` for it (nothing would release it after the author's update). Read the
+check with the others (`gh pr checks "$PR"`): red, the triage note says it in one line ("update the branch: main
+moved"); it is not a finding, and it does not hold the approval: a required check blocks the merge by itself.
 
 **Never approve a PR whose base is not `main`.** Why: "don't approve PRs not into
 main". A stacked PR (base `ABC-123`) gets inline comments and `REQUEST_CHANGES` at most; the approval
@@ -700,11 +671,7 @@ for many minutes on a queued security scan before posting its verdict).
   scan finding in its files): a finding, no approval. Red for infra (the runner, a mirror, a flaky job): approve on
   the code and say so in one short line of the approval.
 - `approval_skip_checks` (`$SKIP`) no longer changes anything: the approval waits for no check.
-- **Never approve while the checks ran on an older main, or while a rebase request of ours stands.**
-  Check `main` right before posting the approval. GitHub counts only a reviewer's **latest** review:
-  an approval posted after our rebase request cancels the block, and so does dismissing that approval
-  afterwards. Seen once: main moved seconds before the approval, the watcher's request was overridden,
-  and withdrawing the approval left the PR unblocked until a fresh request was posted.
+- **The repo's Stale main check red**: one line in the triage note; the approval still goes up (above).
 
 **A pass ends when its review is done**: the verdict, then the lock off. It never stays open for CI (above).
 
@@ -785,11 +752,6 @@ What GitHub allows, tested on Enterprise 3.17:
   latest, so `reviewDecision` goes `APPROVED` -> `REVIEW_REQUIRED`; the old approval does not come
   back. On a PR you approved in an earlier round, re-approve at the end if nothing is outstanding.
   Seen once.
-- **Dismissing the marker also cancels a rebase request of yours** posted before it, for the same
-  reason: `reviewDecision` goes `CHANGES_REQUESTED` -> `REVIEW_REQUIRED` although the request still shows.
-  After the dismissal, if the checks still ran on an older main, dismiss the old request ("replaced by the
-  request below (same reason)") and post a fresh one, then the triage note. Seen once: the
-  stale-main block silently dropped when a recheck's lock came off.
 - The dismissal **message is required and permanent** — it lands in a `review_dismissed` timeline event
   with no edit or delete API, and a dismissed review cannot be re-dismissed. Write the timestamped line
   the first time; there is no second chance at it.
@@ -975,18 +937,18 @@ comment on an earlier PR. Taking it out reverses that request, so it went to the
 
 **Sweep stale change requests, every pass.** Why: "don't forget to check for stale
 requested changes". GitHub keeps **every** `CHANGES_REQUESTED` review of ours until it is dismissed —
-not only the latest. Once the round-3 rebase request was dismissed after the rebase, but the
-identical round-2 one stayed up and kept blocking. List them all, check each reason at the
-current head, and dismiss each one that no longer holds, with a message that says why:
+not only the latest. Once a round-3 request was dismissed after the fix, but the identical round-2 one
+stayed up and kept blocking. List them all, check each reason at the current head, and dismiss each one
+that no longer holds, with a message that says why (a "Checks ran against main@…" hold of the old
+Stale-main guard: "the Stale-main guard left pr-watch"):
 
 ```bash
 gh api "repos/$REPO/pulls/$PR/reviews" --jq '.[] | select(.user.login==env.ME and .state=="CHANGES_REQUESTED") | "\(.id) at \(.commit_id[0:7]): \(.body)"'
 gh api -X PUT "repos/$REPO/pulls/$PR/reviews/$ID/dismissals" -f event=DISMISS \
-  -f message="rebased on main <sha>; checks now run on the latest main"
+  -f message="fixed in <sha>: <what changed>"
 ```
 
-A rebase request holds while `git merge-base main <head>` is not the latest main. A dismissal is an
-action in the timeline, so the triage note is reposted after it (§6).
+A dismissal is an action in the timeline, so the triage note is reposted after it (§6).
 
 Threads opened by other reviewers (not this account) are theirs to close — if they are fixed in the
 code, say so in the triage note and move on.
@@ -999,8 +961,8 @@ gh api "repos/$REPO/issues/$PR/comments" -F body=@note.md                 # new 
 gh api -X DELETE "repos/$REPO/issues/comments/$OLD_ID"                   # then the old
 ```
 
-`$OLD_ID` is your own comment that starts with the `**Triage — head` heading. Never delete a comment
-that carries `pr-watch:stale-main`: that is the guard's note, and it would only be posted again.
+`$OLD_ID` is your own comment that starts with the `**Triage — head` heading. A comment that carries
+`pr-watch:stale-main` is the old guard's note: leave it, the sweep after an update folds it away.
 
 Post before deleting, so the PR is never left without one. An edited comment keeps its original
 position and timestamp, so by round three the newest assessment is dated to round one and sits buried

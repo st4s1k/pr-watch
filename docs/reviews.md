@@ -236,8 +236,8 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
     for reference only. With background sessions, a PR's pass waits for the hours to start.
   - Next to the fields: **active now**, **paused until 08:00** or **paused until tomorrow 08:00**.
   - A window across midnight works (22:00–06:00); the same time twice means all day.
-  - The Stale-main guard still holds and releases in the slow check outside them (`after_hours_interval`; Off: no
-    check until the hours start). See [Configuration](configuration.md#the-keys).
+  - Outside them a slow check runs (`after_hours_interval`; Off: no check until the hours start). See
+    [Configuration](configuration.md#the-keys).
 - **The daily limit**: under the **Automatic review** switch, "3 / 5 today".
 
 **Every event says what happens next**, in the log, the notification and the PR card:
@@ -276,7 +276,6 @@ rules on its repo and its author, set in ⚙ Settings → Rules:
 - `start-pass` prints the PR's level and the verdicts it allows, and does not lock a Comments-only PR; `end-pass`
   refuses an approval or a change request the settings forbid, so a slip of the model posts nothing.
 - A card's pill (**Comments only**) says which rule decided it on hover ("api · Other team → Comments only").
-- The Stale-main guard ignores these settings: it is about merge safety, not reviews.
 - Team presets carry groups and rules; applying one adds them and never removes yours.
 
 ## Permission rules

@@ -29,7 +29,7 @@ body { display: flex; flex-direction: column; }
 .line .tag { flex: none; font-size: 12px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--grey-bg); color: var(--grey); }
 .line .pr { flex: none; font-weight: 600; }
 .line .x { min-width: 0; overflow-wrap: anywhere; }
-.line.hold .x { color: var(--amber); } .line.error .x { color: var(--red); }
+.line.error .x { color: var(--red); }
 .empty { color: var(--muted); padding: 24px 0; text-align: center; }
 .foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; background: var(--panel);
   border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
@@ -41,7 +41,7 @@ body { display: flex; flex-direction: column; }
 <div class="bar">
   <div class="seg" role="tablist" aria-label="Log">
     <button role="tab" data-log="events" title="What the watcher saw on GitHub: new PRs, pushes, replies, main moving">Events</button>
-    <button role="tab" data-log="actions" title="What pr-watch did under your name: holds, releases, notes, review sessions, updates">Actions</button>
+    <button role="tab" data-log="actions" title="What pr-watch did under your name: review sessions, updates">Actions</button>
   </div>
   <input type="search" id="filter" placeholder="Filter: a repo, a PR number, a word" aria-label="Filter the lines" autocomplete="off" spellcheck="false">
   <label title="New lines appear as they are written, and the view stays at the bottom. Scrolling up pauses it."><input type="checkbox" id="follow" checked> Follow new lines</label>

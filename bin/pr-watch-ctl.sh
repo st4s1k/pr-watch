@@ -8,8 +8,6 @@
 #                   shutdown             stops everything (PR checks, reviews, updates): the job is disabled and
 #                                        booted out, and stays off after a login or a restart until power-on
 #                   power-on             loads it again and checks at once, as resume (Manual or paused: none)
-#                   blocker-on [repo] | blocker-off [repo]   the Stale-main guard ("Holds a PR until its checks
-#                                        have run on the latest main."): no repo = the top switch, repo = its short name
 #                   notify-on | notify-off
 #                   auto-review-on [repo] | auto-review-off [repo]   automatic review by a coding agent
 #                   auto-review-hours <from> <to>|on|off the working hours, local time, 24 h (08:00 19:00),
@@ -63,16 +61,15 @@ status() {
     echo "Last check: never"
   fi
   "$PY" "$HERE/update.py" summary 2>/dev/null || true
-  echo "Stale-main guard: $(on_off .pr-watchd.no-block) (top switch)"
   echo "Notifications: $(on_off .pr-watchd.no-notify)"
   "$PY" "$HERE/prwatch.py" auto-review
   "$PY" "$HERE/background.py" list
   echo
   echo "Repos:"
-  "$PY" "$HERE/prwatch.py" repos | while read -r name host repo blocker; do
+  "$PY" "$HERE/prwatch.py" repos | while read -r name host repo; do
     pending=$("$PY" "$HERE/watch-prs.py" check "$name" 2>/dev/null)
     count=$(printf '%s' "$pending" | grep -c '^PR ' || true)
-    echo "  $name ($host/$repo): guard $blocker, $count waiting for a review"
+    echo "  $name ($host/$repo): $count waiting for a review"
     [ -n "$pending" ] && echo "$pending" | sed 's/^/    /'
   done
   echo
@@ -183,8 +180,6 @@ case "$1" in
   shutdown)    shutdown ;;
   power-on)    power_on ;;
   run)         run_now ;;
-  blocker-on)  if [ -n "$2" ]; then "$PY" "$HERE/prwatch.py" set-blocker "$2" true; else rm -f "$STATE/.pr-watchd.no-block" && echo "Stale-main guard on"; fi ;;
-  blocker-off) if [ -n "$2" ]; then "$PY" "$HERE/prwatch.py" set-blocker "$2" false; else mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-block" && echo "Stale-main guard off"; fi ;;
   auto-review-on)  "$PY" "$HERE/prwatch.py" set-auto-review true ${2:+"$2"} ;;
   auto-review-off) "$PY" "$HERE/prwatch.py" set-auto-review false ${2:+"$2"} ;;
   auto-review-hours) "$PY" "$HERE/prwatch.py" set-auto-review-hours ${2:+"$2"} ${3:+"$3"} ;;
@@ -200,8 +195,6 @@ case "$1" in
                echo "usage: $me status | run | events | log | notify-test"
                echo "       $me pause [seconds] | resume"
                echo "       $me shutdown | power-on    off: no checks, reviews or updates, also after a restart"
-               echo "       $me blocker-on [repo] | blocker-off [repo]    Stale-main guard: holds a PR until its checks"
-               echo "                                                     have run on the latest main (no repo: top switch)"
                echo "       $me notify-on | notify-off"
                echo "       $me auto-review-on [repo] | auto-review-off [repo] | auto-review-hours <from> <to>|on|off"
                echo "       $me review-stop <repo> <pr>    ends a background review session (or closes its window)"

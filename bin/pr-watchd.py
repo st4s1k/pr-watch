@@ -9,7 +9,6 @@ Usage:
     pr-watchd.py                              one cycle over every repo in config.json, due or not
     PR_WATCH_TICK=1 pr-watchd.py              a start of the LaunchAgent (its plist sets it): a cycle only when due
     DRY_RUN=1 pr-watchd.py                    print what it would do; post, log, notify and write nothing
-    DRY_RUN=1 FORCE_BLOCK=1 pr-watchd.py      same, with the Stale-main guard on in every repo
 
 Each cycle, for every repo, for every open PR into the default branch that is not the reviewer's own
 ("me") and not a draft:
@@ -26,31 +25,14 @@ Each cycle, for every repo, for every open PR into the default branch that is no
    for "review: auto" lines (config "auto_review": on/off, working hours, max_lines, max_per_day; per repo
    "auto_review": false; the switches read again from config.json when a repo's lines are written, so one
    turned off during the check says so). Outside the hours a line says "review: notify only (outside
-   08:00–19:00)"; step 2 does not look at the hours.
-2. Hold (the Stale-main guard: repo "blocker": true, and no global .pr-watchd.no-block flag; the decision is
-   prwatch.guard_plan, the same one the dashboard's "Will block now" preview lists). It holds a
-   PR until its checks have run on the latest default branch. If the PR conflicts with it, or its latest
-   pull_request run was based on an older commit, post a REQUEST_CHANGES saying so — unless one of ours
-   already says it and still blocks. GitHub counts only a reviewer's latest review: an APPROVED or
-   DISMISSED review of ours after that request cancels its block, so the old request is dismissed
-   ("replaced by the request below") and a fresh one posted. A hold whose words no longer hold (a rebase
-   fixed the conflict, the head or the branch moved) is replaced the same way, by ONE hold with the current
-   reason ("Checks have not run on <head> against main@<sha> yet" while no check ran on the latest main).
-   Once a run is based on the latest commit and the PR merges clean, those requests are dismissed. Every
-   request the guard dismisses is folded away at once (minimized as outdated); a hold is posted once: the
-   PR's reviews are read again right before, under .pr-watchd.guard.lock. A PR with a live "reviewing" lock
-   of ours is left to that review. A PR our own change request already blocks gets no hold (it would lift
-   that finding when dismissed) and loses none: one plain issue comment says the same words instead, once
-   per push (a hidden "<!-- pr-watch:stale-main <head> -->" at its end finds it again; no notification).
-   It folds away once it no longer holds: a push after it, checks on the latest main, the PR merged or
-   closed (<state_dir>/guard-notes.json lists the PRs with a shown note). Once per round after an update
-   (.pr-watchd.tidied), prwatch.tidy sweeps every open PR of the watched repos the same way.
-   Before posting anything on a host, the cycle asks gh who it is logged in as (`gh api user`): when that
-   is not the configured "me", nothing is posted on that host (a wrong login would never see its own
-   earlier requests and post a new one every cycle).
-
-A PR unblocked from the dashboard is listed in <state_dir>/unblocked.json with its head at that moment;
-it is not blocked again until a new push, which clears the entry.
+   08:00–19:00)".
+2. The sweep after an update (.pr-watchd.tidied, once per round: prwatch.TIDY_ROUND): prwatch.tidy goes over every
+   open PR of the watched repos, releases a hold the old Stale-main guard left standing (it left pr-watch: each repo
+   has its own "Stale main" workflow now; never a real finding, never a hold on top of your own change request)
+   and folds away what of pr-watch's own no longer holds.
+   Each check asks gh who it is logged in as on each host (`gh api user`): when that is not the configured "me",
+   each repo there fails its "login" step (a critical error: reviews would post under another name) and the sweep
+   posts nothing there.
 
 3. Updates. Every update_check_interval seconds (0 = never) it fetches this repo's upstream branch and its
    release tags (bin/update.py) and writes <state_dir>/update.json; the dashboard also looks once when it
@@ -67,7 +49,7 @@ it is not blocked again until a new push, which clears the entry.
 
 Working hours ("working_hours", local time): outside them a start checks only after_hours_interval after the end
 of the last check (Off: none until the hours start, whose first check comes at once), and runs step 3 alone between
-two; Check now still checks. Such a check holds and releases as any, queues background reviews for the morning,
+two; Check now still checks. Such a check queues background reviews for the morning,
 and sends no notification: only a critical error notifies then (prwatch.announce); "Update available" waits for
 the hours.
 
@@ -88,10 +70,9 @@ the hours.
 Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for
 the same PR replaces the older), else osascript. Text: "api #209: reply from james".
 
-Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-block (no holds in any repo),
-.pr-watchd.no-notify (no notifications; events are still logged), .pr-watchd.paused ({"since", "until"}:
+Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-notify (no notifications; events are still logged), .pr-watchd.paused ({"since", "until"}:
 only step 3 runs while it stands; a timed pause that has run out is removed and the cycle runs; set while a cycle
-runs, it skips the guard of the repos still to come and the start of a background pass),
+runs, it skips the sweep and the start of a background pass),
 .pr-watchd.check-now (Check now asked for a check; the start that checks takes it once it holds the lock. One
 pressed during a start, a check or the update step alone, has that start check again right after: launchd starts
 no second copy of a job that runs; in Manual only such a start checks PRs).
@@ -99,26 +80,24 @@ Each cycle writes its start time to .pr-watchd.last, holds .pr-watchd.lock while
 .pr-watchd.done (also after a failure: the next check is due check_interval after it), and health.json: startedAt,
 finishedAt, lastGoodAt (the last cycle in which every GitHub call worked), badSince, per repo ok / open PRs / the
 numbers of the PRs waiting for a review pass (a repo that failed keeps the last good list) / error / failures in a
-row / its own lastGoodAt, and "failing": each step that fails now ("api block") with its message and since when;
+row / its own lastGoodAt, and "failing": each step that fails now ("api watch") with its message and since when;
 "unreachable": the hosts this check gave up on. It is also written after each repo, with "checking": true (the last
 check's end kept): the page knows a check runs and what it met.
 A check gives up on a host at once: its first call to each host (who gh is logged in as) waits 10 s at most, and
 once a call cannot reach a host (a timeout, a refused connection, DNS), every later call to it in the same check,
 the update step's too, fails at once with that error (prwatch.OUT_OF_REACH). The next check tries again.
 A start that runs step 3 alone writes .pr-watchd.update-step: paused, the next one comes 5 min later.
-actions.log gets each failure once per (repo, step, message): "api block failed: <message>". While the
-same failure goes on, one "api block still failing since 14:02 UTC: <message>" at most every 30 min; when
-that step works again, one "api block recovered (failing since 14:02 UTC)". Each failure also goes to
+actions.log gets each failure once per (repo, step, message): "api watch failed: <message>". While the
+same failure goes on, one "api watch still failing since 14:02 UTC: <message>" at most every 30 min; when
+that step works again, one "api watch recovered (failing since 14:02 UTC)". Each failure also goes to
 errors.log (prwatch.report, the dashboard's Errors panel): one record per failure, counted every cycle, with
 its severity and fix hint, marked recovered when the step works again; so does a failing update check. An error
 or critical one is a notification too (prwatch.report announces it): the first time, "still failing" every
 errors.still_failing_minutes (30), and once when it works again and stays so for 10 min (one that comes and goes
 in between is the same stretch).
-Each change on GitHub is one line in actions.log ("api PR 77: request changes: <body>"), ending with the link
-to what was posted or dismissed, when GitHub names it (" · https://…/pull/77#pullrequestreview-9").
+Each change on GitHub is one line in actions.log ("api PR 77: released from the update (…): 9").
 Plain gh calls only.
 """
-import contextlib
 import fcntl
 import json
 import os
@@ -140,17 +119,13 @@ import background  # noqa: E402
 import update  # noqa: E402
 
 dry_run = os.environ.get("DRY_RUN") == "1"
-force_block = dry_run and os.environ.get("FORCE_BLOCK") == "1"
 CONFIG = {}
 STATE = "."
-UNBLOCKED = {}                                         # "<name>#<pr>" -> head, from unblocked.json
 AUTO = {"today": 0, "background": False}               # automatic reviews today, counted as this cycle decides;
                                                        # background: the watcher starts the sessions (tmux)
 WAITS = []                                             # (repo, pr, lines, "auto"|"hours"|None, line) for step 4
 MINE = []                                              # (repo, pr, head, lines): your own PRs, for step 4
-CLEARED = {}                                           # entries a new push made obsolete this cycle
 LOGINS = {}                                            # host -> (login or None, error or None), once per cycle
-NOTES_FILE = "guard-notes.json"                         # the PRs with a shown note of the guard, and its head
 HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
 RAN_OK = set()                                         # "<repo> <step>" that ran and worked this cycle
 REMIND_SECONDS = 30 * 60                               # a failure that goes on is logged again at most this often
@@ -286,123 +261,6 @@ def login_problem(repo):
     return None
 
 
-def block(repo, branch):
-    host, me = repo["host"], repo["me"]
-    problem = login_problem(repo)
-    if problem:
-        raise RuntimeError(problem)
-    head_of_branch = prwatch.gh(host, "api", f"repos/{repo['repo']}/branches/{branch}", "--jq", "{sha: .commit.sha}")["sha"]
-    prs = prwatch.gh(host, "pr", "list", "-R", repo["repo"], "--state", "open", "--json",
-                     "number,author,isDraft,baseRefName,headRefOid,mergeable") or []
-    notes = read_json(NOTES_FILE)                      # "<name>#<pr>" -> the head the guard's shown note is at
-    open_now = {f"{repo['name']}#{pr['number']}" for pr in prs}
-    for key in [key for key in notes if key.split("#")[0] == repo["name"] and key not in open_now]:
-        if fold_notes(repo, int(key.split("#")[1]), lambda at: False, "merged or closed"):
-            del notes[key]                             # merged or closed: its note says nothing any more
-    try:
-        for pr in prs:
-            if pr["author"]["login"] == me or pr["isDraft"] or pr["baseRefName"] != branch:
-                continue
-            guard_one(repo, branch, head_of_branch, pr, notes)
-    finally:
-        if not dry_run:
-            write_json(os.path.join(STATE, NOTES_FILE), notes)
-
-
-def guard_one(repo, branch, head_of_branch, pr, notes):
-    """The guard on one PR: prwatch.guard_plan, acted on."""
-    host, me = repo["host"], repo["me"]
-    number, head = pr["number"], pr["headRefOid"]
-    key = f"{repo['name']}#{number}"
-    if key in UNBLOCKED and UNBLOCKED[key] != head:
-        CLEARED[key] = UNBLOCKED[key]                  # a new push: normal rules apply again
-    reviews = prwatch.gh(host, "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
-    runs = (prwatch.gh(host, "api", f"repos/{repo['repo']}/actions/runs?head_sha={head}&event=pull_request&per_page=20")
-            or {}).get("workflow_runs", [])
-    # the same decision the dashboard's "Will block now" preview shows (prwatch.guard_plan); the PR's
-    # comments are read only when a note is due (your own change request blocks a stale PR)
-    plan = prwatch.guard_plan(pr, reviews, runs, branch, head_of_branch, me, UNBLOCKED.get(key),
-                              comments=lambda: prwatch.pr_comments(repo, number))
-    action, latest = plan["action"], head_of_branch[:7]
-    if key in notes and (notes[key] != head or not plan["body"]):
-        # the guard's note no longer holds: a push came after it, or the checks ran on the latest branch
-        if fold_notes(repo, number, lambda at: at == head and bool(plan["body"]),
-                      "a push came after it" if notes[key] != head else f"checks ran on the latest {branch}"):
-            del notes[key]
-    if action in ("skip", "already", "fine"):
-        explain(repo, number, ("skipped: " if action == "skip" else "") + plan["why"])
-        dismiss(repo, number, plan["drop"], "a copy of the request below (one hold at a time)", "a second copy")
-        return
-    if action == "note":                               # one plain comment per push, no hold: no notification
-        explain(repo, number, plan["why"])
-        act(repo, f"PR {number}: comment: {plan['body']}",
-            "api", f"repos/{repo['repo']}/issues/{number}/comments", "--input", "-",
-            payload=json.dumps({"body": prwatch.note_text(plan["body"], head)}))
-        if not dry_run:
-            notes[key] = head
-        return
-    if action == "replace":                            # the old request no longer blocks, or no longer holds
-        dismiss(repo, number, plan["drop"], "replaced by the request below", plan["why"])
-    if action in ("hold", "replace") and post_hold(repo, number, plan["body"]):
-        why = ("conflicts with " + branch if plan["body"].startswith("The branch conflicts")
-               else "checks ran on old " + branch if plan["body"].startswith("Checks ran")
-               else "checks not run on the latest " + branch + " yet")
-        notify(f"{repo['name']} #{number} held: {why}", url=prwatch.pr_url(repo, number),
-               group=f"{repo['name']}#{number}", subtitle=prwatch.GUARD)
-    elif action == "release":
-        dismiss(repo, number, plan["drop"], f"rebased on {branch} {latest}; checks now run on the latest {branch}"
-                if plan["why"].startswith("checks now run") else "released: a later review of ours cancelled it",
-                f"runs on {branch} {latest}" if plan["why"].startswith("checks now run") else plan["why"])
-
-
-def dismiss(repo, number, asks, message, why):
-    """Dismisses these requests of the guard on one PR and folds each one away (a failure to fold goes to Errors)."""
-    for ask in asks:
-        act(repo, f"PR {number}: dismiss {ask['id']} ({why})",
-            "api", "-X", "PUT", f"repos/{repo['repo']}/pulls/{number}/reviews/{ask['id']}/dismissals",
-            "-f", "event=DISMISS", "-f", f"message={message}")
-        if not dry_run:
-            prwatch.fold_review(repo, number, ask, prwatch.GUARD, STATE)
-
-
-def post_hold(repo, number, body):
-    """Posts one hold, once: under the guard's lock, the PR's reviews are read again right before, and a standing hold
-    of ours with these very words means another cycle (or a review pass) posted it meanwhile. Returns True when posted."""
-    with (open(os.path.join(STATE, ".pr-watchd.guard.lock"), "a") if not dry_run else contextlib.nullcontext()) as held:
-        if held:
-            fcntl.flock(held, fcntl.LOCK_EX)
-        fresh = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
-        standing = prwatch.standing_hold(fresh, repo["me"])
-        if standing and (standing.get("body") or "").strip() == body:
-            explain(repo, number, "already held with these words (posted meanwhile)")
-            return False
-        act(repo, f"PR {number}: request changes: {body}",
-            "api", f"repos/{repo['repo']}/pulls/{number}/reviews", "--input", "-",
-            payload=json.dumps({"event": "REQUEST_CHANGES", "body": body}))
-        return True
-
-
-def fold_notes(repo, number, holds, why):
-    """Folds away the guard's plain comments on one PR that no longer hold (holds(head): does the note at that head
-    still hold?), with any released hold or lock still shown. A failure goes to Errors with the PR's link and stops
-    nothing. Returns True when done."""
-    if dry_run:
-        print(f"WOULD {repo['name']} PR {number}: fold away the guard's old notes ({why})")
-        return False
-    try:
-        folded = prwatch.fold_nodes(repo, number, notes=holds)
-    except Exception as failure:
-        prwatch.report(prwatch.GUARD, "warning", f"{repo['name']} PR {number}: the guard's old note not folded away: "
-                                                 f"{prwatch.one_line(failure, 200)}", fix_hint=prwatch.GUARD_FOLD_HINT,
-                       link=prwatch.pr_url(repo, number), state_dir=STATE, repo=repo["name"])
-        return False
-    ids = folded["notes"] + folded["holds"] + folded["locks"]
-    if ids:
-        append("actions.log", f"{repo['name']} PR {number}: folded away the guard's old note ({why}): "
-                              + ", ".join(map(str, ids)))
-    return True
-
-
 def tidy_once():
     """The sweep after an update (prwatch.tidy): once per round (prwatch.TIDY_ROUND) over the repos watched when the
     round began, each while it was read this cycle and gh posts as "me". A repo with a failing PR is swept again at
@@ -410,13 +268,22 @@ def tidy_once():
     done = read_json(".pr-watchd.tidied")
     if done.get("round") != prwatch.TIDY_ROUND:
         done = {"round": prwatch.TIDY_ROUND, "left": [repo["name"] for repo in CONFIG["repos"]]}
+        for name in prwatch.GUARD_FILES:               # what the old Stale-main guard kept in the state folder
+            try:
+                os.remove(os.path.join(STATE, name))
+            except OSError:
+                pass
+        for repo in CONFIG["repos"]:                   # its step and its records: closed, they never run again
+            prwatch.recovered("watcher", f"{repo['name']} block failed", state_dir=STATE, repo=repo["name"], prefix=True)
+            prwatch.recovered(prwatch.GUARD, "", state_dir=STATE, repo=repo["name"], prefix=True)
     for repo in CONFIG["repos"]:
         if repo["name"] not in done["left"] or f"{repo['name']} watch" not in RAN_OK or login_problem(repo):
             continue
         try:
             lines, failures, _ = prwatch.tidy(repo, STATE, checked=True)
         except Exception as failure:
-            prwatch.report(prwatch.GUARD, "warning", f"{repo['name']}: stale guard messages not folded away: "
+            prwatch.report(prwatch.GUARD, "warning", f"{repo['name']}: the old Stale-main guard's messages not "
+                                                     f"released or folded away: "
                                                      f"{prwatch.one_line(failure, 200)}",
                            fix_hint=prwatch.GUARD_FOLD_HINT, state_dir=STATE, repo=repo["name"])
             continue
@@ -430,22 +297,6 @@ def tidy_once():
 def read_json(name):
     """A small state file of the watcher, as a dict ({} when missing; broken: kept aside and started again)."""
     return prwatch.read_state(os.path.join(STATE, name), state_dir=STATE)
-
-
-def explain(repo, number, why):
-    if dry_run:
-        print(f"CHECKED {repo['name']} PR {number}: {why}")
-
-
-def act(repo, what, *args, payload=None):
-    """One change on GitHub, and its line in actions.log, ending with the link GitHub gives what it posted or
-    dismissed (" · https://…#pullrequestreview-9"): the dashboard's Activity panel links it."""
-    if dry_run:
-        print(f"WOULD {repo['name']} {what}")
-        return
-    answer = prwatch.gh(repo["host"], *args, payload=payload)
-    link = answer.get("html_url") if isinstance(answer, dict) else None
-    append("actions.log", f"{repo['name']} {what}" + (f" · {link}" if link else ""))
 
 
 def failed(repo, step, failure):
@@ -476,7 +327,7 @@ def failed(repo, step, failure):
 
 def failure_line(failing, previous, key, text, at):
     """The actions.log line for one failing step this cycle, or None, and its record in `failing`.
-    key: "api block"; previous: the "failing" records of the last cycle; at: now (a stamp)."""
+    key: "api watch"; previous: the "failing" records of the last cycle; at: now (a stamp)."""
     old = previous.get(key)
     if old and old.get("error") == text and old.get("since") and old.get("loggedAt"):
         record = dict(old, count=int(old.get("count") or 1) + 1)
@@ -518,7 +369,7 @@ def reached_hosts(repos, ran_ok, failing):
 
 def recovery_lines(previous, failing, ran_ok):
     """(step, line) for each step that failed in the last cycle and ran fine in this one. A step that did not
-    run (the guard went off, the repo was dropped) is forgotten without a line."""
+    run (the repo was dropped) is forgotten without a line."""
     return [(key, f"{key} recovered (failing since {old.get('since', '')[11:16]} UTC)")
             for key, old in sorted(previous.items()) if key not in failing and key in ran_ok]
 
@@ -556,10 +407,6 @@ def write_health(started, running=False):
     write_json(prwatch.health_path(CONFIG), data)
 
 
-def load_unblocked():
-    return prwatch.read_state(os.path.join(STATE, "unblocked.json"), state_dir=STATE)
-
-
 def write_json(path, data):
     prwatch.write_json(path, data)
 
@@ -583,8 +430,7 @@ def pause_check():
 
 def paused_meanwhile():
     """True when Pause was pressed while this cycle runs. A pause leaves the watcher loaded (updates go on), so it
-    no longer ends a check that runs: the guard of each repo still to come and the start of a background pass are
-    skipped instead (what waits stays queued until you resume)."""
+    no longer ends a check that runs: the sweep and the start of a background pass are skipped instead (what waits stays queued until you resume)."""
     return bool(prwatch.pause_state(CONFIG) or prwatch.off_state(CONFIG))
 
 
@@ -689,12 +535,8 @@ def check_prs():
     HEALTH["was_failing"] = last.get("failing") or {}
     reported_file = os.path.join(STATE, ".reported.json")
     reported = prwatch.read_state(reported_file, state_dir=STATE)
-    UNBLOCKED.update(load_unblocked())
     AUTO["today"] = prwatch.auto_today(CONFIG)
     AUTO["background"] = background.active(CONFIG)[0]
-    blocking_off = os.path.exists(os.path.join(STATE, ".pr-watchd.no-block"))
-    if blocking_off and dry_run:
-        print("SKIP block in every repo (.pr-watchd.no-block)")
     prwatch.OUT_OF_REACH = {}                          # this check gives up on a host at its first network failure;
                                                        # the update step after it too (its failure joins the host's record)
     probe_hosts()
@@ -709,27 +551,22 @@ def check_prs():
             failed(repo, "watch", failure)
             # the menu bar keeps its last good count, as the dashboard keeps its cards
             HEALTH["repos"][repo["name"]]["waiting"] = (HEALTH["previous"].get(repo["name"]) or {}).get("waiting")
-        if (repo["blocker"] or force_block) and not blocking_off and not paused_meanwhile():
-            try:
-                branch = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
-                block(repo, branch)
-                RAN_OK.add(f"{repo['name']} block")
-            except Exception as failure:
-                failed(repo, "block", failure)
+        try:                                           # gh posts as "me" there: else nothing may be posted
+            login, error = look_up_login(repo["host"])   # asked once per check, at its start (probe_hosts)
+            if error:
+                raise RuntimeError(error)              # the host's own error: one record with the other steps'
+            problem = login_problem(repo)
+            if problem:
+                raise RuntimeError(problem)
+            RAN_OK.add(f"{repo['name']} login")
+        except Exception as failure:
+            failed(repo, "login", failure)
         write_health(started, running=True)
     if not dry_run and not paused_meanwhile():
         tidy_once()
         prwatch.sweep_temp(STATE)                      # what a read stopped mid-write left
     run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})
     log_recoveries()
-    if CLEARED and not dry_run:
-        with open(os.path.join(STATE, "unblocked.json.lock"), "w") as held_lock:
-            fcntl.flock(held_lock, fcntl.LOCK_EX)      # the dashboard writes this file too
-            held = load_unblocked()
-            for key, head in CLEARED.items():
-                if held.get(key) == head:
-                    del held[key]
-            write_json(os.path.join(STATE, "unblocked.json"), held)
     if not dry_run:
         write_json(reported_file, reported)
     write_health(started)

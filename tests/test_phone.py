@@ -324,7 +324,7 @@ class Phone(unittest.TestCase):
         self.port = int(self.base.rsplit(":", 1)[1])
         self.call("/api/phone", {"on": True})
         self.assertTrue(listening(self.port))
-        done = self.box.run(["./uninstall.sh", "--keep-holds"])
+        done = self.box.run(["./uninstall.sh"])
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("phone access: off", done.stdout)
         self.assertFalse(self.config()["phone_access"])

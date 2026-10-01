@@ -64,16 +64,16 @@ is made up.
 More on each:
 
 - **`me`**: your own PRs are skipped, and your reviews recognised.
-- **`repos`**: `[{repo, name, blocker}]`.
-  - `blocker` is the Stale-main guard for that repo (`stale_main_guard` works too).
+- **`repos`**: `[{repo, name}]`.
+  - A `blocker` key (the Stale-main guard pr-watch had before) is ignored and dropped on the next Save.
   - Add `host` / `me` for a repo on another host, and `folder` (your local clone) for where its background reviews run.
   - `"auto_review": false` keeps one repo notify-only.
 - **`check_interval`**: 30 or more, counted from the end of the last check, so checks never overlap. A new value
   applies from the next check, with no reload. The header's presets set Manual or 1 min to 1 h.
-  - `0` is **Manual**: the watcher checks only when you press **Check now**. The Stale-main guard runs in that check
-    too; the update check still runs by itself, every `update_check_interval`.
+  - `0` is **Manual**: the watcher checks only when you press **Check now**. The update check still runs by itself,
+    every `update_check_interval`.
 - **`working_hours`**: inside, checks every `check_interval`, notifications and automatic review. Outside, a check every
-  `after_hours_interval` with no notifications but critical ones: the Stale-main guard still holds, and reviews wait
+  `after_hours_interval` with no notifications but critical ones, and reviews wait
   for the morning. The same time twice means all day. A config from before reads `auto_review.hours`.
   `pr-watch-ctl.sh auto-review-hours 08:00 19:00` sets them.
 - **`notifications`**: a critical error notifies also when this is off. See [Using → Errors](using.md#errors).
@@ -109,7 +109,7 @@ More on each:
 
 ## Team presets
 
-A team preset is a team's repos with their switches (Stale-main guard, automatic review), and optionally the
+A team preset is a team's repos with their switch (automatic review), and optionally the
 automatic-review hours, the check interval, the Jira team, and groups and rules (what a review may do per author).
 
 **Where they live:**
@@ -133,7 +133,7 @@ automatic-review hours, the check interval, the Jira team, and groups and rules 
 **Later:** ⚙ Settings → **Apply a team preset…** (under Repos): the same list and changes.
 
 - **Apply** saves the form through the normal Save, with any other edit you have not saved yet (the changes say so).
-- It is checked with GitHub, and the Stale-main guard lists the PRs it would hold first.
+- It is checked with GitHub first.
 
 **Your own:** ⚙ Settings → **Team presets…**, next to it, lists yours and the built-in ones (tagged "built-in").
 

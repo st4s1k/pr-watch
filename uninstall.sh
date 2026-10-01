@@ -3,22 +3,18 @@
 # started in tmux, the app and every dashboard of this install. Ends by checking that nothing of it still runs.
 # Keeps config.json and the state folder (your settings, presets and review marks) unless --purge; --purge also
 # removes the app's settings folder and its logs.
-#   ./uninstall.sh [--dry-run] [--purge] [--release-holds | --keep-holds | --release <repo#pr>...] [--leave-app]
-# The Stale-main guard's holds stay on GitHub once the watcher is gone. In a terminal it lists them and asks
-# "Release them now?"; --release-holds releases them without asking, --keep-holds keeps them without asking,
-# --release only those listed. Only the guard's own holds are dismissed, after the watcher is removed; never a real
-# finding. --leave-app: the app runs this uninstall and quits by itself (the dashboard's Uninstall PR Watch…).
+#   ./uninstall.sh [--dry-run] [--purge] [--leave-app]
+# --leave-app: the app runs this uninstall and quits by itself (the dashboard's Uninstall PR Watch…).
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one); PR_WATCH_UNINSTALL_BY: the pid of the dashboard
 # that runs it (it stops once it answered).
 set -euo pipefail
 REPO_DIR=$(cd "$(dirname "$0")" && pwd)
-DRY=0; PURGE=0; HOLDS=ask; LEAVE_APP=0; LISTED=(); IN_LIST=0
+DRY=0; PURGE=0; LEAVE_APP=0
 for arg in "$@"; do
   case "$arg" in
-    --dry-run) DRY=1; IN_LIST=0 ;; --purge) PURGE=1; IN_LIST=0 ;; --release-holds) HOLDS=release; IN_LIST=0 ;;
-    --keep-holds) HOLDS=keep; IN_LIST=0 ;; --release) HOLDS=listed; IN_LIST=1 ;; --leave-app) LEAVE_APP=1; IN_LIST=0 ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
-    *) if [ $IN_LIST = 1 ] && [[ "$arg" != -* ]]; then LISTED+=("$arg"); else echo "unknown option $arg"; exit 2; fi ;;
+    --dry-run) DRY=1 ;; --purge) PURGE=1 ;; --leave-app) LEAVE_APP=1 ;;
+    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    *) echo "unknown option $arg"; exit 2 ;;
   esac
 done
 LAUNCHCTL=${PR_WATCH_LAUNCHCTL:-launchctl}
@@ -30,28 +26,6 @@ PRWATCH=(/usr/bin/python3 "$REPO_DIR/bin/prwatch.py")
 cfg() { "${PRWATCH[@]}" get "$1"; }
 LABEL=$(cfg label); TITLE=$(cfg title); STATE=$(cfg state_dir); STATE=${STATE%/}
 DOMAIN=gui/$(id -u)
-
-# The guard's holds, read from GitHub before anything is removed: nothing releases them after this.
-HELD=(); RELEASE=0
-if [ $HOLDS = listed ]; then                               # the page listed them and asked already
-  [ ${#LISTED[@]} -gt 0 ] && { HELD=("${LISTED[@]}"); RELEASE=1; }
-elif [ $HOLDS != keep ]; then
-  listing=$("${PRWATCH[@]}" guard-holds) || listing=""   # a repo it cannot read is named on stderr
-  while IFS=$'\t' read -r key title; do [ -n "$key" ] && HELD+=("$key"); done <<< "$listing"
-  if [ ${#HELD[@]} -gt 0 ]; then
-    count=${#HELD[@]}; [ "$count" = 1 ] && prs="1 PR" || prs="$count PRs"
-    echo "The Stale-main guard still holds $prs under your name:"
-    while IFS=$'\t' read -r key title; do [ -n "$key" ] && echo "  ${key/\#/ #}  $title"; done <<< "$listing"
-    if [ $HOLDS = release ]; then
-      RELEASE=1
-    elif [ -t 0 ]; then
-      printf "Nothing releases them after this. Release them now? [y/N] "
-      read -r answer || answer=""
-      case "$answer" in [yY]|[yY][eE][sS]) RELEASE=1 ;; esac
-    fi
-    [ $RELEASE = 1 ] || echo "Kept. To release them later: ./uninstall.sh --release-holds"
-  fi
-fi
 
 if "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; then       # a failure is named by the check at the end
   run "$LAUNCHCTL" bootout "$DOMAIN/$LABEL" || echo "  launchctl bootout failed"
@@ -73,13 +47,6 @@ fi
 if [ -e "$STATE/.pr-watchd.paused" ]; then
   run "$LAUNCHCTL" enable "$DOMAIN/$LABEL"                # a pause of an older version disabled the job
   run rm -f "$STATE/.pr-watchd.paused"
-fi
-if [ $RELEASE = 1 ]; then                                  # after the bootout, so the watcher cannot hold them again
-  if [ $DRY = 1 ]; then
-    DRY_RUN=1 "${PRWATCH[@]}" release-holds "watcher removed" "${HELD[@]}" | sed 's/^/  /' || true
-  else                                                     # a failed release must not stop the uninstall
-    "${PRWATCH[@]}" release-holds "watcher removed" "${HELD[@]}" | sed 's/^/  /' || echo "  release failed"
-  fi
 fi
 run rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
 [ $APP = 1 ] || run rm -rf "$HOME/Desktop/$TITLE.app"

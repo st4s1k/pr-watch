@@ -1,13 +1,13 @@
 #!/bin/bash
 # Runs every automated check, headless, in throwaway HOME folders (tests/sandbox.py):
-#   decisions   what each card says, the health chip, Unblock's filter, config and log wording, team presets and
+#   decisions   what each card says, the health chip, the Stale main status, config and log wording, team presets and
 #               the built-in presets file's format (no processes)
 #   errors      errors.log: one record per error with a count, secrets blanked out, rotation, two writers at once
-#   server      the dashboard API against a temp config: turns, links, Unblock, login check, pause, release,
+#   server      the dashboard API against a temp config: turns, links, Approve, login check, pause,
 #               Check now, port and token reuse, a repo that goes down, the setup wizard's install and gh login,
 #               the team presets, their preview and the manager (yours, the built-in ones hidden and restored)
 #   install     install.sh --help / --check / --dry-run / a real install / uninstall.sh, the three questions
-#   watcher     one cycle: holds, a wrong login, notifications, pause, GitHub down
+#   watcher     one cycle: the sweep after an update, a wrong login, notifications, pause, GitHub down
 #   sessions    claims and the watch owner: one session per review pass, the hook, the event monitor; the
 #               background review sessions (fake tmux and claude): start, limit, stay open, Stop, the queue
 #   update      updates and releases against a local bare remote: the watcher, the dashboard's look at its

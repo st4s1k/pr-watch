@@ -124,11 +124,9 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .card > .byline, .row .byline { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .card > .byline { margin-top: 1px; }
 .card .title:hover { color: var(--blue); }
-.card .acts { margin-left: auto; flex: none; display: inline-flex; gap: 12px; }   /* Review now, Unblock */
+.card .acts { margin-left: auto; flex: none; display: inline-flex; gap: 12px; }   /* Review now, Approve */
 .card .acts .linkbtn { font-size: 12.5px; padding: 0 2px; }
 .card .acts .busy { opacity: .5; pointer-events: none; }
-.card .unblock { color: var(--muted); }
-.card .unblock:hover { color: var(--red); }
 .card .acts .revnow:disabled { color: var(--muted); cursor: default; text-decoration: none; }   /* In line, Queuing… */
 .card > .bgline.queued .meta { color: var(--blue); font-weight: 550; } .card > .bgline.refused .meta { color: var(--red); }
 .card .acts .revnow svg, .card > .bgline.queued svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
@@ -352,10 +350,10 @@ a.item:hover { background: var(--grey-bg); }
   .field.swf { grid-template-columns: minmax(0, 1fr) auto; }   /* a switch on the right of its label */
   .field.swf > .help, .field.swf > .err, #phoneField .phone { grid-column: 1 / -1; }
 }
-.repo-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 64px 78px auto; gap: 6px; align-items: center; margin-top: 6px; }
+.repo-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 78px auto; gap: 6px; align-items: center; margin-top: 6px; }
 .repo-row .err { grid-column: 1 / -1; }
 .repo-row .folder { grid-column: 1 / 4; }             /* a line of its own under the repo */
-.repo-head-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 64px 78px auto; gap: 6px; color: var(--muted);
+.repo-head-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 78px auto; gap: 6px; color: var(--muted);
   font-size: 12px; margin-top: 8px; }
 /* Settings → Repos: one bordered list, a line per repo; the switches sit in fixed cells, so they line up down the list */
 .field.repos { display: block; }
@@ -391,7 +389,7 @@ a.item:hover { background: var(--grey-bg); }
 .rfull { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .rtag { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--grey-bg); color: var(--muted); font-size: 11px; font-weight: 550; }
 .rsw { grid-area: sw; display: flex; }
-.rsw .switch:first-child { width: 78px; } .rsw .switch:last-child { width: 112px; }
+.rsw .switch { width: 112px; }
 .rsw .switch { color: var(--text); }
 .rmore, .rundo { grid-area: more; }
 .rmore { border: 0; background: none; padding: 2px 9px; font-size: 18px; line-height: 1; color: var(--muted); border-radius: 6px; }
@@ -608,7 +606,6 @@ body.panel .strip, body.panel .banner { margin-bottom: 10px; }
 .prow { background: var(--panel); border-radius: 10px; box-shadow: var(--shadow); padding: 7px 10px; margin-bottom: 6px;
   border-left: 3px solid var(--line); font-size: 13px; }
 .pband.me .prow { border-left-color: var(--me); } .pband.reviewing .prow { border-left-color: var(--blue); }
-.pband.held .prow { border-left-color: var(--amber); }
 .prow .ptop { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .prow .num { flex: none; font-weight: 700; color: var(--muted); text-decoration: none; }
 .prow .num:hover { color: var(--blue); text-decoration: underline; }
@@ -620,7 +617,7 @@ body.panel .strip, body.panel .banner { margin-bottom: 10px; }
 .prow .acts .revnow:disabled { color: var(--muted); cursor: default; text-decoration: none; }
 .prow .acts .revnow svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
 .prow .why { margin-top: 2px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
-.pband.me .prow .why { color: var(--me); font-weight: 550; } .pband.held .prow .why { color: var(--amber); font-weight: 550; }
+.pband.me .prow .why { color: var(--me); font-weight: 550; }
 .prow .pstep { display: flex; gap: 6px; margin-top: 2px; font-size: 12.5px; color: var(--blue); font-weight: 600; }
 .prow .pstep .age { margin-left: auto; font-weight: 500; }
 .prow .pbar { height: 3px; border-radius: 2px; background: var(--grey-bg); margin: 4px 0 2px; overflow: hidden; }
@@ -676,9 +673,6 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
     <button id="pauseBtn">Pause</button>
     <button id="runBtn" class="primary">Check now</button>
     <span class="sep"></span>
-    <label class="switch" id="blockerSw">
-      <input type="checkbox" id="blocker"><span class="track"></span><span>Stale-main guard</span>
-    </label>
     <label class="switch" id="notifySw" title="A macOS notification for each new PR event and each error (a critical error always notifies)">
       <input type="checkbox" id="notify"><span class="track"></span><span>Notifications</span>
     </label>
@@ -705,7 +699,7 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
       <button class="linkbtn" id="eventsLog" data-logs="events" title="What the watcher saw on GitHub, in the Logs window">Events log</button>
       <button class="linkbtn" id="actionsLog" data-logs="actions" title="What pr-watch did under your name, in the Logs window">Actions log</button>
       <button class="linkbtn" id="checkUpd" title="Look for a new version of this tool now">Check for updates</button>
-      <button class="linkbtn" id="activityBtn" title="Everything pr-watch did under your name: holds, notes, releases, unblocks, review passes, updates, settings">Activity</button>
+      <button class="linkbtn" id="activityBtn" title="Everything pr-watch did under your name: review passes, updates, settings">Activity</button>
       <button class="linkbtn" id="errorsBtn" title="Every error pr-watch ran into, once each, with how often and when, and its health">Errors</button>
     </span></div>
 
@@ -857,7 +851,7 @@ const ICON = {
   hand: HAND_ICON,                                    // Manual (common.js: the time fields show it too)
 };
 const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], resolved: ["me", "check"], main: ["me", "main"],
-  held: ["amber", "lock"], released: ["green", "unlock"], replaced: ["", "lock"], failed: ["red", "error"],
+  released: ["green", "unlock"], failed: ["red", "error"],
   recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
 let state = null, busy = 0, acted = 0, resumedAt = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
@@ -1101,8 +1095,6 @@ function renderHeader() {
     $("runBtn").title = off ? "Power on first" : paused || !w.running ? "Resume first" : "Check GitHub now and say what changed";
     $("runBtn").className = (paused || !w.running) && !off ? "" : "primary";   // off: the whole row is greyed
   }
-  $("blocker").checked = w.blocker;
-  $("blockerSw").title = (state.guardHint || "") + " Top switch: every repo whose own switch is on.";
   $("notify").checked = w.notify;
   const ar = state.autoReview || {enabled: true};
   $("autoReview").checked = ar.enabled;
@@ -1114,11 +1106,10 @@ function renderHeader() {
   const count = $("autoCount");
   count.textContent = ar.enabled && ar.maxPerDay ? `${ar.today} / ${ar.maxPerDay} today` : "";
   count.className = "autocount" + (ar.enabled && ar.maxPerDay && ar.today >= ar.maxPerDay ? " full" : "");
-  const strip = $("pausedStrip");                     // while paused: how long, and what stays held
+  const strip = $("pausedStrip");                     // while paused: how long
   if (paused && !off) {
-    const held = state.held || 0;
     $("pausedText").textContent = `Paused ${span(secondsSince(w.paused.since) || 0)}` + (w.paused.until ? ` (until ${when(w.paused.until)})` : "")
-      + (held ? `, ${held} PR${held === 1 ? "" : "s"} still blocked by you` : "") + (updatesGoOn() ? `; ${updatesGoOn()}` : "");
+      + (updatesGoOn() ? `; ${updatesGoOn()}` : "");
     strip.classList.add("show");
   } else strip.classList.remove("show");
   renderPresets();
@@ -1130,7 +1121,7 @@ function renderHeader() {
 }
 
 function renderPower(off) {                           // Shut down / Power on, first in the row; off: the rest greyed
-  const w = state.watcher, held = state.held || 0;
+  const w = state.watcher;
   $("powerBtn").classList.toggle("on", off);
   $("powerBtn").querySelector("span").textContent = off ? "Power on" : "Shut down";
   $("powerBtn").setAttribute("aria-label", off ? "Power on" : "Shut down");
@@ -1142,8 +1133,7 @@ function renderPower(off) {                           // Shut down / Power on, f
     el.inert = off;
     if (off) el.setAttribute("aria-disabled", "true"); else el.removeAttribute("aria-disabled");
   });
-  $("offText").innerHTML = off ? `<b>The watcher is off</b> since ${esc(when(w.off.since))}: no PR checks, no reviews, no updates`
-    + (held ? `, and nobody releases ${held === 1 ? "the hold on your PR" : `the ${held} holds on your PRs`}` : "") + "." : "";
+  $("offText").innerHTML = off ? `<b>The watcher is off</b> since ${esc(when(w.off.since))}: no PR checks, no reviews, no updates.` : "";
   $("offStrip").classList.toggle("show", off);
 }
 
@@ -1173,8 +1163,7 @@ function showHours(force) {                           // the from / to fields ke
   $("autoHours").title = !on ? "Always working: checks at the interval, notifications and automatic review at any hour."
     : `Working hours: ${h.window === "all day" ? "all day" : "from " + h.from + " to " + h.to} (local time, 24 h; `
     + "the same time twice: all day). Inside: checks, notifications and automatic review as set. Outside: "
-    + (slow ? `a check every ${timeText(slow)}, no notifications; set it to Manual for none by itself (the countdown's button or ⚙ Settings).` : "no checks by itself, only Check now (Manual; the countdown's button or ⚙ Settings).")
-    + " The Stale-main guard still holds at night.";
+    + (slow ? `a check every ${timeText(slow)}, no notifications; set it to Manual for none by itself (the countdown's button or ⚙ Settings).` : "no checks by itself, only Check now (Manual; the countdown's button or ⚙ Settings).");
 }
 async function saveHours(e) {                          // on change (Enter or leaving the field, or the switch); a wrong time is refused
   const on = $("hoursOn").checked;
@@ -1336,10 +1325,11 @@ function bgHtml(pr) {                                   // the tmux session the 
 }
 function cardOf(pr) {
   const ci = pr.ci || {state: "none"}, pills = [];
-  if (pr.rebaseBlock) pills.push(pill("amber", heldText(pr), "lock", pr.rebaseUrl,
-    pr.holdOverFinding ? "The Stale-main guard's hold, on top of your own change request: it stays, so your finding keeps blocking" : "The Stale-main guard's hold, on GitHub"));
+  const stale = pr.staleMain || {};                     // the repo's own Stale main check: not CI, the author updates the branch
+  if (stale.state === "red") pills.push(pill("amber", "Stale main", "main", stale.url,
+    (stale.text ? stale.text + ". " : "") + "The repo's Stale main check: the author must update the branch"));
   if (pr.changesRequested) pills.push(pill("", "Changes requested", "cross", pr.changesUrl, "The change request, on GitHub"));
-  if (pr.mergeable === "CONFLICTING" && !(pr.rebaseBlock && pr.rebaseKind === "conflicts")) pills.push(pill("red", "Conflicts", "cross"));
+  if (pr.mergeable === "CONFLICTING") pills.push(pill("red", "Conflicts", "cross"));
   const running = (ci.runs || []).filter(r => r.state === "running");
   if (ci.state === "red") pills.push(pill("red", "CI red", "cross", ci.url, "The failing run"));
   else if (running.length && running.every(r => r.waited === false))   // only checks the approval does not wait for
@@ -1350,8 +1340,6 @@ function cardOf(pr) {
   if (LEVEL_TEXT[pr.level]) pills.push(pill("level", LEVEL_TEXT[pr.level], "", null, `${pr.levelWhy} → ${LEVEL_TEXT[pr.level]}`
     + (pr.level === "comments" ? ": its review posts comments, never a lock, an approval or a change request" : "") + " (⚙ Settings → Rules)"));
   const notes = [];
-  if (pr.unblockedByMe) notes.push("unblocked by you until the next push");
-  if (pr.guardNoted) notes.push(pr.guardNoted);          // your own finding blocks it: a comment, not a hold
   const bg = state.background || {}, key = `${pr.repo}#${pr.number}`;
   if (reviewNowSaid[key] && reviewNowSaid[key].facts !== cardFacts(pr)) delete reviewNowSaid[key];   // a push, a pass, a new limit: said no more
   const quiet = pr.queued && pr.queued.quietUntil;       // waits for its author: said again each second
@@ -1363,21 +1351,17 @@ function cardOf(pr) {
     notes.push(pr.review.auto ? "review: auto" : pr.review.text);
   const said = reviewNowSaid[key] && !asked   // why Review now did not start it: in red, where Queued would say when
     ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
-  const reviewNow = reviewNowHtml(pr, asked, "Review now"), unblock = unblockHtml(pr), approve = approveHtml(pr);
-  const acts = reviewNow || unblock || approve ? `<span class="acts">${approve}${reviewNow}${unblock}</span>` : "";
-  const stale = pr.repoStale ? ` <span class="age">· as of ${esc(when(pr.asOf))}</span>` : "";
+  const reviewNow = reviewNowHtml(pr, asked, "Review now"), approve = approveHtml(pr);
+  const acts = reviewNow || approve ? `<span class="acts">${approve}${reviewNow}</span>` : "";
+  const asOf = pr.repoStale ? ` <span class="age">· as of ${esc(when(pr.asOf))}</span>` : "";
   const short = fileNames(pr.reason), full = short !== String(pr.reason ?? "") ? ` title="${esc(pr.reason)}"` : "";
-  const why = pr.turn === "reviewing" ? "" : `<div class="why"${full}>${esc(short)}${ageHtml(pr)}${stale}</div>`;
+  const why = pr.turn === "reviewing" ? "" : `<div class="why"${full}>${esc(short)}${ageHtml(pr)}${asOf}</div>`;
   return `<div class="card ${pr.turn}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">
     <div class="top"><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>${acts}</div>
     ${byline(pr)}
     ${pr.turn === "reviewing" ? lockHtml(pr) : why + (asked ? queuedHtml(pr) : said) + bgHtml(pr)}
     ${pills.length || notes.length ? `<div class="pills">${pills.join("")}${notes.map(n => n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}" data-unanswered="${esc(n.unanswered ?? "")}" data-open="${esc(n.open ?? "")}">${esc(quietText(n.quiet, n.unanswered, n.open))}</span>` : `<span class="note">${esc(n)}</span>`).join(" · ")}</div>` : ""}</div>`;
-}
-function heldText(pr) {                                 // the Held pill on a card, and the panel's Held row
-  return "Held: " + (pr.rebaseKind === "conflicts" ? "conflicts" : pr.rebaseKind === "waiting" ? "checks not run yet"
-    : "CI on old " + (pr.defaultBranch || "main"));
 }
 function reviewNowHtml(pr, asked, label) {              // Review now on a Your turn card, and on its row in the panel
   const bg = state.background || {}, key = `${pr.repo}#${pr.number}`, quiet = pr.queued && pr.queued.quietUntil;
@@ -1408,10 +1392,6 @@ async function approvePr(button) {
   }
 }
 const LEVEL_TEXT = {comments: "Comments only", none: "Not reviewed"};
-function unblockHtml(pr) {
-  return pr.rebaseBlock && !pr.liveLock && !pr.holdOverFinding   // dismissing it would lift your finding
-    ? `<button class="linkbtn unblock" data-unblock="${esc(pr.repo)}#${pr.number}" title="Dismiss the Stale-main guard's hold on this PR">Unblock</button>` : "";
-}
 function byline(pr) {                                  // "#215 by Lena Kim" under a PR's title, the login on hover
   return `<div class="byline"${pr.author ? ` title="${esc(pr.author)}"` : ""}>#${pr.number}${pr.author ? " by " + esc(pr.authorName || pr.author) : ""}</div>`;
 }
@@ -1469,10 +1449,6 @@ function renderPrs() {
   if (d) d.ontoggle = () => { quietOpen = d.open; };
   if (sk) sk.ontoggle = () => { skippedOpen = sk.open; };
   document.querySelectorAll("#prs [data-approve]").forEach(button => button.onclick = () => approvePr(button));
-  document.querySelectorAll("[data-unblock]").forEach(button => button.onclick = () => {
-    const [repo, pr] = button.dataset.unblock.split("#");
-    unblockPr(repo, Number(pr));
-  });
   document.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
   document.querySelectorAll("[data-term]").forEach(button => button.onclick = () => openTerminal(button));
   document.querySelectorAll("[data-revnow]").forEach(button => button.onclick = () => reviewNow(button));
@@ -1596,7 +1572,6 @@ async function reviewMine(button) {
 
 function renderRepos() {
   const repos = (state.repos || []).filter(r => tab === "all" || tab === MINE_TAB || r.name === tab);
-  const top = state.watcher.blocker;
   const ordered = [...repos].sort((a, b) => (b.error ? 1 : 0) - (a.error ? 1 : 0));
   $("repoList").innerHTML = ordered.map(r => `<div class="repo-line">
       <a class="name" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>
@@ -1605,10 +1580,7 @@ function renderRepos() {
       <span class="spacer"></span>
       <label class="switch small" title="Automatic review for ${esc(r.name)}">
         <input type="checkbox" data-auto-repo="${esc(r.name)}" ${r.autoReview !== false ? "checked" : ""}><span class="track"></span>Auto review</label>
-      <label class="switch small ${top ? "" : "dim"}" title="${top ? esc(state.guardName + " for " + r.name + ": " + state.guardHint) : "top switch is off"}">
-        <input type="checkbox" data-repo="${esc(r.name)}" ${r.blocker ? "checked" : ""}><span class="track"></span>Guard</label>
     </div>`).join("") || '<div class="repo-line meta">No repos</div>';
-  document.querySelectorAll("input[data-repo]").forEach(box => box.onchange = e => guardSwitch(e.target, box.dataset.repo));
   document.querySelectorAll("input[data-auto-repo]").forEach(box => box.onchange = e =>
     act(e.target.checked ? "repo-auto-review-on" : "repo-auto-review-off", e.target.closest(".switch"), {repo: box.dataset.autoRepo}));
 }
@@ -1734,7 +1706,7 @@ document.addEventListener("keydown", e => {
 function remember() {                                   // the focused element, and how to find its twin after a re-render
   const el = document.activeElement;
   if (!el || el === document.body) return null;
-  const attr = ["data-repo", "data-auto-repo", "data-unblock", "data-bg", "data-term", "data-action", "data-tab", "data-page", "data-interval",
+  const attr = ["data-auto-repo", "data-bg", "data-term", "data-action", "data-tab", "data-page", "data-interval",
     "data-err-ack", "data-err-copy", "data-act-page", "data-act-open"].find(a => el.hasAttribute(a));
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
 }
@@ -1952,25 +1924,20 @@ function powerOn() {                                  // the page shows it on at
     resumedAt = quiet ? 0 : Date.now();
   });
 }
-async function shutDown() {                            // one dialog, only what applies: a running review, the guard's holds
+async function shutDown() {                            // one dialog; a running review: finish or stop it
   const running = (state.background || {}).running || [], prs = allPrs();
-  const held = prs.filter(p => p.rebaseBlock && !p.holdOverFinding);
   const name = key => { const [repo, n] = key.split("#"), p = prs.find(x => x.repo === repo && x.number === Number(n));
     return `<span class="tag">${esc(repo)}</span><b>#${esc(n)}</b>` + (p ? ` <span class="meta">${esc(p.title)}</span>` : ""); };
   let body = "";
   if (running.length) body += `<p>${running.map(name).join(", ")} ${running.length === 1 ? "is" : "are"} being reviewed.</p>`
     + `<div class="pick"><label><input type="radio" name="dlgReview" value="finish" checked><span>Let ${running.length === 1 ? "it" : "them"} finish <span class="meta">the session ends by itself</span></span></label>`
     + `<label><input type="radio" name="dlgReview" value="stop"><span>Stop ${running.length === 1 ? "it" : "them"} <span class="meta">as Stop on the card: the lock comes off</span></span></label></div>`;
-  if (held.length) body += `<p>The Stale-main guard holds ${held.length === 1 ? "this PR" : `these ${held.length} PRs`} under your name; nobody releases ${held.length === 1 ? "it" : "them"} while the watcher is off:</p>`
-    + `<ul class="plain">${held.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.title)}</span></li>`).join("")}</ul>`
-    + `<div class="pick"><label><input type="checkbox" id="dlgRelease" checked><span>Release them</span></label></div>`;
   const choice = await ask({title: "Shut down the watcher?",
     sub: "No PR checks, no reviews, no updates until you press Power on, also after a restart. The dashboard stays open.",
     body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Shut down", value: "off", danger: true}], focus: "cancel"});
   if (choice !== "off") return;
   const extra = {};
   if (running.length) extra.review = (document.querySelector('input[name="dlgReview"]:checked') || {}).value || "finish";
-  if (held.length && $("dlgRelease").checked) extra.release = held.map(p => `${p.repo}#${p.number}`);
   act("shutdown", $("powerBtn"), extra, w => {
     const since = new Date().toISOString();
     Object.assign(w, {off: {since}, running: false, asked: false, checking: false});
@@ -1989,21 +1956,14 @@ async function pauseOrResume() {
   const w = state && state.watcher;
   if (!w) return;
   if (w.paused || !w.running) { resume(); return; }
-  const held = state.held || 0;
   const choice = await ask({title: "Pause the watcher?", sub: Number(w.interval) === 0
-    ? "Manual: Check now stays off while paused. No holds, no PR notifications." : "No PR checks, no holds, no PR notifications while paused.",
-    body: held ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you resume.</div>` : "",
+    ? "Manual: Check now stays off while paused. No PR notifications." : "No PR checks, no PR notifications while paused.",
     buttons: [{label: "Cancel", value: "cancel"}, {label: "1 hour", value: "hour"}, {label: "Until I resume", value: "until", primary: true}],
     focus: "cancel"});
   if (choice === "hour") act("pause", $("pauseBtn"), {seconds: 3600}, pausing(3600));
   else if (choice === "until") act("pause", $("pauseBtn"), {}, pausing(0));
 }
 
-function staysHeld(seconds) {                           // going Manual: only Check now releases what the guard holds
-  const held = state.held || 0;
-  return seconds === 0 && Number(state.watcher.interval) !== 0 && held
-    ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you press Check now.</div>` : "";
-}
 async function setEvery(seconds, after) {              // a preset: rewrites and reloads the LaunchAgent; after: after hours
   if (after) {                                         // after_hours_interval: the watcher reads it at each start
     act("interval", PANEL ? $("presets") : $("everyPick"), {seconds, after: true}, w => {
@@ -2013,59 +1973,7 @@ async function setEvery(seconds, after) {              // a preset: rewrites and
     });
     return;
   }
-  const body = staysHeld(seconds);
-  if (body) {
-    const choice = await ask({title: "Check only when you press Check now?", sub: "Manual: the watcher never checks PRs by itself.",
-      body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Manual", value: "manual", primary: true}], focus: "cancel"});
-    if (choice !== "manual") return;
-  }
   act("interval", PANEL ? $("presets") : $("everyPick"), {seconds}, w => { w.interval = seconds; });
-}
-
-// The Stale-main guard: say what switching it will do on GitHub, before it happens.
-function holdsHtml(list) {                              // "Will block now": the PRs the watcher would hold (same decision)
-  return list.length
-    ? `<p>Will block ${Number(state.watcher.interval) === 0 ? "at your next Check now" : "now"}, under your name:</p><ul class="plain">${list.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.wouldHold || p.why)}</span></li>`).join("")}</ul>`
-    : "<p>No PR needs a hold right now.</p>";
-}
-function confirmGuard(guard, offLabel) {                // a save that turns the guard on: the server listed what it would hold
-  const errors = (guard.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(guard.errors.join("; "))}</div>` : "";
-  const buttons = [{label: "Cancel", value: "cancel"}].concat(offLabel ? [{label: offLabel, value: "off"}] : [], [{label: "Turn on", value: "on", primary: true}]);
-  return ask({title: `Turn on the Stale-main guard for ${guard.repos.join(", ")}?`, sub: esc((state && state.guardHint) || ""),
-    body: holdsHtml(guard.holds || []) + errors, buttons, focus: "cancel"});
-}
-function askRelease(held, errors) {                     // the guard goes off where it holds PRs: release them too?
-  const note = (errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(errors.join("; "))}</div>` : "";
-  return ask({title: held.length ? `Also release the ${held.length} PR${held.length === 1 ? "" : "s"} it blocked?` : "Also release the PRs it blocked?",
-    sub: "Off stops new holds. Holds already posted stay unless you release them.",
-    body: (held.length ? `<ul class="plain">${held.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.title)}</span></li>`).join("")}</ul>`
-      : "<p>No PR is held right now.</p>") + note,
-    buttons: [{label: "Cancel", value: "cancel"}, {label: "Keep", value: "keep"}, {label: "Release", value: "release", primary: true}], focus: "cancel"});
-}
-function releaseAnswer(choice, held) {                 // what the server gets back: only the PRs the dialog listed
-  return {releaseDecided: true, release: choice === "release" ? held.map(p => `${p.repo}#${p.number}`) : []};
-}
-function guardScope(repo) { return allPrs().filter(p => repo ? p.repo === repo : (state.repos.find(r => r.name === p.repo) || {}).blocker); }
-async function guardSwitch(box, repo) {
-  const on = box.checked, sw = box.closest(".switch");
-  const topOn = state.watcher.blocker;
-  const actionName = repo ? (on ? "repo-blocker-on" : "repo-blocker-off") : (on ? "blocker-on" : "blocker-off");
-  const extra = repo ? {repo} : {};
-  if (on && repo && !topOn) { act(actionName, sw, extra); return; } // top switch off: nothing is posted
-  if (on) {
-    const list = guardScope(repo).filter(p => p.wouldHold);
-    const choice = await ask({title: `Turn on the Stale-main guard${repo ? " for " + repo : ""}?`, sub: esc(state.guardHint), body: holdsHtml(list),
-      buttons: [{label: "Cancel", value: "cancel"}, {label: "Turn on", value: "on", primary: true}], focus: "cancel"});
-    if (choice !== "on") { box.checked = false; return; }
-    act(actionName, sw, extra);
-    return;
-  }
-  const held = (repo ? allPrs().filter(p => p.repo === repo) : guardScope(null)).filter(p => p.rebaseBlock && !p.holdOverFinding);
-  if (!held.length) { act(actionName, sw, extra); return; }
-  const choice = await askRelease(held);
-  if (choice === "cancel") { box.checked = true; return; }
-  // only the PRs this dialog listed are released, nothing else
-  act(actionName, sw, Object.assign({release: choice === "release" ? held.map(p => `${p.repo}#${p.number}`) : false}, extra));
 }
 
 async function endSession(button) {                     // Stop asks first: the pass is lost; Close does not
@@ -2092,40 +2000,11 @@ async function reviewNow(button) {                      // in line for a backgro
   if (!body.ok && card) reviewNowSaid[key] = {text: body.message.replace(/^\S+ #\d+: /, ""), facts: cardFacts(card)};
   renderPrs();
 }
-async function unblockPr(repo, pr) {                    // only the guard's own holds; lists each one first
-  const lock = `unblock:${repo}:${pr}`;
-  if (locks.has(lock)) return;
-  let preview;
-  try { preview = await post("/api/unblock", {repo, pr, preview: true}); }
-  catch (e) { toast("Unblock failed: the dashboard did not answer", true); return; }
-  if (!preview.ok) { toast(preview.message || "Nothing to unblock", true); return; }
-  const holds = preview.holds || [];
-  const choice = await ask({title: `Unblock ${repo} #${pr}?`, sub: "Dismisses only the Stale-main guard's hold. Not blocked again until the author pushes.",
-    body: `<ul class="plain">${holds.map(h => `<li>${ICON.lock.replace("<svg", '<svg width="14" height="14"')}<span>${esc(h.line)}</span></li>`).join("")}</ul>`,
-    buttons: [{label: "Cancel", value: "cancel"}, {label: holds.length === 1 ? "Dismiss 1 hold" : `Dismiss ${holds.length} holds`, value: "go", danger: true}],
-    focus: "cancel"});
-  if (choice !== "go") return;
-  locks.add(lock); busy++; acted++;
-  try {
-    const body = await post("/api/unblock", {repo, pr, ids: holds.map(h => h.id)});
-    if (body.status && busy === 1) { state = body.status; render(); }
-    else behind = true;                                 // read again once the last request is back
-    toast(body.message || "Unblock sent", !body.ok);
-  } catch (failure) {
-    toast("Unblock failed", true);
-    behind = true;
-  } finally {
-    locks.delete(lock); busy--;
-    if (!busy && behind) { behind = false; load(); }
-  }
-}
-
 $("powerBtn").onclick = powerOrShutDown;
 $("stripPower").onclick = powerOn;
 $("pauseBtn").onclick = pauseOrResume;
 $("stripResume").onclick = resume;
 $("runBtn").onclick = checkNow;
-$("blocker").onchange = e => guardSwitch(e.target, null);
 $("notify").onchange = e => act(e.target.checked ? "notify-on" : "notify-off", $("notifySw"));
 $("autoReview").onchange = e => act(e.target.checked ? "auto-review-on" : "auto-review-off", $("autoSw"));
 $("autoCount").onclick = e => e.preventDefault();       // the count under the switch's name does not flip it
@@ -2377,8 +2256,7 @@ $("errorsPanel").addEventListener("click", e => { if (e.target.id === "errorsPan
 if (location.hash === "#errors") openErrors();
 
 // ---------- Activity: what pr-watch did under your name (actions.log, the review passes), newest first ----------
-const ACT_KINDS = {hold: ["Holds posted", "amber", "lock"], note: ["Notes posted", "", "reply"],
-  release: ["Holds released", "green", "unlock"], unblock: ["Unblocked", "green", "unlock"], review: ["Review passes", "blue", "eye"],
+const ACT_KINDS = {guard: ["Old Stale-main guard", "", "lock"], review: ["Review passes", "blue", "eye"],
   update: ["Updates", "green", "update"], config: ["Settings changed", "", "gear"]};
 let activityData = null, activityReturn = null, activityPage = 1, activityFocus = null;
 function activityOpen() { return $("activityPanel").classList.contains("open"); }
@@ -2421,11 +2299,12 @@ function activityRow(item) {
 function drawActivity() {
   const d = activityData;
   $("actPath").textContent = d.path ? `From actions.log, settings.log and the review marks in ${d.path}` : "";
-  selectOptions($("actKind"), Object.keys(ACT_KINDS).map(k => [k, `${ACT_KINDS[k][0]} (${d.kinds[k] || 0})`]));
+  selectOptions($("actKind"), Object.keys(ACT_KINDS).filter(k => k !== "guard" || d.kinds[k] || $("actKind").value === k)   // the old guard's: only while it has lines
+    .map(k => [k, `${ACT_KINDS[k][0]} (${d.kinds[k] || 0})`]));
   selectOptions($("actRepo"), (d.repos || []).map(r => [r, r]));
   const filtered = !!($("actKind").value || $("actRepo").value), saved = remember();
   $("actList").innerHTML = d.items.length ? d.items.map(activityRow).join("") : `<div class="errempty">${filtered
-    ? "Nothing matches these filters." : "Nothing yet. Each hold, note, release, unblock, review pass, update and settings change shows here."}</div>`;
+    ? "Nothing matches these filters." : "Nothing yet. Each review pass, update and settings change shows here."}</div>`;
   $("actList").querySelectorAll("[data-act-open]").forEach(a => a.onclick = e => {
     e.preventDefault();
     if (a.dataset.actOpen === "settings") { closeActivity(); openSettings(); } else showWhatsNew();
@@ -2532,7 +2411,7 @@ function panelStep(pr) {                                // Step 4 of 6 · its na
 function panelBand(cls, title, list, row, empty) {
   if (!list.length && !empty) return "";
   const more = list.length - PANEL_ROWS;
-  return `<div class="pband ${cls}"><h2>${esc(title)}${list.length ? ` <span class="badge ${cls === "me" ? "me" : cls === "held" ? "warn" : "quiet"}">${list.length}</span>` : ""}</h2>`
+  return `<div class="pband ${cls}"><h2>${esc(title)}${list.length ? ` <span class="badge ${cls === "me" ? "me" : "quiet"}">${list.length}</span>` : ""}</h2>`
     + (list.length ? list.slice(0, PANEL_ROWS).map(row).join("") : `<div class="pnone">${esc(empty)}</div>`)
     + (more > 0 ? `<a class="pmore" href="${panelAt()}">and ${more} more</a>` : "") + "</div>";
 }
@@ -2555,7 +2434,7 @@ function renderPanel() {
   } else {
     const prs = allPrs(), w = state.watcher || {};
     const me = prs.filter(p => p.turn === "me").sort((a, b) => a.lines - b.lines || a.number - b.number);   // smallest first
-    const reviewing = prs.filter(p => p.turn === "reviewing"), held = prs.filter(p => p.rebaseBlock);
+    const reviewing = prs.filter(p => p.turn === "reviewing");
     const ready = prs.filter(p => p.turn === "ready");
     const asOf = w.lastFinished || state.fetchedAt;
     const bg = state.background || {};
@@ -2567,14 +2446,9 @@ function renderPanel() {
       + panelBand("reviewing", "Reviewing now", reviewing, pr => panelRow(pr, panelStep(pr),
           (pr.background || {}).phase === "reviewing" && LOCAL_PAGE
             ? `<a class="linkbtn" href="${panelAt(`${encodeURIComponent(pr.repo)}/${pr.number}/terminal`)}" title="This Claude session in a terminal, on the dashboard">Terminal</a>`
-            : `<a class="linkbtn" href="${panelAt(`${encodeURIComponent(pr.repo)}/${pr.number}`)}" title="Its card on the dashboard">Open</a>`))
-      + panelBand("held", "Held by the guard", held, pr => panelRow(pr, panelWhy(heldText(pr), pr), unblockHtml(pr)));
+            : `<a class="linkbtn" href="${panelAt(`${encodeURIComponent(pr.repo)}/${pr.number}`)}" title="Its card on the dashboard">Open</a>`));
     body.querySelectorAll("[data-revnow]").forEach(button => button.onclick = () => reviewNow(button));
     body.querySelectorAll("[data-approve]").forEach(button => button.onclick = () => approvePr(button));
-    body.querySelectorAll("[data-unblock]").forEach(button => button.onclick = () => {
-      const [repo, pr] = button.dataset.unblock.split("#");
-      unblockPr(repo, Number(pr));
-    });
     if ($("panelUpd")) $("panelUpd").onclick = showUpdate;
   }
   renderErrorsBtn();                                    // the foot's Errors: the page's button, its badge too
@@ -2595,7 +2469,7 @@ if (PANEL) {
   const row = $("controls"), switches = document.createElement("div");
   row.prepend($("runBtn"), $("pauseBtn"), $("presets"));   // Check now, Pause, the interval; then the switches
   switches.className = "pswitches";
-  switches.append($("blockerSw"), $("autoSw"), $("notifySw"));
+  switches.append($("autoSw"), $("notifySw"));
   row.append(switches);
   $("panelOpen").innerHTML = ICON.ext;
   $("panelOpen").href = $("panelDash").href = panelAt();
@@ -2628,12 +2502,12 @@ const SECTIONS = [
 const FIELDS = [
   ["title", "Title", "text", "Name on this page, the notifications and the Desktop app.", "general"],
   ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host.", "general"],
-  ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post a new hold every minute.", "general"],
-  ["check_interval", "Check PRs every", "time", "How often the watcher looks at your PRs on GitHub (new events, holds, your turn). It counts from the end of one check, so checks never overlap. Manual: only when you press Check now. The same buttons sit next to the countdown. A new value applies from the next check; only Manual on or off reloads the watcher.", "checking"],
+  ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post reviews under another name.", "general"],
+  ["check_interval", "Check PRs every", "time", "How often the watcher looks at your PRs on GitHub (new events, your turn). It counts from the end of one check, so checks never overlap. Manual: only when you press Check now. The same buttons sit next to the countdown. A new value applies from the next check; only Manual on or off reloads the watcher.", "checking"],
   ["working_hours.on", "Working hours", "checkbox", "On: checks slow down and reviews wait outside these hours. Off: always working, at any hour. The switch next to Automatic review does the same.", "checking"],
   ["working_hours.from", "Working hours from", "text", "When pr-watch works for you: checks every interval above, notifications, automatic review. Local time, 24 h (HH:MM). The fields next to the Automatic review switch set them too.", "checking"],
   ["working_hours.to", "Working hours to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day.", "checking"],
-  ["after_hours_interval", "Outside the hours, check every", "time", "Outside: a check at this interval, no notifications; Manual: none by itself, only Check now. That check still holds and releases PRs for the Stale-main guard, and PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night. The countdown's button sets it too, outside the hours.", "checking"],
+  ["after_hours_interval", "Outside the hours, check every", "time", "Outside: a check at this interval, no notifications; Manual: none by itself, only Check now. PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night. The countdown's button sets it too, outside the hours.", "checking"],
   ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off; Pause stops them all.", "checking"],
   ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again.", "checking"],
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials.", "jira"],
@@ -2736,7 +2610,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   const extra = {
     repos: `<div class="field repos ${errors.repos ? "bad" : ""}" id="repoField"><div class="rtop"><span class="name">Repos</span><span class="meta" id="repoCount"></span></div>
     <div class="help">The repos whose PRs you review. Each switch works per repo.</div>
-    <div class="help legend"><span><b>Guard</b> holds a PR until its checks ran on the latest main</span><span><b>Auto review</b> Claude reviews its PRs by itself</span></div>
+    <div class="help legend"><span><b>Auto review</b> Claude reviews its PRs by itself</span></div>
     ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}
     <div class="rlist"><div id="repoRows">` + (cfg.repos || []).map((r, i) => repoLine(r, errors["repos." + i], inForce(cfg, "github_host"))).join("") + `</div>
       <div class="radd"><label for="addRepoName">Add a repo: search yours, or type owner/name</label>
@@ -3142,7 +3016,7 @@ $("cfgForm").addEventListener("keydown", e => {         // Enter in a one-line f
   e.preventDefault();
   sendConfig(false);
 });
-// "Apply a team preset…": the team chooser, the changes, then the normal Save (the guard's lists too)
+// "Apply a team preset…": the team chooser, the changes, then the normal Save
 let teams = {presets: [], error: null};
 async function loadTeams() {
   try { teams = await (await fetch("/api/presets" + Q, {cache: "no-store"})).json(); }
@@ -3229,7 +3103,7 @@ function drawPresets() {
       : '<div class="preempty">No team presets yet. New preset starts an empty one; New from your config fills it with the repos you watch.</div>')
     + `<p class="meta">Yours are kept on this Mac. The built-in ones come with pr-watch and change with its releases: Duplicate one to change it; Delete only hides it here.${hidden.length ? ` Hidden: ${esc(hidden.join(", "))}.` : ""}</p>`;
   const host = inForce(cfgLoaded || {}, "github_host");
-  $("preNew").onclick = () => editPreset({title: "", host, repos: [{blocker: true}]}, "", "New preset");
+  $("preNew").onclick = () => editPreset({title: "", host, repos: [{}]}, "", "New preset");
   $("preFromConfig").onclick = () => editPreset(presetFromConfig(cfgLoaded || {}), "", "New preset from your config");
   $("preRestore").onclick = () => changePresets("/api/presets/restore", {});
   $("preBody").querySelectorAll("[data-pre-edit]").forEach(b => b.onclick = () => { const p = list[b.dataset.preEdit]; editPreset(p, p.title, "Edit " + p.title); });
@@ -3246,7 +3120,7 @@ function presetFromConfig(cfg) {                        // your saved config: th
     hours: inForce(cfg, "working_hours.on") ? {from: inForce(cfg, "working_hours.from"), to: inForce(cfg, "working_hours.to")}
       : {from: "", to: ""},                               // off (always working): none, so applying it leaves theirs
     repos: (cfg.repos || []).map(r => ({repo: r.repo, name: r.name || "", host: r.host && r.host !== host ? r.host : "",
-      blocker: r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false, auto_review: r.auto_review !== false})),
+      auto_review: r.auto_review !== false})),
     groups: cfg.groups || {}, rules: (cfg.rules || []).map(rule => {   // a rule on a short name: on owner/name in a preset
       const repo = (cfg.repos || []).find(r => rule.repo && (r.name || (r.repo || "").split("/").pop()) === rule.repo);
       return repo ? Object.assign({}, rule, {repo: repo.repo}) : rule;
@@ -3277,12 +3151,12 @@ function drawPresetEditor(p, errors) {                  // Settings' fields and 
         label: "Check PRs every", escape: esc}), "How often the watcher looks at the PRs: Manual, or at least 30 seconds. Applying sets yours to it; none chosen: yours stays.", errors, "p_check_interval_n")
     + `<div class="field ${errors.repos ? "bad" : ""}"><label class="name">Repos</label><div class="help">One row per repo with its switches, and under it why the repo is the team's (optional). Host empty = the preset's host.</div>
       ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}</div>
-    <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>guard</span><span>auto review</span><span></span></div>
+    <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>auto review</span><span></span></div>
     <div id="preRows">${(p.repos || []).map((r, i) => repoRow(r, errors["repos." + i], true)).join("")}</div>
     <div class="repo-actions"><button id="preAddRepo">+ Add repo</button></div>
     <div class="actions"><button class="primary" id="preSave">Save</button><button id="preCancel">Cancel</button>
       <span class="note" id="preNote">${Object.keys(errors).length ? "Some fields need a fix." : ""}</span></div>`;
-  $("preAddRepo").onclick = () => { $("preRows").insertAdjacentHTML("beforeend", repoRow({blocker: true}, null, true)); wireRemove($("preRows")); };
+  $("preAddRepo").onclick = () => { $("preRows").insertAdjacentHTML("beforeend", repoRow({}, null, true)); wireRemove($("preRows")); };
   wireRemove($("preRows"));
   $("preSave").onclick = () => savePreset();
   $("preCancel").onclick = async () => { if (await presetKept()) { presetEdit = null; drawPresets(); } };
@@ -3294,7 +3168,7 @@ function readPreset() {                                 // the editor as the ser
     repos: [...$("preRows").querySelectorAll(".repo-row")].map(row => {
       const get = k => row.querySelector(`[data-r="${k}"]`);
       return {repo: get("repo").value.trim(), name: get("name").value.trim(), host: get("host").value.trim(),
-        blocker: get("blocker").checked, auto_review: get("auto_review").checked, evidence: get("evidence").value.trim()};
+        auto_review: get("auto_review").checked, evidence: get("evidence").value.trim()};
     }).filter(r => r.repo || r.name), ...((presetEdit || {}).carry || {})};
 }
 async function savePreset(how) {                        // how "over": over another tab's change; "new": as a new preset
@@ -3389,12 +3263,10 @@ function setKey(cfg, key, value) {
   o[last] = value;
 }
 function repoRow(r, err, evidence) {                    // evidence: a row of the preset editor, with why the repo is the team's
-  const guard = r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false;
   return `<div class="repo-row ${err ? "bad" : ""}">
     <input type="text" data-r="repo" placeholder="owner/name" aria-label="owner/name" value="${esc(r.repo || "")}">
     <input type="text" data-r="name" placeholder="short" aria-label="short name" value="${esc(r.name || "")}">
     <input type="text" data-r="host" placeholder="default" aria-label="host" value="${esc(r.host || "")}">
-    <label class="switch small" title="Stale-main guard"><input type="checkbox" data-r="blocker" aria-label="Stale-main guard" ${guard ? "checked" : ""}><span class="track"></span></label>
     <label class="switch small" title="Automatic review"><input type="checkbox" data-r="auto_review" aria-label="Automatic review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span></label>
     <button class="remove" title="Remove this repo" aria-label="Remove this repo">✕</button>
     ${evidence ? `<input type="text" class="evidence" data-r="evidence" placeholder="Why it is the team's (optional), e.g. CODEOWNERS: * @acme/rockets" aria-label="Why it is the team's" value="${esc(r.evidence || "")}">`
@@ -3408,14 +3280,12 @@ function wireRemove(rows) {                             // a repo taken out is a
 // labels); ⋯ opens the rest in place. Stop watching greys the line with Undo; Save or Close decides, as every edit
 let lineSeq = 0;                                        // ids that tie a ⋯ to its details
 function repoLine(r, err, host) {                       // host: the default one, for the Host field's placeholder
-  const guard = r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false;
   const id = "rl" + (++lineSeq), where = err ? lineField(err) : "";
   const input = (key, label, placeholder, hint) => `<label for="${id}_${key}">${label}</label><div><input type="text" id="${id}_${key}" data-r="${key}"
     value="${esc(r[key] || "")}" placeholder="${esc(placeholder)}" aria-describedby="${id}_err"${where === key ? ' class="bad" aria-invalid="true"' : ""}>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
   return `<div class="rline ${err ? "bad" : ""}" data-repo="${esc(r.repo || "")}">
     <div class="rrow"><div class="rid"><b class="rname"></b><span class="rtag" hidden>local folder</span><div class="rfull"></div></div>
-      <div class="rsw"><label class="switch small"><input type="checkbox" data-r="blocker" ${guard ? "checked" : ""}><span class="track"></span>Guard</label>
-        <label class="switch small"><input type="checkbox" data-r="auto_review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span>Auto review</label></div>
+      <div class="rsw"><label class="switch small"><input type="checkbox" data-r="auto_review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span>Auto review</label></div>
       <button type="button" class="rmore" aria-expanded="${!!where}" aria-controls="${id}_d">⋯</button><button type="button" class="rundo" hidden>Undo</button></div>
     <div class="rdetails" id="${id}_d" ${where ? "" : "hidden"}>
       ${input("name", "Short name", (r.repo || "").split("/").pop(), "On cards, tabs and notifications.")}
@@ -3487,7 +3357,7 @@ function addRepo(typed) {                               // from the search or ty
   if (same) stopLine(same, false);                      // stopped a moment ago: back as it was
   else {
     const taken = new Set(watchedLines().map(row => row.querySelector(".rname").textContent));
-    $("repoRows").insertAdjacentHTML("beforeend", repoLine({repo: full, name: shortName(full, taken), blocker: true}, null, defaultHost()));
+    $("repoRows").insertAdjacentHTML("beforeend", repoLine({repo: full, name: shortName(full, taken)}, null, defaultHost()));
     wireLine($("repoRows").lastElementChild);
   }
   say(""); $("addRepoName").value = ""; $("repoChoices").hidden = true; $("addRepoName").focus();
@@ -3531,7 +3401,7 @@ function readForm() {
     const get = k => row.querySelector(`[data-r="${k}"]`);
     const entry = Object.assign({}, old[row.dataset.repo] || {});
     entry.repo = row.dataset.repo; entry.name = get("name").value.trim();
-    entry.blocker = get("blocker").checked; delete entry.stale_main_guard;
+    delete entry.blocker; delete entry.stale_main_guard;  // the old Stale-main guard's switch: gone on Save
     if (get("auto_review").checked) delete entry.auto_review; else entry.auto_review = false;
     const host = get("host").value.trim(); if (host) entry.host = host; else delete entry.host;
     const folder = get("folder").value.trim(); if (folder) entry.folder = folder; else delete entry.folder;
@@ -3539,42 +3409,25 @@ function readForm() {
   }).filter(r => r.repo || r.name);
   return cfg;
 }
-function guardOff(cfg, names) {                        // those repos' guard switches off
-  return Object.assign({}, cfg, {repos: cfg.repos.map(r => names.includes(r.name || (r.repo || "").split("/").pop()) ? Object.assign({}, r, {blocker: false}) : r)});
-}
 function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo", "cfgDiscard"].forEach(id => $(id).disabled = on || (id === "cfgUndo" && !cfgLoaded)); }
 async function sendConfig(check) {
   if (saving) return;                                   // no double save while one runs
   const bad = [...$("cfgForm").querySelectorAll("[data-key]")].filter(el => broken(el));
   bad.forEach(el => markField(el, broken(el)));
   if (bad.length) { $("cfgNote").textContent = ""; showProblems(); return; }   // nothing is sent: no half save
-  let cfg = readForm();
+  const cfg = readForm();
   const manualNow = c => Number(inForce(c, "check_interval")) === 0;   // a new interval alone needs no reload
   const restarts = cfgLoaded && (["label", "state_dir"].some(key => String(inForce(cfg, key)) !== String(inForce(cfgLoaded, key)))
     || manualNow(cfg) !== manualNow(cfgLoaded));
   if (!check && restarts) {
     const choice = await ask({title: "Reload the watcher?", sub: "Manual was switched on or off, or the state folder or the LaunchAgent name changed, so the watcher restarts (a few seconds).",
-      body: staysHeld(cfg.check_interval),               // going Manual where the guard holds PRs: they stay held
       buttons: [{label: "Cancel", value: "cancel"}, {label: "Save and reload", value: "go", primary: true}], focus: "cancel"});
     if (choice !== "go") return;
   }
   setSaving(true);
   $("cfgNote").textContent = check ? "Checking… (each repo and your login are read from GitHub)" : "Saving… (checking with GitHub first)";
   try {
-    let data, confirmed = null, released = {};
-    for (;;) {                                          // a save that switches the guard lists what it would hold (or release) first
-      data = await post("/api/config", Object.assign({config: cfg, check, guardConfirmed: confirmed}, released));
-      if (data.needsRelease) {
-        const choice = await askRelease(data.release.holds || [], data.release.errors);
-        if (choice === "cancel") { $("cfgNote").textContent = "Not saved."; return; }
-        released = releaseAnswer(choice, data.release.holds || []); continue;
-      }
-      if (!data.needsGuard) break;
-      const choice = await confirmGuard(data.guard, "Save, guard off");
-      if (choice === "on") { confirmed = data.guard.repos; continue; }
-      if (choice === "off") { cfg = guardOff(cfg, data.guard.repos); drawConfig(cfg, {}); continue; }
-      $("cfgNote").textContent = "Not saved."; return;
-    }
+    const data = await post("/api/config", {config: cfg, check});
     if (!data.ok) {                                     // what the server refused lands the same way, on its field
       drawConfig(cfg, data.errors || {});
       $("cfgNote").textContent = (data.errors || {})._ || (showProblems() ? "" : "Not saved.");
@@ -3592,22 +3445,8 @@ async function undoConfig() {
   const choice = await ask({title: "Put back the previous config?", sub: "The version before the last save.",
     buttons: [{label: "Cancel", value: "cancel"}, {label: "Put it back", value: "go", primary: true}], focus: "cancel"});
   if (choice !== "go") return;
-  let data, answers = {};
-  for (;;) {                                            // the old version may switch the guard on or off somewhere
-    data = await post("/api/config/rollback", answers);
-    if (data.needsGuard) {
-      if (await confirmGuard(data.guard, null) !== "on") { toast("Not restored"); return; }
-      answers = Object.assign({}, answers, {guardConfirmed: data.guard.repos}); continue;
-    }
-    if (data.needsRelease) {
-      const choice = await askRelease(data.release.holds || [], data.release.errors);
-      if (choice === "cancel") { toast("Not restored"); return; }
-      answers = Object.assign({}, answers, releaseAnswer(choice, data.release.holds || [])); continue;
-    }
-    break;
-  }
-  const released = (data.applied || []).filter(line => /release/.test(line));
-  toast([data.message || (data.ok ? "Restored" : "Could not restore")].concat(released).join(" · "), !data.ok);
+  const data = await post("/api/config/rollback", {});
+  toast(data.message || (data.ok ? "Restored" : "Could not restore"), !data.ok);
   if (data.ok) { closeSettings(); load(); }
 }
 $("gearBtn").onclick = openSettings;
@@ -3779,19 +3618,17 @@ const TOUR = [[
   {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check."},
   {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or Manual: then it checks only when you ask. Outside your working hours it checks slower."},
   {at: ["#pauseBtn", "#runBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away. Pause stops the checks and the notifications until you resume; updates still come."},
-  {at: "#blockerSw", title: "The Stale-main guard.", text: "A PR whose checks ran on an old main, or that conflicts, is held from merging under your name until its author rebases."},
   {at: ["#autoSw", "#autoHours"], title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. The hours next to it say when it may run."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn holds the PRs that wait for you, smallest first. Below it: the ones being reviewed now, and the ones waiting for their author."},
-  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show what holds it: a hold, a change request, conflicts, red CI."},
+  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show what holds it: Stale main, a change request, conflicts, red CI."},
   {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, reviews, Jira, updates, your phone. This tour is there too, under Take the tour."},
 ], [
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},
   {at: "#tabs", title: "One tab per repo.", text: "All shows every repo you watch; a repo's tab shows only its PRs."},
-  {at: "#prs .unblock", title: "Unblock.", text: "Lifts the guard's hold on this PR until its author pushes again."},
-  {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switches for automatic review and the guard."},
+  {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switch for automatic review."},
   {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first."},
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},
-  {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name on GitHub: holds, notes, releases, reviews."},
+  {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name on GitHub: reviews, and what the old Stale-main guard did before it left."},
   {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on."},
   {at: "#themeBtn", title: "Themes.", text: "Light, Dark, Auto (follows your Mac) and the colour themes. Your pick is kept."},
 ]];

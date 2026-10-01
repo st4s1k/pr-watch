@@ -256,14 +256,14 @@ class BrokenState(unittest.TestCase):
 class Watcher(unittest.TestCase):
     def test_broken_state_files_are_rebuilt_by_the_next_check(self):
         with Sandbox() as box:
-            for name in (".reported.json", "unblocked.json", "health.json", "update.json"):
+            for name in (".reported.json", "health.json", "update.json"):
                 with open(os.path.join(box.state, name), "w") as out:
                     out.write("{not json")
             result = box.run(CYCLE)
             self.assertEqual(result.returncode, 0, result.stderr)
             for name in (".reported.json", "health.json"):
                 self.assertIsInstance(json.loads(box.state_file(name)), dict, name)
-            for name in (".reported.json", "unblocked.json", "health.json"):
+            for name in (".reported.json", "health.json"):
                 self.assertEqual(box.state_file(name + ".broken"), "{not json", name)
             found = {r["message"] for r in prwatch.read_errors(box.state) if r["source"] == "state"}
             self.assertIn(".reported.json was broken and was started again", found)
@@ -280,8 +280,8 @@ class Watcher(unittest.TestCase):
                 self.assertEqual(health["repos"][name]["step"], "watch", health)
                 self.assertIn(f"reading {name} took over 0 min: stopped", health["repos"][name]["error"])
             self.assertIn("api watch failed", box.state_file("actions.log"))
-            self.assertTrue(any("repos/acme/api" in " ".join(c["args"]) for c in box.calls()),
-                            "the guard's step still ran")
+            self.assertTrue(any(c["args"][:2] == ["api", "user"] for c in box.calls()),
+                            "the login step still ran")
 
 
 class SupportBundle(unittest.TestCase):

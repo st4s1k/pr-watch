@@ -5,7 +5,7 @@
     "me": "The GitHub login gh is logged in as: your own PRs are skipped, your reviews recognised. Checked on save.",
     "state_dir": "Logs, review state and switches.",
     "check_interval": "Seconds between PR checks in the working hours (30 or more; 0 = manual: only Check now checks).",
-    "working_hours": "on (false: always working, at any hour; the default for a new install; a config with hours but no on has them on), from/to, local time, 24 h: inside, checks every check_interval and automatic review runs; outside, a check every after_hours_interval with no notifications but critical ones (the Stale-main guard still holds; reviews wait for the morning). The same time twice = all day. A config from before reads auto_review.hours.",
+    "working_hours": "on (false: always working, at any hour; the default for a new install; a config with hours but no on has them on), from/to, local time, 24 h: inside, checks every check_interval and automatic review runs; outside, a check every after_hours_interval with no notifications but critical ones (reviews wait for the morning). The same time twice = all day. A config from before reads auto_review.hours.",
     "after_hours_interval": "Seconds between PR checks outside the working hours (default 3600, at least 60; 0 = Manual: only Check now until the hours start).",
     "notifications": "macOS notifications on each change and each error (install terminal-notifier and a click opens the PR). A critical error always notifies.",
     "errors": "still_failing_minutes: an error that goes on notifies again after this many minutes, and again each time as long (0: only the first time and when it works again).",
@@ -23,7 +23,7 @@
     "groups": "Named lists of GitHub logins, used in rules: {\"Other team\": [\"login-1\", \"login-2\"]}.",
     "rules": "Settings per repo and author, most specific wins (repo and author, then author, then repo, then the keys above; of two at the same level, the later): [{\"repo\": owner/name or its short name, \"author\": a login, or \"group\": a group's name, \"review_level\": ..., \"auto_approve\": true/false}].",
     "approval_skip_checks": "Checks the review's approval does not wait for (a workflow or job name each), e.g. a deploy job: a red one blocks the merge anyway. Empty: wait for every check.",
-    "repos": "One entry per repo. 'blocker' is the Stale-main guard for that repo (holds a PR until its checks have run on the latest main). 'host' and 'me' only when that repo lives on another GitHub host; 'auto_review': false keeps one repo notify-only; 'folder': your local clone, where its background reviews run (optional; without it, a clone pr-watch keeps in the state folder)."
+    "repos": "One entry per repo. 'host' and 'me' only when that repo lives on another GitHub host; 'auto_review': false keeps one repo notify-only; 'folder': your local clone, where its background reviews run (optional; without it, a clone pr-watch keeps in the state folder)."
   },
   "title": "Team Rocket PR watch",
   "github_host": "github.com",
@@ -50,8 +50,8 @@
   "groups": {"Web team": ["web-dev-1", "web-dev-2"]},
   "rules": [{"repo": "team-rocket/launch-api", "group": "Web team", "review_level": "comments"}],
   "repos": [
-    {"repo": "team-rocket/launch-api", "name": "api", "blocker": true, "folder": "~/code/launch-api"},
-    {"repo": "team-rocket/launch-web", "name": "web", "blocker": false},
+    {"repo": "team-rocket/launch-api", "name": "api", "folder": "~/code/launch-api"},
+    {"repo": "team-rocket/launch-web", "name": "web"},
     {"repo": "rocket-labs/telemetry", "name": "telemetry", "host": "github.example-corp.com", "me": "your-corp-login"}
   ]
 }

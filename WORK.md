@@ -66,45 +66,54 @@ item says its size and kind after its title; a new item goes in by the same rule
    to be collapsible". A colour and a state word per card, the ones that need you first and open, the rest folded to one
    line, more space. Look picked: `~/Workspace/pr-watch-tools/specs/mineairy-accepted.png` (columns 2 and 3). Spec:
    `~/Workspace/pr-watch-tools/specs/mineairy.md`.
-7. **The tour walks through Settings too.** *(S · docs)* The maintainer: "the walkthrough guide needs to do the same" (cover
+7. **open-channel ships with pr-watch.** *(S · feature)* The maintainer: "if it will be a part of this app it should be a
+   part of the repo". The skill moves into `skills/` and installs like the others (your edits kept), with no company
+   names; its registry and the channels without a ticket live in pr-watch's folder. Spec:
+   `~/Workspace/pr-watch-tools/specs/channels.md`.
+8. **The working hours move into the check menu.** *(S · feature)* The maintainer: "all those toggles in one row is a bit
+   confusing and when I toggle off working hours it just says "always"", "not immediately clear which toggle is which",
+   then picked C. The hours' switch and times leave the controls row for the chip's "every 1m ▾" menu, with the inside
+   and outside intervals; the row keeps two named switches with a line between them. Look picked:
+   `~/Workspace/pr-watch-tools/specs/hours-accepted.png` (C). Spec: `~/Workspace/pr-watch-tools/specs/hourschip.md`.
+9. **The tour walks through Settings too.** *(S · docs)* The maintainer: "the walkthrough guide needs to do the same" (cover
    the settings). From the ⚙ stop the tour opens Settings and stops at each section, its key field lit, then Search and
    the Save bar; it saves nothing. Spec: `~/Workspace/pr-watch-tools/specs/toursettings.md`.
-8. **Power and Pause are icon buttons; Quit is red.** *(S · polish)* The maintainer: "red to shut down, green to power on, and it
-   should be a button not just an icon", "quit should be red", "in the app itself, no need for the text on the shutdown
-   button". The header's power button loses its words; red while running, green while shut down; Pause shows pause / play icons ("you can use play/pause icons on check pause"); the
-   panel's Quit is red. Spec: `~/Workspace/pr-watch-tools/specs/powericon.md`.
-9. **The support bundle has the app's dashboard log; the app says why it could not start.** *(S · polish)* From the error
-   audit: the bundle missed the app's dashboard log, a crashing page request died in its thread, Open at Login and the
-   release step failed silently. Spec: `~/Workspace/pr-watch-tools/specs/bundle.md`.
-10. **"Queued", not "in line".** *(S · polish)* The maintainer: "in line should be queued". Every user-facing "in line" for a
+10. **Power and Pause are icon buttons; Quit is red.** *(S · polish)* The maintainer: "red to shut down, green to power on, and it
+    should be a button not just an icon", "quit should be red", "in the app itself, no need for the text on the shutdown
+    button". The header's power button loses its words; red while running, green while shut down; Pause shows pause / play icons ("you can use play/pause icons on check pause"); the
+    panel's Quit is red. Spec: `~/Workspace/pr-watch-tools/specs/powericon.md`.
+11. **The support bundle has the app's dashboard log; the app says why it could not start.** *(S · polish)* From the error
+    audit: the bundle missed the app's dashboard log, a crashing page request died in its thread, Open at Login and the
+    release step failed silently. Spec: `~/Workspace/pr-watch-tools/specs/bundle.md`.
+12. **"Queued", not "in line".** *(S · polish)* The maintainer: "in line should be queued". Every user-facing "in line" for a
     waiting review says "queued" ("Queued · 2nd", "Nothing queued", the panel tile), and the Review line panel becomes
     "Review queue". Spec: `~/Workspace/pr-watch-tools/specs/queuedword.md`.
-11. **The menu-bar panel, compact.** *(M · feature)* The maintainer: "this is too big for a tray app and layout is not smartly
+13. **The menu-bar panel, compact.** *(M · feature)* The maintainer: "this is too big for a tray app and layout is not smartly
     utilized", then picked a mockup: "we like the status cards from C I want them in A", "I also like native menu stuff".
     300 px, 12 px text: power at the left and a green "Check now" at the right,
     four count tiles (your turn, reviewing, queued, my PRs) that pick the list, one-line PR rows with their actions on hover, errors inside
     the panel, then native-menu rows
     (Pause checks, Automatic review, Notifications switches; Dashboard, Logs, Errors, Settings, a red Quit). Look: specs/panel-accepted.png (all states).
     Spec: `~/Workspace/pr-watch-tools/specs/panelcompact.md`.
-12. **Drag the review queue into any order.** *(M · feature)* The maintainer: "I want to be able to drag items in the review
+14. **Drag the review queue into any order.** *(M · feature)* The maintainer: "I want to be able to drag items in the review
     line and reorder them as I wish". Queued rows drag (and Move up / down for the keyboard); your order decides which
     pass starts next; new PRs go after the ones you placed; Reset to automatic order. Spec:
     `~/Workspace/pr-watch-tools/specs/reorder.md`.
-13. **Docs: every Settings section explained, with its picture.** *(M · docs)* The maintainer: "docs need to cover settings
+15. **Docs: every Settings section explained, with its picture.** *(M · docs)* The maintainer: "docs need to cover settings
     as well ... configuration can have subdirectories for each tab in configuration with a screenshot and explanation".
     docs/configuration/<section>/README.md per Settings section: its picture, every field (what it gives first, then key,
     default, rule from RULES); pictures retaken at each release. Spec: `~/Workspace/pr-watch-tools/specs/configdocs.md`.
-14. **Docs: every part of the dashboard explained, with its picture.** *(M · docs)* The maintainer: "everything needs to be
+16. **Docs: every part of the dashboard explained, with its picture.** *(M · docs)* The maintainer: "everything needs to be
     documented and explained with screenshots, well structured docs ... walkthrough is one thing, good documentation is
     another". docs/using/<part>/README.md per part (header, cards, My PRs, review line, Errors, logs, panel, phone,
     themes, updates, tour), each with its pictures, retaken at each release. Spec: `~/Workspace/pr-watch-tools/specs/usingdocs.md`.
-15. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
+17. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
     queues as well, just like horizontal scaling with pods, I want to choose how many agents work at the same time for
     given jobs, like PR reviews and My PRs". Two lines, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
     set on the Review line panel and in Settings; each pass in its own worktree. Spec:
     `~/Workspace/pr-watch-tools/specs/pools.md`.
 
-16. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (from another session): "need a job that will
+18. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (from another session): "need a job that will
     monitor main changes, fetch periodically, and if main moved, rebase open PRs", "I think it should be a part of that
     app instead". A switch in the controls row and the panel, and per repo, off by default, and Rebase now per PR or for all behind: a PR of mine behind main is rebased in its own worktree, checked, pushed with
     lease and commented; conflicts, a failed check, foreign or unpushed commits skip in red with the prompt. Changes the

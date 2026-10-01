@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.33.1 · 2026-10-01
 
 ### A session that dies says why; a private one never mentions a claim or lock
 - **Fixed** A review whose Claude Code ends early now says why. Its window stays open after it ends, so the error in

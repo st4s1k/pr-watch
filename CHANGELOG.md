@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.45.0 · 2026-10-02
 
 ### The menu-bar icon says paused and shut down
 - **Added** Paused: the icon dims, with an amber pause badge in its bottom right corner. Shut down: dimmed, with a red

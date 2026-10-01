@@ -2094,6 +2094,210 @@ class Background(unittest.TestCase):
         self.assertIn(f"arm a Monitor (30 min, re-arm it when it expires) on\n  {EVENTS} session-a", hook)
 
 
+MINE = "1990000000000000000000000000000000000199"         # api #199 is octo-reviewer's own PR
+
+
+class PrivateReview(unittest.TestCase):
+    """My PRs: a private review of your own PR (bin/selfreview.py). It runs as a background pass does, in the same
+    line, but nothing goes to GitHub: its findings land in <state_dir>/self-review/. api #215 is taken out of the
+    fixture, so no public pass runs beside it."""
+    cycle, set_clock, sessions, started, said = (Background.cycle, Background.set_clock, Background.sessions,
+                                                 Background.started, Background.said)
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.box.background_on()
+        self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 215]))
+        self.clock = os.path.join(self.box.tmp, "now")
+        self.set_clock()
+
+    def review_mine(self, number=199, **env):
+        return self.box.run([CTL, "review-mine", "api", str(number)],
+                            env=dict({"PR_WATCH_NOW": self.clock, "PR_WATCH_BEAT": "3600"}, **env))
+
+    def record(self, number=199):
+        return json.loads(self.box.state_file(f"self-review/api/{number}.json") or "null")
+
+    def reviewed(self, head):
+        return self.box.wait_for(lambda: (self.record() or {}).get("head") == head, timeout=20, step=0.1)
+
+    def claude_args(self):
+        return [entry["args"] for entry in self.box.lines("claude.log") if "args" in entry]
+
+    def test_review_mine_runs_a_private_pass_that_posts_nothing(self):
+        """The maintainer: "won't display comments or status in the GitHub PR, all will happen in that separate
+        view". The pass's findings land in the record the page reads; GitHub gets no write at all."""
+        now = self.review_mine()
+        self.assertEqual((now.returncode, now.stdout), (0, "api #199: review starting in the background\n"), now.stderr)
+        self.assertTrue(self.reviewed(MINE), self.box.lines("claude.log"))
+        [finding] = self.record()["findings"]
+        self.assertEqual(finding, {"id": "f1", "file": "src/app.py", "line": 3, "problem": "The retry never stops.",
+                                   "fix": "for _ in range(3):", "since": "new", "mark": "",
+                                   "link": f"https://github.com/acme/api/blob/{MINE}/src/app.py#L3"})
+        self.assertEqual(self.box.mutations(), [], "nothing goes to GitHub")
+        self.assertEqual(self.claims_left(), [])
+        self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("passEndedAt"), step=0.1))
+        self.assertTrue(self.sessions()["pr-watch-api-199"]["private"])
+        args = self.claude_args()[-1]
+        self.assertIn("private review api #199", args)
+        tools = args[args.index("--allowedTools") + 1:]
+        for rule in ("Bash(gh *)", "Bash(git *)", f"Edit(/{self.box.state}/tickets/**)"):
+            self.assertNotIn(rule, tools)
+        self.assertIn("Bash(gh pr diff *)", tools)
+        self.assertIn(f"Edit(/{self.box.state}/self-review/api/**)", tools)
+        said = self.box.state_file("actions.log")
+        for line in ("api PR 199: private review asked for from the terminal",
+                     "api PR 199: private review started (tmux pr-watch-api-199)",
+                     "api PR 199: private review at 1990000: 1 finding"):
+            self.assertIn(line, said)
+        self.cycle()
+        self.assertIn("api PR 199: private review finished; tmux pr-watch-api-199 stays open", self.box.state_file("actions.log"))
+
+    def claims_left(self):
+        folder = os.path.join(self.box.state, "claims")
+        return [name for name in os.listdir(folder) if name.startswith("api.199.")] if os.path.isdir(folder) else []
+
+    def test_review_mine_refuses_another_s_pr_and_a_head_already_reviewed(self):
+        theirs = self.review_mine(209)
+        self.assertEqual((theirs.returncode, theirs.stderr), (1, "api #209 is not yours: no private review\n"))
+        self.review_mine()
+        self.assertTrue(self.reviewed(MINE))
+        again = self.review_mine()
+        self.assertEqual(again.stderr, "api #199: already reviewed at 1990000; a new push gets a new review\n")
+        public = self.box.run([CTL, "review-now", "api", "199"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(public.stderr, "api #199 is your own PR: no review\n", "the public pass stays refused")
+
+    def test_a_push_on_a_pr_reviewed_in_private_is_reviewed_again_and_says_what_is_fixed(self):
+        """With automatic review on, a new push is reviewed again: the earlier finding the push fixed is said, a new
+        one is new, and a finding still there keeps its id and your mark."""
+        findings = [{"file": "src/app.py", "line": 3, "problem": "The retry never stops.", "fix": "x"},
+                    {"file": "src/db.py", "line": 9, "problem": "The connection leaks.", "fix": "with conn:"}]
+        self.review_mine(FAKE_FINDINGS=json.dumps(findings))
+        self.assertTrue(self.reviewed(MINE))
+        self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("passEndedAt"), step=0.1))
+        marked = self.box.run(["/usr/bin/python3", "-c", "import sys; sys.path.insert(0, 'bin'); import prwatch, "
+                               "selfreview; print(selfreview.mark(prwatch.load(), 'api', 199, 'f2', 'not relevant'))"])
+        self.assertIn("True", marked.stdout, marked.stderr)
+        self.cycle()                                                        # no push: nothing in line
+        self.assertEqual(json.loads(self.box.state_file("background/queue.json") or "[]"), [])
+        pushed = "1991000000000000000000000000000000000199"
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid=pushed) for pr in data["prs"] if pr["number"] == 199])
+        self.set_clock(minutes=40)                                          # its window closed
+        later = [{"file": "src/db.py", "line": 10, "problem": "The connection leaks.", "fix": "with conn:",
+                  "earlier": "f2"}, {"file": "src/api.py", "line": 1, "problem": "No timeout.", "fix": "timeout=5"}]
+        self.cycle(FAKE_FINDINGS=json.dumps(later), FAKE_FIXED='["f1"]')    # queued, then started
+        self.assertTrue(self.reviewed(pushed), self.box.state_file("actions.log"))
+        record = self.record()
+        self.assertEqual([(item["id"], item["since"], item["mark"]) for item in record["findings"]],
+                         [("f2", "earlier", "not relevant"), ("f3", "new", "")])
+        self.assertEqual([item["id"] for item in record["fixed"]], ["f1"])
+        self.assertEqual(record["previousHead"], MINE)
+        self.assertIn("api PR 199: pushed 1991000: private review in line", self.box.state_file("actions.log"))
+        self.assertIn("api PR 199: private review at 1991000: 2 findings (1 new, 1 fixed)", self.box.state_file("actions.log"))
+        self.assertEqual(self.box.mutations(), [])
+        self.set_clock(minutes=80)
+        self.cycle()                                                        # the same head: not in line again
+        self.assertEqual(self.started().count("pr-watch-api-199"), 2)
+
+    def test_a_private_pass_stopped_or_over_its_limit_touches_nothing_on_github(self):
+        """A private pass that runs past its time limit is stopped and tried once more, still private; Stop ends it.
+        Neither dismisses a lock or folds anything: there is none, and nothing may reach GitHub."""
+        self.review_mine(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("begun"), step=0.1),
+                        "self-start said the pass has begun: no 'may be waiting for your answer'")
+        self.set_clock(minutes=31)
+        self.cycle(FAKE_CLAUDE="hang")                                      # stopped, in line again, and started
+        self.assertIn("api PR 199: background review stopped: over its 30 min limit", self.box.state_file("actions.log"))
+        self.assertTrue(self.sessions()["pr-watch-api-199"]["private"], "its one more try is private too")
+        args = self.claude_args()[-1]
+        self.assertTrue(args[0].startswith("Review your own PR 199 "))
+        self.assertIn("--disallowedTools", args)
+        stopped = self.box.run([CTL, "review-stop", "api", "199"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(stopped.stdout, "api #199: review stopped\n", stopped.stderr)
+        self.assertIn("api PR 199: private review stopped from the terminal", self.box.state_file("actions.log"))
+        self.assertEqual([call for call in self.box.mutations()], [], "nothing on GitHub")
+
+    def test_a_push_over_the_daily_limit_is_said_once_and_not_reviewed(self):
+        self.review_mine()
+        self.assertTrue(self.reviewed(MINE))
+        self.box.edit_config(lambda c: c["auto_review"].update(max_per_day=1))   # the first pass used it
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid="1991" + "0" * 36) for pr in data["prs"]
+                                                if pr["number"] == 199])
+        self.set_clock(minutes=40)
+        self.cycle()
+        self.cycle()
+        said = self.box.state_file("actions.log")
+        self.assertEqual(said.count("api PR 199: pushed 1991000: no private review: today's automatic reviews are "
+                                    "done: the daily limit is 1"), 1, said)
+        self.assertEqual(self.started(), ["pr-watch-api-199"])
+
+    def test_a_push_on_a_pr_never_reviewed_in_private_starts_nothing(self):
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid="1991" + "0" * 36) for pr in data["prs"]
+                                                if pr["number"] == 199])
+        self.cycle()
+        self.assertEqual((self.started(), self.record()), ([], None))
+
+
+class SelfReviewRecord(unittest.TestCase):
+    """bin/selfreview.py's record: what a pass wrote merged with the round before. No sandbox."""
+    REPO = {"name": "api", "repo": "acme/api", "host": "github.com"}
+
+    def test_a_finding_still_there_keeps_its_id_and_mark_and_one_not_named_counts_as_fixed(self):
+        import selfreview
+        old = {"head": "a" * 40, "findings": [
+            {"id": "f1", "file": "a.py", "line": 1, "problem": "one", "mark": "done"},
+            {"id": "f4", "file": "b.py", "line": 2, "problem": "two", "mark": ""}]}
+        new = selfreview.merge(self.REPO, 5, old, {"head": "b" * 40, "findings": [
+            {"file": "a.py", "line": 3, "problem": "one", "fix": "", "earlier": "f1"},
+            {"file": "c.py", "problem": "three", "earlier": "f9"}]}, "2026-09-25T10:00:00Z")
+        self.assertEqual([(f["id"], f["since"], f["mark"], f["line"]) for f in new["findings"]],
+                         [("f1", "earlier", "done", 3), ("f5", "new", "", None)])
+        self.assertEqual(new["findings"][1]["link"], "https://github.com/acme/api/blob/" + "b" * 40 + "/c.py")
+        self.assertEqual(new["fixed"], [{"id": "f4", "file": "b.py", "line": 2, "problem": "two"}])
+        for bad in ({"head": "nope", "findings": []}, {"head": "b" * 40, "findings": [{"file": "x"}]}, []):
+            with self.assertRaises(ValueError):
+                selfreview.merge(self.REPO, 5, old, bad, "2026-09-25T10:00:00Z")
+        odd = selfreview.merge(self.REPO, 5, old, {"head": "b" * 40, "findings": [
+            {"problem": "one", "earlier": ["f1"]}, {"problem": "two", "earlier": "f4"}, {"problem": "2b", "earlier": "f4"}]}, "")
+        self.assertEqual([(f["id"], f["since"]) for f in odd["findings"]], [("f5", "new"), ("f4", "earlier"), ("f6", "new")])
+
+    def test_self_end_records_the_head_self_start_read(self):
+        """The head is the one self-start printed, whole: a draft with another one is refused, a short one is
+        made whole (the page compares it with the PR's head)."""
+        import selfreview
+        box = Sandbox()
+        self.addCleanup(box.close)
+        config = {"state_dir": box.state}
+        repo = dict(self.REPO, me="octo-reviewer")
+        self.assertEqual(selfreview.end(config, repo, 199)[0], 1, "no self-start")
+        prwatch.write_json(selfreview.start_path(config, "api", 199), {"head": MINE})
+        for head, code in (("abcdef0", 1), ("1990000", 0)):
+            prwatch.write_json(selfreview.draft_path(config, "api", 199), {"head": head, "findings": []})
+            with mock.patch.object(prwatch, "log_action"):
+                done, said = selfreview.end(config, repo, 199)
+            self.assertEqual(done, code, said)
+        self.assertEqual(selfreview.read(config, "api", 199)["head"], MINE)
+
+    def test_the_list_lets_it_read_github_and_write_only_its_findings(self):
+        import selfreview
+        state = "/Users/me/Library/Application Support/PR Watch/state"
+        rules = selfreview.allowed_tools({"state_dir": state}, "api", background.spelled)
+        bash = [rule[5:-1] for rule in rules if rule.startswith("Bash(")]
+        allowed = lambda command: any(fnmatch.fnmatchcase(command, rule) for rule in bash)
+        for command in ("gh pr view 199 -R acme/api", "gh pr diff 199 -R acme/api", "gh pr checks 199 -R acme/api",
+                        "git diff origin/main...HEAD", "git log --oneline -5", "git status"):
+            self.assertTrue(allowed(command), command)
+        for command in ("gh pr comment 199 --body x", "gh pr review 199 --approve", "gh api repos/acme/api/pulls",
+                        "git push origin HEAD", "git commit -m x", "git reset --hard", "rm -rf /",
+                        "git grep -Ogh x", "git fetch --upload-pack=gh .", "git fetch origin --upload-pack=gh"):
+            self.assertFalse(allowed(command), command)
+        denied = [rule[5:-1] for rule in selfreview.denied_tools()]
+        for command in ("git diff --output=/Users/me/.zshrc", "git log -p --output /tmp/x", "git show --ext-diff HEAD"):
+            self.assertTrue(allowed(command) and any(fnmatch.fnmatchcase(command, rule) for rule in denied), command)
+        self.assertEqual([rule for rule in rules if rule.startswith("Edit(")], [f"Edit(/{state}/self-review/api/**)"])
+
+
 class SessionSteps(unittest.TestCase):
     """What a background session may run: it runs in don't-ask mode, so a step off its list, or not one plain command,
     is refused (seen live: a `~/` spelling, rm of its own status file, `; echo $?`, a `VAR=` prefix, a raw GraphQL

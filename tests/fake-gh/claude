@@ -9,6 +9,8 @@ FAKE_CLAUDE names, with the commands its prompt gives (read as a shell reads the
     hang            claim and post the lock, then it waits: a pass that runs past its time limit
     ask             it waits before it does anything: a question on the screen (trust this folder?)
     fail            exits at once with an error, as a Claude Code that cannot start
+A private review (My PRs: "Review your own PR ..."): self-start, then (pass) the findings file written from
+$FAKE_FINDINGS (a JSON list; default one finding on src/app.py:3) and self-end; hang: self-start, then it waits.
 Each step is logged too ({"step", "rc"}). It waits until it is stopped, or until its sandbox is gone."""
 import json
 import os
@@ -64,6 +66,8 @@ def main():
     if mode == "ask":
         return wait()
     prompt = ARGS[0]
+    if prompt.startswith("Review your own PR "):
+        return private(prompt, mode)
     number, full = found(r"Review PR (\d+) of (\S+) \(", prompt)
     watch, _, name, _, session = shlex.split(found(r"Start the pass in one call: (.+?) \(it claims", prompt)[0])
     if mode in ("two", "start"):                       # the pass as the skill runs it: its bookkeeping in two calls
@@ -83,6 +87,23 @@ def main():
                         "-f", "event=DISMISS", "-f", "message=reviewed"])
         run("mark", ["/usr/bin/python3", watch, "mark", name, number, head])
         run("release", ["/usr/bin/python3", watch, "release", name, number, session])
+    wait()
+
+
+def private(prompt, mode):
+    """A private review of your own PR: nothing on GitHub, the findings file and self-end."""
+    watch, _, name, number, session = shlex.split(found(r"Start the pass in one call: (.+?) \(it prints", prompt)[0])
+    started = run("self-start", ["/usr/bin/python3", watch, "self-start", name, number, session])
+    if started.returncode != 0 or mode == "hang":
+        return wait()
+    [head] = found(r"head: ([0-9a-f]{40}) ", started.stdout)
+    [draft] = found(r"findings file: (.+)", started.stdout)
+    findings = json.loads(os.environ.get("FAKE_FINDINGS") or json.dumps([
+        {"file": "src/app.py", "line": 3, "problem": "The retry never stops.", "fix": "for _ in range(3):"}]))
+    with open(draft, "w") as out:
+        json.dump({"head": head, "summary": "one pass", "findings": findings,
+                   "fixed": json.loads(os.environ.get("FAKE_FIXED") or "[]")}, out)
+    run("self-end", ["/usr/bin/python3", watch, "self-end", name, number, session])
     wait()
 
 

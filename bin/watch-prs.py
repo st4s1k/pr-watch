@@ -87,6 +87,16 @@ Usage:
                                               pid, heartbeat}.
     watch-prs.py owner <session>              the same answer, but writes nothing: exit 0 when the watch is
                                               free or held by <session>, 3 and the owner otherwise.
+    watch-prs.py self-start <repo> <pr> <session>
+                                              the start of a private review of your own PR (My PRs; nothing goes
+                                              to GitHub): exit 3 when it is not open or not yours; else it prints
+                                              the head, the base, the earlier findings and the findings file to
+                                              write (bin/selfreview.py).
+    watch-prs.py self-end <repo> <pr> <session> [--none]
+                                              its end: the findings file read into the record the My PRs page
+                                              shows (exit 1 and why, when it does not read: fix it and run it
+                                              again); --none: an early stop, nothing recorded. Either way the
+                                              session's pass is over, as with release.
 
 A PR needs a pass when, compared with the last mark:
   - it is open, not a draft, not the reviewer's own ("me" in config.json), and has never been marked;
@@ -97,8 +107,9 @@ A PR needs a pass when, compared with the last mark:
   - the default branch moved while the reviewer's latest review on it is an approval (the checks
     behind the approval no longer ran on the latest default branch).
 Prints nothing when nothing changed. Closed and merged PRs are dropped from the state file.
-With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>" last: the open PRs that are not the
-reviewer's own (the watcher reads it for its health file); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
+With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>": the open PRs that are not the
+reviewer's own (the watcher reads it for its health file), then "# mine <pr> <head> <lines>" for each of the
+reviewer's own open PRs (a push there is reviewed again in private); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
 "# unreachable <host> <error>" for a host a call could not reach (prwatch.OUT_OF_REACH).
 State: <state_dir>/review/<name>.json: per PR the head, the default branch and the time of the mark, and
 "threads" {open: n, resolved: [thread ids]}, the reviewer's threads at the mark.
@@ -117,6 +128,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
 import prwatch  # noqa: E402
+import selfreview  # noqa: E402
 
 
 def load(path):
@@ -340,7 +352,9 @@ def check_with_count(config, repo, only=None):
                     fresh[number].setdefault("threads", threads)
             save(path, fresh)
     others = sum(1 for pr in prs if pr["author"]["login"] != repo["me"])
-    return [line for _, line in sorted(lines)], others
+    mine = [(pr["number"], pr["headRefOid"], pr["additions"] + pr["deletions"]) for pr in prs
+            if pr["author"]["login"] == repo["me"]]
+    return [line for _, line in sorted(lines)], others, mine
 
 
 WAITING = "PRs waiting for a review pass (one at a time, smallest first, in that repo's folder):"
@@ -964,12 +978,34 @@ def pass_main(config, action, args):
     sys.exit(end_pass(config, repo, number, session_arg(args[2]), args[3], verdict, note, do_mark))
 
 
+def self_main(config, action, args):
+    """self-start and self-end: a private review of your own PR (bin/selfreview.py)."""
+    if len(args) not in (3, 4) or (action == "self-start" and len(args) != 3) \
+            or (len(args) == 4 and args[3] != "--none"):
+        sys.exit(f"usage: watch-prs.py {action} <repo> <pr> <session>" + (" [--none]" if action == "self-end" else ""))
+    repo, number = pr_args(config, args)
+    session = session_arg(args[2])
+    if action == "self-start":
+        code = selfreview.start_info(config, repo, number)
+        if code == 0:
+            background.begun(config, session)
+        sys.exit(code)
+    code, message = selfreview.end(config, repo, number, none=len(args) == 4)
+    print(message)
+    if code == 0:
+        background.ended(config, session)
+    sys.exit(code)
+
+
 def main():
     if len(sys.argv) < 2 or sys.argv[1] not in ("check", "waiting", "mark", "claim", "release", "heartbeat", "owner",
-                                                "hide", "resolve", "threads", "tidy", "start-pass", "end-pass"):
+                                                "hide", "resolve", "threads", "tidy", "start-pass", "end-pass",
+                                                "self-start", "self-end"):
         sys.exit(__doc__)
     config = prwatch.load()
-    if sys.argv[1] in ("start-pass", "end-pass"):
+    if sys.argv[1] in ("self-start", "self-end"):
+        self_main(config, sys.argv[1], sys.argv[2:])
+    elif sys.argv[1] in ("start-pass", "end-pass"):
         pass_main(config, sys.argv[1], sys.argv[2:])
     elif sys.argv[1] in ("claim", "release", "heartbeat", "owner"):
         claims_main(config, sys.argv[1], sys.argv[2:])
@@ -993,12 +1029,14 @@ def main():
         if len(sys.argv) > 3 and not sys.argv[3].isdigit():
             sys.exit("usage: watch-prs.py check [<repo> [<pr>]]")
         if len(sys.argv) > 2:
-            lines, count = check_with_count(config, prwatch.find_repo(config, sys.argv[2]),
-                                            sys.argv[3] if len(sys.argv) > 3 else None)
+            lines, count, mine = check_with_count(config, prwatch.find_repo(config, sys.argv[2]),
+                                                  sys.argv[3] if len(sys.argv) > 3 else None)
             for line in lines:
                 print(line)
             if os.environ.get("PR_WATCH_COUNT") == "1":
                 print(f"# open {count}")
+                for number, head, size in mine:           # your own PRs: a push is reviewed again in private
+                    print(f"# mine {number} {head} {size}")
             for host, error in (prwatch.OUT_OF_REACH or {}).items():   # a PR's read that gave up, caught here:
                 print(f"# unreachable {host} {error}")                # the watcher's other repos give up too
         else:

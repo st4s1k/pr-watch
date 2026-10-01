@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: My PRs: a private review of your own PRs (item 1).
+The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; the queue is empty: it waits for new items.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -41,19 +41,7 @@ Order: size ascending (S, M, L, XL), then importance descending: bug (wrong thin
 behaviour (what runs by itself) > feature > docs > polish (and what the maintainer called not important). Each
 item says its size and kind after its title; a new item goes in by the same rule.
 
-1. **My PRs: a private review of your own PRs.** *(XL · feature)* A separate My PRs view (the maintainer: "a separate review page for
-   the user itself, that won't display comments or status in the GitHub PR, all will happen in that separate view,
-   otherwise it would look like the user is leaving themselves comments"). It lists your open PRs with Review now;
-   with automatic review on, a new push is reviewed again (in the working hours). Nothing goes to GitHub: no lock, no
-   comments, no approval, no status; the Claude session gets read-only GitHub commands only (gh pr view/diff/checks,
-   git, reading files) and writes only its findings into <state_dir>/self-review/. The page shows the findings per
-   file (what is wrong, a small fix snippet, a link to the line on GitHub), each marked done or not relevant; after a
-   push it says which are fixed and which are new. The pr-review skill gets a private mode (same method, local record).
-   Each finding has **Copy as prompt** on the right of its row, and the panel **Copy all as prompt**, each with a small
-   robot icon (AI) after the text: a prompt ready
-   to paste into a coding assistant session already open in that repo, so no repo, PR or branch line: it starts with
-   "Fix this review finding:", then file and line, the problem in plain words, the fix snippet; change only what this
-   needs, add or fix the test, run the tests, do not push.
+
 
 ## Later (parked, not in the queue)
 

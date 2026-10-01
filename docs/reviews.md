@@ -160,6 +160,19 @@ When a pass cannot start:
   to do. Each is marked recovered once that works again (the tool is there, a PR starts, a pass of that repo
   finishes).
 
+### Private reviews of your own PRs
+
+The **My PRs** tab runs a background pass on a PR of yours in private mode (the pr-review skill's "Private mode";
+`bin/selfreview.py`). It takes the same line as the other passes, one at a time, and counts toward the daily limit.
+
+- Its session gets a list of its own: the skill, reading files, `gh pr view`, `gh pr diff`, `gh pr checks`, git's
+  reading commands, `watch-prs.py self-start` and `self-end`, and writing only in `<state_dir>/self-review/<repo>/`.
+  No claim, no lock, no comment, no approval: nothing reaches GitHub.
+- It writes its findings to `<state_dir>/self-review/<repo>/<pr>.new.json`; `self-end` reads them into
+  `<pr>.json`, the record the page shows (findings, what the last push fixed, your marks).
+- With automatic review on, the watcher puts a PR reviewed there once in line again after each push, decided as an
+  event: working hours, size and daily limits, the repo's Auto review switch.
+
 ## A session you open *(without background sessions)*
 
 While a session runs, it follows the watcher live with a background monitor on `<state_dir>/events.log` and

@@ -68,6 +68,19 @@ stopped or failed.
 - With nothing new since its last pass (main that moved after your approval is not new), or over the size or the daily
   limit, it does not start, and the card says why at once.
 
+**Review your own PR, in private.** The **My PRs** tab, after the repo tabs: your open PRs in the watched repos.
+
+- **Review now** on one runs the same review as for others' PRs, but nothing goes to GitHub: no lock, no comment, no
+  approval, no status. Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings.
+- The findings show per file: what is wrong, a small fix, a link to the line on GitHub. Mark each **Done** or **Not
+  relevant**; the tab's count is the ones still open.
+- **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: a prompt to paste into a coding
+  assistant session already open in that repo. It fixes only that, adds or fixes the test, runs the tests, and does
+  not push.
+- With automatic review on, a PR reviewed there once is reviewed again after each push, in the working hours, within
+  the size and daily limits. The card then says what the push fixed and what is new.
+- It counts toward the daily limit, and runs in the same line as the other reviews, one at a time.
+
 **Turn the Stale-main guard on or off.** The switch: for all repos in the top bar, per repo in **Repos**.
 
 - It lists the PRs it will hold before it starts.
@@ -111,6 +124,7 @@ stopped or failed.
 | Turn automatic review off | `pr-watch-ctl.sh auto-review-off [repo]` |
 | Set the working hours | `pr-watch-ctl.sh auto-review-hours 08:00 19:00` |
 | Review one PR now | `pr-watch-ctl.sh review-now web 77` |
+| Review your own PR in private | `pr-watch-ctl.sh review-mine web 78` |
 | Stop a background review | `pr-watch-ctl.sh review-stop web 77` |
 | Read the logs | `pr-watch-ctl.sh events` / `log` |
 | List the errors | `bin/prwatch.py errors` (`all`: the acknowledged ones too) |

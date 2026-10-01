@@ -133,6 +133,33 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .card > .bgline.queued .meta { color: var(--blue); font-weight: 550; } .card > .bgline.refused .meta { color: var(--red); }
 .card .acts .revnow svg, .card > .bgline.queued svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
 .card .why { margin: 4px 0 8px; font-size: 13.5px; font-weight: 550; }
+/* My PRs: a private review of your own PRs, findings per file */
+.band.mine > h2 { flex-wrap: wrap; row-gap: 2px; }
+.band.mine > h2 > span:first-child { white-space: nowrap; }
+.band.mine > h2 .n:last-child { font-weight: 500; }
+.card.minecard { border-left-color: var(--blue); }
+.card.minecard .why { color: var(--muted); font-weight: 500; }
+.card.minecard .why b { color: var(--text); font-weight: 600; }
+.findings { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.findings .fhead { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; color: var(--muted); font-weight: 600; margin: 2px 0 4px; }
+.findings .fhead .linkbtn, .finding .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
+.findings .fhead .linkbtn { margin-left: auto; }
+.linkbtn .robot { width: 13px; height: 13px; vertical-align: -2px; margin-left: 4px; }
+.ffile { font-size: 12.5px; font-weight: 650; margin: 8px 0 2px; font-family: ui-monospace, Menlo, monospace; }
+.ffile a { color: var(--text); text-decoration: none; } .ffile a:hover { color: var(--blue); }
+.finding { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0 5px 10px; border-left: 2px solid var(--line); margin-left: 2px; }
+.finding .ftext { flex: 1 1 0; min-width: 0; font-size: 13.5px; }
+.finding .fline { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); margin-right: 6px; text-decoration: none; }
+.finding .fline:hover { color: var(--blue); }
+.finding .fnew { font-size: 11px; font-weight: 700; color: var(--blue); margin-right: 6px; text-transform: lowercase; }
+.finding pre { margin: 5px 0 0; padding: 6px 9px; border-radius: 8px; background: var(--grey-bg); font-size: 12px; overflow-x: auto; white-space: pre; }
+.finding .fside { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.finding select { font: inherit; font-size: 12px; padding: 1px 6px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.finding.marked .ftext { opacity: .55; }
+.finding.marked .ftext .fproblem { text-decoration: line-through; }
+.findings details { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.findings details li { margin: 2px 0; }
+pre.prompt { white-space: pre-wrap; max-height: 50vh; overflow: auto; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: var(--grey-bg); }
 .card.me .why { color: var(--me); }
 .card.author .why { color: var(--muted); font-weight: 500; }
 .age { color: var(--muted); font-weight: 500; }
@@ -799,6 +826,7 @@ const LOCAL_PAGE = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // th
 const PANEL = location.pathname === "/panel";           // this page in the menu-bar icon's panel (the desktop app)
 const $ = id => document.getElementById(id);
 const ICON = {
+  robot: '<svg class="robot" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-label="AI"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 5V2.5"/><circle cx="8" cy="2" r=".8"/><circle cx="6" cy="9" r=".9" fill="currentColor"/><circle cx="10" cy="9" r=".9" fill="currentColor"/><path d="M1.5 8.5v2M14.5 8.5v2"/></svg>',
   push: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="3"/><path d="M1 8h4M11 8h4"/></svg>',
   reply: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 3h12v8H6l-3 3v-3H2z"/></svg>',
   lock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>',
@@ -825,12 +853,14 @@ let state = null, busy = 0, acted = 0, resumedAt = 0, dialogBusy = false, lastOk
 let uninstalling = false;                               // Uninstall PR Watch… runs, or ran: the page reads nothing more (its server stops)
 const OPEN_SETTINGS = /^#settings(\/|$)/.test(location.hash);   // #settings, or #settings/<section or field key>
 let tab = "all";
+const MINE_TAB = ":mine";                               // the My PRs page (#my-prs): never a repo's name
 let recentPage = 1;                                     // Recent's page: kept across the 10 s refresh, 1 on a new tab
 const RECENT_PER_PAGE = 5;
 
 function parseHash() {                                  // #api, #api/209 (a card), #api/209/terminal (its terminal), #settings,
   const h = decodeURIComponent((location.hash || "").slice(1));   // #errors, #activity, #update, #whatsnew
   if (!h || ["settings", "errors", "activity", "update", "whatsnew", "uninstall", "tour"].includes(h) || h.startsWith("settings/")) return null;
+  if (h === "my-prs") return {name: MINE_TAB, pr: null, terminal: false};
   const [name, pr, what] = h.split("/");
   return {name: name || "all", pr: pr ? Number(pr) : null, terminal: what === "terminal"};
 }
@@ -843,7 +873,8 @@ if (PANEL) tab = "all";
 function chooseTab(name) {
   tab = name; recentPage = 1;
   try { localStorage.setItem("prwatch.tab", name); } catch (e) { /* storage off: the tab still works */ }
-  history.replaceState(null, "", name === "all" ? location.pathname + location.search : "#" + encodeURIComponent(name));
+  history.replaceState(null, "", name === "all" ? location.pathname + location.search
+    : name === MINE_TAB ? "#my-prs" : "#" + encodeURIComponent(name));
   render();
 }
 window.addEventListener("hashchange", () => {         // the desktop app's menu loads #settings, #update this way
@@ -1235,13 +1266,14 @@ function renderVersion() {                             // short, so the header k
 // ---------- tabs ----------
 function renderTabs() {
   const repos = state.repos || [];
-  if (tab !== "all" && !state.loading && !repos.some(r => r.name === tab)) tab = "all";   // stale deep link
+  if (tab !== "all" && tab !== MINE_TAB && !state.loading && !repos.some(r => r.name === tab)) tab = "all";   // stale deep link
   const mine = prs => prs.filter(p => p.turn === "me").length;
   const badge = (n, err) => (err ? '<span class="badge err" title="GitHub error">!</span>' : "")
     + (n ? `<span class="badge me" title="your turn">${n}</span>` : "");
   const ordered = [...repos].sort((a, b) => (b.error ? 1 : 0) - (a.error ? 1 : 0));   // erroring repos first
   $("tabs").innerHTML = [`<button class="tab ${tab === "all" ? "on" : ""}" data-tab="all">All ${badge(mine(allPrs()), repos.some(r => r.error))}</button>`]
     .concat(ordered.map(r => `<button class="tab ${tab === r.name ? "on" : ""}" data-tab="${esc(r.name)}">${esc(r.name)} ${badge(mine(r.prs || []), r.error)}</button>`))
+    .concat(PANEL ? [] : [`<button class="tab ${tab === MINE_TAB ? "on" : ""}" data-tab="${MINE_TAB}" title="Your own open PRs, and a private review of each: nothing of it goes to GitHub">My PRs${openFindings() ? ` <span class="badge" title="findings still open">${openFindings()}</span>` : ""}</button>`])
     .join("");
   document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => chooseTab(b.dataset.tab));
 }
@@ -1403,6 +1435,7 @@ const cardFacts = pr => [pr.turn, pr.head, pr.reason, !!pr.queued, (pr.review ||
 function renderPrs() {
   if (PANEL) { renderPanel(); return; }
   const repos = state.repos || [];
+  if (tab === MINE_TAB && !state.loading) { renderMine(); return; }
   if (state.loading) { $("prs").innerHTML = `<div class="empty"><div class="spin" style="display:inline-block;font-size:28px">◌</div><br>${state.firstRead ? "Reading GitHub for the first time…" : "Reading GitHub…"}</div>`; return; }
   if (!repos.length) { $("prs").innerHTML = '<div class="empty">No repos watched yet. Open ⚙ Settings or Re-run setup.</div>'; return; }
   const prs = allPrs().filter(p => tab === "all" || p.repo === tab);
@@ -1445,8 +1478,111 @@ function renderPrs() {
   }
 }
 
+// ---------- My PRs: a private review of your own PRs; nothing of it goes to GitHub ----------
+const reviewMinePending = new Set(), reviewMineSaid = {};   // "api#199": Queuing…; why its Review now did not start it
+function openFindings() {                               // the tab's badge: findings of a review of the current head, not marked
+  return (state.myPrs || []).reduce((n, p) => n + (p.current && p.review ? (p.review.findings || []).filter(f => !f.mark).length : 0), 0);
+}
+function renderMine() {
+  const prs = state.myPrs || [];
+  $("prs").innerHTML = `<div class="band mine"><h2><span>My PRs <span class="n">${prs.length || ""}</span></span><span class="n">· a private review: no comment, lock or status on GitHub</span></h2>`
+    + (prs.length ? prs.map(mineCard).join("") : '<div class="clear">No open PRs of yours in the watched repos</div>') + "</div>";
+  document.querySelectorAll("[data-revmine]").forEach(button => button.onclick = () => reviewMine(button));
+  document.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
+  document.querySelectorAll("[data-term]").forEach(button => button.onclick = () => openTerminal(button));
+  document.querySelectorAll("select[data-mark]").forEach(box => box.onchange = () => markFinding(box));
+  document.querySelectorAll("[data-copy]").forEach(button => button.onclick = () => copyPrompt(button));
+}
+function mineCard(pr) {
+  const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, bg = state.background || {};
+  const running = b && b.phase === "reviewing", inLine = q && !running;
+  const short = h => esc(String(h || "").slice(0, 7));
+  let status;
+  if (running) status = `${ICON.spinner} Reviewing in private · since ${esc(when(b.startedAt))}${b.asking ? " · may be waiting for your answer" : ""}`;
+  else if (inLine) status = q.why === "hours" ? `In line · starts at ${esc(((state.autoReview || {}).hours || {}).from || "the start of the hours")}`
+    : q.place > 1 ? `In line · ${ordinal(q.place)}` : "In line · starts next";
+  else if (!r) status = "Not reviewed yet";
+  else if (!pr.current) status = `Pushed since the review of ${short(r.head)}: <b>Review now</b> reviews ${short(pr.head)}`;
+  else {
+    const all = r.findings || [], open = all.filter(f => !f.mark).length;
+    status = `Reviewed at ${short(r.head)} · ${esc(when(r.reviewedAt))} · ` + (all.length
+      ? `<b>${all.length} finding${all.length === 1 ? "" : "s"}</b>${open !== all.length ? `, ${open} open` : ""}` : "<b>nothing found</b>");
+    if (r.previousHead) {
+      const fresh = all.filter(f => f.since === "new").length, fixed = (r.fixed || []).length;
+      status += ` · since ${short(r.previousHead)}: ${fixed} fixed, ${fresh} new`;
+    }
+  }
+  const said = reviewMineSaid[key] ? `<div class="bgline refused"><span class="meta">${esc(reviewMineSaid[key])}</span></div>` : "";
+  const button = running || inLine ? "" : reviewMinePending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
+    : bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this PR in private now, in the background: the findings show here, nothing goes to GitHub">Review now</button>`
+    : !bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" disabled title="Private reviews run in the background: ${esc(bg.why || "they are off")}">Review now</button>` : "";
+  return `<div class="card minecard${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}">
+    <div class="top"><span class="tag">${esc(pr.repo)}</span>
+      <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>${button ? `<span class="acts">${button}</span>` : ""}</div>
+    <div class="byline">#${pr.number} · ${pr.lines} lines${pr.draft ? " · draft" : ""}</div>
+    <div class="why">${status}</div>${said}${b ? bgHtml(pr) : ""}
+    ${r && !running ? findingsHtml(pr) : ""}</div>`;
+}
+function findingsHtml(pr) {                             // per file: what is wrong, the fix, its line on GitHub, your mark
+  const r = pr.review, all = r.findings || [], key = `${pr.repo}#${pr.number}`;
+  if (!all.length && !(r.fixed || []).length) return "";
+  const files = [...new Set(all.map(f => f.file || ""))];
+  const open = all.filter(f => !f.mark);
+  const fileLink = f => f.link ? f.link.replace(/#L\d+$/, "") : pr.url;
+  let html = `<div class="findings"><div class="fhead">${r.summary ? esc(r.summary) : "Findings"}${open.length
+    ? `<button class="linkbtn" data-copy="${esc(key)}" title="The open findings as one prompt, to paste into a coding assistant session open in this repo">Copy all as prompt${ICON.robot}</button>` : ""}</div>`;
+  for (const file of files) {
+    const items = all.filter(f => (f.file || "") === file);
+    html += `<div class="ffile">${file ? `<a href="${esc(fileLink(items[0]))}" target="_blank" rel="noopener">${esc(file)}</a>` : "The PR"}</div>`
+      + items.map(f => `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">
+        <div class="ftext">${f.line ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the head reviewed">L${f.line}</a>` : ""}${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${esc(f.problem)}</span>
+          ${f.fix ? `<pre>${esc(f.fix)}</pre>` : ""}</div>
+        <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="This finding as a prompt, to paste into a coding assistant session open in this repo">Copy as prompt${ICON.robot}</button>
+          <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${[["", "Open"], ["done", "Done"], ["not relevant", "Not relevant"]]
+            .map(([v, t]) => `<option value="${v}"${(f.mark || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div></div>`).join("");
+  }
+  const fixed = r.previousHead ? r.fixed || [] : [];
+  if (fixed.length) html += `<details><summary>Fixed since ${esc(String(r.previousHead).slice(0, 7))}: ${fixed.length}</summary><ul class="plain">${fixed
+    .map(f => `<li>${esc(f.file || "")}${f.line ? ":" + f.line : ""} · ${esc(f.problem)}</li>`).join("")}</ul></details>`;
+  return html + "</div>";
+}
+function promptOf(findings) {                           // ready for a coding assistant session already open in the repo
+  const one = f => `${f.file || "the PR"}${f.line ? ":" + f.line : ""}\n${f.problem}` + (f.fix ? `\n\nThe fix:\n${f.fix}` : "");
+  if (findings.length === 1)
+    return `Fix this review finding:\n${one(findings[0])}\n\nChange only what this needs, add or fix the test, run the tests, do not push.`;
+  return "Fix these review findings:\n\n" + findings.map((f, i) => `${i + 1}. ${one(f)}`).join("\n\n")
+    + "\n\nChange only what these need, add or fix the tests, run the tests, do not push.";
+}
+function copyPrompt(button) {
+  const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.copy);
+  const all = ((pr && pr.review) || {}).findings || [];
+  const chosen = button.dataset.copyId ? all.filter(f => f.id === button.dataset.copyId) : all.filter(f => !f.mark);
+  if (!chosen.length) return;
+  const text = promptOf(chosen), what = chosen.length === 1 ? "the prompt" : `the prompt for ${chosen.length} findings`;
+  const fallback = () => {                              // no clipboard access: shown, selected for ⌘C
+    ask({title: "Copy the prompt", sub: "Press ⌘C to copy it.", body: `<pre class="prompt" id="promptText">${esc(text)}</pre>`,
+      buttons: [{label: "Close", value: "close"}], focus: "close"});
+    setTimeout(() => { try { const range = document.createRange(); range.selectNodeContents($("promptText"));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range); } catch (e) { /* nothing to select */ } }, 0);
+  };
+  try { navigator.clipboard.writeText(text).then(() => toast(`Copied ${what}`), fallback); } catch (e) { fallback(); }
+}
+async function markFinding(box) {
+  const [repo, pr] = box.dataset.mark.split("#");
+  box.closest(".finding").classList.toggle("marked", !!box.value);   // at once; the answer brings the rest
+  await act("mark-finding", box.closest(".fside"), {repo, pr: Number(pr), id: box.dataset.id, mark: box.value});
+}
+async function reviewMine(button) {
+  const key = button.dataset.revmine, [repo, pr] = key.split("#");
+  reviewMinePending.add(key); delete reviewMineSaid[key]; renderPrs();
+  const body = await act("review-mine", null, {repo, pr: Number(pr)});
+  reviewMinePending.delete(key);
+  if (body && !body.ok) reviewMineSaid[key] = body.message.replace(/^\S+ #\d+: /, "");
+  renderPrs();
+}
+
 function renderRepos() {
-  const repos = (state.repos || []).filter(r => tab === "all" || r.name === tab);
+  const repos = (state.repos || []).filter(r => tab === "all" || tab === MINE_TAB || r.name === tab);
   const top = state.watcher.blocker;
   const ordered = [...repos].sort((a, b) => (b.error ? 1 : 0) - (a.error ? 1 : 0));
   $("repoList").innerHTML = ordered.map(r => `<div class="repo-line">
@@ -1465,7 +1601,7 @@ function renderRepos() {
 }
 
 function renderTimeline() {                           // newest first (the server sorts), 5 a page
-  const all = (state.timeline || []).filter(item => tab === "all" || item.repo === tab || (item.text || "").startsWith(tab + " "));
+  const all = (state.timeline || []).filter(item => tab === "all" || tab === MINE_TAB || item.repo === tab || (item.text || "").startsWith(tab + " "));
   const view = pageSlice(all, recentPage, RECENT_PER_PAGE);
   recentPage = view.page;                               // fewer pages than before: the last one
   renderPager(view);
@@ -1922,7 +2058,9 @@ async function guardSwitch(box, repo) {
 async function endSession(button) {                     // Stop asks first: the pass is lost; Close does not
   const [repo, pr] = button.dataset.bg.split("#"), action = button.dataset.bgAct;
   if (action === "review-stop") {
-    const choice = await ask({title: `Stop the review of ${repo} #${pr}?`, sub: "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass.",
+    const choice = await ask({title: `Stop the review of ${repo} #${pr}?`, sub: button.closest(".minecard")
+      ? "Its session closes; nothing of it was on GitHub. Review now on My PRs starts a new private review."
+      : "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass.",
       buttons: [{label: "Cancel", value: "cancel"}, {label: "Stop", value: "stop", danger: true}], focus: "cancel"});
     if (choice !== "stop") return;
   }

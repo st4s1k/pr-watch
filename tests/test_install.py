@@ -335,6 +335,24 @@ class Installer(unittest.TestCase):
             with open(settings) as source:
                 self.assertEqual(json.load(source), {"model": "yours"}, "only pr-watch's hook goes")
 
+    def test_uninstall_with_a_config_that_does_not_parse_stops_everything(self):
+        """From the error audit: one typo in config.json and uninstall stopped at its first read, before it stopped
+        anything. It goes on with the version before the last save (its label and state folder)."""
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            self.assertTrue(os.path.exists(plist(box)))
+            good = box.read("config.json")
+            with open(box.config + ".bak", "w") as out:
+                out.write(good)
+            with open(box.config, "w") as out:
+                out.write(good.replace('"repos"', '"repos",', 1))
+            done = box.run(["./uninstall.sh"])
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertNotIn("Traceback", done.stdout + done.stderr)
+            self.assertNotIn("failed", done.stdout)
+            self.assertIn("Removed the LaunchAgent", done.stdout)
+            self.assertFalse(os.path.exists(plist(box)))
+
     def test_uninstall_posts_nothing_and_asks_nothing_about_holds(self):
         """The Stale-main guard left pr-watch: no holds to list or release; its old flags are refused."""
         with Sandbox() as box:

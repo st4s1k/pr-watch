@@ -11,6 +11,12 @@ shipped is in `CHANGELOG.md`.
 - **Every option says what it gives and when you need it, first, in plain words.** The technical detail (paths,
   files it touches, backups) comes after it, smaller.
   Why: the maintainer went through the setup's Extras step without being told why each part was there.
+- **A config.json that does not parse takes nothing down.** The dashboard starts and shows the settings it had (at
+  start, config.json.bak, else the defaults); its red line says what is wrong, with Open Settings and Undo last save;
+  it is one critical record until it reads again. Settings shows only that problem, no form of defaults, and saves
+  nothing but Undo; updates wait; uninstall goes on with the last good version.
+  Why: from the error audit: one typo and the page loaded nothing, the app's alert said only "Traceback…", and
+  uninstall stopped before it stopped anything.
 - **An empty setting means its default.** A key missing from `config.json` shows its default in ⚙ Settings; a field
   with a default never blocks Save when empty, it is saved as the default. Your login and the repos stay required.
   Why: a config from an older version lacked a newer key, and Save stayed blocked until the user typed a number.

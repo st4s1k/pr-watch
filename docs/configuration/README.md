@@ -25,6 +25,10 @@ is made up.
   them all at the top.
 - It checks each value: every repo must be readable with `gh`, and `gh` must be logged in as `me`.
 - It keeps the previous version as `config.json.bak` (**Undo last save**).
+- A `config.json` edited by hand that does not parse does not take the dashboard down. Its red line says what is
+  wrong ("config.json does not parse: line 12: …") and that nothing is checked until it reads again, with **Open
+  Settings** and **Undo last save**; Errors has one critical record until then. Settings shows only that problem, no
+  form. A save over it keeps the broken file as `config.json.broken`; updates wait until it reads.
 - It reloads the watcher when Manual is switched on or off, or the state folder or label changes.
 - The fields nobody needs day to day (**State folder**, **LaunchAgent name**, **Update from branch**) are in
   **Advanced**, the last section, each with when to change it. One that is not its default says what the default is.

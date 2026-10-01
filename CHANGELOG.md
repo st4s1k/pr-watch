@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A broken config.json never takes the dashboard down
+- **Fixed** One typo in config.json no longer empties the page or kills the dashboard at start. It shows the
+  settings it had, and its red line says what is wrong ("config.json does not parse: line 12: …") with Open
+  Settings and Undo last save.
+- **Changed** Such a file is one critical record in Errors (and the menu-bar red dot), closed once it reads again.
+  Settings shows only that problem, never a form of defaults, and saves nothing but Undo last save; a save over it
+  keeps the file as config.json.broken. Updates wait until it reads.
+- **Fixed** Uninstall goes on with a config.json that does not parse, and stops everything.
+- **Fixed** When the dashboard cannot start, the app's alert shows the last line of what it said (what went wrong),
+  not "Traceback (most recent call last):".
+
 ## v1.43.0 · 2026-10-01
 
 ### PR lists read every open PR, not the first 30

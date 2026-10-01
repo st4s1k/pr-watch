@@ -297,6 +297,36 @@ class Pages(unittest.TestCase):
         with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"), "rb") as source:
             return plistlib.load(source)
 
+    def test_a_config_that_does_not_parse_is_said_with_undo_last_save(self):
+        """From the error audit: one typo in config.json and the page loaded nothing. It loads with the settings the
+        dashboard had, says what is wrong on its red line, and Settings shows that instead of a form of defaults."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        good = box.read("config.json")
+        with open(box.config + ".bak", "w") as out:
+            out.write(good)
+        with open(box.config, "w") as out:
+            out.write(good.replace('"repos"', '"repos",', 1))
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.wait("$('banner').classList.contains('show')")
+        self.assertRegex(page.js("$('banner').textContent"), r"^config\.json does not parse: line \d+: Expecting "
+                         r"':' delimiter · nothing is checked until it reads again\. Open Settings · Undo last save$")
+        page.click("#badSettings")
+        page.wait("!$('cfgProblems').hidden")
+        self.assertTrue(page.js("$('settings').classList.contains('broken') && $('cfgForm').offsetHeight === 0"),
+                        "no form of the defaults: it would look like your settings were lost")
+        self.assertIn("Undo last save puts back the version before the last save", page.js("$('cfgProblems').textContent"))
+        page.click("#cfgUndo")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        page.click("#dlgB1")                               # Put it back
+        page.wait("!$('settings').classList.contains('open') && !$('banner').classList.contains('show')")
+        self.assertEqual(json.loads(box.read("config.json"))["repos"], json.loads(good)["repos"])
+        page.click("#gearBtn")
+        page.wait("$('cfgForm').offsetHeight > 0")
+        self.assertFalse(page.js("$('settings').classList.contains('broken')"))
+
     def test_shut_down_greys_the_row_and_power_on_brings_it_back(self):
         """Shut down, first in the row: one dialog with only what applies (a running review: Let it finish or Stop
         it); then the chip says "Off since", every other control and the interval pill are greyed and cannot be used, and a

@@ -240,6 +240,10 @@ def main():
         sys.exit(__doc__)
     config = prwatch.load(allow_missing=True)
     forget(config["state_dir"])
+    broken = prwatch.config_broken()
+    if broken:                                          # uninstall goes on: every dashboard is stopped all the same
+        print(f"phone access: left as it is ({broken})")
+        return
     if os.path.exists(prwatch.config_path()):
         raw = prwatch.read_raw()
         if raw.get("phone_access"):

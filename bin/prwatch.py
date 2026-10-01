@@ -252,7 +252,9 @@ SETUP_HINT = ("open PR Watch: its setup page writes it" if APP else
 
 
 def load(allow_missing=False):
-    """The config with defaults filled in. allow_missing: no config file yet (the setup wizard) gives the defaults."""
+    """The config with defaults filled in. allow_missing: no config file yet (the setup wizard) gives the defaults.
+    One that does not parse raises, except under PR_WATCH_ANY_CONFIG=1 (uninstall.sh: it must stop everything all
+    the same), which gives last_good()."""
     path = config_path()
     try:
         with open(path) as source:
@@ -261,7 +263,47 @@ def load(allow_missing=False):
         if not allow_missing:
             sys.exit(f"pr-watch: no config at {path}. Run the setup: {SETUP_HINT}.")
         raw = {}
+    except ValueError:
+        if os.environ.get("PR_WATCH_ANY_CONFIG") != "1":
+            raise
+        return last_good()
+    if not isinstance(raw, dict) and os.environ.get("PR_WATCH_ANY_CONFIG") == "1":
+        return last_good()
     return expand(raw)
+
+
+def last_good():
+    """The settings to go on with while config.json does not read (a typo by hand): the version before the last
+    save (config.json.bak) when it reads, else the defaults. Its label and state folder are the ones most likely in
+    use. Never raises."""
+    try:
+        with open(config_path() + ".bak") as source:
+            raw = json.load(source)
+        if isinstance(raw, dict):
+            return expand(raw)
+    except Exception:
+        pass
+    return expand({})
+
+
+def config_broken():
+    """What keeps config.json from being read, in one line ("config.json does not parse: line 12: Expecting ','
+    delimiter"); None when it reads, or when there is none yet."""
+    try:
+        raw = read_raw()
+    except FileNotFoundError:
+        return None
+    except json.JSONDecodeError as failure:
+        return f"config.json does not parse: line {failure.lineno}: {failure.msg}"
+    except (OSError, ValueError) as failure:
+        return f"config.json cannot be read: {one_line(failure, 160)}"
+    if not isinstance(raw, dict):
+        return "config.json is not a JSON object"
+    try:
+        expand(raw)
+    except Exception as failure:                        # a shape Settings never writes
+        return f"config.json cannot be read: {one_line(failure, 160)}"
+    return None
 
 
 def expand(raw):
@@ -1493,11 +1535,11 @@ def unwritten(key, source, fields, at, state_dir, config):
 
 
 def settings_or_defaults():
-    """The config, or the defaults when config.json cannot be read (reporting that must still work)."""
+    """The config, or last_good() when config.json cannot be read (reporting that must still work)."""
     try:
         return load(allow_missing=True)
     except Exception:
-        return expand({})
+        return last_good()
 
 
 def still_failing_minutes(config):
@@ -2648,7 +2690,8 @@ def watch_owner(config, now=None):
 
 
 def save_config(raw, backup=False, by=None):
-    """Writes config.json atomically; with backup, the previous version goes to config.json.bak first. What changed
+    """Writes config.json atomically; with backup, the previous version goes to config.json.bak first (one that does
+    not parse to config.json.broken, so Undo last save never puts it back). What changed
     goes to settings.log, each key with its old and new value and who wrote it ("config changed: check_interval:
     60 → 300, repos.web.auto_review: true → false (dashboard: Settings)"; by, else PR_WATCH_BY, else the script's
     name): the dashboard's Activity panel. Not to actions.log: a review session's Monitor wakes on each of its
@@ -2660,7 +2703,9 @@ def save_config(raw, backup=False, by=None):
         old = read_raw()
     except (OSError, ValueError):
         old = None
-    if backup and os.path.exists(path):
+    if backup and os.path.exists(path) and old is None:  # does not parse: kept apart, .bak stays the last good one
+        shutil.copyfile(path, path + ".broken")
+    elif backup and os.path.exists(path):
         with open(path) as current, open(path + ".bak.tmp", "w") as bak:
             bak.write(current.read())
         os.replace(path + ".bak.tmp", path + ".bak")

@@ -1240,13 +1240,13 @@ class Health(unittest.TestCase):
             out.write("{")
         lines = self.lines()
         self.assertEqual(lines["config"][0], "red")
-        self.assertTrue(lines["config"][1].startswith("cannot be read: "), lines["config"])
+        self.assertTrue(lines["config"][1].startswith("config.json does not parse: line "), lines["config"])
         self.assertEqual((lines["watcher"], lines["state"]), (("red", "not loaded: nothing is checked"),
                                                               ("green", f"{box.state} is writable")),
                          "checked with the dashboard's own label and state folder")
-        [record] = [record for message, record in errors(box).items() if message.startswith("Config: cannot be read: ")]
-        self.assertEqual((record["severity"], record["fixHint"]),
-                         ("error", f"Fix {box.config} by hand: ⚙ Settings cannot open it."))
+        [record] = [record for message, record in errors(box).items()
+                    if message.startswith("Config: config.json does not parse: ")]
+        self.assertEqual((record["severity"], record["fixHint"]), ("critical", f"Fix {box.config} by hand."))
         load_plist(box, plist)
         checks(box, finished=datetime.now(timezone.utc) - timedelta(minutes=10))
         self.assertEqual(self.lines()["watcher"], ("red", "last check 10 min ago: each check stops at its start, as "
@@ -1256,7 +1256,7 @@ class Health(unittest.TestCase):
         self.assertEqual(self.api.call("/api/activity")[0], 200)
         result = box.run(["/usr/bin/python3", "bin/prwatch.py", "health"])
         self.assertEqual((result.returncode, result.stderr), (1, ""))
-        self.assertTrue(result.stdout.startswith("FAIL  Config: cannot be read: "), result.stdout)
+        self.assertTrue(result.stdout.startswith("FAIL  Config: config.json does not parse: "), result.stdout)
 
     def test_the_command_prints_it(self):
         result = self.box.run(["bin/prwatch.py", "health"])
@@ -1264,6 +1264,73 @@ class Health(unittest.TestCase):
         self.assertEqual(result.stdout.splitlines()[:2], ["FAIL  Watcher: not installed: nothing is checked",
                                                           "      fix: ⚙ Settings → Re-run setup → Install."])
         self.assertIn("ok    gh on github.com: logged in as octo-reviewer", result.stdout.splitlines())
+
+
+class BrokenConfig(unittest.TestCase):
+    """From the error audit: one typo in config.json and the page loaded nothing, a restarted server died at start
+    ("Traceback…" in the app's alert). Now the server starts with the last good version, the page says what is wrong
+    with Undo last save, and the problem is one critical record, closed once config.json reads again."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        good = self.box.read("config.json")
+        with open(self.box.config + ".bak", "w") as out:     # the version before the last save
+            out.write(good)
+        with open(self.box.config, "w") as out:              # a stray comma, by hand
+            out.write(good.replace('"repos"', '"repos",', 1))
+        self.good = json.loads(good)
+
+    def test_the_server_starts_and_the_page_says_what_is_wrong(self):
+        box = self.box
+        proc, base, token = box.start_server()             # it used to die here, before its URL
+        api = Client(base, token)
+        data = api.status()
+        problem = data["configProblem"]
+        self.assertTrue(problem["text"].startswith("config.json does not parse: line "), problem)
+        self.assertEqual((problem["path"], problem["hasBackup"]), (box.config, True))
+        self.assertEqual(sorted(repo["name"] for repo in data["repos"]), ["api", "web"], "the last good settings")
+        [record] = [record for message, record in errors(box).items() if message.startswith("Config: config.json")]
+        self.assertEqual(record["severity"], "critical")
+        self.assertIn("Undo last save", record["fixHint"])
+        self.assertEqual(record["count"], 1, "said once, not at every read")
+        code, answer = api.call("/api/summary")
+        self.assertEqual((code, answer["critical"]), (200, True), "the menu-bar icon's red dot")
+        code, answer = api.call("/api/config")
+        self.assertEqual((code, answer["config"]), (200, None))
+        self.assertEqual(answer["broken"], problem["text"])
+        code, answer = api.call("/api/config", {"config": self.good})
+        self.assertEqual(code, 400, "Settings showed no form of it: a Save would write over it")
+        self.assertIn("Undo last save", answer["errors"]["_"])
+        code, answer = api.call("/api/config/rollback", {})
+        self.assertEqual((code, answer["ok"]), (200, True), answer)
+        self.assertEqual(json.loads(box.read("config.json"))["repos"], self.good["repos"])
+        self.assertIn('"repos",', box.read("config.json.broken"), "the hand edit is kept apart")
+        self.assertEqual(json.loads(box.read("config.json.bak"))["repos"], self.good["repos"],
+                         "the backup stays the last good version: a second Undo never brings the typo back")
+        self.assertIsNone(api.status()["configProblem"])
+        [record] = [record for message, record in errors(box).items() if message.startswith("Config: config.json")]
+        self.assertTrue(record["recoveredAt"], "closed once it reads again")
+
+    def test_without_a_backup_the_defaults_and_fix_by_hand(self):
+        box = self.box
+        os.remove(box.config + ".bak")
+        proc, base, token = box.start_server()
+        api = Client(base, token)
+        self.assertFalse(api.status()["configProblem"]["hasBackup"])
+        [line] = [line for line in api.call("/api/health")[1]["checks"] if line["id"] == "config"]
+        self.assertEqual((line["level"], line["fix"]), ("red", f"Fix {box.config} by hand."))
+        code, answer = api.call("/api/update", {})
+        self.assertEqual((code, answer["ok"]), (409, False), "its setup step after the swap would die on it")
+        self.assertIn("Undo last save first", answer["message"])
+        code, answer = api.call("/api/setup/state")
+        self.assertEqual((code, answer["configured"]), (200, True), "Re-run setup, not a first setup")
+        fixed = box.read("config.json").replace('"repos",', '"repos"', 1)
+        with open(box.config, "w") as out:                   # fixed by hand
+            out.write(fixed)
+        self.assertIsNone(api.status()["configProblem"])
+        self.assertEqual([line["level"] for line in api.call("/api/health")[1]["checks"] if line["id"] == "config"],
+                         ["green"])
 
 
 class HealthLoop(unittest.TestCase):

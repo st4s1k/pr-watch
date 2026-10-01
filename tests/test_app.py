@@ -108,6 +108,16 @@ class Source(unittest.TestCase):
         line = self.swift[start:self.swift.index("\n", start)]
         return line if line.rstrip().endswith("}") else self.swift[start:self.swift.index("\n    }\n", start)]
 
+    def test_a_server_that_does_not_start_is_shown_by_its_last_line(self):
+        """From the error audit: the alert showed the output's first line, "Traceback (most recent call last):", and
+        the line that says what went wrong was only in the log."""
+        start = self.method("startServer")
+        for line in ("if !text.isEmpty { line = text }", "break reading",
+                     'if found == nil && !rest.isEmpty { line = rest.components(separatedBy: "\\n").last ?? rest }',
+                     'self.failure = last.isEmpty ? "It stopped without a message." : last'):
+            self.assertIn(line, start)
+        self.assertNotIn("while !head.contains(10)", start, "not the first line only")
+
     def test_closing_quitting_settings_and_update_ask_a_changed_setup_first(self):
         leave = self.method("leaveSetup")
         for line in ('web.url?.path == "/setup" else { go(true); return }', "window.makeKeyAndOrderFront(nil)",

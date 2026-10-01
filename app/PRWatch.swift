@@ -292,8 +292,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         return handle
     }
 
-    /// Starts dashboard/server.py, or finds the one already running: either way it prints the address first.
-    /// Anything else there (a Python error, a licence to accept) is logged and shown, once until a start works.
+    /// Starts dashboard/server.py, or finds the one already running: either way it prints its address.
+    /// Anything else (a Python error, a licence to accept) is logged; a server that ends without an address is
+    /// shown by its last line (a traceback's says what went wrong), once until a start works.
     func startServer(then done: @escaping @MainActor () -> Void) {
         if starting || uninstalling { return }            // an uninstall stopped it: it stays stopped
         starting = true
@@ -309,28 +310,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         do { try task.run() } catch { starting = false; return }
         DispatchQueue.global().async {
             let output = pipe.fileHandleForReading
-            var head = Data()
-            while !head.contains(10) {
+            var head = Data()                             // what came and is not a whole line yet
+            var found: URL? = nil
+            var line = ""                                 // the last line that was not the address
+            reading: while true {
                 let chunk = output.availableData
-                if chunk.isEmpty { break }
+                if chunk.isEmpty { break }                // it ended
                 head.append(chunk)
+                while let end = head.firstIndex(of: 10) {
+                    let text = String(decoding: head[..<end], as: UTF8.self).trimmingCharacters(in: .whitespaces)
+                    let next = head.index(after: end)
+                    if text.hasPrefix("http://127.0.0.1:") {
+                        found = URL(string: text.replacingOccurrences(of: "/setup?t=", with: "/?t="))
+                        head = Data(head[end...])         // never the address: it carries the token
+                        break reading
+                    }
+                    log?.write(head[..<next])
+                    if !text.isEmpty { line = text }
+                    head = Data(head[next...])
+                }
             }
-            let end = head.firstIndex(of: 10) ?? head.endIndex
-            let line = String(decoding: head[..<end], as: UTF8.self).trimmingCharacters(in: .whitespaces)
-            let found = line.hasPrefix("http://127.0.0.1:")
-                ? URL(string: line.replacingOccurrences(of: "/setup?t=", with: "/?t=")) : nil
-            log?.write(found == nil ? head : head[end...])   // never the address: it carries the token
+            let rest = String(decoding: head, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            if found == nil && !rest.isEmpty { line = rest.components(separatedBy: "\n").last ?? rest }
+            log?.write(head)
+            let address = found, last = line
             Task { @MainActor in
                 self.starting = false
-                self.dashboard = found
+                self.dashboard = address
                 self.misses = 0
-                if found != nil {
+                if address != nil {
                     self.failure = nil
                     done()
                     return
                 }
                 let first = self.failure == nil
-                self.failure = line.isEmpty ? "It stopped without a message." : line
+                self.failure = last.isEmpty ? "It stopped without a message." : last
                 self.rebuildMenu()
                 if first { self.serverFailed() }
             }

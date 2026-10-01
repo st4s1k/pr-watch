@@ -310,15 +310,11 @@ def as_of(record):
 
 
 def ago(stamp, now):
-    """"just now", "40 s ago", "5 min ago", "3 h ago", "2 d ago" (as the dashboard says it)."""
+    """"just now", "40 s ago", "5 min ago", "3 h ago", "2 d ago", "18 w ago" (as the dashboard says it)."""
     seconds = max(0, int((now - prwatch.parse_stamp(stamp)).total_seconds()))
     if seconds < 10:
         return "just now"
-    if seconds < 60:
-        return f"{seconds} s ago"
-    if seconds < 3600:
-        return f"{round(seconds / 60)} min ago"
-    return f"{round(seconds / 3600)} h ago" if seconds < 86400 else f"{round(seconds / 86400)} d ago"
+    return f"{prwatch.span(seconds)} ago"
 
 
 def note(record, commit, now):

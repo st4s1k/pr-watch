@@ -929,11 +929,12 @@ function fileNames(text) {                              // "…resolved your com
   return String(text ?? "").replace(/(?:[\w.-]+\/)+([\w-][\w.-]*\.\w+)(?![\w/])/g, "$1");   // alone; owner/name stays
 }
 function secondsSince(iso) { return iso ? Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000)) : null; }
-function span(s) {                                      // 48 min, 3 h, 2 d
-  if (s < 60) return s + " s";
-  if (s < 3600) return Math.round(s / 60) + " min";
-  if (s < 86400) return Math.round(s / 3600) + " h";
-  return Math.round(s / 86400) + " d";
+function span(s) {                                      // 48 min, 3 h, 2 d, 18 w: weeks the largest (months vary);
+  if (s < 60) return s + " s";                          // rounded, never "60 min", "24 h" or "7 d" (as prwatch.span())
+  if (Math.round(s / 60) < 60) return Math.round(s / 60) + " min";
+  if (Math.round(s / 3600) < 24) return Math.round(s / 3600) + " h";
+  if (Math.round(s / 86400) < 7) return Math.round(s / 86400) + " d";
+  return Math.round(s / 604800) + " w";
 }
 function countdown(s) {                                 // 42 s in the last minute, then 59 min, 1 h 5 min (whole minutes, up)
   if (s < 60) return s + " s";

@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Ages read in weeks past 7 days.
+Next: Show all has Show less.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,21 +43,16 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Ages read in weeks past 7 days.** *(S · polish)* The maintainer, on "CI red · 126 d": "we should format this as well
-   as we did with time, more than 24h 1d, 7d - 1w, max in weeks, months are variable, don't want to mess with
-   calendars". s, min, h, d, then w from 7 days ("18 w"); never months; the page and setup.py the same. Spec:
-   `~/Workspace/pr-watch-tools/specs/spans.md`.
-
-2. **Show all has Show less.** *(S · polish)* The maintainer: "having show all needs show less as well in my PRs". An
+1. **Show all has Show less.** *(S · polish)* The maintainer: "having show all needs show less as well in my PRs". An
    opened code box on My PRs folds again with Show less (kept across re-renders); other openers on the pages get their
    way back too. Spec: `~/Workspace/pr-watch-tools/specs/showless.md`.
-3. **Every failing check is a pill: red when required, amber when not.** *(M · behaviour)* The maintainer: "CI red
+2. **Every failing check is a pill: red when required, amber when not.** *(M · behaviour)* The maintainer: "CI red
    should ignore PR size labeler, its non blocking", then "we can display all the checks that fail, even those non
    required, but with another color, not red" (auth#210 sat under Author must fix with only the labeler failing). One
    pill per failing check, its click = GitHub's Details; only a red (required) one makes Author must fix. Spec:
    `~/Workspace/pr-watch-tools/specs/checkpills.md`.
 
-4. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
+3. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
    queues as well, just like horizontal scaling with pods, I want to choose how many agents work at the same time for
    given jobs, like PR reviews and My PRs". Two lines, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
    set on the Review line panel and in Settings; each pass in its own worktree. Spec:

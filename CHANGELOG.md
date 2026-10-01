@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Ages read in weeks past 7 days
+
+- **Changed** every span on the pages reads 42 s, 25 min, 3 h, 2 d, then whole weeks from 7 days: a card's
+  "CI red · 126 d" now says "18 w". Weeks are the largest unit, never months.
+- **Changed** a span is rounded and never says "60 min", "24 h" or "7 d"; the setup page, the Health lines and the
+  reference repos' "fetched … ago" say it the same way.
+
 ## v1.41.1 · 2026-10-01
 
 ### The menu-bar panel uses the same interval picker as the dashboard

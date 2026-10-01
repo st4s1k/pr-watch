@@ -732,13 +732,7 @@ def host_login(host, fresh=False):
     return found
 
 
-def span(seconds):
-    """30 s, 12 min, 3 h, 2 d."""
-    seconds = max(0, int(seconds))
-    for size, unit in ((86400, "d"), (3600, "h"), (60, "min")):
-        if seconds >= size:
-            return f"{seconds // size} {unit}"
-    return f"{seconds} s"
+span = prwatch.span                                     # 30 s, 12 min, 3 h, 2 d, 18 w
 
 
 def health_line(part, name, level, text, fix=None, problem=None):

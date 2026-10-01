@@ -29,6 +29,7 @@ os.environ["PR_WATCH_CONFIG"] = os.path.join(UNIT_HOME, "config.json")
 NOTIFIED = os.path.join(UNIT_HOME, "notifications.log")
 os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED     # an error's notification is a line there, never on the screen
 import prwatch  # noqa: E402
+import refs  # noqa: E402
 import server  # noqa: E402
 import setup  # noqa: E402
 from sandbox import local_zone  # noqa: E402
@@ -862,6 +863,20 @@ class Age(unittest.TestCase):
         finally:
             server.WATCH_DIR = saved
         self.assertEqual(lines, {("api", 209): [("2026-09-25T13:05:31Z", "new replies or reviews from james")]})
+
+
+class Spans(unittest.TestCase):
+    """Every span reads s, min, h, d, then whole weeks: weeks are the largest unit, never months (they vary). The
+    maintainer, on "CI red · 126 d": "more than 24h 1d, 7d - 1w, max in weeks". The page's span() is the same
+    (test_pages)."""
+    SECONDS = [59, 150, 59 * 60, 3570, 23 * 3600, 84600, 6 * 86400, 561600, 7 * 86400, 126 * 86400, 400 * 86400]
+    SAID = ["59 s", "3 min", "59 min", "1 h", "23 h", "1 d", "6 d", "1 w", "1 w", "18 w", "57 w"]   # never 60 min, 24 h, 7 d
+
+    def test_setup_and_the_reference_repos_say_them_alike(self):
+        self.assertEqual([setup.span(s) for s in self.SECONDS], self.SAID)
+        now = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
+        said = [refs.ago((now - timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%SZ"), now) for s in self.SECONDS]
+        self.assertEqual(said, [s + " ago" for s in self.SAID])
 
 
 class GitHubRead(unittest.TestCase):

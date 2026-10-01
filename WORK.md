@@ -53,6 +53,11 @@ item says its size and kind after its title; a new item goes in by the same rule
    code that wraps (folded past ~12 lines), the usual session line, "My PRs 8" with a short muted line. Spec:
    `~/Workspace/pr-watch-tools/specs/mineview.md`.
 
+3. **A session that dies says why; a private one never mentions a claim or lock.** *(S · bug)* The maintainer: "check
+   error log claim lock came off or something" (a My PRs private review of billing#65 ended 28 s after it started;
+   the error said its claim and lock came off, though a private review has neither, and nothing said why). Sessions keep
+   their last screen and exit status for the error; private reviews get their own folder per PR. Spec:
+   `~/Workspace/pr-watch-tools/specs/sessiondeath.md`.
 ## Later (parked, not in the queue)
 
 - **Public copy on the maintainer's public GitHub.** A separate public repository with no mention of internal

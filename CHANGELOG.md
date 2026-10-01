@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.32.1 · 2026-10-01
 
 ### The spinner is text-sized again
 - **Fixed** The small spinner next to "Reviewing in private", "Queuing…", "Checking…" and "Review starting…" had no size

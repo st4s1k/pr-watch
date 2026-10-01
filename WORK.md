@@ -43,7 +43,11 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
+1. **After an update, What's new opens by itself.** *(S · feature)* The maintainer: "I wanna see the update what's new page
+   open when app restarts from an update". In place of the "Updated to …" toast, What's new opens once per update with
+   every release since the one last seen; it waits for an open sheet and never brings the app to the front; a "Don't show this after updates" box turns it off (Settings turns it back on). Spec:
+   `~/Workspace/pr-watch-tools/specs/whatsnewopen.md`.
+2. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
    queues as well, just like horizontal scaling with pods, I want to choose how many agents work at the same time for
    given jobs, like PR reviews and My PRs". Two lines, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
    set on the Review line panel and in Settings; each pass in its own worktree. Spec:

@@ -1764,7 +1764,8 @@ class Pages(unittest.TestCase):
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
                          "notifications", "errors.still_failing_minutes"],
             "reviews": ["auto_review.enabled", "auto_approve", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
-                        "auto_review.quiet_minutes", "auto_review.background", "auto_review.session_minutes",
+                        "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.background",
+                        "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.model", "auto_review.effort"],
             "repos": ["repoField", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
@@ -1773,7 +1774,7 @@ class Pages(unittest.TestCase):
             "phone": ["phoneField"],
             "advanced": ["state_dir", "label", "update_branch"]})
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm [data-key]')].filter(el => !el.closest('.cfgsec > .field')).length"
-                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,31,31",
+                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,32,32",
                          "every field once, each in a section")
         shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
         current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"
@@ -2113,14 +2114,15 @@ class Pages(unittest.TestCase):
                  "auto_review.max_per_day": "2.5", "working_hours.from": "24:00", "working_hours.to": "7pm",
                  "auto_review.session_minutes": "0", "auto_review.stay_open_minutes": "-1", "update_check_interval": "299",
                  "update_branch": "no branch", "auto_review.quiet_minutes": "-1",
-                 "after_hours_interval": "59"}
+                 "after_hours_interval": "59", "auto_review.max_wait": "59"}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         edge = {"check_interval": "30", "update_check_interval": "300", "errors.still_failing_minutes": "0",
                 "auto_review.max_lines": "1", "auto_review.max_per_day": "0", "working_hours.from": "7:30",
                 "working_hours.to": "23:59", "auto_review.session_minutes": "1", "auto_review.stay_open_minutes": "0",
                 "jira_site": "https://acme.atlassian.net/", "label": "my.label-2", "update_branch": "",
-                "auto_review.quiet_minutes": "0", "after_hours_interval": "60"}
-        off = {"check_interval": "0", "update_check_interval": "0", "auto_review.max_lines": "0", "after_hours_interval": "0"}
+                "auto_review.quiet_minutes": "0", "after_hours_interval": "60", "auto_review.max_wait": "60"}
+        off = {"check_interval": "0", "update_check_interval": "0", "auto_review.max_lines": "0", "after_hours_interval": "0",
+               "auto_review.max_wait": "0"}
         near = {"check_interval": "30.5", "update_check_interval": "3e2", "errors.still_failing_minutes": "-0",
                 "auto_review.max_lines": "1.0", "auto_review.max_per_day": "-1", "working_hours.from": " 7:05 ",
                 "working_hours.to": "07:5", "auto_review.session_minutes": "0.9", "auto_review.stay_open_minutes": "1e1",
@@ -3418,11 +3420,18 @@ class Pages(unittest.TestCase):
             under = page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="
                             " getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))")
             self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, theme)
+        just = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # 209 waits in line
-            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": "2026-09-25T10:00:00Z"}], out)
+            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": just}], out)
         page.js("load()")
         page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === 'review: next in the background'")
         self.assertEqual(page.js(buttons), [], "not on a card already in line")
+        waited = (datetime.now(timezone.utc) - timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # in line 20 min: it goes first
+            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": just, "since": waited}], out)
+        page.js("load()")
+        page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === "
+                  "'review: next in the background · waited 20 min, goes first'")
         with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # 209's event waits for the hours
             json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "hours", "at": "2026-09-25T22:00:00Z"}], out)
         page.js("load()")

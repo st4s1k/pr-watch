@@ -63,7 +63,8 @@ At the end of each cycle, tick():
   - queued PRs that no longer need a pass (marked, merged, closed) are dropped, and so is the whole queue while
     background sessions are off (automatic review off, auto_review.background false, tmux, claude or the skill
     missing);
-  - when no pass runs, the smallest queued PR starts (a private review of your own PR only when no pass on
+  - when no pass runs, the smallest queued PR starts, unless one waited auto_review.max_wait (15 min) or longer
+    (counted while it could start): those go first, oldest first (a private review of your own PR only when no pass on
     someone else's PR may start), in its working hours, with automatic review and its repo on
     (a PR that waited for the hours is decided again then: size and daily limit, and counted). Those switches are
     read again from config.json at that moment, and once more just before the session starts (after the clone,
@@ -376,11 +377,14 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
             why = "auto"                                  # counted once already
         pressed = next((entry for entry in old if entry.get("asked")), None)
         waited = next((entry["wait"] for entry in old if isinstance(entry.get("wait"), dict)), None)
+        since = next((entry.get("since") or entry.get("at") for entry in old if entry.get("since") or entry.get("at")),
+                     None)                                # its first time in line: what max_wait counts from
         if why:
             at = stamp(prwatch.clock())
             if pressed and not retried:                   # Review now: still first, in press order, no wait
                 asked, at, counts = True, pressed.get("at") or at, None
-            entry = dict({"repo": repo["name"], "pr": number, "lines": lines, "why": why, "at": at},
+            entry = dict({"repo": repo["name"], "pr": number, "lines": lines, "why": why, "at": at,
+                          "since": since if since and not retried else at},
                          **({"retried": True} if retried else {}), **({"asked": True} if asked else {}),
                          **({"private": True} if private else {}))
             if counts and counts[0]:                      # the author is working through the comments: a new
@@ -1069,7 +1073,7 @@ def take_next(config, needs, now, pick=True, skip=(), said=None):
                    and (entry["repo"] not in needs or entry.get("pr") in needs[entry["repo"]] or entry.get("private"))]
         if pick and on:
             claims = prwatch.live_claims(config, now)
-            for entry in in_order(entries):
+            for entry in in_order(entries, config, now):
                 if entry["repo"] in skip:
                     continue
                 quiet = prwatch.quiet_until(config, entry)
@@ -1092,14 +1096,19 @@ def take_next(config, needs, now, pick=True, skip=(), said=None):
     return picked
 
 
-def in_order(entries):
+def in_order(entries, config=None, now=None):
     """The line's order: every pass on someone else's PR before any private review of your own (My PRs: yours never
     makes theirs wait); in each, the ones asked for with Review now first, in the order they were asked for (a tie:
-    the one put in line first), then smallest first, a retry after its time limit last."""
+    the one put in line first), then the ones that waited auto_review.max_wait or longer (prwatch.overdue), oldest
+    first, so smaller ones cannot keep a big one waiting, then smallest first, a retry after its time limit last.
+    Without config: no wait counts."""
     def line(group):
         asked = sorted((e for e in group if e.get("asked") and not e.get("retried")), key=lambda e: e.get("at") or "")
-        return asked + sorted((e for e in group if e not in asked),
-                              key=lambda e: (bool(e.get("retried")), e.get("lines") or 0, e.get("at") or ""))
+        late = {id(e): prwatch.overdue(config, e, now or prwatch.clock()) for e in group} if config else {}
+        old = sorted((e for e in group if e not in asked and late.get(id(e))),   # a tie (the hours began): smallest
+                     key=lambda e: (late[id(e)], e.get("lines") or 0, e.get("at") or ""))
+        return asked + old + sorted((e for e in group if e not in asked and e not in old),
+                                    key=lambda e: (bool(e.get("retried")), e.get("lines") or 0, e.get("at") or ""))
     return line([e for e in entries if not e.get("private")]) + line([e for e in entries if e.get("private")])
 
 
@@ -1640,7 +1649,7 @@ def listing(config):
     waiting, place, others = {}, 0, 0
     hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]   # outside them only asks start
     by_name, claims = {repo["name"]: repo for repo in config["repos"]}, prwatch.live_claims(config)
-    for entry in in_order(load(home(config, "queue.json"), [])):
+    for entry in in_order(load(home(config, "queue.json"), []), config):
         quiet = prwatch.quiet_until(config, entry)
         quiet = quiet if quiet and quiet > prwatch.clock() else None
         repo = by_name.get(entry.get("repo")) or {}
@@ -1650,10 +1659,12 @@ def listing(config):
         if ready:
             place += 1
             others += not entry.get("private")
+        late = ready and prwatch.overdue(config, entry, prwatch.clock())   # goes first: waited max_wait or longer
         waiting[f"{entry['repo']}#{entry['pr']}"] = dict(
             {"why": entry.get("why"), "at": entry.get("at")}, **({"retried": True} if entry.get("retried") else {}),
             **({"asked": True} if entry.get("asked") else {}), **({"place": place} if ready else {}),
             **({"private": True} if entry.get("private") else {}),
+            **({"waitingSince": stamp(late)} if late else {}),
             **({"others": others} if ready and entry.get("private") and others else {}),
             **({"quietUntil": stamp(quiet), "unanswered": entry["wait"].get("unanswered"),
                 "open": entry["wait"].get("open")} if quiet else {}))

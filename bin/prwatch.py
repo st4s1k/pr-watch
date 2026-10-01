@@ -147,7 +147,8 @@ DEFAULTS = {
     "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]
 }
 AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,
-                 "stay_open_minutes": 30, "quiet_minutes": 5, "model": "", "effort": ""}   # model, effort: "": Claude Code's
+                 "stay_open_minutes": 30, "quiet_minutes": 5, "max_wait": 900, "model": "",
+                 "effort": ""}   # model, effort: "": Claude Code's
 ERRORS_DEFAULTS = {"still_failing_minutes": 30}        # an error that goes on notifies again this often (0: never)
 HHMM = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])$")
 HOURS_RULE = "a time of day, 24 h (HH:MM, e.g. 08:00)"
@@ -656,6 +657,43 @@ def quiet_minutes(config):
         return max(0, int(config["auto_review"].get("quiet_minutes")))
     except (TypeError, ValueError):
         return AUTO_DEFAULTS["quiet_minutes"]
+
+
+def max_wait(config):
+    """auto_review.max_wait in seconds, 0 or more (0: smallest first only); one that is not a number: its default."""
+    try:
+        return max(0, int(config["auto_review"].get("max_wait")))
+    except (TypeError, ValueError):
+        return AUTO_DEFAULTS["max_wait"]
+
+
+def hours_began(config, now):
+    """When the working window that holds `now` began; None when the hours are off, all day, or not active now."""
+    local = now.astimezone()
+    hours = working_hours(config, local)
+    if not hours["on"] or hours["from"] == hours["to"] or not hours["active"]:
+        return None
+    hour, minute = (int(part) for part in hours["from"].split(":"))
+    began = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    return began - timedelta(days=1) if began > local else began
+
+
+def overdue(config, entry, now):
+    """When a queued PR's wait counts from, if it has waited max_wait or longer at `now` (it then goes ahead of the
+    smaller ones, oldest first); else None. Its wait counts only while it could start: from its first time in line
+    (its "since", kept across its newer events; else its "at"), its author's quiet wait (quiet_until) and the start
+    of the working hours. None for Review now (first anyway), a retry after its time limit, and max_wait 0."""
+    limit = max_wait(config)
+    if not limit or entry.get("asked") or entry.get("retried"):
+        return None
+    try:
+        since = parse_stamp(entry.get("since") or entry["at"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    for later in (quiet_until(config, entry), hours_began(config, now)):
+        if later and later > since:
+            since = later
+    return since.astimezone(timezone.utc) if (now - since).total_seconds() >= limit else None
 
 
 def quiet_until(config, entry):

@@ -454,6 +454,7 @@ RULES = {
     "auto_review.session_minutes": {"least": 1, "rule": "a whole number of minutes, 1 or more"},
     "auto_review.stay_open_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
     "auto_review.quiet_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
+    "auto_review.max_wait": {"least": 60, "off": True, "rule": "at least 1 min, or Off"},
     "auto_review.model": {"match": one_of(MODELS), "choices": MODELS,
                           "rule": "Default, " + " or ".join(value for value, _ in MODELS)},
     "auto_review.effort": {"match": one_of(EFFORTS), "choices": EFFORTS,
@@ -612,7 +613,7 @@ def validate(raw, remote=True):
         errors["approval_skip_checks"] = "check names, one per line"
     review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
     cleaned_review = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background")}
-    for key in ("session_minutes", "stay_open_minutes", "quiet_minutes"):
+    for key in ("session_minutes", "stay_open_minutes", "quiet_minutes", "max_wait"):
         cleaned_review[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS)
     for key in ("model", "effort"):                         # empty: Claude Code's own
         value = str(review.get(key) or "").strip()

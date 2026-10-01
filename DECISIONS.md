@@ -159,6 +159,13 @@ shipped is in `CHANGELOG.md`.
   time, smallest first; its size and the daily limit are checked then, and it is counted then.
   Why: outside the hours automatic review is only paused, not off; a PR opened at night still needs its review in
   the morning.
+- **No PR waits forever behind smaller ones.** A PR in line for `auto_review.max_wait` (default 15 min; 0: smallest
+  first only) goes ahead of the smaller ones, oldest first; Review now still goes before it, a retry after its time
+  limit still last. Its wait counts from its first time in line (a newer event does not reset it), and only while it
+  could start: not outside the working hours, not while it waits for its author. Its card says "waited 18 min, goes
+  first".
+  Why: the maintainer, on a 516-line PR in line for 28 min while a 15-line one and private reviews went ahead: "this
+  is waiting very long time".
 - **A pass stopped at its time limit is tried once more by itself; a second stop there, or a Stop you press, is not
   tried again: Review now on its card, or its next event, starts another.**
   Why: a stopped pass left its PR with no way back but a new event; a pass that hits the limit twice will likely hit

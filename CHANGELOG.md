@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### No PR waits forever behind smaller ones
+
+- **Fixed** a big PR no longer waits in line while smaller ones keep coming in: once it has waited 15 min, it goes
+  first, oldest first. Its card says "next in the background · waited 18 min, goes first". Review now still goes
+  before it.
+- **Added** Settings → Reviews → **Goes first after waiting** (default 15 min; Off: always smallest first). The wait
+  counts only while the PR could start: not outside the working hours, not while it waits for its author.
+
 ## v1.36.5 · 2026-10-01
 
 ### The review writes its whys

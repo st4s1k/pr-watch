@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.30.0 · 2026-10-01
 
 ### A guided tour after the first setup
 - **Added** After the first setup the dashboard walks you through itself: the page dims, one part stays lit, and a

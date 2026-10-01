@@ -520,8 +520,9 @@ class Pages(unittest.TestCase):
 
     def test_my_prs_findings_read_cleanly_at_both_widths(self):
         """The findings panel in normal flow: no finding's box runs into the next, nothing wider than its card at 1240
-        and 390 px, code lines wrap (no sideways scroll) and a long box folds with Show all. A file heading is the name
-        with its folder muted before it, the full path on hover. The band says "My PRs 2" with a short line under it;
+        and 390 px, code lines wrap (no sideways scroll) and a long box folds with Show all, and folds again with Show
+        less (the maintainer: "having show all needs show less as well"), either kept across renders. A file heading is
+        the name with its folder muted before it, the full path on hover. The band says "My PRs 2" with a short line under it;
         the tab's badge counts PRs with open findings, as the other tabs count PRs. The open "Fixed since" list reads
         the same way, muted, with a check before each: the maintainer: "this is ugly" (one run of path and line past
         the card's edge)."""
@@ -602,11 +603,23 @@ class Pages(unittest.TestCase):
                 self.assertEqual(page.js(sideways), 0, "code lines wrap")
                 self.assertEqual(page.js("[...document.querySelectorAll('.finding .fmore')].map(b => [b.closest('.finding').id, b.hidden])"),
                                  [["finding-api-199-f2", False]], "only the 30-line box is folded")
+        code = ("(() => { const b = document.querySelector('#finding-api-199-f2 pre'); "
+                "return [b.classList.contains('fold'), b.scrollHeight > b.clientHeight + 1, b.nextElementSibling.textContent, "
+                "b.nextElementSibling.getAttribute('aria-expanded')]; })()")
         page.click("#finding-api-199-f2 .fmore")
-        self.assertEqual(page.js("[document.querySelectorAll('.fmore').length, document.querySelector('#finding-api-199-f2 pre').classList.contains('fold')]"),
-                         [0, False])
+        self.assertEqual(page.js(code), [False, False, "Show less", "true"], "opened: all of it, with Show less under it")
         page.js("render(); 0")
-        self.assertEqual(page.js("document.querySelectorAll('pre.fold').length"), 0, "Show all stays after a new render")
+        self.assertEqual(page.js(code), [False, False, "Show less", "true"], "it stays open after a new render")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 300, "deviceScaleFactor": 1, "mobile": True})
+        page.js("document.querySelector('#finding-api-199-f2 pre').scrollIntoView({block: 'end'}); 0")
+        self.assertLess(page.js("document.getElementById('finding-api-199-f2').getBoundingClientRect().top"), 0,
+                        "scrolled past the finding's top")
+        page.click("#finding-api-199-f2 .fmore")
+        self.assertEqual(page.js(code), [True, True, "Show all", "false"], "Show less folds it again")
+        self.assertGreaterEqual(page.js("document.getElementById('finding-api-199-f2').getBoundingClientRect().top"), 0,
+                                "the finding's top is back in view")
+        page.js("render(); 0")
+        self.assertEqual(page.js(code), [True, True, "Show all", "false"], "and it stays folded after a new render")
         self.assertEqual(page.errors(), [])
 
     def test_the_chips_pill_sets_the_interval_and_needs_no_reload(self):

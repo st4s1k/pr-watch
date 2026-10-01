@@ -175,8 +175,10 @@ release yet is never installed.
    what changed — and the skills, merged with your edits), and the dashboard restarts itself. The page reloads on its
    own.
 4. The app instead downloads the release's DMG, checks its SHA-256 and signature, swaps itself in Applications and
-   restarts in the background (its window comes back only if it was open). The watcher's next check runs the new
-   version.
+   restarts by itself within seconds, in the background (its window comes back only if it was open). While it
+   installs, the page says "Updating to vX.Y.Z · the app restarts by itself to finish"; after it, one toast
+   "Updated to vX.Y.Z" with **What's new** (a hidden window shows it when it opens). The watcher's next check runs
+   the new version.
 
 ![The update dialog: what changed, then Update now](dashboard-update.png)
 

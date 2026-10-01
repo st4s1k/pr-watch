@@ -284,6 +284,28 @@ class AutoUpdate(Copies):
         self.assertEqual(record["message"], "Updated v1.0.0 -> v1.2.0, but re-applying it failed")
         self.assertEqual(record["detail"].splitlines()[-1], "re-apply broke")
 
+    def test_update_json_says_installing_while_it_runs_and_nothing_after(self):
+        """Item: while an update installs, update.py status (which the page reads) says which release, and that it
+        is no app swap here; once it is done, nothing says installing: a mark an update left that stopped half-way
+        neither (only an update that holds the lock installs)."""
+        self.box.edit_config(lambda c: c.update(auto_update=True))
+        line = 'print(json.dumps({"steps": reapply(config, skill_names(old), skill_names(new), commits=(old, new))}))'
+        during = os.path.join(self.box.state, "status.during")
+        self.break_code(self.src, line, f"json.dump(status(config), open({during!r}, 'w')); " + line)
+        self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
+        self.cycle()
+        with open(during) as seen:
+            busy = json.load(seen)["installing"]
+        self.assertEqual((busy["version"], busy["app"]), ("v1.2.0", False))
+        self.assertNotIn("installing", self.saved())
+        self.assertIsNone(self.update_py("status")["installing"])
+        with open(os.path.join(self.box.state, "update.json"), "w") as out:   # a mark left by an update that died
+            json.dump(dict(self.saved(), installing=busy), out)
+        self.assertIsNone(self.update_py("status")["installing"])
+        with open(os.path.join(self.box.state, ".update.lock"), "w") as lock:   # one that runs now
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.assertEqual(self.update_py("status")["installing"]["version"], "v1.2.0")
+
     def test_an_automatic_update_that_breaks_is_in_the_errors_panel(self):
         self.box.edit_config(lambda c: c.update(auto_update=True))
         self.break_code(self.installed, "print(json.dumps(auto(config)))", 'sys.exit("auto broke")')
@@ -592,6 +614,34 @@ class AutoUpdate(Copies):
             os.killpg(pid, signal.SIGTERM)
             self.box.wait_for(lambda: not alive(pid))
 
+
+    def test_the_dashboard_waits_for_a_running_update_before_it_restarts_on_new_code(self):
+        """New code on disk restarts the dashboard, but not while the update still runs: its re-apply may run in this
+        very server (Update now), and a restart in the middle would cut it off and leave its mark."""
+        self.box.edit_config(lambda c: c.update(update_check_interval=0))
+        proc, base, token = self.box.start_server(repo=self.installed, env={"PR_WATCH_APPLY_DRY": "1"})
+        client = Client(base, token)
+        self.git(self.installed, "fetch", "-q", "--tags", "origin")
+        self.git(self.installed, "merge", "-q", "--ff-only", self.v11)   # new code, as an update's swap leaves it
+        with open(os.path.join(self.box.state, ".update.lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            code, data = client.call("/api/status")
+            self.assertEqual((code, data["update"]["local"]), (200, self.v11))
+            with self.assertRaises(subprocess.TimeoutExpired):
+                proc.wait(timeout=2)                       # still this server
+        client.call("/api/status")                         # the update is done: now it restarts
+        proc.wait(timeout=30)
+
+        def restarted():
+            try:
+                with open(os.path.join(self.box.state, ".dashboard.json")) as run:
+                    pid = json.load(run)["pid"]
+            except (OSError, ValueError, KeyError):
+                return None
+            return pid if pid != proc.pid else None
+        pid = self.box.wait_for(restarted)
+        os.killpg(pid, signal.SIGTERM)
+        self.box.wait_for(lambda: not alive(pid))
 
 class SkillSync(unittest.TestCase):
     """The installed skills (bin/skillsync.py): a copy of each in the state folder, linked from ~/.claude/skills, and

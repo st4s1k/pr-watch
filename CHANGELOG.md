@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### An update says the app will restart, and restarts at once
+
+- **Changed** After an update the app restarts by itself within seconds of the swap, not up to 30 s later.
+- **Added** While an update of the app installs, a line over the cards says "Updating to v1.34.0 · the app restarts
+  by itself to finish".
+- **Added** After an update, one toast "Updated to v1.34.0" with **What's new**. Not on a plain reload; a hidden
+  window shows it when it opens; an error toast stays first.
+- **Fixed** The dashboard no longer restarts on new code while an update still runs, which could cut that update off
+  half-way.
+
 ## v1.33.2 · 2026-10-01
 
 ### My PRs: the findings panel reads cleanly

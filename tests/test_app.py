@@ -129,6 +129,18 @@ class Source(unittest.TestCase):
         relaunch = self.method("relaunch")
         self.assertLess(relaunch.index("relaunching = true"), relaunch.index("NSApp.terminate(nil)"), "an update does not ask")
 
+    def test_an_update_relaunches_within_seconds_of_the_swap(self):
+        """Item: the app restarts by itself within seconds of an update's swap: a stat of its binary every 2 s (no
+        network), not only at the 30 s poll; mid-swap (no binary) and once it relaunches, nothing more."""
+        launch = self.method("applicationDidFinishLaunching")
+        self.assertIn("Timer.scheduledTimer(withTimeInterval: 2, repeats: true)", launch)
+        self.assertIn("self?.relaunchIfSwapped()", launch)
+        swapped = self.method("relaunchIfSwapped")
+        for line in ("if uninstalling || relaunching { return relaunching }",
+                     "guard let now = stamp(of: binary), now != binaryStamp else { return false }", "relaunch()"):
+            self.assertIn(line, swapped)
+        self.assertIn("if relaunchIfSwapped() { return }", self.method("poll"))
+
     def test_uninstall_from_its_menu_quits_and_moves_the_app_to_the_trash(self):
         """Item: Uninstall PR Watch… in the menu-bar menu opens the dashboard's dialog (#uninstall); while it runs the app
         starts no dashboard again; once done the login item goes, and any quit moves the app to the Trash."""

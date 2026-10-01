@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.44.0 · 2026-10-02
 
 ### Quit stops everything; opening the app starts it again
 - **Changed** Quit (⌘Q, the menus, the panel's Quit, a logout) stops everything as Shut down does, then quits: the

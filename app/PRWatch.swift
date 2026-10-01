@@ -63,19 +63,53 @@ func appIcon(size: CGFloat) -> NSImage {
     }
 }
 
-/// The menu-bar glyph, a template the menu bar tints and greys. A critical error: a small red dot on it, so the image
-/// draws its own colours (the menu bar's text colour, faded when greyed).
-func menuBarIcon(dot: Bool = false, grey: Bool = false) -> NSImage {
+/// What the menu-bar icon says in its bottom right corner: paused (an amber pause badge) or shut down (a red power one).
+enum MenuBadge { case paused, off }
+
+/// The menu-bar glyph, a template the menu bar tints and greys. A badge (paused, shut down) or a critical error's red
+/// dot top right keep their colours in both menu-bar appearances, so the image draws its own: the glyph in the menu
+/// bar's text colour at draw time (never the dashboard's theme), faded when greyed, and each mark with a ring cut out
+/// of the glyph so it reads on it. Drawn on the 100 x 100 grid of the accepted mockup, the badge moved in to fit.
+func menuBarIcon(badge: MenuBadge? = nil, dot: Bool = false, grey: Bool = false) -> NSImage {
     let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { bounds in
-        let ink: NSColor = dot ? NSColor.labelColor.withAlphaComponent(grey ? 0.45 : 1) : .black
-        drawGlyph(in: bounds.insetBy(dx: 1.5, dy: 1.5), color: ink, weight: 10)
-        if dot {
-            NSColor.systemRed.setFill()
-            NSBezierPath(ovalIn: NSRect(x: bounds.maxX - 7, y: 0.5, width: 6.5, height: 6.5)).fill()
+        let unit = bounds.width / 100
+        func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: bounds.minX + x * unit, y: bounds.minY + y * unit) }
+        func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> NSBezierPath {
+            NSBezierPath(ovalIn: NSRect(x: p(x - r, y - r).x, y: p(x - r, y - r).y, width: 2 * r * unit, height: 2 * r * unit))
         }
+        func mark(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, ring: CGFloat, _ fill: NSColor) {
+            NSGraphicsContext.current?.compositingOperation = .clear       // the ring: the menu bar shows through
+            circle(x, y, r + ring).fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+            fill.setFill()
+            circle(x, y, r).fill()
+        }
+        let plain = badge == nil && !dot
+        let ink: NSColor = plain ? .black : NSColor.labelColor.withAlphaComponent(grey ? 0.45 : 1)
+        drawGlyph(in: bounds.insetBy(dx: 1.5, dy: 1.5), color: ink, weight: 10)
+        if badge == .paused {
+            mark(80, 80, 20, ring: 3, NSColor(red: 0.89, green: 0.65, blue: 0.18, alpha: 1))
+            NSColor(white: 0.11, alpha: 1).setFill()
+            for x: CGFloat in [72, 82.5] {
+                NSBezierPath(roundedRect: NSRect(x: p(x, 70).x, y: p(x, 70).y, width: 5.5 * unit, height: 20 * unit),
+                             xRadius: 2 * unit, yRadius: 2 * unit).fill()
+            }
+        } else if badge == .off {
+            mark(80, 80, 20, ring: 3, NSColor(red: 0.90, green: 0.33, blue: 0.29, alpha: 1))
+            let power = NSBezierPath()
+            power.lineWidth = 4.5 * unit
+            power.lineCapStyle = .round
+            power.move(to: p(80, 68)); power.line(to: p(80, 78))
+            let arc = NSBezierPath()                                     // its own path: no line to the arc's start
+            arc.appendArc(withCenter: p(80, 81.5), radius: 11 * unit, startAngle: 223, endAngle: -47, clockwise: true)
+            power.append(arc)
+            NSColor.white.setStroke()
+            power.stroke()
+        }
+        if dot { mark(86, 12, 12, ring: 2.5, NSColor(red: 0.90, green: 0.33, blue: 0.29, alpha: 1)) }
         return true
     }
-    image.isTemplate = !dot
+    image.isTemplate = badge == nil && !dot
     return image
 }
 
@@ -139,6 +173,7 @@ struct Summary: Decodable {
     let running: [String]?                 // the review passes this Mac runs ("api #209"): Quit names them first
     let manual: Bool?                      // Manual: only Check now checks (the icon greys)
     let critical: Bool?                    // an open critical error (a red dot on the icon)
+    let since: String?                     // paused or shut down since ("21:50"), for the icon's tooltip
     let checking: Bool
     let update: String?
 }
@@ -993,10 +1028,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     func rebuildMenu() {
         let count = summary?.yourTurn ?? 0
-        status.button?.title = count > 0 ? " \(count)" : ""
         let off = summary?.off == true
-        status.button?.appearsDisabled = summary == nil || summary?.paused == true || off || summary?.manual == true
-        status.button?.image = menuBarIcon(dot: summary?.critical == true, grey: status.button?.appearsDisabled == true)
+        let grey = summary == nil || summary?.paused == true || off || summary?.manual == true
+        let badge: MenuBadge? = off ? .off : summary?.paused == true ? .paused : nil
+        let icon = menuBarIcon(badge: badge, dot: summary?.critical == true, grey: grey)
+        status.button?.image = icon
+        // a coloured icon greys its own glyph, never its badge or dot: the button itself stays bright, its number greyed
+        status.button?.appearsDisabled = grey && icon.isTemplate
+        let number = count > 0 ? " \(count)" : ""
+        if grey && !icon.isTemplate {
+            status.button?.attributedTitle = NSAttributedString(string: number, attributes: [
+                .foregroundColor: NSColor.secondaryLabelColor, .font: NSFont.menuBarFont(ofSize: 0)])
+        } else {
+            status.button?.title = number
+        }
         NSApp.dockTile.badgeLabel = count > 0 ? "\(count)" : nil
         let line: String
         if let found = summary {
@@ -1008,7 +1053,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         } else {
             line = failure != nil ? "Dashboard did not start" : dashboard == nil ? "Starting…" : "Dashboard not answering"
         }
-        status.button?.toolTip = "\(bundleName): \(line)" + (summary?.manual == true ? " · Manual" : "")
+        let state = off ? "shut down" : summary?.paused == true ? "paused" : nil
+        let said = state.map { $0 + (summary?.since.map { " since \($0)" } ?? "") } ?? line
+        status.button?.toolTip = "\(bundleName): \(said)" + (summary?.manual == true && state == nil ? " · Manual" : "")
             + (summary?.critical == true ? " · a critical error: see Errors" : "")
         menu.removeAllItems()
         let head = NSMenuItem(title: line, action: nil, keyEquivalent: "")

@@ -313,6 +313,11 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer asked for "a tray app with a view and some controls" that "should follow the theme I picked";
   one page keeps the panel and the dashboard from drifting apart. Activating the app took you to the desktop Space
   of its window ("it opens the tray on desktop instead of on top of that fullscreen app").
+- **The menu-bar icon follows the menu bar, never the theme; paused and shut down show a corner badge (amber pause,
+  red power), a critical error its red dot.** Manual only dims it; the number of your-turn PRs stays after it.
+  Why: the maintainer: "when it is powered off or paused I want an appropriate icon in the menu bar, with an
+  indicator in the corner of the main icon", and "the icon shouldn't follow the theme, but the os theme, cause if the
+  menu bar is white, I want the icon to be black independent of what theme I've chosen".
 - **Uninstall leaves nothing of PR Watch running, and keeps your settings unless you untick Keep my settings.** It
   stops the watcher, the review sessions, every dashboard of this install and the app, removes the login item, and
   ends by checking that nothing still runs (or says what does, and why). Only the app's own dialog moves the app to

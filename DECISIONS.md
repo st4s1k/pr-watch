@@ -218,6 +218,13 @@ shipped is in `CHANGELOG.md`.
   each push. Copy as prompt gives a prompt for a session already open in that repo: no repo, PR or branch line.
   Why: the maintainer: "a separate review page for the user itself, that won't display comments or status in the
   GitHub PR ... otherwise it would look like the user is leaving themselves comments".
+- **A session that ends early says why; a private review works in a folder of its own.** A review session's window
+  stays after Claude Code ends, so its error shows the exit status and the last lines of its screen; a private
+  review's error never speaks of a claim or a lock. A private review in pr-watch's own clone runs in a worktree of it,
+  one per PR, removed when its window closes; a folder of yours (repos[].folder) is used as it is.
+  Why: the maintainer: "check error log claim lock came off or something" (a private review ended 28 s after its
+  start, nothing said why, and its error spoke of a claim and lock it never had); private reviews of two PRs shared
+  one checkout while both windows stayed open.
 - **A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact
   spelling on the list, never a broader rule.**
   Why: the session runs with nobody watching; a broad rule (any Bash, rm anywhere) would let a review do anything on

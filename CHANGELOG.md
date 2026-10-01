@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A session that dies says why; a private one never mentions a claim or lock
+- **Fixed** A review whose Claude Code ends early now says why. Its window stays open after it ends, so the error in
+  the Errors panel shows how it ended (its exit status) and the last lines of its screen; they are also kept in
+  `background/<session>/last-screen.txt`. A session that was gone entirely names what each tmux server still listed.
+- **Fixed** A private review (My PRs) that fails or runs over its time limit no longer says "its claim and lock came
+  off": it has neither. It says "Nothing was posted on GitHub" and that Review now on its My PRs card starts it again.
+- **Changed** Private reviews of different PRs in one repo no longer share a folder: each works in a folder of its
+  own, made from pr-watch's copy of the repo and removed when its window closes. A repo with a folder of yours set
+  in Settings keeps using that folder: pr-watch adds nothing to your repos.
+
 ## v1.33.0 · 2026-10-01
 
 ### The Stale-main guard leaves pr-watch

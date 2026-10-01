@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.43.0 · 2026-10-01
 
 ### PR lists read every open PR, not the first 30
 - **Fixed** A repo with more than 30 open PRs lost its oldest: they were never checked, shown or reviewed, and one

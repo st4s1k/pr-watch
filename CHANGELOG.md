@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The tour shows an example where the page has nothing to show
+
+- **Added** a tour stop with nothing to show yet gets an example in its place: a sample Your turn card (CI pill,
+  Approve, Review now), a sample Review line row, a sample Recent line. The tour card says "An example: your turn
+  is empty right now."
+- **Added** each example is tagged **Example**, does nothing when clicked, sends nothing, and is gone when the tour
+  moves on or ends. Real PRs always win over an example.
+
 ## v1.39.0 · 2026-10-01
 
 ### The review line, in one place

@@ -2492,7 +2492,7 @@ class Pages(unittest.TestCase):
             colours = page.js("[...document.querySelectorAll('#tourCard .count, #tourCard p, #tourCard button:not(.primary)')].map(e =>"
                               " [e.id || e.className, getComputedStyle(e).color, getComputedStyle(e.tagName === 'BUTTON'"
                               " && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' ? e : $('tourCard')).backgroundColor])")
-            self.assertEqual(len(colours), 5)                # the filled Next is the dialogs' own button, checked there
+            self.assertEqual(len(colours), 6)                # the filled Next is the dialogs' own button, checked there
             for name, colour, under in colours:
                 with self.subTest(theme=theme, element=name):
                     self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
@@ -2513,6 +2513,79 @@ class Pages(unittest.TestCase):
             page.key("Escape", 27)
         page.call("Emulation.clearDeviceMetricsOverride", {})
         self.assertEqual(page.errors(), [])
+
+    TOUR_EXAMPLE = ("(() => { const ex = [...document.querySelectorAll('.tourex')], h = $('tourHole').getBoundingClientRect();"
+                    " const t = tourTargets(tourSteps[tourAt]).map(e => e.getBoundingClientRect());"
+                    " return {title: $('tourTitle').textContent, said: $('tourEx').hidden ? null : $('tourEx').textContent,"
+                    " n: ex.length, tag: ex.map(e => e.querySelector('.extag') && e.querySelector('.extag').textContent),"
+                    " inert: ex.every(e => e.inert), leads: ex.flatMap(e => [e, ...e.querySelectorAll('*')])"
+                    ".filter(e => [...e.attributes].some(a => /^(data-(?!stop$)|href$|id$)/.test(a.name))).length,"
+                    " lit: t.length > 0 && t.every(r => r.left >= h.left && r.right <= h.right && r.top >= h.top && r.bottom <= h.bottom)}; })()")
+
+    def test_the_tour_shows_an_example_where_the_page_has_nothing_to_show(self):
+        """Item: the tour shows an example where the page has nothing to show. With no PRs at all every stop is still
+        shown; a stop with nothing of its own (no card, nothing in line, nothing lately) shows a sample drawn by the
+        page's own functions, tagged Example, inert, and the tour card says so; it is gone when the tour moves on or
+        ends, and nothing is sent. With real PRs no example shows."""
+        page = self.page()
+        page.js("load = async () => {}; window.sent = []; const real = window.fetch;"
+                " window.fetch = (url, opts) => { if (opts && opts.method && opts.method !== 'GET') sent.push(String(url)); return real(url, opts); };"
+                " post = async (path, body) => { sent.push(path); return {ok: true}; };"
+                " state.repos.forEach(r => r.prs = []); state.myPrs = []; state.timeline = [];"
+                " state.background = Object.assign({}, state.background, {running: []}); render(); 0")
+        self.assertEqual(page.js("[document.querySelectorAll('#prs .card').length, $('lineList').textContent, $('timeline').textContent.trim()]"),
+                         [0, "Nothing in line", "Nothing yet"], "the page has nothing to show")
+        page.js("startTour()")
+        self.assertEqual(page.js("tourSteps.length"), 10, "every stop is shown, also A PR.")
+        examples = {"A PR.": "An example: your turn is empty right now.",
+                    "The review line.": "An example: nothing is in line right now.",
+                    "Recent.": "An example: nothing happened lately."}
+        seen = []
+        for part in (0, 1):
+            page.js(f"tourBegin({part})")
+            for at in range(page.js("tourSteps.length")):
+                page.js(f"tourAt = {at}; showTourStep()")
+                now = page.js(self.TOUR_EXAMPLE)
+                with self.subTest(step=now["title"]):
+                    self.assertTrue(now["lit"], "lit, its example with it")
+                    if now["title"] in examples:
+                        seen.append(now["title"])
+                        self.assertEqual([now["said"], now["n"], now["tag"], now["inert"], now["leads"]],
+                                         [examples[now["title"]], 1, ["Example"], True, 0])
+                    else:
+                        self.assertEqual([now["said"], now["n"]], [None, 0], "no example where the page has its own")
+                if now["title"] == "A PR.":
+                    card = page.js("(c => [c.closest('.band.me') !== null, c.querySelector('.title').textContent,"
+                                   " [...c.querySelectorAll('.pill')].map(p => p.textContent), [...c.querySelectorAll('button')].map(b => b.textContent),"
+                                   " getComputedStyle(document.querySelector('.band.me .clear')).display])(document.querySelector('#prs .card.tourex'))")
+                    self.assertEqual(card, [True, "Add a retry to the payment call", ["CI red"], ["Approve", "Review now"], "none"])
+                    page.js("render(); 0")                # the page is drawn again: the example stays
+                    self.assertEqual(page.js("document.querySelectorAll('#prs .card.tourex').length"), 1)
+                    page.js("document.querySelectorAll('.tourex button, .tourex a').forEach(b => b.click()); 0")
+                    for theme in THEMES:
+                        page.js(f"applyTheme('{theme}')")
+                        colour, under = page.js("(t => [getComputedStyle(t).color, getComputedStyle(t).backgroundColor])"
+                                                "(document.querySelector('.tourex .extag'))")
+                        with self.subTest(theme=theme):
+                            self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
+        self.assertEqual(seen, ["A PR.", "The review line.", "Recent."])
+        page.key("Escape", 27)
+        self.assertEqual(page.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden, $('lineList').textContent,"
+                                 " getComputedStyle(document.querySelector('.band.me .clear')).display, sent]"),
+                         [0, True, "Nothing in line", "block", []], "gone after the tour; nothing sent")
+        self.assertEqual(self.box.mutations(), [])
+        self.assertEqual(page.errors(), [])
+
+        real = self.page()                                # real PRs, a line and Recent: no example anywhere
+        real.js("load = async () => {}; state.background = Object.assign({}, state.background, {running: ['api#214']});"
+                " render(); startTour()")
+        for part in (0, 1):
+            real.js(f"tourBegin({part})")
+            for at in range(real.js("tourSteps.length")):
+                real.js(f"tourAt = {at}; showTourStep()")
+                self.assertEqual(real.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden]"), [0, True],
+                                 real.js("$('tourTitle').textContent"))
+        self.assertEqual(real.errors(), [])
 
     def test_the_first_setup_ends_in_the_tour_and_a_setup_run_again_does_not(self):
         """Item: the tour starts once after the first setup: its Open the dashboard goes to #tour; Save and

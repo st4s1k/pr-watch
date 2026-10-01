@@ -58,8 +58,10 @@ class Terminal:
         env = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor")
         env.pop("TMUX", None)                            # a server started inside tmux: attach would refuse to nest
         try:
-            self.proc = subprocess.Popen([found, "-u", "attach-session", "-t", f"={name}"], stdin=slave, stdout=slave,
-                                         stderr=slave, env=env, start_new_session=True, preexec_fn=own_terminal)
+            server = background.server_of(name) or background.SERVER   # the default one: a session of an older version
+            self.proc = subprocess.Popen([found, "-L", server, "-u", "attach-session", "-t", f"={name}"], stdin=slave,
+                                         stdout=slave, stderr=slave, env=env,
+                                         start_new_session=True, preexec_fn=own_terminal, cwd=os.path.expanduser("~"))
         except Exception:                                # tmux could not start (or not take the terminal)
             os.close(master)
             raise

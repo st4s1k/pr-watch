@@ -12,7 +12,10 @@
                                  new size ("size COLSxROWS"), and each line typed ("got: LINE"); ends when the
                                  session does (or its input does): "can't find session" when it is not there
     -V                           the version
-Every call is logged to $HOME/.fake-gh/tmux.log. FAKE_TMUX_FAILS=1 makes new-session fail.
+-L NAME before any of them: on the server NAME, whose sessions are apart from the default server's (-L default,
+or no -L).
+Every call is logged to $HOME/.fake-gh/tmux.log ({args without -L NAME, server: NAME or "", cwd}).
+FAKE_TMUX_FAILS=1 makes new-session fail.
 """
 import json
 import os
@@ -23,23 +26,26 @@ import sys
 import time
 
 ROOT = os.path.join(os.environ.get("FAKE_GH_DIR") or os.path.join(os.path.expanduser("~"), ".fake-gh"), "tmux")
-ARGS = sys.argv[1:]
+ARGS, SERVER = sys.argv[1:], ""
+if ARGS[:1] == ["-L"]:                                 # a server of its own: its sessions apart from the default's
+    SERVER, ARGS = ARGS[1], ARGS[2:]
 if ARGS[:1] == ["-u"]:                                 # UTF-8 on the terminal: nothing to do here
     ARGS = ARGS[1:]
+SESSIONS = os.path.join(ROOT, f"sessions-{SERVER}.json" if SERVER not in ("", "default") else "sessions.json")
 
 
 def load():
     try:
-        with open(os.path.join(ROOT, "sessions.json")) as source:
+        with open(SESSIONS) as source:
             return json.load(source)
     except (OSError, ValueError):
         return {}
 
 
 def save(sessions):
-    with open(os.path.join(ROOT, "sessions.json.tmp"), "w") as out:
+    with open(SESSIONS + ".tmp", "w") as out:
         json.dump(sessions, out)
-    os.replace(os.path.join(ROOT, "sessions.json.tmp"), os.path.join(ROOT, "sessions.json"))
+    os.replace(SESSIONS + ".tmp", SESSIONS)
 
 
 def runs(pid):
@@ -145,7 +151,8 @@ def main():
         sys.exit(f"fake tmux: no {os.path.dirname(ROOT)}: run it through tests/sandbox.py or tests/run.sh")
     os.makedirs(ROOT, exist_ok=True)
     with open(os.path.join(os.path.dirname(ROOT), "tmux.log"), "a") as log:
-        log.write(json.dumps({"args": sys.argv[1:]}) + "\n")
+        log.write(json.dumps({"args": sys.argv[3:] if SERVER else sys.argv[1:], "server": SERVER, "cwd": os.getcwd()})
+                  + "\n")
     command = ARGS[0] if ARGS else ""
     if command == "-V":
         print("tmux 3.5a")

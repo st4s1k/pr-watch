@@ -96,8 +96,10 @@ that PR, with the claim and release steps and the session's id.
   and the page shows it with xterm.js (MIT, in `dashboard/vendor/`). Closing the panel detaches.
 - Only on the Mac itself (never through the phone's address), with the page's token and its own Origin on every
   request.
-- `tmux attach -t pr-watch-web-77` in a terminal opens it too (**Open terminal**'s hover has the command); detach with
-  Ctrl-b d.
+- `tmux -L pr-watch attach -t pr-watch-web-77` in a terminal opens it too (**Open terminal**'s hover has the command);
+  detach with Ctrl-b d. The sessions run on pr-watch's own tmux server (`-L pr-watch`), never on the one your own
+  tmux sessions use: macOS counts what runs on a server pr-watch started as PR Watch's, and says "PR Watch was
+  prevented from modifying apps" when one of your sessions builds or updates an app.
 
 **What it may do without asking.** `--allowedTools`, a fixed list:
 

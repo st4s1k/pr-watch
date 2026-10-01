@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Background review sessions: while automatic review is on, the watcher starts Claude Code by itself for each PR
-that needs a review pass, one at a time, inside tmux (it survives a dashboard restart, and `tmux attach` works).
+that needs a review pass, one at a time, inside tmux (it survives a dashboard restart, and `tmux -L pr-watch attach`
+works: pr-watch's own tmux server, never yours).
 
 Usage:
     background.py active                 "on" (exit 0), or "off: <why>" (exit 1): automatic review off, background
@@ -126,6 +127,8 @@ SOURCE = "background reviews"                          # in the Errors panel
 PREFIX = "pr-watch-"
 TIMER = PREFIX + "timer"                               # a review session's name always ends in -<pr>
 NO_BYTECODE = "PYTHONDONTWRITEBYTECODE=1"              # the scripts a session runs write no __pycache__ into the app
+SERVER = "pr-watch"                                    # tmux -L: pr-watch's own tmux server, never the one you use
+OLD_SERVER = "default"                                 # where a version before SERVER started its sessions
 ASK_MINUTES = 3                                        # no claim this long after the start: it may wait for an answer
 TOOL_DIRS = ("/opt/homebrew/bin", "/usr/local/bin", os.path.join(os.path.expanduser("~"), ".local", "bin"))
 WATCH = os.path.join(HERE, "watch-prs.py")
@@ -145,7 +148,8 @@ Every early stop ends the pass too, even one before start-pass: after it, end-pa
 Write files only in {tickets} (the review record) and {own} (the status file, {status}, and any other file of \
 this pass).
 The pass has {limit} minutes; then pr-watch stops this session.
-When it is done, say so in one line and wait: the person may attach (tmux attach -t {name}) and ask questions. \
+When it is done, say so in one line and wait: the person may attach (tmux -L pr-watch attach -t {name}) and ask \
+questions. \
 This window closes {stay} minutes after the release."""
 
 
@@ -247,19 +251,38 @@ def stamp(moment):
 
 # ---------- tmux ----------
 
-def tmux(*args):
+def tmux(*args, server=SERVER):
+    """One tmux call on pr-watch's own server (-L), run from your home folder. Never the default server: a server
+    pr-watch starts is the app's in macOS's eyes, so what your own tmux sessions on it changed in an app was said
+    to be PR Watch's ("prevented from modifying apps"); and its folder is never the app's."""
     found = tool("tmux")
     if not found:
         return subprocess.CompletedProcess(args, 127, "", "tmux is not installed")
-    return subprocess.run([found, *args], capture_output=True, text=True, timeout=30)
+    return subprocess.run([found, "-L", server, *args], capture_output=True, text=True, timeout=30,
+                          cwd=os.path.expanduser("~"))     # -L always: in a pane, a bare call goes to the pane's $TMUX
+
+
+def server_of(name):
+    """The server a session runs on: SERVER, OLD_SERVER (a version before SERVER started it there), or None when it
+    runs on neither."""
+    for server in (SERVER, OLD_SERVER):
+        if tmux("has-session", "-t", f"={name}", server=server).returncode == 0:
+            return server
+    return None
 
 
 def alive(name):
-    return tmux("has-session", "-t", f"={name}").returncode == 0
+    return server_of(name) is not None
 
 
 def kill(name):
     tmux("kill-session", "-t", f"={name}")
+    if tmux("has-session", "-t", f"={name}", server=OLD_SERVER).returncode == 0:   # an older version started it
+        tmux("kill-session", "-t", f"={name}", server=OLD_SERVER)
+
+
+def attach_command(name, server=SERVER):
+    return f"tmux -L {server} attach -t {name}"
 
 
 # ---------- the queue: PRs waiting for a background pass ----------
@@ -467,7 +490,7 @@ def trust(config, where):
         prwatch.report(SOURCE, "warning", f"{folder} not marked trusted for Claude Code: {path} does not read",
                        detail=prwatch.one_line(failure, 300), state_dir=config["state_dir"],
                        fix_hint="The first review there asks \"Is this a project you trust?\": answer it once "
-                                "(tmux attach), or fix the file.")
+                                "(Open terminal on its card), or fix the file.")
         return
     if data is not None and not isinstance(data, dict):
         return
@@ -578,8 +601,12 @@ def prompt_of(config, repo, number, session, own):
 
 def keep_timer():
     """Starts the time keeper when it does not run (without it the watcher's cycles still keep the time). Called
-    under the sessions lock: the keeper ends under it too, so it is never found running just before it ends."""
-    if not alive(TIMER):
+    under the sessions lock: the keeper ends under it too, so it is never found running just before it ends. One an
+    older version started on the default server would not see the sessions on pr-watch's own: it is replaced."""
+    where = server_of(TIMER)
+    if where == OLD_SERVER:
+        tmux("kill-session", "-t", f"={TIMER}", server=OLD_SERVER)
+    if where != SERVER:
         tmux("new-session", "-d", "-s", TIMER, "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}",
              "-e", f"PATH={pane_path(tool('claude') or '')}", "-e", NO_BYTECODE, sys.executable, os.path.abspath(__file__),
              "timer")
@@ -1433,7 +1460,7 @@ def listing(config):
                 "name": name, "phase": "open" if done else "reviewing", "startedAt": record["startedAt"], "endedAt": done,
                 "endsAt": None if done else stamp(started + timedelta(minutes=int(record["limit"]))),
                 "closesAt": stamp(prwatch.parse_stamp(done) + timedelta(minutes=int(record["stay"]))) if done else None,
-                "asking": None if done else record.get("asking"), "attach": f"tmux attach -t {name}",
+                "asking": None if done else record.get("asking"), "attach": attach_command(name),
                 "progress": None if done else progress(config, name),
                 **({"private": True} if record.get("private") else {})}
         except (KeyError, TypeError, ValueError):         # a record written by hand: the watcher's next turn drops it

@@ -581,8 +581,9 @@ def still_running(config, but=None, leave_app=False):
     names = sorted({record.get("name") for record in records.values() if record.get("name")})   # not the timer: one
     # name for every install on this Mac (end-all closes this one's)
     for name in names:
-        if background.alive(name):
-            left.append(f"The review session {name}: tmux did not close it (tmux kill-session -t {name})")
+        server = background.server_of(name)
+        if server:
+            left.append(f"The review session {name}: tmux did not close it (tmux -L {server} kill-session -t {name})")
     for pid in dashboard_pids(config["state_dir"], running):
         if pid != but:
             left.append(f"A dashboard (pid {pid}): it did not stop (kill {pid})")

@@ -1073,7 +1073,7 @@ function renderHeader() {
     $("owner").title = `${bg.failing.why} (since ${when(bg.failing.since)}). The PRs wait and are tried again at each check; Re-run setup (Check) shows what is missing`;
   } else if (bg.active) {                               // the watcher starts the review sessions itself: nobody needs to watch
     $("owner").textContent = "Reviews run in the background";
-    $("owner").title = "The watcher starts a Claude Code session in tmux for each PR to review, one at a time (tmux ls lists them)";
+    $("owner").title = "The watcher starts a Claude Code session in tmux for each PR to review, one at a time (tmux -L pr-watch ls lists them)";
   } else if (!(o && o.live) && bg.wanted && /not installed/.test(bg.why || "")) {   // the fix is on the setup page
     $("owner").innerHTML = `<a href="/setup${Q}">Background reviews need ${esc(bg.why.replace(/ is not installed$/, ""))}</a>`;
     $("owner").title = `${bg.why}: install it in Re-run setup (${/skill/.test(bg.why) ? "Extras: Install the review skills" : "Check"}), then reviews run in the background`;
@@ -1815,7 +1815,7 @@ async function openTerminal(button) {
   if (termNow) closeTerminal();
   termReturn = {el: button, key: `[data-term="${CSS.escape(button.dataset.term)}"]`};   // back to its button, also after a re-render
   $("termTitle").textContent = `${repo} #${pr}: its review session`;
-  $("termPath").textContent = `Type here to answer it; Esc and Tab go to the session. Close leaves it running. In a terminal: tmux attach -t ${name}`;
+  $("termPath").textContent = `Type here to answer it; Esc and Tab go to the session. Close leaves it running. In a terminal: tmux -L pr-watch attach -t ${name}`;
   termSay("Connecting…");
   $("termPanel").classList.add("open"); syncLayers(); $("termTitle").focus();
   const now = termNow = {id: null, queue: "", sending: null, abort: new AbortController()};
@@ -2638,7 +2638,7 @@ const FIELDS = [
   ["auto_review.quiet_minutes", "Wait while the author answers (min)", "number", "A background review waits only while the author is working through your comments: some are still unanswered and they keep pushing or replying, so their changes get one review, not three. It starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a push with none of your comments open, starts at once; so does Review now. 0: never wait.", "reviews"],
   ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, one at a time, in the repo's local folder (a repo's ⋯ in Repos & rules; without one, in a copy it keeps). Needs tmux, Claude Code and the review skills. Off: a session you open follows the events.", "reviews"],
   ["auto_review.session_minutes", "Time limit per pass (min)", "number", "A background review still running after this is stopped: its claim and its lock come off.", "reviews"],
-  ["auto_review.stay_open_minutes", "Open for questions (min)", "number", "After its pass a background session stays open this long for your questions (e.g. tmux attach -t pr-watch-web-77), then closes. 0: it closes at once.", "reviews"],
+  ["auto_review.stay_open_minutes", "Open for questions (min)", "number", "After its pass a background session stays open this long for your questions (e.g. tmux -L pr-watch attach -t pr-watch-web-77), then closes. 0: it closes at once.", "reviews"],
   ["auto_review.model", "Review with", "select", "The Claude model background reviews run with. Sonnet: cheaper and faster, fine for most PRs. Opus: uses more of your plan, for large or tricky ones. Default: the model Claude Code uses when you open it.", "reviews"],
   ["auto_review.effort", "Effort", "select", "How hard Claude thinks before it answers. Lower: faster and uses less of your plan. Higher: finds more in tricky PRs, and uses more. Default: Claude Code's own.", "reviews"],
   ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address.", "claude"],

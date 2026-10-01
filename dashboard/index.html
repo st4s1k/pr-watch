@@ -279,6 +279,9 @@ a.item:hover { background: var(--grey-bg); }
   border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow), 0 10px 30px rgba(0,0,0,.25); padding: 14px 16px 12px; }
 .tour .tcard p { margin: 4px 0 12px; line-height: 1.45; }
 .tour .count { color: var(--muted); font-size: 12px; }
+.tour .tcard .ex { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.extag { border: 1px dashed currentColor; padding: 0 6px; margin-left: 6px; }   /* a tour's example */
+.tourex ~ .clear, .tourex ~ .item { display: none; }    /* the empty line its example stands in for */
 .tour .foot { display: flex; align-items: center; gap: 8px; }
 .sheet { background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); width: 100%; max-width: 760px; padding: 20px 22px; }
 .sheet h2 { margin: 0 0 4px; font-size: 18px; color: var(--text); text-transform: none; letter-spacing: -.01em; }
@@ -832,6 +835,7 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
   <div class="hole" id="tourHole"></div>
   <div class="tcard" id="tourCard">
     <div class="count" id="tourCount"></div>
+    <p class="ex" id="tourEx" hidden></p>
     <p><b id="tourTitle"></b> <span id="tourText"></span></p>
     <div class="foot"><button class="linkbtn" id="tourSkip">Skip tour</button><span class="spacer"></span>
       <button id="tourBack">Back</button><button id="tourMore" hidden>More</button><button class="primary" id="tourNext">Next</button></div>
@@ -1739,11 +1743,7 @@ function lineToday() {                                  // "4 of 10 passes today
 function renderLine() {
   if (PANEL || !state) return;
   const entries = lineEntries(), note = lineNote(), today = lineToday();
-  $("lineList").innerHTML = (entries.length ? entries.map(({pr, running, again, n}, i) =>
-    `<${pr.stub ? "div" : "a"} class="item${running ? " now" : ""}"${pr.stub ? "" : ` href="#${lineHash(pr)}" data-line="${i}" title="Its card"`}>`
-    + `<span class="pos">${running ? ICON.spinner : n}</span><div><div class="what">${esc(pr.repo)} #${pr.number}`
-    + (pr.lines != null ? `<span class="lines"> · ${pr.lines} lines</span>` : "")
-    + `</div><div class="when lwhy">${esc(lineWhy(pr, running, again))}</div></div></${pr.stub ? "div" : "a"}>`).join("")
+  $("lineList").innerHTML = (entries.length ? entries.map(lineRow).join("")
     : '<div class="item"><span class="when">Nothing in line</span></div>')
     + (note && entries.length ? `<div class="lfoot">${esc(note)}</div>` : "") + (today ? `<div class="lfoot">${esc(today)}</div>` : "");
   $("lineList").querySelectorAll("[data-line]").forEach(row => row.onclick = e => {
@@ -1753,6 +1753,12 @@ function renderLine() {
     flashWanted = {name: target, repo: pr.repo, pr: pr.number, mine: !!pr.mine};
     if (target !== tab) chooseTab(target); else renderPrs();
   });
+}
+function lineRow({pr, running, again, n}, i) {         // one row of the line: its place (or the spinner), the PR, why
+  return `<${pr.stub ? "div" : "a"} class="item${running ? " now" : ""}"${pr.stub ? "" : ` href="#${lineHash(pr)}" data-line="${i}" title="Its card"`}>`
+    + `<span class="pos">${running ? ICON.spinner : n}</span><div><div class="what">${esc(pr.repo)} #${pr.number}`
+    + (pr.lines != null ? `<span class="lines"> · ${pr.lines} lines</span>` : "")
+    + `</div><div class="when lwhy">${esc(lineWhy(pr, running, again))}</div></div></${pr.stub ? "div" : "a"}>`;
 }
 function panelLine() {                                  // the menu-bar panel: the same line, compact; a row opens its card
   const entries = lineEntries(), note = lineNote(), today = lineToday();
@@ -1773,13 +1779,14 @@ function renderTimeline() {                           // newest first (the serve
   renderPager(view);
   const items = view.items;
   if (!items.length) { $("timeline").innerHTML = '<div class="item"><span class="when">Nothing yet</span></div>'; return; }
-  $("timeline").innerHTML = items.map(item => {
-    const [colour, icon] = KIND[item.kind] || KIND.other;
-    const inner = `<span class="icon ${colour}">${ICON[icon]}</span>
-      <div><div class="what"${fileNames(item.short || item.text) !== (item.short || item.text) ? ` title="${esc(item.short || item.text)}"` : ""}>${esc(fileNames(item.short || item.text))}</div><div class="when"><span data-at="${esc(item.at)}">${esc(whenAgo(item.at))}</span>${item.author && !item.author.said   // "· by James Okafor" unless its text names them
-        ? `<span class="by" title="${esc(item.author.login)}"> · by ${esc(item.author.name || item.author.login)}</span>` : ""}</div></div>`;
-    return item.url ? `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener" title="Open the PR">${inner}</a>` : `<div class="item">${inner}</div>`;
-  }).join("");
+  $("timeline").innerHTML = items.map(timelineItem).join("");
+}
+function timelineItem(item) {                          // one line of Recent: what, when, by whom; a click opens the PR
+  const [colour, icon] = KIND[item.kind] || KIND.other;
+  const inner = `<span class="icon ${colour}">${ICON[icon]}</span>
+    <div><div class="what"${fileNames(item.short || item.text) !== (item.short || item.text) ? ` title="${esc(item.short || item.text)}"` : ""}>${esc(fileNames(item.short || item.text))}</div><div class="when"><span data-at="${esc(item.at)}">${esc(whenAgo(item.at))}</span>${item.author && !item.author.said   // "· by James Okafor" unless its text names them
+      ? `<span class="by" title="${esc(item.author.login)}"> · by ${esc(item.author.name || item.author.login)}</span>` : ""}</div></div>`;
+  return item.url ? `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener" title="Open the PR">${inner}</a>` : `<div class="item">${inner}</div>`;
 }
 
 function pagerHtml(view, attr) {                       // Previous 1 … 4 5 6 … 16 Next; attr names each button's page
@@ -1806,7 +1813,7 @@ function render() {
   if (!state) return;
   const saved = remember();                             // a re-render must not drop the keyboard focus
   document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderLine(); renderRepos(); renderTimeline();
-  renderCover();
+  renderCover(); if (tourShown()) tourExample();
   keepFocus(saved);
 }
 
@@ -3815,7 +3822,7 @@ $("checkUpd").onclick = checkForUpdates;
 
 // ---------- the guided tour: once after the first setup (#tour), again from Settings and the app's menu ----------
 // The page dims and one element stays lit, with a small card next to it. The essentials first, then an optional
-// More part; a step whose element is not shown (no card, no update) is skipped.
+// More part; a step whose element is not shown (no update) is skipped; one with nothing of its own shows an example.
 const TOUR = [[
   {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check."},
   {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or Manual: then it checks only when you ask. Outside your working hours it checks slower, and the same menu sets how often."},
@@ -3823,16 +3830,23 @@ const TOUR = [[
   {at: ["#pauseBtn", "#runBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away. Pause stops the checks and the notifications until you resume; updates still come."},
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
-  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: CI, Stale main, a change request, conflicts; a check's pill opens what GitHub's Details opens. Review now puts it ahead in line for a review; on a card already in line, Go first sends it to the front."},
+  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: CI, Stale main, a change request, conflicts; a check's pill opens what GitHub's Details opens. Review now puts it ahead in line for a review; on a card already in line, Go first sends it to the front.",
+    example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
   {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub, and it waits for the others' reviews in line. After a push it waits until you stop pushing; Review now does not wait, and Go first sends one in line ahead of your others. Its prompts fix, commit and push, so the next review sees the fix. A branch behind main says so in red, with a prompt that rebases it and pushes."},
-  {at: "#lineBox", title: "The review line.", text: "One pass at a time, in this order: the one running now, then the PRs in line, each with why it is there or what it waits for. A click goes to its card."},
+  {at: "#lineBox", title: "The review line.", text: "One pass at a time, in this order: the one running now, then the PRs in line, each with why it is there or what it waits for. A click goes to its card.",
+    example: {say: "nothing is in line right now.", in: "#lineList", empty: () => !lineEntries().length,
+      draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},
+        background: {phase: "reviewing", startedAt: new Date(Date.now() - 180e3).toISOString()}}), running: true})}},
   {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, team presets, reviews, Jira, updates, your phone. This tour is there too, under Take the tour."},
 ], [
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},
   {at: "#autoHours", title: "Working hours.", text: "Off: it works at any hour. On: inside the hours it checks at your pace, notifies and reviews; outside them it checks slower, keeps reviews for the morning and notifies only of critical errors. What you press runs at any hour."},
   {at: "#tabs", title: "One tab per repo.", text: "All shows every repo you watch; a repo's tab shows only its PRs."},
   {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switch for automatic review. A whole team's repos come in at once with a team preset, in Settings under Repos & rules."},
-  {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first."},
+  {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first.",
+    example: {say: "nothing happened lately.", in: "#timeline", empty: () => !$("timeline").querySelector(".item:not(.tourex) .what"),
+      draw: () => timelineItem({kind: "push", text: "payments #123 · new push", at: new Date(Date.now() - 300e3).toISOString(),
+        author: {login: "alex-kim", name: "Alex Kim"}})}},
   {at: ["#eventsLog", "#actionsLog"], title: "The logs.", text: "Events log: what the watcher saw on GitHub. Actions log: what pr-watch did under your name. Both open in the Logs window."},
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},
   {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name: review passes, updates, settings changes."},
@@ -3844,12 +3858,49 @@ const TOUR = [[
 let tourPart = 0, tourSteps = [], tourAt = 0, tourReturn = null, tourTimer = null, tourMissed = 0;
 function tourShown() { return !$("tour").hidden; }
 function litOnPage(el) { return !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"; }
-function tourTargets(step) {                            // the step's elements on the page: each selector's first shown one
-  for (const group of [step.at, step.or]) {
-    const found = [].concat(group || []).map(sel => [...document.querySelectorAll(sel)].find(litOnPage)).filter(Boolean);
+function tourTargets(step, real) {                      // the step's elements on the page: each selector's first shown one
+  for (const group of [step.at, step.or]) {             // (real: never its example)
+    const found = [].concat(group || []).map(sel => [...document.querySelectorAll(sel)]
+      .find(el => litOnPage(el) && !(real && el.closest(".tourex")))).filter(Boolean);
     if (found.length) return found;
   }
   return [];
+}
+// A stop with nothing of its own to show (no card, nothing in line, nothing lately) shows an example in its place,
+// for that stop only: drawn by the page's own functions from fixed data, tagged Example, inert, its links and
+// actions taken out, gone when the tour moves on or ends. Real data wins.
+const tourPr = () => ({repo: "payments", number: 123, title: "Add a retry to the payment call", lines: 42, url: "#",
+  author: "alex-kim", authorName: "Alex Kim", turn: "me", reason: "new PR", head: "abc1234",
+  since: new Date(Date.now() - 7200e3).toISOString(), ci: {state: "red", url: "#"}});
+function tourSampleCard() {                             // a Your turn card, with both of a card's buttons
+  const card = fromHtml(cardOf(tourPr())), top = card.querySelector(".top");
+  const acts = top.querySelector(".acts") || top.appendChild(document.createElement("span"));
+  acts.className = "acts";
+  acts.innerHTML = approveHtml(Object.assign(tourPr(), {turn: "ready"})) + '<button class="linkbtn revnow">Review now</button>';
+  return card;
+}
+function fromHtml(html) { const box = document.createElement("div"); box.innerHTML = html.trim(); return box.firstElementChild; }
+function tourExampleNeeded(step) {
+  const ex = step && step.example;
+  if (!ex || !document.querySelector(ex.in)) return false;
+  return ex.empty ? ex.empty() : !tourTargets(step, true).length;
+}
+function tourExample() {                                // the stop's example while it has nothing of its own; no other
+  const step = tourShown() && tourSteps[tourAt], want = tourExampleNeeded(step);
+  document.querySelectorAll(".tourex").forEach(el => { if (!want || el.dataset.stop !== step.title) el.remove(); });
+  $("tourEx").hidden = !want;
+  if (!want) return;
+  $("tourEx").textContent = "An example: " + step.example.say;
+  if (document.querySelector(".tourex")) return;
+  const drawn = step.example.draw(), sample = typeof drawn === "string" ? fromHtml(drawn) : drawn;
+  for (const el of [sample, ...sample.querySelectorAll("*")]) {   // nothing in it leads anywhere or does anything
+    for (const attr of [...el.attributes]) if (/^(data-|href$|id$|target$)/.test(attr.name)) el.removeAttribute(attr.name);
+  }
+  sample.classList.add("tourex"); sample.dataset.stop = step.title; sample.inert = true;
+  const tag = document.createElement("span"); tag.className = "tag extag"; tag.textContent = "Example";
+  const at = sample.querySelector(".top > .tag"); at ? at.after(tag) : (sample.querySelector(".what") || sample).append(" ", tag);
+  const into = document.querySelector(step.example.in), empty = into.querySelector(":scope > .clear, :scope > .item");
+  empty ? empty.before(sample) : into.append(sample);
 }
 function startTour() {
   if (PANEL || uninstalling) return;
@@ -3864,12 +3915,13 @@ function startTour() {
   tourBegin(0);
 }
 function tourBegin(part, atEnd) {
-  tourPart = part; tourSteps = TOUR[part].filter(step => tourTargets(step).length);
+  tourPart = part; tourSteps = TOUR[part].filter(step => tourTargets(step).length || tourExampleNeeded(step));
   if (!tourSteps.length) { endTour(); return; }
   tourAt = atEnd ? tourSteps.length - 1 : 0; tourMissed = 0;
   showTourStep();
 }
 function showTourStep() {
+  tourExample();
   const step = tourSteps[tourAt], first = tourTargets(step)[0], last = tourAt === tourSteps.length - 1;
   if (first) {
     const r = first.getBoundingClientRect();
@@ -3878,13 +3930,14 @@ function showTourStep() {
   $("tourCount").textContent = `${tourPart ? "More · " : ""}${tourAt + 1} of ${tourSteps.length}`;
   $("tourTitle").textContent = step.title; $("tourText").textContent = step.text;
   $("tourBack").disabled = !tourAt && !tourPart;
-  $("tourMore").hidden = !(last && !tourPart && TOUR[1].some(more => tourTargets(more).length));
+  $("tourMore").hidden = !(last && !tourPart && TOUR[1].some(more => tourTargets(more).length || tourExampleNeeded(more)));
   $("tourNext").textContent = last ? "Done" : "Next";
   placeTour();
   $("tourNext").focus();
 }
 function placeTour() {
   if (!tourShown()) return;
+  tourExample();                                        // the page was drawn again: its example back
   const lit = tourTargets(tourSteps[tourAt]).map(el => el.getBoundingClientRect());
   if (!lit.length) {                                    // gone for good (merged, released): the step goes too
     if (++tourMissed < 2) return;
@@ -3912,6 +3965,7 @@ function tourBack() {
 function endTour() {
   if (!tourShown()) return;
   $("tour").hidden = true; clearInterval(tourTimer); tourTimer = null;
+  tourExample();
   removeEventListener("resize", placeTour); removeEventListener("scroll", placeTour, true);
   syncLayers(); giveBack(tourReturn); tourReturn = null;
 }

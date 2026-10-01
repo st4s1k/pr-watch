@@ -54,11 +54,20 @@ item says its size and kind after its title; a new item goes in by the same rule
    or at least a message visible in UI red or something saying to rebase stale main something, invent". A red line on
    the card ("Behind main (a718468): rebase on main and force-push") and Copy as prompt, whose prompt rebases and
    pushes with --force-with-lease; nothing goes to GitHub. Spec: `~/Workspace/pr-watch-tools/specs/minebehind.md`.
-3. **The menu-bar panel uses the same interval picker as the dashboard.** *(S · polish)* The maintainer: "you didn't add
+3. **My PRs: the prompts push, so the next review sees the fix.** *(S · feature)* The maintainer: "I also need the
+   ability to recheck my prs, cause I've already pasted the prompts into the session and fixed them, still shows old
+   fixes" (the prompts said "do not push"; the private review reads GitHub only). The prompts end with "commit and
+   push"; a card at its reviewed head says "Fixed them? Commit and push: the next review starts by itself." Spec:
+   `~/Workspace/pr-watch-tools/specs/minepush.md`.
+4. **The tour shows every part of the page.** *(S · docs)* The maintainer: "dont forget to update the tour while
+   adding/removing features". Stops for what shipped without one (Power, working hours, My PRs, the logs, team
+   presets), stale words fixed; from now on each item changes the tour with its feature. Spec:
+   `~/Workspace/pr-watch-tools/specs/tourcatchup.md`.
+5. **The menu-bar panel uses the same interval picker as the dashboard.** *(S · polish)* The maintainer: "you didn't add
    the same style picker for the check interval in menu bar view". The panel's preset pills go; its chip ends with the
    same "every 1m ▾" button and plain menu (with the after-hours value and moon), fitting the 380 px popover. Spec:
    `~/Workspace/pr-watch-tools/specs/panelpicker.md`.
-4. **Ages read in weeks past 7 days.** *(S · polish)* The maintainer, on "CI red · 126 d": "we should format this as well
+6. **Ages read in weeks past 7 days.** *(S · polish)* The maintainer, on "CI red · 126 d": "we should format this as well
    as we did with time, more than 24h 1d, 7d - 1w, max in weeks, months are variable, don't want to mess with
    calendars". s, min, h, d, then w from 7 days ("18 w"); never months; the page and setup.py the same. Spec:
    `~/Workspace/pr-watch-tools/specs/spans.md`.

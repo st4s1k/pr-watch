@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### "Fixed since" stays open
+- **Fixed** My PRs: an opened "Fixed since" list folded itself again at the next status read, a few seconds
+  later. It now stays open or folded as you left it, until a new review of a new head.
+- **Fixed** Setup: the "All output" list of a running install stays open, at its scroll, as the progress comes in.
+
 ## v1.44.3 · 2026-10-02
 
 ### Error records close when the problem is fixed; a failed watcher reload is critical

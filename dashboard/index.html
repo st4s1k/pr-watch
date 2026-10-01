@@ -1524,6 +1524,7 @@ function flashCard() {                                  // #api/209, #my-prs/api
 // ---------- My PRs: a private review of your own PRs; nothing of it goes to GitHub ----------
 const reviewMinePending = new Set(), reviewMineSaid = {};   // "api#199": Queuing…; why its Review now did not start it
 const codeShown = new Set();                            // "api#199 <head> f2": its folded code box opened with Show all
+const fixedShown = new Set();                           // "api#199 <head>": its Fixed since list opened; a new head starts folded
 function withFindings() {                               // the tab's badge, in PRs as on the other tabs: open findings at their head
   return (state.myPrs || []).filter(p => p.current && p.review && (p.review.findings || []).some(f => !f.mark)).length;
 }
@@ -1540,6 +1541,8 @@ function renderMine() {
     const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.rebase);
     if (pr && pr.behindMain) copyText(rebasePrompt(pr.behindMain), "the prompt");
   });
+  document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
+    d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
   document.querySelectorAll(".finding .fmore").forEach(more => {   // Show all only under a box its fold cuts; opened, Show less
     const box = more.previousElementSibling, css = getComputedStyle(box);   // an opened box is drawn open: the page never jumps
     const tall = box.scrollHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
@@ -1642,7 +1645,7 @@ function findingsHtml(pr) {                             // per file: what is wro
   }
   const fixed = r.previousHead ? r.fixed || [] : [];
   if (fixed.length) {                                   // the same form, muted, a check before each: done, not new
-    html += `<details class="fixedlist"><summary>Fixed since ${esc(String(r.previousHead).slice(0, 7))}: ${fixed.length}</summary>`;
+    html += `<details class="fixedlist" data-fixed="${esc(key)} ${esc(r.head)}"${fixedShown.has(`${key} ${r.head}`) ? " open" : ""}><summary>Fixed since ${esc(String(r.previousHead).slice(0, 7))}: ${fixed.length}</summary>`;
     for (const file of [...new Set(fixed.map(f => f.file || ""))]) {
       const items = fixed.filter(f => (f.file || "") === file);
       html += fileHead(file, items[0]) + items.map(f => `<div class="ffix">${ICON.check}${f.line ? f.link

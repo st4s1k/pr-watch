@@ -152,6 +152,8 @@ HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing
 RAN_OK = set()                                         # "<repo> <step>" that ran and worked this cycle
 REMIND_SECONDS = 30 * 60                               # a failure that goes on is logged again at most this often
 PROBE_SECONDS = float(os.environ.get("PR_WATCH_PROBE_TIMEOUT") or 10)   # the first call to each host in a check
+REPO_SECONDS = float(os.environ.get("PR_WATCH_REPO_TIMEOUT") or 15 * 60)   # one repo's read at most: a stuck one
+                                                       # fails alone, the others are still checked
 
 
 def now():
@@ -188,8 +190,11 @@ def news(line):
 def watch(repo, reported):
     """Reports each new line of `watch-prs.py check <repo>` once. Returns the repo's current lines."""
     prwatch.reach(repo["host"])                        # out of reach earlier in this check: at once, no wait
-    run = subprocess.run([sys.executable, os.path.join(HERE, "watch-prs.py"), "check", repo["name"]],
-                         capture_output=True, text=True, env=dict(os.environ, PR_WATCH_COUNT="1", PR_WATCH_GIVE_UP="1"))
+    run = prwatch.outside([sys.executable, os.path.join(HERE, "watch-prs.py"), "check", repo["name"]],
+                          timeout=REPO_SECONDS, env=dict(os.environ, PR_WATCH_COUNT="1", PR_WATCH_GIVE_UP="1"))
+    if run.returncode == 124:                          # stuck: this repo fails, the next ones are still checked
+        raise RuntimeError(f"reading {repo['name']} took over {round(REPO_SECONDS / 60)} min: stopped, "
+                           "tried again at the next check")
     if run.returncode != 0:                            # the last line of its traceback says what gh answered
         last = (run.stderr.strip().splitlines() or ["watch-prs.py failed"])[-1]
         text = re.sub(r"^\w*(Error|Exception): ", "", last)[:300]
@@ -416,13 +421,8 @@ def tidy_once():
 
 
 def read_json(name):
-    """A small state file of the watcher, as a dict ({} when missing or broken)."""
-    try:
-        with open(os.path.join(STATE, name)) as found:
-            data = json.load(found)
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    """A small state file of the watcher, as a dict ({} when missing; broken: kept aside and started again)."""
+    return prwatch.read_state(os.path.join(STATE, name), state_dir=STATE)
 
 
 def explain(repo, number, why):
@@ -501,11 +501,11 @@ def log_recoveries():
 
 
 def reached_hosts(repos, ran_ok, failing):
-    """The hosts a step reached this cycle (it ran fine) and none failed to reach (offline or down)."""
+    """The hosts a step reached this cycle (it ran fine) and none failed to reach (offline, down or rate limited)."""
     host_of = {repo["name"]: repo["host"] for repo in repos}
     reached = {host_of.get(key.split(" ", 1)[0]) for key in ran_ok}
     missed = {host_of.get(key.split(" ", 1)[0]) for key, record in failing.items()
-              if prwatch.failure_kind(record.get("error") or "") in ("offline", "down")}
+              if prwatch.failure_kind(record.get("error") or "") in ("offline", "down", "rate")}
     return sorted(host for host in reached - missed if host)
 
 
@@ -550,11 +550,7 @@ def write_health(started, running=False):
 
 
 def load_unblocked():
-    try:
-        with open(os.path.join(STATE, "unblocked.json")) as held:
-            return json.load(held)
-    except (OSError, ValueError):
-        return {}
+    return prwatch.read_state(os.path.join(STATE, "unblocked.json"), state_dir=STATE)
 
 
 def write_json(path, data):
@@ -685,11 +681,7 @@ def check_prs():
     HEALTH["previous"] = last.get("repos") or {}
     HEALTH["was_failing"] = last.get("failing") or {}
     reported_file = os.path.join(STATE, ".reported.json")
-    try:
-        with open(reported_file) as reported_in:
-            reported = json.load(reported_in)
-    except (OSError, ValueError):
-        reported = {}
+    reported = prwatch.read_state(reported_file, state_dir=STATE)
     UNBLOCKED.update(load_unblocked())
     AUTO["today"] = prwatch.auto_today(CONFIG)
     AUTO["background"] = background.active(CONFIG)[0]
@@ -720,6 +712,7 @@ def check_prs():
         write_health(started, running=True)
     if not dry_run and not paused_meanwhile():
         tidy_once()
+        prwatch.sweep_temp(STATE)                      # what a read stopped mid-write left
     run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})
     log_recoveries()
     if CLEARED and not dry_run:

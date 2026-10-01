@@ -17,6 +17,7 @@ import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -1563,6 +1564,24 @@ class Logs(unittest.TestCase):
             self.assertEqual(box.lines("open.log")[-1][-1], box.state)
             for body in ({"action": "reveal-log", "name": "../config"}, {"action": "open-events"}, {"action": "open-log"}):
                 self.assertEqual(api.call("/api/action", body)[0], 400, body)
+
+    def test_logs_folder_and_support_bundle(self):
+        """The Errors panel's Logs folder opens the state folder in Finder; Support bundle makes a zip of the logs
+        and state in <state_dir>/support and shows it in Finder."""
+        with Sandbox() as box:
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            code, answer = api.call("/api/action", {"action": "reveal-logs"})
+            self.assertEqual((code, answer["message"]), (200, f"Logs folder open in Finder: {box.state}"))
+            self.assertEqual(box.lines("open.log")[-1], [box.state])
+            code, answer = api.call("/api/action", {"action": "support-bundle"})
+            self.assertEqual(code, 200, answer)
+            self.assertIn("Support bundle saved on the Mac: pr-watch-support-", answer["message"])
+            [made] = os.listdir(os.path.join(box.state, "support"))
+            self.assertEqual(box.lines("open.log")[-1], ["-R", os.path.join(box.state, "support", made)])
+            with zipfile.ZipFile(os.path.join(box.state, "support", made)) as bundle:
+                self.assertIn("events.log", bundle.namelist())
+                self.assertIn("version", json.loads(bundle.read("about.json")))
 
 
 class Reload(unittest.TestCase):

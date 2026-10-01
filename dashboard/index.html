@@ -502,6 +502,7 @@ a.item:hover { background: var(--grey-bg); }
 .badge.warn { background: var(--amber-bg); color: var(--amber); } .badge.quiet { background: var(--grey-bg); color: var(--grey); }
 .pill.crit { background: var(--red); color: var(--on-red); }
 .errhead, .prehead { display: flex; align-items: flex-start; gap: 12px; } .errhead > div, .prehead > div { flex: 1; min-width: 0; }
+.errlinks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; }
 .errbar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
 .errbar label:not(.switch) { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .errbar select { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line);
@@ -723,7 +724,9 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
 </div>
 <div class="modal" id="errorsPanel">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="errTitle">
-    <div class="errhead"><div><h2 id="errTitle" tabindex="-1">Errors</h2><div class="path" id="errPath"></div></div>
+    <div class="errhead"><div><h2 id="errTitle" tabindex="-1">Errors</h2><div class="path" id="errPath"></div>
+        <div class="errlinks"><button class="linkbtn" id="errLogs" title="Opens the folder with every log of pr-watch in Finder, for a closer look at what happened">Logs folder</button>
+          <button class="linkbtn" id="errBundle" title="For a bug report: one zip of the logs, the errors and the settings, tokens and passwords blanked out, shown in Finder">Support bundle</button></div></div>
       <button id="errClose">Close</button></div>
     <section class="health" aria-labelledby="healthTitle">
       <div class="hhead"><h3 id="healthTitle">Health</h3>
@@ -932,7 +935,8 @@ function coverFacts() {                                // {line, sub, spin, retr
   if (failed) {
     const hosts = (g && g.hosts || []).join(", ") || "GitHub", kind = g ? g.kind : "error";
     const line = kind === "offline" ? `Can't reach ${hosts} · VPN or network?` : kind === "auth" ? `gh is not logged in for ${hosts}`
-      : kind === "down" ? `${hosts} is down` : kind === "repo" ? "Repo not found or no access" : "Reading GitHub failed";
+      : kind === "down" ? `${hosts} is down` : kind === "rate" ? `GitHub's rate limit used up · goes on once it resets`
+      : kind === "repo" ? "Repo not found or no access" : "Reading GitHub failed";
     if (reading) return {line, sub: "trying again now · " + lastRead, spin: true};
     const next = state.readAt ? Math.round((Date.parse(state.readAt) + (state.readEvery || 20) * 1000 - Date.now()) / 1000) : 0;
     return {line, sub: (next > 0 ? `trying again in ${next} s` : "trying again in a moment") + " · " + lastRead, retry: true};
@@ -1200,9 +1204,10 @@ function renderBanner() {                              // one short line, never 
     const what = g.kind === "offline"                     // the Mac cannot reach the host: the VPN or the network, not GitHub
       ? `Can't reach ${(g.hosts || []).join(", ") || "GitHub"} from this Mac${g.since ? " since " + when(g.since) : ""} · check the VPN or the network`
       : g.kind === "auth" ? "gh not logged in for " + list : g.kind === "down" ? "GitHub down for " + list
+      : g.kind === "rate" ? "GitHub's rate limit used up for " + list + " · the checks go on once it resets"
       : g.kind === "repo" ? list + ": repo not found or no access" : "GitHub error in " + list;
     html = esc(what) + (g.asOf ? ` · cards as of ${esc(when(g.asOf))}` : "") + `<span class="detail" title="${esc(g.detail)}">details</span>`;
-    amber = g.kind === "down" || g.kind === "offline";
+    amber = g.kind === "down" || g.kind === "offline" || g.kind === "rate";
   } else if (state.error) html = "GitHub unreachable · cards as of " + esc(when(state.fetchedAt));
   b.className = "banner" + (html ? " show" : "") + (amber ? " amber" : "");
   b.innerHTML = html;
@@ -2204,6 +2209,16 @@ function healthRow(h) {
     + (h.level !== "green" && h.fix ? `<div class="hfix"><b>Fix:</b> ${esc(h.fix)}</div>` : "");
 }
 $("healthAgain").onclick = () => loadHealth(true);
+$("errLogs").hidden = !LOCAL_PAGE;                       // Finder opens on the Mac, never from the phone
+for (const [id, action] of [["errLogs", "reveal-logs"], ["errBundle", "support-bundle"]])
+  $(id).onclick = async () => {
+    const button = $(id);
+    if (button.disabled) return;
+    button.disabled = true;
+    try { const data = await post("/api/action", {action}); toast(data.message || "Not done", !data.ok); }
+    catch (failure) { toast("The dashboard did not answer.", true); }
+    finally { button.disabled = false; }
+  };
 $("errorsBtn").onclick = openErrors;
 $("errClose").onclick = closeErrors;
 ["errSeverity", "errSource"].forEach(id => $(id).onchange = drawErrors);

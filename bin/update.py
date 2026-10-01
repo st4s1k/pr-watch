@@ -343,7 +343,7 @@ def download(asset, release, folder):
 
 def team_of(app):
     """The Developer ID team that signed an app, or None (signed ad hoc, or not at all)."""
-    shown = subprocess.run(["codesign", "-dv", app], capture_output=True, text=True).stderr
+    shown = prwatch.outside(["codesign", "-dv", app], timeout=60).stderr
     found = re.search(r"^TeamIdentifier=(\S+)$", shown, re.M)
     return found.group(1) if found and found.group(1) != "not set" else None
 
@@ -351,7 +351,7 @@ def team_of(app):
 def app_problem(app, release):
     """Why the downloaded app may not replace this one, or None: its signature must be whole, by this app's team
     when this app has a Developer ID, and it must be the release it says."""
-    verified = subprocess.run(["codesign", "--verify", "--deep", "--strict", app], capture_output=True, text=True)
+    verified = prwatch.outside(["codesign", "--verify", "--deep", "--strict", app], timeout=300)
     if verified.returncode != 0:
         return f"its signature does not verify ({prwatch.one_line(verified.stderr, 160)})"
     mine = team_of(APP)
@@ -499,19 +499,11 @@ def state_file(config):
 
 
 def read_state(config):
-    try:
-        with open(state_file(config)) as saved:
-            return json.load(saved)
-    except (OSError, ValueError):
-        return {}
+    return prwatch.read_state(state_file(config), state_dir=config["state_dir"])
 
 
 def write_state(config, data):
-    os.makedirs(config["state_dir"], exist_ok=True)
-    path = state_file(config)
-    with open(path + ".tmp", "w") as out:
-        json.dump(data, out, indent=1, sort_keys=True)
-    os.replace(path + ".tmp", path)
+    prwatch.write_json(state_file(config), data)
 
 
 def remember(config, **fields):
@@ -799,7 +791,7 @@ def not_now(config, info):
 
 def review_running():
     """True while a review pass runs on this machine (its status loop keeps the lock on GitHub current)."""
-    listing = subprocess.run(["ps", "-Ao", "args="], capture_output=True, text=True).stdout
+    listing = prwatch.outside(["ps", "-Ao", "args="], timeout=20).stdout
     return bool(review_loops(listing, os.environ.get("PR_WATCH_REVIEW_PATTERN")))
 
 

@@ -41,6 +41,7 @@ FAKE_GH_PEEK=<file>: each call's line in calls.log has that file's contents as t
 caller had written so far.
 fixtures/flaky.json: [{"match": "<words of the call>", "times": N, "error": "<stderr>"}]: the next N calls whose
 arguments contain those words fail with that error (logged as "flaky" in calls.log), then they answer: a spotty network.
+An entry with "stdout" instead of "error" answers that text with exit 0: half an answer, an HTML page, bad JSON.
 """
 import fcntl
 import hashlib
@@ -571,7 +572,10 @@ def flaky():
             return
         entry["times"] -= 1
         save(path, entries)
-    log("calls.log", {"args": ARGS, "host": HOST, "flaky": entry["error"]})
+    log("calls.log", {"args": ARGS, "host": HOST, "flaky": entry.get("error") or entry.get("stdout")})
+    if "stdout" in entry:                              # an answer that is not what was asked: bad JSON, exit 0
+        sys.stdout.write(entry["stdout"])
+        sys.exit(0)
     die(entry["error"])
 
 

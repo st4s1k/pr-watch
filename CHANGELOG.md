@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### open-channel ships with pr-watch
+- **Added** The open-channel skill comes with pr-watch and installs like the others: two Claude sessions in
+  different repos talk through one shared file. `/open-channel api` opens a channel; `/open-channel join <name>`
+  joins it from the other session. The repo names come from your watched repos and reference repos.
+- **Changed** Channels without a ticket and the channel list are now in pr-watch's state folder
+  (`<state_dir>/channels/`). An older `<tickets_dir>/_channels/` is moved there once.
+- **Changed** An update that brings open-channel moves your own `~/.claude/skills/open-channel` folder to
+  `~/.claude/skill-backups/` and installs pr-watch's copy in its place; the Errors panel says where it went.
+
 ## v1.45.1 · 2026-10-02
 
 ### My PRs: room to breathe, a colour per state, every card folds

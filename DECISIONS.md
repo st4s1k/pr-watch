@@ -308,6 +308,11 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "other sessions can edit skills, pay attention to that in the process"; links into the app lost
   every edit at the next update (or macOS blocked the write), and the kept copies only helped someone who went looking.
   The state folder is outside the app, survives updates and an uninstall that keeps settings.
+- **open-channel ships with pr-watch; its registry is in the state folder.** The skill is in `skills/` and installs
+  like the others; the repos it maps come from the config (the watched repos' folders, the reference repos). Its
+  registry and the channels without a ticket are in `<state_dir>/channels/`; a channel with a ticket stays in its
+  ticket folder. A folder of your own by that name is moved to `~/.claude/skill-backups/` when an update brings it.
+  Why: the maintainer: "if it will be a part of this app it should be a part of the repo".
 - **The app opens its own pages in a window of its own; every other address in the browser.** The Logs window is
   the first: one of it, its size remembered, brought up at the tab asked for when opened again; in a browser it is a
   popup window. The log files stay one click away (Show the file in Finder).

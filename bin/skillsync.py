@@ -16,6 +16,10 @@ the release's folder (in the app: the app itself).
 An older install linked ~/.claude/skills/<name> into the app or the checkout: its next sync copies the skill out,
 with the edits made through that link (an app's: the files not as its skills.sha256 says).
 
+A skill a release adds that you already had as a folder of your own (open-channel, made into pr-watch's from such a
+folder) is moved to ~/.claude/skill-backups/ and the release's copy installed in its place; the open-channel
+registry and its channels without a ticket move once from <tickets_dir>/_channels/ to <state_dir>/channels/.
+
 <state_dir>/skills/.pr-watch holds the folder of the copy of pr-watch that synced last: the skills' helpers
 (config.sh, refs.sh) find pr-watch's scripts through it.
 """
@@ -343,11 +347,7 @@ def install(config, force=False, dry=False):
             steps.append(f"skill {name}: would install a copy in {copy_dir(config, name)}, linked")
             continue
         if how == "folder":
-            backups = os.path.join(home(), ".claude", "skill-backups")      # outside skills/: no duplicate skill
-            os.makedirs(backups, exist_ok=True)
-            moved = os.path.join(backups, f"{name}-{prwatch.clock().strftime('%Y%m%d%H%M%S')}")
-            os.rename(target, moved)
-            steps.append(f"skill {name}: old folder moved to {moved}")
+            steps.append(f"skill {name}: old folder moved to {move_aside(name)}")
             how = "missing"
         if how == "link":
             os.remove(target)
@@ -355,7 +355,31 @@ def install(config, force=False, dry=False):
         steps.append(step or f"skill {name}: up to date")
     if not dry:
         point(config)
+        steps += [step for step in [move_channels(config)] if step]
     return steps
+
+
+def move_aside(name):
+    """~/.claude/skills/<name>, a real folder, moved to ~/.claude/skill-backups/<name>-<time>: returns where."""
+    backups = os.path.join(home(), ".claude", "skill-backups")              # outside skills/: no duplicate skill
+    os.makedirs(backups, exist_ok=True)
+    moved = os.path.join(backups, f"{name}-{prwatch.clock().strftime('%Y%m%d%H%M%S')}")
+    os.rename(link_path(name), moved)
+    return moved
+
+
+def adopt(config, name):
+    """A skill the release adds that you had as a folder of your own, from before pr-watch shipped it (the release's
+    text was made from it): the folder moved aside, nothing of it lost, and the release's copy installed in its
+    place, named in the Errors panel. Returns the step."""
+    moved = move_aside(name)
+    sync_one(config, name, "missing")
+    prwatch.report("updates", "info", f"Skill {name} now comes with pr-watch",
+                   detail=f"your own folder before it: {moved}\nyour copy now: {copy_dir(config, name)}",
+                   state_dir=config["state_dir"],
+                   fix_hint="Your copy is the release's. Anything of your old folder you still want: copy it into "
+                            "your copy; edits there stay through updates.")
+    return f"skill {name}: now pr-watch's, your folder moved to {moved}"
 
 
 def update(config, sources=(), added=()):
@@ -372,12 +396,96 @@ def update(config, sources=(), added=()):
             step, _ = sync_one(config, name, how, source=linked_into(name, sources) if how == "old" else None)
         elif how == "missing" and name in added and not os.path.isdir(copy_dir(config, name)):
             step, _ = sync_one(config, name, how)        # new in this release
+        elif how == "folder" and name in added and not os.path.isdir(copy_dir(config, name)):
+            step = adopt(config, name)                   # new in this release, yours before it
         else:
             continue
         if step:
             steps.append(step)
     point(config)
+    steps += [step for step in [move_channels(config)] if step]
     return steps or ["skills unchanged"]
+
+
+CHANNELS = "open-channel"                                 # the skill whose registry and files move_channels() moves
+
+
+def registry_rows(path):
+    """[(name, file)] of a channel registry (a markdown table), the header and its rule left out."""
+    rows = []
+    try:
+        with open(path, errors="replace") as source:
+            for line in source:
+                cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+                if line.lstrip().startswith("|") and len(cells) >= 2 and cells[0] and cells[0] != "name" \
+                        and not set(cells[0]) <= set("-: "):
+                    rows.append((cells[0], cells[1]))
+    except OSError:
+        pass
+    return rows
+
+
+def move_channels(config):
+    """The open-channel skill's registry and its channels without a ticket, from <tickets_dir>/_channels/ (where
+    the skill kept them before it came with pr-watch) to <state_dir>/channels/, once: the files, then the rows (their
+    paths, relative to <tickets_dir>, made absolute); the old folder goes when it is empty. A file of a name already
+    in the new folder stays in the old one, and so does a row whose name the new registry has for another file.
+    Returns the step, or None when there was nothing to move."""
+    if not os.path.isdir(copy_dir(config, CHANNELS)) or not config.get("tickets_dir"):
+        return None
+    old = os.path.join(config["tickets_dir"], "_channels")
+    new = os.path.join(config["state_dir"], "channels")
+    if not os.path.isdir(old) or os.path.realpath(old) == os.path.realpath(new):
+        return None
+    try:
+        os.makedirs(new, exist_ok=True)
+        moved = []
+        for entry in sorted(os.listdir(old)):
+            path = os.path.join(old, entry)
+            if entry != "REGISTRY.md" and entry not in SKIP and os.path.isfile(path) \
+                    and not os.path.exists(os.path.join(new, entry)):
+                shutil.move(path, os.path.join(new, entry))
+                moved.append(entry)
+        registry, old_registry = os.path.join(new, "REGISTRY.md"), os.path.join(old, "REGISTRY.md")
+        have = dict(registry_rows(registry))
+        rows, taken = [], []
+        for name, rel in registry_rows(old_registry):
+            path = os.path.join(config["tickets_dir"], os.path.expanduser(rel))
+            here = os.path.join(new, os.path.basename(rel))
+            if os.path.dirname(os.path.normpath(rel)) == "_channels" and not os.path.exists(path) \
+                    and os.path.exists(here):                # moved, now or by an earlier run
+                path = here
+            if name not in have:
+                rows.append(f"| {name} | {path} |\n")
+                have[name] = path
+            elif have[name] != path:
+                taken.append(f"| {name} | {path} |\n")
+        if rows or not os.path.exists(registry):
+            with open(registry, "a+") as out:
+                out.seek(0)
+                text = out.read()
+                out.write(("| name | file |\n|---|---|\n" if not text else "\n" if not text.endswith("\n") else "")
+                          + "".join(rows))
+        dropped = os.path.isfile(old_registry)
+        if taken:                                         # kept where it was, its paths made absolute
+            dropped = False
+            with open(old_registry + ".tmp", "w") as out:
+                out.write("| name | file |\n|---|---|\n" + "".join(taken))
+            os.replace(old_registry + ".tmp", old_registry)
+        for entry in ("REGISTRY.md" if dropped else None, *SKIP):
+            if entry and os.path.isfile(os.path.join(old, entry)):
+                os.remove(os.path.join(old, entry))
+        left = sorted(os.listdir(old))
+        if not left:
+            os.rmdir(old)
+    except OSError as failure:
+        prwatch.report("updates", "warning", "The channels could not be moved to pr-watch's folder",
+                       detail=f"{old} → {new}: {failure}", state_dir=config["state_dir"],
+                       fix_hint="The next update or Install tries again.")
+        return f"channels not moved: {prwatch.one_line(str(failure), 120)}"
+    if not (moved or rows or dropped):                    # said when they moved; nothing new since
+        return None
+    return f"channels moved to {new}" + (f"; still in {old}: {', '.join(left)}" if left else "")
 
 
 def linked_into(name, sources):

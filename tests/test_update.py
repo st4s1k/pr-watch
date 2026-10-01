@@ -835,6 +835,103 @@ class SkillSync(unittest.TestCase):
         self.assertEqual(self.update(), ["skill b removed (pr-watch no longer has it)"])
         self.assertFalse(os.path.lexists(os.path.join(self.home, ".claude", "skills", "b")))
 
+    def test_a_skill_the_release_adds_over_a_folder_of_your_own_takes_its_place(self):
+        """open-channel was a folder of its own in ~/.claude/skills before pr-watch shipped it: an update that adds it
+        moves that folder aside (nothing lost) and installs the release's copy, linked; Install alone leaves it."""
+        self.install()
+        self.put(self.release, "skills/b/SKILL.md", "b, the release's\n")
+        self.snapshot = self.release_files()
+        folder = os.path.join(self.home, ".claude", "skills", "b")
+        self.put(folder, "SKILL.md", "b, yours\n")
+        self.assertEqual(self.update(), ["skills unchanged"], "not new in this release: a skill of yours")
+        self.assertFalse(os.path.islink(folder))
+        [step] = self.update(added={"b"})
+        moved = step.split("your folder moved to ")[1]
+        self.assertEqual(step, f"skill b: now pr-watch's, your folder moved to {moved}")
+        self.assertTrue(moved.startswith(os.path.join(self.home, ".claude", "skill-backups", "b-")))
+        with open(os.path.join(moved, "SKILL.md")) as source:
+            self.assertEqual(source.read(), "b, yours\n", "nothing of it lost")
+        copy = os.path.join(self.config["state_dir"], "skills", "b")
+        self.assertEqual(os.readlink(folder), copy)
+        with open(os.path.join(copy, "SKILL.md")) as source:
+            self.assertEqual(source.read(), "b, the release's\n")
+        self.assertEqual(self.reports, ["Skill b now comes with pr-watch"])
+        self.assertEqual(self.sync.edited(self.config), ({}, []), "your copy, as the release has it")
+
+    def channels(self):
+        """open-channel shipped, and an older <tickets_dir>/_channels/ with its registry: one channel without a
+        ticket in it, one with a ticket in its ticket folder."""
+        self.put(self.release, "skills/open-channel/SKILL.md", "channels\n")
+        self.config["tickets_dir"] = os.path.join(self.root, "tickets")
+        self.old = os.path.join(self.config["tickets_dir"], "_channels")
+        self.new = os.path.join(self.config["state_dir"], "channels")
+        self.put(self.old, "REGISTRY.md", "| name | file, under the tickets folder |\n|---|---|\n"
+                                          "| ci-cache | _channels/CHANNEL-API-WEB-ci-cache.md |\n"
+                                          "| abc-1 | api/ABC-1/CHANNEL-API-WEB.md |\n")
+        self.put(self.old, "CHANNEL-API-WEB-ci-cache.md", "# Chat log `ci-cache`\n")
+        self.put(self.old, ".DS_Store", "")
+
+    def registry(self):
+        with open(os.path.join(self.new, "REGISTRY.md")) as source:
+            return source.read()
+
+    def test_the_old_channels_folder_moves_to_the_state_folder_once(self):
+        self.channels()
+        steps = self.install()
+        self.assertIn(f"channels moved to {self.new}", steps)
+        self.assertEqual(self.registry(), "| name | file |\n|---|---|\n"
+                         f"| ci-cache | {self.new}/CHANNEL-API-WEB-ci-cache.md |\n"
+                         f"| abc-1 | {self.config['tickets_dir']}/api/ABC-1/CHANNEL-API-WEB.md |\n")
+        with open(os.path.join(self.new, "CHANNEL-API-WEB-ci-cache.md")) as source:
+            self.assertEqual(source.read(), "# Chat log `ci-cache`\n")
+        self.assertFalse(os.path.exists(self.old), "empty: removed")
+        self.assertEqual(self.update(), ["skills unchanged"], "once")
+        self.assertIn("| ci-cache |", self.registry())
+
+    def test_a_file_or_a_name_already_in_the_new_folder_stays_in_the_old_one(self):
+        self.channels()
+        self.put(self.new, "CHANNEL-API-WEB-ci-cache.md", "newer\n")
+        self.put(self.new, "REGISTRY.md", "| name | file |\n|---|---|\n| abc-1 | /elsewhere/CHANNEL.md |")
+        steps = self.install()
+        self.assertIn(f"channels moved to {self.new}; still in {self.old}: CHANNEL-API-WEB-ci-cache.md, REGISTRY.md",
+                      steps)
+        self.assertEqual(self.registry(), "| name | file |\n|---|---|\n| abc-1 | /elsewhere/CHANNEL.md |\n"
+                         f"| ci-cache | {self.old}/CHANNEL-API-WEB-ci-cache.md |\n", "its own line, after one with no end")
+        with open(os.path.join(self.old, "REGISTRY.md")) as source:
+            self.assertEqual(source.read(), "| name | file |\n|---|---|\n"
+                             f"| abc-1 | {self.config['tickets_dir']}/api/ABC-1/CHANNEL-API-WEB.md |\n",
+                             "a name taken for another file: its row stays, nothing lost")
+        self.assertEqual(self.update(), ["skills unchanged"], "nothing new to say")
+
+    def test_a_move_cut_short_finds_the_files_it_moved(self):
+        self.channels()
+        os.makedirs(self.new)
+        os.rename(os.path.join(self.old, "CHANNEL-API-WEB-ci-cache.md"),
+                  os.path.join(self.new, "CHANNEL-API-WEB-ci-cache.md"))     # an earlier run stopped after the files
+        self.install()
+        self.assertIn(f"| ci-cache | {self.new}/CHANNEL-API-WEB-ci-cache.md |\n", self.registry())
+
+    def test_the_channels_stay_without_the_skill(self):
+        self.channels()
+        shutil.rmtree(os.path.join(self.release, "skills", "open-channel"))
+        self.assertEqual(self.install(), ["skill a installed"])
+        self.assertTrue(os.path.isfile(os.path.join(self.old, "REGISTRY.md")))
+
+    def test_the_folders_a_channel_maps_a_repo_to(self):
+        """open-channel's config.sh folders: a watched repo's folder, else ~/Workspace/<repo> when it is there, then
+        the reference repos by their folder's name."""
+        os.makedirs(os.path.join(self.home, "Workspace", "acme-web"))
+        config = {"repos": [{"name": "api", "repo": "acme/acme-api", "folder": "/code/api"},
+                            {"name": "web", "repo": "acme/acme-web", "folder": None},
+                            {"name": "jobs", "repo": "acme/acme-jobs", "folder": None}],
+                  "reference_repos": ["/code/acme-docs/", "/code/handbook"]}
+        self.assertEqual(prwatch.repo_folders(config),
+                         [("api", "/code/api"), ("web", os.path.join(self.home, "Workspace", "acme-web")),
+                          ("docs", "/code/acme-docs/"), ("handbook", "/code/handbook")],
+                         "a reference repo less the prefix the watched ones share")
+        config["repos"] = config["repos"][:1]
+        self.assertEqual(prwatch.repo_folders(config)[1], ("acme-docs", "/code/acme-docs/"), "one repo: no prefix")
+
     def test_the_old_link_into_the_app_is_copied_out_with_its_edits(self):
         """An older install linked the skill into the app; the update swapped the app, so the link's path shows the
         new release, and the edits are in the app it replaced (its skills.sha256 says what it shipped)."""

@@ -223,7 +223,7 @@ async function uninstallPrWatch(button, busy = () => {}) {
     + "and the login item. Your ticket notes and review records stay.</p>"
     + `<div class="pick"><label><input type="checkbox" id="dlgKeep" checked><span>Keep my settings <span class="meta">your `
     + "settings, your own team presets and review marks stay, so a reinstall picks up where it left off. Unticked: "
-    + "everything PR Watch wrote goes (its settings, its state folder, its logs).</span></span></label></div>";
+    + "everything PR Watch wrote goes (its settings, its state folder with the channels opened without a ticket, its logs).</span></span></label></div>";
   const choice = await ask({title: "Uninstall PR Watch?", sub: "Nothing of it keeps running.", body,
     buttons: [{label: "Cancel", value: "cancel"}, {label: "Uninstall", value: "go", danger: true}], focus: "cancel"});
   if (choice !== "go") return false;

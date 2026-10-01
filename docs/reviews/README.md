@@ -225,6 +225,9 @@ While a session runs, it follows the watcher live with a background monitor on `
 - `bin/watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment] [--note <file>]`
   pushes the finished status, takes the lock off, posts the verdict and the triage note, marks the head and releases
   the claim. A verdict the PR's settings forbid (below) is refused with exit 4, and nothing is done.
+- A step of `end-pass` that fails is one record in the Errors panel, with the PR's link and what to do. A lock it
+  could not take off is critical: a check 2 minutes later or more tries once more. A failed approval leaves the card
+  under Ready for your approval, with Approve.
 - A second session is refused (exit 3, with the holder) and skips the event.
 - A claim expires after 2 hours. `bin/watch-prs.py release <repo> <pr> <session>` drops it on a stop before the lock
   (only its holder can). `claim`, `mark` and `release` stay as single steps.

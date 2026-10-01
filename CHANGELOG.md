@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A review's end never fails in silence
+- **Fixed** A step at the end of a review pass that fails (lock not taken off, verdict, approval or triage note not
+  posted, head not marked) is now a record in the Errors panel, with the PR's link and what to do. Before, it only
+  showed in the session's window.
+- **Fixed** A lock left on the PR is critical, and a check 2 minutes later or more tries once more to take it off.
+- **Fixed** An approval that did not go up leaves the card under Ready for your approval, with Approve.
+
 ## v1.42.0 · 2026-10-01
 
 ### After an update, What's new opens by itself

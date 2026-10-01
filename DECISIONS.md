@@ -220,8 +220,10 @@ shipped is in `CHANGELOG.md`.
   runs a command or writes a file) and writes only its findings into `<state_dir>/self-review/`. It takes the same
   line and limits as the other passes; with automatic review on, a PR reviewed there once is reviewed again after
   each push. Copy as prompt gives a prompt for a session already open in that repo: no repo, PR or branch line.
+  Its prompts end with commit and push: a fix only on the Mac is one the next review cannot see.
   Why: the maintainer: "a separate review page for the user itself, that won't display comments or status in the
-  GitHub PR ... otherwise it would look like the user is leaving themselves comments".
+  GitHub PR ... otherwise it would look like the user is leaving themselves comments"; then "I've already pasted the
+  prompts into the session and fixed them, still shows old fixes" (the prompts said "do not push").
 - **A My PRs card that needs work on the branch gives a line and a prompt, never a change on GitHub.** A branch
   behind main (its Stale main check red, or main's head not in it) or in conflict with main says so in red, with Copy
   as prompt; that prompt rebases and pushes with --force-with-lease, as a rebase only on the Mac changes nothing.

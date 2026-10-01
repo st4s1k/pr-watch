@@ -136,6 +136,7 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .card.minecard { border-left-color: var(--blue); }
 .card.minecard .why { color: var(--muted); font-weight: 500; }
 .card.minecard .why b { color: var(--text); font-weight: 600; }
+.card .pushhint { margin: -4px 0 8px; font-size: 12.5px; color: var(--muted); }   /* My PRs: Fixed them? Commit and push */
 .card .behind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: -4px 0 8px; color: var(--red);
   font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }   /* My PRs: behind main, rebase; Copy as prompt after it */
 .card .behind a { color: inherit; }
@@ -1507,7 +1508,7 @@ function mineCard(pr) {
   const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, bg = state.background || {};
   const running = b && b.phase === "reviewing", inLine = q && !running;
   const short = h => esc(String(h || "").slice(0, 7));
-  let status;
+  let status, hint = "";
   if (running) status = `${ICON.spinner} Reviewing in private · since ${esc(when(b.startedAt))}${b.asking ? " · may be waiting for your answer" : ""}`;
   else if (inLine) status = q.why === "hours" ? `In line · starts at ${esc(((state.autoReview || {}).hours || {}).from || "the start of the hours")}`
     : q.place > 1 ? `In line · ${ordinal(q.place)}` : "In line · starts next";
@@ -1521,6 +1522,7 @@ function mineCard(pr) {
       const fresh = all.filter(f => f.since === "new").length, fixed = (r.fixed || []).length;
       status += ` · since ${short(r.previousHead)}: ${fixed} fixed, ${fresh} new`;
     }
+    if (open) hint = `<div class="pushhint">Fixed them? Commit and push${pushNext(pr)}</div>`;   // the review reads GitHub, not the Mac
   }
   const said = reviewMineSaid[key] ? `<div class="bgline refused"><span class="meta">${esc(reviewMineSaid[key])}</span></div>` : "";
   const button = running || inLine ? "" : reviewMinePending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
@@ -1530,8 +1532,13 @@ function mineCard(pr) {
     <div class="top"><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>${button ? `<span class="acts">${button}</span>` : ""}</div>
     <div class="byline">#${pr.number} · ${pr.lines} lines${pr.draft ? " · draft" : ""}</div>
-    <div class="why">${status}</div>${behindHtml(pr)}${said}${b ? bgHtml(pr) : ""}
+    <div class="why">${status}</div>${hint}${behindHtml(pr)}${said}${b ? bgHtml(pr) : ""}
     ${r && !running ? findingsHtml(pr) : ""}</div>`;
+}
+function pushNext(pr) {                                // what a push starts: a pass by itself, Review now, or neither (its button says why)
+  const ar = state.autoReview || {}, repo = (state.repos || []).find(x => x.name === pr.repo) || {};
+  if (!(state.background || {}).active || ar.maxLines && pr.lines > ar.maxLines || ar.maxPerDay && ar.today >= ar.maxPerDay) return ".";
+  return repo.autoReview === false ? ", then <b>Review now</b>." : ": the next review starts by itself.";
 }
 function behindHtml(pr) {                               // the branch lacks its base's head: a red line and a prompt; nothing goes to GitHub
   const m = pr.behindMain;
@@ -1541,7 +1548,7 @@ function behindHtml(pr) {                               // the branch lacks its 
     ? `: rebase on ${b}, fix them and force-push.` : `${m.main ? ` (${esc(m.main)})` : ""}: rebase on ${b} and force-push, so the checks run on it.`}</span>`
     + `<button class="linkbtn" data-rebase="${esc(pr.repo)}#${pr.number}" title="A prompt that rebases this branch on ${b} and pushes it, to paste into a coding assistant session open in this repo">Copy as prompt${ICON.robot}</button></div>`;
 }
-function rebasePrompt(m) {                              // unlike the findings' prompts it pushes: a rebase only on the Mac changes nothing on GitHub
+function rebasePrompt(m) {                              // it pushes, as the findings' prompts do: a rebase only on the Mac changes nothing on GitHub
   const b = m.branch || "main";
   return `This branch is behind ${b}${m.main ? ` (${b} is at ${m.main})` : ""}. Fetch, rebase it on origin/${b}, fix any conflicts, `
     + "run the tests, then push with git push --force-with-lease. Check that the PR on GitHub shows the new head.";
@@ -1572,12 +1579,13 @@ function findingsHtml(pr) {                             // per file: what is wro
     .map(f => `<li>${esc(f.file || "")}${f.line ? ":" + f.line : ""} · ${esc(f.problem)}</li>`).join("")}</ul></details>`;
   return html + "</div>";
 }
-function promptOf(findings) {                           // ready for a coding assistant session already open in the repo
+function promptOf(findings) {                           // ready for a coding assistant session already open in the repo;
+  // it pushes: the next private review reads GitHub, so a fix only on the Mac is one it cannot see
   const one = f => `${f.file || "the PR"}${f.line ? ":" + f.line : ""}\n${f.problem}` + (f.fix ? `\n\nThe fix:\n${f.fix}` : "");
   if (findings.length === 1)
-    return `Fix this review finding:\n${one(findings[0])}\n\nChange only what this needs, add or fix the test, run the tests, do not push.`;
+    return `Fix this review finding:\n${one(findings[0])}\n\nChange only what this needs, add or fix the test, run the tests, then commit and push.`;
   return "Fix these review findings:\n\n" + findings.map((f, i) => `${i + 1}. ${one(f)}`).join("\n\n")
-    + "\n\nChange only what these need, add or fix the tests, run the tests, do not push.";
+    + "\n\nChange only what these need, add or fix the tests, run the tests, then commit and push.";
 }
 function copyPrompt(button) {
   const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.copy);
@@ -3682,7 +3690,7 @@ const TOUR = [[
 ], [
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},
   {at: "#tabs", title: "One tab per repo.", text: "All shows every repo you watch; a repo's tab shows only its PRs."},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A branch behind main says so in red, with a prompt that rebases it and pushes."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. Its prompts fix, commit and push, so the next review sees the fix. A branch behind main says so in red, with a prompt that rebases it and pushes."},
   {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switch for automatic review."},
   {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first."},
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.44.1 · 2026-10-02
 
 ### Your new PRs get a private review by themselves
 - **Changed** With automatic review on, every PR of yours gets a private review on My PRs by itself, a draft too,

@@ -23,6 +23,9 @@
 The first launch opens the setup. It checks what your Mac needs (`gh` and its login, Python 3, Claude Code), each with
 a **Fix** button, then asks for your repos.
 
+A new release shows an **Update** button (or installs by itself with auto-update on). The app then restarts by itself
+within seconds; the page says so first.
+
 **From a git checkout** (to change the code): `git clone <this repo> ~/pr-watch`, then double-click
 **`Install PR Watch.command`** in that folder. The setup opens in your browser.
 

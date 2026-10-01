@@ -815,7 +815,7 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
       <button id="tourBack">Back</button><button id="tourMore" hidden>More</button><button class="primary" id="tourNext">Next</button></div>
   </div>
 </div>
-<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastClose" aria-label="Close">✕</button></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAct" hidden></button><button id="toastClose" aria-label="Close">✕</button></div>
 
 <script>
 const TOKEN = (() => {                                  // on the phone: out of the address and its history, kept in this tab
@@ -965,6 +965,8 @@ function coverFacts() {                                // {line, sub, spin, retr
       ? {line: "The dashboard is restarting…", sub: "page not updated since " + when(lastOk), spin: true}
       : {line: "The dashboard stopped", sub: "Open the app again: this page reconnects by itself.", log: !!appHandler()};
   }
+  const busy = (state.update || {}).installing;         // the app is swapped, then it restarts by itself
+  if (busy && busy.app) return {line: `Updating to ${busy.version}`, sub: "the app restarts by itself to finish", spin: true};
   if (state.loading) return null;                      // no cards yet: the empty band says it (renderPrs)
   const repos = state.repos || [], g = state.github;
   const failed = !!state.error || (repos.length > 0 && repos.every(r => r.error));   // every card greyed "as of"
@@ -1660,6 +1662,8 @@ async function load() {
              && !$("settings").classList.contains("open") && !errorsOpen() && !activityOpen() && !tourShown()) { location.reload(); return; }
     render();
     toastNotices();
+    noteVersion();
+    if (state.update && state.update.installing && !installWatch) installWatch = setTimeout(() => { installWatch = 0; load(); }, 2000);
     if (errorsOpen()) { loadErrors(); loadHealth(false); }
     if (activityOpen()) loadActivity();
     if (state.loading) setTimeout(load, 1500);          // first fetch still running
@@ -1675,13 +1679,29 @@ async function load() {
 }
 
 // ---------- toasts: errors stay until closed ----------
-function toast(text, bad) {
-  const t = $("toast");
+function toast(text, bad, action) {                    // action: {label, run}, a button next to the text
+  const t = $("toast"), act = $("toastAct");
   $("toastText").textContent = text; t.className = "toast show" + (bad ? " bad" : "");
+  act.hidden = !action;
+  act.textContent = action ? action.label : "";
+  act.onclick = action ? () => { t.className = "toast"; action.run(); } : null;
   clearTimeout(toast.timer);
-  if (!bad) toast.timer = setTimeout(() => t.className = "toast", 3500);
+  if (!bad) toast.timer = setTimeout(() => t.className = "toast", action ? 10000 : 3500);
 }
-$("toastClose").onclick = () => { $("toast").className = "toast"; };
+let installWatch = 0;                                   // an update installs: read again in 2 s, not 10
+let versionNoted = false;                               // this page compared its version with the one seen before
+function noteVersion() {                                // "Updated to v1.2.0" once after an update, in the page it brought
+  const u = state.update || {};
+  if (versionNoted || PANEL || !u.version || u.installing || document.hidden) return;   // a hidden window: on its next open
+  if ($("toast").className === "toast show bad") return;   // an error stays until closed: after it
+  versionNoted = true;
+  let before;
+  try { before = localStorage.getItem("prwatch.version"); localStorage.setItem("prwatch.version", u.version); }
+  catch (e) { return; }                                 // storage off: no toast, never one at every load
+  if (before && before !== u.version) toast(`Updated to ${u.version}`, false, {label: "What's new", run: showWhatsNew});
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && state) noteVersion(); });
+$("toastClose").onclick = () => { $("toast").className = "toast"; if (state) noteVersion(); };
 let noticesSeen = null;                                 // the error announcements toasted, or there when the page opened
 function toastNotices() {                               // one announced since: the notification's words, here too
   const list = state.notices || [], key = n => `${n.id} ${n.notice} ${n.at}`;
@@ -3643,7 +3663,7 @@ const TOUR = [[
   {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first."},
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},
   {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name on GitHub: reviews, and what the old Stale-main guard did before it left."},
-  {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on."},
+  {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on. The app then restarts by itself within seconds: the page says so first, and what came after."},
   {at: "#themeBtn", title: "Themes.", text: "Light, Dark, Auto (follows your Mac) and the colour themes. Your pick is kept."},
 ]];
 let tourPart = 0, tourSteps = [], tourAt = 0, tourReturn = null, tourTimer = null, tourMissed = 0;

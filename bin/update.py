@@ -614,9 +614,10 @@ def check(config, write=True, seen=False):
     if failure:                                    # offline, no access, no upstream: record, never raise
         info = dict(previous, error=failure)
     info["checkedAt"] = now()
-    for key in ("autoTried", "autoRetry", "autoResult", "notified"):   # each release is tried and notified
+    for key in ("autoTried", "autoRetry", "autoResult", "notified", "installing"):   # each release is tried and notified
         if key in previous:                                # once: keep the record, or a refusal would be retried
-            info.setdefault(key, previous[key])            # (and notified) after every check
+            info.setdefault(key, previous[key])            # (and notified) after every check; a look while an
+                                                           # update installs keeps its mark
     if seen and info.get("behind"):
         info["notified"] = info.get("newVersion")
     if write:
@@ -691,7 +692,21 @@ def status(config):
     info["autoUpdate"] = bool(config.get("auto_update"))
     for key in ("autoResult", "autoTried", "notified"):
         info[key] = saved.get(key)
+    info["installing"] = saved.get("installing") if installing_now(config) else None   # {version, app, at}
     return info
+
+
+def installing_now(config):
+    """True while an update runs (apply holds .update.lock): its "installing" mark is true only then, not one an
+    update left that stopped half-way."""
+    try:
+        with open(os.path.join(config["state_dir"], ".update.lock"), "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)      # released when the file closes
+    except BlockingIOError:
+        return True
+    except OSError:                                # no state folder yet: nothing runs
+        return False
+    return False
 
 
 def log_action(config, line):
@@ -734,42 +749,53 @@ def apply(config, how="updated"):
             newest = "" if info["version"] == release else f" (the newest release is {release})"
             return {"ok": True, "message": f"already up to date at {info['version']}{newest}", "steps": [],
                     "old": info["local"], "new": info["local"], "updated": False}
-        old, new, span = info["local"], info["remote"], f"{info['version']} -> {release}"
+        old, span = info["local"], f"{info['version']} -> {release}"
         if dry:
             what = "install" if APP else "fast-forward"
             return {"ok": True, "message": f"dry run: would {what} {span} ({info['behind']} "
                                            f"{'release' if APP else 'commit'}(s))",
                     "steps": [], "old": old, "new": old, "updated": False}
-        if APP:
-            return install_app(config, info, how)
+        remember(config, installing={"version": release, "app": bool(APP), "at": now()})   # the page says so
         try:
-            kept = keep_skill_edits(config, REPO_DIR, sorted(set(changed_files("skills"))
-                                                             & set(git("diff", "--name-only", old, new, "--", "skills")
-                                                                   .splitlines())), revert=True)
-        except (OSError, RuntimeError) as failure:
-            return {"ok": False, "message": f"not updated: your edits to the skills could not be kept ({failure})"}
-        try:
-            git("merge", "--ff-only", "--quiet", new)
-        except RuntimeError as failure:
-            return {"ok": False, "message": f"not updated: {prwatch.one_line(failure, 240)}"}
-        # Re-apply with the code that just arrived: the new update.py knows what the new version needs.
-        result = subprocess.run([sys.executable, os.path.join(HERE, "update.py"), "reapply", old, new],
-                                capture_output=True, text=True, timeout=180, env=dict(os.environ))
-        try:
-            steps = kept + json.loads(result.stdout.strip().splitlines()[-1])["steps"]
-        except (ValueError, IndexError, KeyError):
-            steps = kept + [f"re-apply failed: {(result.stderr or result.stdout).strip()[:200]}"]
-        ok = result.returncode == 0
-        log_action(config, f"{how} {span} ({old[:7]} -> {new[:7]}): " + "; ".join(steps))
-        if ok:
-            steps_may_work(config)
-        else:
-            prwatch.report("updates", "error", f"Updated {span}, but re-applying it failed",
-                           detail="\n".join(steps + [result.stderr.strip()]), state_dir=config["state_dir"],
-                           fix_hint="⚙ Settings → Re-run setup → Install applies it again.")
-        write_state(config, dict(read_state(config), **local_state(config), checkedAt=now()))
-        return {"ok": ok, "message": f"updated {span}", "steps": steps, "old": old, "new": new,
-                "from": info["version"], "to": release, "updated": True}
+            return install_app(config, info, how) if APP else fast_forward(config, info, how)
+        finally:
+            saved = read_state(config)
+            saved.pop("installing", None)
+            write_state(config, saved)
+
+
+def fast_forward(config, info, how):
+    """apply() for a git checkout: fast-forwards to the newest release and re-applies with the new code."""
+    old, new, release = info["local"], info["remote"], info["newVersion"]
+    span = f"{info['version']} -> {release}"
+    try:
+        kept = keep_skill_edits(config, REPO_DIR, sorted(set(changed_files("skills"))
+                                                         & set(git("diff", "--name-only", old, new, "--", "skills")
+                                                               .splitlines())), revert=True)
+    except (OSError, RuntimeError) as failure:
+        return {"ok": False, "message": f"not updated: your edits to the skills could not be kept ({failure})"}
+    try:
+        git("merge", "--ff-only", "--quiet", new)
+    except RuntimeError as failure:
+        return {"ok": False, "message": f"not updated: {prwatch.one_line(failure, 240)}"}
+    # Re-apply with the code that just arrived: the new update.py knows what the new version needs.
+    result = subprocess.run([sys.executable, os.path.join(HERE, "update.py"), "reapply", old, new],
+                            capture_output=True, text=True, timeout=180, env=dict(os.environ))
+    try:
+        steps = kept + json.loads(result.stdout.strip().splitlines()[-1])["steps"]
+    except (ValueError, IndexError, KeyError):
+        steps = kept + [f"re-apply failed: {(result.stderr or result.stdout).strip()[:200]}"]
+    ok = result.returncode == 0
+    log_action(config, f"{how} {span} ({old[:7]} -> {new[:7]}): " + "; ".join(steps))
+    if ok:
+        steps_may_work(config)
+    else:
+        prwatch.report("updates", "error", f"Updated {span}, but re-applying it failed",
+                       detail="\n".join(steps + [result.stderr.strip()]), state_dir=config["state_dir"],
+                       fix_hint="⚙ Settings → Re-run setup → Install applies it again.")
+    write_state(config, dict(read_state(config), **local_state(config), checkedAt=now()))
+    return {"ok": ok, "message": f"updated {span}", "steps": steps, "old": old, "new": new,
+            "from": info["version"], "to": release, "updated": True}
 
 
 def not_now(config, info):
@@ -777,11 +803,8 @@ def not_now(config, info):
     page installs it on the Update button's safe path. `info` is the check's."""
     if review_running():
         return "a review is running"
-    with open(os.path.join(config["state_dir"], ".update.lock"), "w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)      # released when the file closes
-        except BlockingIOError:
-            return "an update is already running"                # e.g. the watcher's automatic one
+    if installing_now(config):
+        return "an update is already running"                    # e.g. the watcher's automatic one
     if info.get("dirty"):
         return "this copy has local changes"
     if info.get("ahead"):

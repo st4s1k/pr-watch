@@ -241,6 +241,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.poll() }
         }
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in   // a stat, no network
+            Task { @MainActor in self?.relaunchIfSwapped() }
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -359,7 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     func poll() {
         if uninstalling { return }
-        if let now = stamp(of: binary), now != binaryStamp { relaunch(); return }   // an update swapped the app
+        if relaunchIfSwapped() { return }                 // an update swapped the app
         api("/api/summary") { data in
             guard let data = data, let found = try? JSONDecoder().decode(Summary.self, from: data) else {
                 self.misses += 1
@@ -372,6 +375,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             self.summary = found
             self.rebuildMenu()
         }
+    }
+
+    /// An update swapped the app: it restarts within seconds of the swap, every 2 s and at each poll.
+    @discardableResult
+    func relaunchIfSwapped() -> Bool {
+        if uninstalling || relaunching { return relaunching }
+        guard let now = stamp(of: binary), now != binaryStamp else { return false }   // nil: mid-swap
+        relaunch()
+        return true
     }
 
     func stamp(of path: String) -> String? {

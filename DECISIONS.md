@@ -291,6 +291,12 @@ shipped is in `CHANGELOG.md`.
   30-min retry stay; `update_check_interval` 0 turns it off too.
   Why: the maintainer asked for a push from GitHub; a push needs a public address or Apple's push service, and a
   304 is tiny and, with a gh login, not counted against the API limit.
+- **An update of the app says it will restart, then restarts within seconds.** While it installs, the page says
+  "Updating to vX · the app restarts by itself to finish"; the app looks at its binary every 2 s and relaunches
+  right after the swap; after it, one toast "Updated to vX" with What's new. The dashboard never restarts on new
+  code while the update still runs.
+  Why: the maintainer: "the app restarts after some time after update to the UI, maybe add a message or something
+  informing the user that it will happen, cause it's unexpected".
 - **With auto-update on, Check for updates installs what it finds at once**, on the Update button's safe path. When
   that is not safe now (a review or another update runs, local changes, diverged) it says why and the Update button
   stays.

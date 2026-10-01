@@ -932,6 +932,52 @@ class Pages(unittest.TestCase):
             self.assertEqual(chip(*paused, down=True), [text, "page not updated since " + day["read"], "chip stale"])
         self.assertEqual(page.errors(), [])
 
+    def test_an_update_says_the_app_restarts_and_then_what_it_brought(self):
+        """Item: while an update of the app installs, a line over the cards says "Updating to v… · the app restarts
+        by itself to finish" (a git checkout's: none); after it, one toast "Updated to v…" with What's new, once: not
+        on a plain reload, not while it installs, never in a page that had no version before."""
+        once = ("if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1');"
+                " localStorage.setItem('prwatch.version', 'v0.0.1'); }")
+        page = self.page(before=once)
+        version = page.js("state.update.version")
+        page.wait("$('toast').classList.contains('show')")
+        self.assertEqual(page.js("[$('toastText').textContent, $('toastAct').hidden, $('toastAct').textContent]"),
+                         [f"Updated to {version}", False, "What's new"])
+        page.click("#toastAct")
+        page.wait("$('dialog').classList.contains('open')")
+        self.assertEqual(page.js("[$('dlgTitle').textContent, $('toast').classList.contains('show')]"), ["What's new", False])
+        page.js("finish('close'); 0")
+        self.assertEqual(page.js("localStorage.getItem('prwatch.version')"), version)
+        page.js("location.reload()")                       # a plain reload: no toast
+        page.wait("document.querySelectorAll('.card').length > 0 && versionNoted")
+        self.assertFalse(page.js("$('toast').classList.contains('show')"))
+        # while it installs: the line over the cards, and no toast until it is done
+        page.js("window.craft = null; const real = window.fetch; window.fetch = async (url, opts) => {"
+                " if (!String(url).startsWith('/api/status') || !window.craft) return real(url, opts);"
+                " const data = window.craft(await (await real(url, opts)).json());"
+                " return new Response(JSON.stringify(data), {status: 200, headers: {'Content-Type': 'application/json'}}); }; 0")
+        page.js("versionNoted = false; window.craft = d => (d.update = Object.assign(d.update, {version: 'v9.9.9',"
+                " installing: {version: 'v9.9.9', app: true, at: new Date().toISOString()}}), d); load()")
+        page.wait("!$('cover').hidden")
+        self.assertEqual(page.js("[$('coverLine').textContent, $('coverSub').textContent, !$('coverSpin').hidden, $('coverRetry').hidden]"),
+                         ["Updating to v9.9.9", "the app restarts by itself to finish", True, True])
+        self.assertTrue(page.js("installWatch > 0"), "read again in 2 s while it installs")
+        self.assertEqual(page.js("[$('toast').classList.contains('show'), versionNoted]"), [False, False])
+        page.js("window.craft = d => (d.update = Object.assign(d.update, {version: 'v9.9.9', installing: null}), d); load()")
+        page.wait("$('cover').hidden && $('toast').classList.contains('show')")
+        self.assertEqual(page.js("$('toastText').textContent"), "Updated to v9.9.9")
+        # an error toast stays: the update's toast comes once it is closed
+        page.js("versionNoted = false; localStorage.setItem('prwatch.version', 'v9.9.8'); toast('Updated, but re-applying it failed', true); noteVersion(); 0")
+        self.assertEqual(page.js("[$('toastText').textContent, versionNoted]"), ["Updated, but re-applying it failed", False])
+        page.click("#toastClose")
+        self.assertEqual(page.js("[$('toastText').textContent, $('toast').classList.contains('show')]"), ["Updated to v9.9.9", True])
+        # a git checkout's update: no line over the cards
+        page.js("window.craft = d => (d.update = Object.assign(d.update, {installing: {version: 'v9.9.10', app: false,"
+                " at: new Date().toISOString()}}), d); load()")
+        page.wait("state.update.installing && state.update.installing.version === 'v9.9.10'")
+        self.assertTrue(page.js("$('cover').hidden"))
+        self.assertEqual(page.errors(), [])
+
     def test_a_grey_page_says_why_over_the_cards(self):
         """Item: every card grey, the chip "OK · 2 min ago · data from 17:39", and nothing said why (a read of GitHub
         ran past the 2 min limit). Over both columns, blurred, a line says why: a read that runs (slow after a minute), a read

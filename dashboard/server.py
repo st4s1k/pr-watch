@@ -1342,9 +1342,10 @@ def menu_summary():
 
 def new_code_check(info):
     """After an automatic update (or a git pull) the code on disk is newer than this server: restart on the same
-    port and token, so the page reconnects and then reloads with the new version."""
+    port and token, so the page reconnects and then reloads with the new version. Not while the update still runs
+    (its re-apply, maybe in this server: Update now restarts it once done)."""
     if SERVER is not None and START_HEAD and info.get("local") and info["local"] != START_HEAD \
-            and not RESTART["requested"].is_set():
+            and not RESTART["requested"].is_set() and not update.installing_now(prwatch.load(allow_missing=True)):
         restart_after_update()
     return info
 

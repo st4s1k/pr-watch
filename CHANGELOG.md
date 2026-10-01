@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.41.4 · 2026-10-01
 
 ### Every failing check is a pill: red when required, amber when not
 - **Changed** Each failing check on a card has its own pill, named as on GitHub; a click opens its **Details**.

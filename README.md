@@ -7,7 +7,7 @@
 - **Watches** every repo you list, every minute (or only when you press **Check now**), even with no app open.
 - **Tells you** with a macOS notification when a PR is opened, pushed or answered; a click opens it.
 - **Puts your turn first**: one list, **Your turn** on top, each card with its reason and how long it waited.
-- **Shows the repo's own Stale main check** on a card (amber, "the author must update the branch"), apart from CI.
+- **Shows the repo's own Stale main check** on a card (red, "the author must update the branch"), apart from CI.
 - **Keeps itself current**: a new version shows up with its changelog; one click installs it, or it installs itself.
 - **Looks the way you like**: seven themes, or Auto to follow macOS.
 

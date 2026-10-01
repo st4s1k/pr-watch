@@ -590,7 +590,7 @@ MAIN = "b" * 40
 
 
 class StaleMain(unittest.TestCase):
-    """The repo's own "Stale main" check (a workflow's commit status, or a check run), read with the PR list: an amber
+    """The repo's own "Stale main" check (a workflow's commit status, or a check run), read with the PR list: a red
     pill and its own reason on the card, never CI red. pr-watch holds no PR any more."""
     RED = {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE",
            "description": "main moved to abc1234; checks ran on def5678: update the branch",
@@ -649,6 +649,66 @@ class StaleMain(unittest.TestCase):
         self.assertTrue(prwatch.standing_hold([review(1, "CHANGES_REQUESTED", HOLD)], "octo"))
         self.assertIsNone(prwatch.standing_hold([review(1, "CHANGES_REQUESTED", HOLD, minutes_ago=9),
                                                  review(2, "APPROVED", "ok", minutes_ago=1)], "octo"))
+
+
+class MineBehindMain(unittest.TestCase):
+    """An own PR whose branch lacks main's head: its My PRs card gets a red line and a prompt to rebase (nothing goes to
+    GitHub). The repo's Stale main check says so; a repo without that workflow is asked compare main...head once per
+    head and main. The maintainer: "no action I can take here from UI"."""
+    RED = StaleMain.RED
+
+    def own(self, rollup=None, **kw):
+        return dict({"number": 5, "head": "c" * 40, "base": "main", "mergeable": "MERGEABLE",
+                     "staleMain": server.stale_main_of(rollup)}, **kw)
+
+    def test_the_stale_main_check_red_or_main_not_in_the_branch_or_conflicts(self):
+        self.assertEqual(server.behind_main(self.own([self.RED]), "main", MAIN, 0),
+                         {"branch": "main", "main": MAIN[:7], "conflicts": False, "url": self.RED["targetUrl"]})
+        self.assertEqual(server.behind_main(self.own(), "main", MAIN, 3),
+                         {"branch": "main", "main": MAIN[:7], "conflicts": False, "url": None}, "a repo without the workflow")
+        self.assertEqual(server.behind_main(self.own(mergeable="CONFLICTING"), "main", MAIN, 0),
+                         {"branch": "main", "main": MAIN[:7], "conflicts": True, "url": None})
+        self.assertIsNone(server.behind_main(self.own(), "main", MAIN, 0), "up to date")
+        self.assertIsNone(server.behind_main(self.own([dict(self.RED, state="SUCCESS")]), "main", MAIN, 0))
+        self.assertIsNone(server.behind_main(self.own([dict(self.RED, state="PENDING")]), "main", MAIN, 0),
+                          "the check still runs: no line yet")
+        self.assertEqual(server.behind_main(self.own([self.RED], base="release"), "develop", MAIN, 0),
+                         {"branch": "release", "main": None, "conflicts": False, "url": self.RED["targetUrl"]},
+                         "another base: named, and the default branch's sha is not its")
+        self.assertEqual(server.behind_main(self.own(mergeable="CONFLICTING"), "develop", MAIN, 0)["branch"], "main",
+                         "the PR's own base, not the repo's default branch")
+
+    def test_the_compare_is_asked_once_per_head_and_main_and_a_failure_is_kept_a_while(self):
+        calls, config, now = [], {"repo": "acme/web", "host": "github.com"}, [1000.0]
+
+        def gh_once(host, *args):
+            calls.append(args[1])
+            if "bad" in args[1]:
+                raise RuntimeError("HTTP 504")
+            return {"behind": 2}
+        with mock.patch.multiple(server, gh_once=gh_once, BEHIND={}, BEHIND_FAILED={}), \
+                mock.patch.object(server.time, "time", lambda: now[0]):
+            self.assertEqual([server.behind_by(config, "c" * 40, MAIN) for _ in range(2)], [2, 2])
+            self.assertEqual(calls, [f"repos/acme/web/compare/{MAIN}...{'c' * 40}?per_page=1"])
+            self.assertEqual(server.behind_by(config, "c" * 40, "d" * 40), 2, "main moved: asked again")
+            self.assertEqual([server.behind_by(config, "bad", MAIN) for _ in range(2)], [0, 0])
+            self.assertEqual(len(calls), 3, "a failure is kept: the next read does not wait on it again")
+            now[0] += server.BEHIND_RETRY
+            self.assertEqual(server.behind_by(config, "bad", MAIN), 0)
+            self.assertEqual(len(calls), 4, "asked again after BEHIND_RETRY")
+
+    def test_one_try_only_and_a_short_wait(self):
+        """A hint the page can do without: no retries, no out-of-reach mark on the host, 10 s at most."""
+        seen = []
+
+        def run(args, **kw):
+            seen.append((args, kw["timeout"]))
+            return subprocess.CompletedProcess(args, 1, "", "HTTP 502: Bad Gateway")
+        with mock.patch.object(server.subprocess, "run", run):
+            with self.assertRaises(RuntimeError):
+                server.gh_once("github.com", "api", "repos/acme/web/compare/a...b")
+        self.assertEqual(seen, [(["gh", "api", "repos/acme/web/compare/a...b"], 10)])
+        self.assertNotIn("github.com", prwatch.UNREACHED)
 
 
 class Age(unittest.TestCase):

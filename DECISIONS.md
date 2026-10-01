@@ -61,13 +61,17 @@ shipped is in `CHANGELOG.md`.
   comments.
   Why: the checker can be wrong.
 - **The Stale-main check lives in each repo as a GitHub workflow, not in pr-watch.** pr-watch posts no hold and has
-  no guard, switch or Unblock; a card shows the repo's red "Stale main" status as an amber pill ("Author must update
-  the branch: main moved"), never as CI red, and a review neither waits for it nor posts a rebase request. The update
+  no guard, switch or Unblock; a card shows the repo's red "Stale main" status as a red pill of its own ("Author must
+  update the branch: main moved"; red since its check blocks the merge), never counted as CI red, and a review neither waits for it nor posts a rebase request. The update
   that took the guard out released this install's own standing holds once (never a finding, never one on top of your
   own change request); a `blocker` key is ignored and dropped on Save.
   Why: the maintainer: "can stale main be a github workflow yaml instead of a part of this app?", "it's unrelated to
   this app", then "queue top removal of this feature in the app ... after the branches are merged" (the "Stale main"
   workflow is in the team repos since 2026-10-01). Nothing would release a review's own rebase request any more.
+  Red, not amber: "why not red? dev ops made this check merge blocking".
+- **A check's pill opens what GitHub's Details opens for that check, nothing else.**
+  Why: the maintainer: "badges reflect CI checks and when I click on them it is the same as if I was clicking
+  details in github".
 - **Authors can overrule any finding by resolving its thread.** A resolved thread is never raised again.
 - **Leaving a setup run again saves nothing; a first setup has no Cancel.** Cancel, Escape and closing the app's
   window go back to the dashboard, and ask first only when something changed. Only Install saves.
@@ -218,6 +222,10 @@ shipped is in `CHANGELOG.md`.
   each push. Copy as prompt gives a prompt for a session already open in that repo: no repo, PR or branch line.
   Why: the maintainer: "a separate review page for the user itself, that won't display comments or status in the
   GitHub PR ... otherwise it would look like the user is leaving themselves comments".
+- **A My PRs card that needs work on the branch gives a line and a prompt, never a change on GitHub.** A branch
+  behind main (its Stale main check red, or main's head not in it) or in conflict with main says so in red, with Copy
+  as prompt; that prompt rebases and pushes with --force-with-lease, as a rebase only on the Mac changes nothing.
+  Why: the maintainer chose "only prompts ... or at least a message visible in UI red" over an Update branch button.
 - **A session that ends early says why; a private review works in a folder of its own.** A review session's window
   stays after Claude Code ends, so its error shows the exit status and the last lines of its screen; a private
   review's error never speaks of a claim or a lock. A private review in pr-watch's own clone runs in a worktree of it,

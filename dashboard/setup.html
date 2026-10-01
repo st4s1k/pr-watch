@@ -680,6 +680,7 @@ async function install() {
   const a = answers;
   if (!a.repos.length) { toast("Choose at least one repo (step 2)", true); return; }
   busy(true); $("errors").innerHTML = "";
+  const first = !S.installed && !S.dryRun;             // a first setup ends in the dashboard's tour
   render_progress([["blue", "spinner", "Checking your answers with GitHub…"]]);
   let r, confirmed = null, released = null;
   for (;;) {                                            // the guard lists what it would hold (or release) first
@@ -734,7 +735,8 @@ async function install() {
         <div class="what">${title}</div><p class="meta">${note}</p>
         ${runs ? '<button class="primary" id="openDash">Open the dashboard</button>' : ""}</div>`);
       busy(false); $("installBtn").textContent = again;
-      if (runs) { $("openDash").onclick = () => location.href = "/" + Q; if (job.ok && !S.dryRun && (firstOk || manual)) setTimeout(() => location.href = "/" + Q, 4000); }
+      const dash = "/" + Q + (first ? "#tour" : "");
+      if (runs) { $("openDash").onclick = () => location.href = dash; if (job.ok && !S.dryRun && (firstOk || manual)) setTimeout(() => location.href = dash, 4000); }
       break;
     }
   }

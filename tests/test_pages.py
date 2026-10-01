@@ -2083,6 +2083,115 @@ class Pages(unittest.TestCase):
         page.js("window.reads = 0; const real = window.fetch; window.fetch = (...a) => { reads++; return real(...a); }; load(); 0")
         self.assertEqual(page.js("reads"), 0, "its server stopped: the page reads nothing more")
 
+    TOUR_NOW = ("[$('tour').hidden, $('tourCount').textContent, $('tourTitle').textContent, $('tourNext').textContent,"
+                " $('tourMore').hidden, $('tourBack').disabled]")
+
+    def test_the_tour_lights_one_element_at_a_time_and_walks_by_keys(self):
+        """Item: a guided tour. #tour (the first setup's way to the dashboard, the app's Take the Tour) dims the page
+        and lights one element, a card next to it: the 8 essentials, "1 of 8", then an optional More part. Next, Back,
+        the arrows, Escape and Skip tour; every step points at an element of the page; a step whose element is not
+        shown is skipped; Settings → Take the tour starts it again. The card stays in the window, also on a phone, and
+        reads 4.5:1 in every theme."""
+        page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
+        steps = page.js("TOUR.map(part => part.map(step => [step.title, tourTargets(step).length]))")
+        self.assertEqual([len(part) for part in steps], [8, 9])
+        for title, found in steps[0] + steps[1]:
+            with self.subTest(step=title):
+                self.assertGreater(found, 0, "no element on the page")
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "1 of 8", "The watcher's pulse.", "Next", True, True])
+        self.assertEqual(page.js("location.hash"), "", "the tour starts once from the address")
+        lit = ("(() => { const h = $('tourHole').getBoundingClientRect(), c = $('tourCard').getBoundingClientRect();"
+               " const t = tourTargets(tourSteps[tourAt]).map(e => e.getBoundingClientRect());"
+               " return [t.every(r => r.left >= h.left && r.right <= h.right && r.top >= h.top && r.bottom <= h.bottom),"
+               " c.left >= 0 && c.right <= innerWidth && c.top >= 0 && c.bottom <= innerHeight,"
+               " c.bottom <= h.top || c.top >= h.bottom || c.right <= h.left || c.left >= h.right]; })()")
+        self.assertEqual(page.js(lit), [True, True, True], "lit, the card in the window and beside it")
+        self.assertTrue(page.js("$('page').inert && document.activeElement === $('tourNext')"))
+        page.key("ArrowRight", 39)
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["2 of 8", "How often it checks."])
+        page.key("ArrowLeft", 37)
+        self.assertEqual(page.js(self.TOUR_NOW)[1], "1 of 8")
+        for _ in range(7):
+            page.click("#tourNext")
+            self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "8 of 8", "Settings.", "Done", False, False])
+        page.click("#tourMore")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 9", "Notifications."])
+        for _ in range(8):
+            page.key("ArrowRight", 39)
+            self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
+        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 9 of 9", "Themes.", "Done", True])
+        page.js("tourBegin(1)")
+        page.key("ArrowLeft", 37)
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["8 of 8", "Settings."], "Back from More: the last essential")
+        page.js("tourBegin(0); tourAt = 6; showTourStep(); tourSteps[6] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; 0")
+        page.wait("document.getElementById('tourCount').textContent === '7 of 7'")   # the card went: so does its step
+        self.assertEqual(page.js("$('tourTitle').textContent"), "Settings.")
+        page.js("history.replaceState(null, '', location.pathname + location.search + '#errors');"
+                " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu: what it opens is on top
+        page.wait("errorsOpen()")
+        self.assertEqual(page.js("[$('tour').hidden, $('errorsPanel').contains(document.activeElement)]"), [True, True])
+        page.js("closeErrors(); render(); 0")
+        self.assertEqual(page.js("(was => { state.loading = true; const ready = tourReady(); state.loading = was; return [ready, tourReady()]; })(state.loading)"),
+                         [False, True], "a read that runs: the tour waits for the cards")
+        page.js("startTour()")
+        page.key("Escape", 27)
+        self.assertEqual(page.js("[$('tour').hidden, $('page').inert, $('settings').classList.contains('open')]"), [True, False, False])
+        page.js("$('notifySw').style.display = 'none'; $('blockerSw').style.display = 'none'; 0")   # not shown: skipped
+        page.click("#gearBtn")
+        page.wait("cfgDrawn !== ''")
+        page.click("#cfgTour")
+        page.wait("!document.getElementById('tour').hidden")
+        self.assertEqual(page.js(self.TOUR_NOW)[:2], [False, "1 of 7"])
+        self.assertFalse(page.js("$('settings').classList.contains('open')"), "Settings closes first")
+        page.js("tourBegin(1)")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 8", "One tab per repo."])
+        for theme in THEMES:
+            page.js(f"applyTheme('{theme}')")
+            colours = page.js("[...document.querySelectorAll('#tourCard .count, #tourCard p, #tourCard button:not(.primary)')].map(e =>"
+                              " [e.id || e.className, getComputedStyle(e).color, getComputedStyle(e.tagName === 'BUTTON'"
+                              " && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' ? e : $('tourCard')).backgroundColor])")
+            self.assertEqual(len(colours), 5)                # the filled Next is the dialogs' own button, checked there
+            for name, colour, under in colours:
+                with self.subTest(theme=theme, element=name):
+                    self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
+        page.click("#tourSkip")
+        self.assertTrue(page.js("$('tour').hidden"))
+        page.js("$('notifySw').style.display = ''; $('blockerSw').style.display = ''; 0")
+        for width in (390, 320):                          # a phone: the card fits and stays beside what it lights
+            page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 760, "deviceScaleFactor": 1, "mobile": False})
+            page.js(f"new Promise(done => {{ const wait = () => innerWidth === {width}"
+                    " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+            page.js("history.replaceState(null, '', location.pathname + location.search + '#tour');"
+                    " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu loads #tour
+            page.wait("!document.getElementById('tour').hidden")
+            for at in range(page.js("tourSteps.length")):
+                page.js(f"tourAt = {at}; showTourStep()")
+                with self.subTest(width=width, step=page.js("$('tourTitle').textContent")):
+                    self.assertEqual(page.js(lit), [True, True, True])
+            page.key("Escape", 27)
+        page.call("Emulation.clearDeviceMetricsOverride", {})
+        self.assertEqual(page.errors(), [])
+
+    def test_the_first_setup_ends_in_the_tour_and_a_setup_run_again_does_not(self):
+        """Item: the tour starts once after the first setup: its Open the dashboard goes to #tour; Save and
+        reinstall goes to the dashboard as before."""
+        for installed in (False, True):
+            setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+            setup.js("S.installed = %s; S.dryRun = false; step = 4; render(); post = async () => ({ok: true}); get = async path =>"
+                     " path === '/api/setup/progress' ? {done: true, ok: true, lines: ['LaunchAgent: test.pr-watch',"
+                     " 'manual checking: no check until you press Check now on the dashboard']} : Object.assign({}, S,"
+                     " {installed: true}); install().then(() => 0)" % ("true" if installed else "false"))
+            setup.click("#openDash")
+            setup.wait("location.pathname === '/' && document.querySelectorAll('.card').length > 0")
+            with self.subTest(installed=installed):
+                if installed:
+                    self.assertTrue(setup.js("new Promise(done => setTimeout(() => done($('tour').hidden), 600))"))
+                else:
+                    setup.wait("!document.getElementById('tour').hidden")
+                    self.assertEqual(setup.js(self.TOUR_NOW)[1], "1 of 8")
+            self.assertEqual(setup.errors(), [])
+
     def dialog(self, page, title):
         """The open dialog once it has this title: its rows ("li"), the line under them, its buttons, the focus."""
         page.wait(f"document.getElementById('dialog').classList.contains('open') && document.getElementById('dlgTitle').textContent === {json.dumps(title)}")

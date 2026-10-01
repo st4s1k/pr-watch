@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A guided tour after the first setup
+- **Added** After the first setup the dashboard walks you through itself: the page dims, one part stays lit, and a
+  small card next to it says what it is in a sentence or two. The 8 essentials first (the chip, its interval, Check
+  now and Pause, the guard, Automatic review, the bands, a card, Settings), then an optional **More** part.
+- **Added** **Next** / **Back**, the arrow keys, **Skip tour** and Escape; "3 of 8" says where you are. A part that is
+  not on the page (no card, no update) is skipped.
+- **Added** Take it again from ⚙ Settings → **Take the tour**, or **Take the Tour** in the app's menus.
+
 ## v1.29.0 · 2026-10-01
 
 ### Settings in sections, a sidebar on the left

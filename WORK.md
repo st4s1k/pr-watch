@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: A guided tour after the first setup (item 1).
+The queue runner (`~/Workspace/pr-watch-tools/run-queue.sh`) takes the items, one fresh session each; next: Errors, part 3 (item 1).
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -41,22 +41,11 @@ Order: size ascending (S, M, L, XL), then importance descending: bug (wrong thin
 behaviour (what runs by itself) > feature > docs > polish (and what the maintainer called not important). Each
 item says its size and kind after its title; a new item goes in by the same rule.
 
-1. **A guided tour after the first setup.** *(L · polish)* The page dims and lights up one element at a time; a small card next to it
-   explains it in one or two plain sentences, so the user understands it at once (the maintainer: not literal
-   "What / How / Why" labels; eloquent and straightforward, e.g. "The watcher's pulse. Green means it checked GitHub a
-   moment ago and the list below is current; the ring counts down to the next check."). First run: the 8 essentials
-   (chip, the interval pill, Check now, the guard, Automatic review, the bands, a card, Settings); the rest an optional
-   "More" part at the end. Next / Back / Skip tour, arrow keys and Escape,
-   "4 of 12". Stops: the health chip, the interval pill in the chip (every 1m ▾, manual), Check now and Pause, the Stale-main guard,
-   Notifications, Automatic review and its hours, the repo tabs, the bands (Your turn, Reviewing now, Author's turn),
-   a card and its pills, Unblock, Repos, Recent, Errors, Activity, Update, the theme menu, Settings; steps whose element
-   is not shown are skipped. Starts once after the first setup; again from Settings → Take the tour and the app's menu.
-   Readable in every theme and at phone width. A test checks every step points at an element that exists.
-2. **Errors, part 3.** *(XL · behaviour)* Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
+1. **Errors, part 3.** *(XL · behaviour)* Every outside call wrapped (gh, git, launchctl, notifications, files, JSON, tracker, network):
    per-repo isolation, retries with backoff for passing errors only, timeouts, atomic writes, broken state backed up
    and rebuilt. Logs folder button + support bundle. Fault tests (timeouts, 401/403/404/422/500, rate limit, bad JSON,
    broken state, read-only folders, launchctl and notification failures).
-3. **My PRs: a private review of your own PRs.** *(XL · feature)* A separate My PRs view (the maintainer: "a separate review page for
+2. **My PRs: a private review of your own PRs.** *(XL · feature)* A separate My PRs view (the maintainer: "a separate review page for
    the user itself, that won't display comments or status in the GitHub PR, all will happen in that separate view,
    otherwise it would look like the user is leaving themselves comments"). It lists your open PRs with Review now;
    with automatic review on, a new push is reviewed again (in the working hours). Nothing goes to GitHub: no lock, no

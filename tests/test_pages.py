@@ -359,7 +359,7 @@ class Pages(unittest.TestCase):
             json.dump(record, out)
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
-        self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 2", "2 findings open")
+        self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 1", "1 PR with open findings")
         why = page.js("document.querySelector('.minecard .why').textContent")
         self.assertRegex(why, r"^Reviewed at 1990000 · .+ · 3 findings, 2 open · since 1111111: 1 fixed, 1 new$")
         self.assertEqual(page.js("[...document.querySelectorAll('.ffile')].map(e => e.textContent)"),
@@ -392,7 +392,11 @@ class Pages(unittest.TestCase):
         page.wait("document.getElementById('toastText').textContent === 'api #199: f2 marked done'")
         with open(os.path.join(box.state, "self-review", "api", "199.json")) as saved:
             self.assertEqual([f["mark"] for f in json.load(saved)["findings"]], ["done", "", "not relevant"])
-        self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 1")
+        self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 1", "f3 still open")
+        page.js("(b => { b.value = 'done'; b.dispatchEvent(new Event('change')); })"
+                "(document.querySelector('select[data-id=\"f3\"]')); 0")
+        page.wait("document.getElementById('toastText').textContent === 'api #199: f3 marked done'")
+        self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs", "no badge when none is open")
         self.assertEqual(box.mutations(), [])
         page.click('[data-tab="all"]')
         self.assertEqual(page.js("[location.hash, document.querySelectorAll('.minecard').length]"), ["", 0])
@@ -401,6 +405,66 @@ class Pages(unittest.TestCase):
             .map(host => { const d = document.createElement('div'); d.innerHTML = ICON.spinner + 'Reviewing'; host.appendChild(d);
               const r = d.querySelector('svg').getBoundingClientRect(); d.remove(); return Math.round(Math.max(r.width, r.height)); })""")
         self.assertTrue(all(0 < size <= 20 for size in sizes), sizes)
+        self.assertEqual(page.errors(), [])
+
+    def test_my_prs_findings_read_cleanly_at_both_widths(self):
+        """The findings panel in normal flow: no finding's box runs into the next, nothing wider than its card at 1240
+        and 390 px, code lines wrap (no sideways scroll) and a long box folds with Show all. A file heading is the name
+        with its folder muted before it, the full path on hover. The band says "My PRs 2" with a short line under it;
+        the tab's badge counts PRs with open findings, as the other tabs count PRs."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.repo("acme/web", lambda d: d["prs"].append({"number": 82, "title": "Tidy the cart", "author": {"login": "octo-reviewer"},
+                                                        "additions": 12, "deletions": 3, "headRefOid": "0820000000000000000000000000000000000082"}))
+        path = "billing-service/src/main/java/com/example/billing/application/charging/DoubleChargeGuardService.java"
+        long_line = "final var result = chargeService.charge(order, " + ", ".join(f"argument{i}" for i in range(30)) + ");"
+        tall = "\n".join(f"line {i}: x = x + {i}" for i in range(30))
+        records = {("api", 199): {"head": "199" + "0" * 34 + "199", "findings": [
+                       {"id": "f1", "file": path, "line": 222, "problem": "The order is charged twice when the retry fires.",
+                        "fix": long_line, "mark": ""},
+                       {"id": "f2", "file": path, "line": 90, "problem": "CHARGING is never left on a timeout.", "fix": tall, "mark": ""},
+                       {"id": "f3", "file": "README.md", "line": None, "problem": "Nothing says how to run it.", "fix": "", "mark": "done"}]},
+                   ("web", 82): {"head": "082" + "0" * 34 + "082", "findings": [
+                       {"id": "f1", "file": "src/cart.js", "line": 4, "problem": "The cart is emptied twice.", "fix": "cart.clear();",
+                        "mark": ""}]}}
+        for (repo, number), record in records.items():
+            os.makedirs(os.path.join(box.state, "self-review", repo), exist_ok=True)
+            for f in record["findings"]:
+                f.update(since="earlier", link=f"https://github.com/acme/{repo}/pull/{number}")
+            with open(os.path.join(box.state, "self-review", repo, f"{number}.json"), "w") as out:
+                json.dump(dict(record, repo=repo, pr=number, reviewedAt="2026-09-25T10:00:00Z", summary="", fixed=[]), out)
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="document.querySelectorAll('.minecard .finding').length === 4")
+        self.assertEqual(page.js("[document.querySelector('.tab.on').textContent.trim(), document.querySelector('.tab.on .badge').title]"),
+                         ["My PRs 2", "PRs with open findings"], "two PRs with 2 and 1 open findings: 2")
+        self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
+                         ["My PRs 2", "Private: nothing is posted on GitHub."])
+        heading = "document.querySelector('#mine-api-199 .ffile a')"
+        self.assertEqual(page.js(f"[{heading}.querySelector('.fdir').textContent, {heading}.querySelector('.fname').textContent, {heading}.title]"),
+                         [path[:path.rindex("/") + 1], "DoubleChargeGuardService.java", path])
+        overlaps = """(() => { const boxes = [...document.querySelectorAll('.finding')].map(f => f.getBoundingClientRect()), bad = [];
+            for (let i = 1; i < boxes.length; i++) if (boxes[i].top < boxes[i - 1].bottom - 0.5 && boxes[i].left < boxes[i - 1].right) bad.push(i);
+            return bad; })()"""
+        outside = """[...document.querySelectorAll('.minecard')].flatMap(card => { const c = card.getBoundingClientRect();
+            return [...card.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect();
+              return r.width && (r.left < c.left - 0.5 || r.right > c.right + 0.5); }).map(e => e.className || e.tagName); })"""
+        sideways = "[...document.querySelectorAll('.finding pre')].filter(p => p.scrollWidth > p.clientWidth).length"
+        for width in (1240, 390):
+            with self.subTest(width=width):
+                page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": width < 700})
+                page.js("render(); 0")
+                page.wait("document.querySelectorAll('.minecard .finding').length === 4")
+                self.assertEqual(page.js(overlaps), [], "each finding below the one before")
+                self.assertEqual(page.js(outside), [], "nothing past the card's edges")
+                self.assertEqual(page.js(sideways), 0, "code lines wrap")
+                self.assertEqual(page.js("[...document.querySelectorAll('.finding .fmore')].map(b => [b.closest('.finding').id, b.hidden])"),
+                                 [["finding-api-199-f2", False]], "only the 30-line box is folded")
+        page.click("#finding-api-199-f2 .fmore")
+        self.assertEqual(page.js("[document.querySelectorAll('.fmore').length, document.querySelector('#finding-api-199-f2 pre').classList.contains('fold')]"),
+                         [0, False])
+        page.js("render(); 0")
+        self.assertEqual(page.js("document.querySelectorAll('pre.fold').length"), 0, "Show all stays after a new render")
         self.assertEqual(page.errors(), [])
 
     def test_the_chips_pill_sets_the_interval_and_needs_no_reload(self):
@@ -3028,7 +3092,8 @@ class Pages(unittest.TestCase):
         page.wait("document.querySelector('#pr-web-77') && !document.querySelector('#pr-web-77 .lockbox')")
         closes = page.js(f"when('{(now + timedelta(minutes=28)).strftime('%Y-%m-%dT%H:%M:%SZ')}')")
         self.assertEqual([text for text, _ in line("web-77")],
-                         [f"review done · open for questions until {closes} (tmux pr-watch-web-77)", "Open terminal", "Close"])
+                         [f"review done · open for questions until {closes}", "Open terminal", "Close"])
+        self.assertIn("tmux pr-watch-web-77", line("web-77")[1][1], "the session's name on Open terminal's hover")
         self.assertIn("review: next in the background", page.js("document.querySelector('#pr-api-215 .pills').textContent"))
         self.assertIn("review: at 00:00, in the background", page.js("document.querySelector('#pr-web-80 .pills').textContent"))
         path = os.path.join(box.state, "background", "sessions.json")

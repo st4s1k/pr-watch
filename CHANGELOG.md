@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### My PRs: the findings panel reads cleanly
+
+- **Fixed** Each finding sits below the one before: its text with Copy as prompt and its mark at the top right, then
+  its fix. Nothing runs into the next finding.
+- **Fixed** A file heading is the file name, with its folder before it smaller and muted. It wraps inside the card;
+  the full path shows on hover.
+- **Fixed** Code lines wrap, so nothing is cut and there is no scrollbar. A fix longer than about 12 lines folds,
+  with Show all.
+- **Changed** The session line reads "review done · open for questions until 11:13 · Open terminal · Close" on every
+  card. The session's tmux name is on Open terminal's hover.
+- **Changed** The band says "My PRs 2", with "Private: nothing is posted on GitHub." under it.
+- **Fixed** The tab's count is the PRs with open findings, as the other tabs count PRs. No count when none is open.
+
 ## v1.33.1 · 2026-10-01
 
 ### A session that dies says why; a private one never mentions a claim or lock

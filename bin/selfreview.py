@@ -13,10 +13,11 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     that head), "since": "new"|"earlier", "mark": ""|"done"|"not relevant"}], "fixed": [the earlier
                     findings this head fixed: id, file, line, problem, link (at the last head that named it)],
                     "previousHead", "pushSeen" (the newest head the watcher put in line for a pass: once per head)}
+    <pr>.seen.json  {"head"}: the newest head the watcher saw on a PR of yours never reviewed here (once per head)
 An earlier finding the pass does not name again (neither "earlier" of a finding nor in "fixed") counts as fixed: the
 review did not find it at this head. A finding that is still there keeps its id and your mark.
-With automatic review on, a PR reviewed here once is reviewed again after each push (pushed()): decided as an event
-(the working hours, the size and daily limits, its repo's Auto review), and counted then.
+With automatic review on, every PR of yours (a draft too) is reviewed here, and again after each push (news()):
+decided as an event (the working hours, the size and daily limits, its repo's Auto review), and counted then.
 """
 import fcntl
 import json
@@ -263,17 +264,34 @@ def end(config, repo, number, none=False):
                + (f": {new} new, {fixed} fixed since {record['previousHead'][:7]}" if record["previousHead"] else ""))
 
 
-def pushed(config, repo, number, head):
-    """The watcher saw `head` on a PR of yours: True once per head, when the PR was reviewed here before at another
-    head (a new push is reviewed again). Records the head, so the next check does not ask again."""
+def seen_path(config, repo_name, number):
+    """The head the watcher last saw on a PR of yours never reviewed here: its first private review once per head."""
+    return os.path.join(folder(config, repo_name), f"{int(number)}.seen.json")
+
+
+def news(config, repo, number, head):
+    """The watcher saw `head` on a PR of yours: "new" once per head while it was never reviewed here (a new PR, or
+    one open before this rule came: each gets its first private review), "pushed" once per head when it was reviewed
+    here before at another head (a new push is reviewed again), else None. Records the head, so the next check does
+    not ask again."""
     path = record_path(config, repo["name"], number)
     with locked(path):
         record = read(config, repo["name"], number)
-        if not record or not record.get("head") or head.startswith(record["head"]) or record.get("pushSeen") == head:
-            return False
-        record["pushSeen"] = head
-        prwatch.write_json(path, record)
-    return True
+        if record and record.get("head"):
+            if head.startswith(record["head"]) or record.get("pushSeen") == head:
+                return None
+            record["pushSeen"] = head
+            prwatch.write_json(path, record)
+            return "pushed"
+        seen = seen_path(config, repo["name"], number)
+        try:
+            with open(seen) as source:
+                if (json.load(source) or {}).get("head") == head:
+                    return None
+        except (OSError, ValueError, AttributeError):
+            pass
+        prwatch.write_json(seen, {"head": head})
+    return "new"
 
 
 def prompt(config, repo, number, session, name, limit, stay):

@@ -2421,8 +2421,9 @@ class PrivateReview(unittest.TestCase):
     """My PRs: a private review of your own PR (bin/selfreview.py). It runs as a background pass does, in the same
     line, but nothing goes to GitHub: its findings land in <state_dir>/self-review/. api #215 is taken out of the
     fixture, so no public pass runs beside it."""
-    cycle, set_clock, sessions, started, said, closed = (Background.cycle, Background.set_clock, Background.sessions,
-                                                         Background.started, Background.said, Background.closed)
+    cycle, set_clock, sessions, started, said, closed, stop = (
+        Background.cycle, Background.set_clock, Background.sessions, Background.started, Background.said,
+        Background.closed, Background.stop)
 
     def setUp(self):
         self.box = Sandbox()
@@ -2439,8 +2440,8 @@ class PrivateReview(unittest.TestCase):
     def record(self, number=199):
         return json.loads(self.box.state_file(f"self-review/api/{number}.json") or "null")
 
-    def reviewed(self, head):
-        return self.box.wait_for(lambda: (self.record() or {}).get("head") == head, timeout=20, step=0.1)
+    def reviewed(self, head, number=199):
+        return self.box.wait_for(lambda: (self.record(number) or {}).get("head") == head, timeout=20, step=0.1)
 
     def claude_args(self):
         return [entry["args"] for entry in self.box.lines("claude.log") if "args" in entry]
@@ -2689,11 +2690,102 @@ class PrivateReview(unittest.TestCase):
         self.assertEqual(self.started(), ["pr-watch-api-199"] * 2)
         self.assertNotIn("waits until you stop pushing", self.box.state_file("actions.log"))
 
-    def test_a_push_on_a_pr_never_reviewed_in_private_starts_nothing(self):
-        self.box.repo("acme/api", lambda data: [pr.update(headRefOid="1991" + "0" * 36) for pr in data["prs"]
-                                                if pr["number"] == 199])
+    def new_mine(self, number, head, lines=10, **fields):
+        self.box.repo("acme/api", lambda data: data["prs"].append(dict({
+            "number": number, "title": f"My change {number}", "author": {"login": "octo-reviewer"},
+            "additions": lines, "deletions": 0, "headRefOid": head}, **fields)))
+
+    def test_a_new_pr_of_yours_gets_a_private_review_by_itself_once(self):
+        """The maintainer: "why are my PRs not being reviewed?": only a PR reviewed once was reviewed again."""
+        head = "1980000000000000000000000000000000000198"
+        self.new_mine(198, head)
+        self.cycle()
+        self.assertTrue(self.reviewed(head, number=198), self.box.state_file("actions.log"))
+        self.assertIn("api PR 198: new PR: private review in line", self.box.state_file("actions.log"))
+        self.assertEqual(self.started(), ["pr-watch-api-198"])
+        self.assertEqual(self.box.mutations(), [], "nothing on GitHub")
+        self.set_clock(minutes=40)
+        self.cycle()                                                        # the same head: not in line again
+        self.assertEqual(self.started(), ["pr-watch-api-198"])
+
+    def test_a_pr_of_yours_open_before_the_update_gets_one_pass(self):
+        self.box.mine_unseen()                                              # api #199, never reviewed in private
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-199"])
+        self.stop(199)
+        self.set_clock(minutes=40)
+        self.cycle()
+        self.cycle()
+        self.assertEqual(self.started(), ["pr-watch-api-199"], "once per head, also after a Stop")
+        self.assertEqual(self.box.state_file("actions.log").count("api PR 199: new PR: private review in line"), 1)
+
+    def test_a_draft_of_yours_gets_one_too(self):
+        head = "1970000000000000000000000000000000000197"
+        self.new_mine(197, head, isDraft=True)
+        self.cycle()
+        self.assertTrue(self.reviewed(head, number=197), self.box.state_file("actions.log"))
+
+    def test_your_open_prs_go_one_at_a_time_smallest_first(self):
+        self.box.mine_unseen()                                              # api #199: 11 lines
+        self.new_mine(198, "1980000000000000000000000000000000000198", lines=3)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-198"])
+        self.assertEqual(sorted(entry["pr"] for entry in json.loads(self.box.state_file("background/queue.json"))),
+                         [199])
+        self.stop(198)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-198", "pr-watch-api-199"])
+
+    def test_a_push_on_a_new_pr_of_yours_in_line_waits_again_with_its_new_size(self):
+        self.box.edit_config(lambda c: c["auto_review"].update(quiet_minutes=5))
+        self.box.mine_unseen()
+        self.cycle()
+        [entry] = json.loads(self.box.state_file("background/queue.json"))
+        self.assertEqual((entry["lines"], entry["wait"]), (11, {"since": at()["PR_WATCH_NOW"], "pushes": True}))
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid="1991" + "0" * 36, additions=40)
+                                                for pr in data["prs"] if pr["number"] == 199])
+        self.set_clock(minutes=3)
+        self.cycle()
+        [entry] = json.loads(self.box.state_file("background/queue.json"))
+        self.assertEqual((entry["lines"], entry["at"]), (41, at(minutes=3)["PR_WATCH_NOW"]), "quiet counts from the push")
+        said = self.box.state_file("actions.log")
+        self.assertIn("api PR 199: pushed 1991000: private review in line", said)
+        self.assertEqual(self.started(), [])
+
+    def test_a_new_pr_of_yours_outside_the_working_hours_waits_for_them(self):
+        self.box.edit_config(lambda c: c.update(working_hours={"on": True, "from": "00:00", "to": "00:01"}))
+        self.box.mine_unseen()
+        self.cycle()
+        [entry] = json.loads(self.box.state_file("background/queue.json"))
+        self.assertEqual((entry["pr"], entry["why"], entry.get("private")), (199, "hours", True))
+        self.assertIn("api PR 199: new PR: private review when the working hours start", self.box.state_file("actions.log"))
+        self.assertEqual((self.started(), self.box.state_file("review-count.json")), ([], ""), "counted when they start")
+
+    def test_automatic_review_off_reviews_no_new_pr_of_yours(self):
+        self.box.mine_unseen()
+        self.box.edit_config(lambda c: c["auto_review"].update(enabled=False))
         self.cycle()
         self.assertEqual((self.started(), self.record()), ([], None))
+        self.assertEqual(self.box.state_file("background/queue.json") or "[]", "[]")
+
+    def test_a_new_pr_of_yours_over_the_size_limit_is_said_and_not_reviewed(self):
+        self.box.edit_config(lambda c: c["auto_review"].update(max_lines=5))
+        self.box.mine_unseen()
+        self.cycle()
+        self.cycle()
+        said = self.box.state_file("actions.log")
+        self.assertEqual(len(re.findall(r"api PR 199: new PR: no private review: ", said)), 1, said)
+        self.assertEqual(self.started(), [])
+
+    def test_a_new_pr_of_yours_asked_for_already_is_not_put_in_line_again(self):
+        self.box.mine_unseen()
+        now = self.review_mine(FAKE_CLAUDE="hang")                          # Review now before the watcher saw it
+        self.assertEqual(now.stdout, "api #199: review starting in the background\n", now.stderr)
+        self.assertTrue(self.box.wait_for(lambda: "pr-watch-api-199" in self.sessions(), step=0.1))
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.box.state_file("background/queue.json") or "[]", "[]")
+        self.assertNotIn("new PR", self.box.state_file("actions.log"))
+        self.assertEqual(sum(json.loads(self.box.state_file("review-count.json")).values()), 1, "counted once")
 
 
 class MineLast(unittest.TestCase):
@@ -2732,6 +2824,16 @@ class MineLast(unittest.TestCase):
         self.cycle(FAKE_CLAUDE="hang")
         self.assertEqual(self.started(), ["pr-watch-api-220", "pr-watch-api-221", "pr-watch-api-199"],
                          "yours once none of theirs waits")
+
+    def test_a_new_pr_of_yours_waits_behind_a_teammate_pr_that_came_in_with_it(self):
+        self.box.mine_unseen()                                              # api #199: 11 lines
+        self.new_pr(220, 50)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-220"])
+        self.assertIn("api#199", self.line(), "yours in line, behind the teammate's")
+        self.stop(220)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-220", "pr-watch-api-199"])
 
     def test_review_now_on_yours_with_a_teammate_pr_waiting_says_it_waits_for_the_others(self):
         self.new_pr(220, 5)

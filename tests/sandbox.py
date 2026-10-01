@@ -309,12 +309,22 @@ class Sandbox:
     def background_on(self):
         """Background review sessions on: auto_review.background, and a pr-review skill in ~/.claude/skills (a stub:
         the fake claude does the pass). No wait for a quiet PR (quiet_minutes 0): a pass starts at the check that
-        queued it; the tests of the wait set it."""
+        queued it; the tests of the wait set it. Your own api #199 counts as seen at its fixture head (its first private
+        review was decided already: bin/selfreview.py's <pr>.seen.json), so no private pass runs beside the others;
+        the tests of that first review take it away (mine_unseen())."""
         self.edit_config(lambda c: c["auto_review"].update(background=True, quiet_minutes=0))
+        seen = os.path.join(self.state, "self-review", "api")
+        os.makedirs(seen, exist_ok=True)
+        with open(os.path.join(seen, "199.seen.json"), "w") as out:
+            json.dump({"head": "1990000000000000000000000000000000000199"}, out)
         skill = os.path.join(self.home, ".claude", "skills", "pr-review")
         os.makedirs(skill, exist_ok=True)
         with open(os.path.join(skill, "SKILL.md"), "w") as out:
             out.write("---\nname: pr-review\n---\nA stub for the tests.\n")
+
+    def mine_unseen(self):
+        """Your own api #199 as a PR never seen: the next check decides its first private review."""
+        os.remove(os.path.join(self.state, "self-review", "api", "199.seen.json"))
 
     def jobs(self):
         """The pids of the jobs the fake launchctl started (bootstrap with RunAtLoad, kickstart), and of the sessions the

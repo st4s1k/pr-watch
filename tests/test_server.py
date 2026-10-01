@@ -2499,7 +2499,7 @@ class BackgroundSessions(unittest.TestCase):
         self.assertIn("api PR 199: private review asked for from the dashboard", self.box.state_file("actions.log"))
         record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "findings": [
             {"id": "f1", "file": "a.py", "line": 2, "problem": "One.", "fix": "", "since": "new", "mark": ""}], "fixed": []}
-        os.makedirs(os.path.join(self.box.state, "self-review", "api"))
+        os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
         with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump(record, out)
         code, answer = self.api.call("/api/action", {"action": "mark-finding", "repo": "api", "pr": 199, "id": "f1",

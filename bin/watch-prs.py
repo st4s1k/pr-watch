@@ -113,7 +113,7 @@ A PR needs a pass when, compared with the last mark:
 Prints nothing when nothing changed. Closed and merged PRs are dropped from the state file.
 With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>": the open PRs that are not the
 reviewer's own (the watcher reads it for its health file), then "# mine <pr> <head> <lines>" for each of the
-reviewer's own open PRs (a push there is reviewed again in private), and "# listed <pr> ..." when the PR list came
+reviewer's own open PRs (each reviewed in private, again after a push), and "# listed <pr> ..." when the PR list came
 back full (prwatch.PR_LIST_LIMIT: older open PRs may be missing from it); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
 "# unreachable <host> <error>" for a host a call could not reach (prwatch.OUT_OF_REACH).
 State: <state_dir>/review/<name>.json: per PR the head, the default branch and the time of the mark, and
@@ -1204,7 +1204,7 @@ def main():
                 print(line)
             if os.environ.get("PR_WATCH_COUNT") == "1":
                 print(f"# open {count}")
-                for number, head, size in mine:           # your own PRs: a push is reviewed again in private
+                for number, head, size in mine:           # your own PRs: reviewed in private, again after a push
                     print(f"# mine {number} {head} {size}")
                 if listed is not None:                    # a full list: the PRs it left out are not closed
                     print("# listed " + " ".join(map(str, sorted(listed))))

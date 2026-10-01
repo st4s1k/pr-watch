@@ -26,9 +26,9 @@ Usage:
                                          nothing goes to GitHub): a head not reviewed in private yet, the size and
                                          daily limits (one in line already: sent to the front of yours, as Go
                                          first); the dashboard's My PRs page has the same button. With
-                                         automatic review on, a PR reviewed so once is reviewed again after each
-                                         push (the watcher's check, decided as an event: pushed_mine), once
-                                         your pushes stop (the wait below, with no threads read)
+                                         automatic review on, every PR of yours gets one by itself (a draft too),
+                                         and again after each push (the watcher's check, decided as an event:
+                                         pushed_mine), once your pushes stop (the wait below, no threads read)
     background.py end-all [--by <who>]   every session, as Stop or Close, and the timer (uninstall.sh, the app's
                                          Quit: nothing closes them later)
     background.py timer                  the time keeper (below); the watcher starts it
@@ -1497,21 +1497,33 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
 
 
 def pushed_mine(config, repo, number, head, lines):
-    """The watcher saw `head` on a PR of yours: one reviewed in private before, at another head, goes in line again
-    (with automatic review on), decided as an event: the working hours, the size and daily limits, its repo's Auto
-    review, counted when it is decided "auto". Once per head. Returns what to log."""
-    if not active(config)[0] or not selfreview.pushed(config, repo, number, head):
+    """The watcher saw `head` on a PR of yours: one never reviewed in private (a new PR, or one open before) or one
+    reviewed before at another head (a push) goes in line (with automatic review on), decided as an event: the
+    working hours, the size and daily limits, its repo's Auto review, counted when it is decided "auto". Once per
+    head; one never reviewed whose private review runs or was asked for (Review now) is left as it is, one in line
+    already takes the new head as a push. Returns what to log."""
+    if not active(config)[0]:
         return []
+    what = selfreview.news(config, repo, number, head)
+    if not what:
+        return []
+    key, tag = f"{repo['name']}#{number}", f"{repo['name']} PR {number}"
+    event = f"pushed {head[:7]}"
+    if what == "new":
+        found = listing(config)
+        waiting = found["queue"].get(key)
+        if (waiting or {}).get("asked") or (found["sessions"].get(key) or {}).get("phase") == "reviewing":
+            return []
+        event = event if waiting else "new PR"
     auto, text = prwatch.review_decision(config, repo, lines)
-    tag = f"{repo['name']} PR {number}"
     if auto:
         prwatch.count_auto(config)
         said = queue(config, repo, number, lines, "auto", private=True, pushed=True)
-        return [(f"{tag}: pushed {head[:7]}: private review in line", None)] + said
+        return [(f"{tag}: {event}: private review in line", None)] + said
     if text.startswith(prwatch.OUTSIDE):
         queue(config, repo, number, lines, "hours", private=True, pushed=True)   # a push at 07:58 and one at 08:02:
-        return [(f"{tag}: pushed {head[:7]}: private review when the working hours start", None)]   # one pass
-    return [(f"{tag}: pushed {head[:7]}: no private review: {why_not(config, repo, lines, text)}", None)]
+        return [(f"{tag}: {event}: private review when the working hours start", None)]   # one pass
+    return [(f"{tag}: {event}: no private review: {why_not(config, repo, lines, text)}", None)]
 
 
 def ahead(entry):

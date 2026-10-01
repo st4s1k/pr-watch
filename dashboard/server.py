@@ -1404,8 +1404,9 @@ def menu_summary():
     config = settings_now()
     health = prwatch.read_health(config).get("repos") or {}
     reviewing = set(prwatch.live_claims(config))
+    running = background.listing(config)["running"]     # the passes of this Mac: the app's Quit names them first
     reviewing |= {(repo, int(number)) for repo, number in
-                  (key.rsplit("#", 1) for key in background.listing(config)["running"]) if number.isdigit()}
+                  (key.rsplit("#", 1) for key in running) if number.isdigit()}
     now = datetime.now(timezone.utc)
     for repo in last_cards():
         if repo.get("fetchedAt") and (now - utc(repo["fetchedAt"])).total_seconds() < LOCK_STUCK:
@@ -1418,6 +1419,7 @@ def menu_summary():
             "manual": not w["interval"], "checking": w["checking"],
             "critical": prwatch.errors_summary(WATCH_DIR)["worst"] == "critical",
             "yourTurn": sum(1 for key in waiting if key not in reviewing),
+            "running": [key.replace("#", " #") for key in running],
             "update": info.get("newVersion") if info.get("behind") else None}
 
 
@@ -1845,7 +1847,7 @@ def follow_config(old, config):
     what it did."""
     off = prwatch.off_state(old)
     if off and not prwatch.off_state(config):             # a new state folder: the watcher stays off there too
-        prwatch.set_off(config, off["since"])
+        prwatch.set_off(config, off["since"], off["by"])
     try:
         with open(os.path.join(HOME, "Library", "LaunchAgents", old["label"] + ".plist")) as current:
             same = current.read() == prwatch.render_plist(config)

@@ -140,6 +140,13 @@ shipped is in `CHANGELOG.md`.
   An update or a Settings change keeps it off; Install turns it on. Off by choice is never an error.
   Why: the maintainer: "I want a power up / shut down button for the watcher"; Pause keeps updates going on
   purpose, so "off" needed its own control.
+- **Quit stops everything; opening the app starts it again.** The app's Quit (⌘Q, the menus, the panel, a logout) is
+  Shut down marked "quit", every review session and the timer ended and the dashboard stopped, then the app quits; a
+  running review is named first (Quit / Cancel). Opening the app (by hand or at login) powers it on, unless you had
+  pressed Shut down before: that stays until Power on. An update's relaunch and an uninstall keep their own paths; a
+  checkout without the app is unchanged.
+  Why: the maintainer: "quit is dangerous, it should shut down everything on quit"; the watcher went on checking,
+  reviewing and updating with no icon left to show it.
 - **Grey cards always say why, in a line over both columns** (PRs, Repos, Recent), blurred under it: a read that runs
   (and since when), a read that failed (with Retry), a server that restarts or stopped. The header, the controls and
   the tabs row stay usable; the line goes the moment fresh data comes.

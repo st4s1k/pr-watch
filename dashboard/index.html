@@ -746,7 +746,7 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
     </div>
   </div>
   <nav class="pfoot" id="panelFoot" aria-label="More">
-    <a id="panelDash">Dashboard</a><button class="linkbtn" id="panelLogs" data-logs="events" title="What the watcher saw and what pr-watch did, in the Logs window">Logs</button><a id="panelErrors">Errors</a><a id="panelSettings">Settings</a><button class="linkbtn" id="panelQuit" hidden>Quit</button>
+    <a id="panelDash">Dashboard</a><button class="linkbtn" id="panelLogs" data-logs="events" title="What the watcher saw and what pr-watch did, in the Logs window">Logs</button><a id="panelErrors">Errors</a><a id="panelSettings">Settings</a><button class="linkbtn" id="panelQuit" title="Quit PR Watch: checks, reviews and updates stop until you open it again" hidden>Quit</button>
   </nav>
 </div>
 <div class="modal" id="settings">
@@ -3905,7 +3905,7 @@ $("checkUpd").onclick = checkForUpdates;
 const TOUR = [[
   {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check."},
   {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or Manual: then it checks only when you ask. Outside your working hours it checks slower, and the same menu sets how often."},
-  {at: "#powerBtn", title: "Shut down and Power on.", text: "Shut down stops everything: checks, reviews and updates, also after a restart, until you press Power on. Pause, next to it, keeps the updates going."},
+  {at: "#powerBtn", title: "Shut down and Power on.", text: "Shut down stops everything: checks, reviews and updates, also after a restart, until you press Power on. Quitting the app stops everything too, and opening it again powers it on. Pause, next to it, keeps the updates going."},
   {at: ["#pauseBtn", "#runBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away. Pause stops the checks and the notifications until you resume; updates still come."},
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},

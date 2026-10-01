@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Quit stops everything; opening the app starts it again
+- **Changed** Quit (⌘Q, the menus, the panel's Quit, a logout) stops everything as Shut down does, then quits: the
+  watcher, the review sessions, the review timer and the dashboard. A running review is named first (Quit / Cancel).
+  The menus say "Quit PR Watch (stops watching)".
+- **Changed** Opening the app, by hand or at login, powers the watcher on again, unless you had pressed Shut down
+  before you quit: that stays off until Power on. An update's restart leaves the watcher as it was.
+- **Added** `pr-watch-ctl.sh quit` and `reopen`, the same in a terminal.
+
 ## v1.43.1 · 2026-10-01
 
 ### A broken config.json never takes the dashboard down

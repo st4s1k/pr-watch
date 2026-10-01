@@ -41,6 +41,11 @@ now checks) and 1 min to 1 hour. It says the interval in force, also one set in 
 **Turn the watcher off.** **Shut down**, first in the controls row: no PR checks, no reviews, no updates, also after a
 restart, until **Power on**.
 
+**Quit the app.** Quit (⌘Q, the menus, the panel) stops everything as Shut down does, then quits: the watcher, the
+review sessions and the dashboard. A running review is named first (Quit / Cancel). Opening the app again, by hand
+or at login, powers the watcher on, unless you had pressed Shut down before you quit: then it stays off until
+**Power on**.
+
 - It asks first about a review that runs (let it finish, or stop it).
 - The dashboard stays open.
 
@@ -127,6 +132,7 @@ stopped or failed.
 | Check now | `bin/pr-watch-ctl.sh run` |
 | See the status, the version and any update | `bin/pr-watch-ctl.sh status` |
 | Shut down / power on | `pr-watch-ctl.sh shutdown` / `power-on` |
+| Stop everything, as the app's Quit | `pr-watch-ctl.sh quit` (`reopen` powers it on again) |
 | Pause / resume | `pr-watch-ctl.sh pause [seconds]` / `resume` |
 | Silence notifications | `pr-watch-ctl.sh notify-off` |
 | Send a test notification | `bin/pr-watch-ctl.sh notify-test` |
@@ -294,7 +300,8 @@ reviewed now.
 **A right click** (or Control-click) opens the plain menu: **Open Dashboard**, **Check Now**, **Pause** / **Resume**,
 **Settings…** and **Open at Login** (on from the first launch).
 
-Closing the window keeps the app in the menu bar. Quitting it leaves the watcher running, as it is a background job.
+Closing the window keeps the app in the menu bar. Quitting it stops everything (see **Quit the app** above); opening it
+again powers the watcher on.
 
 ## Open on your phone
 

@@ -126,9 +126,9 @@ class Source(unittest.TestCase):
         self.assertIn("window.delegate = self", self.swift)
         self.assertIn("leaveSetup { close in if close { sender.close() } }", self.method("windowShouldClose"))
         quit = self.method("applicationShouldTerminate")
-        for line in ("if relaunching || uninstalled { return .terminateNow }", "leaveSetup { quit in sender.reply(toApplicationShouldTerminate: quit) }",
-                     "return .terminateLater"):
+        for line in ("leaveSetup { go in", "guard go else { answer(false); return }", "return .terminateLater"):
             self.assertIn(line, quit)
+        self.assertLess(quit.index("leaveSetup"), quit.index("self.askQuit"), "the setup asks first")
         # Settings… and Take the Tour are in both menus, Update to … in the menu-bar menu
         for name, where in (("showSettings", "settings"), ("showUpdate", "update"), ("showTour", "tour")):
             self.assertIn(f'leaveSetup {{ go in if go {{ self.show(hash: "{where}", activate: true) }} }}', self.method(name))
@@ -138,6 +138,39 @@ class Source(unittest.TestCase):
             self.assertIn(item, self.swift)
         relaunch = self.method("relaunch")
         self.assertLess(relaunch.index("relaunching = true"), relaunch.index("NSApp.terminate(nil)"), "an update does not ask")
+
+    def test_quit_stops_everything_and_opening_the_app_starts_it_again(self):
+        """Item: "quit is dangerous, it should shut down everything on quit". Quit (⌘Q, both menus, the panel, a
+        logout) runs pr-watch-ctl.sh quit before it quits, with its windows and icon gone at once; a running review is
+        named first and Cancel keeps everything; a logout asks nothing. An update's relaunch, an uninstall and an app
+        that never started go at once. Its start powers the watcher on (reopen), not on an update's relaunch."""
+        quit = self.method("applicationShouldTerminate")
+        self.assertIn("if relaunching || uninstalled || uninstalling || stopped || window == nil { return .terminateNow }",
+                      quit)
+        for line in ("guard yes else { answer(false); return }", "self.stopEverything { answer(true) }"):
+            self.assertIn(line, quit)
+        ask = self.method("askQuit")
+        for line in ("if loggingOut { go(true); return }", 'api("/api/summary", timeout: 5)',
+                     "let running = (fresh ?? self.summary)?.running ?? []", "if running.isEmpty { go(true); return }",
+                     '"A review of \\(names) is running: it stops now."',
+                     '" Checks, reviews and updates stop until you open \\(bundleName) again."',
+                     'alert.addButton(withTitle: "Quit")', 'alert.addButton(withTitle: "Cancel")',
+                     "go(alert.runModal() == .alertFirstButtonReturn)"):
+            self.assertIn(line, ask)
+        stop = self.method("stopEverything")
+        for line in ("quitting = true", "window.orderOut(nil)", "status.isVisible = false",
+                     'task.arguments = [home + "/bin/pr-watch-ctl.sh", "quit"]', 'env["PR_WATCH_ANY_CONFIG"] = "1"',
+                     "if server?.isRunning == true { server?.terminate() }", "asyncAfter(deadline: .now() + 120) { finish() }"):
+            self.assertIn(line, stop)
+        self.assertIn("forKeyword: AEKeyword(kAEQuitReason)", quit)
+        self.assertIn("self.askQuit(loggingOut: loggingOut)", quit)
+        self.assertIn("if quitting { return false }", self.method("applicationShouldHandleReopen"))
+        self.assertIn("if first && !self.quitting { self.serverFailed() }", self.method("startServer"))
+        self.assertIn("if relaunched == nil { reopenWatcher() }", self.method("applicationDidFinishLaunching"))
+        self.assertIn('task.arguments = [home + "/bin/pr-watch-ctl.sh", "reopen"]', self.method("reopenWatcher"))
+        self.assertEqual(self.swift.count('"Quit \\(bundleName) (stops watching)"'), 2, "both menus say what it does")
+        self.assertNotIn('"Quit \\(bundleName)",', self.swift)
+        self.assertIn('if message.body as? String == "quit" { NSApp.terminate(nil); return }', self.swift)
 
     def test_an_update_relaunches_within_seconds_of_the_swap(self):
         """Item: the app restarts by itself within seconds of an update's swap: a stat of its binary every 2 s (no
@@ -156,7 +189,7 @@ class Source(unittest.TestCase):
         starts no dashboard again; once done the login item goes, and any quit moves the app to the Trash."""
         self.assertIn('NSMenuItem(title: "Uninstall \\(bundleName)…", action: #selector(showUninstall(_:))', self.swift)
         self.assertIn('self.show(hash: "uninstall", activate: true)', self.method("showUninstall"))
-        self.assertIn("if uninstalling { return }", self.method("poll"))
+        self.assertIn("if uninstalling || quitting { return }", self.method("poll"))
         handler = self.method("userContentController")
         for line in ('case "uninstall-start": uninstalling = true', 'case "uninstalled-keep": uninstalledHere(keep: true, trash: true)',
                      'case "uninstalled-all": uninstalledHere(keep: false, trash: true)', 'case "uninstall-quit": NSApp.terminate(nil)'):
@@ -169,7 +202,7 @@ class Source(unittest.TestCase):
         self.assertIn("guard trashOnQuit, checkoutHome == nil else { return }", leaving)
         self.assertIn("FileManager.default.trashItem(at: Bundle.main.bundleURL, resultingItemURL: nil)", leaving)
         self.assertIn("if uninstalled { NSApp.terminate(nil); return false }", self.method("windowShouldClose"))
-        self.assertIn("if starting || uninstalling { return }", self.method("startServer"))
+        self.assertIn("if starting || uninstalling || quitting { return }", self.method("startServer"))
         # run elsewhere (a browser, uninstall.sh): SIGUSR1 or SIGUSR2 (prwatch.stop_running); it quits, not trashed
         told = self.method("listenForUninstall")
         for line in ("[(SIGUSR1, true), (SIGUSR2, false)]", "self?.uninstalledHere(keep: keep, trash: false)", "NSApp.terminate(nil)"):
@@ -472,7 +505,7 @@ class Built(unittest.TestCase, App):
         code, summary = client.call("/api/summary")
         self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "manual": False,
                                                  "checking": False, "critical": False, "yourTurn": waiting,
-                                                 "update": None}))
+                                                 "running": [], "update": None}))
         self.assertEqual(client.call("/api/status")[1]["update"]["version"], "v1.0.0")
         self.assertEqual(files_in(self.app), before, "nothing is written into the app (no __pycache__)")
 

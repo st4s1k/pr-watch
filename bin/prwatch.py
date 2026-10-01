@@ -30,8 +30,9 @@ As a command (used by the shell scripts):
     prwatch.py pause-write <seconds>     write the pause file (0 = until resumed); prints when it ends
     prwatch.py pause-clear               remove the pause file
     prwatch.py pause-state               "since <iso> until <iso|resume>" while paused, else nothing
-    prwatch.py off-write [<since>] | off-clear | off-state   the Shut down marker: write it, remove it, or
-                                         print its "since <iso>" while the watcher is off (nothing when on)
+    prwatch.py off-write [<since>] [--by quit] | off-clear | off-state   the Shut down marker: write it, remove
+                                         it, or print its "since <iso> by <shut down|quit>" while the watcher is
+                                         off (nothing when on)
     prwatch.py wait-idle [<seconds>]     waits (45 s) for a running check or update step to end; exit 1: still runs
     prwatch.py last-end                  when the last check ended (a stamp), else nothing
     prwatch.py stop-running [--except <pid>] [--leave-app] [--purge]   the uninstall's stop: this install's app
@@ -978,19 +979,21 @@ def off_path(config):
 
 
 def off_state(config):
-    """{"since"} while the watcher is shut down (Shut down on the dashboard: out of launchd, disabled, also after a
-    restart), else None. Pause stops only the PR checks; off stops everything, updates too."""
+    """{"since", "by"} while the watcher is shut down (out of launchd, disabled, also after a restart), else None.
+    "by": "shut down" (Shut down on the dashboard: off until Power on) or "quit" (the app's Quit: opening the app
+    powers it on again). Pause stops only the PR checks; off stops everything, updates too."""
     try:
         with open(off_path(config)) as off:
             info = json.load(off)
     except (OSError, ValueError):
         return None
-    return {"since": info.get("since") if isinstance(info, dict) else None}
+    info = info if isinstance(info, dict) else {}
+    return {"since": info.get("since"), "by": "quit" if info.get("by") == "quit" else "shut down"}
 
 
-def set_off(config, since=None):
+def set_off(config, since=None, by="shut down"):
     os.makedirs(config["state_dir"], exist_ok=True)
-    write_json(off_path(config), {"since": since or now()})
+    write_json(off_path(config), {"since": since or now(), "by": by})
 
 
 def wait_idle(config, seconds):
@@ -2911,7 +2914,9 @@ def main():
     elif action == "pause-clear":
         clear_paused(config)
     elif action == "off-write":
-        set_off(config, sys.argv[2] if len(sys.argv) > 2 else None)
+        by = sys.argv[sys.argv.index("--by") + 1] if "--by" in sys.argv[:-1] else "shut down"
+        since = [arg for arg in sys.argv[2:] if arg not in ("--by", by)][:1]
+        set_off(config, since[0] if since and since[0] else None, by)
     elif action == "wait-idle":
         sys.exit(0 if wait_idle(config, int(sys.argv[2]) if len(sys.argv) > 2 else 45) else 1)
     elif action == "off-clear":
@@ -2919,7 +2924,7 @@ def main():
     elif action == "off-state":
         off = off_state(config)
         if off:
-            print(f"since {off['since']}")
+            print(f"since {off['since']} by {off['by']}")
     elif action == "pause-state":
         held = pause_state(config)
         if held:

@@ -73,8 +73,10 @@ stopped or failed.
 - The findings show per file: what is wrong, a small fix, a link to the line on GitHub; a long fix folds, **Show
   all** opens it. Mark each **Done** or **Not relevant**; the tab's count is the PRs with findings still open.
 - **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: a prompt to paste into a coding
-  assistant session already open in that repo. It fixes only that, adds or fixes the test, runs the tests, and does
-  not push.
+  assistant session already open in that repo. It fixes only that, adds or fixes the test, runs the tests, then
+  commits and pushes: the next review reads GitHub, so a fix only on your Mac is one it cannot see. While findings
+  are open at the reviewed head the card says *"Fixed them? Commit and push: the next review starts by itself."*
+  (with the repo's Auto review off: *"..., then Review now."*).
 - A branch behind main says so in red under its status: *"Behind main (a718468): rebase on main and force-push, so
   the checks run on it."* (the repo's Stale main check is red, or, without that workflow, main's head is not in the
   branch), or *"Conflicts with main: ..."*. Its **Copy as prompt** rebases on `origin/main`, runs the tests and pushes

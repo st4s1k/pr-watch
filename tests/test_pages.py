@@ -345,6 +345,13 @@ class Pages(unittest.TestCase):
         box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         head = "1990000000000000000000000000000000000199"
         link = f"https://github.com/acme/api/blob/{head}/src/retry.py#L42"
+        hint = lambda on: "Fixed them? Commit and push" + (": the next review starts by itself." if on else ".")
+        # the card with background reviews on or off, its repo's Auto review on or off
+        card = ("((pr, on, repoOn = true) => { const was = [state.background, state.repos]; state.background ="
+                " Object.assign({}, was[0], {active: on}); state.repos = was[1].map(r => Object.assign({}, r,"
+                " r.name === pr.repo ? {autoReview: repoOn} : {})); const d = document.createElement('div');"
+                " d.innerHTML = mineCard(pr); [state.background, state.repos] = was;"
+                " const line = d.querySelector('.pushhint'); return line && line.textContent; })")
         record = {"repo": "api", "pr": 199, "head": head, "reviewedAt": "2026-09-25T10:00:00Z", "summary": "",
                   "previousHead": "1" * 40, "fixed": [{"id": "f1", "file": "src/client.py", "line": 8, "problem": "No timeout."}],
                   "findings": [
@@ -371,6 +378,17 @@ class Pages(unittest.TestCase):
                          [[False, False, ""], [False, True, ""], [True, False, "not relevant"]])
         self.assertIn("Fixed since 1111111: 1", page.js("document.querySelector('.findings details').textContent"))
         self.assertEqual(page.js("document.querySelectorAll('.minecard [data-revmine]').length"), 0, "its head is reviewed")
+        # its head reviewed, findings open: push the fix, the next review reads GitHub (with automatic review off: Review now)
+        self.assertEqual(page.js("document.querySelector('.minecard .pushhint').textContent"),
+                         hint(page.js("state.background.active")))
+        self.assertEqual([page.js(f"{card}(Object.assign({{}}, state.myPrs[0], {{current: false}}), {on})") for on in ("true", "false")],
+                         [None, None], "pushed since the review: no hint")
+        self.assertEqual([page.js(f"{card}(state.myPrs[0], {on})") for on in ("true", "false")], [hint(True), hint(False)])
+        self.assertEqual(page.js(f"{card}(state.myPrs[0], true, false)"), "Fixed them? Commit and push, then Review now.",
+                         "its repo's Auto review off: a push starts nothing by itself")
+        self.assertEqual([page.js(f"{card}(Object.assign({{}}, state.myPrs[0], {extra}), true)")
+                          for extra in ("{background: {phase: 'reviewing', startedAt: '2026-09-25T10:00:00Z'}}",
+                                        "{queued: {place: 1}}")], [None, None], "no hint while it runs or waits in line")
         page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
                 " value: {writeText: text => { copied.push(text); return Promise.resolve(); }}}); 0")
         row = "document.querySelector('[data-copy-id=\"f2\"]')"
@@ -380,13 +398,14 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.wait("copied.length && copied[0]"),
                          "Fix this review finding:\nsrc/retry.py:42\nThe retry never stops.\n\nThe fix:\n"
                          "for attempt in range(3):\n\nChange only what this needs, add or fix the test, run the tests, "
-                         "do not push.")
+                         "then commit and push.")
         page.click(".fhead [data-copy]")
         self.assertEqual(page.wait("copied.length > 1 && copied[1]"),
                          "Fix these review findings:\n\n1. src/retry.py:42\nThe retry never stops.\n\nThe fix:\n"
                          "for attempt in range(3):\n\n2. src/retry.py:50\nThe wait does not grow.\n\nThe fix:\n"
                          "time.sleep(2 ** attempt)\n\nChange only what these need, add or fix the tests, run the tests, "
-                         "do not push.", "the open ones only")
+                         "then commit and push.", "the open ones only")
+        self.assertNotIn("do not push", page.js("promptOf(state.myPrs[0].review.findings)"))
         page.js("(b => { b.value = 'done'; b.dispatchEvent(new Event('change')); })"
                 "(document.querySelector('select[data-id=\"f2\"]')); 0")
         page.wait("document.getElementById('toastText').textContent === 'api #199: f2 marked done'")
@@ -397,6 +416,7 @@ class Pages(unittest.TestCase):
                 "(document.querySelector('select[data-id=\"f3\"]')); 0")
         page.wait("document.getElementById('toastText').textContent === 'api #199: f3 marked done'")
         self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs", "no badge when none is open")
+        self.assertEqual(page.js("document.querySelectorAll('.minecard .pushhint').length"), 0, "no hint when none is open")
         self.assertEqual(box.mutations(), [])
         page.click('[data-tab="all"]')
         self.assertEqual(page.js("[location.hash, document.querySelectorAll('.minecard').length]"), ["", 0])

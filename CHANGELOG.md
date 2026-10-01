@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### My PRs: the prompts push, so the next review sees the fix
+
+- **Changed** **Copy as prompt** and **Copy all as prompt** end with "then commit and push", no longer "do not push":
+  the private review reads GitHub, so a fix left only on your Mac kept the old findings on the card.
+- **Added** a card reviewed at its current head, with findings still open, says under its status: "Fixed them?
+  Commit and push: the next review starts by itself." With the repo's Auto review off: "..., then Review now."
+
 ## v1.35.0 · 2026-10-01
 
 ### My PRs: a PR behind main says so, with a prompt to rebase

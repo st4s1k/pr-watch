@@ -187,8 +187,9 @@ It goes in line after every pass on someone else's PR: yours never makes theirs 
   No claim, no lock, no comment, no approval: nothing reaches GitHub.
 - It writes its findings to `<state_dir>/self-review/<repo>/<pr>.new.json`; `self-end` reads them into
   `<pr>.json`, the record the page shows (findings, what the last push fixed, your marks).
-- With automatic review on, the watcher puts a PR reviewed there once in line again after each push, decided as an
-  event: working hours, size and daily limits, the repo's Auto review switch.
+- With automatic review on, the watcher puts every PR of yours in line once per head: one never reviewed there (a
+  new PR, a draft, one open before this rule came), and one reviewed before after each push, decided as an event:
+  working hours, size and daily limits, the repo's Auto review switch. Several go one at a time, smallest first.
 - That pass waits until you stop pushing: it starts once `quiet_minutes` (5) pass with no new push, or at
   3 × `quiet_minutes` after the first push at most. The card says **In line · waits until you stop pushing · starts
   16:07**. One that runs goes on; a push meanwhile gets one more, after the same wait. **Review now** does not wait.

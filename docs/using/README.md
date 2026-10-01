@@ -102,8 +102,9 @@ stopped or failed.
   branch), or *"Conflicts with main: ..."*. Its **Copy as prompt** rebases on `origin/main`, runs the tests and pushes
   with `git push --force-with-lease`: a rebase only on your Mac changes nothing on GitHub. Nothing goes to GitHub from
   the page. The line goes at the next read once the branch has main's head.
-- With automatic review on, a PR reviewed there once is reviewed again after each push, in the working hours, within
-  the size and daily limits. The card then says what the push fixed and what is new.
+- With automatic review on, every PR of yours gets a private review by itself (a draft too), and again after each
+  push, in the working hours, within the size and daily limits. The card then says what the push fixed and what is
+  new. **Review now** is there for a PR you want sooner.
 - It counts toward the daily limit, and runs one at a time with the other reviews, after the ones waiting in line.
 
 **Change the look.** The theme button next to ⚙ Settings, or ⚙ Settings → **Theme**, in two groups:

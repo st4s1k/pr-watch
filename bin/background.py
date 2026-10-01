@@ -76,7 +76,8 @@ At the end of each cycle, tick():
     prompt says to run one plain command per call), in repos[].folder, else in
     <state_dir>/checkouts/<repo>, a clone pr-watch keeps (gh repo clone the first time; marked trusted for Claude
     Code in ~/.claude.json, so the first review there does not stop at "Is this a project you trust?"), never a
-    folder of yours it was not given. Before each start `git fetch origin` there, so the pass compares with today's main; the first
+    folder of yours it was not given. A private review (My PRs) in pr-watch's own clone runs in a worktree of it of
+    its own, one per pass (own_copy()), removed when its session closes. Before each start `git fetch origin` there, so the pass compares with today's main; the first
     clone and the fetch run outside the lock, so a release or a Stop does not wait for them. A Claude Code that is
     not logged in (`claude auth status`) is "not started", not left at its login screen.
     A PR that could not start stays in line and is tried again at the next cycle; each reason is said once
@@ -153,9 +154,13 @@ questions. \
 This window closes {stay} minutes after the release."""
 
 
-DIED = "{tag}: background review failed: the session ended before its pass did"
-OVER = "{tag}: background review stopped: over its {limit} min limit"
-OVER_HINT = "Its claim and lock came off. {then} If reviews need longer: ⚙ Settings → Time limit per pass."
+DIED = "{tag}: {what} failed: the session ended before its pass did"         # what: noun(), "private review" too
+OVER = "{tag}: {what} stopped: over its {limit} min limit"
+OVER_HINT = "{off} {then} If reviews need longer: ⚙ Settings → Time limit per pass."
+CAME_OFF = "Its claim and lock came off."                   # a private review has neither: it posts nothing
+POSTED_NOTHING = "Nothing was posted on GitHub."
+PRIVATE = ".private"                                       # checkouts/.private/: the private reviews' own folders
+SCREEN_LINES = 40                                          # what a session that died keeps of its screen
 DENIED = re.compile(r"Permission to use \w+\b[^\n]*?has been denied")   # Claude Code's whole answer to a refused step
 REFUSED_HINT = ("The session went on without it, or found another way. pr-watch's list of what a background review "
                 "may run lacks this step: Copy details and send it to whoever keeps your pr-watch.")
@@ -271,8 +276,51 @@ def server_of(name):
     return None
 
 
+def dead(name, server=SERVER):
+    """How the command of a session ended ("exited with status 1", "was stopped by signal kill"; its window stays:
+    start() turns remain-on-exit on), or None while it runs."""
+    found = tmux("display-message", "-p", "-t", f"={name}:", "#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}",
+                 server=server)
+    flag, status, signal = (found.stdout.strip().split("|") + ["", "", ""])[:3]
+    if found.returncode != 0 or flag != "1":
+        return None
+    return f"exited with status {status}" if status else f"was stopped by signal {signal}" if signal else "ended"
+
+
 def alive(name):
-    return server_of(name) is not None
+    server = server_of(name)
+    return server is not None and dead(name, server) is None
+
+
+def last_screen(config, name, server, how):
+    """Why a session ended, as far as tmux tells it: how (dead()) and the last SCREEN_LINES lines of its screen (its
+    window kept them; a run of empty lines as one), else what each server listed when the session was gone. Kept in
+    <state_dir>/background/<name>/last-screen.txt for the error's details."""
+    if server:
+        shown = tmux("capture-pane", "-p", "-t", f"={name}:", "-S", f"-{SCREEN_LINES}", server=server).stdout
+        lines = []
+        for line in shown.strip("\n").split("\n") if shown.strip() else []:
+            if line.strip() or (lines and lines[-1]):
+                lines.append(line.rstrip())
+        lines = lines[-SCREEN_LINES:]
+        text = f"Claude Code {how} (tmux -L {server}). " + (
+            "The last lines of its screen:\n" + "\n".join(lines) if lines else "Its screen was empty.")
+    else:
+        listed = []
+        for where in (SERVER, OLD_SERVER):
+            found = tmux("list-sessions", "-F", "#{session_name}", server=where)
+            names = found.stdout.split() if found.returncode == 0 else []
+            listed.append(f"tmux -L {where} list-sessions: " + (", ".join(names) or "none"))
+        text = (f"The session was gone: no tmux server had {name} (it was closed, or its server ended). "
+                + "; ".join(listed) + ".")
+    path = home(config, name, "last-screen.txt")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as out:
+            out.write(text + "\n")
+    except OSError:
+        pass
+    return text
 
 
 def kill(name):
@@ -456,6 +504,56 @@ def checkout(config, repo):
     return where
 
 
+def own_copy(config, repo, entry, where):
+    """A private review's own folder: a worktree of pr-watch's clone `where`, at the clone's commit, one per PR
+    (<state_dir>/checkouts/.private/<repo>-<PR>, made again for each pass), so private reviews of several PRs of one
+    repo never share a folder while their windows stay open for questions; drop_copy() removes it when its session
+    closes. None: the session runs in `where` (a folder of yours, repos[].folder: pr-watch adds nothing to your
+    repos; a clone with no commit yet, or a git that fails)."""
+    if repo.get("folder"):
+        return None
+    path = os.path.join(config["state_dir"], "checkouts", PRIVATE, f"{repo['name']}-{int(entry['pr'])}")
+    drop_copy(config, {"repo": repo["name"], "copy": path})   # its last pass's, if left: start() closes that window
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        made = subprocess.run(["git", "-C", where, "worktree", "add", "--quiet", "--detach", path, "HEAD"],
+                              capture_output=True, text=True, timeout=300).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        made = False
+    if not made:
+        shutil.rmtree(path, ignore_errors=True)
+        return None
+    trust(config, path)
+    return path
+
+
+def sweep_copies(config, sessions):
+    """Removes the private reviews' folders no session record names (one left when its record was lost)."""
+    folder = os.path.join(config["state_dir"], "checkouts", PRIVATE)
+    named = {record.get("copy") for record in sessions.values() if isinstance(record, dict)}
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        path = os.path.join(folder, name)
+        if path not in named:
+            drop_copy(config, {"repo": name.rsplit("-", 1)[0], "copy": path})
+
+
+def drop_copy(config, record):
+    """Removes a private review's own folder (own_copy(), record["copy"]) once its session is closed."""
+    path = (record or {}).get("copy")
+    if not path or os.path.dirname(path) != os.path.join(config["state_dir"], "checkouts", PRIVATE):
+        return                                            # only a folder own_copy() made
+    clone = os.path.join(config["state_dir"], "checkouts", record["repo"])
+    try:
+        subprocess.run(["git", "-C", clone, "worktree", "remove", "--force", path], capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    shutil.rmtree(path, ignore_errors=True)               # also when git could not remove it: prune forgets it then
+    try:
+        subprocess.run(["git", "-C", clone, "worktree", "prune"], capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def exclude_claude(where):
     """Puts `.claude/` in the copy's .git/info/exclude, once: what a review session leaves there (Claude Code's own
     folder) can never be staged. Only in pr-watch's own copies; a folder of yours is left as it is."""
@@ -557,7 +655,7 @@ def start(config, repo, entry, where, now):
     if not logged_in:                                     # else it would wait at its login screen
         raise RuntimeError("Claude Code is not logged in (claude auth login)")
     limit, stay = minutes(config, "session_minutes"), minutes(config, "stay_open_minutes")
-    if alive(name):                                       # an older window of this PR, still open for questions
+    if server_of(name):                                   # an older window of this PR, still open for questions
         kill(name)
     private = bool(entry.get("private"))                  # your own PR: nothing goes to GitHub
     prompt = selfreview.prompt(config, repo, number, session, name, limit, stay) if private \
@@ -568,7 +666,9 @@ def start(config, repo, entry, where, now):
                 claude, prompt, "--session-id", session,
                 "--name", f"{'private review' if private else 'review'} {repo['name']} #{number}",
                 "--permission-mode", "dontAsk", *chosen(config), "--allowedTools", *tools,
-                *(["--disallowedTools", *selfreview.denied_tools()] if private else []))
+                *(["--disallowedTools", *selfreview.denied_tools()] if private else []),
+                ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
+    # claude can end; a session that ends keeps its last screen and exit status for settle() (last_screen())
     if done.returncode != 0:
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     return dict({"name": name, "repo": repo["name"], "pr": number, "session": session, "startedAt": stamp(now),
@@ -775,16 +875,25 @@ def start_next(config, needs, now):
             said.append((f"{tag}: {noun(entry)} not started: {why}", None))
             continue
         repo = now_repo
+        if entry.get("private"):
+            sweep_copies(config, load(path, {}))         # starts take turns (start.lock): none is made meanwhile
+        copy = own_copy(config, repo, entry, where) if entry.get("private") else None
         try:
             with locked(path):
                 sessions = load(path, {})
-                record = start(config, repo, entry, where, now)
+                left = sessions.get(session_name(repo["name"], entry["pr"]))   # its older window: start() closes it
+                record = start(config, repo, entry, copy or where, now)
+                if copy:
+                    record["copy"] = copy
                 sessions[record["name"]] = record
                 prwatch.write_json(path, sessions)
                 keep_timer()
         except Exception as failure:                      # not logged in, tmux: no PR starts before the next cycle
+            drop_copy(config, {"repo": repo["name"], "copy": copy})
             said += not_started(config, failing, repo, entry, failure, now, every=True)
             break
+        if (left or {}).get("copy") != copy:              # the same PR's folder: own_copy() made it again
+            drop_copy(config, left)
         started_again(config, failing, "")
         queue(config, repo, entry["pr"], None, None)      # started: off the queue
         if entry.get("why") == "hours":                   # decided now, so counted now
@@ -963,6 +1072,8 @@ def settle(config, sessions, now):
         try:
             said += settle_one(config, sessions, name, now)
         except (KeyError, TypeError, ValueError, AttributeError) as failure:
+            if isinstance(sessions[name], dict):
+                drop_copy(config, sessions[name])
             del sessions[name]
             said.append((f"background session {name}: record dropped, it cannot be read "
                          f"({prwatch.one_line(failure, 80)})", None))
@@ -973,7 +1084,10 @@ def settle_one(config, sessions, name, now):
     """settle() for one session: what to log."""
     record = sessions[name]
     tag, short = f"{record['repo']} PR {record['pr']}", f"{record['repo']} #{record['pr']}"
-    up = alive(name)
+    what, private = noun(record), bool(record.get("private"))
+    server = server_of(name)
+    how = dead(name, server) if server else None         # its command ended; its window kept its screen
+    up = server is not None and how is None
     if record.get("passEndedAt"):
         said = []
         if not record.get("told"):
@@ -982,33 +1096,44 @@ def settle_one(config, sessions, name, now):
             record["told"] = True
             refused(config, record)
             for message in (DIED, OVER):                  # the passes of this repo work again
-                mended(config, message.format(tag=tag, limit=record["limit"]), record["repo"])
+                for kind in ("background review", "private review"):
+                    mended(config, message.format(tag=tag, what=kind, limit=record["limit"]), record["repo"])
         if not up or now >= prwatch.parse_stamp(record["passEndedAt"]) + timedelta(minutes=int(record["stay"])):
-            if up:
+            if server:                                    # also a window whose Claude Code has ended
                 kill(name)
             refused(config, record)                       # also what it was asked while open for questions
             note = recheck_ended(config, record)
             if note is not None:
                 said.append((f"{tag}: background review closed while a recheck ran (tmux {name}){note}", None))
+            drop_copy(config, record)
             del sessions[name]
         return said
     if not up:
+        screen = last_screen(config, name, server, how)
+        if server:
+            kill(name)
         note = end_pass(config, record, "ended")
         refused(config, record)
+        drop_copy(config, record)
         del sessions[name]
-        failed(config, record, "error", DIED.format(tag=tag), f"tmux {name}{note}",
-               "Its claim and lock came off; its next event or Review now on its card starts a new pass. To see why "
-               "it ends, run claude in the repo's folder: Claude Code may be logged out, or stop at a question.")
-        return [(f"{DIED.format(tag=tag)} (tmux {name}){note}", None)]   # an error: report() announced it
+        died = DIED.format(tag=tag, what=what)
+        failed(config, record, "error", died, f"tmux {name}{note}\n{screen}",
+               f"{POSTED_NOTHING} Review now on its My PRs card starts it again. Why it ended: in the details."
+               if private else
+               f"{CAME_OFF} Its next event or Review now on its card starts a new pass. Why it ended: in the "
+               "details; or run claude in the repo's folder: Claude Code may be logged out, or stop at a question.")
+        return [(f"{died} (tmux {name}){note}", None)]   # an error: report() announced it
     if now >= prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=int(record["limit"])):
         kill(name)
         note = end_pass(config, record, "stopped")
         refused(config, record)
+        drop_copy(config, record)
         del sessions[name]
         repo = repo_of(config, record)
         again = repo is not None and not record.get("retried")   # once: a second stop there only notifies
         if not again:
-            then, more = "It stopped there twice: Review now on its card, or its next event, starts a new pass.", \
+            then, more = ("It stopped there twice: Review now on its My PRs card starts a new pass." if private else
+                          "It stopped there twice: Review now on its card, or its next event, starts a new pass."), \
                 " again, not tried again"
         elif prwatch.interval_of(config):
             then, more = "It is tried once more by itself.", "; it gets one more try"
@@ -1017,17 +1142,18 @@ def settle_one(config, sessions, name, now):
         if again:
             queue(config, repo, int(record["pr"]), record.get("lines"), "auto", retried=True,
                   asked=bool(record.get("asked")), private=bool(record.get("private")))
-        failed(config, record, "warning", OVER.format(tag=tag, limit=record["limit"]), f"tmux {name}{note}",
-               OVER_HINT.format(then=then))
-        return [(f"{OVER.format(tag=tag, limit=record['limit'])} (tmux {name}){note}"
+        over = OVER.format(tag=tag, what=what, limit=record["limit"])
+        failed(config, record, "warning", over, f"tmux {name}{note}",
+               OVER_HINT.format(off=POSTED_NOTHING if private else CAME_OFF, then=then))
+        return [(f"{over} (tmux {name}){note}"
                  + ("; in line again, once" if again else "; stopped there twice, not tried again"),
                  f"{short}: review stopped after {record['limit']} min{more}")]
     if record.get("begun") or claims_of(config, record["session"]):   # a private pass holds no claim
         record.pop("asking", None)
     elif not record.get("asking") and now >= prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=ASK_MINUTES):
         record["asking"] = stamp(now)                     # e.g. Claude Code asks whether you trust a new folder
-        return [(f"{tag}: background review may be waiting for your answer; no claim {ASK_MINUTES} min after its "
-                 f"start (tmux {name})", f"{short}: the review may be waiting for your answer")]
+        return [(f"{tag}: {what} may be waiting for your answer; {'not begun' if private else 'no claim'} "
+                 f"{ASK_MINUTES} min after its start (tmux {name})", f"{short}: the review may be waiting for your answer")]
     return []
 
 
@@ -1162,6 +1288,7 @@ def end(config, repo_name, number, by="the dashboard"):
         kill(name)
         prwatch.write_json(path, sessions)
     refused(config, record)
+    drop_copy(config, record)
     if record.get("passEndedAt"):
         note = recheck_ended(config, record)
         if note is None:

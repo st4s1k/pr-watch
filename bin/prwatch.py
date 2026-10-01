@@ -11,6 +11,7 @@ As a command (used by the shell scripts):
                                          prints one per line; repo_dir = this repo)
     prwatch.py services                  the repo part of every watched repo (owner/<this>), one per line
     prwatch.py repos                     one line per repo: <name> <host> <owner/repo>
+    prwatch.py folders                   each repo a Claude session may sit in: <name> <tab> <folder>, one per line
     prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
     prwatch.py set-auto-review-hours <from> <to> | on | off   the working hours, local time, 24 h ("08:00 19:00"),
@@ -396,6 +397,26 @@ def repo_entry(config, entry):
         **{key: entry[key] for key in RULE_KEYS if entry.get(key) is not None},   # this repo's own review settings
         "folder": os.path.expanduser(entry["folder"]) if entry.get("folder") else None,   # the local clone, optional
     }
+
+
+def repo_folders(config):
+    """[(name, folder)] of the repos a Claude session may sit in, for the open-channel skill: each watched repo at
+    its `folder`, else ~/Workspace/<repo> when that is there (left out otherwise), then each reference repo under
+    its folder's name, less the prefix all watched repos share ("acme-" of acme-api and acme-web: acme-docs is
+    docs)."""
+    found = []
+    for repo in config["repos"]:
+        guess = os.path.join(os.path.expanduser("~"), "Workspace", repo["repo"].split("/")[-1])
+        folder = repo.get("folder") or (guess if os.path.isdir(guess) else None)
+        if folder:
+            found.append((repo["name"], folder))
+    names = [repo["repo"].split("/")[-1] for repo in config["repos"]]
+    shared = os.path.commonprefix(names) if len(names) > 1 else ""
+    shared = shared[:shared.rfind("-") + 1]                          # whole words only
+    for path in config["reference_repos"]:
+        name = os.path.basename(os.path.normpath(path))
+        found.append((name[len(shared):] if shared and name.startswith(shared) and name != shared else name, path))
+    return found
 
 
 REMOTE = re.compile(r"^(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)(?::\d+)?[:/](.+?)(?:\.git)?/*$", re.I)
@@ -2858,6 +2879,9 @@ def main():
     elif action == "repos":
         for repo in config["repos"]:
             print(repo["name"], repo["host"], repo["repo"])
+    elif action == "folders":
+        for name, folder in repo_folders(config):
+            print(f"{name}\t{folder}")
     elif action == "auto-review":
         print(auto_review_line(config))
     elif action == "set-session-list":

@@ -8,7 +8,7 @@ to install background jobs ("Unauthorized Persistence").
 
 ## The skills
 
-The repo ships the skills an automatic review uses. They read your `config.json`, so nothing personal lives in them.
+The repo ships the skills an automatic review uses, and one for talking between sessions. They read your `config.json`, so nothing personal lives in them.
 
 | Skill | What it does |
 |---|---|
@@ -16,9 +16,14 @@ The repo ships the skills an automatic review uses. They read your `config.json`
 | `jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps a `WORK.md` per ticket |
 | `simple-message` | Writes plain, short messages for people without context (Jira comments, questions) |
 | `check-reference` | Answers from the reference repos at their latest main, with links at the commit read |
+| `open-channel` | Two Claude sessions in different repos talk through one shared file: `/open-channel api` writes the request, `/open-channel join <name>` in the other repo's session answers it |
 
 `check-reference` reads decision records, service docs, event schemas and API contracts; `pr-review` reads them the
 same way.
+
+`open-channel` keeps a channel in its ticket's folder, or, without a ticket, in pr-watch's state folder
+(`<state_dir>/channels/`), where its registry (`REGISTRY.md`, a channel's name → its file) lives too. It finds the
+other repo's folder among your watched repos (their `folder`) and reference repos.
 
 Set it up (the setup page's Extras step does the same):
 

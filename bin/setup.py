@@ -65,7 +65,8 @@ CLAUDE_DOWNLOAD = "https://docs.claude.com/en/docs/claude-code/setup"
 SKILL_WHY = {"pr-review": "how Claude reviews a PR",  # what each skill gives: its line in the Check step says it
              "jira-ticket": "Claude reads the ticket behind a PR",
              "simple-message": "Claude writes plain messages for people out of context",
-             "check-reference": "Claude reads your reference repos"}
+             "check-reference": "Claude reads your reference repos",
+             "open-channel": "two Claude sessions in different repos talk through one shared file"}
 
 
 def which(name):

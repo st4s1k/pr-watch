@@ -555,7 +555,7 @@ class Pages(unittest.TestCase):
         the name with its folder muted before it, the full path on hover. The band says "My PRs 2" with a short line under it;
         the tab's badge counts PRs with open findings, as the other tabs count PRs. The open "Fixed since" list reads
         the same way, muted, with a check before each: the maintainer: "this is ugly" (one run of path and line past
-        the card's edge)."""
+        the card's edge), and stays open or folded as it was left across status reads, until a new head."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
@@ -650,6 +650,22 @@ class Pages(unittest.TestCase):
                                 "the finding's top is back in view")
         page.js("render(); 0")
         self.assertEqual(page.js(code), [True, True, "Show all", "false"], "and it stays folded after a new render")
+        # the maintainer: "when I expand fixed since spoiler it closes shortly after": each status read draws My PRs again
+        page.js("fixedShown.clear(); render(); 0")
+        is_open = "document.querySelector('#mine-api-199 details.fixedlist').open"
+        self.assertFalse(page.js(is_open), "folded at first")
+        page.click("#mine-api-199 details.fixedlist summary")
+        page.wait("fixedShown.size === 1")
+        self.assertTrue(page.js(f"load().then(() => {is_open})"), "opened, it stays open after a status read")
+        page.click("#mine-api-199 details.fixedlist summary")
+        page.wait("fixedShown.size === 0")
+        self.assertFalse(page.js(f"load().then(() => {is_open})"), "folded, it stays folded")
+        page.click("#mine-api-199 details.fixedlist summary")
+        page.wait("fixedShown.size === 1")
+        self.assertFalse(page.js("(r => { const was = r.head; r.head = '2'.repeat(40); render(); const open = "
+                                 f"{is_open}; r.head = was; render(); return open; }})(state.myPrs.find(p => p.number === 199).review)"),
+                         "a new head, a new review: folded again")
+        self.assertTrue(page.js(is_open), "its own head: still open")
         self.assertEqual(page.errors(), [])
 
     def test_the_chips_pill_sets_the_interval_and_needs_no_reload(self):
@@ -860,6 +876,10 @@ class Pages(unittest.TestCase):
         self.assertEqual(done[:3], ["icon green", "Installed", "Opening the dashboard…"], "no first check to wait for")
         self.assertIn("Manual checking: press Check now on the dashboard", done[3])
         self.assertIn("Test notification sent", done[3])
+        kept = ("(open => { render_progress([], ['a', 'b']); document.querySelector('#progress details.raw').open = open;"
+                " render_progress([], ['a', 'b', 'c']); return document.querySelector('#progress details.raw').open; })(%s)")
+        self.assertEqual([setup.js(kept % "true"), setup.js(kept % "false")], [True, False],
+                         "each progress read draws it again: All output stays as it was left")
         self.assertEqual(setup.js("answers.interval = ''; buildConfig().check_interval"), 60, "empty: the default")
         self.pick(page, 60)                               # 1 min brings the schedule back
         page.wait("document.getElementById('toastText').textContent === 'checking every 1 min'")

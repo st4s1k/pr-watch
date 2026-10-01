@@ -740,9 +740,12 @@ function shortSteps(lines) {
   }
   return rows.map(([c, i, t]) => [c, i, esc(t)]);
 }
-function render_progress(rows, raw) {
+function render_progress(rows, raw) {                  // drawn again at each progress read: All output stays open, at its scroll
+  const was = $("progress").querySelector("details.raw"), open = !!(was && was.open), top = was ? was.querySelector("pre").scrollTop : 0;
   $("progress").innerHTML = `<ul class="steps">${rows.map(([c, i, t]) => `<li><span class="icon ${c}">${ICON[i]}</span><span>${t}</span></li>`).join("")}</ul>`
-    + (raw && raw.length ? `<details class="raw"><summary>All output (${raw.length} lines)</summary><pre>${esc(raw.join("\n"))}</pre></details>` : "");
+    + (raw && raw.length ? `<details class="raw"${open ? " open" : ""}><summary>All output (${raw.length} lines)</summary><pre>${esc(raw.join("\n"))}</pre></details>` : "");
+  const now = $("progress").querySelector("details.raw pre");
+  if (now && open) now.scrollTop = top;
 }
 
 $("back").onclick = () => { if (step > 0) { step--; render(); } };

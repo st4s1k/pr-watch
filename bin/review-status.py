@@ -85,13 +85,15 @@ REVIEW_STEPS = prwatch.REVIEW_STEPS
 PHASE_NAMES = {"Find": "Looking for problems", "Verify": "Checking each finding", "Critic": "Looking for gaps"}
 
 
-def tool_calls(lines, seen=None):
-    """[(tool name, its input, the session's folder)] of every tool call in these log lines, each once (a call's line
-    can be written again: it is known by its id)."""
+def tool_calls(lines, seen=None, refused=None):
+    """[(tool name, its input, the session's folder, its id)] of every tool call in these log lines, each once (a
+    call's line can be written again: it is known by its id). The ids of the calls the session's why hook refused
+    (background.py why) go into `refused`: they never ran."""
     seen = set() if seen is None else seen
-    calls = []
+    refused = set() if refused is None else refused
+    calls, said = [], prwatch.WHY_ASKED                   # words json writes as they are: no dash in them
     for line in lines:
-        if '"tool_use"' not in line:
+        if '"tool_use"' not in line and said not in line:
             continue
         try:
             row = json.loads(line)
@@ -99,11 +101,15 @@ def tool_calls(lines, seen=None):
             continue
         content = (row.get("message") or {}).get("content")
         for block in content if isinstance(content, list) else []:
+            if isinstance(block, dict) and block.get("type") == "tool_result":
+                text = json.dumps(block.get("content"))
+                if said in text and (block.get("is_error") or "PreToolUse" in text):   # the hook's refusal
+                    refused.add(block.get("tool_use_id"))
             if isinstance(block, dict) and block.get("type") == "tool_use":
                 if block.get("id") is not None and block["id"] in seen:
                     continue
                 seen.add(block.get("id"))
-                calls.append((block.get("name") or "", block.get("input") or {}, row.get("cwd") or ""))
+                calls.append((block.get("name") or "", block.get("input") or {}, row.get("cwd") or "", block.get("id")))
     return calls
 
 
@@ -123,7 +129,7 @@ class SessionLog:
     """The session's own tool calls (`listed`), reading only what was appended since the last look."""
 
     def __init__(self, path):
-        self.path, self.offset, self.listed, self.seen = path, 0, [], set()
+        self.path, self.offset, self.listed, self.seen, self.refused = path, 0, [], set(), set()
 
     def calls(self):
         if not self.path:
@@ -136,7 +142,7 @@ class SessionLog:
             return len(self.listed)
         complete = chunk[:chunk.rfind("\n") + 1]
         self.offset += len(complete.encode())
-        self.listed += tool_calls(complete.splitlines(), self.seen)
+        self.listed += tool_calls(complete.splitlines(), self.seen, self.refused)
         return len(self.listed)
 
 
@@ -146,11 +152,10 @@ HOME = os.path.expanduser("~").rstrip("/")
 USER = os.path.basename(HOME)
 TICKET_FILE = re.compile(r"/([A-Z][A-Z0-9]+-\d+)\.xml$")
 PASS_END = re.compile(r"watch-prs\.py['\"]?\s+(?:release|end-pass)\b|review-status\.py['\"]?\s+--final\b")
-WRITES = re.compile(r"\s(?:-f|-F|--field|--raw-field|--input)\s|-X\s*(?:POST|PATCH|PUT|DELETE)\b")
 FINDING_CHECK = re.compile(r"\b(?:verify|verifies|disprove|finding|critic)", re.I)
 VERDICT = re.compile(r"\b(?:bugs?|buggy|broken|breaks|leaks?|leaking|wrong|incorrect|missing|vulnerab\w*|unsafe|insecure"
                      r"|flaw\w*)\b", re.I)             # a suspicion said as a fact: only a verified comment says it
-WHY = re.compile(r"\s+(?:[\u2014\u2013]|--?)\s+(?=to\b)", re.I)  # "<what it does> — to <why>", as the skill asks
+WHY = prwatch.WHY                                      # "<what it does> — to <why>", as the skill asks
 TICKET_WHY = "to know what the PR must do"
 BOOK_WHY = "to keep the lock and the status current"
 LOCAL_PATH = re.compile(r"(?:~|/(?:Users|home|private|var|tmp|Applications|Volumes|opt|Library))/[^\s'\"`,;)]*")
@@ -277,7 +282,7 @@ def act(name, given, roots):
             return BOOK, what
     if re.search(r"watch-prs\.py['\"]?\s+threads\b", command):
         return "check", "read the review threads"
-    if re.search(r"watch-prs\.py['\"]?\s+resolve\b", command) or writes(command):
+    if re.search(r"watch-prs\.py['\"]?\s+resolve\b", command) or prwatch.gh_writes(command):
         return "post", posted(command) or "post on the PR"
     if said and FINDING_CHECK.search(said):
         return "check", "checked a finding"               # the session's words may carry the finding: not shown
@@ -288,16 +293,6 @@ def act(name, given, roots):
     if "gh pr checks" in command:
         return "check", "read the CI checks"
     return "check", "ran a command"
-
-
-def writes(command):
-    """True for a gh api call that changes something on GitHub: fields without -X GET, and a GraphQL call only
-    when it is a mutation (a GraphQL read passes its query as a field too)."""
-    if not re.search(r"\bgh\s+api\b", command):
-        return False
-    if re.search(r"\bgh\s+api\s+graphql\b", command):
-        return "mutation" in command
-    return bool(WRITES.search(command)) and not re.search(r"(?:-X|--method)\s*GET\b", command)
 
 
 def pass_start(calls, before):
@@ -318,17 +313,17 @@ def pass_start(calls, before):
     return lookup[0] if lookup else anchor
 
 
-def per_step(calls, starts):
-    """{step: [(kind, what it did, why)]}: each call in the step it happened in. Step 1 begins where the pass did (the
-    loop starts after the lock, so it never saw step 1 begin); a call in a step the status never named counts in
-    the step before it."""
+def per_step(calls, starts, refused=()):
+    """{step: [(kind, what it did, why)]}: each call in the step it happened in, but the `refused` ones (they never
+    ran). Step 1 begins where the pass did (the loop starts after the lock, so it never saw step 1 begin); a call in a
+    step the status never named counts in the step before it."""
     begins = dict(starts)
     begins[1] = pass_start(calls, min(begins.values(), default=len(calls)))
     order = sorted(begins)
-    roots = {root for root in {checkout_root(folder) for _, _, folder in calls if folder} if root}
+    roots = {root for root in {checkout_root(folder) for _, _, folder, _ in calls if folder} if root}
     steps = {number: [] for number in begins}
-    for index, (name, given, _) in enumerate(calls):
-        if index < begins[1]:
+    for index, (name, given, _, key) in enumerate(calls):
+        if index < begins[1] or key in refused:
             continue
         step = max(number for number in order if index >= begins[number] or number == 1)
         steps[step].append(action(name, given, roots))
@@ -346,22 +341,25 @@ def cell_text(text):
 
 def actions_table(done, limit):
     """One step's actions: "What it did | Why | ×", repeats of the same what and why merged, pr-watch's bookkeeping
-    one row, at most `limit` rows then "and N more". The × column adds up to the step's count."""
+    one row, at most `limit` rows then "and N more". The × column adds up to the step's count. No row of the review's
+    own with a why (an older pass, a step of only bookkeeping): no Why column, so its heading never squeezes."""
     rows, book = {}, {}
     for kind, text, why in done:
         if kind == BOOK:
             book[text] = book.get(text, 0) + 1
         else:
             rows[(text, why)] = rows.get((text, why), 0) + 1
-    lines = ["| What it did | Why | × |", "|---|---|---|"]
+    whys = any(why for _, why in rows)
+    row = lambda text, why, count: f"| {text} | {why} | {count} |" if whys else f"| {text} | {count} |"
+    lines = ["| What it did | Why | × |", "|---|---|---|"] if whys else ["| What it did | × |", "|---|---|"]
     listed = list(rows.items())
     shown = listed if len(listed) <= limit else listed[:max(0, limit - 1)]
-    lines += [f"| {cell_text(text)} | {cell_text(why)} | {count} |" for (text, why), count in shown]
+    lines += [row(cell_text(text), cell_text(why), count) for (text, why), count in shown]
     rest = listed[len(shown):]
     if rest:
-        lines.append(f"| and {len(rest)} more | … | {sum(count for _, count in rest)} |")
+        lines.append(row(f"and {len(rest)} more", "…", sum(count for _, count in rest)))
     if book:
-        lines.append(f"| pr-watch bookkeeping ({', '.join(book)}) | {BOOK_WHY} | {sum(book.values())} |")
+        lines.append(row(f"pr-watch bookkeeping ({', '.join(book)})", BOOK_WHY, sum(book.values())))
     return "\n".join(lines)
 
 
@@ -638,7 +636,7 @@ def final_body(moment):
     except OSError:
         pass
     first_seen = min(began, default=len(REVIEW_STEPS) + 1)
-    steps = per_step(log.listed, began) if transcript and saved else {}
+    steps = per_step(log.listed, began, log.refused) if transcript and saved else {}
     rows = ["| | Step | What it does | State |", "|---|---|---|---|"]
     for number, (name, what) in enumerate(REVIEW_STEPS, start=1):
         if number in steps:
@@ -685,7 +683,8 @@ while os.path.exists(status):
             calls_at_start.pop(number + 1, None)
         calls_at_start[current] = calls_now
         saved_shown = False
-    steps = (per_step(session_log.listed, {step: at for step, at in calls_at_start.items() if step <= current})
+    steps = (per_step(session_log.listed, {step: at for step, at in calls_at_start.items() if step <= current},
+                      session_log.refused)
              if transcript and current is not None and current in calls_at_start else {})
     shown = {"step": current, "actions": len(steps.get(current, []))} if steps else None
     if current is not None and (saved_shown is False or shown != saved_shown):   # the card follows every action

@@ -114,6 +114,11 @@ that PR, with the claim and release steps and the session's id.
 - A compound command (`;`, `&&`, `$(...)`, `VAR=value` in front) never matches the list. So the prompt and the skill
   say one plain command per call, and the GraphQL steps are pr-watch commands (`watch-prs.py hide`, `resolve`,
   `threads`).
+- Every command says why it runs: its description is "<what it does> — to <why>" (the prompt asks for it, and
+  the Why column of **What the review did** shows it). A session hook refuses a command without one, with what to
+  add; pr-watch's own scripts, the skills' helpers, posts on GitHub (their rows have fixed words) and helper agents
+  need none. The hook is passed with the session
+  (`--settings`), never written into your `~/.claude/settings.json`.
 - A step it was refused anyway is in **Errors** once, with the command, when its pass ends.
 - In the desktop app the scripts and the state folder have spaces in their paths (`/Applications/PR Watch.app/…`,
   `~/Library/Application Support/PR Watch/state`): the session's prompt and its allowed list give them quoted.
@@ -219,7 +224,8 @@ While a session runs, it follows the watcher live with a background monitor on `
 
 - One line ("reviewed: all 6 steps done · Finished 18:59 UTC"), with the steps and **What the review did** folded
   under it: per step what it read, searched, checked and posted ("done, 14 actions"), each row with why ("read the
-  PR's check states | to know if CI is green on this head").
+  PR's check states | to know if CI is green on this head"). A table with no why in it (an older pass, a step of only
+  pr-watch's bookkeeping) has no Why column.
 - The release folds away (GitHub's Hide → Outdated) your older finished locks on that PR, so only the latest pass's
   stays shown, and a stopped pass's lock, while `gh` posts as `me`.
 

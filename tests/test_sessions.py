@@ -959,6 +959,15 @@ class Background(unittest.TestCase):
              "Bash(~/.claude/skills/", "Bash(rm "))], tools)
         self.assertIn(f"the status file, {self.box.state}/background/pr-watch-api-215/status,", prompt)
         self.assertIn("each call is one command with its values written in", prompt)
+        self.assertIn('Every Bash description is "<what it does> — to <why>", the why being what you want to know, '
+                      "never what you found", prompt, "said where the session reads it first, not deep in the skill")
+        hook = {"type": "command", "command": f"{REPO}/bin/background.py why"}
+        self.assertEqual(json.loads(run["args"][run["args"].index("--settings") + 1]),
+                         {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [hook]}]}})
+        mine = os.path.join(self.box.home, ".claude", "settings.json")
+        if os.path.exists(mine):
+            with open(mine) as source:
+                self.assertNotIn("background.py", source.read(), "the hook is the session's, never in your settings")
 
         self.assertTrue(self.pass_over("pr-watch-api-215"), self.box.lines("claude.log"))   # claim, lock, mark, release
         self.assertEqual(self.claims(), [])
@@ -2202,6 +2211,8 @@ class PrivateReview(unittest.TestCase):
             self.assertNotIn(rule, tools)
         self.assertIn("Bash(gh pr diff *)", tools)
         self.assertIn(f"Edit(/{self.box.state}/self-review/api/**)", tools)
+        self.assertIn("background.py why", args[args.index("--settings") + 1], "a private review gets the hook too")
+        self.assertIn('Every Bash description is "<what it does> — to <why>"', args[0])
         said = self.box.state_file("actions.log")
         for line in ("api PR 199: private review asked for from the terminal",
                      "api PR 199: private review started (tmux pr-watch-api-199)",
@@ -2516,6 +2527,39 @@ class SessionSteps(unittest.TestCase):
         self.assertEqual([tool for tool in plain if tool.startswith("Bash(rm")],
                          ["Bash(rm /state/background/pr-watch-web-7/*)"])
         self.assertFalse([tool for tool in tools if tool in ("Bash(rm *)", "Bash(*)", "Bash", "Edit", "Write")])
+
+    def test_a_bash_call_with_no_why_in_its_description_is_refused(self):
+        """The maintainer: "there's no why here": a session wrote none in 30 descriptions, the skill's rule
+        notwithstanding. The session's hook refuses one without " — to <why>"; pr-watch's own steps need none."""
+        def hook(command, description=None, tool="Bash", **more):
+            given = dict({"command": command}, **({"description": description} if description is not None else {}))
+            return subprocess.run([os.path.join(REPO, "bin", "background.py"), "why"], capture_output=True, text=True,
+                                  input=json.dumps(dict({"tool_name": tool, "tool_input": given}, **more)))
+        refused = hook("gh pr diff 7", "Read X")
+        self.assertEqual((refused.returncode, refused.stderr),
+                         (2, "Add ' — to <why>' to the description: what you want to know\n"), "exit 2: Claude Code refuses")
+        for command, description in (("gh pr diff 7", ""), ("gh pr diff 7", None), ("cat a", "Read X —"),
+                                     ("cat a", "Read X — to"), ("cat a", "— to see Y"), ("cat a", "Read X to see Y"),
+                                     ("gh api repos/acme/api/pulls/7/reviews -X GET -f per_page=100", "List reviews")):
+            with self.subTest(description=description):
+                self.assertEqual(hook(command, description).returncode, 2)
+        app = "'/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
+        for command, description in (("gh pr diff 7", "Read X — to see Y"), ("cat a", "Read X - to see Y"),
+                                     (f"{app}/watch-prs.py' start-pass api 7 s1", None),
+                                     (f"{app}/review-status.py' --final acme/api 7 1 /x/status", ""),
+                                     (f"{app}/refs.py' sync", None), ("~/.claude/skills/pr-review/config.sh me", None),
+                                     ("/Users/me/.claude/skills/jira-ticket/fetch.sh ABC-1", None),
+                                     ("rm /x/status", None), ("gh repo view --json nameWithOwner", None),
+                                     ("gh api repos/acme/api/pulls/7/reviews --input /x/review.json", None)):
+            with self.subTest(command=command):
+                let = hook(command, description)
+                self.assertEqual((let.returncode, let.stderr), (0, ""))
+        self.assertEqual(hook("x", None, tool="Read").returncode, 0, "only Bash calls")
+        self.assertEqual(hook("cat a", "Read X", agent_id="a1").returncode, 0,
+                         "a helper agent's call: the table shows the agent's own description")
+        broken = subprocess.run([os.path.join(REPO, "bin", "background.py"), "why"], input="not json",
+                                capture_output=True, text=True)
+        self.assertEqual(broken.returncode, 0, "never a refusal for a call it cannot read")
 
     def steps(self):
         """The skill's text, and each command of its blocks marked for a background session."""

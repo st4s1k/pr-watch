@@ -286,12 +286,15 @@ class WhatTheReviewDid(unittest.TestCase):
         ], {2: 4, 3: 6, 4: 11, 5: 13, 6: 15}
 
     def tables(self, body):
-        """{step title: [(what it did, why, ×)]} from the folded tables."""
+        """{step title: [(what it did, why, ×)]} from the folded tables; why is None in a table with no Why column."""
         found = {}
         for title, table in re.findall(r"<summary><b>(\d\. \w+)</b>[^\n]*</summary>\n<dl><dd>\n<br>\n\n(\| What it did.*?)"
                                        r"\n\n</dd></dl>", body, re.S):
-            rows = [line.strip("|").rsplit(" | ", 2) for line in table.splitlines()[2:]]
-            found[title] = [(what.strip(), why.strip(), int(count)) for what, why, count in rows]
+            whys = table.startswith("| What it did | Why | × |\n|---|---|---|\n")
+            if not whys:
+                self.assertTrue(table.startswith("| What it did | × |\n|---|---|\n"), table)
+            rows = [line.strip("|").rsplit(" | ", 2 if whys else 1) for line in table.splitlines()[2:]]
+            found[title] = [(row[0].strip(), row[1].strip() if whys else None, int(row[-1])) for row in rows]
         return found
 
     def test_the_finished_body_is_one_line_with_the_rest_folded(self):
@@ -314,18 +317,18 @@ class WhatTheReviewDid(unittest.TestCase):
                                   body).group(1))
             self.assertEqual(sum(n for _, _, n in rows), count, f"{title}: the × column adds up to its count")
             self.assertIn(f"| {title} |", body)
-        self.assertEqual(tables["1. Lock"], [("read PR 7 gate fields", "", 1),
-                                             ("pr-watch bookkeeping (setup, claim, lock)", BOOK_WHY, 3)])
+        self.assertEqual(tables["1. Lock"], [("read PR 7 gate fields", None, 1),
+                                             ("pr-watch bookkeeping (setup, claim, lock)", None, 3)])
         self.assertEqual(tables["2. Ticket"], [("read the ticket ABC-12", TICKET_WHY, 1),
                                                ("pr-watch bookkeeping (status)", BOOK_WHY, 1)])
-        self.assertEqual(tables["3. Code"][:3], [("read `src/Order.java`", "", 2), ("read `src/Price.java`", "", 1),
-                                                 ('searched the code for "cancel\\|refund&lt;T&gt;"', "", 1)])
-        self.assertEqual(tables["3. Code"][3], ("read a local file and a local file", "", 1))
-        self.assertEqual(tables["4. Find"], [("a helper agent: checks one finding", "", 1),
-                                             ("a helper agent: read the adapters", "", 1)])
-        self.assertEqual(tables["5. Comments"], [("post a comment on a line", "", 2)])
-        self.assertEqual(tables["6. Verdict"], [("approve the PR", "", 1), ("post the triage note", "", 1),
-                                                ("pr-watch bookkeeping (status)", BOOK_WHY, 2)])
+        self.assertEqual(tables["3. Code"][:3], [("read `src/Order.java`", None, 2), ("read `src/Price.java`", None, 1),
+                                                 ('searched the code for "cancel\\|refund&lt;T&gt;"', None, 1)])
+        self.assertEqual(tables["3. Code"][3], ("read a local file and a local file", None, 1))
+        self.assertEqual(tables["4. Find"], [("a helper agent: checks one finding", None, 1),
+                                             ("a helper agent: read the adapters", None, 1)])
+        self.assertEqual(tables["5. Comments"], [("post a comment on a line", None, 2)])
+        self.assertEqual(tables["6. Verdict"], [("approve the PR", None, 1), ("post the triage note", None, 1),
+                                                ("pr-watch bookkeeping (status)", None, 2)])
         for private in (UNIT_HOME, os.path.basename(UNIT_HOME), "/Users/", self.checkout, "null check"):
             self.assertNotIn(private, body, "never this Mac's paths or user name, never a finding's text")
         self.assertTrue(prwatch.is_lock(body) and prwatch.is_finished_lock(body))
@@ -418,8 +421,8 @@ class WhatTheReviewDid(unittest.TestCase):
                                       "--note /x/note.md"})]
         session, status = self.pass_log(calls, {2: 2, 3: 2, 6: 3}, before=before)
         tables = self.tables(status_body(status, session, final=True))
-        self.assertEqual(tables["1. Lock"], [("pr-watch bookkeeping (session, start of pass)", BOOK_WHY, 2)])
-        self.assertEqual(tables["6. Verdict"], [("pr-watch bookkeeping (end of pass)", BOOK_WHY, 1)])
+        self.assertEqual(tables["1. Lock"], [("pr-watch bookkeeping (session, start of pass)", None, 2)])
+        self.assertEqual(tables["6. Verdict"], [("pr-watch bookkeeping (end of pass)", None, 1)])
         self.assertNotIn("before.java", json.dumps(tables))
 
     def test_what_could_mislead_on_the_pr_is_written_plainly(self):
@@ -438,10 +441,10 @@ class WhatTheReviewDid(unittest.TestCase):
                  ("Grep", {"pattern": "a\\|b", "path": self.checkout})]
         session, status = self.pass_log(calls, {2: 3})
         rows = self.tables(status_body(status, session, final=True))["2. Ticket"]
-        self.assertEqual(rows, [("checked a finding", "", 1), ("read the review threads", "", 1),
-                                ("resolve a thread", "", 1), ("list the reviews", "", 1),
-                                ('searched the code for "@\u2060Transactional"', "", 1),
-                                ('searched the code for "a\\\\\\|b"', "", 1)])
+        self.assertEqual(rows, [("checked a finding", None, 1), ("read the review threads", None, 1),
+                                ("resolve a thread", None, 1), ("list the reviews", None, 1),
+                                ('searched the code for "@\u2060Transactional"', None, 1),
+                                ('searched the code for "a\\\\\\|b"', None, 1)])
 
     def test_every_row_says_why(self):
         """"<what> — to <why>" (or " - to ") fills the Why column: what the review wanted to know, never a verdict;
@@ -474,10 +477,48 @@ class WhatTheReviewDid(unittest.TestCase):
                                                ("list the reviews", "", 1),
                                                ("a helper agent: read the adapters", "to see how events are sent", 1),
                                                ("read `src/Order.java`", "", 1), ('searched the code for "cancel"', "", 1)])
-        self.assertEqual(tables["1. Lock"], [("pr-watch bookkeeping (start of pass)", BOOK_WHY, 1)])
+        self.assertEqual(tables["1. Lock"], [("pr-watch bookkeeping (start of pass)", None, 1)],
+                         "a step of only bookkeeping: no Why column")
         self.assertEqual(sum(n for _, _, n in tables["2. Ticket"]), 11, "the × still adds up")
         self.assertNotIn("broken", body)
         self.assertNotIn("mapper", body, "a finding check shows no subject either")
+
+    def test_a_table_with_no_whys_drops_its_why_column(self):
+        """The maintainer: "there's no why here" (an older pass: its Why heading squeezed to "Wh / y" over empty
+        cells). No row of the review's own with a why: two columns, bookkeeping too; one why: three."""
+        inside = lambda path: os.path.join(self.checkout, path)
+        calls = [("Bash", {"command": "'/x/bin/watch-prs.py' start-pass api 7 s1"}),                          # step 1
+                 ("Bash", {"command": "gh pr diff 7", "description": "Read the diff"}),                         # step 2
+                 ("Bash", {"command": "rm /x/status"}),
+                 ("Bash", {"command": "gh pr diff 7", "description": "Read the diff"}),                         # step 3
+                 ("Bash", {"command": "cat a", "description": "Read the handler — to see the codes"}),
+                 ("Bash", {"command": "rm /x/status"})] \
+            + [("Read", {"file_path": inside(f"src/F{n}.java")}) for n in range(16)]                     # step 4
+        session, status = self.pass_log(calls, {2: 1, 3: 3, 4: 6})
+        body = status_body(status, session, final=True)
+        self.assertIn("<br>\n\n| What it did | × |\n|---|---|\n| read the diff | 1 |\n"
+                      "| pr-watch bookkeeping (status) | 1 |\n\n", body)
+        self.assertIn("<br>\n\n| What it did | Why | × |\n|---|---|---|\n| read the diff |  | 1 |\n"
+                      "| read the handler | to see the codes | 1 |\n"
+                      f"| pr-watch bookkeeping (status) | {BOOK_WHY} | 1 |\n\n", body)
+        tables = self.tables(body)
+        self.assertEqual(tables["1. Lock"], [("pr-watch bookkeeping (start of pass)", None, 1)])
+        self.assertEqual(tables["4. Find"][-1], ("and 2 more", None, 2))
+
+    def test_a_call_the_why_hook_refused_never_ran_and_is_not_counted(self):
+        """The session's hook (background.py why) refuses a description without a why; the session asks again with
+        one. Only the call that ran is a row, and only it counts."""
+        calls = [("Bash", {"command": "'/x/bin/watch-prs.py' start-pass api 7 s1"}),
+                 ("Bash", {"command": "gh pr diff 7", "description": "Read the diff"}),
+                 ("Bash", {"command": "gh pr diff 7", "description": "Read the diff — to see what changed"})]
+        session, status = self.pass_log(calls, {2: 1})
+        with open(session + ".jsonl", "a") as log:
+            log.write(json.dumps({"type": "user", "message": {"content": [{
+                "type": "tool_result", "tool_use_id": "toolu_1", "is_error": True,
+                "content": f"PreToolUse:Bash hook error: [hook]: {prwatch.WHY_REFUSED}"}]}}) + "\n")
+        body = status_body(status, session, final=True)
+        self.assertEqual(self.tables(body)["2. Ticket"], [("read the diff", "to see what changed", 1)])
+        self.assertIn("<b>2. Ticket</b> · $\\color{green}{\\textsf{done, 1 action}}$", body)
 
     def test_without_saved_step_starts_no_counts_are_made_up(self):
         """The loop never saved where each step began (or saved it for another log): the steps say "done", with no

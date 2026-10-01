@@ -37,6 +37,9 @@ reads the findings on the My PRs page of the dashboard. Only read-only GitHub co
 pr diff, gh pr checks), git, and reading files.
 It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
 its values written in: no ;, &&, $(...) or VAR=value.
+Every Bash description is "<what it does> — to <why>", the why being what you want to know, never what you found: \
+"Read the error handler at the PR head — to see how errors map to HTTP status"; a description without " — to <why>" \
+is refused. pr-watch's scripts need none.
 Start the pass in one call: {watch} self-start {repo} {pr} {session} (it prints the head, the base, the earlier \
 findings and the file to write).
 Write the findings to {draft}, and nothing else anywhere: one JSON object, {{"head": the head self-start printed, \

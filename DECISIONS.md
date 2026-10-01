@@ -324,6 +324,12 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "for transparency, for the author to understand what is being checked"; "steps" meant two
   things; the old dismissal repeated the finish time. The why: "it would be nice to see why the agent is performing
   these actions, not just that it is doing them"; a suspicion stays out until it is a verified comment.
+- **A review's commands say why, and pr-watch's own sessions are held to it.** The session's prompt asks for
+  "<what it does> — to <why>" on every Bash call, and a hook passed with the session (`--settings`, never your own
+  settings) refuses one without it; pr-watch's own steps, posts and helper agents need none, since the table never
+  shows their descriptions. A refused call is not counted; a table with no why has no Why column.
+  Why: the maintainer: "there's no why here"; the rule stood deep in the skill and a session wrote none in 30
+  descriptions.
 - **A review pass does pr-watch's bookkeeping in two commands: `watch-prs.py start-pass` and `end-pass`.** The start
   claims, locks and starts the status loop; the end takes the lock off (kept shown), posts the verdict and the triage
   note, marks and releases, the release also when a step fails. The single steps stay for a pass by hand.

@@ -315,11 +315,13 @@ shipped is in `CHANGELOG.md`.
 - **A review shows on the PR what it did.** The lock's status names the six steps ("Step 4 of 6") and counts what the
   review did in each as actions ("done, 14 actions"); a folded "What the review did" lists them per step in a table
   whose counts add up (the review's own words for each command, files read, searches, one row for pr-watch's
-  bookkeeping), never a finding or a local path. The finished status stays shown, one line with the rest folded;
+  bookkeeping), never a finding or a local path. Each row says why in its own column, as what the review wanted to
+  know ("<what> — to <why>"), never a verdict. The finished status stays shown, one line with the rest folded;
   only the latest pass's; the dismissal says "Lock off: this review no longer holds the merge." Spec and accepted
   examples: `~/Workspace/pr-watch-tools/specs/actions.md` (the maintainer's tools folder).
   Why: the maintainer: "for transparency, for the author to understand what is being checked"; "steps" meant two
-  things; the old dismissal repeated the finish time.
+  things; the old dismissal repeated the finish time. The why: "it would be nice to see why the agent is performing
+  these actions, not just that it is doing them"; a suspicion stays out until it is a verified comment.
 - **A review pass does pr-watch's bookkeeping in two commands: `watch-prs.py start-pass` and `end-pass`.** The start
   claims, locks and starts the status loop; the end takes the lock off (kept shown), posts the verdict and the triage
   note, marks and releases, the release also when a step fails. The single steps stay for a pass by hand.

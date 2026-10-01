@@ -174,6 +174,32 @@ class ReleaseNotes(unittest.TestCase):
                                                       "  - a nested bullet stays its own line"])
 
 
+class WhatsNewSince(Copies):
+    """What's new as it opens by itself after an update: every release since the version the page last showed."""
+
+    def since(self, version):
+        code = ("import json, sys; sys.path.insert(0, 'bin'); import update;"
+                " print(json.dumps([entry['title'] for entry in update.whats_new(sys.argv[1])]))")
+        out = self.box.run(["/usr/bin/python3", "-c", code, version], cwd=self.installed)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_every_release_since_the_one_last_shown_newest_first(self):
+        self.commit("v1.1", V110, V100, tag="v1.1.0")
+        self.commit("v1.2", V120, V110, V100, tag="v1.2.0")
+        self.commit("next", NEXT, V120, V110, V100, push=True)
+        self.git(self.installed, "pull", "-q", "--ff-only")
+        self.git(self.installed, "fetch", "-q", "--tags")
+        self.git(self.installed, "checkout", "-q", "v1.2.0")
+        self.assertEqual(self.since("v1.0.0"), ["v1.2.0", "v1.1.0"], "an update that jumped two releases: both")
+        self.assertEqual(self.since("v1.1.0"), ["v1.2.0"])
+        self.assertEqual(self.since("v1.1.0+2"), ["v1.2.0"], "a checkout's version past a release")
+        self.assertEqual(self.since("v1.2.0"), [])
+        self.assertEqual(self.since("1a2b3c4"), ["v1.2.0"], "no release named: the running one's only")
+        self.git(self.installed, "checkout", "-q", "main")
+        self.assertEqual(self.since("v1.1.0"), ["Unreleased", "v1.2.0"], "a checkout past its release: Unreleased too")
+
+
 class AutoUpdate(Copies):
     """The remote has v1.1.0 and one commit after it on main; the installed copy runs v1.0.0."""
 

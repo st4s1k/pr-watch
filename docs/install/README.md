@@ -178,9 +178,12 @@ release yet is never installed.
    own.
 4. The app instead downloads the release's DMG, checks its SHA-256 and signature, swaps itself in Applications and
    restarts by itself within seconds, in the background (its window comes back only if it was open). While it
-   installs, the page says "Updating to vX.Y.Z · the app restarts by itself to finish"; after it, one toast
-   "Updated to vX.Y.Z" with **What's new** (a hidden window shows it when it opens). The watcher's next check runs
+   installs, the page says "Updating to vX.Y.Z · the app restarts by itself to finish". The watcher's next check runs
    the new version.
+5. After an update, **What's new** opens by itself, once, with every release since the version you last saw. It
+   waits while Settings, a dialog or the tour is open, and never brings the app to the front (a hidden window shows
+   it when it opens). Tick **Don't show this after updates** to get a short note "Updated to vX.Y.Z" instead;
+   ⚙ Settings → Updates → **Show What's new after an update** (`update_show_whats_new`) turns it back on.
 
 ![The update dialog: what changed, then Update now](dashboard-update.png)
 

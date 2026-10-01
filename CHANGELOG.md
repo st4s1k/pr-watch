@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### After an update, What's new opens by itself
+
+- **Changed** after an update, **What's new** opens by itself once, in place of the "Updated to …" note, with every
+  release since the version you last saw (an automatic update can jump several). It waits while Settings, a dialog
+  or the tour is open, never brings the app to the front, and never opens in the menu-bar panel.
+- **Added** a **Don't show this after updates** box in it, with a "?" that says how to turn it back on: then the
+  short note "Updated to v…" shows instead.
+- **Added** ⚙ Settings → Updates → **Show What's new after an update** (`update_show_whats_new`, on by default).
+
 ## v1.41.4 · 2026-10-01
 
 ### Every failing check is a pill: red when required, amber when not

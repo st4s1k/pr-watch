@@ -661,6 +661,15 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
 .pfoot a:hover { text-decoration: underline; }
 .pfoot .badge { margin-left: 4px; }
 .pfoot #panelQuit { margin-left: auto; color: var(--muted); }
+/* What's new opened by itself: "Don't show this after updates", and a "?" saying how to turn it back on */
+.dialog .foot .wnoff { display: inline-flex; align-items: center; gap: 6px; }
+.dialog .foot .wnoff label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.qhelp { position: relative; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--muted);
+  background: none; color: var(--muted); font-size: 11px; font-weight: 700; line-height: 16px; cursor: help; }
+.qhelp .qtip { display: none; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  width: 230px; padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--panel); font-size: 12px;
+  font-weight: 450; line-height: 1.4; text-align: left; box-shadow: 0 6px 20px rgba(0,0,0,.25); z-index: 5; }
+.qhelp:hover .qtip, .qhelp:focus-visible .qtip, .qhelp.show .qtip { display: block; }
 </style>
 <script>/*{{COMMON_JS}}*/</script>
 </head>
@@ -1865,15 +1874,48 @@ function toast(text, bad, action) {                    // action: {label, run}, 
 }
 let installWatch = 0;                                   // an update installs: read again in 2 s, not 10
 let versionNoted = false;                               // this page compared its version with the one seen before
-function noteVersion() {                                // "Updated to v1.2.0" once after an update, in the page it brought
+function noteVersion() {                                // after an update, What's new once, in the page the update brought
   const u = state.update || {};
   if (versionNoted || PANEL || !u.version || u.installing || document.hidden) return;   // a hidden window: on its next open
   if ($("toast").className === "toast show bad") return;   // an error stays until closed: after it
-  versionNoted = true;
   let before;
-  try { before = localStorage.getItem("prwatch.version"); localStorage.setItem("prwatch.version", u.version); }
-  catch (e) { return; }                                 // storage off: no toast, never one at every load
-  if (before && before !== u.version) toast(`Updated to ${u.version}`, false, {label: "What's new", run: showWhatsNew});
+  try { before = localStorage.getItem("prwatch.version"); localStorage.setItem("prwatch.probe", "1"); localStorage.removeItem("prwatch.probe"); }
+  catch (e) { versionNoted = true; return; }            // storage off: nothing, never one at every load
+  const seen = () => { try { localStorage.setItem("prwatch.version", u.version); } catch (e) { /* storage went off */ } };
+  if (!before || before === u.version) { versionNoted = true; seen(); return; }
+  if (u.showWhatsNew === false) {                       // "Don't show this after updates": the short note, as before
+    versionNoted = true; seen();
+    toast(`Updated to ${u.version}`, false, {label: "What's new", run: () => showWhatsNew()});
+    return;
+  }
+  if (!quietForWhatsNew()) return;                      // Settings, a dialog, the tour: once it closes
+  versionNoted = true;
+  whatsNewSince(before).then(shown => shown && seen());   // Close marks it seen
+}
+function quietForWhatsNew() {                           // nothing of the person's open that What's new would cover
+  return !dialogBusy && !$("dialog").classList.contains("open") && !$("settings").classList.contains("open")
+    && !tourShown() && !errorsOpen() && !activityOpen() && !termShown() && !presetsOpen();
+}
+let whatsNewOpen = null;                                // What's new open by itself: its close, run once
+function afterLayer() { if (state && !versionNoted) setTimeout(noteVersion, 0); }   // a sheet closed: What's new may wait for it
+async function whatsNewSince(before) {                  // every release since the version this page last showed
+  let entries = [];
+  try {
+    const answer = await fetch(`/api/whatsnew${Q}&since=${encodeURIComponent(before)}`, {cache: "no-store"});
+    entries = (await answer.json()).entries || [];
+  } catch (failure) { /* the running version's entry only */ }
+  if (!quietForWhatsNew()) { versionNoted = false; return false; }   // opened meanwhile: after it
+  let off = false;
+  await new Promise(closed => {
+    const shown = showWhatsNew({before, entries, off: on => { off = on; }});
+    whatsNewOpen = () => { whatsNewOpen = null; closed(); };   // its Close, or a dialog that replaces it
+    shown.then(() => whatsNewOpen && whatsNewOpen());
+  });
+  if (off) {
+    const data = await post("/api/action", {action: "whats-new", on: false}).catch(() => ({}));
+    toast(data.ok ? "What's new will not open after updates. Settings → Updates turns it back on." : data.message || "Not saved", !data.ok);
+  }
+  return true;
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && state) noteVersion(); });
 $("toastClose").onclick = () => { $("toast").className = "toast"; if (state) noteVersion(); };
@@ -1937,6 +1979,7 @@ function ask({title, sub = "", body = "", buttons, focus}) {
   return new Promise(resolve => {
     closeEveryMenu(true);                               // an open menu would sit over the dialog; the focus goes back to its pill
     if (!dialogDone) dialogReturn = remember();         // a dialog that replaces another keeps the first return
+    if (whatsNewOpen) whatsNewOpen();                   // What's new replaced: seen, and its box counts
     dialogDone = resolve;
     $("dlgTitle").textContent = title; $("dlgSub").innerHTML = sub; $("dlgBody").innerHTML = body;
     $("dlgFoot").innerHTML = buttons.map((b, i) => b.html ? b.html
@@ -1953,6 +1996,7 @@ function finish(value) {
   const done = dialogDone; dialogDone = null;
   giveBack(dialogReturn); dialogReturn = null;
   if (done) done(value);
+  afterLayer();
 }
 function closeDialog() { if (!dialogBusy) finish("cancel"); }
 $("dialog").addEventListener("click", e => { if (e.target.id === "dialog") closeDialog(); });
@@ -2741,6 +2785,7 @@ const FIELDS = [
   ["auto_review.effort", "Effort", "select", "How hard Claude thinks before it answers. Lower: faster and uses less of your plan. Higher: finds more in tricky PRs, and uses more. Default: Claude Code's own.", "reviews"],
   ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address.", "claude"],
   ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe; you get a notification with what changed.", "updates"],
+  ["update_show_whats_new", "Show What's new after an update", "checkbox", "Opens the list of changes once after each update. Off: a short note instead.", "updates"],
   ["update_check_interval", "Look for updates every", "time", "How often the watcher looks for a new release of this tool (also while paused and in Manual); the dashboard also looks once when it starts. Off turns both off (Check for updates still works). Default 6 h; a value saved in config.json stays until you change it.", "updates"],
   ["state_dir", "State folder", "text", "Change it only to keep pr-watch's logs and review state somewhere else. A new folder starts empty; the watcher reloads.", "advanced"],
   ["label", "LaunchAgent name", "text", "Change it only to run a second copy of pr-watch next to this one: macOS runs the watcher under this name. The watcher reloads.", "advanced"],
@@ -2763,6 +2808,7 @@ function closeSettings() {
   $("settings").classList.remove("open"); syncLayers();
   if (/^#settings(\/|$)/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
   giveBack(settingsReturn); settingsReturn = null;
+  afterLayer();
 }
 async function tryCloseSettings() {                    // unsaved edits: ask first; Save saves as the sheet's Save does
   if (saving) return;                                   // a save runs: it closes the sheet itself
@@ -3709,14 +3755,26 @@ function setupLink(text) {                              // the desktop app: a mi
   return /setup page/.test(text || "") ? ` <a href="/setup${Q}">Open the setup page</a>` : "";
 }
 
-function showWhatsNew() {
+const WN_BACK = "To turn it back on: Settings → Updates → Show What's new after an update.";
+function showWhatsNew(auto) {                           // auto: opened by itself after an update, {before, entries, off}
   const u = (state && state.update) || {};
-  const body = u.current ? entryHtml(u.current) : '<p class="meta">No changelog entry for this version.</p>';
+  const list = auto && auto.entries.length ? auto.entries : u.current ? [u.current] : [];
+  const body = list.length ? list.map(entryHtml).join("") : '<p class="meta">No changelog entry for this version.</p>';
   const checked = (u.checkedAt ? `Last looked for updates ${ago(u.checkedAt)}` : "Not checked for updates yet") + (u.autoUpdate ? " · auto-update on" : "");
-  const auto = u.autoResult && !u.autoResult.ok ? `<div class="warnbox">${esc(u.autoResult.message)}</div>` : "";
+  const autoFailed = u.autoResult && !u.autoResult.ok ? `<div class="warnbox">${esc(u.autoResult.message)}</div>` : "";
   const failed = u.error ? `<div class="warnbox">The last look for updates failed: ${esc(u.error)}${setupLink(u.error)}</div>` : "";
-  ask({title: "What's new", sub: `Version <span class="sha">${esc(u.version || "?")}</span> · ${esc(versionDate(u.localDate))}`, body: failed + auto + body,
-    buttons: [{html: `<span class="left">${esc(checked)}</span>`}, {label: "Close", value: "close", primary: true}], focus: "close"});
+  const sub = auto ? `Updated to <span class="sha">${esc(u.version || "?")}</span> from <span class="sha">${esc(auto.before)}</span> · ${esc(versionDate(u.localDate))}`
+                   : `Version <span class="sha">${esc(u.version || "?")}</span> · ${esc(versionDate(u.localDate))}`;
+  const left = auto ? `<span class="left wnoff"><label><input type="checkbox" id="wnOff"> Don't show this after updates</label>
+      <button type="button" class="qhelp" id="wnHelp" aria-label="${esc(WN_BACK)}">?<span class="qtip" role="tooltip">${esc(WN_BACK)}</span></button></span>`
+    : `<span class="left">${esc(checked)}</span>`;
+  const shown = ask({title: "What's new", sub, body: failed + autoFailed + body,
+    buttons: [{html: left}, {label: "Close", value: "close", primary: true}], focus: "close"});
+  if (auto) {
+    $("wnOff").onchange = e => auto.off(e.target.checked);
+    $("wnHelp").onclick = e => e.currentTarget.classList.toggle("show");   // a phone: a tap shows it
+  }
+  return shown;
 }
 
 function showUpdate() {
@@ -3822,7 +3880,7 @@ function openFromHash() {
   const wait = setInterval(() => { if (state && state.update) { clearInterval(wait); want === "#update" ? showUpdate() : showWhatsNew(); } }, 200);
 }
 if (location.hash === "#update" || location.hash === "#whatsnew") openFromHash();
-$("versionBtn").onclick = showWhatsNew;
+$("versionBtn").onclick = () => showWhatsNew();
 $("checkUpd").onclick = checkForUpdates;
 
 // ---------- the guided tour: once after the first setup (#tour), again from Settings and the app's menu ----------
@@ -3856,7 +3914,7 @@ const TOUR = [[
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},
   {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name: review passes, updates, settings changes."},
   {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on. The app then restarts by itself within seconds: the page says so first, and what came after."},
-  {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what each release changed."},
+  {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what each release changed; after an update it opens by itself."},
   {at: "#themeBtn", title: "Themes.", text: "Light, Dark, Auto (follows your Mac) and the colour themes. Your pick is kept."},
   {at: "#coffeeBtn", title: "Support.", text: "How to thank the person who builds PR Watch; a click shows the details."},
 ]];
@@ -3974,6 +4032,7 @@ function endTour() {
   tourExample();
   removeEventListener("resize", placeTour); removeEventListener("scroll", placeTour, true);
   syncLayers(); giveBack(tourReturn); tourReturn = null;
+  afterLayer();
 }
 $("tourNext").onclick = tourNext;
 $("tourBack").onclick = tourBack;

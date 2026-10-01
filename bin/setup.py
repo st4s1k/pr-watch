@@ -584,6 +584,7 @@ def validate(raw, remote=True):
     clean["check_interval"] = number("check_interval")
     clean["notifications"] = bool(given("notifications"))
     clean["auto_update"] = bool(given("auto_update"))
+    clean["update_show_whats_new"] = bool(given("update_show_whats_new"))
     clean["session_list"] = bool(given("session_list"))
     clean["phone_access"] = bool(given("phone_access"))
     for key in ("state_dir", "tickets_dir"):

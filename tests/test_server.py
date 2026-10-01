@@ -1476,6 +1476,21 @@ class IntervalPresets(unittest.TestCase):
         code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 3600})
         self.assertEqual((code, answer["message"], self.saved(), self.reloads(before)), (200, "checking every 1 h", 3600, []))
 
+    def test_whats_new_after_updates_is_a_switch_in_config_json(self):
+        """What's new's "Don't show this after updates" and its way back: update_show_whats_new, one settings.log line."""
+        code, answer = self.api.call("/api/action", {"action": "whats-new", "on": "no"})
+        self.assertEqual((code, answer["message"]), (400, "on: true or false"))
+        self.assertNotIn("update_show_whats_new", self.box.read("config.json"))
+        self.assertIs(answer["status"]["update"]["showWhatsNew"], True, "missing means on")
+        code, answer = self.api.call("/api/action", {"action": "whats-new", "on": False})
+        self.assertEqual((code, answer["message"]), (200, "after an update: a short note, not What's new"))
+        with open(self.box.config) as source:
+            self.assertIs(json.load(source)["update_show_whats_new"], False)
+        self.assertIs(answer["status"]["update"]["showWhatsNew"], False)
+        self.assertIn("update_show_whats_new: true → false (dashboard: What's new)", self.box.state_file("settings.log"))
+        code, answer = self.api.call("/api/action", {"action": "whats-new", "on": True})
+        self.assertEqual((code, answer["status"]["update"]["showWhatsNew"]), (200, True))
+
     def test_a_plist_of_an_older_version_is_rewritten_by_a_new_interval(self):
         """Finding: the plists the old and the new settings make were compared, not the file: a checkout pulled by hand
         kept its older plist, a full check every 60 s, while the page counted down an hour."""

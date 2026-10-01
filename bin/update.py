@@ -221,6 +221,27 @@ def new_entries(release, since):
     return [entry for entry in changelog(release) if entry["version"] and low < release_key(entry["version"]) <= high]
 
 
+def whats_new(since):
+    """What's new after an update: the CHANGELOG.md sections of the running version newer than the release `since`
+    ("v1.2.0", or a checkout's "v1.2.0+3"), newest first, up to and with the running one (a checkout's
+    "Unreleased" on top too); at most 30 of them. A `since` that names no release: only the running one's."""
+    if APP:
+        entries, here = sections(read_file(os.path.join(REPO_DIR, "CHANGELOG.md"))), app_version()
+    else:
+        entries, here = changelog("HEAD"), version("HEAD")[1] or ""
+    seen = re.match(r"^(v\d+\.\d+\.\d+)", since or "")
+    high = release_key(here) if RELEASE.match(here) else None
+    if not seen:                                       # the running one's, as "current" in local_state
+        return ([entry for entry in entries if entry["version"] == here] if APP else [])[:1] or entries[:1]
+    low = release_key(seen.group(1))
+
+    def brought(entry):
+        if not entry["version"]:
+            return entry["title"] == "Unreleased" and not APP
+        return low < release_key(entry["version"]) and (high is None or release_key(entry["version"]) <= high)
+    return [entry for entry in entries if brought(entry)][:30]
+
+
 # ---------- the desktop app: releases on GitHub instead of git ----------
 
 LOGIN = "gh is not logged in to {host}, where the app's updates are: press Log in next to it on the setup page"
@@ -690,6 +711,7 @@ def status(config):
         info["error"] = saved["error"]             # the last fetch failed: show why
     info["checkInterval"] = int(config.get("update_check_interval") or 0)
     info["autoUpdate"] = bool(config.get("auto_update"))
+    info["showWhatsNew"] = config.get("update_show_whats_new") is not False   # What's new opens after an update
     for key in ("autoResult", "autoTried", "notified"):
         info[key] = saved.get(key)
     info["installing"] = saved.get("installing") if installing_now(config) else None   # {version, app, at}

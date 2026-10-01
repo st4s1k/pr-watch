@@ -1101,26 +1101,31 @@ class Pages(unittest.TestCase):
             self.assertEqual(chip(*paused, down=True), [text, "page not updated since " + day["read"], "chip stale"])
         self.assertEqual(page.errors(), [])
 
+    SEEN_OLD = ("if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1');"
+                " localStorage.setItem('prwatch.version', 'v0.0.1'); }")
+    WN_OPEN = "$('dialog').classList.contains('open') && $('dlgTitle').textContent === \"What's new\""
+
     def test_an_update_says_the_app_restarts_and_then_what_it_brought(self):
         """Item: while an update of the app installs, a line over the cards says "Updating to v… · the app restarts
-        by itself to finish" (a git checkout's: none); after it, one toast "Updated to v…" with What's new, once: not
-        on a plain reload, not while it installs, never in a page that had no version before."""
-        once = ("if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1');"
-                " localStorage.setItem('prwatch.version', 'v0.0.1'); }")
-        page = self.page(before=once)
+        by itself to finish" (a git checkout's: none); after it, What's new opens by itself, once, with every release
+        since the version the page last showed: not on a plain reload, not while it installs, never in a page that
+        had no version before. Close marks it seen."""
+        page = self.page(before=self.SEEN_OLD)
         version = page.js("state.update.version")
-        page.wait("$('toast').classList.contains('show')")
-        self.assertEqual(page.js("[$('toastText').textContent, $('toastAct').hidden, $('toastAct').textContent]"),
-                         [f"Updated to {version}", False, "What's new"])
-        page.click("#toastAct")
-        page.wait("$('dialog').classList.contains('open')")
-        self.assertEqual(page.js("[$('dlgTitle').textContent, $('toast').classList.contains('show')]"), ["What's new", False])
-        page.js("finish('close'); 0")
+        page.wait(self.WN_OPEN)
+        since = page.js("fetch('/api/whatsnew' + Q + '&since=v0.0.1').then(r => r.json()).then(d => d.entries.map(e => e.title))")
+        self.assertGreater(len(since), 1, "an update that jumped releases: each of them")
+        self.assertEqual(page.js("[...$('dlgBody').querySelectorAll('.entry .etitle')].map(e => e.textContent)"), since)
+        self.assertIn("from v0.0.1", page.js("$('dlgSub').textContent"))
+        self.assertEqual(page.js("[$('toast').classList.contains('show'), $('wnOff').checked, document.activeElement.textContent]"),
+                         [False, False, "Close"], "in place of the toast; the box unchecked")
+        self.assertEqual(page.js("localStorage.getItem('prwatch.version')"), "v0.0.1", "seen only once closed")
+        page.click("#dlgB1")
         self.assertEqual(page.js("localStorage.getItem('prwatch.version')"), version)
-        page.js("location.reload()")                       # a plain reload: no toast
+        page.js("location.reload()")                       # a plain reload: nothing
         page.wait("document.querySelectorAll('.card').length > 0 && versionNoted")
-        self.assertFalse(page.js("$('toast').classList.contains('show')"))
-        # while it installs: the line over the cards, and no toast until it is done
+        self.assertFalse(page.js("$('dialog').classList.contains('open') || $('toast').classList.contains('show')"))
+        # while it installs: the line over the cards, and What's new only once it is done
         page.js("window.craft = null; const real = window.fetch; window.fetch = async (url, opts) => {"
                 " if (!String(url).startsWith('/api/status') || !window.craft) return real(url, opts);"
                 " const data = window.craft(await (await real(url, opts)).json());"
@@ -1131,20 +1136,91 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[$('coverLine').textContent, $('coverSub').textContent, !$('coverSpin').hidden, $('coverRetry').hidden]"),
                          ["Updating to v9.9.9", "the app restarts by itself to finish", True, True])
         self.assertTrue(page.js("installWatch > 0"), "read again in 2 s while it installs")
-        self.assertEqual(page.js("[$('toast').classList.contains('show'), versionNoted]"), [False, False])
+        self.assertEqual(page.js("[$('dialog').classList.contains('open'), versionNoted]"), [False, False])
         page.js("window.craft = d => (d.update = Object.assign(d.update, {version: 'v9.9.9', installing: null}), d); load()")
-        page.wait("$('cover').hidden && $('toast').classList.contains('show')")
-        self.assertEqual(page.js("$('toastText').textContent"), "Updated to v9.9.9")
-        # an error toast stays: the update's toast comes once it is closed
+        page.wait("$('cover').hidden && " + self.WN_OPEN)
+        self.assertIn("Updated to v9.9.9", page.js("$('dlgSub').textContent"))
+        page.click("#dlgB1")
+        self.assertEqual(page.js("localStorage.getItem('prwatch.version')"), "v9.9.9")
+        # an error toast stays: What's new comes once it is closed
         page.js("versionNoted = false; localStorage.setItem('prwatch.version', 'v9.9.8'); toast('Updated, but re-applying it failed', true); noteVersion(); 0")
-        self.assertEqual(page.js("[$('toastText').textContent, versionNoted]"), ["Updated, but re-applying it failed", False])
+        self.assertEqual(page.js("[$('toastText').textContent, versionNoted, $('dialog').classList.contains('open')]"),
+                         ["Updated, but re-applying it failed", False, False])
         page.click("#toastClose")
-        self.assertEqual(page.js("[$('toastText').textContent, $('toast').classList.contains('show')]"), ["Updated to v9.9.9", True])
+        page.wait(self.WN_OPEN)
+        page.click("#dlgB1")
         # a git checkout's update: no line over the cards
         page.js("window.craft = d => (d.update = Object.assign(d.update, {installing: {version: 'v9.9.10', app: false,"
                 " at: new Date().toISOString()}}), d); load()")
         page.wait("state.update.installing && state.update.installing.version === 'v9.9.10'")
         self.assertTrue(page.js("$('cover').hidden"))
+        self.assertEqual(page.errors(), [])
+
+    def test_whats_new_after_an_update_waits_for_settings_and_never_opens_in_the_panel(self):
+        """It never jumps in front of your work: with Settings open it waits until Settings closes; the menu-bar
+        panel never opens it (and leaves it for the dashboard); with storage off nothing opens, never at every load."""
+        page = self.page(f"{self.url}#settings", before=self.SEEN_OLD)
+        page.wait("cfgLoaded && state && state.update")
+        page.js("load().then(() => 0)")
+        self.assertEqual(page.js("[$('dialog').classList.contains('open'), versionNoted, localStorage.getItem('prwatch.version')]"),
+                         [False, False, "v0.0.1"], "waits while Settings is open")
+        page.click("#cfgClose")
+        page.wait(self.WN_OPEN)
+        page.js("ask({title: 'Another', buttons: [{label: 'OK', value: 'ok'}], focus: 'ok'}); 0")   # e.g. the app's menu: #update
+        self.assertEqual(page.js("[$('dlgTitle').textContent, localStorage.getItem('prwatch.version')]"),
+                         ["Another", page.js("state.update.version")], "replaced by another dialog: seen all the same")
+        page.click("#dlgB0")
+        panel = self.panel(before=self.SEEN_OLD)
+        panel.js("noteVersion(); 0")
+        self.assertEqual(panel.js("[$('dialog').classList.contains('open'), $('toast').classList.contains('show'),"
+                                  " localStorage.getItem('prwatch.version')]"), [False, False, "v0.0.1"])
+        off = self.page(before=STORAGE_OFF)
+        off.wait("versionNoted")
+        self.assertFalse(off.js("$('dialog').classList.contains('open') || $('toast').classList.contains('show')"))
+        for one in (page, panel, off):
+            self.assertEqual(one.errors(), [])
+
+    def test_dont_show_after_updates_gives_the_short_note_and_settings_turns_it_back(self):
+        """The opened-by-itself What's new has "Don't show this after updates" left of Close, with a "?" whose
+        tooltip says how to turn it back on (hover, Tab, tap). Checked and closed: update_show_whats_new false, and
+        the next update shows the short note. Opened by hand: no box. Settings → Updates turns it back on."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}", before=self.SEEN_OLD, box=box)
+        page.wait(self.WN_OPEN)
+        back = "To turn it back on: Settings → Updates → Show What's new after an update."
+        self.assertEqual(page.js("[$('wnOff').closest('label').textContent.trim(), $('wnHelp').getAttribute('aria-label'),"
+                                 " $('wnHelp').querySelector('.qtip').textContent, getComputedStyle($('wnHelp').querySelector('.qtip')).display]"),
+                         ["Don't show this after updates", back, back, "none"])
+        page.key("Tab", 9, shift=True)                     # from Close, one back: the "?"
+        self.assertEqual(page.js("[document.activeElement.id, getComputedStyle($('wnHelp').querySelector('.qtip')).display]"),
+                         ["wnHelp", "block"], "reachable by Tab, its tooltip shown")
+        page.click("#wnOff")
+        page.click("#dlgB1")
+        page.wait("$('toastText').textContent.startsWith(\"What's new will not open\")")
+        with open(box.config) as source:
+            self.assertIs(json.load(source)["update_show_whats_new"], False)
+        page.js("versionNoted = false; localStorage.setItem('prwatch.version', 'v0.0.2'); load()")
+        page.wait("versionNoted && $('toastText').textContent.startsWith('Updated to')")
+        self.assertEqual(page.js("[$('toastText').textContent, $('toastAct').textContent, $('dialog').classList.contains('open')]"),
+                         ["Updated to " + page.js("state.update.version"), "What's new", False])
+        page.click("#versionBtn")                          # by hand: no box
+        page.wait(self.WN_OPEN)
+        self.assertEqual(page.js("[!!$('wnOff'), !!$('wnHelp'), $('dlgFoot').querySelector('.left').textContent.startsWith('Last looked') ||"
+                                 " $('dlgFoot').querySelector('.left').textContent.startsWith('Not checked')]"), [False, False, True])
+        page.click("#dlgB1")
+        page.click("#gearBtn")
+        page.wait("cfgLoaded && !!document.getElementById('f_update_show_whats_new')")
+        self.assertFalse(page.js("$('f_update_show_whats_new').checked"))
+        page.click("#f_update_show_whats_new")
+        page.click("#cfgSave")
+        page.wait("!$('settings').classList.contains('open')")
+        with open(box.config) as source:
+            self.assertIs(json.load(source)["update_show_whats_new"], True)
+        page.js("versionNoted = false; localStorage.setItem('prwatch.version', 'v0.0.3'); load()")
+        page.wait(self.WN_OPEN)
         self.assertEqual(page.errors(), [])
 
     def test_a_grey_page_says_why_over_the_cards(self):
@@ -1809,12 +1885,12 @@ class Pages(unittest.TestCase):
                         "auto_review.stay_open_minutes", "auto_review.model", "auto_review.effort"],
             "repos": ["repoField", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
-            "updates": ["auto_update", "update_check_interval"],
+            "updates": ["auto_update", "update_show_whats_new", "update_check_interval"],
             "claude": ["session_list", "permField"],
             "phone": ["phoneField"],
             "advanced": ["state_dir", "label", "update_branch"]})
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm [data-key]')].filter(el => !el.closest('.cfgsec > .field')).length"
-                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,32,32",
+                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,33,33",
                          "every field once, each in a section")
         shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
         current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"

@@ -332,10 +332,15 @@ shipped is in `CHANGELOG.md`.
   304 is tiny and, with a gh login, not counted against the API limit.
 - **An update of the app says it will restart, then restarts within seconds.** While it installs, the page says
   "Updating to vX · the app restarts by itself to finish"; the app looks at its binary every 2 s and relaunches
-  right after the swap; after it, one toast "Updated to vX" with What's new. The dashboard never restarts on new
-  code while the update still runs.
+  right after the swap. The dashboard never restarts on new code while the update still runs.
   Why: the maintainer: "the app restarts after some time after update to the UI, maybe add a message or something
   informing the user that it will happen, cause it's unexpected".
+- **After an update, What's new opens by itself, once, with every release since the version that page last
+  showed.** It waits while Settings, a dialog or the tour is open, never brings the app to the front and never opens
+  in the menu-bar panel; Close marks it seen. Its "Don't show this after updates" box sets `update_show_whats_new`
+  false: then a short note "Updated to vX" with What's new instead; Settings → Updates turns it back on.
+  Why: the maintainer: "I wanna see the update what's new page open when app restarts from an update", then "allow
+  to check a box in the what's new to "don't show anymore" or something like that".
 - **With auto-update on, Check for updates installs what it finds at once**, on the Update button's safe path. When
   that is not safe now (a review or another update runs, local changes, diverged) it says why and the Update button
   stays.

@@ -53,6 +53,7 @@ is made up.
 | `label` | Name of the background job | `local.pr-watch` |
 | `auto_review` | Automatic reviews by a coding agent, see below | on, no limits |
 | `auto_update` | Install a new release by itself when it is safe | `false` |
+| `update_show_whats_new` | Open What's new by itself after an update; `false`: a short note instead | `true` |
 | `update_check_interval` | Seconds between looks for a new release; `0`: none | `21600` (6 h) |
 | `update_branch` | The branch whose releases this copy installs | — |
 | `session_list` | Show waiting PRs when you start Claude in a watched repo | `false` |

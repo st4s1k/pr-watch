@@ -112,10 +112,11 @@ class Source(unittest.TestCase):
         for line in ("if relaunching || uninstalled { return .terminateNow }", "leaveSetup { quit in sender.reply(toApplicationShouldTerminate: quit) }",
                      "return .terminateLater"):
             self.assertIn(line, quit)
-        # Settings… is in both menus, Update to … in the menu-bar menu
-        for name, where in (("showSettings", "settings"), ("showUpdate", "update")):
+        # Settings… and Take the Tour are in both menus, Update to … in the menu-bar menu
+        for name, where in (("showSettings", "settings"), ("showUpdate", "update"), ("showTour", "tour")):
             self.assertIn(f'leaveSetup {{ go in if go {{ self.show(hash: "{where}", activate: true) }} }}', self.method(name))
         for item in ('item("Settings…", #selector(showSettings(_:))', '("Settings…", #selector(showSettings(_:))',
+                     'item("Take the Tour", #selector(showTour(_:))', '("Take the Tour", #selector(showTour(_:))',
                      "action: #selector(showUpdate(_:))"):
             self.assertIn(item, self.swift)
         relaunch = self.method("relaunch")

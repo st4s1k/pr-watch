@@ -824,6 +824,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
     }
 
+    @objc func showTour(_ sender: Any?) { leaveSetup { go in if go { self.show(hash: "tour", activate: true) } } }
     @objc func showUninstall(_ sender: Any?) { leaveSetup { go in if go { self.show(hash: "uninstall", activate: true) } } }
 
     // ---------- the menus ----------
@@ -846,6 +847,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             item("About \(bundleName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
             .separator(),
             item("Settings…", #selector(showSettings(_:)), ",", target: self),
+            item("Take the Tour", #selector(showTour(_:)), "", target: self),
             .separator(),
             item("Hide \(bundleName)", #selector(NSApplication.hide(_:)), "h"),
             item("Quit \(bundleName)", #selector(NSApplication.terminate(_:)), "q"),
@@ -903,6 +905,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             off ? ("Power On", #selector(powerOn(_:)), "")
                 : (summary?.paused == true ? "Resume" : "Pause", #selector(pauseOrResume(_:)), ""),
             ("Settings…", #selector(showSettings(_:)), ","),
+            ("Take the Tour", #selector(showTour(_:)), ""),
         ]
         for (title, action, key) in items {
             let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)

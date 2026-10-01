@@ -267,6 +267,7 @@ class Phone(unittest.TestCase):
     def test_a_port_taken_on_the_network_address_says_so_and_is_tried_again(self):
         self.start(dict(LAN, firewall=True))
         taken = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+        taken.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)     # an earlier test's closed connection waits
         taken.bind(("fe80::1", self.port, 0, socket.if_nametoindex("lo0")))
         taken.listen(1)
         code, answer = self.call("/api/phone", {"on": True})

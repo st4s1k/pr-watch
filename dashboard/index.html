@@ -218,6 +218,16 @@ a.item:hover { background: var(--grey-bg); }
 .modal { position: fixed; inset: 0; background: var(--scrim); display: none; align-items: flex-start;
   justify-content: center; padding: 40px 16px; overflow-y: auto; z-index: 20; }
 .modal.open { display: flex; }
+/* the guided tour: the page dims, one element stays lit, a small card next to it says what it is */
+.tour { position: fixed; inset: 0; z-index: 35; }
+.tour[hidden] { display: none; }
+.tour .hole { position: fixed; border-radius: 12px; box-shadow: 0 0 0 2px var(--focus), 0 0 0 200vmax var(--scrim);
+  transition: left .2s, top .2s, width .2s, height .2s; pointer-events: none; }
+.tour .tcard { position: fixed; width: min(340px, calc(100vw - 24px)); background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow), 0 10px 30px rgba(0,0,0,.25); padding: 14px 16px 12px; }
+.tour .tcard p { margin: 4px 0 12px; line-height: 1.45; }
+.tour .count { color: var(--muted); font-size: 12px; }
+.tour .foot { display: flex; align-items: center; gap: 8px; }
 .sheet { background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); width: 100%; max-width: 760px; padding: 20px 22px; }
 .sheet h2 { margin: 0 0 4px; font-size: 18px; color: var(--text); text-transform: none; letter-spacing: -.01em; }
 .sheet .path { color: var(--muted); font-size: 12px; margin-bottom: 14px; word-break: break-all; }
@@ -698,6 +708,7 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
       <button id="cfgCheck">Check</button>
       <button id="cfgUndo" title="Put back the version before the last save">Undo last save</button>
       <button class="linkbtn danger" id="cfgUninstall" title="Stop everything of PR Watch and remove it" hidden>Uninstall PR Watch…</button>
+      <button class="linkbtn" id="cfgTour" title="A short walk through the dashboard, one part at a time">Take the tour</button>
       <button class="linkbtn" id="cfgSetup" title="The guided setup: checks, repos, options, extras, install">Re-run setup</button>
       <button class="primary" id="cfgSave" hidden>Save</button>
     </div>
@@ -756,6 +767,15 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
     <div class="foot" id="dlgFoot"></div>
   </div>
 </div>
+<div class="tour" id="tour" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourText" hidden>
+  <div class="hole" id="tourHole"></div>
+  <div class="tcard" id="tourCard">
+    <div class="count" id="tourCount"></div>
+    <p><b id="tourTitle"></b> <span id="tourText"></span></p>
+    <div class="foot"><button class="linkbtn" id="tourSkip">Skip tour</button><span class="spacer"></span>
+      <button id="tourBack">Back</button><button id="tourMore" hidden>More</button><button class="primary" id="tourNext">Next</button></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastClose" aria-label="Close">✕</button></div>
 
 <script>
@@ -807,7 +827,7 @@ const RECENT_PER_PAGE = 5;
 
 function parseHash() {                                  // #api, #api/209 (a card), #api/209/terminal (its terminal), #settings,
   const h = decodeURIComponent((location.hash || "").slice(1));   // #errors, #activity, #update, #whatsnew
-  if (!h || ["settings", "errors", "activity", "update", "whatsnew", "uninstall"].includes(h) || h.startsWith("settings/")) return null;
+  if (!h || ["settings", "errors", "activity", "update", "whatsnew", "uninstall", "tour"].includes(h) || h.startsWith("settings/")) return null;
   const [name, pr, what] = h.split("/");
   return {name: name || "all", pr: pr ? Number(pr) : null, terminal: what === "terminal"};
 }
@@ -824,11 +844,13 @@ function chooseTab(name) {
   render();
 }
 window.addEventListener("hashchange", () => {         // the desktop app's menu loads #settings, #update this way
+  if (location.hash !== "#tour") endTour();             // what the menu opens is never left under the tour
   if (/^#settings(\/|$)/.test(location.hash)) { openSettings(); return; }
   if (location.hash === "#errors") { openErrors(); return; }
   if (location.hash === "#update" || location.hash === "#whatsnew") { openFromHash(); return; }
   if (location.hash === "#activity") { openActivity(); return; }
   if (location.hash === "#uninstall") { openUninstall(); return; }
+  if (location.hash === "#tour") { openTourFromHash(); return; }
   const want = parseHash();
   tab = want ? want.name : "all"; recentPage = 1; flashWanted = want && want.pr ? want : null; render();
 });
@@ -1495,7 +1517,7 @@ async function load() {
     const local = state.update && state.update.local;       // new code on disk (e.g. an automatic update): reload
     if (local && !firstLocal) firstLocal = local;
     else if (local && local !== firstLocal && !dialogBusy && !$("dialog").classList.contains("open")
-             && !$("settings").classList.contains("open") && !errorsOpen() && !activityOpen()) { location.reload(); return; }
+             && !$("settings").classList.contains("open") && !errorsOpen() && !activityOpen() && !tourShown()) { location.reload(); return; }
     render();
     toastNotices();
     if (errorsOpen()) { loadErrors(); loadHealth(false); }
@@ -1533,7 +1555,7 @@ function toastNotices() {                               // one announced since: 
 // ---------- keyboard: an open dialog or Settings keeps the focus inside, and gives it back on close ----------
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 function topLayer() {                                  // Team presets… opens over Settings
-  return $("dialog").classList.contains("open") ? $("dialog") : termShown() ? $("termPanel") : presetsOpen() ? $("presetsPanel")
+  return tourShown() ? $("tour") : $("dialog").classList.contains("open") ? $("dialog") : termShown() ? $("termPanel") : presetsOpen() ? $("presetsPanel")
     : $("settings").classList.contains("open") ? $("settings") : errorsOpen() ? $("errorsPanel")
     : activityOpen() ? $("activityPanel") : null;
 }
@@ -3583,6 +3605,128 @@ function openFromHash() {
 if (location.hash === "#update" || location.hash === "#whatsnew") openFromHash();
 $("versionBtn").onclick = showWhatsNew;
 $("checkUpd").onclick = checkForUpdates;
+
+// ---------- the guided tour: once after the first setup (#tour), again from Settings and the app's menu ----------
+// The page dims and one element stays lit, with a small card next to it. The essentials first, then an optional
+// More part; a step whose element is not shown (no card, no update) is skipped.
+const TOUR = [[
+  {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check."},
+  {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or Manual: then it checks only when you ask. Outside your working hours it checks slower."},
+  {at: ["#pauseBtn", "#runBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away. Pause stops the checks and the notifications until you resume; updates still come."},
+  {at: "#blockerSw", title: "The Stale-main guard.", text: "A PR whose checks ran on an old main, or that conflicts, is held from merging under your name until its author rebases."},
+  {at: ["#autoSw", "#autoHours"], title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. The hours next to it say when it may run."},
+  {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn holds the PRs that wait for you, smallest first. Below it: the ones being reviewed now, and the ones waiting for their author."},
+  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show what holds it: a hold, a change request, conflicts, red CI."},
+  {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, reviews, Jira, updates, your phone. This tour is there too, under Take the tour."},
+], [
+  {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},
+  {at: "#tabs", title: "One tab per repo.", text: "All shows every repo you watch; a repo's tab shows only its PRs."},
+  {at: "#prs .unblock", title: "Unblock.", text: "Lifts the guard's hold on this PR until its author pushes again."},
+  {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switches for automatic review and the guard."},
+  {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first."},
+  {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},
+  {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name on GitHub: holds, notes, releases, reviews."},
+  {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on."},
+  {at: "#themeBtn", title: "Themes.", text: "Light, Dark, Auto (follows your Mac) and the colour themes. Your pick is kept."},
+]];
+let tourPart = 0, tourSteps = [], tourAt = 0, tourReturn = null, tourTimer = null, tourMissed = 0;
+function tourShown() { return !$("tour").hidden; }
+function litOnPage(el) { return !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"; }
+function tourTargets(step) {                            // the step's elements on the page: each selector's first shown one
+  for (const group of [step.at, step.or]) {
+    const found = [].concat(group || []).map(sel => [...document.querySelectorAll(sel)].find(litOnPage)).filter(Boolean);
+    if (found.length) return found;
+  }
+  return [];
+}
+function startTour() {
+  if (PANEL || uninstalling) return;
+  if (tourShown()) { tourBegin(0); return; }
+  if (topLayer()) { toast("Close what is open first, then take the tour"); return; }
+  if (!$("themeMenu").hidden) closeThemeMenu(false);
+  if (!$("everyMenu").hidden) closeEveryMenu(false);
+  tourReturn = remember();
+  $("tour").hidden = false; syncLayers();
+  addEventListener("resize", placeTour); addEventListener("scroll", placeTour, true);
+  tourTimer = setInterval(placeTour, 400);              // the cards are drawn again every few seconds: follow them
+  tourBegin(0);
+}
+function tourBegin(part, atEnd) {
+  tourPart = part; tourSteps = TOUR[part].filter(step => tourTargets(step).length);
+  if (!tourSteps.length) { endTour(); return; }
+  tourAt = atEnd ? tourSteps.length - 1 : 0; tourMissed = 0;
+  showTourStep();
+}
+function showTourStep() {
+  const step = tourSteps[tourAt], first = tourTargets(step)[0], last = tourAt === tourSteps.length - 1;
+  if (first) {
+    const r = first.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight) first.scrollIntoView({block: "center"});
+  }
+  $("tourCount").textContent = `${tourPart ? "More · " : ""}${tourAt + 1} of ${tourSteps.length}`;
+  $("tourTitle").textContent = step.title; $("tourText").textContent = step.text;
+  $("tourBack").disabled = !tourAt && !tourPart;
+  $("tourMore").hidden = !(last && !tourPart && TOUR[1].some(more => tourTargets(more).length));
+  $("tourNext").textContent = last ? "Done" : "Next";
+  placeTour();
+  $("tourNext").focus();
+}
+function placeTour() {
+  if (!tourShown()) return;
+  const lit = tourTargets(tourSteps[tourAt]).map(el => el.getBoundingClientRect());
+  if (!lit.length) {                                    // gone for good (merged, released): the step goes too
+    if (++tourMissed < 2) return;
+    tourSteps.splice(tourAt, 1); tourMissed = 0;
+    if (!tourSteps.length) { endTour(); return; }
+    tourAt = Math.min(tourAt, tourSteps.length - 1); showTourStep(); return;
+  }
+  tourMissed = 0;
+  const pad = 6, left = Math.min(...lit.map(r => r.left)) - pad, top = Math.min(...lit.map(r => r.top)) - pad;
+  const right = Math.max(...lit.map(r => r.right)) + pad, bottom = Math.max(...lit.map(r => r.bottom)) + pad;
+  Object.assign($("tourHole").style, {left: left + "px", top: top + "px", width: right - left + "px", height: bottom - top + "px"});
+  const card = $("tourCard"), w = card.offsetWidth, h = card.offsetHeight, gap = 10, edge = 8;
+  const below = Math.max(edge, Math.min(bottom, innerHeight) + gap), above = Math.max(top, 0) - gap - h;
+  const y = below + h <= innerHeight - edge ? below : above >= edge ? above : Math.max(edge, innerHeight - h - edge);
+  card.style.left = Math.max(edge, Math.min(left, innerWidth - w - edge)) + "px"; card.style.top = y + "px";
+}
+function tourNext() {
+  if (tourAt < tourSteps.length - 1) { tourAt++; tourMissed = 0; showTourStep(); }
+  else endTour();
+}
+function tourBack() {
+  if (tourAt > 0) { tourAt--; tourMissed = 0; showTourStep(); }
+  else if (tourPart === 1) tourBegin(0, true);
+}
+function endTour() {
+  if (!tourShown()) return;
+  $("tour").hidden = true; clearInterval(tourTimer); tourTimer = null;
+  removeEventListener("resize", placeTour); removeEventListener("scroll", placeTour, true);
+  syncLayers(); giveBack(tourReturn); tourReturn = null;
+}
+$("tourNext").onclick = tourNext;
+$("tourBack").onclick = tourBack;
+$("tourMore").onclick = () => tourBegin(1);
+$("tourSkip").onclick = endTour;
+addEventListener("keydown", e => {                      // arrows step, Escape ends; before the page's own keys
+  if (!tourShown() || e.altKey || e.ctrlKey || e.metaKey) return;
+  const act = {Escape: endTour, ArrowRight: tourNext, ArrowLeft: tourBack}[e.key];
+  if (act) { e.preventDefault(); e.stopImmediatePropagation(); act(); }
+}, true);
+$("cfgTour").onclick = async () => {                    // Settings closes first (its leave question, if changed)
+  await tryCloseSettings();
+  if (!$("settings").classList.contains("open")) startTour();
+};
+function tourReady() { return !!state && !state.loading && !state.firstRead && $("cover").hidden; }
+function openTourFromHash() {                           // #tour: after the first setup, and the app's menu
+  history.replaceState(null, "", location.pathname + location.search);
+  if ($("settings").classList.contains("open") && !$("dialog").classList.contains("open")) { $("cfgTour").click(); return; }
+  let ticks = 0;                                        // once the PRs are drawn: a read of GitHub can take a while
+  const wait = setInterval(() => {
+    if (++ticks > 900) clearInterval(wait);             // 3 min: start with what is there, or not at all without a server
+    if (state && (tourReady() || ticks > 900)) { clearInterval(wait); startTour(); }
+  }, 200);
+}
+if (location.hash === "#tour") openTourFromHash();
 </script>
 </body>
 </html>

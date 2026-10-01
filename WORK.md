@@ -105,6 +105,11 @@ item says its size and kind after its title; a new item goes in by the same rule
     set on the Review line panel and in Settings; each pass in its own worktree. Spec:
     `~/Workspace/pr-watch-tools/specs/pools.md`.
 
+17. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (billing session): "need a job that will
+    monitor main changes, fetch periodically, and if main moved, rebase open PRs", "I think it should be a part of that
+    app instead". A switch in the controls row and the panel, and per repo, off by default, and Rebase now per PR or for all behind: a PR of mine behind main is rebased in its own worktree, checked, pushed with
+    lease and commented; conflicts, a failed check, foreign or unpushed commits skip in red with the prompt. Changes the
+    "prompts only" decision. Spec: `~/Workspace/pr-watch-tools/specs/autorebase.md`.
 ## Later (parked, not in the queue)
 
 - **Public copy on the maintainer's public GitHub.** A separate public repository with no mention of internal

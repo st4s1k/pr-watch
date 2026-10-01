@@ -289,6 +289,93 @@ class PassCommands(unittest.TestCase):
         os.remove(self.status)
         self.assertTrue(self.box.wait_for(lambda: not alive(kept["pid"]), timeout=5), "the loop stops with its status")
 
+    def loop_on_a_clock(self):
+        """start-pass with the clock in a file the loop reads (self.move(seconds) sets it) and a 0.1 s look; returns
+        (what start-pass kept, the lock's pushes so far)."""
+        self.now = os.path.join(self.box.tmp, "now")
+        self.move(0)
+        started = self.box.run(WATCH + ["start-pass", "api", "215", "session-a"],
+                               env={"PR_WATCH_NOW": self.now, "PR_WATCH_STATUS_POLL": "0.1"})
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        with open(self.status + ".pass.json") as source:
+            kept = json.load(source)
+        self.addCleanup(lambda: os.path.exists(self.status) and os.remove(self.status))
+        lock_path = f"repos/acme/api/pulls/215/reviews/{kept['marker']}"
+        pushes = lambda: [m for m in self.posted() if m["method"] == "PUT" and m["path"] == lock_path]
+        self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 1, timeout=10), "the lock at the loop's start")
+        return kept, pushes
+
+    def move(self, seconds):
+        with open(self.now, "w") as out:
+            out.write(at(seconds=seconds)["PR_WATCH_NOW"])
+
+    def test_a_read_github_does_not_answer_never_ends_the_loop_three_in_a_row_are_reported(self):
+        """Seen: one Wi-Fi blip ended the loop; the lock stayed at its last "Updated" and the finished table said
+        "skipped" for the steps after it."""
+        kept, pushes = self.loop_on_a_clock()
+        unanswered = lambda: len([c for c in self.box.calls() if c.get("flaky") and "view" in c["args"]])
+        unread = "api PR 215: the review's lock is not refreshed: GitHub did not answer"
+        self.flaky("pr view 215", 4, "dial tcp: lookup api.github.com: i/o timeout")
+        for tries in range(1, 5):
+            self.move(120 * tries)                          # past the 60 s heartbeat each time
+            self.assertTrue(self.box.wait_for(lambda: unanswered() == tries, timeout=5, step=0.05), tries)
+            time.sleep(0.3)
+            self.assertTrue(alive(kept["pid"]), f"{tries} unanswered: the loop goes on")
+            self.assertEqual(len(pushes()), 1, "nothing pushed while GitHub does not answer")
+            self.assertEqual([r["message"] for r in self.records()], [unread] if tries >= 3 else [], tries)
+        self.assertEqual(unanswered(), 4, "one try per heartbeat, not one per look")
+        self.move(600)
+        self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 2, timeout=5), "it answers: the lock moves again")
+        self.assertTrue(self.box.wait_for(lambda: self.records()[0].get("recoveredAt"), timeout=5), self.records())
+        self.assertFalse([m for m in self.posted() if m["path"].endswith("/dismissals")])
+        self.box.repo("acme/api", lambda data: [pr.update(state="CLOSED") for pr in data["prs"] if pr["number"] == 215])
+        self.move(720)
+        self.assertTrue(self.box.wait_for(lambda: not alive(kept["pid"]), timeout=5), "a closed PR ends it")
+
+    def test_a_loop_whose_session_went_quiet_takes_its_lock_off_as_stop_does(self):
+        """Seen: a pass run by hand whose session closed kept refreshing its lock until the author pushed."""
+        self.box.edit_config(lambda c: c["auto_review"].update(session_minutes=2))
+        kept, pushes = self.loop_on_a_clock()
+        log = os.path.join(self.box.home, ".claude", "projects", "-work-api", "session-a.jsonl")
+        self.move(50)
+        with open(log, "a") as out:                         # the session works: its log grows
+            out.write(json.dumps({"message": {"content": [{"type": "tool_use", "id": "r1", "name": "Read",
+                                                           "input": {"file_path": "A.java"}}]}}) + "\n")
+        self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 2, timeout=5), "the new count, seen at 50 s")
+        self.move(650)                                      # the Mac slept 10 min
+        self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 3, timeout=5), "the heartbeat after the sleep")
+        self.move(705)
+        time.sleep(0.5)
+        self.assertTrue(alive(kept["pid"]), "the sleep counts as 1 min, then 55 s: under its 2 min")
+        self.assertEqual(self.claim_files(), ["api.215.2150000.json"])
+        self.move(725)
+        self.assertTrue(self.box.wait_for(lambda: not alive(kept["pid"]), timeout=10), "2 min quiet: it ends")
+        [dismissal] = [m for m in self.posted() if m["path"].endswith(f"/{kept['marker']}/dismissals")]
+        self.assertEqual(dismissal["fields"]["message"], "Lock off: the review pass ended (its session did nothing "
+                                                         "for 2 min); it no longer holds the merge.")
+        self.assertFalse(os.path.exists(self.status), "no card, no \"a review is running\"")
+        self.assertEqual(self.claim_files(), [], "the claim released")
+        self.assertEqual([r["message"] for r in self.records()],
+                         ["api PR 215: the review session did nothing for 2 min: its pass ended, lock taken off"])
+        with open(self.status + ".log") as source:
+            self.assertIn("released api PR 215", source.read())
+
+    def test_a_quiet_session_s_lock_that_cannot_be_taken_off_is_an_error_with_its_link(self):
+        self.box.edit_config(lambda c: c["auto_review"].update(session_minutes=1))
+        kept, _ = self.loop_on_a_clock()
+        self.flaky("/dismissals", 1)
+        for seconds in (40, 80):
+            self.move(seconds)
+            time.sleep(0.3)
+        self.assertTrue(self.box.wait_for(lambda: not alive(kept["pid"]), timeout=10))
+        records = {r["message"]: r for r in self.records()}
+        self.assertEqual(sorted(records), [
+            "api PR 215: reviewing lock not dismissed: gh: Internal Server Error (HTTP 500)",
+            "api PR 215: the review session did nothing for 1 min: its pass ended, lock not taken off"])
+        self.assertEqual(records["api PR 215: reviewing lock not dismissed: gh: Internal Server Error (HTTP 500)"][
+            "severity"], "error")
+        self.assertEqual((self.claim_files(), os.path.exists(self.status)), ([], False), "the pass ends all the same")
+
     def test_start_pass_refuses_and_posts_nothing(self):
         other = self.box.run(WATCH + ["claim", "api", "215", HEAD, "session-b"], env=at())
         self.assertEqual(other.returncode, 0)

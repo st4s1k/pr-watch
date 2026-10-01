@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The review's status loop survives a blip and ends with its session
+- **Fixed** One read of the PR that GitHub did not answer (a Wi-Fi blip) no longer ends a review's status loop: it
+  tries again at the next heartbeat, and three in a row go to Errors. Before, the lock froze at its last "Updated"
+  and the finished table said "skipped" for the later steps.
+- **Fixed** A review whose session closed mid-pass no longer holds the PR: once its session has done nothing for the
+  pass time limit, the loop takes the lock off as Stop does, releases the PR and says so in Errors. A Mac asleep
+  counts as one minute.
+
 ## v1.42.1 · 2026-10-01
 
 ### A review's end never fails in silence

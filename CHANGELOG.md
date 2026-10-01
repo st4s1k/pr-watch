@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Your own PRs never hold up the others' reviews
+
+- **Changed** a private review of your own PR (My PRs) starts only when no review of someone else's PR waits in
+  line. Among yours: Review now first, then smallest first. One that already runs is never stopped.
+- **Changed** Review now on a My PRs card while others wait says so at once: "In line · after the others' reviews
+  (2)". With nothing else waiting it still starts at once.
+- **Fixed** a PR in line outside the working hours no longer counts as ahead of one asked for with Review now.
+
 ## v1.36.2 · 2026-10-01
 
 ### The tour shows every part of the page

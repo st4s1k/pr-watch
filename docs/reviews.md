@@ -165,7 +165,12 @@ When a pass cannot start:
 ### Private reviews of your own PRs
 
 The **My PRs** tab runs a background pass on a PR of yours in private mode (the pr-review skill's "Private mode";
-`bin/selfreview.py`). It takes the same line as the other passes, one at a time, and counts toward the daily limit.
+`bin/selfreview.py`). It takes the same limits as the other passes, one at a time, and counts toward the daily limit.
+It goes in line after every pass on someone else's PR: yours never makes theirs wait.
+
+- It starts only when no pass on someone else's PR may start; among yours, Review now first, then smallest first.
+  One that runs is never stopped: a PR that comes in meanwhile starts right after it.
+- Review now on yours while others wait: the card says **In line · after the others' reviews (2)** at once.
 
 - Its session gets a list of its own: the skill, reading files, `gh pr view`, `gh pr diff`, `gh pr checks`, git's
   reading commands, `watch-prs.py self-start` and `self-end`, and writing only in `<state_dir>/self-review/<repo>/`.

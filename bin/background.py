@@ -61,7 +61,8 @@ At the end of each cycle, tick():
   - queued PRs that no longer need a pass (marked, merged, closed) are dropped, and so is the whole queue while
     background sessions are off (automatic review off, auto_review.background false, tmux, claude or the skill
     missing);
-  - when no pass runs, the smallest queued PR starts, in its working hours, with automatic review and its repo on
+  - when no pass runs, the smallest queued PR starts (a private review of your own PR only when no pass on
+    someone else's PR may start), in its working hours, with automatic review and its repo on
     (a PR that waited for the hours is decided again then: size and daily limit, and counted). Those switches are
     read again from config.json at that moment, and once more just before the session starts (after the clone,
     the fetch and the check): one turned off meanwhile starts no pass, and the PR leaves the line with one line
@@ -1012,8 +1013,8 @@ def mended(config, message, repo=None):
 
 def take_next(config, needs, now, pick=True, skip=(), said=None):
     """The queue's turn: the PRs that no longer need a pass dropped (all of them while background sessions are off),
-    and with `pick` the next one to start: the ones asked for with Review now first (in press order), then
-    smallest first, a retry after its time limit last; not of a repo in `skip`. Returns (repo, entry), or None. It
+    and with `pick` the next one to start, in_order(): the others' PRs before your own (private reviews); not of a
+    repo in `skip`. Returns (repo, entry), or None. It
     stays on the queue until it has started. said: gets an actions.log line for each PR dropped because a switch is
     off (automatic review, background sessions, its repo's Auto review)."""
     path = home(config, "queue.json")
@@ -1055,11 +1056,14 @@ def take_next(config, needs, now, pick=True, skip=(), said=None):
 
 
 def in_order(entries):
-    """The line's order: the ones asked for with Review now first, in the order they were asked for (a tie: the one
-    put in line first), then smallest first, a retry after its time limit last."""
-    asked = sorted((e for e in entries if e.get("asked") and not e.get("retried")), key=lambda e: e.get("at") or "")
-    return asked + sorted((e for e in entries if e not in asked),
-                          key=lambda e: (bool(e.get("retried")), e.get("lines") or 0, e.get("at") or ""))
+    """The line's order: every pass on someone else's PR before any private review of your own (My PRs: yours never
+    makes theirs wait); in each, the ones asked for with Review now first, in the order they were asked for (a tie:
+    the one put in line first), then smallest first, a retry after its time limit last."""
+    def line(group):
+        asked = sorted((e for e in group if e.get("asked") and not e.get("retried")), key=lambda e: e.get("at") or "")
+        return asked + sorted((e for e in group if e not in asked),
+                              key=lambda e: (bool(e.get("retried")), e.get("lines") or 0, e.get("at") or ""))
+    return line([e for e in entries if not e.get("private")]) + line([e for e in entries if e.get("private")])
 
 
 def settle(config, sessions, now):
@@ -1373,9 +1377,9 @@ def reviewed_at(config, repo, number, head):
 
 def review_mine(config, repo, number, by="the dashboard", turn=None):
     """Review now on the My PRs page (`pr-watch-ctl.sh review-mine`): a private review of your own PR put in line
-    (bin/selfreview.py: nothing goes to GitHub), as Review now puts another's: ahead of the PRs that only came in, a
-    head not reviewed in private yet, within the size and daily limits (counted then); the working hours never
-    hold it. Returns (ok, message, start), as review_now()."""
+    (bin/selfreview.py: nothing goes to GitHub), as Review now puts another's: ahead of your PRs that only came
+    in, behind every pass on someone else's PR (in_order()), a head not reviewed in private yet, within the size and
+    daily limits (counted then); the working hours never hold it. Returns (ok, message, start), as review_now()."""
     turn = turn or contextlib.nullcontext()
     short = f"{repo['name']} #{number}"
     first = "the first check" if prwatch.interval_of(config) else "the first Check now"
@@ -1455,6 +1459,9 @@ def next_start(config, key, short, first):
     ahead = [other.replace("#", " #") for other, entry in found["queue"].items() if entry.get("place") == place - 1]
     runs = any(entry["phase"] == "reviewing" for entry in found["sessions"].values())
     start = not runs and not starting(config)             # starting: another PR's clone or fetch runs
+    others = (found["queue"].get(key) or {}).get("others")
+    if others:                                            # your own PR: the others' reviews go first
+        return f"{short} is in line: after the others' reviews ({others})", start
     if place > 1 and ahead:
         return f"{short} is {ordinal(place)} in line: it starts at {first} after {ahead[0]}", start
     if runs:
@@ -1577,7 +1584,8 @@ def listing(config):
     closesAt, asking (since when it may wait for an answer, or None), attach, progress (a running pass's
     progress())}}, "queue": {"web#78": {why "auto"|"hours", at, retried (its one more try after its time limit: only
     then), asked (Review now: only then), place
-    (1 = next to start, among the ones that may start now: only for those), quietUntil, unanswered, open (while it waits
+    (1 = next to start, among the ones that may start now: only for those), others (a private review's: the passes
+    on other people's PRs that start before it; only when some do), quietUntil, unanswered, open (while it waits
     for its author: when it starts at the latest, and the reviewer's comments unanswered and open; only then)}}, "running": ["web#77"] (the passes that run)}: the files as the last turn (a cycle, the time keeper) left them."""
     sessions = {}
     for name, record in load(home(config, "sessions.json"), {}).items():
@@ -1592,21 +1600,24 @@ def listing(config):
                 **({"private": True} if record.get("private") else {})}
         except (KeyError, TypeError, ValueError):         # a record written by hand: the watcher's next turn drops it
             continue
-    waiting, place = {}, 0
+    waiting, place, others = {}, 0, 0
+    hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]   # outside them only asks start
     by_name, claims = {repo["name"]: repo for repo in config["repos"]}, prwatch.live_claims(config)
     for entry in in_order(load(home(config, "queue.json"), [])):
         quiet = prwatch.quiet_until(config, entry)
         quiet = quiet if quiet and quiet > prwatch.clock() else None
         repo = by_name.get(entry.get("repo")) or {}
-        ready = (entry.get("why") == "auto" or entry.get("asked")) and not quiet and (repo.get("auto_review", True) or entry.get("asked")) \
+        ready = (entry.get("why") == "auto" and hours or entry.get("asked")) and not quiet and (repo.get("auto_review", True) or entry.get("asked")) \
             and bool(repo) \
             and (entry["repo"], entry.get("pr")) not in claims   # may start at the next free turn
         if ready:
             place += 1
+            others += not entry.get("private")
         waiting[f"{entry['repo']}#{entry['pr']}"] = dict(
             {"why": entry.get("why"), "at": entry.get("at")}, **({"retried": True} if entry.get("retried") else {}),
             **({"asked": True} if entry.get("asked") else {}), **({"place": place} if ready else {}),
             **({"private": True} if entry.get("private") else {}),
+            **({"others": others} if ready and entry.get("private") and others else {}),
             **({"quietUntil": stamp(quiet), "unanswered": entry["wait"].get("unanswered"),
                 "open": entry["wait"].get("open")} if quiet else {}))
     on, why = active(config)

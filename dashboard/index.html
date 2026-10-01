@@ -1511,6 +1511,7 @@ function mineCard(pr) {
   let status, hint = "";
   if (running) status = `${ICON.spinner} Reviewing in private · since ${esc(when(b.startedAt))}${b.asking ? " · may be waiting for your answer" : ""}`;
   else if (inLine) status = q.why === "hours" ? `In line · starts at ${esc(((state.autoReview || {}).hours || {}).from || "the start of the hours")}`
+    : q.others ? `In line · after the others' reviews (${q.others})`   // yours never makes theirs wait
     : q.place > 1 ? `In line · ${ordinal(q.place)}` : "In line · starts next";
   else if (!r) status = "Not reviewed yet";
   else if (!pr.current) status = `Pushed since the review of ${short(r.head)}: <b>Review now</b> reviews ${short(pr.head)}`;
@@ -3687,7 +3688,7 @@ const TOUR = [[
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: CI, Stale main, a change request, conflicts; a check's pill opens what GitHub's Details opens. Review now puts it ahead in line for a review."},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. Its prompts fix, commit and push, so the next review sees the fix. A branch behind main says so in red, with a prompt that rebases it and pushes."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub, and it waits for the others' reviews in line. Its prompts fix, commit and push, so the next review sees the fix. A branch behind main says so in red, with a prompt that rebases it and pushes."},
   {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, team presets, reviews, Jira, updates, your phone. This tour is there too, under Take the tour."},
 ], [
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},

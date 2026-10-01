@@ -69,7 +69,8 @@ stopped or failed.
 **Review your own PR, in private.** The **My PRs** tab, after the repo tabs: your open PRs in the watched repos.
 
 - **Review now** on one runs the same review as for others' PRs, but nothing goes to GitHub: no lock, no comment, no
-  approval, no status. Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings.
+  approval, no status. It starts after the others' reviews waiting in line (the card says so), never before
+  them. Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings.
 - The findings show per file: what is wrong, a small fix, a link to the line on GitHub; a long fix folds, **Show
   all** opens it. Mark each **Done** or **Not relevant**; the tab's count is the PRs with findings still open.
 - **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: a prompt to paste into a coding
@@ -84,7 +85,7 @@ stopped or failed.
   the page. The line goes at the next read once the branch has main's head.
 - With automatic review on, a PR reviewed there once is reviewed again after each push, in the working hours, within
   the size and daily limits. The card then says what the push fixed and what is new.
-- It counts toward the daily limit, and runs in the same line as the other reviews, one at a time.
+- It counts toward the daily limit, and runs one at a time with the other reviews, after the ones waiting in line.
 
 **Change the look.** The theme button next to ⚙ Settings, or ⚙ Settings → **Theme**, in two groups:
 

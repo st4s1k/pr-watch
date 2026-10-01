@@ -2352,6 +2352,90 @@ class PrivateReview(unittest.TestCase):
         self.assertEqual((self.started(), self.record()), ([], None))
 
 
+class MineLast(unittest.TestCase):
+    """The maintainer: "I don't want my PR to block PR reviews by making them wait their turn". A private review (My
+    PRs) starts only when no pass on someone else's PR may start; one that runs is never stopped for them."""
+    cycle, set_clock, sessions, started, closed, new_pr, stop = (
+        Background.cycle, Background.set_clock, Background.sessions, Background.started, Background.closed,
+        Background.new_pr, Background.stop)
+    setUp, review_mine = PrivateReview.setUp, PrivateReview.review_mine   # api #215 out of the fixture
+
+    def line(self):
+        listed = self.box.run(["/usr/bin/python3", "-c", "import json, sys; sys.path.insert(0, 'bin'); import prwatch, "
+                               "background; print(json.dumps(background.listing(prwatch.load())['queue']))"],
+                              env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        return json.loads(listed.stdout)
+
+    def test_a_teammate_pr_that_comes_in_after_yours_is_reviewed_first(self):
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-220"])
+        asked = self.review_mine()                        # Review now on yours while a pass runs: first in line
+        self.assertEqual(asked.stdout, "api #199 is first in line: it starts at the first check after the review "
+                                       "that runs now\n", asked.stderr)
+        self.new_pr(221, 50)                              # bigger, came later, not asked for: still before yours
+        self.cycle(FAKE_CLAUDE="hang")
+        line = self.line()
+        self.assertEqual((line["api#221"].get("place"), line["api#221"].get("others")), (1, None))
+        self.assertEqual((line["api#199"]["place"], line["api#199"]["others"]), (2, 1))
+        again = self.review_mine()
+        self.assertEqual(again.stdout, "api #199 is in line already\n", again.stderr)
+        self.stop(220)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-220", "pr-watch-api-221"])
+        self.stop(221)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-220", "pr-watch-api-221", "pr-watch-api-199"],
+                         "yours once none of theirs waits")
+
+    def test_review_now_on_yours_with_a_teammate_pr_waiting_says_it_waits_for_the_others(self):
+        self.new_pr(220, 5)
+        self.new_pr(221, 50)
+        self.cycle(FAKE_CLAUDE="hang")                    # 220 runs, 221 waits
+        asked = self.review_mine()
+        self.assertEqual((asked.returncode, asked.stdout), (0, "api #199 is in line: after the others' reviews (1)\n"),
+                         asked.stderr)
+        self.assertEqual(self.started(), ["pr-watch-api-220"])
+
+    def test_a_teammate_pr_held_by_the_working_hours_does_not_hold_yours(self):
+        """Outside the hours a teammate's PR in line waits for them; your Review now does not wait with it."""
+        self.new_pr(220, 5)
+        os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)
+        with open(os.path.join(self.box.state, "background", "queue.json"), "w") as out:   # in line since the day
+            json.dump([{"repo": "api", "pr": 220, "lines": 5, "why": "auto", "at": at(minutes=-60)["PR_WATCH_NOW"]}], out)
+        hour = T0.astimezone().hour                       # T0 in this Mac's time zone, 2 h before the hours
+        self.box.edit_config(lambda config: config.update(working_hours={
+            "on": True, "from": f"{(hour + 2) % 24:02d}:00", "to": f"{(hour + 3) % 24:02d}:00"}))
+        now = self.review_mine(FAKE_CLAUDE="hang")
+        self.assertEqual(now.stdout, "api #199: review starting in the background\n", now.stderr)
+        self.assertTrue(self.box.wait_for(lambda: "pr-watch-api-199" in self.sessions(), step=0.1))
+        self.assertEqual(self.started(), ["pr-watch-api-199"])
+
+    def test_among_yours_review_now_first_then_smallest_a_retry_last(self):
+        entries = [{"repo": "api", "pr": 1, "lines": 1, "private": True, "retried": True, "at": "1"},
+                   {"repo": "api", "pr": 2, "lines": 90, "private": True, "at": "2"},
+                   {"repo": "api", "pr": 3, "lines": 9, "private": True, "at": "3"},
+                   {"repo": "api", "pr": 4, "lines": 500, "private": True, "asked": True, "at": "4"},
+                   {"repo": "api", "pr": 5, "lines": 700, "at": "5"}]
+        ordered = self.box.run(["/usr/bin/python3", "-c", "import json, sys; sys.path.insert(0, 'bin'); import "
+                                f"background; print([e['pr'] for e in background.in_order({entries!r})])"])
+        self.assertEqual(ordered.stdout, "[5, 4, 3, 2, 1]\n", ordered.stderr)
+
+    def test_a_private_review_that_runs_is_not_stopped_for_a_teammate_pr(self):
+        now = self.review_mine(FAKE_CLAUDE="hang")
+        self.assertEqual(now.stdout, "api #199: review starting in the background\n", now.stderr)
+        self.assertTrue(self.box.wait_for(lambda: "pr-watch-api-199" in self.sessions(), step=0.1))
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((self.started(), self.closed()), (["pr-watch-api-199"], []))
+        self.assertNotIn("passEndedAt", self.sessions()["pr-watch-api-199"])
+        self.assertEqual(self.line()["api#220"]["place"], 1, "it starts right after yours")
+        self.stop(199)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-199", "pr-watch-api-220"])
+
+
 class SelfReviewRecord(unittest.TestCase):
     """bin/selfreview.py's record: what a pass wrote merged with the round before. No sandbox."""
     REPO = {"name": "api", "repo": "acme/api", "host": "github.com"}

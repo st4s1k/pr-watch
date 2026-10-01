@@ -179,7 +179,8 @@ the review sessions itself, {why, since} while no PR can start (not logged in), 
 each PR has its "background" session {name, phase reviewing|open, startedAt, endsAt, closesAt, asking, attach}
 (asking: since when a pass with no claim may wait for an answer; progress: what its status file says, which the
 card's lock shows ahead of GitHub's copy: the lock then has "actions" and "local") and its "queued" entry {why auto|hours, at, asked,
-place}: Review now's answer carries it, so its card says at once where it stands),
+place, others (a private review: the others' passes before it)}: Review now's answer carries it, so its card says at
+once where it stands),
 "version" and "update" (see bin/update.py), "errors"
 ({open, worst}: the Errors button's badge), "notices" (the errors announced in the last 15 minutes: the page toasts
 the new ones), and "support": the maintainer's details from the tracked support.json for "Buy me a coffee" ({label,

@@ -369,7 +369,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 1", "1 PR with open findings")
         why = page.js("document.querySelector('.minecard .why').textContent")
         self.assertRegex(why, r"^Reviewed at 1990000 · .+ · 3 findings, 2 open · since 1111111: 1 fixed, 1 new$")
-        self.assertEqual(page.js("[...document.querySelectorAll('.ffile')].map(e => e.textContent)"),
+        self.assertEqual(page.js("[...document.querySelectorAll('.findings > .ffile')].map(e => e.textContent)"),
                          ["src/retry.py", "tests/test_retry.py"])
         self.assertEqual(page.js("[...document.querySelectorAll('.finding .fline')].map(a => [a.textContent, a.href])"),
                          [["L42", link], ["L50", link[:-2] + "50"]])
@@ -509,20 +509,29 @@ class Pages(unittest.TestCase):
         """The findings panel in normal flow: no finding's box runs into the next, nothing wider than its card at 1240
         and 390 px, code lines wrap (no sideways scroll) and a long box folds with Show all. A file heading is the name
         with its folder muted before it, the full path on hover. The band says "My PRs 2" with a short line under it;
-        the tab's badge counts PRs with open findings, as the other tabs count PRs."""
+        the tab's badge counts PRs with open findings, as the other tabs count PRs. The open "Fixed since" list reads
+        the same way, muted, with a check before each: the maintainer: "this is ugly" (one run of path and line past
+        the card's edge)."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         box.repo("acme/web", lambda d: d["prs"].append({"number": 82, "title": "Tidy the cart", "author": {"login": "octo-reviewer"},
                                                         "additions": 12, "deletions": 3, "headRefOid": "0820000000000000000000000000000000000082"}))
         path = "billing-service/src/main/java/com/example/billing/application/charging/DoubleChargeGuardService.java"
+        test_path = ("infrastructure/adapters/persistence/src/test/java/com/example/billing/persistence/"
+                     "BillingRecordRepositoryAdapterIntegrationTest.java")
         long_line = "final var result = chargeService.charge(order, " + ", ".join(f"argument{i}" for i in range(30)) + ");"
         tall = "\n".join(f"line {i}: x = x + {i}" for i in range(30))
         records = {("api", 199): {"head": "199" + "0" * 34 + "199", "findings": [
                        {"id": "f1", "file": path, "line": 222, "problem": "The order is charged twice when the retry fires.",
                         "fix": long_line, "mark": ""},
                        {"id": "f2", "file": path, "line": 90, "problem": "CHARGING is never left on a timeout.", "fix": tall, "mark": ""},
-                       {"id": "f3", "file": "README.md", "line": None, "problem": "Nothing says how to run it.", "fix": "", "mark": "done"}]},
+                       {"id": "f3", "file": "README.md", "line": None, "problem": "Nothing says how to run it.", "fix": "", "mark": "done"}],
+                   "previousHead": "1" * 40, "fixed": [
+                       {"id": "f0", "file": test_path, "line": 646, "problem": "The test never waits for the second write.",
+                        "link": f"https://github.com/acme/api/blob/{'1' * 40}/{test_path}#L646"},
+                       {"id": "f9", "file": test_path, "line": None, "problem": "No test for an empty batch."},
+                       {"id": "f8", "file": test_path, "line": 12, "problem": "An older record: no link."}]},
                    ("web", 82): {"head": "082" + "0" * 34 + "082", "findings": [
                        {"id": "f1", "file": "src/cart.js", "line": 4, "problem": "The cart is emptied twice.", "fix": "cart.clear();",
                         "mark": ""}]}}
@@ -531,7 +540,7 @@ class Pages(unittest.TestCase):
             for f in record["findings"]:
                 f.update(since="earlier", link=f"https://github.com/acme/{repo}/pull/{number}")
             with open(os.path.join(box.state, "self-review", repo, f"{number}.json"), "w") as out:
-                json.dump(dict(record, repo=repo, pr=number, reviewedAt="2026-09-25T10:00:00Z", summary="", fixed=[]), out)
+                json.dump(dict({"fixed": []}, **record, repo=repo, pr=number, reviewedAt="2026-09-25T10:00:00Z", summary=""), out)
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="document.querySelectorAll('.minecard .finding').length === 4")
         self.assertEqual(page.js("[document.querySelector('.tab.on').textContent.trim(), document.querySelector('.tab.on .badge').title]"),
@@ -548,13 +557,35 @@ class Pages(unittest.TestCase):
             return [...card.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect();
               return r.width && (r.left < c.left - 0.5 || r.right > c.right + 0.5); }).map(e => e.className || e.tagName); })"""
         sideways = "[...document.querySelectorAll('.finding pre')].filter(p => p.scrollWidth > p.clientWidth).length"
+        page.js("document.querySelector('#mine-api-199 details.fixedlist').open = true; 0")
+        fixed = "document.querySelector('#mine-api-199 details.fixedlist')"
+        self.assertEqual(page.js(f"[...{fixed}.querySelectorAll('.ffile a')].map(a => [a.querySelector('.fdir').textContent,"
+                                 " a.querySelector('.fname').textContent, a.title])"),
+                         [[test_path[:test_path.rindex("/") + 1], "BillingRecordRepositoryAdapterIntegrationTest.java", test_path]],
+                         "one file heading: the name, its folder muted before it")
+        self.assertEqual(page.js(f"[...{fixed}.querySelectorAll('.ffix')].map(f => [!!f.querySelector('svg'),"
+                                 " (f.querySelector('.fline') || {}).textContent || null, (f.querySelector('a.fline') || {}).href || null,"
+                                 " f.querySelector('.fproblem').textContent])"),
+                         [[True, "L646", f"https://github.com/acme/api/blob/{'1' * 40}/{test_path}#L646",
+                           "The test never waits for the second write."],
+                          [True, None, None, "No test for an empty batch."], [True, "L12", None, "An older record: no link."]],
+                         "a check, the line chip, the text; no bullets")
+        self.assertEqual(page.js(f"{fixed}.querySelectorAll('li').length"), 0)
+        for theme in THEMES:                              # muted, still readable on the card
+            with self.subTest(theme=theme):
+                page.js(f"applyTheme('{theme}')")
+                colour = page.js(f"getComputedStyle({fixed}.querySelector('.ffix .fproblem')).color")
+                under = page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="
+                                " getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))")
+                self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
         for width in (1240, 390):
             with self.subTest(width=width):
                 page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": width < 700})
                 page.js("render(); 0")
                 page.wait("document.querySelectorAll('.minecard .finding').length === 4")
                 self.assertEqual(page.js(overlaps), [], "each finding below the one before")
-                self.assertEqual(page.js(outside), [], "nothing past the card's edges")
+                page.js(f"{fixed}.open = true; 0")
+                self.assertEqual(page.js(outside), [], "nothing past the card's edges, with the Fixed list open too")
                 self.assertEqual(page.js(sideways), 0, "code lines wrap")
                 self.assertEqual(page.js("[...document.querySelectorAll('.finding .fmore')].map(b => [b.closest('.finding').id, b.hidden])"),
                                  [["finding-api-199-f2", False]], "only the 30-line box is folded")

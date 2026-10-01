@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-The review line, in one place.
+Next: The review writes its whys.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,52 +43,48 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **My PRs: the "Fixed since" list reads like the findings.** *(S · bug)* The maintainer: "this is ugly" (an opened
-   "Fixed since" list printed the full path and line in one run past the card, over the side column). File name with a
-   muted folder that wraps, a line chip, the text under it, a small check; nothing wider than the card. Spec:
-   `~/Workspace/pr-watch-tools/specs/fixedlist.md`.
-2. **The review writes its whys.** *(S · bug)* The maintainer: "there's no why here" (#66's table after v1.36.0: the skill
+1. **The review writes its whys.** *(S · bug)* The maintainer: "there's no why here" (#66's table after v1.36.0: the skill
    has the rule, the session ignored it in all 30 descriptions). The rule moves into the session's prompt, a hook in
    pr-watch's own sessions refuses a description without " — to <why>", and a table with no whys drops the column. Spec:
    `~/Workspace/pr-watch-tools/specs/whyprompt.md`.
-3. **No PR waits forever behind smaller ones.** *(S · behaviour)* The maintainer, on billing #66 waiting 28 min: "this
+2. **No PR waits forever behind smaller ones.** *(S · behaviour)* The maintainer, on a PR (#66) waiting 28 min: "this
    is waiting very long time" (smallest first let a 15-line PR and three private reviews go ahead of its 516 lines). A PR
    waiting longer than 15 min (a setting) goes first, oldest first; the card says so. Spec:
    `~/Workspace/pr-watch-tools/specs/nostarve.md`.
-4. **A private review waits until you stop pushing.** *(S · behaviour)* Behind billing #66's wait: four private reviews
+3. **A private review waits until you stop pushing.** *(S · behaviour)* Behind #66's wait: four private reviews
    of auth #211 in 15 minutes, one per push. A private review from a push starts once 5 min pass with no new push (at most
    15 min after the first); a running one is not stopped; Review now does not wait. Spec:
    `~/Workspace/pr-watch-tools/specs/minequiet.md`.
-5. **A PR in line can be sent to the front.** *(S · feature)* The maintainer, on billing #66 waiting 28 min: "do you
+4. **A PR in line can be sent to the front.** *(S · feature)* The maintainer, on a PR (#66) waiting 28 min: "do you
    see a button there saying review now?" (a PR in line has none, and the command refuses it: "in line already"). A card
    in line keeps a **Go first** button; the command moves it too. Spec: `~/Workspace/pr-watch-tools/specs/gofirst.md`.
-6. **The review line, in one place.** *(S · feature)* The maintainer: "I want to have a watch queue visible somewhere,
+5. **The review line, in one place.** *(S · feature)* The maintainer: "I want to have a watch queue visible somewhere,
    cause I assume it is sequential not in parallel". A "Review line" panel above Repos: the pass running now, then the
    PRs in the order they start, each with why it is there or what it waits for; a click goes to its card. Spec:
    `~/Workspace/pr-watch-tools/specs/reviewline.md`.
-7. **Docs: one folder per doc, shown when opened.** *(S · docs)* The maintainer: "organize docs better a dir with a readme
+6. **Docs: one folder per doc, shown when opened.** *(S · docs)* The maintainer: "organize docs better a dir with a readme
    and required images if any, so that it's displayed already when opened", "dir per doc I mean". docs/install/README.md
    with its pictures, and so on per doc; docs/README.md lists them; the picture scripts go to docs/development/; every
    link follows. Spec: `~/Workspace/pr-watch-tools/specs/docsdirs.md`.
-8. **The menu-bar panel uses the same interval picker as the dashboard.** *(S · polish)* The maintainer: "you didn't add
+7. **The menu-bar panel uses the same interval picker as the dashboard.** *(S · polish)* The maintainer: "you didn't add
    the same style picker for the check interval in menu bar view". The panel's preset pills go; its chip ends with the
    same "every 1m ▾" button and plain menu (with the after-hours value and moon), fitting the 380 px popover. Spec:
    `~/Workspace/pr-watch-tools/specs/panelpicker.md`.
-9. **Ages read in weeks past 7 days.** *(S · polish)* The maintainer, on "CI red · 126 d": "we should format this as well
+8. **Ages read in weeks past 7 days.** *(S · polish)* The maintainer, on "CI red · 126 d": "we should format this as well
    as we did with time, more than 24h 1d, 7d - 1w, max in weeks, months are variable, don't want to mess with
    calendars". s, min, h, d, then w from 7 days ("18 w"); never months; the page and setup.py the same. Spec:
    `~/Workspace/pr-watch-tools/specs/spans.md`.
 
-10. **Show all has Show less.** *(S · polish)* The maintainer: "having show all needs show less as well in my PRs". An
-    opened code box on My PRs folds again with Show less (kept across re-renders); other openers on the pages get their
-    way back too. Spec: `~/Workspace/pr-watch-tools/specs/showless.md`.
-11. **Every failing check is a pill: red when required, amber when not.** *(M · behaviour)* The maintainer: "CI red
+9. **Show all has Show less.** *(S · polish)* The maintainer: "having show all needs show less as well in my PRs". An
+   opened code box on My PRs folds again with Show less (kept across re-renders); other openers on the pages get their
+   way back too. Spec: `~/Workspace/pr-watch-tools/specs/showless.md`.
+10. **Every failing check is a pill: red when required, amber when not.** *(M · behaviour)* The maintainer: "CI red
     should ignore PR size labeler, its non blocking", then "we can display all the checks that fail, even those non
     required, but with another color, not red" (auth#210 sat under Author must fix with only the labeler failing). One
     pill per failing check, its click = GitHub's Details; only a red (required) one makes Author must fix. Spec:
     `~/Workspace/pr-watch-tools/specs/checkpills.md`.
 
-12. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
+11. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
     queues as well, just like horizontal scaling with pods, I want to choose how many agents work at the same time for
     given jobs, like PR reviews and My PRs". Two lines, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
     set on the Review line panel and in Settings; each pass in its own worktree. Spec:

@@ -2444,14 +2444,15 @@ class SelfReviewRecord(unittest.TestCase):
         import selfreview
         old = {"head": "a" * 40, "findings": [
             {"id": "f1", "file": "a.py", "line": 1, "problem": "one", "mark": "done"},
-            {"id": "f4", "file": "b.py", "line": 2, "problem": "two", "mark": ""}]}
+            {"id": "f4", "file": "b.py", "line": 2, "problem": "two", "mark": "", "link": "https://x/b.py#L2"}]}
         new = selfreview.merge(self.REPO, 5, old, {"head": "b" * 40, "findings": [
             {"file": "a.py", "line": 3, "problem": "one", "fix": "", "earlier": "f1"},
             {"file": "c.py", "problem": "three", "earlier": "f9"}]}, "2026-09-25T10:00:00Z")
         self.assertEqual([(f["id"], f["since"], f["mark"], f["line"]) for f in new["findings"]],
                          [("f1", "earlier", "done", 3), ("f5", "new", "", None)])
         self.assertEqual(new["findings"][1]["link"], "https://github.com/acme/api/blob/" + "b" * 40 + "/c.py")
-        self.assertEqual(new["fixed"], [{"id": "f4", "file": "b.py", "line": 2, "problem": "two"}])
+        self.assertEqual(new["fixed"], [{"id": "f4", "file": "b.py", "line": 2, "problem": "two", "link": "https://x/b.py#L2"}],
+                         "a fixed finding keeps its line on GitHub, at the head it was found at")
         for bad in ({"head": "nope", "findings": []}, {"head": "b" * 40, "findings": [{"file": "x"}]}, []):
             with self.assertRaises(ValueError):
                 selfreview.merge(self.REPO, 5, old, bad, "2026-09-25T10:00:00Z")

@@ -162,7 +162,7 @@ def checkout_root(folder):
     one above it, where every path of this Mac would look repo-relative."""
     folder = os.path.normpath(folder or "/")
     if folder not in _TOPLEVEL:
-        found = subprocess.run(["git", "-C", folder, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+        found = prwatch.outside(["git", "-C", folder, "rev-parse", "--show-toplevel"], timeout=30)
         top = found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else folder
         _TOPLEVEL[folder] = None if (HOME + "/").startswith(top.rstrip("/") + "/") else top
     return _TOPLEVEL[folder]
@@ -542,20 +542,20 @@ def heartbeat(running):
             return int(override.read().strip())
     except (OSError, ValueError):
         pass
-    build = subprocess.run(["pgrep", "-f", "plexus.classworlds|surefirebooter"], capture_output=True).returncode == 0
+    build = prwatch.outside(["pgrep", "-f", "plexus.classworlds|surefirebooter"], timeout=20).returncode == 0
     return min(180, 60 + 10 * running + (30 if build else 0))
 
 
 def lock_dismissed():
     """True once the marker review is dismissed: the pass is over, never write over its final table."""
-    state = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "--jq", ".state"],
-                           capture_output=True, text=True).stdout.strip()
+    state = prwatch.outside(["gh", "api", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "--jq", ".state"],
+                            timeout=60).stdout.strip()
     return state == "DISMISSED"
 
 
 def pr_open():
-    state = subprocess.run(["gh", "pr", "view", pr, "-R", repo, "--json", "state", "-q", ".state"],
-                           capture_output=True, text=True).stdout.strip()
+    state = prwatch.outside(["gh", "pr", "view", pr, "-R", repo, "--json", "state", "-q", ".state"],
+                            timeout=60).stdout.strip()
     return state == "OPEN"
 
 
@@ -641,8 +641,8 @@ if final:
     elif no_lock:
         print(f"no lock to update (comments only); finished {moment:%Y-%m-%dT%H:%M:%SZ}")
     elif pr_open():
-        subprocess.run(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f", f"body={body}"],
-                       capture_output=True)
+        prwatch.outside(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f", f"body={body}"],
+                        timeout=120)
         print(f"final status pushed; finished {moment:%Y-%m-%dT%H:%M:%SZ}")
     sys.exit(0)
 
@@ -702,8 +702,8 @@ while os.path.exists(status):
         if not os.path.exists(status):
             break
         if not no_lock:
-            subprocess.run(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f",
-                            f"body={body}"], capture_output=True)
+            prwatch.outside(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f",
+                             f"body={body}"], timeout=120)   # a stuck call never stops the loop
         print(f"{datetime.now(timezone.utc):%H:%M:%S} {'counted' if no_lock else 'pushed'}, running={running}, "
               f"next heartbeat {wait}s", flush=True)
         last_key, next_at, last_push, pushed_shown = (current, detail, waiting, milestone), now + wait, now, shown

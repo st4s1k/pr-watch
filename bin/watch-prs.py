@@ -661,8 +661,7 @@ def start_pass(config, repo, number, session):
     prwatch.stop_status_loops(status)                    # an older pass's loop on this file, if one was left
     for left in [status] + [status + suffix for suffix in SIDECARS]:
         remove(left)
-    with open(status, "w") as out:
-        out.write("2 reading the ticket\n")
+    prwatch.write_text(status, "2 reading the ticket\n")   # whole: its loop and the dashboard read it
     folder = session_folder(session)
     try:
         with open(status + ".log", "a") as log:

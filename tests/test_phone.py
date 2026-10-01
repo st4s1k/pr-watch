@@ -206,6 +206,15 @@ class Phone(unittest.TestCase):
             self.assertEqual(code, 403, path)
             self.assertIn("only on the Mac itself", answer if isinstance(answer, str) else answer["message"])
         self.assertEqual(self.call("/api/setup/state")[0], 200, "on the Mac: as before")
+        opened = len(self.box.lines("open.log"))
+        for action in ({"action": "reveal-logs"}, {"action": "reveal-log", "name": "events"}):
+            code, answer = self.lan("/api/action", action)
+            self.assertEqual((code, answer["message"]), (400, "Finder opens only on the Mac itself."), action)
+        code, answer = self.lan("/api/action", {"action": "support-bundle"})
+        self.assertEqual(code, 200, answer)
+        self.assertTrue(answer["message"].startswith("Support bundle saved on the Mac: pr-watch-support-"), answer)
+        self.assertNotIn("Finder", answer["message"])
+        self.assertEqual(len(self.box.lines("open.log")), opened, "Finder never opened from the phone")
         # the main listener never takes a network name
         call = urllib.request.Request(f"{self.base}/api/status?t={self.token}", headers={"Host": "test-mac.local"})
         with self.assertRaises(urllib.error.HTTPError) as refused:

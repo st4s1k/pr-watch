@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Errors, part 3: outside calls that fail, broken files, a support bundle
+- **Added** **Logs folder** and **Support bundle** in the Errors panel. Support bundle makes one zip of the logs, the
+  errors, the state files and your settings, with tokens and passwords blanked out, in `<state_dir>/support/`, and
+  shows it in Finder: attach it to a bug report. The newest 5 are kept.
+- **Changed** A state file of pr-watch's that is broken (half written, not JSON) is kept as `<file>.broken` and started
+  again, with one warning in Errors, instead of being ignored without a word. One that cannot be read is an error there.
+  Every state file is written whole or not at all.
+- **Changed** GitHub's answers say what to do: a used-up rate limit is one warning per host ("goes on once it
+  resets") and the chip says **GitHub rate limit**; a 403 says to check your access or SSO; a 422 says GitHub would not
+  take the change. None of them is tried again. Half an answer from GitHub is one plain error. A repo's name no longer
+  changes what kind of error it is.
+- **Fixed** A repo whose read hangs is stopped after 15 minutes and fails alone; the others are still checked.
+  launchctl, ps, codesign, the review status loop's gh calls and the notification senders have time limits too, and a
+  notification no sender could show is a warning in Errors.
+
 ## v1.30.0 · 2026-10-01
 
 ### A guided tour after the first setup

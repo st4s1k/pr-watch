@@ -89,7 +89,9 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
+import zipfile
 from datetime import date, datetime, timedelta, timezone
 
 sys.dont_write_bytecode = True                         # `prwatch.py health` imports setup: no __pycache__ in an app
@@ -424,9 +426,28 @@ def find_repo(config, key):
 
 # ---------- launchd ----------
 
+# ---------- outside commands ----------
+
+def outside(command, timeout=60, **options):
+    """Runs a command of another program (launchctl, ps, open, codesign, …) and returns its finished process. Never
+    raises for the program itself: one that is not there answers exit 127, one that runs past `timeout` s is
+    stopped and answers exit 124, each with its reason in stderr, so a caller that reads the exit code goes on."""
+    options = dict({"capture_output": True, "text": True}, **options)
+    try:
+        return subprocess.run(command, timeout=timeout, **options)
+    except subprocess.TimeoutExpired:
+        why = f"{os.path.basename(str(command[0]))}: no answer in {round(timeout)} s"
+        return subprocess.CompletedProcess(command, 124, "" if options.get("text") else b"",
+                                           why if options.get("text") else why.encode())
+    except OSError as failure:                         # not installed, not runnable
+        why = f"{os.path.basename(str(command[0]))}: {failure.strerror or failure}"
+        return subprocess.CompletedProcess(command, 127, "" if options.get("text") else b"",
+                                           why if options.get("text") else why.encode())
+
+
 def launchctl(*args):
-    """launchctl, or the fake one the tests put in PR_WATCH_LAUNCHCTL."""
-    return subprocess.run([LAUNCHCTL, *args], capture_output=True, text=True)
+    """launchctl, or the fake one the tests put in PR_WATCH_LAUNCHCTL; 30 s at most (outside)."""
+    return outside([LAUNCHCTL, *args], timeout=30)
 
 
 def agent_loaded(label):
@@ -467,7 +488,7 @@ DASHBOARDS = ".dashboard-pids"                           # <state_dir>/.dashboar
 
 def processes():
     """{pid: command line} of this user's processes that run (not the ones that ended and wait for their parent)."""
-    done = subprocess.run(["ps", "-xo", "pid=,stat=,command="], capture_output=True, text=True)
+    done = outside(["ps", "-xo", "pid=,stat=,command="], timeout=20)
     found = {}
     for line in done.stdout.splitlines():
         parts = line.split(None, 2)
@@ -910,30 +931,111 @@ def health_path(config):
 
 def read_health(config):
     """What the watcher's last cycle found: startedAt, finishedAt, lastGoodAt, badSince, repos, logins."""
+    return read_state(health_path(config), state_dir=config["state_dir"])
+
+
+def write_text(path, text):
+    """Writes a file whole or not at all: a new file next to it, then renamed over it, so a reader (or a crash, or a
+    full disk) never leaves half a file. Each writer has its own temporary file. Raises OSError (a read-only folder,
+    a full disk); the old file then stays as it was."""
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    tmp = os.path.join(folder, f".{os.path.basename(path)}.{random.getrandbits(48):012x}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)   # the umask decides, as open() did before
     try:
-        with open(health_path(config)) as saved:
-            return json.load(saved)
-    except (OSError, ValueError):
-        return {}
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            out.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
 
 
 def write_json(path, data):
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path + ".tmp", "w") as out:
-        json.dump(data, out, indent=1, sort_keys=True)
-    os.replace(path + ".tmp", path)
+    write_text(path, json.dumps(data, indent=1, sort_keys=True))
+
+
+def sweep_temp(folder, older=3600, now=None):
+    """Removes the temporary files write_text left in `folder` (".<name>.<random>.tmp") when its process was killed
+    mid-write (a repo's read stopped at its time limit): those older than `older` seconds. Returns how many."""
+    gone, now = 0, now or time.time()
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return 0
+    for name in names:
+        path = os.path.join(folder, name)
+        try:
+            if name.startswith(".") and name.endswith(".tmp") and now - os.path.getmtime(path) > older:
+                os.remove(path)
+                gone += 1
+        except OSError:
+            pass
+    return gone
+
+
+STATE_SOURCE = "state"                                 # the Errors panel's source of a broken state file
+
+
+def read_state(path, default=None, kind=dict, state_dir=None):
+    """A state file of pr-watch's own (JSON), or `default` ({}) when it is not there. One that does not parse, or
+    is not a `kind`, is broken: it is kept as <file>.broken (the one before replaced), the caller starts again from
+    `default` and writes a new one at its next save, and the Errors panel says so once (a warning: nothing of yours
+    is lost, the file only remembers what pr-watch saw). One that cannot be read (no permission) is an error there,
+    and left where it is."""
+    default = {} if default is None else default
+    try:
+        with open(path, encoding="utf-8") as saved:
+            data = json.load(saved)
+        if isinstance(data, kind):
+            return data
+        why = f"it holds a {type(data).__name__}, not a {kind.__name__}"
+    except FileNotFoundError:
+        return default
+    except ValueError as failure:                      # not JSON (UnicodeDecodeError is one too)
+        why = f"it is not valid JSON ({one_line(failure, 120)})"
+    except OSError as failure:
+        report(STATE_SOURCE, "error", f"{os.path.basename(path)} cannot be read: {failure.strerror or failure}",
+               detail=path, fix_hint=f"Give your user read and write access to {os.path.dirname(path)}.",
+               state_dir=state_dir)
+        return default
+    kept = path + ".broken"
+    try:
+        os.replace(path, kept)
+    except FileNotFoundError:                          # another reader kept it a moment ago
+        return default
+    except OSError as failure:
+        kept = f"not kept ({failure.strerror or failure})"
+    report(STATE_SOURCE, "warning", f"{os.path.basename(path)} was broken and was started again",
+           detail=f"{path}: {why}; kept as {kept}",
+           fix_hint="Nothing to do: pr-watch rebuilds it at its next check. The broken copy is kept next to it "
+                    "for a bug report (Support bundle).", state_dir=state_dir)
+    return default
+
+
+RATE_LIMIT = re.compile(r"(?i)rate limit|http 429\b|too many requests|abuse detection")
 
 
 def failure_kind(text):
-    """"auth" (gh not logged in), "repo" (the repo is not there, or this login cannot see it), "down" (GitHub
-    answers 502/503/504: its side), "offline" (this Mac cannot reach the host: a timeout, a refused or reset
-    connection, a DNS failure; the VPN or the network) or "error" (anything else), from an error text."""
-    low = str(text).lower()
+    """"auth" (gh not logged in), "rate" (the login's GitHub rate limit is used up: 403 or 429), "forbidden" (any
+    other 403: no access, or SSO not authorised for the token), "repo" (the repo is not there, or this login cannot
+    see it), "refused" (422: GitHub would not take the change), "down" (GitHub answers 502/503/504: its side),
+    "offline" (this Mac cannot reach the host: a timeout, a refused or reset connection, a DNS failure; the VPN or
+    the network) or "error" (anything else), from an error text. The command in front of it ("gh api
+    repos/acme/saml-gw: ") is left out: a repo's name is no answer."""
+    low = GH_COMMAND.sub("", one_line(text)).lower()
+    if RATE_LIMIT.search(low):
+        return "rate"
     if any(word in low for word in ("not logged in", "gh auth login", "authentication", "http 401", "bad credentials",
                                     "requires authentication")):
         return "auth"
+    if any(word in low for word in ("http 403", "saml", "resource not accessible", "must have admin rights")):
+        return "forbidden"
     if any(word in low for word in ("could not resolve to a", "http 404", "repository not found")):
         return "repo"                                   # GraphQL "Could not resolve to a Repository", REST 404
+    if any(word in low for word in ("http 422", "unprocessable entity", "validation failed")):
+        return "refused"
     if any(word in low for word in ("http 502", "http 503", "http 504", "bad gateway", "service unavailable",
                                     "gateway timeout")):
         return "down"
@@ -959,18 +1061,19 @@ def network_failure(failure, host, place, detail=None, state_dir=None, at=None):
     it as before)."""
     text = one_line(failure)
     kind = failure_kind(text)
-    if kind not in ("offline", "down"):
+    if kind not in ("offline", "down", "rate"):
         return False
     severity, hint, link = failure_advice(text, host)
-    message = unreachable_text(host) if kind == "offline" else f"GitHub down on {host}"
+    message = unreachable_text(host) if kind == "offline" else f"GitHub down on {host}" if kind == "down" \
+        else f"GitHub's rate limit used up on {host}"
     report(NETWORK, severity, message, detail=detail or f"{place}: {text}", fix_hint=hint, link=link,
            state_dir=state_dir, at=at, repo=place, recovers=True, group=f"{kind}:{host}")
     return True
 
 
 def network_recovered(host, state_dir=None, at=None):
-    """`host` answered: its "can't reach" and "GitHub down" records work again."""
-    for kind in ("offline", "down"):
+    """`host` answered: its "can't reach", "GitHub down" and "rate limit" records work again."""
+    for kind in ("offline", "down", "rate"):
         recovered(NETWORK, "", state_dir=state_dir, at=at, group=f"{kind}:{host}")
 
 
@@ -986,8 +1089,17 @@ def failure_advice(text, host="github.com", repo_url=None):
     if kind == "auth":
         return ("critical", f"Log gh in to {host}: ⚙ Settings → Re-run setup → Log in "
                             f"(or gh auth login --hostname {host}).", None)
+    if kind == "rate":
+        return ("warning", "Nothing to do: GitHub limits the calls of one login per hour, and the checks go on by "
+                           "themselves once it resets. A longer check interval uses fewer.", None)
+    if kind == "forbidden":
+        return ("error", "Your login may not do this here: check its access to the repo on GitHub, and for an "
+                         "organisation with SSO, authorise gh's token (gh auth refresh).", repo_url)
     if kind == "repo":
         return "error", "Check the repo's name in ⚙ Settings, and that your login can open it on GitHub.", repo_url
+    if kind == "refused":
+        return ("error", "GitHub would not take this change (the PR may have moved on); the next check looks "
+                         "again.", repo_url)
     if kind == "offline":
         return "warning", "Check the VPN or the network; it is tried again at the next check.", None
     if kind == "down":
@@ -1460,6 +1572,68 @@ def error_text(record):
     return "\n".join(lines)
 
 
+# ---------- support bundle: what a bug report needs, in one zip ----------
+
+SUPPORT_DIR = "support"                                # <state_dir>/support/: the bundles made, the newest 5 kept
+SUPPORT_KEEP = 5
+SUPPORT_TAIL = 512 * 1024                              # bytes of each log's end that go in
+SUPPORT_LOGS = ("errors.log", "errors.log.1", "events.log", "actions.log", "settings.log", "dashboard.out",
+                "pr-watchd.out")
+SUPPORT_STATE = ("health.json", "update.json", "refs.json", "review-count.json")
+
+
+def support_bundle(config, about=None, at=None):
+    """Writes <state_dir>/support/pr-watch-support-<time>.zip and returns its path: about.json (`about`, e.g. the
+    version, with this Mac's macOS and Python), the end of each log, the state files the Errors panel and the chip
+    are made from, the broken copies read_state kept, and config.json. Every text goes through redact() first, so
+    no token or password leaves the Mac; no review record, PR text or session goes in. Older bundles past the
+    newest SUPPORT_KEEP are removed."""
+    import platform
+    state_dir = config["state_dir"]
+    folder = os.path.join(state_dir, SUPPORT_DIR)
+    os.makedirs(folder, exist_ok=True)
+    stamp = (at or clock()).strftime("%Y%m%d-%H%M%S")
+    path, again = os.path.join(folder, f"pr-watch-support-{stamp}.zip"), 1
+    while os.path.exists(path):                        # two in the same second (the Mac and the phone)
+        again += 1
+        path = os.path.join(folder, f"pr-watch-support-{stamp}-{again}.zip")
+    facts = dict(about or {}, made=(at or clock()).strftime(STAMP), macos=platform.mac_ver()[0] or platform.platform(),
+                 python=platform.python_version(), stateDir=state_dir, config=config_path())
+    files = [(name, os.path.join(state_dir, name), True) for name in SUPPORT_LOGS] \
+        + [(name, os.path.join(state_dir, name), False) for name in SUPPORT_STATE] \
+        + [(name, os.path.join(state_dir, name), False) for name in sorted(os.listdir(state_dir))
+           if name.endswith(".broken")] \
+        + [("config.json", config_path(), False)]
+    fd, tmp = tempfile.mkstemp(prefix=".pr-watch-support-", suffix=".tmp", dir=folder)
+    os.close(fd)
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as bundle:
+            bundle.writestr("about.json", redact(json.dumps(facts, indent=1, sort_keys=True, default=str)))
+            for name, source, tail in files:
+                try:
+                    with open(source, "rb") as found:
+                        cut = tail and os.path.getsize(source) > SUPPORT_TAIL
+                        if cut:
+                            found.seek(os.path.getsize(source) - SUPPORT_TAIL)
+                        text = found.read().decode("utf-8", "replace")
+                        if cut:                        # from the first whole line: never half a token redact()
+                            text = text.partition("\n")[2]          # cannot know
+                except OSError:                        # not written yet, or not readable: left out
+                    continue
+                bundle.writestr(name, redact(text))
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
+    os.chmod(path, 0o600)                              # the logs name your repos and PRs: yours only
+    made = sorted(name for name in os.listdir(folder) if name.startswith("pr-watch-support-") and name.endswith(".zip"))
+    for old in made[:-SUPPORT_KEEP]:
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(folder, old))
+    return path
+
+
 # ---------- gh ----------
 
 def gh_env(host):
@@ -1509,7 +1683,8 @@ def out_of_reach(text):
 
 def give_up(host, text):
     """In a check of the watcher (OUT_OF_REACH): a call to `host` failed on the network; the check's later calls to it
-    fail at once with this error."""
+    fail at once with this error. Never for a rate limit: GraphQL's and the REST API's are separate, so the other
+    calls may still answer."""
     if OUT_OF_REACH is not None and host not in OUT_OF_REACH and out_of_reach(text):
         OUT_OF_REACH[host] = one_line(text)
 
@@ -1594,7 +1769,13 @@ def gh_run(host, args, payload=None, timeout=120):
 def gh(host, *args, payload=None, timeout=120):
     """Runs gh against one GitHub host and returns parsed JSON (or None for an empty answer); gh_run's retries."""
     result = gh_run(host, args, payload=payload, timeout=timeout)
-    return json.loads(result.stdout) if result.stdout.strip() else None
+    if not result.stdout.strip():
+        return None
+    try:
+        return json.loads(result.stdout)
+    except ValueError:                                 # half an answer, an HTML error page: one plain line
+        raise RuntimeError(f"gh {' '.join(args[:2])}: GitHub's answer is not JSON: "
+                           f"{one_line(result.stdout, 120)}") from None
 
 
 def gh_text(host, *args, timeout=30):
@@ -1668,7 +1849,7 @@ def stop_status_loops(status):
     """Stops the review-status.py loops that push this status file to a lock (never a --final), and waits until they
     and a gh call each may have started are gone, so none can land over the finished body. A loop start-pass started
     leads its own process group: the whole group goes. Returns how many loops there were."""
-    listed = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout
+    listed = outside(["ps", "-axo", "pid=,command="], timeout=20).stdout
     pids = []
     for line in listed.splitlines():
         pid, _, command = line.strip().partition(" ")
@@ -1693,7 +1874,7 @@ def stop_status_loops(status):
 
 def _running(pid, group):
     """True while the process (or, with `group`, any process of its group) is there and not a zombie."""
-    listed = subprocess.run(["ps", "-axo", "pid=,pgid=,stat="], capture_output=True, text=True).stdout
+    listed = outside(["ps", "-axo", "pid=,pgid=,stat="], timeout=20).stdout
     for line in listed.splitlines():
         found = line.split()
         if len(found) == 3 and int(found[1 if group else 0]) == pid and not found[2].startswith("Z"):
@@ -2397,6 +2578,7 @@ def applescript_text(text):
     return '"' + str(text).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
 
+NOTIFY_SOURCE = "notifications"                        # the Errors panel's source of a notification that failed
 APP_OFF = "notifications for PR Watch are off: turn them on in System Settings → Notifications → PR Watch"
 
 
@@ -2421,23 +2603,26 @@ def notify(config, text, url=None, group=None, subtitle=None):
     if tool:
         senders.append(("terminal-notifier", [tool, "-title", title, "-message", text,
                                               *given(("-subtitle", subtitle), ("-open", url), ("-group", group))]))
+    failures = []
     for name, command in senders:
-        try:
-            code = subprocess.run(command, capture_output=True, timeout=20).returncode
-        except (OSError, subprocess.TimeoutExpired):
-            continue
-        if code == 0:
+        done = outside(command, timeout=20)
+        if done.returncode == 0:
             return name
-        if name == "app" and code == 3:
+        if name == "app" and done.returncode == 3:
             return "off"
+        failures.append(f"{name}: {one_line(done.stderr or done.stdout or f'exit {done.returncode}', 160)}")
     script = f"display notification {applescript_text(text)} with title {applescript_text(title)}"
     if subtitle:
         script += f" subtitle {applescript_text(subtitle)}"
-    try:
-        subprocess.run(["osascript", "-e", script], capture_output=True, timeout=20)
-    except (OSError, subprocess.TimeoutExpired):
-        return "none"
-    return "osascript"
+    done = outside(["osascript", "-e", script], timeout=20)
+    if done.returncode == 0:
+        return "osascript"
+    failures.append(f"osascript: {one_line(done.stderr or done.stdout or f'exit {done.returncode}', 160)}")
+    # a warning: it never notifies itself (no loop); in the Errors panel until an hour goes by without one
+    report(NOTIFY_SOURCE, "warning", "A notification could not be shown", detail="\n".join([text, *failures]),
+           fix_hint="Check System Settings → Notifications for PR Watch (or Script Editor); what it said is in "
+                    "Details here, and in the logs.", state_dir=config.get("state_dir"))
+    return "none"
 
 
 # ---------- automatic review, config files ----------

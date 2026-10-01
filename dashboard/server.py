@@ -39,6 +39,10 @@ while someone looks at it.
                                       auto-review-off}, or
                            {"action": "reveal-log", "name": "events"|"actions"}: shows that log in Finder (open -R;
                            a log not written yet: the state folder), the Logs window's second way, or
+                           {"action": "reveal-logs"}: the state folder, where the logs are, in Finder (the Errors
+                           panel's Logs folder; not from the phone), or
+                           {"action": "support-bundle"}: a zip of the logs, errors, state files and config.json,
+                           tokens blanked out (prwatch.support_bundle), in <state_dir>/support/, shown in Finder, or
                            {"action": "repo-blocker-on|repo-blocker-off|repo-auto-review-on|repo-auto-review-off",
                             "repo": "<short name>" [, "release": ["web#80", ...]]}  -> pr-watch-ctl.sh, or
                            {"action": "review-stop|review-close", "repo": "<short name>", "pr": <number>}: a
@@ -425,6 +429,8 @@ def failing_text(names, kinds, every=False):
         return ", ".join(names) + ": " + prwatch.REPO_MISSING     # each one to fix in Settings: named
     if kinds == {"offline"}:
         return CANT_REACH if every else "Can't reach GitHub for " + listed
+    if kinds == {"rate"}:                                 # the login's hourly limit: it goes on once it resets
+        return "GitHub's rate limit used up for " + listed
     return ("GitHub down for " if kinds <= {"down", "offline"} else "GitHub error in ") + listed
 
 
@@ -483,6 +489,10 @@ def health_of(w, health, now=None, fetch=None, looks=False, hosts=None):
                                                                                if where else ""),
                 "detail": f"This check started {w['secondsAgo'] // 60} min ago and still runs."
                           + ("\n" + prwatch.unreachable_text(", ".join(where)) if where else "")}
+    if repos and len(failing) == len(repos) and kinds == {"rate"}:
+        return {"level": "amber", "kind": "plain", "text": "GitHub rate limit",
+                "detail": "GitHub limits the calls of one login per hour; the checks go on by themselves once it "
+                          "resets.\n" + (next(iter(failing.values())).get("error") or "")}
     if repos and len(failing) == len(repos) and kinds <= {"down", "offline"}:
         return {"level": "amber", "kind": "down", "text": "GitHub down", "since": health.get("badSince"),
                 "detail": next(iter(failing.values())).get("error")}
@@ -864,7 +874,7 @@ def github():
                 text = str(failure)[:200]
                 severity, hint, link = prwatch.failure_advice(text, config["host"],
                                                               f"https://{config['host']}/{config['repo']}")
-                if prwatch.failure_kind(text) in ("offline", "down"):
+                if prwatch.failure_kind(text) in ("offline", "down", "rate"):
                     missed.add(config["host"])
                 if not stopping(failure) and not prwatch.network_failure(failure, config["host"], config["name"],
                                                                          state_dir=WATCH_DIR):
@@ -2743,6 +2753,31 @@ def errors_answer(message=None):
             "path": prwatch.errors_path(WATCH_DIR)}
 
 
+def logs_folder():
+    """(ok, message): the state folder, where every log is, opened in Finder on this Mac."""
+    result = prwatch.outside(["open", WATCH_DIR], timeout=30)
+    if result.returncode == 0:
+        return True, f"Logs folder open in Finder: {WATCH_DIR}"
+    return False, f"Finder did not open: {prwatch.one_line(result.stderr or result.stdout, 200)}"
+
+
+def support_bundle(remote=False):
+    """(ok, message): a support bundle (prwatch.support_bundle: the logs, errors and state, tokens blanked out) in
+    <state_dir>/support/, shown in Finder; from the phone it is made on the Mac and only named."""
+    try:
+        path = prwatch.support_bundle(prwatch.load(allow_missing=True), about=dict(
+            {key: value for key, value in update_info().items() if key in ("version", "kind", "error")},
+            dashboard=f"http://127.0.0.1:{SERVER.server_address[1]}" if SERVER else None))
+    except Exception as failure:
+        report("dashboard", "error", f"Support bundle not made: {failure}", traceback.format_exc())
+        return False, f"Support bundle not made: {prwatch.one_line(failure, 200)}"
+    name = os.path.basename(path)
+    if not remote:
+        prwatch.outside(["open", "-R", path], timeout=30)
+    return True, (f"Support bundle saved on the Mac: {name}" + ("" if remote else ", shown in Finder")
+                  + ". It has the logs and errors, tokens blanked out: attach it to a bug report.")
+
+
 def acknowledge(request):
     ids = request.get("ids")
     if not request.get("all") and not (isinstance(ids, list) and all(isinstance(i, str) for i in ids)):
@@ -3394,17 +3429,26 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action == "reveal-log":                       # the Logs window's "Show the file in Finder"
+            if self.remote:
+                self.send(400, {"ok": False, "message": "Finder opens only on the Mac itself."})
+                return
             if request.get("name") not in LOG_NAMES:
                 self.send(400, {"ok": False, "message": "which log?"})
                 return
             path = os.path.join(WATCH_DIR, LOG_NAMES[request["name"]][0])
             there = os.path.exists(path)
-            result = subprocess.run(["open", "-R", path] if there else ["open", WATCH_DIR], capture_output=True,
-                                    text=True, timeout=30)
+            result = prwatch.outside(["open", "-R", path] if there else ["open", WATCH_DIR], timeout=30)
             ok = result.returncode == 0
             message = (f"{os.path.basename(path)} shown in Finder" if there else
                        f"{os.path.basename(path)} is not written yet: its folder is open") if ok else \
                 f"Finder did not open: {(result.stderr or result.stdout).strip()[:200]}"
+            self.send(200 if ok else 500, {"ok": ok, "message": message})
+            return
+        if action in ("reveal-logs", "support-bundle"):   # the Errors panel's Logs folder and Support bundle
+            if action == "reveal-logs" and self.remote:
+                self.send(400, {"ok": False, "message": "Finder opens only on the Mac itself."})
+                return
+            ok, message = support_bundle(self.remote) if action == "support-bundle" else logs_folder()
             self.send(200 if ok else 500, {"ok": ok, "message": message})
             return
         if action == "interval":
@@ -3597,7 +3641,7 @@ def main():
     if existing:
         target = existing.replace("/?t=", "/setup?t=") if wizard else existing
         if opening:
-            subprocess.run(["open", target])
+            prwatch.outside(["open", target], timeout=30)
         else:
             print(target)
         return
@@ -3623,7 +3667,7 @@ def main():
     threading.Thread(target=health_loop, daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
     if opening:
-        subprocess.run(["open", url])
+        prwatch.outside(["open", url], timeout=30)
     elif not HANDOVER_PORT:
         print(url, flush=True)                           # not logged with --open: the URL carries the token
     server.serve_forever()

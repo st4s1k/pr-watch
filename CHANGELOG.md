@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.42.1 · 2026-10-01
 
 ### A review's end never fails in silence
 - **Fixed** A step at the end of a review pass that fails (lock not taken off, verdict, approval or triage note not

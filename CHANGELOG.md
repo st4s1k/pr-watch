@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.44.2 · 2026-10-02
 
 ### The review timer never dies silently
 - **Fixed** One hung tmux call no longer stops the time keeper of the background reviews. A turn that fails is a

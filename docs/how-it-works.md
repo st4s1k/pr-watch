@@ -11,7 +11,6 @@ The parts of PR watch, how they talk to each other, and where each file lives. B
  watcher  (LaunchAgent: runs without any app open, survives restarts)
    ├── notifications ─────────── macOS (a click opens the PR)
    ├── events.log · actions.log ─ state folder, health.json (what the last check found), errors.log
-   ├── Stale-main guard ───────── posts / takes back one change request per stale PR
    ├── background reviews ─────── Claude Code in tmux, one PR at a time (automatic review on)
    └── update check ──────────── this repo's releases (git fetch; the app: GitHub's release list), every 6 h;
                                  a quick look at the release list every 5 min

@@ -7,7 +7,6 @@ import http.client
 import json
 import os
 import plistlib
-import re
 import shutil
 import subprocess
 import sys
@@ -140,8 +139,11 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(pr(d, "api", 203)["turn"], "done")
         self.assertEqual(pr(d, "api", 212)["turn"], "done")
         self.assertEqual(pr(d, "web", 77)["turn"], "author")
-        self.assertEqual(pr(d, "web", 77)["wouldHold"], "CI on old main")
-        self.assertEqual(pr(d, "web", 80)["reason"], "Author must rebase: CI ran on old main")
+        self.assertEqual(pr(d, "web", 77)["reason"], "Author should rebase: CI ran on old main")
+        self.assertEqual(pr(d, "web", 80)["reason"], "Author must fix: changes requested by anna",
+                         "a hold the old guard left is no finding; a change request comes before Stale main")
+        self.assertEqual((pr(d, "web", 80)["staleMain"]["state"], pr(d, "web", 80)["ci"]["url"]),
+                         ("red", "https://github.com/acme/web/actions/runs/80"), "its own CI run apart from the Stale main check")
         self.assertEqual(pr(d, "web", 81)["reason"], "Author must fix conflicts")
         self.assertFalse(any(p["number"] == 199 for r in d["repos"] for p in r["prs"]), "own PR shown")
 
@@ -157,24 +159,35 @@ class Dashboard(unittest.TestCase):
                                                          {"login": "lena", "name": "Lena Kim", "said": True}))
         reply = next(item for item in d["timeline"] if item["kind"] == "reply" and item["number"] == 209)
         self.assertEqual(reply["short"], "api #209: reply from James Okafor")
-        held = next(item for item in d["timeline"] if item["kind"] == "held" and item["number"] == 80)
+        held = next(item for item in d["timeline"] if "(old Stale-main guard)" in item["short"] and item["number"] == 80)
         self.assertEqual(held["author"], {"login": "james", "name": "James Okafor"})
 
     def test_links_need_no_new_calls(self):
         d = self.data
         self.assertEqual(pr(d, "web", 80)["ci"]["url"], "https://github.com/acme/web/actions/runs/80")
-        self.assertTrue(pr(d, "web", 80)["rebaseUrl"].endswith("/pull/80#pullrequestreview-8002"))
+        self.assertEqual(pr(d, "web", 80)["staleMain"]["url"], "https://github.com/acme/web/actions/runs/8000")
         self.assertTrue(pr(d, "api", 214)["lock"]["url"].endswith("/pull/214#pullrequestreview-71401"))
-        held = next(item for item in d["timeline"] if item["kind"] == "held")
-        self.assertEqual((held["short"], held["url"]), ("web #80 held: checks ran on old main",
+        held = next(item for item in d["timeline"] if "(old Stale-main guard)" in item["short"])
+        self.assertEqual((held["short"], held["url"]), ("web #80 held (old Stale-main guard)",
                                                         "https://github.com/acme/web/pull/80"))
 
-    def test_config_aliases_and_header(self):
+    def test_no_guard_left_and_the_header(self):
+        """The Stale-main guard left pr-watch: no switch, no hold facts, no Unblock."""
         d = self.data
         web = next(r for r in d["repos"] if r["name"] == "web")
-        self.assertFalse(web["blocker"], "stale_main_guard: false is read as the guard switch")
-        self.assertEqual(d["guardName"], "Stale-main guard")
+        self.assertNotIn("blocker", web)
+        self.assertFalse({"guardName", "held"} & set(d))
+        self.assertFalse([key for p in web["prs"] for key in p if key.startswith(("rebase", "hold", "guard", "would"))])
+        self.assertNotIn("blocker", d["watcher"])
         self.assertEqual(d["health"]["text"], "Not installed")
+        code, _ = self.api.call("/api/unblock", {"repo": "web", "pr": 80, "preview": True})
+        self.assertEqual(code, 404)
+        code, answer = self.api.call("/api/action", {"action": "blocker-off"})
+        self.assertEqual((code, answer.get("error")), (400, "unknown action"))
+        code, answer = self.api.call("/api/setup/uninstall", {"preview": True})   # a page from before the update
+        self.assertEqual((code, answer), (200, {"ok": True, "holds": [], "errors": []}), "a preview, never an uninstall")
+        self.assertTrue(os.path.exists(self.box.config))
+        self.assertEqual(self.box.mutations(), [])
 
     def test_reviewing_card_shows_the_claimer_and_the_header_the_watch_owner(self):
         session = "5e55a0b1-2c3d-4e5f-8a9b-0c1d2e3f4a5b"            # state-seed/claims and watch-owner.json
@@ -186,24 +199,6 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn('id="owner"', page)
         self.assertIn("by session ${esc(pr.claim.session.slice(0, 8))}", page)
-
-    def test_unblock_preview_lists_only_the_guard_hold(self):
-        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 80, "preview": True})
-        self.assertEqual(code, 200)
-        self.assertEqual([h["id"] for h in answer["holds"]], [8002])
-        self.assertTrue(answer["holds"][0]["line"].startswith("Checks ran against main@c0c0c0c"))
-        self.assertEqual(self.box.mutations(), [])
-
-    def test_unblock_refused_while_a_review_runs(self):
-        code, answer = self.api.call("/api/unblock", {"repo": "api", "pr": 214, "ids": [71401]})
-        self.assertNotEqual(code, 200)
-        self.assertIn("review is running", answer["message"])
-        self.assertEqual(self.box.mutations(), [])
-
-    def test_unblock_never_dismisses_a_real_finding(self):
-        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 80, "ids": [8001]})
-        self.assertNotEqual(code, 200)
-        self.assertEqual(self.box.mutations(), [])
 
     def test_wrong_login_is_refused_on_check_and_save(self):
         _, saved = self.api.call("/api/config")
@@ -339,7 +334,7 @@ class Dashboard(unittest.TestCase):
     def test_pages(self):
         code, html = self.api.call("/")
         self.assertEqual(code, 200)
-        self.assertIn("Stale-main guard", html)
+        self.assertNotIn('id="blocker"', html)
         self.assertNotIn("{{COMMON_CSS}}", html)
         self.assertNotIn("{{COMMON_JS}}", html)
         self.assertIn('data-theme', html, "the theme is set in the <head>, before the page paints")
@@ -516,164 +511,7 @@ class Changes(unittest.TestCase):
         self.assertEqual([(r["name"], r["state"], r["waited"]) for r in ci["runs"]],
                          [("Deploy", "running", False), ("test", "green", True)])
 
-    def test_unblock_dismisses_only_the_hold(self):
-        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 80, "ids": [8002, 8001]})
-        self.assertEqual(code, 200, answer)
-        dismissals = [m for m in self.box.mutations() if m["path"].endswith("/dismissals")]
-        self.assertEqual([m["path"] for m in dismissals], ["repos/acme/web/pulls/80/reviews/8002/dismissals"])
-        self.assertEqual([m["fields"]["id"] for m in self.box.mutations() if m["path"] == "graphql"], ["PRR_8002"],
-                         "and folded away at once")
-        self.assertIn("web#80", json.loads(self.box.state_file("unblocked.json")))
-        self.assertIn("web PR 80: unblocked from the dashboard", self.box.state_file("actions.log"))
-
-    def test_guard_off_with_release(self):
-        self.box.edit_config(lambda c: c["repos"][1].update(blocker=True))
-        code, answer = self.api.call("/api/action", {"action": "repo-blocker-off", "repo": "web", "release": ["web#80"]})
-        self.assertEqual(code, 200, answer)
-        self.assertIn("released web #80", answer["message"])
-        paths = [m["path"] for m in self.box.mutations()]
-        self.assertEqual(paths, ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
-        with open(self.box.config) as saved:
-            self.assertFalse(json.load(saved)["repos"][1]["blocker"])
-
-    def hold_api_215(self):
-        """A guard hold on api #215 (api's guard is on; web's is off but web #80 still has an old hold)."""
-        self.box.repo("acme/api", lambda r: r.setdefault("reviews", {}).update({"215": [
-            {"id": 21577, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED",
-             "body": "Checks ran against main@c0c0c0c; main is now a0a0a0a. Rebase on main and push so they run again.",
-             "submitted_at": "2026-01-01T10:00:00Z"}]}))
-        self.box.stop(self.proc)                          # a new server reads the cards afresh
-        self.proc, base, token = self.box.start_server()
-        self.api = Client(base, token)
-        self.assertTrue(pr(self.api.status(), "api", 215)["rebaseBlock"])
-
-    def test_top_switch_off_releases_only_what_the_dialog_listed(self):
-        self.hold_api_215()
-        code, answer = self.api.call("/api/action", {"action": "blocker-off", "release": ["api#215"]})
-        self.assertEqual(code, 200, answer)
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/api/pulls/215/reviews/21577/dismissals", "graphql"])
-        self.assertNotIn("web #80", answer["message"])
-
-    def test_release_true_keeps_to_the_repos_whose_switch_is_on(self):
-        self.hold_api_215()
-        self.api.call("/api/action", {"action": "blocker-off", "release": True})
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/api/pulls/215/reviews/21577/dismissals", "graphql"])
-
-    def test_unblock_and_release_check_the_login_first(self):
-        self.box.hosts(lambda h: h["github.com"].update(login="someone-else"))
-        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 80, "ids": [8002]})
-        self.assertNotEqual(code, 200)
-        self.assertIn("gh is logged in as someone-else, not octo-reviewer: nothing dismissed", answer["message"])
-        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 80, "preview": True})
-        self.assertNotEqual(code, 200)
-        code, answer = self.api.call("/api/action", {"action": "repo-blocker-off", "repo": "web", "release": ["web#80"]})
-        self.assertIn("not released: gh is logged in as someone-else", answer["message"])
-        self.assertEqual(self.box.mutations(), [])
-
-    def test_settings_save_that_turns_the_guard_on_lists_the_holds_first(self):
-        _, saved = self.api.call("/api/config")
-        config = saved["config"]
-        config["repos"][1] = {"repo": "acme/web", "name": "web", "blocker": True}
-        code, answer = self.api.call("/api/config", {"config": config})
-        self.assertEqual(code, 400)
-        self.assertTrue(answer["needsGuard"])
-        self.assertEqual(answer["guard"]["repos"], ["web"])
-        self.assertEqual([(h["repo"], h["number"], h["why"]) for h in answer["guard"]["holds"]],
-                         [("web", 77, "CI on old main"), ("web", 81, "merge conflicts")])
-        with open(self.box.config) as current:
-            self.assertFalse(json.load(current)["repos"][1].get("blocker", False), "nothing saved yet")
-        code, answer = self.api.call("/api/config", {"config": config, "guardConfirmed": ["web"]})
-        self.assertEqual(code, 200, answer)
-        with open(self.box.config) as current:
-            self.assertTrue(json.load(current)["repos"][1]["blocker"])
-        # Undo puts the guard off again: it asks about web #80's hold (Keep). Undo of that turns it on: preview first
-        code, answer = self.api.call("/api/config/rollback", {})
-        self.assertTrue(answer.get("needsRelease"), answer)
-        code, answer = self.api.call("/api/config/rollback", {"releaseDecided": True, "release": []})
-        self.assertEqual(code, 200, answer)
-        code, answer = self.api.call("/api/config/rollback", {})
-        self.assertTrue(answer.get("needsGuard"), answer)
-        self.assertEqual(self.box.mutations(), [], "a preview posts nothing")
-
-    def test_a_note_on_your_own_finding_is_no_block(self):
-        """The maintainer: a stale PR my own change request blocks gets one plain comment, never a hold."""
-        self.box.repo("acme/web", lambda r: r["reviews"].update({"77": [
-            {"id": 7701, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED",
-             "submitted_at": "2026-01-01T09:00:00Z", "body": "Please split this PR."}]}))
-        card = pr(self.restart(), "web", 77)
-        self.assertEqual((card["guardAction"], card["wouldHold"], card["guardNoted"]), ("note", None, None))
-        self.assertEqual(card["reason"], "Author must fix: changes requested by octo-reviewer")
-        reads = (re.match(r"^repos/acme/(\w+)/issues/(\d+)/comments\?(?!since=)", arg)
-                 for call in self.box.calls() for arg in call.get("args", []))
-        self.assertEqual({f"{read.group(1)}#{read.group(2)}" for read in reads if read}, {"web#77"},
-                         "comments are read only where a note is due")
-        _, saved = self.api.call("/api/config")
-        config = saved["config"]
-        config["repos"][1] = {"repo": "acme/web", "name": "web", "blocker": True}
-        code, answer = self.api.call("/api/config", {"config": config})
-        self.assertEqual([(h["repo"], h["number"]) for h in answer["guard"]["holds"]], [("web", 81)],
-                         "Will block now leaves #77 out")
-        self.box.repo("acme/web", lambda r: r["issue_comments"].update({"77": [   # the watcher's note is there
-            {"id": 5001, "user": {"login": "octo-reviewer"}, "created_at": "2026-01-01T10:00:00Z",
-             "body": "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again."
-                     "\n\n<!-- pr-watch:stale-main 0770000000000000000000000000000000000077 -->"}]}))
-        card = pr(self.restart(), "web", 77)
-        self.assertEqual((card["guardAction"], card["guardNoted"]), ("skip", "stale main: noted in a comment"))
-        self.assertTrue(card["changesRequested"])
-        self.assertEqual(self.box.mutations(), [], "the dashboard posts nothing")
-
-    def web_guard_on(self):
-        """web's guard on in the saved config (web #80 carries its hold 8002, over a real finding 8001)."""
-        self.box.edit_config(lambda c: c["repos"][1].update(blocker=True))
-        _, saved = self.api.call("/api/config")
-        return saved["config"]
-
-    def test_settings_save_that_turns_the_guard_off_asks_to_release(self):
-        config = self.web_guard_on()
-        config["repos"][1]["blocker"] = False
-        code, answer = self.api.call("/api/config", {"config": config})
-        self.assertEqual(code, 400)
-        self.assertTrue(answer["needsRelease"], answer)
-        self.assertEqual(answer["release"]["repos"], ["web"])
-        self.assertEqual([(h["repo"], h["number"]) for h in answer["release"]["holds"]], [("web", 80)])
-        with open(self.box.config) as current:
-            self.assertTrue(json.load(current)["repos"][1]["blocker"], "nothing saved before the answer")
-        code, answer = self.api.call("/api/config", {"config": config, "releaseDecided": True, "release": ["web#80"]})
-        self.assertEqual(code, 200, answer)
-        self.assertIn("released web #80", " · ".join(answer["applied"]))
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
-        with open(self.box.config) as current:
-            self.assertFalse(json.load(current)["repos"][1]["blocker"])
-
-    def test_keep_saves_and_releases_nothing(self):
-        config = self.web_guard_on()
-        config["repos"][1]["blocker"] = False
-        code, answer = self.api.call("/api/config", {"config": config, "releaseDecided": True, "release": []})
-        self.assertEqual(code, 200, answer)
-        self.assertEqual(self.box.mutations(), [])
-
-    def test_dropping_a_guarded_repo_asks_too(self):
-        config = self.web_guard_on()
-        config["repos"] = config["repos"][:1]
-        code, answer = self.api.call("/api/config", {"config": config})
-        self.assertTrue(answer.get("needsRelease"), answer)
-        code, answer = self.api.call("/api/config", {"config": config, "releaseDecided": True, "release": ["web#80"]})
-        self.assertEqual(code, 200, answer)
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
-
-    def test_undo_that_turns_the_guard_off_asks_to_release(self):
-        _, saved = self.api.call("/api/config")
-        config = saved["config"]
-        config["repos"][1] = {"repo": "acme/web", "name": "web", "blocker": True}
-        code, answer = self.api.call("/api/config", {"config": config, "guardConfirmed": ["web"]})
-        self.assertEqual(code, 200, answer)
-        code, answer = self.api.call("/api/config/rollback", {})
-        self.assertTrue(answer.get("needsRelease"), answer)
-        code, answer = self.api.call("/api/config/rollback", {"releaseDecided": True, "release": ["web#80"]})
-        self.assertEqual(code, 200, answer)
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
-
-    def test_a_finding_that_starts_like_a_hold_is_never_dismissed(self):
+    def test_a_finding_that_starts_like_a_hold_is_a_finding(self):
         finding = "Checks ran against the old schema only. Please add a migration test."
         self.box.repo("acme/web", lambda r: r["reviews"].update({"81": [
             {"id": 8101, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED", "body": finding,
@@ -682,12 +520,7 @@ class Changes(unittest.TestCase):
         self.proc, base, token = self.box.start_server()
         self.api = Client(base, token)
         card = pr(self.api.status(), "web", 81)
-        self.assertFalse(card["rebaseBlock"])
         self.assertTrue(card["changesRequested"])
-        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 81, "preview": True})
-        self.assertNotEqual(code, 200)
-        self.assertEqual(answer["holds"], [])
-        self.api.call("/api/action", {"action": "repo-blocker-off", "repo": "web", "release": ["web#81"]})
         self.assertEqual(self.box.mutations(), [])
 
     def own_finding_under_a_hold(self, hold_state="CHANGES_REQUESTED"):
@@ -700,32 +533,16 @@ class Changes(unittest.TestCase):
                      "Rebase on main and push so they run."}]}))
         return pr(self.restart(), "web", 81)
 
-    def test_own_finding_under_a_hold_is_shown_and_never_lifted(self):
-        """Item: a guard hold on top of my own finding hid it on the card, and Unblock or release lifted it."""
-        card = self.own_finding_under_a_hold()
-        self.assertTrue(card["changesRequested"])
-        self.assertEqual(card["changesBy"], ["octo-reviewer"])
-        self.assertTrue(card["changesUrl"].endswith("#pullrequestreview-8101"))
-        self.assertEqual((card["rebaseBlock"], card["holdOverFinding"]), (True, True))
-        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 81, "preview": True})
-        self.assertNotEqual(code, 200)
-        self.assertIn("your own change request is under", answer["message"])
-        code, answer = self.api.call("/api/unblock", {"repo": "web", "pr": 81, "ids": [8102]})
-        self.assertNotEqual(code, 200)
-        self.box.edit_config(lambda c: c["repos"][1].update(blocker=True))
-        code, answer = self.api.call("/api/action", {"action": "repo-blocker-off", "repo": "web",
-                                                      "release": ["web#80", "web#81"]})
-        self.assertEqual(code, 200, answer)
-        self.assertIn("released web #80", answer["message"])
-        self.assertIn("kept web #81: your own change request is under the hold", answer["message"])
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
-        code, answer = self.api.call("/api/setup/uninstall", {"preview": True})
-        self.assertEqual([(h["repo"], h["number"]) for h in answer["holds"]], [], "not offered for release")
-
-    def test_own_finding_stays_after_an_old_unblock(self):
-        card = self.own_finding_under_a_hold(hold_state="DISMISSED")   # dismissed before this rule existed
-        self.assertTrue(card["changesRequested"])
-        self.assertEqual((card["rebaseBlock"], card["holdOverFinding"]), (False, False))
+    def test_own_finding_under_a_hold_is_shown(self):
+        """Item: a guard hold on top of my own finding hid it on the card (holds the old guard left stay until the
+        sweep after the update, which keeps this one)."""
+        for state in ("CHANGES_REQUESTED", "DISMISSED"):
+            card = self.own_finding_under_a_hold(state)
+            self.assertTrue(card["changesRequested"], state)
+            self.assertEqual(card["changesBy"], ["octo-reviewer"])
+            self.assertTrue(card["changesUrl"].endswith("#pullrequestreview-8101"))
+            self.assertEqual(card["reason"], "Author must fix conflicts")
+        self.assertEqual(self.box.mutations(), [])
 
     def test_a_finding_with_the_word_reviewing_is_not_a_lock(self):
         """Item: "While reviewing the footer ..." put the PR under Reviewing now with a stuck lock."""
@@ -757,16 +574,11 @@ class Changes(unittest.TestCase):
         self.assertEqual(card["reason"], "James Okafor replied")
         age = datetime.now(timezone.utc) - datetime.strptime(card["since"], STAMP).replace(tzinfo=timezone.utc)
         self.assertGreater(age.total_seconds(), 40 * 60, card["since"])   # the reply was logged 48 min ago
-        held = pr(self.api.status(), "web", 80)
-        self.assertEqual(held["since"], held["holdAt"])
-
-    def test_top_switch_off_means_no_preview(self):
-        self.api.call("/api/action", {"action": "blocker-off"})
-        _, saved = self.api.call("/api/config")
-        config = saved["config"]
-        config["repos"][1] = {"repo": "acme/web", "name": "web", "blocker": True}
-        code, answer = self.api.call("/api/config", {"config": config})
-        self.assertEqual(code, 200, answer)
+        red = {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE", "createdAt": "2026-01-01T09:00:00Z"}
+        self.box.repo("acme/web", lambda r: r["prs"][0].update(statusCheckRollup=[red]))
+        stale = pr(self.restart(), "web", 77)
+        self.assertEqual((stale["reason"], stale["since"]), ("Author must update the branch: main moved", red["createdAt"]),
+                         "the time the Stale main check went red")
 
     def test_pause_until_resume_blocks_check_now(self):
         """... and keeps the watcher loaded: updates go on while paused (test_update.PausedOrManual)."""
@@ -776,7 +588,7 @@ class Changes(unittest.TestCase):
         self.assertEqual([call for call in self.box.launchctl() if call[0] in ("bootout", "disable")], [])
         d = self.api.status()
         self.assertEqual((d["health"]["kind"], d["watcher"]["running"]), ("paused", True))
-        self.assertEqual(d["health"]["detail"], "No PR checks, no holds, no PR notifications until you resume.",
+        self.assertEqual(d["health"]["detail"], "No PR checks, no PR notifications until you resume.",
                          "update_check_interval 0 here: no update look by itself either (test_decisions.Health)")
         self.assertIsNone(d["watcher"]["paused"]["until"])
         code, answer = self.api.call("/api/action", {"action": "run"})
@@ -856,18 +668,12 @@ class Changes(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.check-now")))
         self.assertTrue(answer["status"]["watcher"]["paused"], "the pause stays")
 
-    def test_shut_down_releases_only_what_the_dialog_listed(self):
+    def test_shut_down_posts_nothing_on_github(self):
+        """The Stale-main guard left pr-watch: Shut down has no holds to ask about; an old page's "release" does nothing."""
         self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-        self.assertTrue(pr(self.api.status(), "web", 80)["rebaseBlock"])
-        code, answer = self.api.call("/api/action", {"action": "shutdown"})     # Release them unticked
-        self.assertEqual(code, 200, answer)
-        self.assertEqual(self.box.mutations(), [])
-        self.api.call("/api/action", {"action": "power-on"})
         code, answer = self.api.call("/api/action", {"action": "shutdown", "release": ["web#80"]})
         self.assertEqual(code, 200, answer)
-        self.assertIn("released web #80", answer["message"])
-        self.assertEqual([m["path"] for m in self.box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
-        self.assertIn("released: watcher shut down", json.dumps(self.box.mutations()[0]))
+        self.assertEqual(self.box.mutations(), [])
 
     def test_a_power_on_that_fails_stays_off_and_install_or_uninstall_clear_it(self):
         """launchd refuses the job: Power on says so and leaves it off (since as before, disabled again). Install
@@ -890,7 +696,7 @@ class Changes(unittest.TestCase):
         self.assertFalse(os.path.exists(marker), "Install powers it on")
         self.assertTrue(self.api.status()["watcher"]["running"])
         self.assertEqual(self.api.call("/api/action", {"action": "shutdown"})[0], 200)
-        removed = self.box.run(["./uninstall.sh", "--keep-holds"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        removed = self.box.run(["./uninstall.sh"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
         self.assertFalse(os.path.exists(marker))
         self.assertFalse(os.path.exists(os.path.join(self.box.fake, "launchd", label + ".disabled")))
@@ -911,11 +717,11 @@ class Changes(unittest.TestCase):
             self.assertNotEqual(written.read(), old, "the plist is the new one")
 
     def test_check_now_says_what_it_did(self):
-        self.box.edit_config(lambda c: c["repos"][1].update(blocker=True))
         self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         code, answer = self.api.call("/api/action", {"action": "run"})
         self.assertEqual(code, 200, answer)
-        self.assertIn("web #77 held: checks ran on old main", answer["message"])
+        self.assertIn("new PR by", answer["message"])
+        self.assertNotIn("held", answer["message"], "no hold any more")
         code, answer = self.api.call("/api/action", {"action": "run"})
         self.assertEqual(answer["message"], "nothing new")
         w = self.api.status()["watcher"]
@@ -1444,22 +1250,23 @@ class Activity(unittest.TestCase):
             self.assertEqual([(item["kind"], item["text"]) for item in answer["items"]], [
                 ("review", "api #214 review pass running (session 5e55a0b1)"),
                 ("review", "api #214 review pass done at 2140000"),
-                ("hold", "web #80 held: checks ran on old main"),
+                ("guard", "web #80 held: checks ran on old main"),
                 ("review", "web #77 review pass done at 0770000"),
                 ("review", "api #203 review pass done at 2030000"),
                 ("review", "api #209 review pass done at 2090000"),
                 ("review", "web #80 review pass done at 0800000"),
                 ("review", "web #81 review pass done at 0810000"),
-                ("release", "api #205 released: checks now on latest main"),
-                ("hold", "api #205 held: checks ran on old main"),
-                ("release", "web #74 released: checks now on latest main"),
-                ("hold", "web #74 held: conflicts with main")], "the seeded actions.log, the review marks and a claim")
+                ("guard", "api #205 released: checks now on latest main"),
+                ("guard", "api #205 held: checks ran on old main"),
+                ("guard", "web #74 released: checks now on latest main"),
+                ("guard", "web #74 held: conflicts with main")],
+                "the seeded actions.log (the old Stale-main guard's lines: one kind), the review marks and a claim")
             self.assertEqual(answer["items"][2]["url"], "https://github.com/acme/web/pull/80")
-            self.assertEqual((answer["kinds"]["hold"], answer["kinds"]["review"], answer["kinds"]["config"],
-                              answer["repos"], answer["page"], answer["pages"], answer["total"]),
-                             (3, 7, 0, ["api", "web"], 1, 1, 12))
-            _, held = api.call("/api/activity?kind=hold&repo=web")
+            self.assertEqual((answer["kinds"], answer["repos"], answer["page"], answer["pages"], answer["total"]),
+                             ({"guard": 5, "review": 7, "update": 0, "config": 0}, ["api", "web"], 1, 1, 12))
+            _, held = api.call("/api/activity?kind=guard&repo=web")
             self.assertEqual([item["text"] for item in held["items"]], ["web #80 held: checks ran on old main",
+                                                                        "web #74 released: checks now on latest main",
                                                                         "web #74 held: conflicts with main"])
             _, saved = api.call("/api/config")
             self.assertEqual(api.call("/api/config", {"config": dict(saved["config"], title="Other title")})[0], 200)
@@ -1476,7 +1283,7 @@ class Activity(unittest.TestCase):
             _, first = api.call("/api/activity")
             self.assertEqual((first["pages"], first["total"], len(first["items"]), first["items"][0]["text"]),
                              (3, 44, 20, "api #329 unblocked by you"))
-            _, held = api.call("/api/activity?kind=hold")
+            _, held = api.call("/api/activity?kind=guard&repo=web")
             self.assertEqual((held["items"][0]["text"], held["items"][0]["url"]), ("web #81 held: checks ran on old main", posted),
                              "the hold itself, as the line names it")
             _, last = api.call("/api/activity?page=9")
@@ -1504,7 +1311,7 @@ class Logs(unittest.TestCase):
             self.assertEqual(events["lines"][0]["url"], "https://github.com/acme/web/pull/81")
             _, actions = api.call("/api/logs?name=actions")
             self.assertEqual([(l["repo"], l["number"], l["kind"]) for l in actions["lines"]][:2],
-                             [("web", 74, "hold"), ("web", 74, "plain")], "a hold amber, its release plain")
+                             [("web", 74, "plain"), ("web", 74, "plain")], "the old guard's lines: plain")
             start = datetime.now(timezone.utc)
             with open(os.path.join(box.state, "actions.log"), "a") as log:
                 log.write(f"{stamp(start)} api PR 205: gh pr review failed: HTTP 502\n"
@@ -1864,11 +1671,10 @@ class IntervalPresets(unittest.TestCase):
 
 class Manual(unittest.TestCase):
     def test_only_check_now_checks_and_pause_still_stops_it(self):
-        """Manual (check_interval 0): the install loads the watcher and starts no check; Check now does one, with
-        the Stale-main guard in it; Pause refuses Check now as it does on a schedule; Resume starts no check."""
+        """Manual (check_interval 0): the install loads the watcher and starts no check; Check now does one; Pause
+        refuses Check now as it does on a schedule; Resume starts no check."""
         with Sandbox() as box:
-            box.edit_config(lambda c: c.update(check_interval=0, repos=[{"repo": "acme/api", "name": "api", "blocker": True},
-                                                                          {"repo": "acme/web", "name": "web", "blocker": True}]))
+            box.edit_config(lambda c: c.update(check_interval=0))
             installed = box.run(["./install.sh", "--no-app"])
             self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
             proc, base, token = box.start_server()
@@ -1877,14 +1683,12 @@ class Manual(unittest.TestCase):
             self.assertEqual((w["interval"], w["running"], w["lastCheck"], box.jobs()), (0, True, None, []))
             code, answer = api.call("/api/action", {"action": "run"})
             self.assertEqual(code, 200, answer)
-            self.assertIn("web #77 held: checks ran on old main", answer["message"])
+            self.assertNotIn("held", answer["message"], "no hold any more")
             self.assertEqual(len(box.jobs()), 1)
             self.assertEqual([call for call in box.launchctl() if call[0] == "kickstart"],
                              [["kickstart", f"gui/{os.getuid()}/test.pr-watch.{box.id}"]],
                              "no -k: a start that runs goes on, and checks again at its end (test_watcher.Schedule)")
-            held = answer["status"]["held"]
-            self.assertGreater(held, 0)
-            self.assertEqual(api.call("/api/setup/state")[1]["held"], held, "the setup page warns about the same holds")
+            self.assertEqual(box.mutations(), [])
             self.assertEqual(api.call("/api/action", {"action": "pause"})[0], 200)
             code, answer = api.call("/api/action", {"action": "run"})
             self.assertEqual((code, answer["message"]), (409, "Resume first"))
@@ -2055,6 +1859,21 @@ class ReviewSettings(unittest.TestCase):
             self.assertIn("your change request stands on it; an approval would lift it", answer["message"])
             self.assertFalse([m for m in box.mutations() if m["method"] == "POST"], "nothing posted")
 
+    def test_approve_may_lift_a_hold_the_old_guard_left(self):
+        """The Stale-main guard left pr-watch: its hold says nothing about the code, so an approval may go over it."""
+        with Sandbox() as box:
+            marks = json.loads(box.state_file("review/api.json"))
+            marks["215"] = {"at": stamp(datetime.now(timezone.utc)), "head": self.HEAD, "main": "a0" * 20, "ready": True}
+            with open(os.path.join(box.state, "review", "api.json"), "w") as out:
+                json.dump(marks, out)
+            box.repo("acme/api", lambda data: data["reviews"].update({"215": [
+                {"id": 21502, "user": {"login": "octo-reviewer"}, "state": "CHANGES_REQUESTED", "submitted_at": "{{now-1m}}",
+                 "body": "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again."}]}))
+            proc, base, token = box.start_server()
+            code, answer = Client(base, token).call("/api/approve", {"repo": "api", "pr": 215, "head": "2150000"})
+            self.assertEqual(code, 200, answer)
+            self.assertEqual([m["path"] for m in box.mutations() if m["method"] == "POST"], ["repos/acme/api/pulls/215/reviews"])
+
     def test_a_new_push_takes_approve_away(self):
         with Sandbox() as box:
             marks = json.loads(box.state_file("review/api.json"))
@@ -2106,7 +1925,7 @@ class TeamPresets(unittest.TestCase):
             self.assertIn("Traceback", record["detail"])
             self.assertIn("Nothing was saved", record["fixHint"])
 
-    def test_the_preview_writes_nothing_and_the_save_lists_the_holds_first(self):
+    def test_the_preview_writes_nothing_and_the_save_takes_no_guard_switch(self):
         with Sandbox() as box:
             box.presets()
             proc, base, token = box.start_server()
@@ -2119,18 +1938,16 @@ class TeamPresets(unittest.TestCase):
             self.assertEqual(code, 200, answer)
             changes = answer["changes"]
             self.assertEqual(([e["name"] for e in changes["added"]], changes["same"], changes["kept"]), (["jobs"], ["api"], []))
-            self.assertEqual(changes["changed"][0]["what"], ["Stale-main guard off → on", "automatic review on → off"])
+            self.assertEqual(changes["changed"][0]["what"], ["automatic review on → off"], "a preset's blocker is ignored")
             self.assertEqual([s["what"] for s in changes["settings"]], ["Working hours", "Check PRs every", "Jira team"])
             self.assertEqual(box.read("config.json"), before, "a preview writes nothing")
             code, saved = api.call("/api/config", {"config": answer["config"]})
-            self.assertEqual((code, saved.get("needsGuard"), saved["guard"]["repos"]), (400, True, ["web", "jobs"]))
-            self.assertEqual(box.read("config.json"), before, "nothing saved before the guard's list is confirmed")
-            code, saved = api.call("/api/config", {"config": answer["config"], "guardConfirmed": ["web", "jobs"]})
             self.assertEqual(code, 200, saved)
             with open(box.config) as current:
                 config = json.load(current)
-            self.assertEqual([(r["name"], r["blocker"], r.get("auto_review", True)) for r in config["repos"]],
-                             [("api", True, True), ("web", True, False), ("jobs", True, True)])
+            self.assertEqual(config["repos"], [{"repo": "acme/api", "name": "api"},
+                                               {"repo": "acme/web", "name": "web", "auto_review": False},
+                                               {"repo": "acme/jobs", "name": "jobs"}])
             self.assertEqual((config["check_interval"], config["working_hours"], config["jira_team"]),
                              (300, {"on": True, "from": "09:00", "to": "17:00"}, "ACME-Rockets"))
             self.assertEqual(box.mutations(), [], "nothing posted on GitHub")
@@ -2193,9 +2010,9 @@ class PresetManager(unittest.TestCase):
             self.assertEqual(self.titles(answer), [("Suns", False), ("Rockets", True), ("Moons", True)], "yours first")
             self.assertEqual(answer["presets"][0], {"title": "Suns", "host": "github.com", "jira_team": "ACME-Suns",
                                                     "builtIn": False, "repos": [
-                {"repo": "acme/api", "name": "api", "blocker": True, "auto_review": False, "evidence": ""},
-                {"repo": "corp/one", "name": "one", "host": "ghe.example.com", "blocker": False, "auto_review": True,
-                 "evidence": "The team's own list"}]})
+                {"repo": "acme/api", "name": "api", "auto_review": False, "evidence": ""},
+                {"repo": "corp/one", "name": "one", "host": "ghe.example.com", "auto_review": True,
+                 "evidence": "The team's own list"}]}, "the form's blocker (an older page) is dropped")
             with open(os.path.join(box.state, "presets.json")) as saved:
                 self.assertEqual([preset["title"] for preset in json.load(saved)["presets"]], ["Suns"])
             before = box.state_file("presets.json")          # wrong: said per field, and nothing is written
@@ -2731,17 +2548,13 @@ class Wizard(unittest.TestCase):
                           state_dir=box.state, label=f"test.pr-watch.{box.id}", tickets_dir=os.path.join(box.home, "t"),
                           update_check_interval=0, session_list=True,
                           working_hours={"from": "00:00", "to": "00:00"},   # all day: its PRs notify at any hour
-                          repos=[{"repo": "acme/api", "name": "api", "blocker": True},
-                                 {"repo": "acme/web", "name": "web", "blocker": True}])
+                          repos=[{"repo": "acme/api", "name": "api", "blocker": True},   # an old key: dropped
+                                 {"repo": "acme/web", "name": "web"}])
             hook_dir = os.path.join(box.home, "code", "api")
             os.makedirs(os.path.join(hook_dir, ".git"))
             request = {"config": config, "skills": True,
                        "jira": {"email": "me@example.com", "token": "t0k3n"}}
             code, answer = api.call("/api/setup/install", request)
-            self.assertEqual(code, 400, "the guard lists what it would hold before anything is installed")
-            self.assertEqual([(h["repo"], h["number"]) for h in answer["guard"]["holds"]], [("web", 77), ("web", 81)])
-            self.assertFalse(os.path.exists(box.config), "nothing saved yet")
-            code, answer = api.call("/api/setup/install", dict(request, guardConfirmed=answer["guard"]["repos"]))
             self.assertEqual(code, 200, answer)
             job = box.wait_for(lambda: (lambda d: d if d["done"] else None)(api.call("/api/setup/progress")[1]), 120, 1)
             text = "\n".join(job["lines"])
@@ -2752,9 +2565,14 @@ class Wizard(unittest.TestCase):
             self.assertEqual(os.listdir(hook_dir), [".git"], "nothing written in the repo")
             self.assertTrue(os.path.exists(os.path.join(box.home, "Library", "LaunchAgents", f"test.pr-watch.{box.id}.plist")))
             self.assertEqual(oct(os.stat(os.path.join(box.home, ".config", "jira", "credentials")).st_mode & 0o777), "0o600")
-            holds = [m for m in box.mutations() if m["method"] == "POST"]
-            self.assertEqual(sorted(m["path"] for m in holds), ["repos/acme/web/pulls/77/reviews",
-                                                                "repos/acme/web/pulls/81/reviews"])
+            self.assertEqual([m["path"] for m in box.mutations() if m["method"] == "POST" and m["path"] != "graphql"], [],
+                             "no hold")
+            self.assertEqual([m["path"] for m in box.mutations() if m["method"] == "PUT"],
+                             ["repos/acme/web/pulls/80/reviews/8002/dismissals"],
+                             "the first check releases the hold the old Stale-main guard left, once")
+            with open(box.config) as saved:
+                self.assertEqual(json.load(saved)["repos"], [{"repo": "acme/api", "name": "api"},
+                                                             {"repo": "acme/web", "name": "web"}])
             self.assertTrue(any("-open" in n for n in box.notifications()), box.notifications())
             events = box.state_file("events.log").splitlines()
             self.assertEqual(len(events), 7)
@@ -2771,7 +2589,7 @@ class Wizard(unittest.TestCase):
             _, state = api.call("/api/setup/state")
             config = dict(state["defaults"], github_host="github.com", me="octo-reviewer", state_dir=box.state,
                           label=f"test.pr-watch.{box.id}", tickets_dir=os.path.join(box.home, "t"), update_check_interval=0,
-                          repos=[{"repo": "acme/api", "name": "api", "blocker": False}])
+                          repos=[{"repo": "acme/api", "name": "api"}])
             self.assertEqual(api.call("/api/setup/hook-preview", {"dir": box.home})[0], 404, "no per-repo hook any more")
             code, answer = api.call("/api/setup/install", {"config": dict(config, session_list=True)})
             self.assertEqual(code, 400)
@@ -2883,39 +2701,6 @@ class Wizard(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(folder)), had, "no backup")
             self.assertEqual(errors(box), {})
 
-    def test_rerun_with_the_guard_off_asks_to_release(self):
-        with Sandbox() as box:
-            box.edit_config(lambda c: c["repos"][1].update(blocker=True))
-            proc, base, token = box.start_server("--setup")
-            api = Client(base, token)
-            _, saved = api.call("/api/config")
-            config = saved["config"]
-            for repo in config["repos"]:
-                repo["blocker"] = False
-            code, answer = api.call("/api/setup/install", {"config": config})
-            self.assertEqual(code, 400)
-            self.assertEqual([(h["repo"], h["number"]) for h in answer["release"]["holds"]], [("web", 80)])
-            code, answer = api.call("/api/setup/install", {"config": config, "releaseDecided": True, "release": ["web#80"]})
-            self.assertEqual(code, 200, answer)
-            job = box.wait_for(lambda: (lambda d: d if d["done"] else None)(api.call("/api/setup/progress")[1]), 120, 1)
-            self.assertEqual(job["lines"][0], "released web #80")
-            self.assertEqual([m["path"] for m in box.mutations() if m["method"] != "AUTH"],
-                             ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
-
-    def test_uninstall_offers_to_release(self):
-        with Sandbox() as box:
-            proc, base, token = box.start_server("--setup")
-            api = Client(base, token)
-            code, answer = api.call("/api/setup/uninstall", {"preview": True})
-            self.assertEqual(code, 200, answer)
-            self.assertEqual([(h["repo"], h["number"]) for h in answer["holds"]], [("web", 80)])
-            self.assertEqual(box.mutations(), [])
-            code, answer = api.call("/api/setup/uninstall", {"release": ["web#80"]})
-            self.assertEqual(code, 200, answer)
-            self.assertIn("released web #80", answer["lines"])
-            self.assertEqual([m["path"] for m in box.mutations()], ["repos/acme/web/pulls/80/reviews/8002/dismissals", "graphql"])
-            self.assertIn("web PR 80: released from the dashboard (watcher removed)", box.state_file("actions.log"))
-
     def test_uninstall_stops_every_dashboard_of_this_install_and_says_nothing_runs(self):
         """Item: nothing of pr-watch keeps running. The uninstall stops every dashboard of this install (an older one
         too), never another install's; the one that ran it stops once it answered; the last line says so."""
@@ -2929,7 +2714,7 @@ class Wizard(unittest.TestCase):
             for extra in (older, other):
                 self.addCleanup(lambda p=extra: (p.kill(), p.wait()))
             open(os.path.join(pids, str(older.pid)), "w").close()   # an older dashboard of this install
-            code, answer = Client(base, token).call("/api/setup/uninstall", {"keep": True, "release": []})
+            code, answer = Client(base, token).call("/api/setup/uninstall", {"keep": True})
             self.assertEqual((code, answer["ok"], answer["left"], answer["nothingLeft"]), (200, True, [], True), answer)
             self.assertIn(f"stopped the dashboard (pid {older.pid})", answer["lines"])
             self.assertEqual(answer["lines"][-2:], ["Nothing of PR Watch is running any more.",
@@ -2949,7 +2734,7 @@ class Wizard(unittest.TestCase):
             os.makedirs(logs)
             open(os.path.join(logs, "dashboard.log"), "w").close()
             proc, base, token = box.start_server()
-            code, answer = Client(base, token).call("/api/setup/uninstall", {"keep": False, "release": []})
+            code, answer = Client(base, token).call("/api/setup/uninstall", {"keep": False})
             self.assertEqual((code, answer["nothingLeft"]), (200, True), answer)
             self.assertIn("Removed the LaunchAgent, the Desktop app, the skill links and the session hook, your settings, "
                           "the state folder and the logs.", answer["lines"])
@@ -2962,7 +2747,7 @@ class Wizard(unittest.TestCase):
             box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
             label = f"test.pr-watch.{box.id}"
             open(os.path.join(box.fake, "launchd", label + ".stuck"), "w").close()
-            result = box.run(["./uninstall.sh", "--keep-holds"])
+            result = box.run(["./uninstall.sh"])
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn(f"Still running:\n  The watcher's job {label}: launchd did not remove it "
                           f"(launchctl bootout gui/{os.getuid()}/{label})\n", result.stdout)
@@ -2977,7 +2762,7 @@ class Wizard(unittest.TestCase):
             os.chmod(agents, 0o500)                          # uninstall.sh cannot remove the plist
             try:
                 proc, base, token = box.start_server("--setup")
-                code, answer = Client(base, token).call("/api/setup/uninstall", {"release": []})
+                code, answer = Client(base, token).call("/api/setup/uninstall", {})
             finally:
                 os.chmod(agents, 0o700)
             self.assertEqual((code, answer["ok"]), (400, False))
@@ -2986,21 +2771,6 @@ class Wizard(unittest.TestCase):
             self.assertEqual((record["severity"], record["message"]),
                              ("error", f"Uninstall failed: rm: {plist}: Permission denied"))
             self.assertEqual(record["detail"], "\n".join(answer["lines"]))
-
-    def test_install_with_the_guard_off_holds_nothing(self):
-        with Sandbox(config=False, seed=False) as box:
-            proc, base, token = box.start_server("--setup")
-            api = Client(base, token)
-            _, state = api.call("/api/setup/state")
-            config = dict(state["defaults"], github_host="github.com", me="octo-reviewer", state_dir=box.state,
-                          label=f"test.pr-watch.{box.id}", tickets_dir=os.path.join(box.home, "t"), update_check_interval=0,
-                          repos=[{"repo": "acme/api", "name": "api", "blocker": False},
-                                 {"repo": "acme/web", "name": "web", "blocker": False}])
-            code, answer = api.call("/api/setup/install", {"config": config})
-            self.assertEqual(code, 200, answer)
-            job = box.wait_for(lambda: (lambda d: d if d["done"] else None)(api.call("/api/setup/progress")[1]), 120, 1)
-            self.assertIn("first check OK", "\n".join(job["lines"]))
-            self.assertEqual([m for m in box.mutations() if m["method"] != "AUTH"], [])
 
     def test_a_failed_install_is_a_setup_error(self):
         with Sandbox(config=False, seed=False) as box:
@@ -3012,7 +2782,7 @@ class Wizard(unittest.TestCase):
             _, state = api.call("/api/setup/state")
             config = dict(state["defaults"], github_host="github.com", me="octo-reviewer", state_dir=box.state,
                           label=f"test.pr-watch.{box.id}", tickets_dir=os.path.join(box.home, "t"), update_check_interval=0,
-                          repos=[{"repo": "acme/api", "name": "api", "blocker": False}])
+                          repos=[{"repo": "acme/api", "name": "api"}])
             code, answer = api.call("/api/setup/install", {"config": config})
             self.assertEqual(code, 200, answer)
             job = box.wait_for(lambda: (lambda d: d if d["done"] else None)(api.call("/api/setup/progress")[1]), 120, 1)

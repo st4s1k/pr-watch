@@ -17,7 +17,7 @@
   "reference_repos": [],
   "approval_skip_checks": [],
   "repos": [
-    {"repo": "acme/api", "name": "api", "blocker": true},
-    {"repo": "acme/web", "name": "web", "stale_main_guard": false}
+    {"repo": "acme/api", "name": "api"},
+    {"repo": "acme/web", "name": "web"}
   ]
 }

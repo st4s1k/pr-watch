@@ -982,7 +982,7 @@ class Unbuilt(unittest.TestCase, App):
     def test_uninstall_in_the_app_leaves_the_desktop_app_of_a_checkout(self):
         desktop = os.path.join(self.box.home, "Desktop", "Test PR watch.app")
         os.makedirs(desktop)
-        removed = self.box.run([os.path.join(self.app, PART, "uninstall.sh"), "--keep-holds"], env=self.env)
+        removed = self.box.run([os.path.join(self.app, PART, "uninstall.sh")], env=self.env)
         self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
         self.assertIn("Removed the LaunchAgent, the skill links and the session hook.", removed.stdout)
         self.assertIn("To remove the app itself (and its Open at Login), drag it from Applications to the Trash.", removed.stdout)

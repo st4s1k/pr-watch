@@ -27,9 +27,8 @@ Usage:
                                               background session (bin/background.py) it also says its pass is
                                               over, also when it held no claim: its window then stays open for
                                               questions until it closes. Then the safety net: the reviewer's own
-                                              dismissed review locks and Stale-main guard holds still shown in
-                                              full on <pr> (a pass whose own fold step was refused, a hold the
-                                              pass released) are folded away, while gh posts as "me";
+                                              dismissed review locks still shown in full on <pr> (a pass whose
+                                              own fold step was refused) are folded away, while gh posts as "me";
                                               a failure goes to the Errors panel and never stops the release.
     watch-prs.py start-pass <repo> <pr> <session>
                                               the start of a review pass in one call (each action of a pass is a
@@ -51,7 +50,7 @@ Usage:
                                               the end of the pass in one call: the loop stopped, the finished status
                                               pushed (review-status.py --final), the lock dismissed ("Lock off: ...")
                                               and kept shown; approve: an empty approval at <head>, not when the head
-                                              moved, the PR is not open or a Stale-main guard hold of yours stands;
+                                              moved or the PR is not open;
                                               request: the findings stand, nothing more posted; comment: a COMMENT
                                               review ("Reviewed: 2 comments, nothing blocking from me", "... nothing
                                               outstanding, ready for approval": the mark says ready, the dashboard
@@ -66,10 +65,10 @@ Usage:
                                               opens it): the finished lock, a duplicate pass's lock, a round's
                                               COMMENT review once its comments are gone. <review-id>: the REST id.
     watch-prs.py resolve <repo> <thread-id>   resolve one review thread (its GraphQL id, PRRT_...).
-    watch-prs.py tidy <repo>                  on every open PR of <repo>, fold away what of pr-watch's no longer
-                                              holds: your released Stale-main guard holds, released review locks,
-                                              and the guard's plain comments a push or a check on the latest main
-                                              made old. Nothing else, nothing while gh posts as someone else.
+    watch-prs.py tidy <repo>                  on every open PR of <repo>: release a hold the old Stale-main guard
+                                              left standing (never on top of your own change request), then fold
+                                              away your released holds and review locks and the guard's plain
+                                              comments. Nothing else, nothing while gh posts as someone else.
                                               The watcher does it once by itself after an update.
     watch-prs.py threads <repo> <pr>          the PR's review threads: per thread its id, open or "resolved by
                                               <login>", outdated, path:line and its first comment's id, then each
@@ -793,15 +792,12 @@ ALREADY = "already approved at this head"
 
 
 def approval_problem(repo, number, pr, head):
-    """Why no approval may go up now, or None: its head moved since the pass read it, a Stale-main guard hold of ours
-    still stands (never approve over one), or ours is already there (end-pass run again)."""
+    """Why no approval may go up now, or None: its head moved since the pass read it, or ours is already there
+    (end-pass run again)."""
     if pr["headRefOid"] != head:
         return f"its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}: review the push first"
     mine = [review for review in pr_reviews(repo, number) if review["user"]["login"] == repo["me"]
             and review["state"] != "DISMISSED"]
-    holds = [review for review in mine if review["state"] == "CHANGES_REQUESTED" and prwatch.is_guard_ask(review)]
-    if holds:
-        return f"your Stale-main guard hold {holds[-1]['id']} still stands: checks ran on an older main"
     if mine and mine[-1]["state"] == "APPROVED" and mine[-1].get("commit_id") == head:
         return ALREADY
     return None

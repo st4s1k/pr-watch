@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The Stale-main guard leaves pr-watch
+- **Changed** pr-watch no longer holds PRs whose checks ran on an old main. That check now lives in each repo, as its own "Stale main" workflow. Gone: the guard's switches (header, per repo, Settings, the setup, team presets), Unblock, the Held pills and band, the questions about holds (Manual, Pause, Shut down, Uninstall), and `pr-watch-ctl.sh blocker-on/off`.
+- **Added** A card shows the repo's red "Stale main" check as an amber **Stale main** pill (a click opens the run) and "Author must update the branch: main moved". It is not counted as CI red, and reviews never wait for it.
+- **Changed** The first check after this update releases the holds the guard left standing under your name, once, and folds away its old notes. It never touches a real finding, a hold on top of your own change request, or someone else's review. A `blocker` key in your settings is ignored and dropped on the next Save.
+- **Changed** A review no longer posts its own rebase request; a red Stale main check is one line in its triage note. A wrong `gh` login is still a critical error, now from the check's own login step.
+
 ## v1.32.3 · 2026-10-01
 
 ### The waiting overlay covers the whole page's data, blurred

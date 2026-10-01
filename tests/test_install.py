@@ -32,7 +32,6 @@ def in_a_terminal(box, command, typed):
     return proc.returncode, out, err
 
 
-DISMISS_80 = "repos/acme/web/pulls/80/reviews/8002/dismissals"
 
 
 class Installer(unittest.TestCase):
@@ -336,48 +335,17 @@ class Installer(unittest.TestCase):
             with open(settings) as source:
                 self.assertEqual(json.load(source), {"model": "yours"}, "only pr-watch's hook goes")
 
-    def test_uninstall_names_the_holds_and_keeps_them_without_a_terminal(self):
-        """Item: uninstall.sh in a terminal left the guard's holds without a word."""
+    def test_uninstall_posts_nothing_and_asks_nothing_about_holds(self):
+        """The Stale-main guard left pr-watch: no holds to list or release; its old flags are refused."""
         with Sandbox() as box:
             box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-            result = box.run(["./uninstall.sh"])
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("The Stale-main guard still holds 1 PR under your name:", result.stdout)
-            self.assertIn("web #80  Fix the header on small screens", result.stdout)
-            self.assertIn("Kept. To release them later: ./uninstall.sh --release-holds", result.stdout)
+            self.assertEqual(box.run(["./uninstall.sh", "--release-holds"]).returncode, 2, "an unknown option")
+            code, out, err = in_a_terminal(box, ["./uninstall.sh"], "")
+            self.assertEqual(code, 0, out + err)
+            self.assertNotIn("Release them now?", out)
+            self.assertNotIn("Stale-main guard", out)
             self.assertEqual([m for m in box.mutations() if m["method"] != "AUTH"], [])
             self.assertFalse(os.path.exists(plist(box)))
-            later = box.run(["./uninstall.sh", "--release-holds"])       # config.json is still there
-            self.assertIn("released web #80", later.stdout)
-            self.assertEqual([m["path"] for m in box.mutations()], [DISMISS_80, "graphql"])
-
-    def test_uninstall_release_holds(self):
-        with Sandbox() as box:
-            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-            dry = box.run(["./uninstall.sh", "--dry-run", "--release-holds"]).stdout
-            self.assertIn("would release web #80", dry)
-            self.assertEqual(box.mutations(), [])
-            result = box.run(["./uninstall.sh", "--release-holds"])
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("released web #80", result.stdout)
-            self.assertEqual([m["path"] for m in box.mutations()], [DISMISS_80, "graphql"], "only the guard's hold")
-            self.assertIn("web PR 80: released from the terminal (watcher removed)", box.state_file("actions.log"))
-            calls = [args[0] for args in box.launchctl()]
-            self.assertIn("bootout", calls, "the watcher goes first, so it cannot hold the PR again")
-
-    def test_uninstall_asks_in_a_terminal(self):
-        with Sandbox() as box:
-            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-            code, out, err = in_a_terminal(box, ["./uninstall.sh"], "\n")          # Enter: the default is No
-            self.assertEqual(code, 0, out + err)
-            self.assertIn("Release them now? [y/N]", out)
-            self.assertIn("Kept.", out)
-            self.assertEqual(box.mutations(), [])
-            code, out, err = in_a_terminal(box, ["./uninstall.sh"], "y\n")
-            self.assertIn("released web #80", out)
-            self.assertEqual([m["path"] for m in box.mutations()], [DISMISS_80, "graphql"])
-            code, out, err = in_a_terminal(box, ["./uninstall.sh", "--keep-holds"], "")
-            self.assertNotIn("Release them now?", out, "--keep-holds does not ask")
 
     def test_first_run_in_a_terminal_asks_three_questions(self):
         with Sandbox(config=False) as box:
@@ -386,25 +354,20 @@ class Installer(unittest.TestCase):
             with open(box.config) as saved:
                 config = json.load(saved)
             self.assertEqual((config["github_host"], config["me"]), ("github.com", "octo-reviewer"))
-            self.assertEqual([r["repo"] for r in config["repos"]], ["acme/api", "acme/web"])
-            # the guard would hold PRs at once: it lists them, and without a yes it stays off
-            self.assertIn("Will block now, under your name:", result.stdout)
-            self.assertIn("web #77  CI on old main", result.stdout)
-            self.assertEqual([r["blocker"] for r in config["repos"]], [False, False])
+            self.assertEqual(config["repos"], [{"repo": "acme/api", "name": "api"}, {"repo": "acme/web", "name": "web"}],
+                             "no fourth question: no guard switch")
+            self.assertNotIn("Stale-main guard", result.stdout)
             self.assertEqual(box.mutations(), [])
 
-    def test_first_run_turns_the_guard_on_after_a_yes(self):
-        with Sandbox(config=False) as box:
-            box.run(["/usr/bin/python3", "bin/setup.py", "init"], stdin="\n\nacme/api, acme/web\ny\n")
-            with open(box.config) as saved:
-                self.assertEqual([r["blocker"] for r in json.load(saved)["repos"]], [True, True])
-
-    def test_ctl_help_names_the_guard(self):
+    def test_ctl_has_no_guard_left(self):
         with Sandbox() as box:
             result = box.run(["bin/pr-watch-ctl.sh", "nonsense"])
             self.assertEqual(result.returncode, 2)
-            self.assertIn("Stale-main guard", result.stdout)
-            self.assertIn("blocker-on [repo]", result.stdout)
+            self.assertNotIn("blocker", result.stdout)
+            self.assertEqual(box.run(["bin/pr-watch-ctl.sh", "blocker-off"]).returncode, 2, "not a command any more")
+            self.assertFalse(os.path.exists(os.path.join(box.state, ".pr-watchd.no-block")))
+            status = box.run(["bin/pr-watch-ctl.sh", "status"]).stdout
+            self.assertNotIn("guard", status.lower())
 
     def test_the_fake_launchctl_refuses_a_job_that_would_run_the_real_gh(self):
         with Sandbox() as box:

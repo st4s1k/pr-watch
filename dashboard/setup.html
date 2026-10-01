@@ -194,9 +194,6 @@ function initialAnswers() {
     host, me: c.me && c.me !== "your-github-login" ? c.me : (known && known.login) || "",
     repos: (c.repos || []).filter(r => !/^(team-rocket|rocket-labs)\//.test(r.repo)).map(r => Object.assign({}, r)),
     title: c.title && c.title !== "Team Rocket PR watch" ? c.title : d.title,
-    // the guard: a re-run keeps each repo's own switch unless this one is changed (then it sets them all)
-    guard: (c.repos || []).length ? (c.repos || []).some(guardOf) : true, guardTouched: false, guardOff: [],
-    guardSaved: Object.fromEntries((c.repos || []).map(r => [r.repo, guardOf(r)])),
     notifications: c.notifications !== false, autoReview: auto,
     maxLines: (c.auto_review || {}).max_lines || "", maxPerDay: (c.auto_review || {}).max_per_day || "",
     hoursOn: savedHours(c).on === true,                 // off for a new install: always working
@@ -212,18 +209,11 @@ function initialAnswers() {
     groups: c.groups || {}, rules: c.rules || [],       // who gets which review (a preset fills them; ⚙ Settings edits them)
   };
 }
-function guardOf(r) { return r.blocker !== undefined ? r.blocker !== false : r.stale_main_guard !== false; }
 // the review skills switch: on with automatic review (it reviews with them), or when some are linked already
 function skillsFor(autoReview) { return autoReview || Object.values(S.skills || {}).some(Boolean); }
 function skillsMissing() {                              // automatic review on, its skills neither linked nor to install
   const linked = Object.values(S.skills || {});
   return answers.autoReview && !answers.skills && !(linked.length && linked.every(Boolean));
-}
-function guardFor(r) {                                  // this repo's Stale-main guard switch in the config to save
-  const a = answers;
-  if (a.guardOff.includes(r.name)) return false;        // "Install, guard off" in the preview
-  if (!a.guardTouched && r.repo in a.guardSaved) return a.guardSaved[r.repo];
-  return a.guard;
 }
 function savedHours(c) { return c.working_hours || (c.auto_review || {}).hours || {}; }
 function buildConfig() {
@@ -239,8 +229,8 @@ function buildConfig() {
     working_hours: {on: a.hoursOn, from: a.hoursFrom.trim(), to: a.hoursTo.trim()},
     auto_approve: a.autoApprove, groups: a.groups, rules: a.rules,
     repos: a.repos.map(r => {
-      const e = Object.assign({}, r, {blocker: guardFor(r)});   // its local folder, if any, stays (⚙ Settings sets it)
-      delete e.stale_main_guard;
+      const e = Object.assign({}, r);                   // its local folder, if any, stays (⚙ Settings sets it)
+      delete e.blocker; delete e.stale_main_guard;      // the old Stale-main guard's switch: gone
       return e;
     }),
   });
@@ -469,7 +459,7 @@ function teamTag(repo) {                                // the preset that ticke
   return t ? `<span class="tag teamtag" title="${esc(t.evidence || "")}">${esc(t.title)}</span>` : "";
 }
 // what a preset changes in the answers: Undo puts back only these, so what you changed elsewhere after it stays
-const TEAM_KEYS = ["host", "me", "repos", "guard", "guardSaved", "guardTouched", "guardOff", "hoursOn", "hoursFrom", "hoursTo", "interval", "jiraTeam", "groups", "rules"];
+const TEAM_KEYS = ["host", "me", "repos", "hoursOn", "hoursFrom", "hoursTo", "interval", "jiraTeam", "groups", "rules"];
 let teamBusy = false;                                   // a preview on its way: one Use it at a time
 async function useTeam(preset) {                        // it adds, never removes; nothing is saved until Install
   if (teamBusy) return;
@@ -503,8 +493,6 @@ function undoTeam() {                                   // back to the ticks and
 function takeConfig(c) {                                // an applied preset's config back into the answers
   const a = answers, before = a.host;
   a.host = c.github_host; a.repos = c.repos.map(r => Object.assign({}, r));
-  a.guardSaved = Object.fromEntries(c.repos.map(r => [r.repo, guardOf(r)]));   // each repo keeps its own switch
-  a.guard = c.repos.some(guardOf); a.guardTouched = false; a.guardOff = [];
   a.hoursOn = savedHours(c).on === true;               // a team's hours come on
   a.hoursFrom = savedHours(c).from || a.hoursFrom; a.hoursTo = savedHours(c).to || a.hoursTo;
   a.interval = c.check_interval; a.jiraTeam = c.jira_team;
@@ -530,20 +518,15 @@ function stepOptions() {
     <div class="form"><label for="interval_n">Check PRs every</label>${timeField({id: "interval", kind: "check", value: a.interval, fallback: S.defaults.check_interval,
       label: "Check PRs every", escape: esc, described: "intervalErr"})}
       <div class="err" id="intervalErr" hidden></div>
-      <div class="help">How often the watcher looks at your PRs on GitHub: new events, holds, your turn. Manual: only when you press Check now on the dashboard.</div></div>
+      <div class="help">How often the watcher looks at your PRs on GitHub: new events, your turn. Manual: only when you press Check now on the dashboard.</div></div>
     <div class="form"><label for="title">Name</label><input id="title" type="text" placeholder="${esc(S.defaults.title)}" value="${esc(a.title)}">
       <div class="help">On the dashboard, the notifications and the Desktop app.</div></div>
-    ${sw("oGuard", a.guard, S.guardName || "Stale-main guard", S.guardHint || "")}
     ${sw("oNotify", a.notifications, "Notifications", "A macOS notification for each new PR event and each error. A critical error always notifies.")}
     ${sw("oAuto", a.autoReview, "Automatic review", "Claude reviews a PR by itself when something new happens on it, one PR at a time, in the background. Off: you only get notified.",
       `Needs Claude Code and tmux (step ${at(stepCheck) + 1}) and the review skills (step ${at(stepExtras) + 1}).`)}
     ${sw("oApprove", a.autoApprove, "Auto approve when nothing is outstanding", "Off (manual approve): you stay the one who signs off. A review that finds nothing outstanding says so, and its card waits under Ready for your approval with an Approve button. On: the review approves by itself.",
       a.rules.length ? "Rules from your team: " + a.rules.map(ruleSaid).join("; ") + ". ⚙ Settings → Rules changes them." : "")}
     ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}`;
-  const saved = a.repos.filter(r => r.repo in a.guardSaved);
-  const on = saved.filter(r => a.guardSaved[r.repo]).map(r => r.name), off = saved.filter(r => !a.guardSaved[r.repo]).map(r => r.name);
-  if (!a.guardTouched && on.length && off.length)
-    $("oGuardMore").innerHTML = `<span class="meta">Now on in ${esc(on.join(", "))}, off in ${esc(off.join(", "))}. Kept unless you switch it.</span>`;
   const hours = S.defaults.working_hours;
   $("oAutoMore").innerHTML = `<label>up to <input id="maxLines" type="number" min="1" placeholder="any" value="${esc(a.maxLines)}"> lines</label>
     <label><input id="maxPerDay" type="number" min="1" placeholder="any" value="${esc(a.maxPerDay)}"> a day</label>
@@ -552,7 +535,6 @@ function stepOptions() {
     <label>to <input id="hoursTo" type="text" inputmode="numeric" maxlength="5" placeholder="${esc(hours.to)}" value="${esc(a.hoursTo)}"></label></span>
     <span class="hint" id="hoursHint"></span>`;
   $("title").oninput = e => a.title = e.target.value;
-  $("oGuard").onchange = e => { a.guard = e.target.checked; a.guardTouched = true; a.guardOff = []; $("oGuardMore").innerHTML = ""; };
   $("oNotify").onchange = e => a.notifications = e.target.checked;
   $("oAuto").onchange = e => { a.autoReview = e.target.checked; if (!a.skillsTouched) a.skills = skillsFor(a.autoReview); };
   $("oUpdate").onchange = e => a.autoUpdate = e.target.checked;
@@ -562,7 +544,7 @@ function stepOptions() {
   $("maxLines").oninput = e => a.maxLines = e.target.value;
   $("maxPerDay").oninput = e => a.maxPerDay = e.target.value;
   const hoursHint = () => $("hoursHint").textContent = a.hoursOn
-    ? `Your working hours, local time, 24 h. Outside: a slow check (every hour by default; ⚙ Settings changes it), no notifications, reviews wait for the morning; the ${S.guardName || "Stale-main guard"} still holds.`
+    ? `Your working hours, local time, 24 h. Outside: a slow check (every hour by default; ⚙ Settings changes it), no notifications, reviews wait for the morning.`
     : "Off: always working, at any hour. On: checks slow down and reviews wait outside the hours you set.";
   hoursHint();
   $("hoursOn").onchange = e => { a.hoursOn = e.target.checked; $("hoursPair").hidden = !a.hoursOn; hoursHint(); };
@@ -648,21 +630,16 @@ function hoursText() {                                 // as the dashboard says 
   const hours = S.defaults.working_hours, from = answers.hoursFrom.trim() || hours.from, to = answers.hoursTo.trim() || hours.to;
   return from === to ? "all day" : `${from}–${to}`;
 }
-function guardSummary() {
-  const on = answers.repos.filter(guardFor).map(r => r.name);
-  return !on.length ? "guard off" : on.length === answers.repos.length ? "Stale-main guard on" : "Stale-main guard on in " + on.join(", ");
-}
 function stepInstall(job) {
   const a = answers;
   const summary = `<ul class="summary">
     <li><b>GitHub</b><span>${esc(a.me || "?")} on ${esc(a.host)}</span></li>
     <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : `<span class="err">none chosen (step 2)</span>`}</span></li>
-    <li><b>Options</b><span>${esc([guardSummary(), a.notifications ? "notifications" : "no notifications", a.autoReview ? `automatic review ${hoursText()}` : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : a.interval === "?" ? "checks PRs every: not a number (step 3)" : `checks PRs every ${timeText(Number(a.interval) || S.defaults.check_interval)}`].filter(Boolean).join(" · "))}</span></li>
+    <li><b>Options</b><span>${esc([a.notifications ? "notifications" : "no notifications", a.autoReview ? `automatic review ${hoursText()}` : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : a.interval === "?" ? "checks PRs every: not a number (step 3)" : `checks PRs every ${timeText(Number(a.interval) || S.defaults.check_interval)}`].filter(Boolean).join(" · "))}</span></li>
     <li><b>Extras</b><span>${esc([a.skills ? "review skills" : "", a.sessionList ? "waiting PRs when you start Claude" : "",
       a.jiraOn && a.jira.site ? "Jira" : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
-  const held = manualChecks() && (S.config || {}).check_interval !== 0 ? S.held || 0 : 0;   // only Check now releases them
   $("step").innerHTML = `<h2>${at(stepInstall) + 1} · Install</h2><p class="lead">Writes config.json, starts the background watcher${S.app ? "" : ", builds the Desktop app"}${manualChecks() ? " (manual: no first check)" : ", runs a first check"}.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
-    ${summary}${held ? `<div class="warnbox">${held} PR${held === 1 ? "" : "s"} stay blocked by you until you press Check now.</div>` : ""}
+    ${summary}
     ${skillsMissing() ? `<div class="warnbox" id="skillsWarn">Automatic review is on, but the review skills are off: without them Claude cannot review a PR. <button id="skillsOn">Install them too</button></div>` : ""}
     ${S.watcherElsewhere ? `<div class="warnbox">The watcher runs ${esc(S.watcherElsewhere.where)} now. Install moves it here: that copy stops checking.</div>` : ""}
     <div id="errors"></div><div id="progress"></div>
@@ -682,27 +659,8 @@ async function install() {
   busy(true); $("errors").innerHTML = "";
   const first = !S.installed && !S.dryRun;             // a first setup ends in the dashboard's tour
   render_progress([["blue", "spinner", "Checking your answers with GitHub…"]]);
-  let r, confirmed = null, released = null;
-  for (;;) {                                            // the guard lists what it would hold (or release) first
-    r = await post("/api/setup/install", Object.assign({config: buildConfig(), skills: a.skills, guardConfirmed: confirmed,
-      jira: a.jiraOn && a.jira.email && a.jira.token ? {email: a.jira.email, token: a.jira.token} : null}, released ? {releaseDecided: true, release: released} : {}));
-    if (r.needsRelease) {                               // the guard goes off where it holds PRs: release them too?
-      const choice = await releaseDialog(r.release);
-      if (choice === "release" || choice === "keep") { released = choice === "release" ? r.release.holds.map(p => `${p.repo}#${p.number}`) : []; continue; }
-      busy(false); $("progress").innerHTML = "";
-      return;
-    }
-    if (!r.needsGuard) break;
-    const choice = await guardDialog(r.guard);
-    if (choice === "on") { confirmed = r.guard.repos; continue; }
-    if (choice === "off") {                             // install anyway, with the guard off in those repos
-      a.guardOff = a.guardOff.concat(r.guard.repos); stepInstall(); busy(true);
-      render_progress([["blue", "spinner", "Checking your answers with GitHub…"]]);
-      continue;
-    }
-    busy(false); $("progress").innerHTML = "";
-    return;
-  }
+  const r = await post("/api/setup/install", {config: buildConfig(), skills: a.skills,
+    jira: a.jiraOn && a.jira.email && a.jira.token ? {email: a.jira.email, token: a.jira.token} : null});
   if (!r.ok) {
     busy(false); $("progress").innerHTML = "";
     const errs = r.errors || {};
@@ -747,26 +705,6 @@ function showCoffee() {                                // the maintainer's detai
   const copy = $("coffeeCopy");
   if (copy) copy.onclick = () => coffeeCopy(s, ok => toast(ok ? "Copied " + s.phone : "Select the number and press ⌘C", !ok));
 }
-function guardDialog(guard) {                           // "Will block now": what the first check would hold, before it runs
-  const list = guard.holds || [];
-  const body = (list.length
-    ? `<p>Will block ${manualChecks() ? "at your first Check now" : "now"}, under your name:</p><ul class="plain">${list.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.why)}</span></li>`).join("")}</ul>`
-    : "<p>No PR needs a hold right now.</p>")
-    + ((guard.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(guard.errors.join("; "))}</div>` : "");
-  return ask({title: `Turn on the Stale-main guard for ${guard.repos.join(", ")}?`, sub: esc(S.guardHint || ""), body,
-    buttons: [{label: "Cancel", value: "cancel"}, {label: "Install, guard off", value: "off"}, {label: "Turn on", value: "on", primary: true}], focus: "cancel"});
-}
-function heldList(holds) {
-  return `<ul class="plain">${holds.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.title)}</span></li>`).join("")}</ul>`;
-}
-function releaseDialog(rel) {                           // the guard goes off where it holds PRs: release them too?
-  const list = rel.holds || [];
-  const errors = (rel.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(rel.errors.join("; "))}</div>` : "";
-  return ask({title: list.length ? `Also release the ${list.length} PR${list.length === 1 ? "" : "s"} it blocked?` : "Also release the PRs it blocked?",
-    sub: `The ${esc(S.guardName || "Stale-main guard")} goes off for ${esc(rel.repos.join(", "))}. Its holds stay unless you release them.`,
-    body: (list.length ? heldList(list) : "<p>No PR is held right now.</p>") + errors,
-    buttons: [{label: "Cancel", value: "cancel"}, {label: "Keep", value: "keep"}, {label: "Release", value: "release", primary: true}], focus: "cancel"});
-}
 function bare(line) { return line.replace(/^[•✗]\s*/, "").trim(); }
 // install.sh prints every detail (paths, rules); the page shows one short line per step, the rest under "All output"
 const STEP_WORDS = [
@@ -786,12 +724,11 @@ const STEP_WORDS = [
   [/^(first check: |no check finished)/, l => l.replace(/^first check: /, "First check: "), "red"],
   [/^test notification sent/, () => "Test notification sent", "green"],
   [/^Dry run: nothing was changed/, l => l],
-  [/^(released|would release) /, l => l[0].toUpperCase() + l.slice(1), "green"],
 ];
 function shortSteps(lines) {
   const rows = [], seen = new Set();
   for (const line of lines) {
-    const text = bare(line), failed = /^✗/.test(line) || /^(session hook: failed|NOT readable|not released|\S+ #\d+: release failed)/.test(text);
+    const text = bare(line), failed = /^✗/.test(line) || /^(session hook: failed|NOT readable)/.test(text);
     let row = null;
     if (failed) row = ["red", "cross", text];
     else for (const [re, say, colour] of STEP_WORDS) if (re.test(text)) { row = [colour || "", colour === "red" ? "cross" : "check", say(text)]; break; }

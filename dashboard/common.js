@@ -110,7 +110,7 @@ function teamList(presets, escape, host, repos) {       // one row per team: its
 function teamChanged(changes) { return changes.added.length + changes.changed.length + changes.settings.length > 0; }
 function teamChanges(changes, escape) {                 // the repos it adds (and why), the switches and settings it changes, what stays
   const list = (items, line) => `<ul class="plain">${items.map(line).join("")}</ul>`;
-  const off = r => [r.blocker ? "" : "Stale-main guard off", r.auto_review ? "" : "automatic review off"].filter(Boolean);
+  const off = r => [r.auto_review ? "" : "automatic review off"].filter(Boolean);
   const parts = [];
   if (changes.added.length) parts.push(`<p class="teamhead">Adds ${changes.added.length} repo${changes.added.length === 1 ? "" : "s"}</p>`
     + list(changes.added, r => `<li><span class="tag">${escape(r.name)}</span><span><b>${escape(r.repo)}</b>`
@@ -207,8 +207,7 @@ try {
 } catch (e) { /* no DOM */ }
 
 // ---------- Uninstall PR Watch…: one dialog, from Settings (the app's menu opens it there) and the setup page ----------
-// Uses the page's ask(), post() and esc(). The guard's holds come first (nothing releases them after this), then Keep
-// my settings. `button` says "Uninstalling…" while it runs; busy(true) as it starts, busy(false) when it failed,
+// Uses the page's ask(), post() and esc(): what it stops and removes, then Keep my settings. `button` says "Uninstalling…" while it runs; busy(true) as it starts, busy(false) when it failed,
 // busy("done") before the result: the page stops its own reads from the start, for good once it is done.
 // The server stops once it answered. In the app, the page then tells it: the app removes its login item, moves itself
 // to the Trash (Keep my settings unticked: its own settings go too) and quits; in a browser the page says it is done.
@@ -216,32 +215,22 @@ function uninstallApp() { return window.webkit && window.webkit.messageHandlers 
 async function uninstallPrWatch(button, busy = () => {}) {
   const label = button.textContent;
   const running = text => { button.disabled = !!text; button.textContent = text || label; };
-  running("Checking…");
-  let pre;
-  try { pre = await post("/api/setup/uninstall", {preview: true}); } catch (e) { pre = {holds: [], errors: [String(e)]}; }
-  running("");
-  const held = pre.holds || [];
   const rows = list => `<ul class="plain">${list.join("")}</ul>`;
-  const errors = (pre.errors || []).length ? `<div class="warnbox">Could not read every repo: ${esc(pre.errors.join("; "))}</div>` : "";
   const body = "<p>Stops everything of PR Watch that runs: the watcher, the review sessions (a running pass is stopped and "
     + "its lock comes off the PR), the dashboard and the app. Then removes the watcher, the skill links, the session hook "
     + "and the login item. Your ticket notes and review records stay.</p>"
-    + (held.length ? `<p>The Stale-main guard holds ${held.length === 1 ? "this PR" : `these ${held.length} PRs`} under your name; nothing releases ${held.length === 1 ? "it" : "them"} after this:</p>`
-      + rows(held.map(p => `<li><span class="tag">${esc(p.repo)}</span><b>#${p.number}</b><span class="meta">${esc(p.title)}</span></li>`))
-      + `<div class="pick"><label><input type="checkbox" id="dlgRelease" checked><span>Release them</span></label></div>` : "")
     + `<div class="pick"><label><input type="checkbox" id="dlgKeep" checked><span>Keep my settings <span class="meta">your `
     + "settings, your own team presets and review marks stay, so a reinstall picks up where it left off. Unticked: "
-    + "everything PR Watch wrote goes (its settings, its state folder, its logs).</span></span></label></div>" + errors;
+    + "everything PR Watch wrote goes (its settings, its state folder, its logs).</span></span></label></div>";
   const choice = await ask({title: "Uninstall PR Watch?", sub: "Nothing of it keeps running.", body,
     buttons: [{label: "Cancel", value: "cancel"}, {label: "Uninstall", value: "go", danger: true}], focus: "cancel"});
   if (choice !== "go") return false;
   const keep = document.getElementById("dlgKeep").checked;
-  const release = held.length && document.getElementById("dlgRelease").checked ? held.map(p => `${p.repo}#${p.number}`) : [];
   const app = uninstallApp();
   busy(true); running("Uninstalling…");
   if (app) app.postMessage("uninstall-start");           // the app no longer starts the dashboard again
   let r;
-  try { r = await post("/api/setup/uninstall", {keep, release, inApp: !!app}); } catch (e) { r = {ok: false, lines: [String(e)]}; }
+  try { r = await post("/api/setup/uninstall", {keep, inApp: !!app}); } catch (e) { r = {ok: false, lines: [String(e)]}; }
   const lines = rows((r.lines || []).map(line => `<li>${esc(line)}</li>`));
   if (!r.ok) {
     if (app) app.postMessage("uninstall-failed");

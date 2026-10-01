@@ -62,7 +62,7 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
 2. **You & repos**: your GitHub host and login, then the list of your repos to tick.
    - **Your team (optional)** is there only with [team presets](configuration.md#team-presets). Pick your team and
      **Use it**: it ticks its repos with their switches and fills its hours and interval. **Undo** takes it back.
-3. **Options**: the Stale-main guard, notifications, automatic review and its hours, and how often to check
+3. **Options**: notifications, automatic review and its hours, and how often to check
    (`0`: only when you press **Check now**).
 4. **Extras** (optional): three switches.
    - **The review skills**: what Claude follows to review a PR. Needed for automatic reviews, and whenever you ask
@@ -73,14 +73,12 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
    - Reviews run in copies pr-watch keeps of your repos. A repo's own local folder and the
      [permission rules](reviews.md#permission-rules) are in ⚙ Settings.
 5. **Install**: one button.
-   - If the Stale-main guard would hold PRs at once, it lists them first: **Turn on**, or install with the guard off.
    - It ends with **Installed and working** (the first check and a test notification), then the dashboard.
    - In Manual it ends with **Installed** and a test notification; the first check waits for **Check now**.
 
 ![The setup: check, repos, options, extras, install](setup-wizard.png)
 
-In a terminal instead: `./install.sh`. The first run asks three questions: host, login, repos. A fourth, with the
-list, comes only when the guard would hold PRs at once. `./install.sh --check` lists what is missing and the command
+In a terminal instead: `./install.sh`. The first run asks three questions: host, login, repos. `./install.sh --check` lists what is missing and the command
 that fixes it.
 
 ### Changing it later
@@ -216,7 +214,6 @@ How releases are made: [Development → Releases](development.md#releases).
 running after it: the watcher, the review sessions (a running pass is stopped and its lock comes off), every dashboard
 and the app stop; the watcher, the skill links, the session hook and the login item are removed. One dialog:
 
-- the PRs the guard still holds, with **Release them** (ticked): nothing else releases them once the watcher is gone;
 - **Keep my settings** (ticked): your settings, your own team presets and review marks stay, so a reinstall picks up
   where it left off. Unticked, everything PR Watch wrote goes: its settings, the state folder and the app's logs.
 
@@ -226,15 +223,10 @@ the Trash and quits (a checkout's Desktop app is removed instead). Your own file
 Or in a terminal:
 
 ```bash
-./uninstall.sh                  # stops and removes all of the above; lists the guard's holds and asks
-                                # "Release them now? [y/N]"
-./uninstall.sh --release-holds  # releases them without asking (--keep-holds: keeps them, no question)
-./uninstall.sh --dry-run        # says what it would remove and release
+./uninstall.sh                  # stops and removes all of the above
+./uninstall.sh --dry-run        # says what it would remove
 ./uninstall.sh --purge          # also deletes config.json, the state folder and the app's logs
 ```
 
-- Without a terminal (a script) and without a flag, it lists the holds and keeps them. `./uninstall.sh
-  --release-holds` releases them later, as long as `config.json` is there.
-- Only the guard's own holds are dismissed, after the watcher is removed.
 - The app dragged to the Trash without Uninstall: the watcher finds its scripts gone and says so once in Errors
   (critical), instead of failing every few seconds. Put the app back and it goes on.

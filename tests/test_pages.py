@@ -299,8 +299,8 @@ class Pages(unittest.TestCase):
 
     def test_shut_down_greys_the_row_and_power_on_brings_it_back(self):
         """Shut down, first in the row: one dialog with only what applies (a running review: Let it finish or Stop
-        it; the guard's holds with Release them, ticked); then the chip says "Off since", every other control and
-        the presets are greyed and cannot be used, and a strip says what stops, with its own Power on."""
+        it); then the chip says "Off since", every other control and the presets are greyed and cannot be used, and a
+        strip says what stops, with its own Power on."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
@@ -314,18 +314,17 @@ class Pages(unittest.TestCase):
         body = page.js("$('dlgBody').textContent")
         self.assertIn("api#214 Split the ledger writer is being reviewed.", body)
         self.assertIn("Let it finish", body)
-        self.assertIn("web#80", body)
-        self.assertEqual(page.js("[document.querySelector('input[name=dlgReview]:checked').value, $('dlgRelease').checked]"),
-                         ["finish", True])
-        page.js("$('dlgRelease').checked = false; 0")      # keep the holds
+        self.assertNotIn("web#80", body, "no holds to ask about")
+        self.assertEqual(page.js("[document.querySelector('input[name=dlgReview]:checked').value, !!$('dlgRelease')]"),
+                         ["finish", False])
         page.js("openEveryMenu(); 0")
         page.click("#dlgB1")                               # Shut down
         self.assertTrue(page.js("$('everyMenu').hidden"), "Shut down closed the pill's menu")
         self.assertRegex(page.js("$('chipText').textContent"), r"^Off since \d\d:\d\d$")
         page.wait("document.getElementById('toastText').textContent.startsWith('Watcher off')")
-        self.assertEqual(box.mutations(), [], "Release them unticked: the holds stay")
-        self.assertRegex(page.js("$('offText').textContent"), r"^The watcher is off since \d\d:\d\d: no PR checks, no reviews, "
-                         r"no updates, and nobody releases (the hold on your PR|the \d+ holds on your PRs)\.$")
+        self.assertEqual(box.mutations(), [], "nothing posted")
+        self.assertRegex(page.js("$('offText').textContent"),
+                         r"^The watcher is off since \d\d:\d\d: no PR checks, no reviews, no updates\.$")
         self.assertEqual(page.js("[$('powerBtn').textContent, $('offStrip').classList.contains('show'), "
                                  "$('pausedStrip').classList.contains('show'), $('chip').classList.contains('manual')]"),
                          ["Power on", True, False, True])
@@ -550,37 +549,25 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_manual_from_the_pill_and_a_hand_in_the_chip(self):
-        """Manual: the first item of the pill's menu, plain "manual"; the pill then says "manual". Where the guard holds
-        PRs it asks first: they stay blocked until Check now (a Settings save to 0 and the setup page say so too).
-        The watcher checks on no schedule (its starts every 5 min only look for updates, which the chip's tooltip says
-        when a look is on); the chip shows a still hand and the age of the last check, no countdown; Pause
-        says Check now stays off; the guard's list says it blocks at the next Check now. The setup page opened in
-        Manual keeps it, and ends its install without waiting for a first check. 1m brings the schedule back."""
+        """Manual: the first item of the pill's menu, plain "manual"; the pill then says "manual", at once (no holds to
+        ask about: a Settings save to 0 only asks to reload the watcher). The watcher checks on no schedule (its starts
+        every 5 min only look for updates, which the chip's tooltip says when a look is on); the chip shows a still hand
+        and the age of the last check, no countdown; Pause says Check now stays off. The setup page opened in Manual
+        keeps it, and ends its install without waiting for a first check. 1m brings the schedule back."""
         page = self.page()
         every = self.plist()["StartInterval"]
-        stays = "2 PRs stay blocked by you until you press Check now."
-        page.click("#gearBtn")                            # Settings: a save to 0 says the same before it reloads
+        page.click("#gearBtn")                            # Settings: a save to 0 asks before it reloads
         page.wait("cfgDrawn && !!document.getElementById('f_check_interval')")
-        page.js("state.held = 2")
         self.choose(page, "f_check_interval", 0)
         page.click("#cfgSave")
         page.wait("document.getElementById('dialog').classList.contains('open')")
-        self.assertEqual(page.js("[$('dlgTitle').textContent, document.querySelector('#dlgBody .warnbox').textContent]"),
-                         ["Reload the watcher?", stays])
+        self.assertEqual(page.js("[$('dlgTitle').textContent, !!document.querySelector('#dlgBody .warnbox')]"),
+                         ["Reload the watcher?", False])
         page.click("#dlgB0")
         page.js("closeSettings()")
         self.assertEqual(self.plist()["StartInterval"], every, "Cancel: nothing saved")
-        for answer in ("Escape", "Manual"):              # two PRs held: it asks first; Cancel changes nothing
-            page.js("state.held = 2")
-            self.pick(page, 0)
-            page.wait("document.getElementById('dialog').classList.contains('open')")
-            self.assertEqual(page.js("document.querySelector('#dlgBody .warnbox').textContent"), stays)
-            if answer == "Escape":
-                page.key("Escape", 27)
-                page.wait("!document.getElementById('dialog').classList.contains('open')")
-                self.assertEqual(self.plist()["StartInterval"], every)
-            else:
-                page.click("#dlgB1")
+        self.pick(page, 0)                               # nothing to ask: no dialog
+        self.assertFalse(page.js("document.getElementById('dialog').classList.contains('open')"))
         self.assertEqual(page.wait("document.getElementById('toastText').textContent === 'manual checking'"
                                    " && document.getElementById('toastText').textContent"), "manual checking")
         self.assertEqual(page.js("$('everyBtn').textContent"), "manual▾")
@@ -602,26 +589,19 @@ class Pages(unittest.TestCase):
                  " w.running = %s; Object.assign(state.update, {autoUpdate: true, checkInterval: 21600}); renderHeader();"
                  " const said = $('pausedText').textContent; [w.paused, w.running] = was; renderHeader(); return said; })"
                  "(state.watcher)")
-        self.assertRegex(page.js(strip % "true"), r"^Paused \d+ s(, \d+ PRs? still blocked by you)?; updates still install$")
-        self.assertRegex(page.js(strip % "false"), r"^Paused \d+ s(, \d+ PRs? still blocked by you)?$",
+        self.assertRegex(page.js(strip % "true"), r"^Paused \d+ s; updates still install$")
+        self.assertRegex(page.js(strip % "false"), r"^Paused \d+ s$",
                          "a watcher that is not loaded runs no update either")
         page.click("#pauseBtn")
         page.wait("document.getElementById('dialog').classList.contains('open')")
         self.assertIn("Check now stays off while paused", page.js("document.getElementById('dlgSub').textContent"))
         page.key("Escape", 27)
-        self.assertIn("Will block at your next Check now", page.js("holdsHtml([{repo: 'web', number: 77, why: 'x'}])"))
         setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         said = setup.js("step = 2; render(); [document.querySelector('#interval .tpick').selectedOptions[0].textContent, buildConfig().check_interval]")
         self.assertEqual(said, ["Manual", 0], "opened in Manual: Save and reinstall keeps it")
         said = setup.js("step = 4; render(); document.getElementById('step').textContent")
         self.assertIn("manual checks", said)
         self.assertIn("(manual: no first check)", said)
-        warned = "S.config.check_interval = 60; S.held = 2; step = 4; render(); document.querySelector('#step .warnbox').textContent"
-        self.assertEqual(setup.js(warned), stays, "going Manual on Save and reinstall")
-        setup.js("S.config.check_interval = 0; render()")
-        setup.js("guardDialog({repos: ['web'], holds: [{repo: 'web', number: 77, why: 'checks ran on an old main'}]}); 0")
-        self.assertIn("Will block at your first Check now", setup.wait("document.getElementById('dlgBody').textContent"))
-        setup.key("Escape", 27)
         done = setup.js("post = async () => ({ok: true}); get = async path => path === '/api/setup/progress'"
                         " ? {done: true, ok: true, lines: ['LaunchAgent: test.pr-watch', 'manual checking: no check until you"
                         " press Check now on the dashboard', 'test notification sent (terminal-notifier)']}"
@@ -762,12 +742,12 @@ class Pages(unittest.TestCase):
                          "the line comes right under the title")
         rows = page.js("""(() => { const at = new Date().toISOString(); state.timeline = [
             {kind: "new", repo: "web", number: 81, short: "web #81: new PR by Lena Kim", at, author: {login: "lena", name: "Lena Kim", said: true}},
-            {kind: "held", repo: "web", number: 80, short: "web #80 held: checks ran on old main", at, author: {login: "james", name: "James Okafor"}}];
+            {kind: "released", repo: "web", number: 80, short: "web #80 released: the Stale-main guard left pr-watch", at, author: {login: "james", name: "James Okafor"}}];
             recentPage = 1; renderTimeline();
             document.querySelectorAll("[data-at]").forEach(el => el.textContent = whenAgo(el.dataset.at));   // the 1 s refresh keeps the name
             return [...document.querySelectorAll("#timeline .item")].map(i => [i.querySelector(".what").textContent,
                 i.querySelector(".when").textContent, (i.querySelector(".when .by") || {}).title || null]); })()""")
-        self.assertEqual([r[0] for r in rows], ["web #81: new PR by Lena Kim", "web #80 held: checks ran on old main"])
+        self.assertEqual([r[0] for r in rows], ["web #81: new PR by Lena Kim", "web #80 released: the Stale-main guard left pr-watch"])
         self.assertNotIn("Lena", rows[0][1], "a text that names the author adds none")
         self.assertRegex(rows[1][1], r"^\d\d:\d\d · .+ · by James Okafor$")
         self.assertEqual(rows[1][2], "james")
@@ -791,7 +771,7 @@ class Pages(unittest.TestCase):
         page = self.page()
         offenders = """(() => {
             const more = ['payments-gateway', 'notifications-service', 'ledger', 'frontend-admin', 'reporting'];
-            state.repos = state.repos.filter(r => !more.includes(r.name)).concat(more.map(name => ({name, url: '#', prs: [], autoReview: true, blocker: true})));
+            state.repos = state.repos.filter(r => !more.includes(r.name)).concat(more.map(name => ({name, url: '#', prs: [], autoReview: true})));
             state.update = Object.assign({}, state.update, {newVersion: 'v9.9.9', behind: 3, autoUpdate: false});
             state.timeline = Array.from({length: 40}, (_, i) => ({kind: 'new', repo: 'web', number: i, short: 'web #' + i + ': new PR', at: new Date().toISOString()}));
             recentPage = 4; render(); renderVersion();
@@ -1946,8 +1926,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_settings_repos_one_line_each(self):
-        """Settings → Repos: a line per repo, its short name and the whole owner/name, the two switches with their
-        labels lined up down the list; ⋯ opens its short name, host, local folder and Stop watching in place (Escape
+        """Settings → Repos: a line per repo, its short name and the whole owner/name, its switch with its label
+        lined up down the list; ⋯ opens its short name, host, local folder and Stop watching in place (Escape
         closes them before the sheet). Stop watching greys the line with Undo, and Save takes the repo out. Adding
         searches your repos, or takes an owner/name as typed. At phone width nothing runs off the side."""
         box = Sandbox()
@@ -1962,11 +1942,11 @@ class Pages(unittest.TestCase):
         lines = page.js("[...document.querySelectorAll('#repoRows .rline')].map(l => [l.querySelector('.rname').textContent,"
                         " l.querySelector('.rfull').textContent, l.querySelector('.rfull').scrollWidth <= l.querySelector('.rfull').clientWidth,"
                         " [...l.querySelectorAll('.rsw label')].map(s => s.textContent.trim()),"
-                        " Math.round(l.querySelector('[data-r=blocker]').getBoundingClientRect().x)])")
+                        " Math.round(l.querySelector('[data-r=auto_review]').getBoundingClientRect().x)])")
         self.assertEqual([line[:4] for line in lines],
-                         [["api", "acme/api", True, ["Guard", "Auto review"]],
-                          ["web", "acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", True, ["Guard", "Auto review"]]])
-        self.assertEqual(len({line[4] for line in lines}), 1, "the Guard switches line up")
+                         [["api", "acme/api", True, ["Auto review"]],
+                          ["web", "acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", True, ["Auto review"]]])
+        self.assertEqual(len({line[4] for line in lines}), 1, "the switches line up")
         self.assertEqual(page.js("document.getElementById('repoCount').textContent"), "2 watched")
 
         more = "document.querySelector('#repoRows .rmore')"
@@ -1998,7 +1978,7 @@ class Pages(unittest.TestCase):
                                  f" document.activeElement === {second}.querySelector('.rundo'), document.getElementById('repoCount').textContent]"),
                          [True, False, True, "1 watched"])
         page.js(f"{second}.querySelector('.rundo').click()")   # Undo: back as it was
-        self.assertEqual(page.js(f"[{second}.classList.contains('gone'), {second}.querySelector('[data-r=blocker]').disabled]"), [False, False])
+        self.assertEqual(page.js(f"[{second}.classList.contains('gone'), {second}.querySelector('[data-r=auto_review]').disabled]"), [False, False])
 
         page.js("document.getElementById('addRepoName').focus()")   # typed by hand: a bad one says so, a good one is added
         page.call("Input.insertText", {"text": "nope"})
@@ -2020,9 +2000,9 @@ class Pages(unittest.TestCase):
         self.assertIn("acme/web", choices)
         self.assertNotIn("acme/api", choices, "one watched is not offered")
         page.click('#repoChoices [data-add="acme/web"]')
-        added = page.js("(l => [l.querySelector('.rname').textContent, l.querySelector('[data-r=blocker]').checked,"
+        added = page.js("(l => [l.querySelector('.rname').textContent, !!l.querySelector('[data-r=blocker]'),"
                         " l.querySelector('[data-r=auto_review]').checked])(document.querySelector('#repoRows .rline:last-child'))")
-        self.assertEqual(added, ["web", True, True])
+        self.assertEqual(added, ["web", False, True])
         self.assertEqual(page.js("document.getElementById('repoChoices').offsetHeight"), 0)
 
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
@@ -2038,8 +2018,6 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[...document.querySelectorAll('#repoRows .rline.gone')].map(l => [l.dataset.repo, l.querySelector('.rundo').hidden])"),
                          [["acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", False]])
         page.click("#cfgSave")                            # the long-named repo stopped, web added, api renamed
-        self.dialog(page, "Turn on the Stale-main guard for web?")   # added with the guard on: its holds listed first
-        page.click("#dlgB2")
         page.wait("!document.getElementById('settings').classList.contains('open')")
         with open(box.config) as source:
             saved = json.load(source)["repos"]
@@ -2101,6 +2079,22 @@ class Pages(unittest.TestCase):
         self.assertEqual(pills([{"name": "test", "state": "running"}]), [["CI running", "The run"]], "a server without the key")
         self.assertEqual(page.errors(), [])
 
+    def test_a_card_shows_the_repos_stale_main_check_as_an_amber_pill_not_ci_red(self):
+        """The Stale-main check is the repo's own workflow: web #80 (its status red in the fixture) shows an amber Stale
+        main pill linking its run, apart from the PR's own CI pill; no Unblock, no Held pill."""
+        page = self.page()
+        card = page.js("(c => [[...c.querySelectorAll('.pill')].map(p => [p.textContent.trim(), p.className, p.getAttribute('href')]),"
+                       " !!c.querySelector('[data-unblock]')])(document.getElementById('pr-web-80'))")
+        self.assertEqual(card[0][0], ["Stale main", "pill amber", "https://github.com/acme/web/actions/runs/8000"])
+        self.assertFalse([pill for pill in card[0] if pill[0].startswith("Held")], card[0])
+        self.assertEqual([pill[2] for pill in card[0] if pill[0] == "CI red"], ["https://github.com/acme/web/actions/runs/80"],
+                         "its own CI run, not the Stale main check")
+        self.assertFalse(card[1])
+        self.assertIn("update the branch", page.js("document.querySelector('#pr-web-80 .pill.amber').title"))
+        self.assertEqual(page.js("(c => c.querySelector('.why').textContent.split(' · ')[0])(document.getElementById('pr-web-80'))"),
+                         "Author must fix: changes requested by anna")
+        self.assertEqual(page.errors(), [])
+
     def test_settings_shows_each_reference_repos_last_fetch_and_fetches_now(self):
         box = Sandbox()                                   # its own server, with two reference repos
         self.addCleanup(box.close)
@@ -2134,33 +2128,31 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_uninstall_from_settings_and_the_apps_menu(self):
-        """Item: Uninstall PR Watch… in Settings and in the app's menu (#uninstall): one dialog with the guard's holds
-        and Release them, and Keep my settings, both ticked; the result says whether anything still runs; in the app
+        """Item: Uninstall PR Watch… in Settings and in the app's menu (#uninstall): one dialog with Keep my settings,
+        ticked (no holds to release any more); the result says whether anything still runs; in the app
         the page tells it (the login item goes, then Quit moves it to the Trash); the page reads nothing more."""
         fake = ("window.sent = []; window.told = []; window.webkit = {messageHandlers: {app: {postMessage: m => told.push(m)}}};"
-                " post = async (path, body) => { sent.push(body); return body.preview"
-                " ? {ok: true, holds: [{repo: 'web', number: 80, title: 'Held one'}], errors: []}"
-                " : {ok: true, lines: ['Removed the LaunchAgent.', 'Nothing of PR Watch is running any more.'], left: [], nothingLeft: true}; }; 0")
+                " post = async (path, body) => { sent.push(body); return {ok: true, lines: ['Removed the LaunchAgent.', 'Nothing of PR Watch is running any more.'], left: [], nothingLeft: true}; }; 0")
         page = self.page()
         page.click("#gearBtn")
         self.assertEqual(page.js("[$('cfgUninstall').hidden, $('cfgUninstall').textContent]"), [False, "Uninstall PR Watch…"])
         page.js(fake)
         page.click("#cfgUninstall")
         rows, _, buttons, focus = self.dialog(page, "Uninstall PR Watch?")
-        self.assertEqual((rows, buttons, focus), (["web#80Held one"], ["Cancel", "Uninstall"], "Cancel"))
-        self.assertEqual(page.js("[$('dlgRelease').checked, $('dlgKeep').checked]"), [True, True])
+        self.assertEqual((rows, buttons, focus), ([], ["Cancel", "Uninstall"], "Cancel"))
+        self.assertEqual(page.js("[!!$('dlgRelease'), $('dlgKeep').checked]"), [False, True])
         page.click("#dlgB0")                              # Cancel: nothing runs
         page.wait("!document.getElementById('dialog').classList.contains('open')")
-        self.assertEqual(page.js("[sent, told, uninstalling]"), [[{"preview": True}], [], False])
+        self.assertEqual(page.js("[sent, told, uninstalling]"), [[], [], False])
         page.js("history.replaceState(null, '', location.pathname + location.search + '#uninstall');"
                 " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu loads #uninstall
         self.dialog(page, "Uninstall PR Watch?")
         page.click("#dlgKeep")                            # unticked: everything goes
         page.click("#dlgB1")
         _, _, buttons, _ = self.dialog(page, "PR Watch is uninstalled")
-        self.assertEqual(page.js("[$('dlgSub').textContent, sent[2], told, uninstalling, location.hash]"),
+        self.assertEqual(page.js("[$('dlgSub').textContent, sent[0], told, uninstalling, location.hash]"),
                          ["Nothing of PR Watch is running any more.",
-                          {"keep": False, "release": ["web#80"], "inApp": True},
+                          {"keep": False, "inApp": True},
                           ["uninstall-start", "uninstalled-all"], True, ""])
         self.assertEqual(buttons, ["Quit PR Watch"])
         page.click("#dlgB0")
@@ -2174,17 +2166,17 @@ class Pages(unittest.TestCase):
 
     def test_the_tour_lights_one_element_at_a_time_and_walks_by_keys(self):
         """Item: a guided tour. #tour (the first setup's way to the dashboard, the app's Take the Tour) dims the page
-        and lights one element, a card next to it: the 8 essentials, "1 of 8", then an optional More part. Next, Back,
+        and lights one element, a card next to it: the 7 essentials, "1 of 7", then an optional More part. Next, Back,
         the arrows, Escape and Skip tour; every step points at an element of the page; a step whose element is not
         shown is skipped; Settings → Take the tour starts it again. The card stays in the window, also on a phone, and
         reads 4.5:1 in every theme."""
         page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
         steps = page.js("TOUR.map(part => part.map(step => [step.title, tourTargets(step).length]))")
-        self.assertEqual([len(part) for part in steps], [8, 9])
+        self.assertEqual([len(part) for part in steps], [7, 8])
         for title, found in steps[0] + steps[1]:
             with self.subTest(step=title):
                 self.assertGreater(found, 0, "no element on the page")
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "1 of 8", "The watcher's pulse.", "Next", True, True])
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "1 of 7", "The watcher's pulse.", "Next", True, True])
         self.assertEqual(page.js("location.hash"), "", "the tour starts once from the address")
         lit = ("(() => { const h = $('tourHole').getBoundingClientRect(), c = $('tourCard').getBoundingClientRect();"
                " const t = tourTargets(tourSteps[tourAt]).map(e => e.getBoundingClientRect());"
@@ -2194,24 +2186,24 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(lit), [True, True, True], "lit, the card in the window and beside it")
         self.assertTrue(page.js("$('page').inert && document.activeElement === $('tourNext')"))
         page.key("ArrowRight", 39)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["2 of 8", "How often it checks."])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["2 of 7", "How often it checks."])
         page.key("ArrowLeft", 37)
-        self.assertEqual(page.js(self.TOUR_NOW)[1], "1 of 8")
-        for _ in range(7):
+        self.assertEqual(page.js(self.TOUR_NOW)[1], "1 of 7")
+        for _ in range(6):
             page.click("#tourNext")
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "8 of 8", "Settings.", "Done", False, False])
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "7 of 7", "Settings.", "Done", False, False])
         page.click("#tourMore")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 9", "Notifications."])
-        for _ in range(8):
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 8", "Notifications."])
+        for _ in range(7):
             page.key("ArrowRight", 39)
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 9 of 9", "Themes.", "Done", True])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 8 of 8", "Themes.", "Done", True])
         page.js("tourBegin(1)")
         page.key("ArrowLeft", 37)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["8 of 8", "Settings."], "Back from More: the last essential")
-        page.js("tourBegin(0); tourAt = 6; showTourStep(); tourSteps[6] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; 0")
-        page.wait("document.getElementById('tourCount').textContent === '7 of 7'")   # the card went: so does its step
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["7 of 7", "Settings."], "Back from More: the last essential")
+        page.js("tourBegin(0); tourAt = 5; showTourStep(); tourSteps[5] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; 0")
+        page.wait("document.getElementById('tourCount').textContent === '6 of 6'")   # the card went: so does its step
         self.assertEqual(page.js("$('tourTitle').textContent"), "Settings.")
         page.js("history.replaceState(null, '', location.pathname + location.search + '#errors');"
                 " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu: what it opens is on top
@@ -2223,15 +2215,15 @@ class Pages(unittest.TestCase):
         page.js("startTour()")
         page.key("Escape", 27)
         self.assertEqual(page.js("[$('tour').hidden, $('page').inert, $('settings').classList.contains('open')]"), [True, False, False])
-        page.js("$('notifySw').style.display = 'none'; $('blockerSw').style.display = 'none'; 0")   # not shown: skipped
+        page.js("$('notifySw').style.display = 'none'; $('autoHours').style.display = 'none'; 0")   # not shown: skipped
         page.click("#gearBtn")
         page.wait("cfgDrawn !== ''")
         page.click("#cfgTour")
         page.wait("!document.getElementById('tour').hidden")
-        self.assertEqual(page.js(self.TOUR_NOW)[:2], [False, "1 of 7"])
+        self.assertEqual(page.js(self.TOUR_NOW)[:2], [False, "1 of 7"], "Automatic review lights its switch alone")
         self.assertFalse(page.js("$('settings').classList.contains('open')"), "Settings closes first")
         page.js("tourBegin(1)")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 8", "One tab per repo."])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 7", "One tab per repo."])
         for theme in THEMES:
             page.js(f"applyTheme('{theme}')")
             colours = page.js("[...document.querySelectorAll('#tourCard .count, #tourCard p, #tourCard button:not(.primary)')].map(e =>"
@@ -2243,7 +2235,7 @@ class Pages(unittest.TestCase):
                     self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
         page.click("#tourSkip")
         self.assertTrue(page.js("$('tour').hidden"))
-        page.js("$('notifySw').style.display = ''; $('blockerSw').style.display = ''; 0")
+        page.js("$('notifySw').style.display = ''; $('autoHours').style.display = ''; 0")
         for width in (390, 320):                          # a phone: the card fits and stays beside what it lights
             page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 760, "deviceScaleFactor": 1, "mobile": False})
             page.js(f"new Promise(done => {{ const wait = () => innerWidth === {width}"
@@ -2275,7 +2267,7 @@ class Pages(unittest.TestCase):
                     self.assertTrue(setup.js("new Promise(done => setTimeout(() => done($('tour').hidden), 600))"))
                 else:
                     setup.wait("!document.getElementById('tour').hidden")
-                    self.assertEqual(setup.js(self.TOUR_NOW)[1], "1 of 8")
+                    self.assertEqual(setup.js(self.TOUR_NOW)[1], "1 of 7")
             self.assertEqual(setup.errors(), [])
 
     def dialog(self, page, title):
@@ -2359,9 +2351,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelector('[data-pick=\"acme/api\"]').checked,"
                                  " document.querySelector('[data-pick=\"acme/api\"]').parentElement.querySelector('.teamtag').title]"),
                          [True, "CODEOWNERS: * @acme/rockets"])
-        self.assertEqual(page.js("buildConfig().repos.map(r => [r.name, r.blocker, r.auto_review !== false])"),
-                         [["tools", False, True], ["mine", False, True], ["api", True, True], ["web", True, False], ["jobs", True, True]],
-                         "each repo keeps its own guard")
+        self.assertEqual(page.js("buildConfig().repos.map(r => [r.name, 'blocker' in r, r.auto_review !== false])"),
+                         [["tools", False, True], ["mine", False, True], ["api", False, True], ["web", False, False], ["jobs", False, True]],
+                         "each repo keeps its own switch; a preset's blocker is ignored")
         self.assertEqual(page.js("(c => [c.check_interval, c.working_hours, c.jira_team])(buildConfig())"),
                          [300, {"on": True, "from": "09:00", "to": "17:00"}, "ACME-Mine"])
         page.click("#teamUse")                            # again: nothing left to change, nothing stacked
@@ -2423,7 +2415,7 @@ class Pages(unittest.TestCase):
         page.click('#dlgBody [data-team="0"]')
         rows, stays, buttons, focused = self.dialog(page, "Apply Rockets?")
         self.assertEqual(rows, ["jobsacme/jobsCODEOWNERS: * @acme/rockets",
-                                "webStale-main guard off → on · automatic review on → off",
+                                "webautomatic review on → off",
                                 "Working hoursall day → 09:00–17:00", "Check PRs every1 min → 5 min",
                                 "Jira teamnone → ACME-Rockets"])
         self.assertEqual((stays, buttons, focused),
@@ -2438,15 +2430,13 @@ class Pages(unittest.TestCase):
         self.dialog(page, "Apply a team preset")
         page.click('#dlgBody [data-team="0"]')
         self.dialog(page, "Apply Rockets?")
-        page.click("#dlgB1")                              # Apply: the Save of Settings, with its questions (1 min
-        self.dialog(page, "Turn on the Stale-main guard for web, jobs?")   # to 5 min needs no reload of the watcher)
-        self.assertEqual(box.read("config.json"), before, "nothing saved before the guard's list")
-        page.click("#dlgB2")
+        page.click("#dlgB1")                              # Apply: the Save of Settings (1 min to 5 min needs no reload)
         page.wait("!document.getElementById('settings').classList.contains('open')")
         with open(box.config) as source:
             config = json.load(source)
-        self.assertEqual([(r["name"], r["blocker"], r.get("auto_review", True)) for r in config["repos"]],
-                         [("api", True, True), ("web", True, False), ("tools", False, True), ("jobs", True, True)])
+        self.assertEqual(config["repos"], [{"repo": "acme/api", "name": "api"}, {"repo": "acme/web", "name": "web", "auto_review": False},
+                                           {"repo": "acme/tools", "name": "tools"}, {"repo": "acme/jobs", "name": "jobs"}],
+                         "an old blocker key goes on Save")
         self.assertEqual((config["check_interval"], config["working_hours"], config["jira_team"], config["title"]),
                          (300, {"on": True, "from": "09:00", "to": "17:00"}, "ACME-Rockets", "Team watch"))
         self.assertEqual(plain.errors() + page.errors(), [])
@@ -2486,9 +2476,9 @@ class Pages(unittest.TestCase):
         page.wait("!!document.getElementById('p_title')")
         self.assertEqual(page.js("readPreset()"), {"title": "", "host": "github.com", "jira_team": "",
                                                    "hours": {"from": "00:00", "to": "00:00"}, "check_interval": "60", "repos": [
-            {"repo": "acme/api", "name": "api", "host": "", "blocker": True, "auto_review": True, "evidence": ""},
-            {"repo": "acme/web", "name": "web", "host": "", "blocker": False, "auto_review": True, "evidence": ""},
-            {"repo": "corp/one", "name": "one", "host": "ghe.example.com", "blocker": False, "auto_review": True, "evidence": ""}]})
+            {"repo": "acme/api", "name": "api", "host": "", "auto_review": True, "evidence": ""},
+            {"repo": "acme/web", "name": "web", "host": "", "auto_review": True, "evidence": ""},
+            {"repo": "corp/one", "name": "one", "host": "ghe.example.com", "auto_review": True, "evidence": ""}]})
         page.click("#preSave")                            # no title: said under it, as Settings does, and nothing saved
         self.assertEqual(page.wait("document.querySelector('#preBody .field.bad .err') && [document.querySelector("
                                    "'#preBody .field.bad .err').textContent, document.activeElement.id]"), ["no title", "p_title"])
@@ -3173,7 +3163,7 @@ class Pages(unittest.TestCase):
         page.js("load()")
         page.wait("document.querySelector('#pr-api-215.card.reviewing') !== null")
         self.assertEqual(page.js(buttons), ["pr-api-209"], "not on a card being reviewed")
-        for theme in ("light", "dark"):                   # a link like Unblock, readable on the card
+        for theme in ("light", "dark"):                   # a quiet link, readable on the card
             page.js(f"applyTheme('{theme}')")
             colour = page.js("getComputedStyle(document.querySelector('#pr-api-209 [data-revnow]')).color")
             under = page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="
@@ -3754,17 +3744,19 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.activeElement.dataset.actPage, document.activeElement.textContent]"),
                          ["2", "2"], "Next is off on the last page: the keyboard stays on the pager")
         self.assertEqual(page.js("[...$('actKind').options].map(o => o.textContent)"),
-                         ["All", "Holds posted (3)", "Notes posted (0)", "Holds released (2)", "Unblocked (25)",
-                          "Review passes (7)", "Updates (0)", "Settings changed (0)"])
+                         ["All", "Old Stale-main guard (30)", "Review passes (7)", "Updates (0)", "Settings changed (0)"])
 
         def choose(select, value):
             page.js(f"$('{select}').value = '{value}'; $('{select}').dispatchEvent(new Event('change'))")
             page.wait(f"activityData.page === 1 && (!'{value}' || activityData.items.every(i => i.kind === '{value}'"
                       f" || i.repo === '{value}'))")
             return page.js(self.ACTS)
-        self.assertEqual(choose("actKind", "hold"), ["web #80 held: checks ran on old main", "api #205 held: checks ran on old main",
-                                                    "web #74 held: conflicts with main"])
-        self.assertEqual(choose("actRepo", "web"), ["web #80 held: checks ran on old main", "web #74 held: conflicts with main"])
+        self.assertEqual(choose("actKind", "guard")[:5], ["web #80 held: checks ran on old main",
+                                                         "api #205 released: checks now on latest main",
+                                                         "api #205 held: checks ran on old main",
+                                                         "web #74 released: checks now on latest main", "web #74 held: conflicts with main"])
+        self.assertEqual(choose("actRepo", "web"), ["web #80 held: checks ran on old main",
+                                                    "web #74 released: checks now on latest main", "web #74 held: conflicts with main"])
         self.assertTrue(page.js("document.getElementById('actPager').hidden"))
         choose("actKind", "config")
         self.assertEqual(page.js("$('actList').textContent.trim()"), "Nothing matches these filters.")
@@ -4169,11 +4161,11 @@ class Pages(unittest.TestCase):
         page.click("[data-log=actions]")
         page.wait("location.hash === '#actions' && document.querySelectorAll('.line').length === 3")
         self.assertEqual(page.js("[...document.querySelectorAll('.line')].map(l => l.className)"),
-                         ["line hold", "line error", "line plain"])
-        amber, red, plain = page.js("(() => { const probe = document.createElement('span'); document.body.append(probe);"
-                                    " const of = v => (probe.style.color = v, getComputedStyle(probe).color);"
-                                    " const out = [of('var(--amber)'), of('var(--red)'), of('var(--text)')]; probe.remove(); return out; })()")
-        self.assertEqual(page.js("[...document.querySelectorAll('.line .x')].map(x => getComputedStyle(x).color)"), [amber, red, plain])
+                         ["line plain", "line error", "line plain"], "the old guard's hold: plain")
+        red, plain = page.js("(() => { const probe = document.createElement('span'); document.body.append(probe);"
+                             " const of = v => (probe.style.color = v, getComputedStyle(probe).color);"
+                             " const out = [of('var(--red)'), of('var(--text)')]; probe.remove(); return out; })()")
+        self.assertEqual(page.js("[...document.querySelectorAll('.line .x')].map(x => getComputedStyle(x).color)"), [plain, red, plain])
         page.js("$('filter').value = '205'; $('filter').dispatchEvent(new Event('input')); 0")
         self.assertEqual(page.js("[...document.querySelectorAll('.line .pr')].map(p => p.textContent)"), ["#205"])
         page.js("$('filter').value = 'nothing like it'; $('filter').dispatchEvent(new Event('input')); 0")
@@ -4407,13 +4399,13 @@ class Pages(unittest.TestCase):
         return page
 
     def test_the_panel_shows_the_chip_the_controls_and_the_bands(self):
-        """The head (title, open the dashboard, the chip), Check now, Pause and the interval, the three switches; then
-        Your turn, Reviewing now (step N of M, its bar, what it does) and Held by the guard, each with its count; the
+        """The head (title, open the dashboard, the chip), Check now, Pause and the interval, the two switches; then
+        Your turn and Reviewing now (step N of M, its bar, what it does), each with its count; the
         rest of the dashboard is not there, and nothing sticks out sideways at 380 px."""
         page = self.panel()
         self.assertTrue(page.js("document.body.classList.contains('panel')"))
         shown = "(e => !!(e && e.getClientRects().length))"
-        self.assertEqual(page.js(f"['title', 'panelOpen', 'chip', 'runBtn', 'pauseBtn', 'presets', 'blockerSw', 'autoSw', 'notifySw',"
+        self.assertEqual(page.js(f"['title', 'panelOpen', 'chip', 'runBtn', 'pauseBtn', 'presets', 'autoSw', 'notifySw',"
                                  f" 'panelBody', 'panelFoot'].filter(id => !{shown}($(id)))"), [])
         self.assertEqual(page.js(f"['powerBtn', 'autoHours', 'tabs', 'prs', 'repoList', 'timeline', 'themeBtn', 'gearBtn', 'owner', 'everyPick']"
                                  f".filter(id => {shown}($(id)))"), [], "the dashboard's other parts stay on the dashboard")
@@ -4428,7 +4420,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("$('panelOpen').getAttribute('href')"), f"/?t={self.token}")
         self.assertEqual(page.js("[...document.querySelectorAll('.pband')].map(b => [b.querySelector('h2').textContent,"
                                  " [...b.querySelectorAll('.prow')].map(r => r.querySelector('.tag').textContent + r.querySelector('.num').textContent)])"),
-                         [["Your turn 2", ["api#215", "api#209"]], ["Reviewing now 1", ["api#214"]], ["Held by the guard 1", ["web#80"]]])
+                         [["Your turn 2", ["api#215", "api#209"]], ["Reviewing now 1", ["api#214"]]])
         row = "(n => [...document.querySelectorAll('.prow')].find(r => r.querySelector('.num').textContent === '#' + n))"
         [href, target, why, age] = page.js(f"""(() => {{ renderPanel(); const r = {row}(209);   // drawn and read in one go: a minute may turn meanwhile
             return [r.querySelector('.num').href, r.querySelector('.num').target, r.querySelector('.why').textContent,
@@ -4439,8 +4431,7 @@ class Pages(unittest.TestCase):
                                  f" r.querySelector('.pdo').textContent.startsWith('looking for problems in 12 files'),"
                                  f" r.querySelector('.acts a').textContent, r.querySelector('.acts a').getAttribute('href')])({row}(214))"),
                          ["Step 4 of 6 · Find", "67", True, "Open", f"/?t={self.token}#api/214"])
-        self.assertEqual(page.js(f"(r => [r.querySelector('.why').textContent.split(' · ')[0], r.querySelector('[data-unblock]').textContent])({row}(80))"),
-                         ["Held: CI on old main", "Unblock"])
+        self.assertIsNone(page.js(f"{row}(80) || null"), "no Held band any more")
         self.assertLessEqual(page.js("document.documentElement.scrollWidth"), 380)
         page.js("window.fetched = 0; (real => { fetch = (...args) => { if (String(args[0]).startsWith('/api/status')) fetched++;"
                 " return real(...args); }; })(fetch); 0")
@@ -4471,7 +4462,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_the_panel_s_buttons_are_the_page_s_actions(self):
-        """Check now, Pause, a preset, a switch, Review and Unblock send what the dashboard's controls send; the foot
+        """Check now, Pause, a preset, a switch and Review send what the dashboard's controls send; the foot
         opens the dashboard at Errors and Settings, and Logs is the Logs window; Quit only in the app."""
         page = self.panel()
         page.js("window.asked = []; post = async (path, body) => { asked.push([path, body]); return {ok: false, message: 'not now'}; };"
@@ -4494,10 +4485,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[...document.querySelectorAll('#panelBody [data-revnow]')].map(b => b.textContent)"), ["Review", "Review"])
         page.click('#panelBody [data-revnow="api#215"]')
         page.wait("asked.length === 1")
-        page.click('#panelBody [data-unblock="web#80"]')
-        page.wait("asked.length === 2")
-        self.assertEqual(page.js("asked"), [["/api/action", {"action": "review-now", "panel": True, "repo": "api", "pr": 215}],
-                                            ["/api/unblock", {"repo": "web", "pr": 80, "preview": True}]])
+        self.assertEqual(page.js("asked"), [["/api/action", {"action": "review-now", "panel": True, "repo": "api", "pr": 215}]])
         self.assertEqual(page.js("[...document.querySelectorAll('#panelFoot a')].map(a => [a.textContent.replace(/\\d+$/, ''), a.getAttribute('href')])"),
                          [["Dashboard", f"/?t={self.token}"], ["Errors", f"/?t={self.token}#errors"], ["Settings", f"/?t={self.token}#settings"]])
         page.click("#panelLogs")

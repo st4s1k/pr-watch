@@ -10,8 +10,7 @@ As a command (used by the shell scripts):
     prwatch.py get <key>                 print a top-level value (paths expanded; a list of plain values
                                          prints one per line; repo_dir = this repo)
     prwatch.py services                  the repo part of every watched repo (owner/<this>), one per line
-    prwatch.py repos                     one line per repo: <name> <host> <owner/repo> <stale-main guard on|off>
-    prwatch.py set-blocker <name> <true|false>   the Stale-main guard of one repo (config key "blocker")
+    prwatch.py repos                     one line per repo: <name> <host> <owner/repo>
     prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
     prwatch.py set-auto-review-hours <from> <to> | on | off   the working hours, local time, 24 h ("08:00 19:00"),
@@ -35,10 +34,6 @@ As a command (used by the shell scripts):
                                          print its "since <iso>" while the watcher is off (nothing when on)
     prwatch.py wait-idle [<seconds>]     waits (45 s) for a running check or update step to end; exit 1: still runs
     prwatch.py last-end                  when the last check ended (a stamp), else nothing
-    prwatch.py guard-holds               the PRs the Stale-main guard holds now, read from GitHub, one per line
-                                         ("web#80<tab><title>"); a repo that could not be read goes to stderr
-    prwatch.py release-holds <why> [<name>#<pr> ...]   dismiss the guard's holds (only on the PRs listed, when
-                                         given), never a real finding; DRY_RUN=1 says what it would dismiss
     prwatch.py stop-running [--except <pid>] [--leave-app] [--purge]   the uninstall's stop: this install's app
                                          (told, so it removes its login item; --purge: its settings too) and every
                                          dashboard server of it (but that pid; --leave-app: not the app, it runs the
@@ -54,8 +49,9 @@ As a command (used by the shell scripts):
                                          folder, config, updates), as the Errors panel's Health section shows it;
                                          a problem found goes to errors.log. Exit 1 when a line is red
 
-The Stale-main guard ("blocker" in config.json; "stale_main_guard" is read as the same key) holds a PR
-until its checks have run on the latest default branch.
+The Stale-main check is not pr-watch's: it lives in each repo as a GitHub workflow ("Stale main", a commit
+status on the PR's head), which the dashboard shows on the card. The guard pr-watch had before left its holds on
+GitHub; the sweep after an update (tidy, TIDY_ROUND) releases them once. A "blocker" key in config.json is ignored.
 
 Automatic review ("auto_review" in config.json, per-repo "auto_review": false to exclude a repo) decides
 for each new event whether a coding-agent session should start a review pass ("auto") or only tell
@@ -66,8 +62,7 @@ The working hours ("working_hours" {on, from, to}, local time, 08:00-19:00 by de
 auto_review.hours, and Save moves it) are optional: off (a new install's default; a config with hours but no "on"
 has them on) means always working, at any hour. On, they are the whole checker's: inside them the watcher checks every
 check_interval; outside every after_hours_interval (default 1 h; 0: none until the hours start), with no
-notifications but critical ones. Such a check still holds and releases for the Stale-main guard, and queues
-background reviews for the morning.
+notifications but critical ones. Such a check queues background reviews for the morning.
 With auto_review.background (on by default) the watcher starts that session itself, in tmux (bin/background.py);
 repos[].folder is the local clone it runs in (optional).
 
@@ -143,8 +138,8 @@ HHMM = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])$")
 HOURS_RULE = "a time of day, 24 h (HH:MM, e.g. 08:00)"
 LINES = re.compile(r"\((\d+) lines?\)")
 PATH_KEYS = ("state_dir", "tickets_dir")
-GUARD = "Stale-main guard"
-GUARD_HINT = "Holds a PR until its checks have run on the latest main."
+GUARD = "Stale-main guard"                             # the source of the old guard's records in errors.log
+STALE_MAIN = "stale main"                              # the repos' own check (a workflow's commit status), any case
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 LAUNCHCTL = os.environ.get("PR_WATCH_LAUNCHCTL") or "launchctl"
 PAUSE_FILE = ".pr-watchd.paused"
@@ -169,7 +164,8 @@ UPDATE_TICK = 300                                      # the update step alone r
                                                        # after a failed one, comes more than 5 min late)
 HEALTH_FILE = "health.json"
 PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
-# The guard's own requests, word for word up to the first full stop (guard_plan writes them). A person's
+# The old Stale-main guard's own requests, word for word up to the first full stop: the sweep after an update
+# releases the ones still standing, and a review never reads one as a finding. A person's
 # finding that only starts the same way ("Checks ran against the old schema only.") is not one of them.
 GUARD_ASK = re.compile(r"^(Checks ran against \S+@[0-9a-f]{7}; \S+ is now [0-9a-f]{7}\. "
                        r"|The branch conflicts with \S+ \(now [0-9a-f]{7}\), so no checks have run on [0-9a-f]{7}\. "
@@ -181,10 +177,9 @@ GUARD_ASK = re.compile(r"^(Checks ran against \S+@[0-9a-f]{7}; \S+ is now [0-9a-
 LOCK_HEAD = re.compile(r"(?:reviewing:|###[ \t]+[^\w\s]+[ \t]+review(?:ing|ed):)")
 FINISHED_HEAD = re.compile(r"###[ \t]+[^\w\s]+[ \t]+reviewed:")
 DECISIVE = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")   # the review states GitHub counts; COMMENTED is not one
-# The guard's plain comment on a PR your own change request blocks ("note"), hidden at its end: one per push.
-NOTE_MARK = "<!-- pr-watch:stale-main {head} -->"
+# The old guard's plain comment on a PR your own change request blocked ("note"), hidden at its end: the sweep
+# after an update folds it away.
 NOTE_SEEN = re.compile(r"<!-- pr-watch:stale-main ([0-9a-f]{40}) -->")
-NO_BLOCK_FILE = ".pr-watchd.no-block"
 FIRST_LOOK = "notify only (first look)"                # the first cycle over a repo: nothing is auto-reviewed
 OUTSIDE = "notify only (outside "                      # outside the working hours: a background pass waits for them
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sept Oct Nov Dec".split()   # as the pages write them, in any language
@@ -324,7 +319,6 @@ def repo_entry(config, entry):
         "name": entry.get("name") or owner_repo.split("/")[-1],
         "host": entry.get("host") or config["github_host"],
         "me": entry.get("me") or config["me"],
-        "blocker": guard_of(entry),
         "auto_review": entry.get("auto_review", True),
         **{key: entry[key] for key in RULE_KEYS if entry.get(key) is not None},   # this repo's own review settings
         "folder": os.path.expanduser(entry["folder"]) if entry.get("folder") else None,   # the local clone, optional
@@ -409,11 +403,6 @@ def pr_settings(config, repo, author):
             if key == "review_level" and value in LEVEL_NAMES or key == "auto_approve" and isinstance(value, bool):
                 settings[key], why[key] = value, name
     return dict(settings, why={key: why.get(key, "global") for key in RULE_KEYS})
-
-
-def guard_of(entry):
-    """The Stale-main guard switch of a raw repo entry: "blocker", or its alias "stale_main_guard"; on by default."""
-    return bool(entry.get("blocker", entry.get("stale_main_guard", True)))
 
 
 def find_repo(config, key):
@@ -1808,15 +1797,10 @@ def pr_url(repo, number):
     return f"https://{repo['host']}/{repo['repo']}/pull/{number}"
 
 
-# ---------- the Stale-main guard: one decision, shared by the watcher and the dashboard's preview ----------
-
-def guard_active(config):
-    """The top switch: off while <state_dir>/.pr-watchd.no-block exists."""
-    return not os.path.exists(os.path.join(config["state_dir"], NO_BLOCK_FILE))
-
+# ---------- what a review of ours is: a lock, a finding, or the old Stale-main guard's hold ----------
 
 def is_guard_ask(review):
-    """True for a review (or a review body) the Stale-main guard wrote; never for a person's finding."""
+    """True for a review (or a review body) the old Stale-main guard wrote; never for a person's finding."""
     body = review.get("body") if isinstance(review, dict) else review
     return bool(GUARD_ASK.match(body or ""))
 
@@ -1900,7 +1884,7 @@ def by_time(reviews):
 
 
 def standing_hold(reviews, me):
-    """The guard's request that blocks the PR now, or None. GitHub counts only a reviewer's latest decisive
+    """The old guard's request that blocks the PR now, or None. GitHub counts only a reviewer's latest decisive
     review (APPROVED, CHANGES_REQUESTED, DISMISSED): it blocks when it is one of the guard's requests."""
     decisive = [r for r in by_time(reviews) if r["user"]["login"] == me and r["state"] in DECISIVE]
     if decisive and decisive[-1]["state"] == "CHANGES_REQUESTED" and is_guard_ask(decisive[-1]):
@@ -1910,176 +1894,13 @@ def standing_hold(reviews, me):
 
 def open_finding(reviews, login):
     """`login`'s own change request that the author still has to fix, or None: `login`'s latest decisive
-    review, with the Stale-main guard's holds left out (standing or dismissed: they say nothing about the
+    review, with the old Stale-main guard's holds left out (standing or dismissed: they say nothing about the
     code), is a CHANGES_REQUESTED that is not a review lock. A hold posted on top of it, or dismissed on top
     of it, does not hide it."""
     decisive = [r for r in by_time(reviews) if r["user"]["login"] == login and r["state"] in DECISIVE
                 and not is_guard_ask(r)]
     last = decisive[-1] if decisive else None
     return last if last and last["state"] == "CHANGES_REQUESTED" and not is_lock(last) else None
-
-
-def note_text(body, head):
-    """The guard's note as posted: the words a hold would have, then the hidden marker of this head."""
-    return f"{body}\n\n{NOTE_MARK.format(head=head)}"
-
-
-def note_at(comments, me, head):
-    """`me`'s note on this head among a PR's issue comments (the marker in its body), or None."""
-    for comment in comments or []:
-        found = NOTE_SEEN.search(comment.get("body") or "")
-        if found and found.group(1) == head and (comment.get("user") or {}).get("login") == me:
-            return comment
-    return None
-
-
-def pr_comments(repo, number, timeout=120):
-    """Every issue comment on one PR (its conversation), page by page; `repo` is a repo entry."""
-    found = []
-    for page in range(1, 31):
-        batch = gh(repo["host"], "api", f"repos/{repo['repo']}/issues/{number}/comments?per_page=100&page={page}",
-                   timeout=timeout) or []
-        found += batch
-        if len(batch) < 100:
-            break
-    return found
-
-
-def stale_words(pr, runs, branch, head_of_branch):
-    """Why a PR must wait for the latest `branch`, in the words of a hold, and its short reason: (body, why), or
-    (None, None) when its checks ran on the latest `branch` (or on none yet) and it does not conflict."""
-    head, latest = pr["headRefOid"], head_of_branch[:7]
-    bases = [run["pull_requests"][0]["base"]["sha"] for run in runs if run.get("pull_requests")]
-    base = bases[0] if bases else None                     # newest run first
-    if pr.get("mergeable") == "CONFLICTING":
-        return (f"The branch conflicts with {branch} (now {latest}), so no checks have run on {head[:7]}. "
-                f"Rebase on {branch} and push so they run."), "merge conflicts"
-    if base and base != head_of_branch:
-        return (f"Checks ran against {branch}@{base[:7]}; {branch} is now {latest}. "
-                f"Rebase on {branch} and push so they run again."), f"CI on old {branch}"
-    return None, None
-
-
-def guard_plan(pr, reviews, runs, branch, head_of_branch, me, unblocked_head=None, comments=None):
-    """What the guard does with one open PR now. The watcher acts on it; the "Will block now" preview lists
-    the PRs whose action is "hold" or "replace", so the preview and the watcher cannot disagree.
-
-    pr: gh pr list fields number, author, isDraft, baseRefName, headRefOid, mergeable. reviews: every review
-    on the PR. runs: its pull_request workflow runs, newest first. comments: the PR's issue comments, or a
-    function that reads them (called only when a note is due), or None (not read: a due note is "note").
-    Returns {"action", "why", "body", "asks", "drop", "noted"}:
-      skip     not the guard's business (own PR, draft, other base, unblocked at this head, a live review lock,
-               your own change request with nothing to add, an old hold of ours on top of it, or its note
-               already left at this head)
-      note     your own change request blocks it, and its checks ran on an old branch (or it conflicts): one
-               plain comment says so (body + note_text's marker), once per push. Never a hold on top of your
-               own change request and never a release from under it: GitHub counts only your latest review,
-               so a hold on top would lift your finding when it is dismissed
-      already  one of our requests already says it, word for word, and still blocks (older copies: in "drop")
-      replace  our request no longer blocks (a later approval or dismissal of ours), or its words no longer hold
-               (a rebase fixed the conflict, the head or the branch moved): dismiss it, post the new words.
-               A hold whose conflict a rebase fixed, with no check on the latest branch yet, becomes "Checks have
-               not run on <head> against <branch>@<sha> yet": one hold at a time, never an old one left standing
-      hold     post a request
-      release  checks ran on the latest branch and it merges clean (a hold that stands: also while GitHub has not
-               worked out the merge yet), or our old requests block nothing any more
-               (a later review of ours): dismiss them
-      fine     nothing to do
-    drop: the requests of ours to dismiss and fold away. noted: our earlier note at this head (an issue
-    comment), when the plan found one."""
-    number, head = pr["number"], pr["headRefOid"]
-    plan = {"action": "skip", "why": None, "body": None, "asks": [], "drop": [], "noted": None}
-    if pr["author"]["login"] == me or pr.get("isDraft") or pr.get("baseRefName") != branch:
-        return dict(plan, why="not watched: own PR, draft, or not into " + branch)
-    if unblocked_head and unblocked_head == head:
-        return dict(plan, why="unblocked from the dashboard at this head")
-    mine = [r for r in by_time(reviews) if r["user"]["login"] == me]
-    requests = [r for r in mine if r["state"] == "CHANGES_REQUESTED"]
-    # GitHub counts only a reviewer's latest review: an APPROVED or DISMISSED one after a request cancels its
-    # block (a COMMENTED one does not). So "blocked" means our latest such review is a request.
-    decisive = [r for r in mine if r["state"] in DECISIVE]
-    blocked = bool(decisive) and decisive[-1]["state"] == "CHANGES_REQUESTED"
-    if any(is_lock(r) for r in requests):
-        return dict(plan, why="a review pass holds it (live lock)")
-    asks = [r for r in requests if is_guard_ask(r)]
-    bases = [run["pull_requests"][0]["base"]["sha"] for run in runs if run.get("pull_requests")]
-    base = bases[0] if bases else None                     # newest run first
-    latest = head_of_branch[:7]
-    body, why = stale_words(pr, runs, branch, head_of_branch)
-    finding = open_finding(reviews, me)
-    if finding:                                            # a comment at most: no hold on top, no release
-        blocks = f"your own change request {finding['id']} blocks it"
-        if not body:
-            return dict(plan, why=f"{blocks}: the guard adds and removes nothing")
-        if standing_hold(reviews, me):                     # an old hold of ours on top of it already says it
-            return dict(plan, body=body, why=f"{blocks}: {why}, and our old hold on top of it already says so")
-        noted = note_at(comments() if callable(comments) else comments, me, head)
-        if noted:
-            return dict(plan, body=body, noted=noted, why=f"{blocks}: {why} already noted in a comment at this head")
-        return dict(plan, action="note", body=body, why=f"{blocks}: {why}, so a comment says it (no hold on top)")
-    standing = asks[-1] if asks and blocked else None      # our latest decisive review, when it is one of these
-    if not body and standing and base != head_of_branch:
-        # its words no longer hold (the rebase fixed the conflict), but no check has run on the latest branch yet
-        body = f"Checks have not run on {head[:7]} against {branch}@{latest} yet. The hold goes once they have."
-        why = f"no checks on {head[:7]} against the latest {branch} yet"
-    plan.update(body=body, asks=asks)
-    if body and standing and (standing.get("body") or "").strip() == body:
-        return dict(plan, action="already", drop=asks[:-1], why=f"already blocked: {standing['body'][:90]}")
-    if body and asks:
-        return dict(plan, action="replace", drop=asks,
-                    why=why if not standing else f"{why}; the hold's words no longer held")
-    if body:
-        return dict(plan, action="hold", why=why)
-    if asks and base == head_of_branch and (pr.get("mergeable") == "MERGEABLE"
-                                            or standing and pr.get("mergeable") == "UNKNOWN"):
-        # a hold that stands is never left with words that no longer hold: right after a push GitHub may not have
-        # worked out the merge yet (UNKNOWN), but it runs a PR's checks only when it merges clean, so checks on
-        # this head against the latest branch say it does
-        return dict(plan, action="release", drop=asks, why=f"checks now run on {branch} {latest}")
-    if asks and not blocked:
-        return dict(plan, action="release", drop=asks, why="our old holds block nothing (a later review of ours)")
-    return dict(plan, action="fine", why=f"fine: CI on {branch}@{(base or 'none')[:7]}, latest {latest}, "
-                                         f"{pr.get('mergeable')}")
-
-
-def guard_holds(repos):
-    """The PRs where one of the guard's requests blocks now, in these repos (entries as in load()["repos"]),
-    read with gh, posting nothing: what "Also release the PRs it blocked?" lists before the guard goes off
-    or the watcher is removed. A hold on top of your own change request is left out (releasing it would
-    lift your finding). Returns ([{"repo", "number", "title", "url"}], [errors])."""
-    from concurrent.futures import ThreadPoolExecutor
-
-    def one(repo):
-        host = repo["host"]
-        prs = gh(host, "pr", "list", "-R", repo["repo"], "--state", "open", "--json", "number,title,url,author") or []
-        found = []
-        for pr in sorted(prs, key=lambda p: p["number"]):
-            if pr["author"]["login"] == repo["me"]:
-                continue
-            reviews = gh(host, "api", f"repos/{repo['repo']}/pulls/{pr['number']}/reviews?per_page=100") or []
-            # a hold on top of your own change request is not listed: dismissing it would lift your finding
-            if standing_hold(reviews, repo["me"]) and not open_finding(reviews, repo["me"]):
-                found.append({"repo": repo["name"], "number": pr["number"], "title": pr["title"],
-                              "url": pr.get("url") or pr_url(repo, pr["number"])})
-        return found
-
-    holds, errors = [], []
-    with ThreadPoolExecutor(max_workers=max(1, min(8, len(repos)))) as pool:
-        futures = [(repo, pool.submit(one, repo)) for repo in repos]
-        for repo, future in futures:
-            try:
-                holds += future.result()
-            except Exception as failure:
-                errors.append(f"{repo['name']}: {one_line(failure, 160)}")
-    return holds, errors
-
-
-def guard_asks_on(repo, number):
-    """What Unblock and release need to know about one PR, read now: (the guard's requests of ours on it,
-    whether a review lock of ours is on it, our own open change request or None)."""
-    reviews = gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100", timeout=60) or []
-    mine = [r for r in reviews if r["user"]["login"] == repo["me"] and r["state"] == "CHANGES_REQUESTED"]
-    return [r for r in mine if is_guard_ask(r)], any(is_lock(r) for r in mine), open_finding(reviews, repo["me"])
 
 
 def dismiss_reviews(repo, number, reviews, message, source=None, state_dir=None):
@@ -2112,7 +1933,11 @@ FOLD_HINT = ("It blocks nothing (it is dismissed); it only shows in full on the 
              "Hide → Outdated. The end of the next pass on that PR tries again.")
 GUARD_FOLD_HINT = ("It blocks nothing (it is released); it only shows in full on the PR. Fold it there: its ··· menu "
                    "→ Hide → Outdated, or run: watch-prs.py tidy <repo>.")
-TIDY_ROUND = "1"                                       # the sweep after an update runs once per round (.pr-watchd.tidied)
+TIDY_ROUND = "2"                                       # the sweep after an update runs once per round (.pr-watchd.tidied);
+                                                       # 2: the guard left pr-watch, its standing holds are released
+GUARD_GONE = "the Stale-main guard left pr-watch"
+GUARD_FILES = (".pr-watchd.no-block", "unblocked.json", "unblocked.json.lock", "guard-notes.json",
+               ".pr-watchd.guard.lock")                # the old guard's files in the state folder: the sweep removes them
 
 
 def minimize(repo, node):
@@ -2145,9 +1970,9 @@ def fold_review(repo, number, review, source, state_dir=None):
 def fold_nodes(repo, number, notes=None):
     """Folds away, on one PR, what of `me`'s pr-watch scaffolding no longer holds and is still shown in full: dismissed
     review locks (all but the latest finished one: the record of what the last pass did stays shown; an older
-    finished one, or a stopped pass's lock, folds) and dismissed Stale-main guard holds, and, with `notes` (a function: does the guard's note at this
-    head still hold?), the guard's plain comments that no longer do. By their exact formats only: never a lock or
-    hold that still blocks, a finding, a person's comment, or someone else's. The caller checks the login. Returns
+    finished one, or a stopped pass's lock, folds) and the old Stale-main guard's dismissed holds, and, with `notes`
+    (a function: does the guard's note at this head still hold?), its plain comments that no longer do. By their
+    exact formats only: never a lock or hold that still blocks, a finding, a person's comment, or someone else's. The caller checks the login. Returns
     {"locks", "holds", "notes"}: the ids folded; raises when GitHub fails."""
     owner, name = repo["repo"].split("/")
     found = gh(repo["host"], "api", "graphql", "-f", f"query={PR_NODES}", "-f", f"owner={owner}",
@@ -2195,45 +2020,52 @@ def fold_finished(repo, number, source, state_dir=None):
 
 
 def tidy(repo, state_dir=None, checked=False):
-    """The sweep (once after an update, and `watch-prs.py tidy <repo>`): on every open PR of one repo, folds away
-    `me`'s released holds, released review locks, and the guard's plain comments that no longer hold (a push came
-    after one, or its checks ran on the latest branch and it does not conflict). Only pr-watch's own, by their
-    exact formats; nothing that still holds; nothing while gh posts as someone else (checked: the caller knows it
-    does). A PR that fails goes to errors.log (source: the Stale-main guard) with its link; the others go on.
-    Returns (lines saying what was folded, the failures, why nothing was tried or None)."""
+    """The sweep (once after an update, and `watch-prs.py tidy <repo>`): on every open PR of one repo, releases the
+    old Stale-main guard's holds still up (dismissed with GUARD_GONE, one line in actions.log), then folds away
+    `me`'s released holds, released review locks and the guard's plain comments. Only pr-watch's own, by their exact
+    formats: never a real finding, never a hold on top of your own change request (dismissing it would lift that
+    finding: it stays), nothing while gh posts as someone else (checked: the caller knows it does). Under a review's
+    lock it waits: that PR is in the failures ("a review runs on it"), so the watcher sweeps the repo again at its
+    next check. A PR that fails goes to errors.log (source: the Stale-main guard) with its link; the others go on.
+    Returns (lines saying what was released or folded, the failures, why nothing was tried or None)."""
     if not checked:
         problem = login_problem(repo["host"], repo["me"], "folded away")
         if problem:
             return [], [], problem
     host = repo["host"]
-    branch = gh(host, "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
-    head_of_branch = gh(host, "api", f"repos/{repo['repo']}/branches/{branch}", "--jq", "{sha: .commit.sha}")["sha"]
-    prs = gh(host, "pr", "list", "-R", repo["repo"], "--state", "open", "--json",
-             "number,author,headRefOid,mergeable") or []
+    prs = gh(host, "pr", "list", "-R", repo["repo"], "--state", "open", "--json", "number,author") or []
     lines, failures = [], []
     for pr in sorted(prs, key=lambda p: p["number"]):
         if pr["author"]["login"] == repo["me"]:
             continue
-
-        def holds(noted, pr=pr):                          # a note at this head: does its reason still stand?
-            if noted != pr["headRefOid"]:
-                return False
-            runs = (gh(host, "api", f"repos/{repo['repo']}/actions/runs?head_sha={noted}&event=pull_request"
-                                    f"&per_page=20", timeout=60) or {}).get("workflow_runs", [])
-            return stale_words(pr, runs, branch, head_of_branch)[0] is not None
+        number = pr["number"]
         try:
-            folded = fold_nodes(repo, pr["number"], notes=holds)
+            reviews = gh(host, "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100", timeout=60) or []
+            mine = [r for r in reviews if r["user"]["login"] == repo["me"] and r["state"] == "CHANGES_REQUESTED"]
+            asks = [r for r in mine if is_guard_ask(r)]
+            if asks and any(is_lock(r) for r in mine):    # a review holds it: its hold goes at the next sweep
+                failures.append(f"PR {number}: a review runs on it: its old hold is released once the review ends")
+                asks = []
+            elif standing_hold(reviews, repo["me"]) and open_finding(reviews, repo["me"]):
+                asks = []                                 # on top of your own finding: dismissing it would lift it
+            if asks:
+                missed = dismiss_reviews(repo, number, asks, f"released: {GUARD_GONE}")
+                if missed:
+                    raise RuntimeError("; ".join(missed))
+                lines.append(f"{repo['name']} PR {number}: released from the update ({GUARD_GONE}): "
+                             + ", ".join(str(r["id"]) for r in asks))
+            folded = fold_nodes(repo, number, notes=lambda at: False)
         except Exception as failure:
-            failures.append(f"PR {pr['number']}: {one_line(failure, 200)}")
-            report(GUARD, "warning", f"{repo['name']} PR {pr['number']}: stale guard messages not folded away: "
-                                     f"{one_line(failure, 200)}", fix_hint=GUARD_FOLD_HINT,
-                   link=pr_url(repo, pr["number"]), state_dir=state_dir, repo=repo["name"])
+            failures.append(f"PR {number}: {one_line(failure, 200)}")
+            report(GUARD, "warning", f"{repo['name']} PR {number}: the old Stale-main guard's messages not released "
+                                     f"or folded away: {one_line(failure, 200)}", fix_hint=GUARD_FOLD_HINT,
+                   link=pr_url(repo, number), state_dir=state_dir, repo=repo["name"])
             continue
         what = [f"{len(ids)} {kind[:-1] if len(ids) == 1 else kind}" for kind, ids in
                 (("released holds", folded["holds"]), ("released locks", folded["locks"]),
                  ("old notes", folded["notes"])) if ids]
         if what:
-            lines.append(f"{repo['name']} PR {pr['number']}: folded away " + ", ".join(what))
+            lines.append(f"{repo['name']} PR {number}: folded away " + ", ".join(what))
     return lines, failures, None
 
 
@@ -2246,97 +2078,12 @@ def log_action(state_dir, line, name="actions.log"):
         pass
 
 
-def release_holds(repos, only=None, why="guard turned off", state_dir=None, dry=False, by="the dashboard"):
-    """Dismisses the Stale-main guard's holds in these repos (entries as in load()["repos"]): only on the PRs
-    in `only` ({"web#80", ...}: what a dialog or a prompt listed) when given, else on every PR it holds there
-    now. Never a real finding, never a hold on top of your own change request (that would lift it), never
-    during a review, never while gh posts as someone else. Returns [short results]."""
-    by_name = {repo["name"]: repo for repo in repos}
-    if only is None:
-        targets = [(hold["repo"], hold["number"]) for hold in guard_holds(repos)[0]]
-    else:
-        targets = []
-        for item in sorted({str(item) for item in only}):
-            name, _, number = item.partition("#")
-            if name in by_name and number.isdigit():
-                targets.append((name, int(number)))
-    done, logins = [], {}
-    for name, number in targets:
-        repo = by_name[name]
-        who = (repo["host"], repo["me"])
-        if who not in logins:                             # another account would dismiss under its own name
-            logins[who] = login_problem(repo["host"], repo["me"], "dismissed")
-            if logins[who]:
-                done.append("not released: " + logins[who])
-        if logins[who]:
-            continue
-        try:
-            holds, locked, finding = guard_asks_on(repo, number)
-            if locked or not holds:
-                continue
-            if finding:
-                done.append(f"kept {name} #{number}: your own change request is under the hold")
-                continue
-            if dry:
-                done.append(f"would release {name} #{number}")
-                continue
-            failures = dismiss_reviews(repo, number, holds, f"released: {why}", GUARD, state_dir)
-            if state_dir:
-                log_action(state_dir, f"{name} PR {number}: released from {by} ({why})")
-            done.append(f"released {name} #{number}" + (" (partly failed)" if failures else ""))
-        except Exception as failure:
-            done.append(f"{name} #{number}: release failed ({str(failure)[:80]})")
-    return done
-
-
-def would_block(plan):
-    """The short reason a plan posts a new hold ("CI on old main", "merge conflicts"), or None."""
-    return plan["why"] if plan["action"] in ("hold", "replace") else None
-
-
-def guard_preview(repos, unblocked=None):
-    """The PRs the guard would hold now in these repos (entries as in load()["repos"]), read with gh, posting
-    nothing. Returns ([{"repo", "number", "title", "url", "why"}], [errors])."""
-    from concurrent.futures import ThreadPoolExecutor
-    unblocked = unblocked or {}
-
-    def one(repo):
-        host = repo["host"]
-        branch = gh(host, "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
-        head_of_branch = gh(host, "api", f"repos/{repo['repo']}/branches/{branch}", "--jq", "{sha: .commit.sha}")["sha"]
-        prs = gh(host, "pr", "list", "-R", repo["repo"], "--state", "open", "--json",
-                 "number,title,url,author,isDraft,baseRefName,headRefOid,mergeable") or []
-        found = []
-        for pr in sorted(prs, key=lambda p: p["number"]):
-            if pr["author"]["login"] == repo["me"] or pr["isDraft"] or pr["baseRefName"] != branch:
-                continue
-            reviews = gh(host, "api", f"repos/{repo['repo']}/pulls/{pr['number']}/reviews?per_page=100") or []
-            runs = (gh(host, "api", f"repos/{repo['repo']}/actions/runs?head_sha={pr['headRefOid']}"
-                                    "&event=pull_request&per_page=20") or {}).get("workflow_runs", [])
-            plan = guard_plan(pr, reviews, runs, branch, head_of_branch, repo["me"],
-                              unblocked.get(f"{repo['name']}#{pr['number']}"))
-            if would_block(plan):
-                found.append({"repo": repo["name"], "number": pr["number"], "title": pr["title"],
-                              "url": pr.get("url") or pr_url(repo, pr["number"]), "why": would_block(plan)})
-        return found
-
-    holds, errors = [], []
-    with ThreadPoolExecutor(max_workers=max(1, min(8, len(repos)))) as pool:
-        futures = [(repo, pool.submit(one, repo)) for repo in repos]
-        for repo, future in futures:
-            try:
-                holds += future.result()
-            except Exception as failure:
-                errors.append(f"{repo['name']}: {one_line(failure, 160)}")
-    return holds, errors
-
-
 # ---------- plain words for log lines ----------
 
 def describe(text, source="event"):
     """A log line (without its time) in plain short words, for notifications, toasts and the timeline.
-    Returns {"short", "kind", "name", "number"}; kind: new, push, reply, resolved, main, held, released,
-    replaced, failed, recovered, update, other."""
+    Returns {"short", "kind", "name", "number"}; kind: new, push, reply, resolved, main, released, failed,
+    recovered, update, other."""
     found = PR_LINE.match(text)
     name, number = (found.group("name"), int(found.group("number"))) if found else (None, None)
     tag = f"{name} #{number}" if found else ""
@@ -2372,23 +2119,14 @@ def describe(text, source="event"):
                     "kind": "failed" if what.startswith(("failed", "not started", "stopped: over", "may be waiting"))
                     else "other",
                     "name": name, "number": number}
-        if body.startswith("request changes"):
-            why = "conflicts with main" if "conflicts with" in body else "checks ran on old main"
-            return {"short": f"{tag} held: {why}", "kind": "held", "name": name, "number": number}
-        if body.startswith("comment: "):                  # the guard's note on a PR your own finding blocks
-            why = "conflicts with main" if "conflicts with" in body else "checks ran on old main"
-            return {"short": f"{tag} noted in a comment: {why}", "kind": "other", "name": name, "number": number}
-        if "cancelled its block" in body:
-            return {"short": f"{tag}: old hold replaced", "kind": "replaced", "name": name, "number": number}
-        if "unblocked from the dashboard" in body:
-            return {"short": f"{tag} released: unblocked by you", "kind": "released", "name": name, "number": number}
-        released = re.search(r"released from .+? \((.+)\)$", body)   # "(guard turned off)", "(watcher removed)"
+        if body.startswith(("request changes", "comment: ", "dismiss")) or "unblocked from the dashboard" in body:
+            what = ("held" if body.startswith("request changes") else "noted in a comment" if body.startswith("comment")
+                    else "unblocked by you" if "unblocked" in body else "released")   # a line of the old guard
+            return {"short": f"{tag} {what} (old Stale-main guard)", "kind": "other", "name": name, "number": number}
+        released = re.search(r"released from .+? \((.+)\)(?:: [\d, ]+)?$", body)   # the old guard's hold, released
         if released:
             why = released.group(1)
             return {"short": f"{tag} released: {why}", "kind": "released", "name": name, "number": number}
-        if body.startswith("dismiss"):
-            return {"short": f"{tag} released: checks now on latest main", "kind": "released", "name": name,
-                    "number": number}
         if "failed" in body:
             return {"short": f"{tag}: {body[:80]}", "kind": "failed", "name": name, "number": number}
         return {"short": text, "kind": "other", "name": name, "number": number}
@@ -2411,7 +2149,8 @@ def describe(text, source="event"):
     return {"short": f"{tag}: {rest}", "kind": "other", "name": name, "number": number}
 
 
-ACTIVITY_KINDS = ("hold", "note", "release", "unblock", "review", "update", "config")   # the Activity panel's filter
+ACTIVITY_KINDS = ("guard", "review", "update", "config")   # the Activity panel's filter; guard: the old Stale-main
+                                                       # guard's lines, and the release of its holds after the update
 SETTINGS_LOG = "settings.log"                          # one line per save of config.json that changed something,
                                                        # and per other change of this install: a team preset, an
                                                        # import, the watcher moved here (SETTINGS_LINES)
@@ -2445,24 +2184,25 @@ def activity(text):
         return None
     name, number, body = pr.group("name"), int(pr.group("number")), text.split(": ", 1)[1]
     why = "conflicts with main" if "conflicts with" in body else "checks ran on old main"
-    released = re.search(r"released from (.+?) \((.+)\)$", body)
+    released = re.search(r"released from (.+?) \((.+)\)(?:: [\d, ]+)?$", body)
     if body.startswith("background review "):          # "started (tmux pr-watch-web-77)", "finished; tmux ..."
         what = re.split(r" \(tmux |; ", body[len("background review "):])[0]
         if what.startswith(("not started", "may be waiting", "dropped from")):
             return None
         kind, short = "review", f"review {what}" + (" in the background" if what == "started" else "")
+    # the old Stale-main guard's lines, from before it left pr-watch, and the release of its holds after the update
     elif body.startswith("request changes"):
-        kind, short = "hold", f"held: {why}"
+        kind, short = "guard", f"held: {why}"
     elif body.startswith("comment: "):
-        kind, short = "note", f"noted in a comment: {why}"
+        kind, short = "guard", f"noted in a comment: {why}"
     elif "unblocked from the dashboard" in body:
-        kind, short = "unblock", "unblocked by you"
+        kind, short = "guard", "unblocked by you"
     elif released:
-        kind, short = "release", f"released: {released.group(2)} (from {released.group(1)})"
+        kind, short = "guard", f"released: {released.group(2)} (from {released.group(1)})"
     elif body.startswith("dismiss") and "cancelled its block" in body:
-        kind, short = "release", "old hold dismissed: a new one replaces it"
+        kind, short = "guard", "old hold dismissed: a new one replaces it"
     elif body.startswith("dismiss"):
-        kind, short = "release", "released: checks now on latest main"
+        kind, short = "guard", "released: checks now on latest main"
     else:
         return None
     return {"kind": kind, "name": name, "number": number, "short": f"{name} #{number} {short}", "link": link}
@@ -2470,7 +2210,7 @@ def activity(text):
 
 def config_changes(old, new, values=False):
     """The keys a save of config.json changes, compared as the watcher reads them (a default written out is no
-    change; a repo by its own keys): "check_interval", "working_hours.from", "repos.web.blocker",
+    change; a repo by its own keys): "check_interval", "working_hours.from", "repos.web.auto_review",
     "repos.web added". values: (key, old value, new value) each instead (None, None for a repo added or removed)."""
     before, after = expand(old), expand(new)
     changes = []
@@ -2824,7 +2564,7 @@ def watch_owner(config, now=None):
 def save_config(raw, backup=False, by=None):
     """Writes config.json atomically; with backup, the previous version goes to config.json.bak first. What changed
     goes to settings.log, each key with its old and new value and who wrote it ("config changed: check_interval:
-    60 → 300, repos.web.blocker: true → false (dashboard: Settings)"; by, else PR_WATCH_BY, else the script's
+    60 → 300, repos.web.auto_review: true → false (dashboard: Settings)"; by, else PR_WATCH_BY, else the script's
     name): the dashboard's Activity panel. Not to actions.log: a review session's Monitor wakes on each of its
     lines, and Recent lists them. Automatic review switched off (for a repo, or everywhere) also takes the PRs that
     wait for a background pass there off the line (drop_from_line)."""
@@ -2983,7 +2723,7 @@ def main():
             print(repo["repo"].split("/")[-1])
     elif action == "repos":
         for repo in config["repos"]:
-            print(repo["name"], repo["host"], repo["repo"], "on" if repo["blocker"] else "off")
+            print(repo["name"], repo["host"], repo["repo"])
     elif action == "auto-review":
         print(auto_review_line(config))
     elif action == "set-session-list":
@@ -3026,17 +2766,6 @@ def main():
         away = watcher_elsewhere(config)
         if away:
             print(away["where"])
-    elif action == "set-blocker":
-        name, value = sys.argv[2], sys.argv[3] == "true"
-        with open(config_path()) as source:
-            raw = json.load(source)
-        hits = [r for r in raw["repos"] if r.get("name") == name or r["repo"] == name]
-        if not hits:
-            sys.exit(f"unknown repo {name}")
-        hits[0]["blocker"] = value
-        hits[0].pop("stale_main_guard", None)             # the alias would disagree with the written key
-        save_config(raw)
-        print(f"{GUARD} {'on' if value else 'off'} for {name}")
     elif action == "notify":
         args = sys.argv[2:] + [None] * 4
         notify(config, args[0], url=args[1] or None, group=args[2] or None, subtitle=args[3] or None)
@@ -3068,12 +2797,6 @@ def main():
         end = last_end(config)
         if end:
             print(end)
-    elif action == "guard-holds":
-        holds, errors = guard_holds(config["repos"])
-        for hold in holds:
-            print(f"{hold['repo']}#{hold['number']}\t{hold['title']}")
-        for error in errors:
-            print(f"could not read {error}", file=sys.stderr)
     elif action in ("stop-running", "still-running"):
         but = int(sys.argv[sys.argv.index("--except") + 1]) if "--except" in sys.argv else None
         leave_app = "--leave-app" in sys.argv
@@ -3085,12 +2808,6 @@ def main():
             print("Still running:\n" + "\n".join("  " + line for line in left) if left
                   else "Nothing of PR Watch is running any more.")
             sys.exit(1 if left else 0)
-    elif action == "release-holds":
-        why = sys.argv[2] if len(sys.argv) > 2 else "guard turned off"
-        for line in release_holds(config["repos"], sys.argv[3:] or None, why, config["state_dir"],
-                                  dry=os.environ.get("DRY_RUN") == "1",
-                                  by=os.environ.get("PR_WATCH_RELEASE_BY") or "the terminal"):
-            print(line)
     elif action == "examples":
         for key in example_values(read_raw()):
             print(key)

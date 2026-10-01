@@ -58,20 +58,16 @@ LOOKALIKE = "Checks ran against the old schema only. Please add a migration test
 
 
 class ReviewFacts(unittest.TestCase):
-    def test_hold_is_found_and_real_findings_are_not(self):
-        facts = server.review_facts(ME, 80, [review(1, "CHANGES_REQUESTED", "Please add a test.", minutes_ago=300),
-                                             review(2, "CHANGES_REQUESTED", HOLD, minutes_ago=40)],
+    def test_a_hold_the_old_guard_left_is_no_finding(self):
+        """The Stale-main guard left pr-watch: a hold of it still standing says nothing about the code."""
+        facts = server.review_facts(ME, 80, [review(2, "CHANGES_REQUESTED", HOLD, minutes_ago=40)],
                                     "https://github.com/acme/web/pull/80")
-        self.assertTrue(facts["rebaseBlock"])
-        self.assertEqual(facts["rebaseKind"], "old-main")
-        self.assertEqual(facts["rebaseAsks"], 1)
-        self.assertTrue(facts["rebaseUrl"].endswith("#pullrequestreview-2"))
+        self.assertFalse(facts["changesRequested"])
         self.assertFalse(facts["liveLock"])
+        self.assertFalse(any(key.startswith(("rebase", "hold")) for key in facts), facts)
 
     def test_a_finding_that_starts_like_a_hold_is_a_finding(self):
         facts = server.review_facts(ME, 81, [review(3, "CHANGES_REQUESTED", LOOKALIKE)], "https://x/pull/81")
-        self.assertFalse(facts["rebaseBlock"], "Unblock would dismiss a real finding")
-        self.assertEqual(facts["rebaseAsks"], 0)
         self.assertTrue(facts["changesRequested"])
         self.assertEqual(facts["changesBy"], ["octo"])
         self.assertFalse(prwatch.is_guard_ask(LOOKALIKE))
@@ -91,15 +87,14 @@ class ReviewFacts(unittest.TestCase):
         self.assertTrue(lock["url"].endswith("#pullrequestreview-5"))
 
     def test_own_finding_under_a_hold_stays_on_the_card(self):
-        """Item: a guard hold posted on top of my own finding hid it, before and after Unblock."""
+        """Item: a guard hold posted on top of my own finding hid it, before and after Unblock (holds the old guard
+        left stand until the sweep after the update)."""
         finding = review(1, "CHANGES_REQUESTED", "The header overlaps the menu. Please add a test.", minutes_ago=300)
         hold = review(2, "CHANGES_REQUESTED", HOLD, minutes_ago=40)
         facts = server.review_facts(ME, 80, [finding, hold], "https://x/pull/80")
         self.assertTrue(facts["changesRequested"], "my finding is hidden by the hold")
         self.assertEqual(facts["changesBy"], ["octo"])
         self.assertTrue(facts["changesUrl"].endswith("#pullrequestreview-1"))
-        self.assertTrue(facts["rebaseBlock"])
-        self.assertTrue(facts["holdOverFinding"], "Unblock would lift my finding")
         card = dict(facts, ci={"state": "green"}, mergeable="MERGEABLE", defaultBranch="main")
         self.assertEqual(server.reason_of(card, server.turn_of(card)), "Author must fix: changes requested by octo")
         self.assertEqual(server.since_of(card, "author", []), finding["submitted_at"])
@@ -107,7 +102,6 @@ class ReviewFacts(unittest.TestCase):
         dismissed = dict(hold, state="DISMISSED")
         facts = server.review_facts(ME, 80, [finding, dismissed], "https://x/pull/80")
         self.assertTrue(facts["changesRequested"])
-        self.assertEqual((facts["rebaseBlock"], facts["holdOverFinding"]), (False, False))
         # my own later verdict still counts: an approval after the finding closes it
         facts = server.review_facts(ME, 80, [finding, hold, review(3, "APPROVED", "ok", minutes_ago=5)], "https://x/pull/80")
         self.assertFalse(facts["changesRequested"])
@@ -494,7 +488,7 @@ class Turns(unittest.TestCase):
         self.assertEqual(server.turn_of(self.pr(draft=True)), "done")
         self.assertEqual(server.turn_of(self.pr(reviewDecision="APPROVED")), "done")
         self.assertEqual(server.turn_of(self.pr(reviewDecision="APPROVED", mergeable="CONFLICTING")), "author")
-        self.assertEqual(server.turn_of(self.pr(rebaseBlock=True)), "author")
+        self.assertEqual(server.turn_of(self.pr(staleMain={"state": "red"})), "author")
         self.assertEqual(server.turn_of(self.pr()), "author")
 
     def test_approved_by_someone_else_with_your_comment_open_is_the_authors_turn(self):
@@ -556,9 +550,9 @@ class Turns(unittest.TestCase):
                          "lena resolved your comment on src/app.py")
         self.assertEqual(said(waitingForReview="lena, mia resolved 3 of your comments"),
                          "lena, mia resolved 3 of your comments")
-        self.assertEqual(said(rebaseBlock=True, rebaseKind="old-main"), "Author must rebase: CI ran on old main")
-        self.assertEqual(said(rebaseBlock=True, rebaseKind="conflicts"), "Author must rebase: conflicts with main")
-        self.assertEqual(said(rebaseBlock=True, rebaseKind="waiting"), "Held until checks run on the latest main")
+        self.assertEqual(said(staleMain={"state": "red"}), "Author must update the branch: main moved")
+        self.assertEqual(said(staleMain={"state": "red"}, ci={"state": "red"}), "Author must update the branch: main moved",
+                         "an update runs the checks again anyway")
         self.assertEqual(said(changesRequested=True, changesBy=["anna"]), "Author must fix: changes requested by anna")
         self.assertEqual(said(ci={"state": "red"}), "Author must fix: CI red")
         self.assertEqual(said(draft=True), "Draft")
@@ -592,182 +586,69 @@ class ApprovalSkips(unittest.TestCase):
 
 
 
-MAIN, OLD = "b" * 40, "c" * 40
+MAIN = "b" * 40
 
 
-class GuardPlan(unittest.TestCase):
-    """prwatch.guard_plan: the one decision the watcher acts on and the "Will block now" preview lists."""
+class StaleMain(unittest.TestCase):
+    """The repo's own "Stale main" check (a workflow's commit status, or a check run), read with the PR list: an amber
+    pill and its own reason on the card, never CI red. pr-watch holds no PR any more."""
+    RED = {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE",
+           "description": "main moved to abc1234; checks ran on def5678: update the branch",
+           "targetUrl": "https://github.com/acme/web/actions/runs/9", "createdAt": "2026-10-01T09:40:00Z"}
 
-    def plan(self, reviews=(), base=OLD, unblocked=None, comments=None, main=MAIN, **pr):
-        fields = dict({"number": 77, "author": {"login": "lena"}, "isDraft": False, "baseRefName": "main",
-                       "headRefOid": "7" * 40, "mergeable": "MERGEABLE"}, **pr)
-        runs = [{"name": "test", "pull_requests": [{"base": {"sha": base}}]}] if base else []
-        return prwatch.guard_plan(fields, list(reviews), runs, "main", main, "octo", unblocked, comments)
+    def card(self, rollup, **kw):
+        base = {"number": 1, "author": "james", "defaultBranch": "main", "base": "main", "ci": {"state": "green"},
+                "mergeable": "MERGEABLE", "draft": False, "staleMain": server.stale_main_of(rollup)}
+        base.update(kw)
+        return base
 
-    def test_what_would_block(self):
-        self.assertEqual(prwatch.would_block(self.plan()), "CI on old main")
-        self.assertEqual(prwatch.would_block(self.plan(mergeable="CONFLICTING", base=MAIN)), "merge conflicts")
-        self.assertTrue(self.plan()["body"].startswith("Checks ran against main@ccccccc; main is now bbbbbbb."))
-        self.assertIsNone(prwatch.would_block(self.plan(base=MAIN)))
-        self.assertIsNone(prwatch.would_block(self.plan(base=None)), "no run yet: nothing to say")
+    def test_a_red_status_is_its_own_pill_and_reason_not_ci_red(self):
+        found = server.stale_main_of([{"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
+                                       "conclusion": "SUCCESS"}, self.RED])
+        self.assertEqual((found["state"], found["url"], found["at"]),
+                         ("red", self.RED["targetUrl"], self.RED["createdAt"]))
+        self.assertIn("update the branch", found["text"])
+        card = self.card([self.RED])
+        self.assertEqual(server.turn_of(card), "author")
+        self.assertEqual(server.reason_of(card, "author"), "Author must update the branch: main moved")
+        self.assertEqual(server.since_of(card, "author", []), self.RED["createdAt"])
+        self.assertEqual(card["ci"]["state"], "green", "never counted as CI red")
+        approved = self.card([self.RED], reviewDecision="APPROVED")
+        self.assertEqual(server.turn_of(approved), "author", "approved, but the branch must be updated first")
 
-    def test_never_blocks_what_the_watcher_skips(self):
-        self.assertEqual(self.plan(isDraft=True)["action"], "skip")
-        self.assertEqual(self.plan(baseRefName="release")["action"], "skip")
-        self.assertEqual(self.plan(author={"login": "octo"})["action"], "skip")
-        self.assertEqual(self.plan(unblocked="7" * 40)["action"], "skip")
-        self.assertEqual(self.plan(unblocked="8" * 40)["action"], "hold", "a new push ends the unblock")
-        lock = review(5, "CHANGES_REQUESTED", "### \U0001F7E1 reviewing: step 2 of 6, Ticket")   # the lock's real format
-        self.assertEqual(self.plan([lock])["action"], "skip")
-        self.assertIn("live lock", self.plan([lock])["why"])
-        finished = review(5, "CHANGES_REQUESTED", FINISHED)             # the pass is ending: not a finding to note
-        self.assertEqual((self.plan([finished])["action"], self.plan([dict(finished, state="DISMISSED")])["action"]),
-                         ("skip", "hold"))
+    def test_a_check_run_of_that_name_any_case_and_its_other_states(self):
+        run = {"__typename": "CheckRun", "name": "stale main", "status": "COMPLETED", "conclusion": "FAILURE",
+               "detailsUrl": "https://x/runs/1"}
+        self.assertEqual(server.stale_main_of([run])["state"], "red")
+        self.assertEqual(server.stale_main_of([dict(run, conclusion="SUCCESS")])["state"], "green")
+        self.assertEqual(server.stale_main_of([dict(run, status="IN_PROGRESS", conclusion=None)])["state"], "pending")
+        self.assertEqual(server.stale_main_of([dict(self.RED, state="SUCCESS")])["state"], "green")
+        self.assertEqual(server.stale_main_of([dict(self.RED, state="PENDING")])["state"], "pending")
+        self.assertIsNone(server.stale_main_of([dict(self.RED, context="Stale mainline")]))
+        self.assertIsNone(server.stale_main_of(None), "a repo without the workflow")
+        for state in ("green", "pending"):
+            card = self.card([dict(self.RED, state={"green": "SUCCESS", "pending": "PENDING"}[state])],
+                             reviewDecision="APPROVED")
+            self.assertEqual(server.turn_of(card), "done", state)
 
-    def test_a_standing_hold_is_not_listed_again(self):
-        words = self.plan()["body"]
-        self.assertEqual(self.plan([review(1, "CHANGES_REQUESTED", words)])["action"], "already")
-        # the guard's hold, then a real change request of mine: my finding blocks it, the guard only comments
-        later = [review(1, "CHANGES_REQUESTED", HOLD, minutes_ago=60), review(2, "CHANGES_REQUESTED", "Add a test.")]
-        self.assertEqual(self.plan(later)["action"], "note")
-        self.assertIsNone(prwatch.would_block(self.plan(later)))
+    def test_its_workflow_run_is_not_ci(self):
+        runs = [{"name": "Stale main", "status": "completed", "conclusion": "failure", "html_url": "https://x/1",
+                 "pull_requests": [{"base": {"sha": MAIN}}]},
+                {"name": "test", "status": "completed", "conclusion": "success", "html_url": "https://x/2",
+                 "pull_requests": [{"base": {"sha": MAIN}}]}]
+        ci = server.ci_of(runs, MAIN)
+        self.assertEqual((ci["state"], [r["name"] for r in ci["runs"]]), ("green", ["test"]))
 
-    def test_an_approval_after_the_hold_means_a_new_hold(self):
-        approved = [review(1, "CHANGES_REQUESTED", HOLD, minutes_ago=60), review(2, "APPROVED", "ok")]
-        plan = self.plan(approved)
-        self.assertEqual((plan["action"], [a["id"] for a in plan["asks"]]), ("replace", [1]))
-        self.assertEqual(prwatch.would_block(plan), "CI on old main")
-
-    def test_the_guard_recognises_exactly_its_own_words(self):
-        for fields in ({}, {"mergeable": "CONFLICTING", "base": MAIN}):
-            body = self.plan(**fields)["body"]
+    def test_the_old_guard_recognises_exactly_its_own_words(self):
+        """The sweep after the update releases the old guard's holds by their words: never a finding."""
+        for body in (HOLD, "The branch conflicts with main (now bbbbbbb), so no checks have run on 7777777. Rebase on "
+                           "main and push so they run.",
+                     "Checks have not run on 7777777 against main@bbbbbbb yet. The hold goes once they have."):
             self.assertTrue(prwatch.is_guard_ask(body), body)
-            self.assertEqual(self.plan([review(1, "CHANGES_REQUESTED", body)], **fields)["action"], "already")
-        # a finding of mine that starts like a hold is not one: it is my own finding, which already blocks
-        plan = self.plan([review(1, "CHANGES_REQUESTED", LOOKALIKE)])
-        self.assertEqual((plan["action"], plan["asks"]), ("note", []))
-        self.assertIn("your own change request 1", plan["why"])
         self.assertIsNone(prwatch.standing_hold([review(1, "CHANGES_REQUESTED", LOOKALIKE)], "octo"))
-
-    def test_never_holds_over_or_releases_from_under_your_own_finding(self):
-        """Item: the guard posted a hold on top of my own finding; dismissing that hold would lift the finding."""
-        finding = review(1, "CHANGES_REQUESTED", "Please add a test.", minutes_ago=300)
-        hold = review(2, "CHANGES_REQUESTED", HOLD, minutes_ago=60)
-        for reviews, base, action in (([finding], OLD, "note"), ([finding, hold], OLD, "skip"), ([finding, hold], MAIN, "skip"),
-                                      ([finding, dict(hold, state="DISMISSED")], OLD, "note")):
-            plan = self.plan(reviews, base=base)
-            self.assertEqual((plan["action"], plan["asks"]), (action, []), (reviews, base))
-            self.assertIsNone(prwatch.would_block(plan))
-        # an old hold of ours on top of my finding already tells the author: no comment repeats it
-        self.assertIn("old hold on top of it already says so", self.plan([finding, hold], comments=[])["why"])
-        # my finding dismissed (by me), or answered by my approval: the guard works as before
-        self.assertEqual(self.plan([dict(finding, state="DISMISSED")])["action"], "hold")
-        self.assertEqual(self.plan([finding, hold, review(3, "APPROVED", "ok")], base=MAIN)["action"], "release")
-        # a finding that uses the word "reviewing" is a finding, not a live lock
-        plan = self.plan([review(4, "CHANGES_REQUESTED", "While reviewing the footer I found a bug.")])
-        self.assertIn("your own change request", plan["why"])
-
-    def test_a_note_instead_of_a_hold_once_per_push(self):
-        """The maintainer: when my own change request blocks a stale PR, a plain comment says main is stale."""
-        finding = review(1, "CHANGES_REQUESTED", "Please add a test.", minutes_ago=300)
-        plan = self.plan([finding], comments=[])
-        self.assertEqual(plan["action"], "note")
-        self.assertEqual(plan["body"], HOLD.replace("c0c0c0c", "ccccccc").replace("b0b0b0b", "bbbbbbb"), "a hold's words")
-        self.assertIsNone(prwatch.would_block(plan), "not listed under Will block now")
-        words = plan["body"]
-        posted = prwatch.note_text(words, "7" * 40)
-        self.assertTrue(posted.startswith(words))
-        self.assertTrue(posted.endswith("<!-- pr-watch:stale-main " + "7" * 40 + " -->"))
-        mine = {"id": 50, "user": {"login": "octo"}, "body": posted}
-        # a note of mine at this head: nothing more, also after main moves again
-        for main in (MAIN, "d" * 40):
-            plan = self.plan([finding], comments=[mine], main=main)
-            self.assertEqual((plan["action"], plan["noted"]), ("skip", mine), main)
-            self.assertIn("already noted in a comment", plan["why"])
-        # a new push: one new note; the same words from someone else, or quoted without the marker, are not mine
-        self.assertEqual(self.plan([finding], comments=[mine], headRefOid="8" * 40)["action"], "note")
-        self.assertEqual(self.plan([finding], comments=[dict(mine, user={"login": "anna"})])["action"], "note")
-        self.assertEqual(self.plan([finding], comments=[dict(mine, body=words)])["action"], "note")
-        self.assertEqual(self.plan([finding], comments=[], unblocked="7" * 40)["action"], "skip", "unblocked at this head")
-        # conflicts: the same, with the conflict words
-        plan = self.plan([finding], comments=[], mergeable="CONFLICTING", base=MAIN)
-        self.assertEqual(plan["action"], "note")
-        self.assertTrue(plan["body"].startswith("The branch conflicts with main (now bbbbbbb)"))
-
-    def test_comments_are_read_only_when_a_note_is_due(self):
-        read = []
-        comments = lambda: read.append(1) or []
-        finding = review(1, "CHANGES_REQUESTED", "Please add a test.", minutes_ago=300)
-        self.assertEqual(self.plan([finding], base=MAIN, comments=comments)["action"], "skip", "not stale: nothing to say")
-        self.assertEqual(self.plan(comments=comments)["action"], "hold")
-        self.assertEqual(read, [])
-        self.assertEqual(self.plan([finding], comments=comments)["action"], "note")
-        self.assertEqual(read, [1])
-
-    def test_release_once_checks_ran_on_the_latest_main(self):
-        plan = self.plan([review(1, "CHANGES_REQUESTED", HOLD)], base=MAIN)
-        self.assertEqual(plan["action"], "release")
-        self.assertIsNone(prwatch.would_block(plan))
-
-
-    def test_a_hold_whose_words_no_longer_hold_is_replaced_by_one_with_the_current_reason(self):
-        """The maintainer: "stale main lock should've released after rebase and if a new stale main appeared, another
-        lock should've been placed, but can't have old locks hanging around"."""
-        conflict = self.plan(mergeable="CONFLICTING", base=None)["body"]
-        held = review(1, "CHANGES_REQUESTED", conflict)
-        # the rebase fixed the conflict (a new head), no check has run on it yet: one hold with the current reason
-        plan = self.plan([held], base=None, headRefOid="8" * 40)
-        self.assertEqual((plan["action"], [a["id"] for a in plan["drop"]]), ("replace", [1]))
-        self.assertEqual(plan["body"], "Checks have not run on 8888888 against main@bbbbbbb yet. "
-                                       "The hold goes once they have.")
-        self.assertTrue(prwatch.is_guard_ask(plan["body"]))
-        waiting = review(2, "CHANGES_REQUESTED", plan["body"])
-        self.assertEqual(self.plan([dict(held, state="DISMISSED"), waiting], base=None, headRefOid="8" * 40)["action"],
-                         "already")
-        # its checks then run on the latest main: released, nothing new
-        done = self.plan([dict(held, state="DISMISSED"), waiting], base=MAIN, headRefOid="8" * 40)
-        self.assertEqual((done["action"], [a["id"] for a in done["drop"]]), ("release", [2]))
-        # main moved again: the old words say an old sha, so a new hold replaces them
-        moved = self.plan([review(3, "CHANGES_REQUESTED", self.plan()["body"])], main="d" * 40)
-        self.assertEqual((moved["action"], moved["body"][:53]), ("replace", "Checks ran against main@ccccccc; main is now ddddddd."))
-        # checks ran on the latest main but GitHub has not worked out the merge yet: they run only on a clean
-        # merge, so the hold goes now, not with its old words left standing
-        self.assertEqual(self.plan([held], base=MAIN, headRefOid="8" * 40, mergeable="UNKNOWN")["action"], "release")
-        # no hold stands: nothing to say about checks not run yet
-        self.assertEqual(self.plan(base=None)["action"], "fine")
-
-    def test_a_push_after_a_stale_main_hold_changes_it_within_one_check(self):
-        """Seen on 2026-09-29: "Checks ran against main@a1b2c3d; main is now e4f5a6b" still stood minutes after the
-        author's rebase, while GitHub had not worked out the merge of the new head yet."""
-        held = review(1, "CHANGES_REQUESTED", self.plan()["body"])
-        pushed = dict(headRefOid="8" * 40, mergeable="UNKNOWN")
-        # no check on the new head yet: one hold with the current reason replaces the old one
-        plan = self.plan([held], base=None, **pushed)
-        self.assertEqual((plan["action"], [a["id"] for a in plan["drop"]]), ("replace", [1]))
-        self.assertTrue(plan["body"].startswith("Checks have not run on 8888888 against main@bbbbbbb yet."))
-        # its checks run on the latest main: released and folded, also before GitHub has worked out the merge
-        for mergeable in ("UNKNOWN", "MERGEABLE"):
-            waiting = [dict(held, state="DISMISSED"), review(2, "CHANGES_REQUESTED", plan["body"])]
-            done = self.plan(waiting, base=MAIN, headRefOid="8" * 40, mergeable=mergeable)
-            self.assertEqual((done["action"], [a["id"] for a in done["drop"]]), ("release", [2]), mergeable)
-        # checks already ran on the latest main at the first check after the push: the old hold goes at once
-        now = self.plan([held], base=MAIN, **pushed)
-        self.assertEqual((now["action"], [a["id"] for a in now["drop"]]), ("release", [1]))
-        # the new head's checks still ran on the old main (not rebased on the latest): the words still hold
-        self.assertEqual(self.plan([held], headRefOid="8" * 40)["action"], "already")
-        # no hold stands: an unknown merge is still no reason to say anything
-        self.assertEqual(self.plan(base=MAIN, mergeable="UNKNOWN")["action"], "fine")
-
-    def test_one_hold_at_a_time_and_none_left_that_blocks_nothing(self):
-        words = self.plan()["body"]
-        twice = [review(1, "CHANGES_REQUESTED", words, minutes_ago=2), review(2, "CHANGES_REQUESTED", words, minutes_ago=2)]
-        plan = self.plan(twice)
-        self.assertEqual((plan["action"], [a["id"] for a in plan["drop"]]), ("already", [1]), "the older copy goes")
-        # an approval of mine after a hold, and the PR is fine now: the hold blocks nothing, and goes
-        cancelled = [review(1, "CHANGES_REQUESTED", words, minutes_ago=60), review(2, "APPROVED", "ok")]
-        plan = self.plan(cancelled, base=None)
-        self.assertEqual((plan["action"], [a["id"] for a in plan["drop"]]), ("release", [1]))
-        self.assertIsNone(prwatch.would_block(plan))
+        self.assertTrue(prwatch.standing_hold([review(1, "CHANGES_REQUESTED", HOLD)], "octo"))
+        self.assertIsNone(prwatch.standing_hold([review(1, "CHANGES_REQUESTED", HOLD, minutes_ago=9),
+                                                 review(2, "APPROVED", "ok", minutes_ago=1)], "octo"))
 
 
 class Age(unittest.TestCase):
@@ -780,12 +661,13 @@ class Age(unittest.TestCase):
 
     def test_a_hold_after_the_reply_does_not_reset_it(self):
         # actions.log (the guard's hold at 14:10:49) is not read for a "your turn" card at all
-        self.assertEqual(self.since("me", waitingForReview="new replies or reviews from james", rebaseBlock=True,
-                                    holdAt="2026-09-25T14:10:49Z"), "2026-09-25T13:05:31Z")
+        self.assertEqual(self.since("me", waitingForReview="new replies or reviews from james",
+                                    staleMain={"state": "red", "at": "2026-09-25T14:10:49Z"}), "2026-09-25T13:05:31Z")
         self.assertIsNone(self.since("me", waitingForReview="pushed a -> b"), "not logged yet: no age")
 
-    def test_author_turn_uses_the_hold_the_request_the_run_or_the_last_look(self):
-        self.assertEqual(self.since("author", rebaseBlock=True, holdAt="2026-09-25T14:10:49Z"), "2026-09-25T14:10:49Z")
+    def test_author_turn_uses_the_request_stale_main_the_run_or_the_last_look(self):
+        self.assertEqual(self.since("author", staleMain={"state": "red", "at": "2026-09-25T14:10:49Z"}),
+                         "2026-09-25T14:10:49Z")
         self.assertEqual(self.since("author", changesRequested=True, changesAt="2026-09-25T11:00:00Z"),
                          "2026-09-25T11:00:00Z")
         self.assertEqual(self.since("author", ci={"state": "red", "redAt": "2026-09-25T12:00:00Z"}), "2026-09-25T12:00:00Z")
@@ -851,7 +733,8 @@ class GitHubRead(unittest.TestCase):
         configs = [{"name": f"r{n}", "repo": f"acme/r{n}", "host": "github.com", "me": "me"} for n in range(2)]
         pr = {"title": "Fix", "author": {"login": "james"}, "url": "https://github.com/acme/r/pull/1", "additions": 1,
               "deletions": 1, "headRefOid": "a" * 40, "isDraft": False, "mergeable": "MERGEABLE",
-              "reviewDecision": None, "baseRefName": "main"}
+              "reviewDecision": None, "baseRefName": "main",
+              "statusCheckRollup": [{"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE"}]}
 
         def gh(host, *args):                             # every call answers after 0.4 s, as a slow GitHub
             calls.append(args)
@@ -864,11 +747,13 @@ class GitHubRead(unittest.TestCase):
         with mock.patch.multiple(server, WATCH_DIR=folder, repos_config=lambda: configs, gh=gh, LAST_GOOD={},
                                  FAILED_AT={}, waiting=lambda name: {}, author_name=lambda host, author: author["login"],
                                  remember_authors=lambda name, prs: None, my_open_threads=lambda name: {},
-                                 unblocked=dict, save_last_good=lambda names: None):
+                                 save_last_good=lambda names: None):
             began = time.time()
             data = server.github()
             took = time.time() - began
         self.assertEqual([[p["number"] for p in repo["prs"]] for repo in data["repos"]], [[1, 2]] * 2)
+        self.assertIn("statusCheckRollup", calls[[a[0] for a in calls].index("pr")][-1], "read with the list: no call more")
+        self.assertEqual(data["repos"][0]["prs"][0]["staleMain"]["state"], "red")
         self.assertEqual(len(calls), 2 * (3 + 2 * 2), "branch, main, the list; each PR's reviews and runs")
         # its longest chain: the branch (the list meanwhile), then main (the PRs' reviews and runs meanwhile, 10 calls
         # in a pool of 12): 0.8 s. One call after another in a repo: 2 s; one repo after another: 4 s
@@ -957,7 +842,7 @@ class Health(unittest.TestCase):
     def test_paused_says_whether_updates_go_on(self):
         """Pause stops the PR checks, never updates: only when the watcher looks by itself (update_check_interval > 0)
         and is loaded (a pause of an older version took it out of launchd)."""
-        stops = "No PR checks, no holds, no PR notifications until you resume."
+        stops = "No PR checks, no PR notifications until you resume."
         paused = dict(self.W, paused={"since": stamp(40), "until": None})
         said = [(chip["level"], chip["detail"]) for chip in (server.health_of(paused, {}, looks=True),
                                                             server.health_of(paused, {}, looks=False),
@@ -1051,17 +936,17 @@ class Words(unittest.TestCase):
         title = prwatch.describe("web PR 77 (320 lines): new PR by lena: Show who resolved your comment on a file")
         self.assertEqual(title["kind"], "new", "a PR title is not a resolved comment")
 
-    def test_timeline_wording_uses_the_guard_words(self):
+    def test_timeline_wording_of_the_old_guards_lines(self):
+        """The Stale-main guard left pr-watch: its old lines still read short, and so does the release after the
+        update."""
         held = prwatch.describe("web PR 77: request changes: " + HOLD, "action")
-        self.assertEqual((held["short"], held["kind"]), ("web #77 held: checks ran on old main", "held"))
+        self.assertEqual((held["short"], held["kind"]), ("web #77 held (old Stale-main guard)", "other"))
         noted = prwatch.describe("web PR 77: comment: " + HOLD, "action")
-        self.assertEqual((noted["short"], noted["kind"]), ("web #77 noted in a comment: checks ran on old main", "other"))
-        released = prwatch.describe("web PR 77: dismiss 5 (runs on main b0b0b0b)", "action")
-        self.assertEqual(released["short"], "web #77 released: checks now on latest main")
-        for why in ("guard turned off", "watcher removed"):
-            for by in ("the dashboard", "the terminal"):
-                said = prwatch.describe(f"web PR 80: released from {by} ({why})", "action")
-                self.assertEqual((said["short"], said["kind"]), (f"web #80 released: {why}", "released"))
+        self.assertEqual(noted["short"], "web #77 noted in a comment (old Stale-main guard)")
+        self.assertEqual(prwatch.describe("web PR 77: dismiss 5 (runs on main b0b0b0b)", "action")["short"],
+                         "web #77 released (old Stale-main guard)")
+        said = prwatch.describe(f"web PR 80: released from the update ({prwatch.GUARD_GONE}): 5, 6", "action")
+        self.assertEqual((said["short"], said["kind"]), (f"web #80 released: {prwatch.GUARD_GONE}", "released"))
 
     def test_background_review_lines_in_recent(self):
         for line, short, kind in (
@@ -1104,7 +989,7 @@ class Words(unittest.TestCase):
             items = server.tail("actions.log", "action", {})
         finally:
             server.WATCH_DIR = saved
-        self.assertEqual([item["short"] for item in items], ["api: block failed", "web #77 held: checks ran on old main"])
+        self.assertEqual([item["short"] for item in items], ["api: block failed", "web #77 held (old Stale-main guard)"])
 
     def test_failure_kinds(self):
         self.assertEqual(prwatch.failure_kind("error connecting to api.github.com"), "offline")
@@ -1122,15 +1007,18 @@ class Activity(unittest.TestCase):
         comment = "https://github.com/acme/api/pull/7#issuecomment-5001"
         conflict = "The branch conflicts with main (now a1a1a1a), so no checks have run on 0810000. Rebase on main and push so they run."
         lines = {
-            f"web PR 77: request changes: {HOLD} · {review}": ("hold", "web", 77, "web #77 held: checks ran on old main", review),
-            f"web PR 81: request changes: {conflict}": ("hold", "web", 81, "web #81 held: conflicts with main", None),
-            f"api PR 7: comment: {HOLD} · {comment}": ("note", "api", 7, "api #7 noted in a comment: checks ran on old main", comment),
-            "web PR 74: dismiss 7401 (runs on main a1a1a1a)": ("release", "web", 74, "web #74 released: checks now on latest main", None),
+            # the old Stale-main guard's lines, from before it left pr-watch: one kind of their own
+            f"web PR 77: request changes: {HOLD} · {review}": ("guard", "web", 77, "web #77 held: checks ran on old main", review),
+            f"web PR 81: request changes: {conflict}": ("guard", "web", 81, "web #81 held: conflicts with main", None),
+            f"api PR 7: comment: {HOLD} · {comment}": ("guard", "api", 7, "api #7 noted in a comment: checks ran on old main", comment),
+            "web PR 74: dismiss 7401 (runs on main a1a1a1a)": ("guard", "web", 74, "web #74 released: checks now on latest main", None),
             "web PR 80: dismiss 8001 (a later review of ours cancelled its block)":
-                ("release", "web", 80, "web #80 old hold dismissed: a new one replaces it", None),
-            "web PR 80: unblocked from the dashboard": ("unblock", "web", 80, "web #80 unblocked by you", None),
+                ("guard", "web", 80, "web #80 old hold dismissed: a new one replaces it", None),
+            "web PR 80: unblocked from the dashboard": ("guard", "web", 80, "web #80 unblocked by you", None),
             "api PR 205: released from the terminal (watcher removed)":
-                ("release", "api", 205, "api #205 released: watcher removed (from the terminal)", None),
+                ("guard", "api", 205, "api #205 released: watcher removed (from the terminal)", None),
+            f"api PR 206: released from the update ({prwatch.GUARD_GONE}): 9, 10":
+                ("guard", "api", 206, f"api #206 released: {prwatch.GUARD_GONE} (from the update)", None),
             "pr-watch updated v1.0.0 -> v1.1.0 (d4d61e9 -> 55e1328): watcher unchanged":
                 ("update", None, None, "Updated v1.0.0 → v1.1.0", None),
             "pr-watch auto-updated v1.1.0 -> v1.2.0 (55e1328 -> 0123abc): skills unchanged":
@@ -1170,7 +1058,7 @@ class Activity(unittest.TestCase):
                      "(tmux pr-watch-web-77)", "background session pr-watch-web-1: record dropped, it cannot be read"):
             self.assertIsNone(prwatch.activity(line), line)
         self.assertEqual(prwatch.describe(f"web PR 77: request changes: {HOLD} · {review}", "action")["short"],
-                         "web #77 held: checks ran on old main", "Recent reads the line as before")
+                         "web #77 held (old Stale-main guard)", "Recent reads the line short")
 
     def test_a_save_names_the_keys_it_changes_and_logs_them(self):
         old = {"me": "octo", "check_interval": 60, "repos": [
@@ -1384,11 +1272,16 @@ class FailureLog(unittest.TestCase):
 
 
 class Config(unittest.TestCase):
-    def test_guard_alias(self):
+    def test_the_old_guard_switch_is_ignored_and_dropped_on_save(self):
+        """The Stale-main guard left pr-watch: an old config with "blocker" (or its alias) loads, and Save drops it."""
         config = {"github_host": "github.com", "me": "octo"}
-        self.assertFalse(prwatch.repo_entry(config, {"repo": "a/b", "stale_main_guard": False})["blocker"])
-        self.assertTrue(prwatch.repo_entry(config, {"repo": "a/b"})["blocker"])
-        self.assertFalse(prwatch.repo_entry(config, {"repo": "a/b", "blocker": False, "stale_main_guard": True})["blocker"])
+        for entry in ({"repo": "a/b", "stale_main_guard": False}, {"repo": "a/b", "blocker": True}):
+            self.assertNotIn("blocker", prwatch.repo_entry(config, entry))
+        raw = {"github_host": "github.com", "me": "octo", "repos": [
+            {"repo": "acme/api", "name": "api", "blocker": True}, {"repo": "acme/web", "stale_main_guard": False}]}
+        errors, clean = setup.validate(raw, remote=False)
+        self.assertEqual(errors, {})
+        self.assertEqual(clean["repos"], [{"repo": "acme/api", "name": "api"}, {"repo": "acme/web", "name": "web"}])
 
     def test_a_null_or_empty_key_takes_its_default(self):   # config.json edited by hand
         config = prwatch.expand({"check_interval": None, "label": "", "reference_repos": None,
@@ -1833,9 +1726,8 @@ class TeamPresets(unittest.TestCase):
     FIXTURE = os.path.join(TESTS, "fixtures", "presets.json")
     CONFIG = {"github_host": "github.com", "me": "octo", "check_interval": 60, "jira_team": "",
               "auto_review": {"enabled": True, "hours": {"from": "00:00", "to": "00:00"}},
-              "repos": [{"repo": "acme/api", "name": "api", "blocker": True},
-                        {"repo": "acme/web", "name": "web", "stale_main_guard": False},
-                        {"repo": "acme/tools", "name": "tools", "blocker": False}]}
+              "repos": [{"repo": "acme/api", "name": "api"}, {"repo": "acme/web", "name": "web"},
+                        {"repo": "acme/tools", "name": "tools", "auto_review": False}]}
 
     def presets_from(self, content):
         folder = temp_folder(self)
@@ -1878,7 +1770,7 @@ class TeamPresets(unittest.TestCase):
         wrong = [("evidence", " ", "Rockets: acme/api: no evidence"),
                  ("repo", "acme/web", "Rockets: acme/web: listed twice"),
                  ("name", "web", "Rockets: acme/web: short name must be unique, letters/digits/dashes"),
-                 ("blocker", "yes", "Rockets: acme/api: blocker and auto_review are true or false"),
+                 ("auto_review", "yes", "Rockets: acme/api: auto_review is true or false"),
                  ("repo", "api", "Rockets: api: not owner/name")]
         for key, value, said in wrong:
             with self.subTest(key=key):
@@ -1900,13 +1792,13 @@ class TeamPresets(unittest.TestCase):
         merged, changes = server.apply_preset(self.CONFIG, self.preset("Rockets"))
         self.assertEqual(json.dumps(self.CONFIG), before, "the config given is not changed")
         self.assertEqual([entry["repo"] for entry in merged["repos"]], ["acme/api", "acme/web", "acme/tools", "acme/jobs"])
-        self.assertEqual(merged["repos"][1], {"repo": "acme/web", "name": "web", "blocker": True, "auto_review": False})
+        self.assertEqual(merged["repos"][1], {"repo": "acme/web", "name": "web", "auto_review": False})
         self.assertEqual(merged["repos"][2], self.CONFIG["repos"][2], "not in the preset: kept as it is")
-        self.assertEqual(merged["repos"][3], {"repo": "acme/jobs", "name": "jobs", "blocker": True})
+        self.assertEqual(merged["repos"][3], {"repo": "acme/jobs", "name": "jobs"}, "a preset's blocker is ignored")
         self.assertEqual([(entry["name"], entry["host"], entry["evidence"]) for entry in changes["added"]],
                          [("jobs", None, "CODEOWNERS: * @acme/rockets")])
         self.assertEqual([(entry["name"], entry["what"]) for entry in changes["changed"]],
-                         [("web", ["Stale-main guard off → on", "automatic review on → off"])])
+                         [("web", ["automatic review on → off"])])
         self.assertEqual((changes["same"], changes["kept"]), (["api"], ["tools"]))
         self.assertEqual(changes["settings"], [
             {"what": "Working hours", "from": "all day", "to": "09:00–17:00"},
@@ -1957,8 +1849,7 @@ class TeamPresets(unittest.TestCase):
         preset = dict(moons, host="github.example.com", jira_team="ACME-Moons",
                       repos=[dict(moons["repos"][0], repo="moon/api", name="api")])
         merged, changes = server.apply_preset(dict(self.CONFIG, jira_team="ACME-Suns"), preset)
-        self.assertEqual(merged["repos"][-1], {"repo": "moon/api", "name": "api-2", "blocker": False,
-                                               "host": "github.example.com"})
+        self.assertEqual(merged["repos"][-1], {"repo": "moon/api", "name": "api-2", "host": "github.example.com"})
         self.assertEqual([(entry["name"], entry["host"]) for entry in changes["added"]], [("api-2", "github.example.com")])
         self.assertEqual((merged["jira_team"], merged["github_host"], changes["settings"]), ("ACME-Suns", "github.com", []))
 
@@ -1966,7 +1857,7 @@ class TeamPresets(unittest.TestCase):
         preset = dict(self.preset("Moons"), host="github.example.com")
         merged, changes = server.apply_preset({"github_host": "github.com", "repos": []}, preset)
         self.assertEqual((merged["github_host"], merged["repos"]),
-                         ("github.example.com", [{"repo": "acme/tools", "name": "tools", "blocker": False}]))
+                         ("github.example.com", [{"repo": "acme/tools", "name": "tools"}]))
         self.assertEqual(changes["settings"], [{"what": "GitHub host", "from": "github.com", "to": "github.example.com"}])
 
     def test_a_repo_on_its_own_host_is_found_there(self):
@@ -1982,22 +1873,23 @@ class TeamPresets(unittest.TestCase):
 
     def test_a_preset_repo_that_names_its_own_host_is_watched_there(self):
         preset = dict(self.preset("Moons"), repos=[dict(self.preset("Moons")["repos"][0], host="github.example.com"),
-                                                   dict(self.preset("Moons")["repos"][0], repo="acme/api", name="api")])
+                                                   dict(self.preset("Moons")["repos"][0], repo="acme/api", name="api",
+                                                        auto_review=False)])
         merged, changes = server.apply_preset(self.CONFIG, preset)
-        self.assertEqual(merged["repos"][-1], {"repo": "acme/tools", "name": "tools-2", "blocker": False,
-                                               "host": "github.example.com"}, "acme/tools on github.com is another repo")
+        self.assertEqual(merged["repos"][-1], {"repo": "acme/tools", "name": "tools-2", "host": "github.example.com"},
+                         "acme/tools on github.com is another repo")
         self.assertEqual([(entry["name"], entry["host"]) for entry in changes["added"]], [("tools-2", "github.example.com")])
         self.assertEqual([entry["name"] for entry in changes["changed"]], ["api"], "the others on the preset's host")
 
     def test_your_own_file_names_each_host_needs_no_evidence_and_lists_the_hidden(self):
         mine = {"title": "Suns", "host": "github.com", "repos": [
-            {"repo": "acme/api", "name": "api", "blocker": True, "auto_review": True},
-            {"repo": "corp/one", "name": "one", "host": "github.example.com", "blocker": False, "auto_review": True}]}
+            {"repo": "acme/api", "name": "api", "auto_review": True},
+            {"repo": "corp/one", "name": "one", "host": "github.example.com", "auto_review": True}]}
         self.assertEqual(server.preset_problems({"presets": [mine], "hidden": ["Moons"]}, local=True), [])
         self.assertEqual(server.preset_problems({"presets": [dict(mine, host="")], "hidden": "Moons"}, local=True),
                          ["hidden: a list of titles", "Suns: host: a host name, e.g. github.com"])
         self.assertEqual(server.preset_problems({"host": "github.com", "presets": [mine]}), [
-            "Suns: each repo needs repo, name, blocker, auto_review, evidence"] * 2, "a built-in one needs its evidence")
+            "Suns: each repo needs repo, name, auto_review, evidence"] * 2, "a built-in one needs its evidence")
         twice = dict(mine, repos=mine["repos"] + [dict(mine["repos"][1], name="one-2"), dict(mine["repos"][0], name="api-2",
                                                                                            host="github.example.com")])
         self.assertEqual(server.preset_problems({"presets": [twice]}, local=True), ["Suns: corp/one: listed twice"],
@@ -2012,8 +1904,8 @@ class TeamPresets(unittest.TestCase):
                      "evidence": ""}]}
         preset = server.preset_from_form(form, "github.com")
         self.assertEqual(preset, {"title": "Suns", "host": "github.com", "jira_team": "", "repos": [
-            {"repo": "acme/api", "name": "api", "blocker": True, "auto_review": False, "evidence": "mine"},
-            {"repo": "api", "name": "api", "blocker": False, "auto_review": True, "evidence": "", "host": "github.example.com"}],
+            {"repo": "acme/api", "name": "api", "auto_review": False, "evidence": "mine"},
+            {"repo": "api", "name": "api", "auto_review": True, "evidence": "", "host": "github.example.com"}],
             "hours": {"from": "08:00", "to": ""}, "check_interval": 10})
         self.assertEqual(server.preset_checks(preset, local=True), [
             ("repos.1", "not owner/name"), ("repos.1", "short name must be unique, letters/digits/dashes"),

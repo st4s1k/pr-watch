@@ -999,11 +999,10 @@ class Background(unittest.TestCase):
         self.assertEqual(json.loads(self.box.state_file("review/api.json"))["215"]["head"], HEAD)
         self.assertFalse(os.path.exists(os.path.join(self.box.state, "background", "pr-watch-api-215", "status")))
 
-    def test_pause_during_a_check_starts_no_pass_and_posts_no_hold(self):
+    def test_pause_during_a_check_starts_no_pass_and_posts_nothing(self):
         """A pause leaves the watcher loaded (updates go on), so it no longer ends a check that runs: the pause file
-        is read again before each repo's guard and before a pass starts. Here Pause comes at the check's first gh
-        call. What waits stays in line and starts once you resume."""
-        self.box.edit_config(lambda c: c["repos"][1].update(blocker=True))      # web: the guard would hold #77, #81
+        is read again before the sweep and before a pass starts. Here Pause comes at the check's first gh call. What
+        waits stays in line and starts once you resume."""
         pause = os.path.join(self.box.state, ".pr-watchd.paused")
         pausing = os.path.join(self.box.tmp, "pausing")
         os.makedirs(pausing)
@@ -1139,7 +1138,7 @@ class Background(unittest.TestCase):
     def test_uninstall_stops_the_sessions_nothing_would_close_later(self):
         self.cycle(FAKE_CLAUDE="hang")
         self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
-        out = self.box.run([os.path.join(REPO, "uninstall.sh"), "--keep-holds"], env={"PR_WATCH_NOW": self.clock})
+        out = self.box.run([os.path.join(REPO, "uninstall.sh")], env={"PR_WATCH_NOW": self.clock})
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("  api #215: review stopped\n", out.stdout)
         self.assertEqual((self.closed(), self.claims(), self.sessions()), (["pr-watch-api-215"], [], {}))

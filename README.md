@@ -7,7 +7,7 @@
 - **Watches** every repo you list, every minute (or only when you press **Check now**), even with no app open.
 - **Tells you** with a macOS notification when a PR is opened, pushed or answered; a click opens it.
 - **Puts your turn first**: one list, **Your turn** on top, each card with its reason and how long it waited.
-- **Stale-main guard** (optional, per repo): holds a PR until its checks have run on the latest main.
+- **Shows the repo's own Stale main check** on a card (amber, "the author must update the branch"), apart from CI.
 - **Keeps itself current**: a new version shows up with its changelog; one click installs it, or it installs itself.
 - **Looks the way you like**: seven themes, or Auto to follow macOS.
 
@@ -39,7 +39,7 @@ The setup in full, what it needs and how to uninstall: [docs/install.md](docs/in
 
 <p>
   <img src="docs/dashboard-all.png" alt="The dashboard: your turn first, then reviews running, then the author's turn" width="520">
-  <img src="docs/menubar-panel.png" alt="The menu-bar panel: the watcher, its controls, your turn, reviewing now, held by the guard" width="280">
+  <img src="docs/menubar-panel.png" alt="The menu-bar panel: the watcher, its controls, your turn, reviewing now" width="280">
 </p>
 
 The app is the dashboard in a window, and a menu-bar icon with the number of PRs waiting for you. A click on the icon
@@ -47,12 +47,11 @@ opens a small panel with the same controls.
 
 | To | Do this |
 |---|---|
-| Check right now | **Check now**. It says what it found ("held web #77", "nothing new"). |
+| Check right now | **Check now**. It says what it found ("api #209: reply from james", "nothing new"). |
 | Check more or less often | **every 1m ▾** at the end of the chip: **manual** (only Check now checks) or 1 min to 1 hour. |
 | Stop the PR checks for a while | **Pause**: for an hour, or until you resume. Updates still run. |
 | Turn the watcher off | **Shut down**: no checks, reviews or updates, also after a restart, until **Power on**. |
 | Review one PR now | **Review now** on its card in **Your turn**: a Claude Code pass in the background. |
-| Let one held PR go | **Unblock** on its card. It dismisses only the guard's hold. |
 | Watch a review that runs | **Open terminal** on its card: the Claude session, in the page. |
 | Change a setting | ⚙ **Settings**: every setting, checked as you type. |
 

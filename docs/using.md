@@ -16,12 +16,12 @@ keys; **Skip tour** or Escape ends it. Again any time from ⚙ Settings → **Ta
 - **Your turn** is on top, smallest first. One colour per card; each says why, and how long ago that happened (amber
   after 3 h).
 
-**Jump to a PR.** Click the card title, a pill (CI red, the hold, a change request) or a row in **Recent**.
+**Jump to a PR.** Click the card title, a pill (CI red, Stale main, a change request) or a row in **Recent**.
 
 - **Recent** shows 5 a page, newest first, with **Previous** / **Next**.
 - A notification link like `#api/209` opens that card on the dashboard.
 
-**Check right now.** **Check now**. It says what it found ("held web #77", "nothing new").
+**Check right now.** **Check now**. It says what it found ("api #209: reply from james", "nothing new").
 
 - Pressed while a check runs, it checks again right after that one; the chip says **checking now · again right after**.
 
@@ -32,16 +32,14 @@ now checks) and 1 min to 1 hour. It says the interval in force, also one set in 
   Switching Manual on or off reloads the watcher.
 - **Manual**: no PR check by itself, not even at login. Only **Check now** checks, and **Pause** turns that off too.
   Updates still run on their own schedule.
-- Where the Stale-main guard holds PRs, Manual asks first: they stay blocked until you press **Check now**.
 
 **Turn the watcher off.** **Shut down**, first in the controls row: no PR checks, no reviews, no updates, also after a
 restart, until **Power on**.
 
-- It asks first about a review that runs (let it finish, or stop it) and about the Stale-main guard's holds (release
-  them).
+- It asks first about a review that runs (let it finish, or stop it).
 - The dashboard stays open.
 
-**Stop the PR checks for a while.** **Pause** → *1 hour* or *until I resume*: no PR checks, holds or PR
+**Stop the PR checks for a while.** **Pause** → *1 hour* or *until I resume*: no PR checks or PR
 notifications.
 
 - It stays paused after a restart and after an update. Updates still run.
@@ -80,19 +78,6 @@ stopped or failed.
 - With automatic review on, a PR reviewed there once is reviewed again after each push, in the working hours, within
   the size and daily limits. The card then says what the push fixed and what is new.
 - It counts toward the daily limit, and runs in the same line as the other reviews, one at a time.
-
-**Turn the Stale-main guard on or off.** The switch: for all repos in the top bar, per repo in **Repos**.
-
-- It lists the PRs it will hold before it starts.
-- It asks **Also release the PRs it blocked?** when it goes off. So do ⚙ Settings, **Undo last save**, the setup and
-  **Uninstall PR Watch…**.
-
-**Let one held PR go.** **Unblock** on its card.
-
-- It dismisses only the guard's hold, never your review findings. The PR stays free until the author pushes again.
-- Unblock and release do nothing while `gh` is logged in as someone else than `me`.
-- They never touch a hold that sits on your own change request: GitHub counts only your latest review, so dismissing
-  that hold would lift your finding.
 
 **Change the look.** The theme button next to ⚙ Settings, or ⚙ Settings → **Theme**, in two groups:
 
@@ -167,19 +152,17 @@ a week, then **26 Sept 14:41**.
 - In the desktop app they come in its name. Turned off for PR Watch in System Settings, they are off: nothing else
   sends them.
 
-## The Stale-main guard
+## Stale main
 
-It holds a PR until its checks have run on the latest main.
+Whether a PR's checks ran on the latest main is the repo's own business: a **Stale main** workflow in the repo sets a
+commit status of that name on the PR's head. pr-watch holds no PR.
 
-- When a PR's latest checks ran against an older commit of the default branch (or it conflicts with it), the watcher
-  posts one change request: *"Checks ran against main@abc1234; main is now def5678. Rebase on main and push so they run
-  again."*
-- When CI runs on the latest commit, it dismisses that request by itself.
-- It never touches your own PRs, drafts, or a PR you are in the middle of reviewing.
-- On a PR your own change request already blocks, it posts no hold on top of your finding and releases none from under
-  it. It leaves one plain comment with the same words instead, once per push.
-- It posts nothing when `gh` is logged in as someone else than `me`.
-- A card always shows your open change request, also under a hold.
+- A card shows that status when it is red: an amber **Stale main** pill (a click opens the run) and *"Author must
+  update the branch: main moved"*. It is not counted as CI red.
+- Reviews never wait for it, as for CI. A required check blocks the merge by itself.
+- pr-watch had its own Stale-main guard before. The first check after the update releases the holds it left standing
+  (only its own requests, never a finding of yours, never one on top of your own change request) and folds away its
+  old notes, once.
 
 ## Errors
 
@@ -247,19 +230,17 @@ The dashboard runs the same check every 5 minutes while it runs.
 
 **Activity**, next to **Errors**, lists everything pr-watch did under your name, newest first, 20 a page:
 
-- The Stale-main guard's holds and plain comments posted; holds released (checks on the latest main, the guard turned
-  off, replaced by a new one).
-- PRs you unblocked.
 - Review passes: the last one marked on each PR, the ones running now, and each background review session started,
   finished, stopped or closed.
 - Updates installed (the app's too, and those installed while paused or in Manual).
 - Settings changes, with the keys they changed.
+- **Old Stale-main guard**: what the guard did before it left pr-watch, and the release of its holds after the update.
 
-Filter by kind and repo. A row opens what it is about: the hold or comment on GitHub, the PR, ⚙ Settings or
+Filter by kind and repo. A row opens what it is about: the review or comment on GitHub, the PR, ⚙ Settings or
 **What's new**.
 
 It is read from `actions.log` (each change on GitHub there ends with its link), `settings.log` and the review marks.
-Each change to `config.json` adds one line to `settings.log`, e.g. `config changed: check_interval, repos.web.blocker`:
+Each change to `config.json` adds one line to `settings.log`, e.g. `config changed: check_interval, repos.web.auto_review`:
 
 - From ⚙ Settings, the Automatic review switch and hours, a repo's switches, the check presets, the setup page and
   `pr-watch-ctl.sh`.
@@ -268,7 +249,7 @@ Each change to `config.json` adds one line to `settings.log`, e.g. `config chang
 
 ## The menu-bar panel
 
-<img src="menubar-panel.png" alt="The menu-bar panel: the watcher, its controls, your turn, reviewing now, held by the guard" width="320">
+<img src="menubar-panel.png" alt="The menu-bar panel: the watcher, its controls, your turn, reviewing now" width="320">
 
 **The icon** shows the count: the PRs waiting for your review pass at the watcher's last check, less the ones being
 reviewed now.
@@ -277,9 +258,9 @@ reviewed now.
 
 **A click** opens its panel, in your theme:
 
-- The watcher's state and time, **Check now**, **Pause** / **Resume**, the interval, and the three switches.
-- **Your turn**, **Reviewing now** (its step and progress) and **Held by the guard**: 5 rows each, with **Review**,
-  **Terminal** or **Unblock**.
+- The watcher's state and time, **Check now**, **Pause** / **Resume**, the interval, and the two switches.
+- **Your turn**, **Ready for your approval** and **Reviewing now** (its step and progress): 5 rows each, with
+  **Review**, **Approve** or **Terminal**.
 - A new release, with **Update**.
 - At the foot: **Dashboard**, **Logs**, **Errors**, **Settings** and **Quit**.
 

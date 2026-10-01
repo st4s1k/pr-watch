@@ -104,7 +104,7 @@ for host in $("$PY" "$REPO_DIR/bin/prwatch.py" hosts); do
 done
 if out=$(setup_py logins 2>&1); then echo "$out" | sed 's/^/• /'
 elif [ $DRY = 1 ]; then echo "$out" | sed 's/^/• WARNING: /'
-else echo "$out" >&2; fail "gh must post as the login in config.json (\"me\"), or the guard would post a new hold every minute"; fi
+else echo "$out" >&2; fail "gh must post as the login in config.json (\"me\"), or reviews would post under another name"; fi
 if out=$(setup_py readable 2>&1); then say "every repo is readable"
 elif [ $DRY = 1 ]; then echo "$out" | grep -v '^readable' | sed 's/^/• WARNING: /'
 else echo "$out" | grep -v '^readable' >&2; fail "fix the repo names (owner/name) or your access, then run ./install.sh again"; fi

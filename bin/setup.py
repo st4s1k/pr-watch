@@ -7,8 +7,7 @@ Usage:
     setup.py check [--json]          every dependency: OK / MISSING (with the fix) / OPTIONAL / SKIPPED.
                                      Exit 1 when something required is missing.
     setup.py init                    first run in a terminal: asks the GitHub host, your login and your repos,
-                                     writes config.json. When the Stale-main guard would hold PRs right away, it
-                                     lists them and asks before turning it on (default: off)
+                                     writes config.json
     setup.py examples                exit 1 (and say which) when config.json still has the example values
     setup.py logins                  exit 1 when gh is not logged in, or logged in as someone else than "me"
     setup.py readable                exit 1 when a watched repo cannot be read with gh
@@ -661,7 +660,7 @@ def validate(raw, remote=True):
         elif repo_host and not HOST_OK.match(repo_host):
             errors[field] = "host must be a host name"
         names.add(name)
-        cleaned = {"repo": repo, "name": name, "blocker": prwatch.guard_of(entry)}
+        cleaned = {"repo": repo, "name": name}                 # "blocker" (the old Stale-main guard) is dropped
         if entry.get("auto_review") is False:                 # on is the default and is not written
             cleaned["auto_review"] = False
         if entry.get("review_level") in prwatch.LEVEL_NAMES:   # this repo's own review settings (its repo layer)
@@ -687,8 +686,8 @@ def validate(raw, remote=True):
 
 
 def github_checks(clean):
-    """Each repo readable, and gh logged in as the right login on each host (a wrong login would never
-    see its own earlier holds and post a new one every cycle)."""
+    """Each repo readable, and gh logged in as the right login on each host (a wrong login would post reviews
+    and comments under another name)."""
     errors = {}
     host = clean["github_host"]
     wanted = {}                                           # (host, login) -> the form field that set it
@@ -1103,8 +1102,7 @@ def new_config(host, me, repos, extra=None):
         full = full.strip().strip("/")
         if full.count("/") != 1:
             continue
-        base["repos"].append({"repo": full, "name": re.sub(r"[^A-Za-z0-9_-]", "-", full.split("/")[1]),
-                              "blocker": True})
+        base["repos"].append({"repo": full, "name": re.sub(r"[^A-Za-z0-9_-]", "-", full.split("/")[1])})
     base.update(extra or {})
     return base
 
@@ -1124,7 +1122,7 @@ def init():
         return 1
     me = input(f"2. Your login [{login}]: ").strip() or login
     if me != login:
-        print(f"   gh is logged in as {login}, not {me}: the guard would never find its own reviews. Stopped.")
+        print(f"   gh is logged in as {login}, not {me}: it would post under another name. Stopped.")
         return 1
     owners, _ = list_repos(host)
     if owners:
@@ -1142,35 +1140,9 @@ def init():
         print("   fix the names above and start again.")
         return 1
     config = new_config(host, me, repos)
-    guard = ask_guard(prwatch.expand(config)["repos"])
-    for repo in config["repos"]:
-        repo["blocker"] = guard
     prwatch.save_config(config)
     print(f"\nWrote {prwatch.config_path()}.")
     return 0
-
-
-def ask_guard(repos):
-    """The guard's "Will block now" list, then whether to turn it on. Nothing is posted here."""
-    print(f"\n{prwatch.GUARD}: {prwatch.GUARD_HINT}")
-    holds, errors = prwatch.guard_preview(repos)
-    if errors:
-        print("   Could not list the PRs it would hold (" + "; ".join(errors) + ").")
-        print("   It stays off. Turn it on in the dashboard: it lists them first.")
-        return False
-    if not holds:
-        print("   No PR needs a hold right now. It is on.")
-        return True
-    print("   Will block now, under your name:")
-    for hold in holds:
-        print(f"     {hold['repo']} #{hold['number']}  {hold['why']}  ({hold['title'][:60]})")
-    try:
-        answer = input("4. Turn it on now? [y/N]: ").strip().lower()
-    except EOFError:
-        answer = ""
-    on = answer in ("y", "yes")
-    print("   On." if on else "   Off. Turn it on in the dashboard when you want it.")
-    return on
 
 
 def examples():

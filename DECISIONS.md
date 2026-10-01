@@ -57,18 +57,17 @@ shipped is in `CHANGELOG.md`.
   the default server you use; sessions an older version left there are still found and closed.
   Why: macOS counts everything on a tmux server pr-watch started as PR Watch's; the maintainer's own sessions on that
   server built apps, and macOS said "PR Watch was prevented from modifying apps" (2026-10-01).
-- **The review advises; it does not rule.** Only the stale-main guard and the short "reviewing" lock may block a
-  merge. Findings are comments.
-  Why: the checker can be wrong; the stale-main check is the one thing it knows for sure.
-- **Your own change request is never covered by a hold.** When it already blocks a PR whose checks ran on an old
-  main (or that conflicts), the guard leaves one plain comment per push saying so instead of a hold.
-  Why: GitHub counts only your latest review, so a hold on top would lift your finding when it is released; the
-  author still learns to rebase.
-- **A hold never stands with words that no longer hold.** After a push, checks that ran on the latest main release
-  it, also while GitHub has not worked out the merge yet; no check on the new head yet: one hold with the current
-  reason replaces it.
-  Why: a hold kept "main is now e4f5a6b" for minutes after the author's rebase; GitHub runs a PR's checks only when
-  it merges clean.
+- **The review advises; it does not rule.** Only the short "reviewing" lock may block a merge. Findings are
+  comments.
+  Why: the checker can be wrong.
+- **The Stale-main check lives in each repo as a GitHub workflow, not in pr-watch.** pr-watch posts no hold and has
+  no guard, switch or Unblock; a card shows the repo's red "Stale main" status as an amber pill ("Author must update
+  the branch: main moved"), never as CI red, and a review neither waits for it nor posts a rebase request. The update
+  that took the guard out released this install's own standing holds once (never a finding, never one on top of your
+  own change request); a `blocker` key is ignored and dropped on Save.
+  Why: the maintainer: "can stale main be a github workflow yaml instead of a part of this app?", "it's unrelated to
+  this app", then "queue top removal of this feature in the app ... after the branches are merged" (the "Stale main"
+  workflow is in the team repos since 2026-10-01). Nothing would release a review's own rebase request any more.
 - **Authors can overrule any finding by resolving its thread.** A resolved thread is never raised again.
 - **Leaving a setup run again saves nothing; a first setup has no Cancel.** Cancel, Escape and closing the app's
   window go back to the dashboard, and ask first only when something changed. Only Install saves.
@@ -98,14 +97,14 @@ shipped is in `CHANGELOG.md`.
   PR waits for an approval that never comes.
 - **The review never waits for CI.** It posts its verdict as soon as the review is done; it waits only for what it
   runs itself (its own workflow, an architecture check). A check already red when it posts is read: red for the PR's
-  own code is a finding, red for infra is one line in the approval. Never approve over a standing stale-main hold.
-  `approval_skip_checks` no longer changes anything.
+  own code is a finding, red for infra is one line in the approval; the repo's Stale main check red is one line in the
+  triage note. `approval_skip_checks` no longer changes anything.
   Why: the maintainer: "don't wait for CI ... you don't own the CI, don't wait on it"; a pass sat for many minutes
   on a queued security scan. A required check that goes red blocks the merge by itself.
 - **Manual means no PR check by itself.** With Manual (`check_interval: 0`) only Check now checks PRs: none at
   login, at install or on Resume. Pause turns Check now off too. Updates still run on their own schedule.
-  Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Resume would post
-  holds and send notifications nobody asked for.
+  Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Resume would send
+  notifications nobody asked for.
 - **Every control shows its change on the page at once; Resume starts a check at once, as Check now does** (also
   outside the working hours). Manual: Resume starts none. The server's answer carries the state after the change.
   Why: the maintainer: "I press resume, nothing happens ... and then it's resumed"; the next check would have come
@@ -121,7 +120,7 @@ shipped is in `CHANGELOG.md`.
   Why: an update posts nothing on GitHub; an install paused with auto-update on stayed 17 commits behind.
 - **Shut down stops everything; Pause stops only the PR checks.** Shut down takes the watcher out of launchd
   (disabled, so it stays off after a login or a restart) until Power on: no checks, no reviews, no updates. It
-  asks first about a running review and the guard's holds. The dashboard stays up, so Power on is always there.
+  asks first about a running review. The dashboard stays up, so Power on is always there.
   An update or a Settings change keeps it off; Install turns it on. Off by choice is never an error.
   Why: the maintainer: "I want a power up / shut down button for the watcher"; Pause keeps updates going on
   purpose, so "off" needed its own control.
@@ -145,11 +144,11 @@ shipped is in `CHANGELOG.md`.
   the switch keeps them on; off keeps the times for when they go on again. On: default 08:00–19:00 local time; the
   same time twice means all day. Inside: checks every interval, notifications, automatic review. Outside: a slow
   check (`after_hours_interval`, default 1 h; the check interval's values, 1 min too; Manual: only Check now until
-  the hours start) that still holds and releases for the Stale-main guard and queues reviews for the morning, with
+  the hours start) that queues reviews for the morning, with
   no notifications but critical ones. The chip's pill serves both: outside the hours it says "after hours · every
   1h" with a moon, and its menu sets either. Manual, Pause, Check now and updates keep their own rules.
   Why: the maintainer: "the time interval we set should be for the whole checker, I don't need checks every minute
-  after hours", and chose a slow check over none; the stale-main check is cheap and must still hold a PR at night.
+  after hours", and chose a slow check over none.
   Then: "working hours is quite limiting, I want it to be optional, if off then always working", and "setting a
   hard limit of 5 min is arbitrary ... maybe we can reuse the same interval picker that serves two purposes".
 - **A PR whose event came outside the working hours gets its background pass when the hours start**, one at a
@@ -161,7 +160,7 @@ shipped is in `CHANGELOG.md`.
   Why: a stopped pass left its PR with no way back but a new event; a pass that hits the limit twice will likely hit
   it again, and each try uses usage.
 - **What you press runs now; the working hours only pace what runs on its own.** Review now, Check now, Approve,
-  Unblock, Resume, Power on, Stop, Close and Update are never held or put off by the working hours; the hours pace
+  Resume, Power on, Stop, Close and Update are never held or put off by the working hours; the hours pace
   only automatic work (passes from events, notifications, the slow after-hours check). A limit that does apply to a
   press says so at once on the card, with its reason; never a silent "starts at 08:00".
   Why: the maintainer: "so I'm a hostage of working hours", then "do you see the problem with working hours having
@@ -318,7 +317,7 @@ shipped is in `CHANGELOG.md`.
   or a named group) or both set a PR's settings; the most specific wins (repo and author, author, repo, global), and
   of two at the same level the later. The review level: Full review, Comments only (comments and a closing comment;
   never a lock, an approval or a change request; end-pass refuses them), Not reviewed (no pass, no card in Your
-  turn, shown folded, never hidden). The Stale-main guard ignores it. Team presets carry the groups and rules.
+  turn, shown folded, never hidden). Team presets carry the groups and rules.
   Why: the maintainer: "I can't approve their PRs cause I'm a java dev, pr watch can still review them, so we need
   to be able to configure what actions are possible per person, or list of people" (a pass approved another team's
   PR in a shared repo), then "this should be a situation of configs per repo & author, to generalize"; it replaces

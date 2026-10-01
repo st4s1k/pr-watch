@@ -375,7 +375,7 @@ class Pages(unittest.TestCase):
         box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         head = "1990000000000000000000000000000000000199"
         link = f"https://github.com/acme/api/blob/{head}/src/retry.py#L42"
-        hint = lambda on: "Fixed them? Commit and push" + (": the next review starts by itself." if on else ".")
+        hint = lambda on, n="them": f"Fixed {n}? Commit and push" + (": the next review starts by itself." if on else ".")
         # the card with background reviews on or off, its repo's Auto review on or off
         card = ("((pr, on, repoOn = true) => { const was = [state.background, state.repos]; state.background ="
                 " Object.assign({}, was[0], {active: on}); state.repos = was[1].map(r => Object.assign({}, r,"
@@ -397,8 +397,9 @@ class Pages(unittest.TestCase):
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 1", "1 PR with open findings")
-        why = page.js("document.querySelector('.minecard .why').textContent")
-        self.assertRegex(why, r"^Reviewed at 1990000 · .+ · 3 findings, 2 open · since 1111111: 1 fixed, 1 new$")
+        self.assertEqual(page.js("['state', 'byline'].map(c => document.querySelector('.minecard .' + c).textContent)"),
+                         ["2 findings", "11 lines · reviewed at 1990000: 3 findings, 2 open · since 1111111: 1 fixed, 1 new"])
+        self.assertRegex(page.js("document.querySelector('.minecard .mwhen').textContent"), r"^#199 · \S")
         self.assertEqual(page.js("[...document.querySelectorAll('.findings > .ffile')].map(e => e.textContent)"),
                          ["src/retry.py", "tests/test_retry.py"])
         self.assertEqual(page.js("[...document.querySelectorAll('.finding .fline')].map(a => [a.textContent, a.href])"),
@@ -420,23 +421,23 @@ class Pages(unittest.TestCase):
                           for extra in ("{background: {phase: 'reviewing', startedAt: '2026-09-25T10:00:00Z'}}",
                                         "{queued: {place: 1}}")], [None, None], "no hint while it runs or waits in line")
         line = ("(q => { const d = document.createElement('div'); d.innerHTML = mineCard(Object.assign({},"
-                " state.myPrs[0], {queued: q})); return d.querySelector('.why').textContent; })")
+                " state.myPrs[0], {queued: q})); return d.querySelector('.state').textContent + ' ' + d.querySelector('.mwhen').textContent; })")
         self.assertEqual([page.js(f"{line}({q})") for q in ("{why: 'auto', place: 3, others: 2}",
                                                             "{why: 'auto', place: 2}", "{why: 'auto', place: 1}")],
-                         ["In line · after the others' reviews (2)", "In line · 2nd", "In line · starts next"],
+                         ["Queued #199 · after the others' reviews (2)", "Queued #199 · 2nd", "Queued #199 · starts next"],
                          "yours waits behind the others' reviews, and says so")
         waits = "{why: 'auto', place: 1, pushes: true, quietUntil: new Date(Date.now() + 300000).toISOString()}"
-        self.assertRegex(page.js(f"{line}({waits})"), r"^In line · waits until you stop pushing · starts \d\d:\d\d$",
+        self.assertRegex(page.js(f"{line}({waits})"), r"^Queued #199 · waits until you stop pushing · starts \d\d:\d\d$",
                          "a push waits until your pushes stop, and says when it starts")
         self.assertEqual(page.js("(q => { const d = document.createElement('div'); d.innerHTML = mineCard(Object.assign({},"
                                  f" state.myPrs[0], {{current: false, queued: q}})); return (d.querySelector('.revnow') || {{}}).textContent; }})"
                                  f"({waits})"), "Review now", "Review now does not wait: its button stays")
         self.assertRegex(page.js(f"(() => {{ const w = state.watcher.interval; state.watcher.interval = 0;"
                                  f" const t = {line}({waits}); state.watcher.interval = w; return t; }})()"),
-                         r"^In line · waits until you stop pushing · starts at a Check now from \d\d:\d\d$", "Manual")
+                         r"^Queued #199 · waits until you stop pushing · starts at a Check now from \d\d:\d\d$", "Manual")
         self.assertEqual(page.js(f"{line}({waits.replace('Date.now() + 300000', 'Date.now() - 1000')})"),
-                         "In line · starts next", "the wait is over")
-        self.assertRegex(page.js(f"{line}({waits.replace('auto', 'hours')})"), r"^In line · starts at ",
+                         "Queued #199 · starts next", "the wait is over")
+        self.assertRegex(page.js(f"{line}({waits.replace('auto', 'hours')})"), r"^Queued #199 · starts at ",
                          "outside the hours: the hours hold it, not the wait")
         page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
                 " value: {writeText: text => { copied.push(text); return Promise.resolve(); }}}); 0")
@@ -448,7 +449,7 @@ class Pages(unittest.TestCase):
                          "Fix this review finding:\nsrc/retry.py:42\nThe retry never stops.\n\nThe fix:\n"
                          "for attempt in range(3):\n\nChange only what this needs, add or fix the test, run the tests, "
                          "then commit and push.")
-        page.click(".fhead [data-copy]")
+        page.click(".foot [data-copy]")
         self.assertEqual(page.wait("copied.length > 1 && copied[1]"),
                          "Fix these review findings:\n\n1. src/retry.py:42\nThe retry never stops.\n\nThe fix:\n"
                          "for attempt in range(3):\n\n2. src/retry.py:50\nThe wait does not grow.\n\nThe fix:\n"
@@ -458,6 +459,8 @@ class Pages(unittest.TestCase):
         page.js("(b => { b.value = 'done'; b.dispatchEvent(new Event('change')); })"
                 "(document.querySelector('select[data-id=\"f2\"]')); 0")
         page.wait("document.getElementById('toastText').textContent === 'api #199: f2 marked done'")
+        self.assertEqual(page.wait("(e => e && e.textContent.startsWith('Fixed it') && e.textContent)(document.querySelector('.minecard .pushhint'))"),
+                         hint(page.js("state.background.active"), "it"), "one left: it")
         with open(os.path.join(box.state, "self-review", "api", "199.json")) as saved:
             self.assertEqual([f["mark"] for f in json.load(saved)["findings"]], ["done", "", "not relevant"])
         self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 1", "f3 still open")
@@ -466,6 +469,9 @@ class Pages(unittest.TestCase):
         page.wait("document.getElementById('toastText').textContent === 'api #199: f3 marked done'")
         self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs", "no badge when none is open")
         self.assertEqual(page.js("document.querySelectorAll('.minecard .pushhint').length"), 0, "no hint when none is open")
+        self.assertEqual(page.js("['state', 'mwhen'].map(c => document.querySelector('.minecard .' + c).className)"
+                                 " .concat(document.querySelector('.minecard').classList.contains('open'))"),
+                         ["state green", "mwhen", False], "all marked: green, folded by the rule")
         self.assertEqual(box.mutations(), [])
         page.click('[data-tab="all"]')
         self.assertEqual(page.js("[location.hash, document.querySelectorAll('.minecard').length]"), ["", 0])
@@ -474,6 +480,90 @@ class Pages(unittest.TestCase):
             .map(host => { const d = document.createElement('div'); d.innerHTML = ICON.spinner + 'Reviewing'; host.appendChild(d);
               const r = d.querySelector('svg').getBoundingClientRect(); d.remove(); return Math.round(Math.max(r.width, r.height)); })""")
         self.assertTrue(all(0 < size <= 20 for size in sizes), sizes)
+        self.assertEqual(page.errors(), [])
+
+    def test_my_prs_a_colour_and_a_word_per_state_what_needs_you_first_every_card_folds(self):
+        """Each card of yours has one colour (its edge, a small word on its first line): amber findings, red behind main
+        or conflicts, blue reviewing, grey queued or not reviewed, green clean. What needs you comes first and opens;
+        the rest are one line each. A click on the first line opens or folds a card, kept until its state word changes.
+        The maintainer: "myprs are too crammed, it's blending everything together color-wise as well", then "I want
+        all of them to be collapsible"."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
+        # six PRs, in the server's order the reverse of the page's; set again before each look (a status read replaces them)
+        page.js("""window.setMine = (more = {}) => { const one = state.myPrs[0], at = '2026-09-25T10:00:00Z';
+            const review = (findings, head = one.head) => ({head, reviewedAt: at, summary: 'One gap left.', fixed: [], findings: findings.map((p, i) =>
+              ({id: 'f' + i, file: 'src/a.py', line: 3, problem: p, fix: '', mark: '', since: 'earlier', link: one.url}))});
+            const pr = (number, extra) => Object.assign({}, one, {number, current: true, queued: null, background: null, behindMain: null,
+              review: review([])}, extra, more[number] || {});
+            state.myPrs = [pr(6, {}), pr(5, {review: null, current: false}), pr(4, {queued: {why: 'auto', place: 2}}),
+              pr(3, {background: {phase: 'reviewing', startedAt: at, name: 'pr-watch-api-3', attach: 'tmux attach'}}),
+              pr(2, {behindMain: {branch: 'main', main: 'a0a0a0a'}}), pr(1, {review: review(['The retry never stops.'])})];
+            renderPrs(); return 0; }; setMine()""")
+        cards = "[...document.querySelectorAll('.minecard')].map(c => [c.id.replace('mine-api-', ''), c.querySelector('.state').textContent, c.className.replace('card minecard ', '')])"
+        self.assertEqual(page.js(f"setMine(), {cards}"),
+                         [["1", "1 finding", "s-amber open"], ["2", "Behind main", "s-red open"], ["3", "Reviewing", "s-blue"],
+                          ["4", "Queued", "s-grey"], ["5", "Not reviewed yet", "s-grey"], ["6", "Nothing found", "s-green"]],
+                         "what needs you first and open; reviewing, queued, not reviewed, then the clean ones, folded")
+        self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
+                         ["My PRs 6", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('.band.mine > h2')).textTransform"), "none")
+        folded = "[...document.querySelectorAll('.minecard:not(.open)')].map(c => [...c.children].map(e => e.className))"
+        self.assertEqual(page.js(f"setMine(), {folded}"), [["top"]] * 4, "folded: one line")
+        self.assertEqual(page.js("setMine(), [...document.querySelectorAll('.minecard .acts')].map(a => [a.closest('.card').id, a.textContent])"),
+                         [["mine-api-3", "Stop"], ["mine-api-5", "Review now"]], "a folded card keeps its button")
+        self.assertEqual(page.js("setMine(), ['mine-api-1', 'mine-api-6'].map(id => getComputedStyle(document.getElementById(id)).marginBottom)"),
+                         ["16px", "8px"], "16 px between open cards, 8 px between folded ones")
+        self.assertEqual(page.js("setMine(), (c => [...c.children].map(e => e.className))(document.getElementById('mine-api-1'))"),
+                         ["top", "byline", "findings", "foot"], "open: the byline, the findings, the foot")
+        self.assertEqual(page.js("document.querySelector('#mine-api-1 .foot').textContent"),
+                         "Fixed it? Commit and push" + page.js("pushNext(state.myPrs[5])") + "Copy all as prompt")
+        # the first line folds and opens; the title link and the buttons do not
+        click = "(sel => { setMine(); document.querySelector(sel).click(); return document.querySelector(sel).closest('.card').classList.contains('open'); })"
+        self.assertTrue(page.js(f"{click}('#mine-api-6 .tag')"), "a click on the line opens a folded card")
+        self.assertTrue(page.js("setMine(), document.getElementById('mine-api-6').classList.contains('open')"), "kept across renders")
+        self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-6'))"), ["top", "byline", "findings"])
+        self.assertEqual(page.js("document.querySelector('#mine-api-6 .byline').textContent"), f"{page.js('state.myPrs[0].lines')} lines · reviewed at "
+                         + page.js("state.myPrs[0].head.slice(0, 7)") + ": nothing found")
+        self.assertFalse(page.js(f"{click}('#mine-api-1 .caret')"), "the › folds an open one")
+        self.assertEqual(page.js("setMine(), document.querySelector('#mine-api-1 .caret').getAttribute('aria-expanded')"), "false")
+        page.js("setMine(); document.querySelector('#mine-api-2 .title').addEventListener('click', e => e.preventDefault()); 0")
+        self.assertTrue(page.js("document.querySelector('#mine-api-2 .title').click(), document.getElementById('mine-api-2').classList.contains('open')"),
+                        "the title opens the PR, never folds the card")
+        self.assertEqual(page.js("Object.keys(mineFold).sort()"), ["api#1", "api#6"])
+        more = "{1: {review: Object.assign({}, state.myPrs[5].review, {findings: state.myPrs[5].review.findings.concat("\
+               "[Object.assign({}, state.myPrs[5].review.findings[0], {id: 'f9'})])})}}"
+        self.assertEqual(page.js(f"(m => (setMine(m), [document.querySelector('#mine-api-1 .state').textContent,"
+                                 f" document.getElementById('mine-api-1').classList.contains('open')]))({more})"),
+                         ["2 findings", True], "a new state word: the rule again, it needs you, open")
+        self.assertEqual(page.js("Object.keys(mineFold).sort()"), ["api#6"])
+        said = "(sel => { reviewMineSaid['api#5'] = 'Over the size limit'; setMine(); if (sel) document.querySelector(sel).click();" \
+               " const c = document.getElementById('mine-api-5'); return [c.classList.contains('open'), (c.querySelector('.refused') || {}).textContent || null]; })"
+        self.assertEqual(page.js(f"{said}()"), [True, "Over the size limit"], "a refused Review now opens its card and says why")
+        self.assertEqual(page.js(f"{said}('#mine-api-5 .caret')"), [False, None], "and it folds again")
+        page.js("delete reviewMineSaid['api#5']; delete mineFold['api#5']; 0")
+        self.assertEqual(page.js("setMine({4: {behindMain: {branch: 'main', conflicts: true}}}), (c => [c.querySelector('.state').textContent,"
+                                 " c.classList.contains('open'), c.querySelector('.behind span').textContent])(document.getElementById('mine-api-4'))"),
+                         ["Queued", True, "Conflicts with main: rebase on main, fix them and force-push."], "queued, still behind: open, the red line in view")
+        page.js("setMine(); 0")
+        for theme in THEMES:                              # each state's word readable on the card
+            with self.subTest(theme=theme):
+                page.js(f"applyTheme('{theme}')")
+                under = page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="
+                                " getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))")
+                for colour in page.js("setMine(), [...document.querySelectorAll('.minecard .state')].map(e => getComputedStyle(e).color)"):
+                    self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
+        outside = """[...document.querySelectorAll('.minecard')].flatMap(card => { const c = card.getBoundingClientRect();
+            return [...card.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect();
+              return r.width && (r.left < c.left - 0.5 || r.right > c.right + 0.5); }).map(e => e.className.baseVal ?? e.className); })"""
+        for width in (1240, 390):
+            with self.subTest(width=width):
+                page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": width < 700})
+                self.assertEqual(page.js(f"setMine(), {outside}"), [], "nothing past the card's edges")
+        self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_says_a_branch_behind_main_with_a_prompt_that_rebases_and_pushes(self):
@@ -493,8 +583,10 @@ class Pages(unittest.TestCase):
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         line = "(e => e && [e.querySelector('span').textContent, (e.querySelector('a') || {}).href || null])(document.querySelector('#mine-api-199 .behind'))"
         self.assertEqual(page.js(line), ["Behind main (a0a0a0a): rebase on main and force-push, so the checks run on it.", run])
-        self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-199'))")[2:4],
-                         ["why", "behind"], "under the status line, before the rest")
+        self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-199'))")[1:3],
+                         ["byline", "behind"], "under the byline, before the rest")
+        self.assertEqual(page.js("(c => [c.className, c.querySelector('.state').textContent])(document.getElementById('mine-api-199'))"),
+                         ["card minecard s-red open", "Behind main"], "red, and open: it needs you")
         page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
                 " value: {writeText: text => { copied.push(text); return Promise.resolve(); }}}); 0")
         button = "document.querySelector('#mine-api-199 .behind [data-rebase]')"
@@ -524,6 +616,7 @@ class Pages(unittest.TestCase):
         reread()
         self.assertEqual(page.wait(f"(l => l && l[0].startsWith('Conflicts') && l)({line})"),
                          ["Conflicts with main: rebase on main, fix them and force-push.", None])
+        self.assertEqual(page.js("document.querySelector('#mine-api-199 .state').textContent"), "Conflicts")
         compares = lambda: [c for c in box.calls() if "/compare/" in " ".join(c.get("args") or [])]
         self.assertEqual(len(compares()), 1, "no workflow on the head: compare asked, once for this head and main")
         new_head = "1991000000000000000000000000000000000199"
@@ -590,7 +683,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelector('.tab.on').textContent.trim(), document.querySelector('.tab.on .badge').title]"),
                          ["My PRs 2", "PRs with open findings"], "two PRs with 2 and 1 open findings: 2")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 2", "Private: nothing is posted on GitHub."])
+                         ["My PRs 2", "2 need you · private, nothing goes to GitHub"])
         heading = "document.querySelector('#mine-api-199 .ffile a')"
         self.assertEqual(page.js(f"[{heading}.querySelector('.fdir').textContent, {heading}.querySelector('.fname').textContent, {heading}.title]"),
                          [path[:path.rindex("/") + 1], "DoubleChargeGuardService.java", path])
@@ -3803,8 +3896,8 @@ class Pages(unittest.TestCase):
                          "outside the hours a PR in line waits for them: Review now starts it")
         page.click(".minecard [data-revmine]")
         page.wait("document.getElementById('toastText').textContent.startsWith('api #199 moved to the front')")
-        page.wait("document.querySelector('.minecard .why').textContent === "
-                  "'In line · after the others\\' reviews (1) · you sent it to the front'")
+        page.wait("document.querySelector('.minecard .mwhen').textContent === "
+                  "'#199 · after the others\\' reviews (1) · you sent it to the front'")
         self.assertEqual(page.js("document.querySelectorAll('.minecard .revnow').length"), 0, "in line, asked: no button")
         self.assertEqual(page.errors(), [])
 
@@ -5035,6 +5128,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
         mine = self.page(f"{self.url}#my-prs/api/199", ready="!!document.querySelector('.minecard')")
         self.assertEqual(mine.wait("document.querySelector('#mine-api-199.flash') && tab"), ":mine", "the panel's link to a private one")
+        self.assertFalse(mine.js("mineState(state.myPrs.find(p => p.number === 199)).needs"), "one the rule folds")
+        self.assertTrue(mine.js("document.getElementById('mine-api-199').classList.contains('open')"), "the link opens it, queued or not")
         self.assertEqual(mine.errors(), [])
 
     # ---------- /panel: the menu-bar icon's panel ----------

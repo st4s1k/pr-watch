@@ -87,6 +87,11 @@ stopped or failed.
 
 **Review your own PR, in private.** The **My PRs** tab, after the repo tabs: your open PRs in the watched repos.
 
+- Each card has one colour, on its left edge and in a word on its first line: amber *"2 findings"*, red *"Behind
+  main"* or *"Conflicts"*, blue *"Reviewing"*, grey *"Queued"* or *"Not reviewed yet"*, green *"Nothing found"*. The
+  ones that need you come first, open; the rest are one line each. A click on a card's first line (or its **›**)
+  opens or folds it; the page keeps that until the card's word changes. The line under **My PRs** counts them:
+  *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - **Review now** on one runs the same review as for others' PRs, but nothing goes to GitHub: no lock, no comment, no
   approval, no status. It starts after the others' reviews waiting in line (the card says so), never before
   them. Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings.
@@ -95,9 +100,9 @@ stopped or failed.
 - **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: a prompt to paste into a coding
   assistant session already open in that repo. It fixes only that, adds or fixes the test, runs the tests, then
   commits and pushes: the next review reads GitHub, so a fix only on your Mac is one it cannot see. While findings
-  are open at the reviewed head the card says *"Fixed them? Commit and push: the next review starts by itself."*
+  are open at the reviewed head the card ends with *"Fixed them? Commit and push: the next review starts by itself."*
   (with the repo's Auto review off: *"..., then Review now."*).
-- A branch behind main says so in red under its status: *"Behind main (a718468): rebase on main and force-push, so
+- A branch behind main says so in red under the card's first lines: *"Behind main (a718468): rebase on main and force-push, so
   the checks run on it."* (the repo's Stale main check is red, or, without that workflow, main's head is not in the
   branch), or *"Conflicts with main: ..."*. Its **Copy as prompt** rebases on `origin/main`, runs the tests and pushes
   with `git push --force-with-lease`: a rebase only on your Mac changes nothing on GitHub. Nothing goes to GitHub from

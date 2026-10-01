@@ -2165,8 +2165,8 @@ class PrivateReview(unittest.TestCase):
     """My PRs: a private review of your own PR (bin/selfreview.py). It runs as a background pass does, in the same
     line, but nothing goes to GitHub: its findings land in <state_dir>/self-review/. api #215 is taken out of the
     fixture, so no public pass runs beside it."""
-    cycle, set_clock, sessions, started, said = (Background.cycle, Background.set_clock, Background.sessions,
-                                                 Background.started, Background.said)
+    cycle, set_clock, sessions, started, said, closed = (Background.cycle, Background.set_clock, Background.sessions,
+                                                         Background.started, Background.said, Background.closed)
 
     def setUp(self):
         self.box = Sandbox()
@@ -2355,6 +2355,83 @@ class PrivateReview(unittest.TestCase):
         self.assertEqual(said.count("api PR 199: pushed 1991000: no private review: today's automatic reviews are "
                                     "done: the daily limit is 1"), 1, said)
         self.assertEqual(self.started(), ["pr-watch-api-199"])
+
+    def reviewed_once(self, minutes=5):
+        """api #199 reviewed in private at MINE, its window closed, quiet_minutes set: ready for pushes."""
+        self.review_mine()
+        self.assertTrue(self.reviewed(MINE))
+        self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("passEndedAt"), step=0.1))
+        self.box.edit_config(lambda c: c["auto_review"].update(quiet_minutes=minutes))
+        self.set_clock(minutes=40)
+        self.cycle()                                                        # its window closed
+        self.assertEqual(self.started(), ["pr-watch-api-199"])
+
+    def push_at(self, minute, **env):
+        """A push of yours at T0 + minute, seen by the check at that minute."""
+        head = f"{minute:0>4}" + "9" * 36
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid=head) for pr in data["prs"] if pr["number"] == 199])
+        self.set_clock(minutes=minute)
+        self.cycle(**env)
+
+    def test_pushes_get_one_private_review_once_they_stop(self):
+        """The maintainer, on a PR waiting 28 min: "this is waiting very long time"; behind it, four private reviews
+        of one PR in 15 minutes, one per push. Three pushes 2 min apart get one, 5 min after the last."""
+        self.reviewed_once()
+        for minute in (41, 43, 45):
+            self.push_at(minute, FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-199"], "no pass while you push")
+        listed = self.box.run([CTL, "status"], env={"PR_WATCH_NOW": self.clock, "TZ": "UTC"}).stdout
+        self.assertIn("api#199: waiting until you stop pushing, starts 10:50 if no new push", listed)
+        self.set_clock(minutes=49)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-199"], "4 min after the last push: still waiting")
+        self.set_clock(minutes=50)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-199"] * 2, "5 min after the last push: one pass")
+        said = self.box.state_file("actions.log")
+        self.assertEqual(said.count("api PR 199: private review waits until you stop pushing"), 1, said)
+        self.assertIn("api PR 199: private review waits no more: quiet 5 min", said)
+        reads = [call for call in self.box.calls() if "isResolved comments(first: 100)" in " ".join(call["args"])]
+        self.assertEqual(reads, [], "your own PR: no threads read")
+
+    def test_a_steady_trickle_of_pushes_starts_one_at_3_times_the_wait_and_a_running_one_goes_on(self):
+        self.reviewed_once()
+        for minute in range(41, 56, 3):                                     # never 5 min quiet
+            self.push_at(minute, FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-199"], "14 min of pushes: still waiting")
+        self.push_at(56, FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-199"] * 2, "15 min after the first push: it starts")
+        self.assertIn("api PR 199: private review waits no more: waited 15 min", self.box.state_file("actions.log"))
+        self.push_at(57, FAKE_CLAUDE="hang")
+        self.push_at(58, FAKE_CLAUDE="hang")
+        self.assertEqual(self.closed().count("pr-watch-api-199"), 1, "the one that runs is never stopped")
+        self.assertEqual(self.sessions()["pr-watch-api-199"].get("passEndedAt"), None)
+        [entry] = json.loads(self.box.state_file("background/queue.json"))
+        self.assertEqual((entry["pr"], entry["wait"]), (199, {"since": at(minutes=57)["PR_WATCH_NOW"], "pushes": True}),
+                         "the next one waits for quiet")
+
+    def test_review_now_does_not_wait_for_your_pushes_to_stop(self):
+        self.reviewed_once()
+        self.push_at(41, FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-199"])
+        now = self.review_mine(FAKE_CLAUDE="hang")
+        self.assertEqual((now.returncode, now.stdout), (0, "api #199: review starting in the background\n"), now.stderr)
+        self.assertEqual(self.started(), ["pr-watch-api-199"] * 2)
+
+    def test_a_push_outside_the_working_hours_waits_for_quiet_too(self):
+        """A push at 07:58 and one at 08:02 get one pass, not one at 08:00 and one more."""
+        self.reviewed_once()
+        self.box.edit_config(lambda c: c.update(working_hours={"on": True, "from": "00:00", "to": "00:01"}))
+        self.push_at(41)
+        [entry] = json.loads(self.box.state_file("background/queue.json"))
+        self.assertEqual((entry["why"], entry["wait"]), ("hours", {"since": at(minutes=41)["PR_WATCH_NOW"], "pushes": True}))
+        self.assertEqual(self.started(), ["pr-watch-api-199"])
+
+    def test_quiet_minutes_0_reviews_each_push_at_once(self):
+        self.reviewed_once(minutes=0)
+        self.push_at(41, FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-199"] * 2)
+        self.assertNotIn("waits until you stop pushing", self.box.state_file("actions.log"))
 
     def test_a_push_on_a_pr_never_reviewed_in_private_starts_nothing(self):
         self.box.repo("acme/api", lambda data: [pr.update(headRefOid="1991" + "0" * 36) for pr in data["prs"]

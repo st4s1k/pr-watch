@@ -395,6 +395,19 @@ class Pages(unittest.TestCase):
                                                             "{why: 'auto', place: 2}", "{why: 'auto', place: 1}")],
                          ["In line · after the others' reviews (2)", "In line · 2nd", "In line · starts next"],
                          "yours waits behind the others' reviews, and says so")
+        waits = "{why: 'auto', place: 1, pushes: true, quietUntil: new Date(Date.now() + 300000).toISOString()}"
+        self.assertRegex(page.js(f"{line}({waits})"), r"^In line · waits until you stop pushing · starts \d\d:\d\d$",
+                         "a push waits until your pushes stop, and says when it starts")
+        self.assertEqual(page.js("(q => { const d = document.createElement('div'); d.innerHTML = mineCard(Object.assign({},"
+                                 f" state.myPrs[0], {{current: false, queued: q}})); return (d.querySelector('.revnow') || {{}}).textContent; }})"
+                                 f"({waits})"), "Review now", "Review now does not wait: its button stays")
+        self.assertRegex(page.js(f"(() => {{ const w = state.watcher.interval; state.watcher.interval = 0;"
+                                 f" const t = {line}({waits}); state.watcher.interval = w; return t; }})()"),
+                         r"^In line · waits until you stop pushing · starts at a Check now from \d\d:\d\d$", "Manual")
+        self.assertEqual(page.js(f"{line}({waits.replace('Date.now() + 300000', 'Date.now() - 1000')})"),
+                         "In line · starts next", "the wait is over")
+        self.assertRegex(page.js(f"{line}({waits.replace('auto', 'hours')})"), r"^In line · starts at ",
+                         "outside the hours: the hours hold it, not the wait")
         page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
                 " value: {writeText: text => { copied.push(text); return Promise.resolve(); }}}); 0")
         row = "document.querySelector('[data-copy-id=\"f2\"]')"

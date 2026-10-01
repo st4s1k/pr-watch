@@ -233,6 +233,10 @@ shipped is in `CHANGELOG.md`.
   GitHub PR ... otherwise it would look like the user is leaving themselves comments"; then "I've already pasted the
   prompts into the session and fixed them, still shows old fixes" (the prompts said "do not push"). The line:
   "I don't want my PR to block PR reviews by making them wait their turn".
+- **A private review after a push waits until you stop pushing**: `quiet_minutes` with no new push, at most
+  3 × `quiet_minutes` after the first; a running one goes on; Review now does not wait; 0: no wait.
+  Why: the maintainer, on a PR waiting 28 min: "this is waiting very long time"; behind it, four private reviews of
+  one PR in 15 minutes, one per push, each on a head already left behind.
 - **A My PRs card that needs work on the branch gives a line and a prompt, never a change on GitHub.** A branch
   behind main (its Stale main check red, or main's head not in it) or in conflict with main says so in red, with Copy
   as prompt; that prompt rebases and pushes with --force-with-lease, as a rebase only on the Mac changes nothing.

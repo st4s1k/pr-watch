@@ -189,6 +189,10 @@ It goes in line after every pass on someone else's PR: yours never makes theirs 
   `<pr>.json`, the record the page shows (findings, what the last push fixed, your marks).
 - With automatic review on, the watcher puts a PR reviewed there once in line again after each push, decided as an
   event: working hours, size and daily limits, the repo's Auto review switch.
+- That pass waits until you stop pushing: it starts once `quiet_minutes` (5) pass with no new push, or at
+  3 × `quiet_minutes` after the first push at most. The card says **In line · waits until you stop pushing · starts
+  16:07**. One that runs goes on; a push meanwhile gets one more, after the same wait. **Review now** does not wait.
+  `0`: each push starts one at once.
 
 ## A session you open *(without background sessions)*
 

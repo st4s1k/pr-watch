@@ -1508,10 +1508,12 @@ function renderMine() {
 }
 function mineCard(pr) {
   const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, bg = state.background || {};
-  const running = b && b.phase === "reviewing", inLine = q && !running;
+  const running = b && b.phase === "reviewing", inLine = q && !running, pushing = inLine && q.pushes && q.quietUntil;
   const short = h => esc(String(h || "").slice(0, 7));
   let status, hint = "";
   if (running) status = `${ICON.spinner} Reviewing in private · since ${esc(when(b.startedAt))}${b.asking ? " · may be waiting for your answer" : ""}`;
+  else if (pushing && (q.why === "hours" || (state.watcher || {}).afterHours)) status = `In line · starts at ${esc(((state.autoReview || {}).hours || {}).from || "the start of the hours")}`
+  else if (pushing) status = `<span data-minequiet="${esc(q.quietUntil)}">${esc(mineQuietText(q.quietUntil))}</span>`
   else if (inLine) status = q.why === "hours" ? `In line · starts at ${esc(((state.autoReview || {}).hours || {}).from || "the start of the hours")}`
     : q.others ? `In line · after the others' reviews (${q.others})`   // yours never makes theirs wait
     : q.place > 1 ? `In line · ${ordinal(q.place)}` : "In line · starts next";
@@ -1528,7 +1530,7 @@ function mineCard(pr) {
     if (open) hint = `<div class="pushhint">Fixed them? Commit and push${pushNext(pr)}</div>`;   // the review reads GitHub, not the Mac
   }
   const said = reviewMineSaid[key] ? `<div class="bgline refused"><span class="meta">${esc(reviewMineSaid[key])}</span></div>` : "";
-  const button = running || inLine ? "" : reviewMinePending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
+  const button = running || inLine && !pushing ? "" : reviewMinePending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
     : bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this PR in private now, in the background: the findings show here, nothing goes to GitHub">Review now</button>`
     : !bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" disabled title="Private reviews run in the background: ${esc(bg.why || "they are off")}">Review now</button>` : "";
   return `<div class="card minecard${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}">
@@ -1537,6 +1539,11 @@ function mineCard(pr) {
     <div class="byline">#${pr.number} · ${pr.lines} lines${pr.draft ? " · draft" : ""}</div>
     <div class="why">${status}</div>${hint}${behindHtml(pr)}${said}${b ? bgHtml(pr) : ""}
     ${r && !running ? findingsHtml(pr) : ""}</div>`;
+}
+function mineQuietText(until) {                       // "In line · waits until you stop pushing · starts 16:07"
+  if (Date.parse(until) <= Date.now()) return "In line · starts next";
+  if (Number((state.watcher || {}).interval) === 0) return `In line · waits until you stop pushing · starts at a Check now from ${when(until)}`;
+  return `In line · waits until you stop pushing · starts ${when(until)}`;
 }
 function pushNext(pr) {                                // what a push starts: a pass by itself, Review now, or neither (its button says why)
   const ar = state.autoReview || {}, repo = (state.repos || []).find(x => x.name === pr.repo) || {};
@@ -2419,6 +2426,7 @@ setInterval(() => {                                   // keep the ages and the c
   });
   document.querySelectorAll(".lockbox .age[data-age], .pstep .age[data-age]").forEach(el => el.textContent = ago(el.dataset.age));
   document.querySelectorAll("[data-quiet]").forEach(el => el.textContent = quietText(el.dataset.quiet, el.dataset.unanswered, el.dataset.open));
+  document.querySelectorAll("[data-minequiet]").forEach(el => el.textContent = mineQuietText(el.dataset.minequiet));
   if (state.watcher.paused) renderHeader();
 }, 1000);
 setInterval(() => { if (!busy && !dialogBusy && !runBusy && !panelAsleep()) load(); }, 10000);
@@ -2598,7 +2606,7 @@ const FIELDS = [
   ["review_level", "What a review may do", "select", "Full review: comments, the short lock while it reviews, and its verdict. Comments only: comments and a closing comment, never a lock, an approval or a change request (for PRs you may not approve). Not reviewed: no review and no Your turn card; the PR shows folded under Not reviewed. This is for every PR; Rules (in Repos & rules) set it per repo or author.", "reviews"],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit.", "reviews"],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit.", "reviews"],
-  ["auto_review.quiet_minutes", "Wait while the author answers (min)", "number", "A background review waits only while the author is working through your comments: some are still unanswered and they keep pushing or replying, so their changes get one review, not three. It starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a push with none of your comments open, starts at once; so does Review now. 0: never wait.", "reviews"],
+  ["auto_review.quiet_minutes", "Wait while the author answers (min)", "number", "A background review waits only while the author is working through your comments: some are still unanswered and they keep pushing or replying, so their changes get one review, not three. It starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a push with none of your comments open, starts at once; so does Review now. Your own PRs' private reviews wait the same way until you stop pushing. 0: never wait.", "reviews"],
   ["auto_review.max_wait", "Goes first after waiting", "time", "A big PR goes first once it has waited this long, so smaller ones cannot keep it waiting. Those that waited go oldest first; the others smallest first. Its wait counts only while it could start (not outside the working hours, not while it waits for its author). Off: always smallest first.", "reviews"],
   ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, one at a time, in the repo's local folder (a repo's ⋯ in Repos & rules; without one, in a copy it keeps). Needs tmux, Claude Code and the review skills. Off: a session you open follows the events.", "reviews"],
   ["auto_review.session_minutes", "Time limit per pass (min)", "number", "A background review still running after this is stopped: its claim and its lock come off.", "reviews"],
@@ -3702,7 +3710,7 @@ const TOUR = [[
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: CI, Stale main, a change request, conflicts; a check's pill opens what GitHub's Details opens. Review now puts it ahead in line for a review."},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub, and it waits for the others' reviews in line. Its prompts fix, commit and push, so the next review sees the fix. A branch behind main says so in red, with a prompt that rebases it and pushes."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub, and it waits for the others' reviews in line. After a push it waits until you stop pushing; Review now does not wait. Its prompts fix, commit and push, so the next review sees the fix. A branch behind main says so in red, with a prompt that rebases it and pushes."},
   {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, team presets, reviews, Jira, updates, your phone. This tour is there too, under Take the tour."},
 ], [
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},

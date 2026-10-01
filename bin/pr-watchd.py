@@ -66,7 +66,8 @@ the hours.
    that. Review now on a card puts a PR in line (asks in press order) and starts it at once when none runs. Lines
    in actions.log: "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...".
    Your own PRs (My PRs): one reviewed in private before (bin/selfreview.py) and pushed since goes in line for a
-   private review, once per head, decided as an event (background.pushed_mine); nothing of it goes to GitHub.
+   private review, once per head, decided as an event (background.pushed_mine), once your pushes stop
+   (quiet_minutes with no new push, or 3 x quiet_minutes after the first); nothing of it goes to GitHub.
 
 Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for
 the same PR replaces the older), else osascript. Text: "api #209: reply from james".

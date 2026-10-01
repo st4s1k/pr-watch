@@ -512,6 +512,51 @@ class Watcher(unittest.TestCase):
             self.assertTrue(box.state_file("events.log").rstrip().endswith("api PR 220 (6 lines): new PR by mia: Later · review: auto"))
             self.assertEqual(json.loads(box.state_file("review-count.json")).popitem()[1], 1)
 
+    def test_every_open_pr_is_read_not_the_first_30(self):
+        """gh pr list gives 30 without --limit: with 41 open PRs the 11 oldest were never checked and their marks
+        dropped, so one coming back was a "new PR" again."""
+        with Sandbox() as box:
+            box.run(CYCLE)
+            box.repo("acme/api", lambda r: r["prs"].extend(
+                {"number": n, "title": f"Change {n}", "author": {"login": "mia"}, "headRefOid": f"{n:040d}",
+                 "additions": 3, "deletions": 1} for n in range(300, 335)))
+            before = len(box.state_file("events.log").splitlines())
+            box.run(CYCLE)
+            events = box.state_file("events.log").splitlines()[before:]
+            self.assertEqual(sorted(int(line.split(" PR ")[1].split()[0]) for line in events if "new PR by mia" in line),
+                             list(range(300, 335)), "all 35 new ones")
+            self.assertEqual(health(box)["repos"]["api"]["prs"], 40, "the 5 from before too")
+            marks = json.loads(box.state_file("review/api.json"))
+            self.assertTrue({"203", "209", "214"} <= set(marks), sorted(marks))
+            box.run(CYCLE)
+            self.assertEqual(len(box.state_file("events.log").splitlines()), before + len(events), "no second new PR")
+            self.assertNotIn("open PRs or more", box.state_file("errors.log"))
+
+    def test_a_full_pr_list_warns_and_keeps_the_marks_it_left_out(self):
+        """A list that comes back at the limit (500) may leave out the oldest open PRs: a warning in Errors, and a
+        mark goes only for a PR gh says is closed."""
+        with Sandbox() as box:
+            box.run(CYCLE)
+            marks = json.loads(box.state_file("review/api.json"))
+            with open(os.path.join(box.state, "review", "api.json"), "w") as out:   # one gh cannot read
+                json.dump(dict(marks, **{"150": marks["203"]}), out)
+            box.repo("acme/api", lambda r: r["prs"].extend(
+                {"number": n, "title": f"Mine {n}", "author": {"login": "octo-reviewer"}, "headRefOid": f"{n:040d}"}
+                for n in range(1000, 1500)))
+            box.repo("acme/api", lambda r: next(p for p in r["prs"] if p["number"] == 209).update(state="CLOSED"))
+            before = len(box.state_file("events.log").splitlines())
+            result = box.run(CYCLE)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            record = errors(box)["api: 500 open PRs or more: the oldest are not watched"]
+            self.assertEqual((record["source"], record["severity"]), ("watcher", "warning"))
+            marks = json.loads(box.state_file("review/api.json"))
+            self.assertTrue({"203", "214"} <= set(marks), "left out of the list, still open: kept")
+            self.assertNotIn("209", marks, "closed: dropped")
+            self.assertIn("150", marks, "a read that fails keeps it")
+            box.repo("acme/api", lambda r: r.update(prs=[p for p in r["prs"] if p["number"] < 1000]))
+            box.run(CYCLE)
+            self.assertEqual(box.state_file("events.log").splitlines()[before:], [], "no PR is new again")
+
 
 FINISHED = ("### \U0001F7E2 reviewed: all 6 steps done\n\n\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E9\n\n"
             "| | Step | What it does | State |\n|---|---|---|---|\n\nFinished 10:40 UTC.")

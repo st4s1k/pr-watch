@@ -1865,6 +1865,24 @@ def pr_url(repo, number):
     return f"https://{repo['host']}/{repo['repo']}/pull/{number}"
 
 
+PR_LIST_LIMIT = 500                                    # gh pr list gives 30 without --limit: the oldest went unseen
+
+
+def open_prs(host, repo, fields, name=None, source="watcher", run=None):
+    """Every open PR of one repo (owner/name), newest first: gh pr list up to PR_LIST_LIMIT. Returns (PRs, full);
+    full: the list came back at the limit, so older open PRs may be missing from it (never take one missing for
+    closed then). A full list is a warning in Errors from `source`, about `name` (source None: none, the dashboard's
+    read: the watcher's check says it once). run: the gh call to use (the dashboard's)."""
+    prs = (run or gh)(host, "pr", "list", "-R", repo, "--state", "open", "--limit", str(PR_LIST_LIMIT),
+                      "--json", fields) or []
+    full = len(prs) >= PR_LIST_LIMIT
+    if full and source:
+        report(source, "warning", f"{name or repo}: {PR_LIST_LIMIT} open PRs or more: the oldest are not watched",
+               fix_hint=f"Close or merge old PRs there: pr-watch reads a repo's newest {PR_LIST_LIMIT} open PRs.",
+               repo=name)
+    return prs, full
+
+
 # ---------- what a review of ours is: a lock, a finding, or the old Stale-main guard's hold ----------
 
 def is_guard_ask(review):
@@ -2101,7 +2119,7 @@ def tidy(repo, state_dir=None, checked=False):
         if problem:
             return [], [], problem
     host = repo["host"]
-    prs = gh(host, "pr", "list", "-R", repo["repo"], "--state", "open", "--json", "number,author") or []
+    prs = open_prs(host, repo["repo"], "number,author", repo["name"])[0]
     lines, failures = [], []
     for pr in sorted(prs, key=lambda p: p["number"]):
         if pr["author"]["login"] == repo["me"]:

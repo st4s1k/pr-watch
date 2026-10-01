@@ -140,7 +140,7 @@ check is the second guard. `start-pass` (ยง5) checks the live lock itself, after
 head before it. By hand, before posting the lock, check both, and stop if either hits:
 
 ```bash
-gh api "repos/$REPO/pulls/$PR/reviews" --jq '.[] | select(.user.login==env.ME)
+gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --jq '.[] | select(.user.login==env.ME)
   | select(.state=="CHANGES_REQUESTED" and (.body|test("reviewing")))
   | "live lock \(.id) at \(.commit_id[0:7])"'
 grep -n "PR $PR" "$TICKETS"/*/*/*/WORK.md "$TICKETS"/*/*/WORK.md 2>/dev/null | tail -3   # a record of this head?
@@ -169,7 +169,7 @@ same run **without stopping to ask** between them, and report once at the end. W
 was the wrong reading. Stop only when the ask names a single PR.
 
 ```bash
-gh pr list --state open --json number,title,author,additions,deletions,changedFiles,baseRefName \
+gh pr list --state open --limit 500 --json number,title,author,additions,deletions,changedFiles,baseRefName \
  --jq '.[] | select(.author.login != env.ME)
        | "\(.additions + .deletions)\t\(.changedFiles) files\tPR \(.number)\t\(.author.login)\t->\(.baseRefName)\t\(.title)"' \
  | sort -n
@@ -961,7 +961,7 @@ that no longer holds, with a message that says why (a "Checks ran against main@โ
 Stale-main guard: "the Stale-main guard left pr-watch"):
 
 ```bash
-gh api "repos/$REPO/pulls/$PR/reviews" --jq '.[] | select(.user.login==env.ME and .state=="CHANGES_REQUESTED") | "\(.id) at \(.commit_id[0:7]): \(.body)"'
+gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --jq '.[] | select(.user.login==env.ME and .state=="CHANGES_REQUESTED") | "\(.id) at \(.commit_id[0:7]): \(.body)"'
 gh api -X PUT "repos/$REPO/pulls/$PR/reviews/$ID/dismissals" -f event=DISMISS \
   -f message="fixed in <sha>: <what changed>"
 ```

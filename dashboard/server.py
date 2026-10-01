@@ -801,12 +801,12 @@ def repo_data(config, pool):
     runs while main's head is (a pool task never waits for another). readFrom: when the read began (a pass of this
     Mac that ended since wins over these cards: after_pass)."""
     repo, host, read_from = config["repo"], config["host"], stamp()
-    listing = pool.submit(gh, host, "pr", "list", "-R", repo, "--state", "open", "--json",
+    listing = pool.submit(prwatch.open_prs, host, repo,
                           "number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,"
-                          "baseRefName,statusCheckRollup")
+                          "baseRefName,statusCheckRollup", config["name"], None, gh)
     branch = gh(host, "api", f"repos/{repo}", "--jq", "{b: .default_branch}")["b"]
     head = pool.submit(gh, host, "api", f"repos/{repo}/branches/{branch}", "--jq", "{sha: .commit.sha}")
-    listed = listing.result() or []
+    listed = listing.result()[0]
     others = [pr for pr in sorted(listed, key=lambda p: p["number"]) if pr["author"]["login"] != config["me"]]
     mine = [{"number": pr["number"], "title": pr["title"], "url": pr["url"], "head": pr["headRefOid"],
              "lines": pr["additions"] + pr["deletions"], "draft": pr["isDraft"], "base": pr["baseRefName"],

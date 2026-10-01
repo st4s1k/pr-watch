@@ -504,7 +504,7 @@ def pr():
         found = [pr_object(data, full, p["number"]) for p in data.get("prs", [])]
         found = [p for p in found if state == "all" or p["state"].lower() == state]
         found.sort(key=lambda p: -p["number"])
-        return emit([pick(p) for p in found], expr)
+        return emit([pick(p) for p in found[:int(option("--limit", "30"))]], expr)   # gh's own default: 30
     if sub == "view":
         return emit(pick(pr_object(data, full, int(ARGS[2]))), expr)
     die(f"fake gh: unsupported pr call: {' '.join(ARGS)}", kind="pr")

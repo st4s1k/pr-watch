@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### PR lists read every open PR, not the first 30
+- **Fixed** A repo with more than 30 open PRs lost its oldest: they were never checked, shown or reviewed, and one
+  coming back was a "new PR" again (a second notification, a second pass). Every PR list now reads up to 500.
+- **Added** A repo with 500 open PRs or more gets a warning in Errors: the oldest are not watched. A PR left out of
+  such a list keeps its review mark and is never news again; a mark goes only when GitHub says the PR is closed.
+- **Fixed** The review skill reads all of a PR's reviews (up to 100), not the first 30, when it looks for a live
+  lock.
+
 ## v1.42.2 · 2026-10-01
 
 ### The review's status loop survives a blip and ends with its session

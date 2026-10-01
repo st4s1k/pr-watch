@@ -113,7 +113,8 @@ A PR needs a pass when, compared with the last mark:
 Prints nothing when nothing changed. Closed and merged PRs are dropped from the state file.
 With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>": the open PRs that are not the
 reviewer's own (the watcher reads it for its health file), then "# mine <pr> <head> <lines>" for each of the
-reviewer's own open PRs (a push there is reviewed again in private); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
+reviewer's own open PRs (a push there is reviewed again in private), and "# listed <pr> ..." when the PR list came
+back full (prwatch.PR_LIST_LIMIT: older open PRs may be missing from it); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
 "# unreachable <host> <error>" for a host a call could not reach (prwatch.OUT_OF_REACH).
 State: <state_dir>/review/<name>.json: per PR the head, the default branch and the time of the mark, and
 "threads" {open: n, resolved: [thread ids]}, the reviewer's threads at the mark.
@@ -280,26 +281,39 @@ def resolved_reason(threads):
     return f"{who} resolved {len(threads)} of your comments"
 
 
+def still_open(repo, number):
+    """False only when gh says the PR is closed or merged; a read that fails keeps it."""
+    try:
+        return (prwatch.gh(repo["host"], "pr", "view", number, "-R", repo["repo"], "--json", "state") or {}).get(
+            "state", "OPEN") == "OPEN"
+    except Exception:
+        return True
+
+
 def check(config, repo):
     """Lines for one repo, smallest PR first."""
     return check_with_count(config, repo)[0]
 
 
 def check_with_count(config, repo, only=None):
-    """(lines for one repo, smallest PR first; open PRs not by the reviewer). only: that PR's line alone, and
-    only its reviews and threads read."""
+    """(lines for one repo, smallest PR first; open PRs not by the reviewer; the reviewer's own; the PRs listed when
+    the list came back full, else None). only: that PR's line alone, and only its reviews and threads read."""
     path = prwatch.review_state_file(config, repo)
     state = load(path)
     fields = "number,author,headRefOid,title,additions,deletions,isDraft"
+    full = False
     if only is not None:                              # read on its own: also a PR past the list's first page
         pr = prwatch.gh(repo["host"], "pr", "view", str(only), "-R", repo["repo"], "--json", fields + ",state")
         prs = [pr] if pr and pr.get("state") == "OPEN" else []
     else:
-        prs = prwatch.gh(repo["host"], "pr", "list", "-R", repo["repo"], "--state", "open", "--json", fields) or []
+        prs, full = prwatch.open_prs(repo["host"], repo["repo"], fields, repo["name"])
         open_numbers = {str(pr["number"]) for pr in prs}
+        closed = None                                 # a full list may leave out open PRs: ask about each one
+        if full:
+            closed = {number for number in state if number not in open_numbers and not still_open(repo, number)}
         with locked(path):                            # drop closed PRs; write only if something changed
             fresh = load(path)
-            gone = [number for number in fresh if number not in open_numbers]
+            gone = [number for number in fresh if number not in open_numbers and (closed is None or number in closed)]
             for number in gone:
                 del fresh[number]
             if gone:
@@ -358,7 +372,7 @@ def check_with_count(config, repo, only=None):
     others = sum(1 for pr in prs if pr["author"]["login"] != repo["me"])
     mine = [(pr["number"], pr["headRefOid"], pr["additions"] + pr["deletions"]) for pr in prs
             if pr["author"]["login"] == repo["me"]]
-    return [line for _, line in sorted(lines)], others, mine
+    return [line for _, line in sorted(lines)], others, mine, {pr["number"] for pr in prs} if full else None
 
 
 WAITING = "PRs waiting for a review pass (one at a time, smallest first, in that repo's folder):"
@@ -1184,7 +1198,7 @@ def main():
                 config["repos"] if len(sys.argv) == 2 else []:
             retry_locks(config, repo)                     # a lock an end-pass left: one more try
         if len(sys.argv) > 2:
-            lines, count, mine = check_with_count(config, prwatch.find_repo(config, sys.argv[2]),
+            lines, count, mine, listed = check_with_count(config, prwatch.find_repo(config, sys.argv[2]),
                                                   sys.argv[3] if len(sys.argv) > 3 else None)
             for line in lines:
                 print(line)
@@ -1192,6 +1206,8 @@ def main():
                 print(f"# open {count}")
                 for number, head, size in mine:           # your own PRs: a push is reviewed again in private
                     print(f"# mine {number} {head} {size}")
+                if listed is not None:                    # a full list: the PRs it left out are not closed
+                    print("# listed " + " ".join(map(str, sorted(listed))))
             for host, error in (prwatch.OUT_OF_REACH or {}).items():   # a PR's read that gave up, caught here:
                 print(f"# unreachable {host} {error}")                # the watcher's other repos give up too
         else:

@@ -462,6 +462,20 @@ class AuthorNames(unittest.TestCase):
         read = {c["args"][1] for c in box.calls() if c["args"][:1] == ["api"] and c["args"][1].startswith("users/")}
         self.assertEqual(read, {"users/lena", "users/james", "users/sam"}, "only the authors gh pr list gave no name for")
 
+    def test_every_open_pr_shows_not_the_first_30(self):
+        """gh pr list gives 30 without --limit: the oldest open PRs of a repo with more were never shown."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.repo("acme/api", lambda r: r["prs"].extend(
+            {"number": n, "title": f"Change {n}", "author": {"login": "mia"}, "headRefOid": f"{n:040d}"}
+            for n in range(300, 335)))
+        proc, base, token = box.start_server()
+        api = next(r for r in Client(base, token).status()["repos"] if r["name"] == "api")
+        self.assertEqual(len(api["prs"]), 40, "35 new ones and the 5 oldest")
+        self.assertIn(209, [p["number"] for p in api["prs"]])
+        self.assertEqual([c["args"][c["args"].index("--limit") + 1] for c in box.calls() if c["args"][:2] == ["pr", "list"]][:1],
+                         ["500"])
+
 
 class Changes(unittest.TestCase):
     """Each test here gets its own sandbox: they change GitHub (the fake) or the config."""

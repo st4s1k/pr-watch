@@ -180,9 +180,11 @@ def watch(repo, reported):
         text = re.sub(r"^\w*(Error|Exception): ", "", last)[:300]
         prwatch.give_up(repo["host"], text)            # its own calls gave up on the host: the other repos' too
         raise RuntimeError(text)
-    current = []
+    current, listed = [], None
     for line in run.stdout.splitlines():
-        if line.startswith("# open "):
+        if line.startswith("# listed "):                # a full PR list: older open PRs may be missing from it
+            listed = {int(number) for number in line.split()[2:]}
+        elif line.startswith("# open "):
             HEALTH["repos"][repo["name"]]["prs"] = int(line.split()[-1])
         elif line.startswith("# mine "):                 # your own PR: a push there is reviewed again in private
             number, head, size = line.split()[2:5]
@@ -229,6 +231,10 @@ def watch(repo, reported):
         notify(f"{repo['name']}: {len(fresh)} open PR{'s' if len(fresh) > 1 else ''} to review",
                url=f"https://{repo['host']}/{repo['repo']}/pulls", group=repo["name"],
                subtitle=f"review: {prwatch.FIRST_LOOK}")
+    if listed is not None:                             # a PR a full list left out keeps its lines: not news again
+        left_out = [line for line in reported.get(repo["name"], [])   # once it is back in the list
+                    if line.startswith("PR ") and int(line.split()[1]) not in listed and line not in current]
+        current += left_out
     return current
 
 

@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Every failing check is a pill: red when required, amber when not.
+Next: Reviews at once: choose how many run side by side, per line.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,13 +43,7 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Every failing check is a pill: red when required, amber when not.** *(M · behaviour)* The maintainer: "CI red
-   should ignore PR size labeler, its non blocking", then "we can display all the checks that fail, even those non
-   required, but with another color, not red" (auth#210 sat under Author must fix with only the labeler failing). One
-   pill per failing check, its click = GitHub's Details; only a red (required) one makes Author must fix. Spec:
-   `~/Workspace/pr-watch-tools/specs/checkpills.md`.
-
-2. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
+1. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
    queues as well, just like horizontal scaling with pods, I want to choose how many agents work at the same time for
    given jobs, like PR reviews and My PRs". Two lines, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
    set on the Review line panel and in Settings; each pass in its own worktree. Spec:

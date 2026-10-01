@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Every failing check is a pill: red when required, amber when not
+- **Changed** Each failing check on a card has its own pill, named as on GitHub; a click opens its **Details**.
+  Red: GitHub requires the check, so it blocks the merge. Amber: not required (a size labeler, a notification).
+- **Changed** Only a red one makes *"Author must fix: test red"*, naming the check. A PR with only an amber check
+  stays where it was (Your turn, ready, approved).
+- **Changed** Several failing checks: the required ones first; past 3, "+2 more" with the rest on hover. Running
+  checks: one **Checks running** pill.
+- **Changed** The checks come from GitHub's own list under the PR, one query per PR in place of the workflow runs
+  read. A check run again counts with its newest run only.
+- **Changed** The review counts only required checks as red, and names them.
+- **Changed** No more "Author should rebase: CI ran on old main": the repo's **Stale main** check says that.
+
 ## v1.41.3 · 2026-10-01
 
 ### Show all has Show less

@@ -10,8 +10,8 @@ sandbox copies the fixtures (`{{now}}`, `{{now-<N>m}}`, `{{now-<N>h}}`, `{{hhmm-
 | | #203 | quiet: approved by you, nothing new |
 | | #212 | quiet: draft |
 | | #215 | your turn: new PR, the smallest (listed first) |
-| acme/web (`web`) | #77 | author's turn; CI ran on old main |
-| | #80 | author's turn: a real change request from anna (8001), a hold the old Stale-main guard left (8002), and the repo's own "Stale main" status red |
+| acme/web (`web`) | #77 | author's turn: nothing new since your last look |
+| | #80 | author's turn: a real change request from anna (8001), a hold the old Stale-main guard left (8002), the repo's own "Stale main" status red, its required "test" check red and its "PR Size Labeler" (not required) amber |
 | | #81 | author's turn: merge conflicts |
 
 `state-seed/actions.txt` also holds the old guard's holds and releases (web #74, api #205), so Recent has two pages.

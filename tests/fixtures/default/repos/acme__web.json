@@ -22,7 +22,9 @@
   "0770000000000000000000000000000000000077": [{"name": "test", "status": "completed", "conclusion": "success", "html_url": "https://github.com/acme/web/actions/runs/77",
      "pull_requests": [{"base": {"sha": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"}}]}],
   "0800000000000000000000000000000000000080": [{"name": "test", "status": "completed", "conclusion": "failure", "html_url": "https://github.com/acme/web/actions/runs/80",
-     "pull_requests": [{"base": {"sha": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"}}]}]
+     "pull_requests": [{"base": {"sha": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"}}]},
+    {"name": "PR Size Labeler", "status": "completed", "conclusion": "failure", "required": false,
+     "html_url": "https://github.com/acme/web/actions/runs/81"}]
  },
  "issue_comments": {}, "review_comments": {}
 }

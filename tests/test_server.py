@@ -139,10 +139,11 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(pr(d, "api", 203)["turn"], "done")
         self.assertEqual(pr(d, "api", 212)["turn"], "done")
         self.assertEqual(pr(d, "web", 77)["turn"], "author")
-        self.assertEqual(pr(d, "web", 77)["reason"], "Author should rebase: CI ran on old main")
+        self.assertEqual(pr(d, "web", 77)["reason"], "Nothing new since your last look",
+                         "its CI ran on an old main: the repo's Stale main check says that, not pr-watch")
         self.assertEqual(pr(d, "web", 80)["reason"], "Author must fix: changes requested by anna",
                          "a hold the old guard left is no finding; a change request comes before Stale main")
-        self.assertEqual((pr(d, "web", 80)["staleMain"]["state"], pr(d, "web", 80)["ci"]["url"]),
+        self.assertEqual((pr(d, "web", 80)["staleMain"]["state"], pr(d, "web", 80)["ci"]["failing"][0]["url"]),
                          ("red", "https://github.com/acme/web/actions/runs/80"), "its own CI run apart from the Stale main check")
         self.assertEqual(pr(d, "web", 81)["reason"], "Author must fix conflicts")
         self.assertFalse(any(p["number"] == 199 for r in d["repos"] for p in r["prs"]), "own PR shown")
@@ -164,7 +165,7 @@ class Dashboard(unittest.TestCase):
 
     def test_links_need_no_new_calls(self):
         d = self.data
-        self.assertEqual(pr(d, "web", 80)["ci"]["url"], "https://github.com/acme/web/actions/runs/80")
+        self.assertEqual(pr(d, "web", 80)["ci"]["failing"][0]["url"], "https://github.com/acme/web/actions/runs/80")
         self.assertEqual(pr(d, "web", 80)["staleMain"]["url"], "https://github.com/acme/web/actions/runs/8000")
         self.assertTrue(pr(d, "api", 214)["lock"]["url"].endswith("/pull/214#pullrequestreview-71401"))
         held = next(item for item in d["timeline"] if "(old Stale-main guard)" in item["short"])
@@ -438,7 +439,7 @@ class AuthorNames(unittest.TestCase):
             json.dump([{"match": "users/lena", "times": 5, "error": "gh: Server Error (HTTP 500)"}], out)
         data = serve("2026-10-09T10:00:02Z")               # the next week's read fails: the name read before stays
         self.assertEqual(pr(data, "web", 77)["authorName"], "Lena Kim-Stone")
-        self.assertEqual(pr(data, "web", 77)["reason"], "Author should rebase: CI ran on old main")
+        self.assertEqual(pr(data, "web", 77)["reason"], "Nothing new since your last look")
         self.assertEqual([c for c in box.calls() if c["args"][:2] == ["api", "users/lena"] and c.get("flaky")][-1:],
                          [c for c in box.calls() if c["args"][:2] == ["api", "users/lena"]][-1:], "read, failed")
 
@@ -503,14 +504,34 @@ class Changes(unittest.TestCase):
             self.assertEqual(json.load(source), {"model": "yours"})
         self.assertFalse(os.path.exists(os.path.join(self.box.home, "code")), "nothing in a repo folder")
 
-    def test_a_card_marks_the_check_the_approval_does_not_wait_for(self):
-        self.box.edit_config(lambda c: c.update(approval_skip_checks=["deploy"]))
-        self.box.repo("acme/web", lambda r: r["runs"]["0770000000000000000000000000000000000077"].insert(0, {
-            "name": "Deploy", "status": "in_progress", "conclusion": None, "html_url": "https://github.com/acme/web/actions/runs/78",
-            "pull_requests": [{"base": {"sha": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"}}]}))
-        ci = pr(self.restart(), "web", 77)["ci"]
-        self.assertEqual([(r["name"], r["state"], r["waited"]) for r in ci["runs"]],
-                         [("Deploy", "running", False), ("test", "green", True)])
+    def test_every_failing_check_is_named_and_only_a_required_one_is_ci_red(self):
+        """The maintainer: "CI red should ignore PR size labeler, its non blocking", then "we can display all the checks
+        that fail, even those non required, but with another color, not red". The checks come from GitHub's own list
+        under the PR, each with whether GitHub requires it; only a required one that fails makes Author must fix."""
+        head = "0770000000000000000000000000000000000077"
+        run = lambda name, conclusion, required, n: {
+            "__typename": "CheckRun", "name": name, "status": "COMPLETED", "conclusion": conclusion,
+            "detailsUrl": f"https://github.com/acme/web/actions/runs/9{n}/job/{n}", "isRequired": required,
+            "completedAt": "2026-01-01T09:0%d:00Z" % n}
+        labeler, test = run("PR Size Labeler", "FAILURE", False, 1), run("test", "FAILURE", True, 2)
+        self.box.repo("acme/web", lambda r: r.update(checks={head: [labeler]}))
+        self.assertEqual(pr(self.restart(), "web", 77)["reason"], "Nothing new since your last look", "no CI red")
+        self.box.repo("acme/api", lambda r: r.update(checks={"2090000000000000000000000000000000000209": [
+            labeler, run("build", "SUCCESS", True, 3)]}))
+        card = pr(self.restart(), "api", 209)
+        self.assertEqual((card["turn"], card["reason"]), ("me", "James Okafor replied"),
+                         "a check GitHub does not require leaves the PR where it was")
+        self.assertEqual((card["ci"]["state"], card["ci"]["failing"]),
+                         ("amber", [{"name": "PR Size Labeler", "required": False, "at": "2026-01-01T09:01:00Z",
+                                     "url": "https://github.com/acme/web/actions/runs/91/job/1"}]))
+        self.box.repo("acme/web", lambda r: r.update(checks={head: [labeler, test]}))
+        card = pr(self.restart(), "web", 77)
+        self.assertEqual((card["turn"], card["reason"], card["ci"]["state"]), ("author", "Author must fix: test red", "red"))
+        self.assertEqual([(c["name"], c["required"]) for c in card["ci"]["failing"]],
+                         [("test", True), ("PR Size Labeler", False)], "required first")
+        self.assertEqual(card["since"], "2026-01-01T09:02:00Z", "when the required check went red")
+        self.assertEqual([c["args"][:2] for c in self.box.calls() if "actions/runs?" in " ".join(c["args"])], [],
+                         "no workflow runs read: the checks query replaces it")
 
     def test_a_finding_that_starts_like_a_hold_is_a_finding(self):
         finding = "Checks ran against the old schema only. Please add a migration test."

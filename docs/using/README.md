@@ -17,7 +17,11 @@ lately) shows an example tagged **Example**, for that stop only. Again any time 
 - **Your turn** is on top, smallest first. One colour per card; each says why, and how long ago that happened (amber
   after 3 h).
 
-**Jump to a PR.** Click the card title, a pill (CI red, Stale main, a change request) or a row in **Recent**.
+**Jump to a PR.** Click the card title, a pill (a failing check, Stale main, a change request) or a row in **Recent**.
+
+- Each failing check has its own pill, named as on GitHub; a click opens what GitHub's **Details** opens. Red: GitHub
+  requires the check, so it blocks the merge, and the card says *"Author must fix: test red"*. Amber: not required
+  (a size labeler, a notification); the PR stays where it was.
 
 - **Recent** shows 5 a page, newest first, with **Previous** / **Next**.
 - A notification link like `#api/209` opens that card on the dashboard.
@@ -178,7 +182,7 @@ Whether a PR's checks ran on the latest main is the repo's own business: a **Sta
 commit status of that name on the PR's head. pr-watch holds no PR.
 
 - A card shows that status when it is red: a red **Stale main** pill (a click opens the run, as GitHub's Details
-  does) and *"Author must update the branch: main moved"*. It is not counted as CI red.
+  does) and *"Author must update the branch: main moved"*. It is not among the check pills.
 - Your own PR behind main says so on **My PRs**, with a prompt to rebase (see there).
 - Reviews never wait for it, as for CI. A required check blocks the merge by itself.
 - pr-watch had its own Stale-main guard before. The first check after the update releases the holds it left standing

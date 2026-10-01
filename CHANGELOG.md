@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.32.2 · 2026-10-01
 
 ### No more "prevented from modifying apps" pop-ups, take two
 - **Fixed** macOS no longer says "PR Watch was prevented from modifying apps" while your own tmux sessions build or update an app. Review sessions ran on your default tmux server; when pr-watch had started that server, macOS counted everything on it as PR Watch's. They now run on pr-watch's own tmux server, started from your home folder, never from inside the app.

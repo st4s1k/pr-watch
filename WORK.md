@@ -43,13 +43,19 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **My PRs: the findings panel reads cleanly.** *(S · bug)* The maintainer: "this doesn't look good" (findings' code
+1. **Remove the Stale-main guard from the app.** *(L · feature · top, the maintainer's call)* The maintainer: "it's
+   unrelated to this app", then "queue top removal of this feature in the app ... after the branches are merged" (the
+   "Stale main" workflow is merged in all 5 team repos since 2026-10-01 11:41). The guard goes everywhere (holds,
+   switches, Unblock, prompts, ctl commands, docs, DECISIONS); the update releases this install's own standing holds
+   once; a card shows a repo's red "Stale main" status as an amber pill, not as CI red. Spec:
+   `~/Workspace/pr-watch-tools/specs/removeguard.md`.
+2. **My PRs: the findings panel reads cleanly.** *(S · bug)* The maintainer: "this doesn't look good" (findings' code
    boxes overlapped the next finding, file paths ran past the card, code lines were cut behind a thick scrollbar, the
    session line wrapped, an all-caps band heading). Findings in normal flow, file name with a muted folder that wraps,
    code that wraps (folded past ~12 lines), the usual session line, "My PRs 8" with a short muted line. Spec:
    `~/Workspace/pr-watch-tools/specs/mineview.md`.
 
-2. **A session that dies says why; a private one never mentions a claim or lock.** *(S · bug)* The maintainer: "check
+3. **A session that dies says why; a private one never mentions a claim or lock.** *(S · bug)* The maintainer: "check
    error log claim lock came off or something" (a My PRs private review of a PR ended 28 s after it started;
    the error said its claim and lock came off, though a private review has neither, and nothing said why). Sessions keep
    their last screen and exit status for the error; private reviews get their own folder per PR. Spec:

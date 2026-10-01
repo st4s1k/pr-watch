@@ -27,6 +27,8 @@ while someone looks at it.
     GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age,
                            and the session that claimed its review pass), the session that watches the events,
                            timeline (GitHub data cached for 20 s; a repo that fails keeps its last good PRs)
+    GET  /api/whatsnew     ?since=v1.2.0: the CHANGELOG.md sections the running version brought since that one, newest
+                           first ({ok, entries}; update.whats_new): What's new as it opens by itself after an update
     GET  /api/live         the reviewing cards of the passes this Mac runs, from local files only (no GitHub call):
                            {running, cards: {"web#77": {lock, reason}}}; the page asks every 3 s (live())
     POST /api/action       {"action": "shutdown" [, "review": "finish"|"stop"] | "power-on"}:
@@ -65,6 +67,8 @@ while someone looks at it.
                            every 5 min only look for updates, so only Check now starts a check; with "after": true
                            it sets after_hours_interval instead (the pill's after-hours part; 0: Manual after
                            hours), or
+                           {"action": "whats-new", "on": true|false}: What's new opens by itself after an update
+                           (update_show_whats_new; false: a short note instead), or
                            {"action": "take-watcher"}: the LaunchAgent ran another copy of pr-watch (watcher
                            "elsewhere" in the status); its plist is rewritten for this copy and reloaded
                            (only this and Install move the watcher between copies).
@@ -1433,6 +1437,31 @@ def update_info():
         return update.status(prwatch.load(allow_missing=True))
     except Exception as failure:                          # e.g. not a git checkout: no badge, no button
         return {"error": str(failure)[:200]}
+
+
+def whats_new(since):
+    """GET /api/whatsnew: the release sections since the version a page last showed (update.whats_new)."""
+    try:
+        return {"ok": True, "entries": update.whats_new(since)}
+    except Exception as failure:                          # e.g. not a git checkout: the page shows the running one
+        return {"ok": False, "entries": [], "message": str(failure)[:200]}
+
+
+def set_whats_new(on):
+    """What's new's "Don't show this after updates" (on false) and Settings' switch: update_show_whats_new in
+    config.json; missing means on. Returns (ok, message)."""
+    if not isinstance(on, bool):
+        return False, "on: true or false"
+    if not config_exists():
+        return False, "no config.json yet: run the setup first"
+    said = "What's new opens after an update" if on else "after an update: a short note, not What's new"
+    if DRY_RUN:
+        return True, f"would say: {said} (dry run)"
+    raw = prwatch.read_raw()
+    raw["update_show_whats_new"] = on
+    prwatch.save_config(raw, by="dashboard: What's new")
+    use_settings(prwatch.load())
+    return True, said
 
 
 def look_for_update():
@@ -3096,6 +3125,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, status(fresh=query.get("fresh") == ["1"]))   # fresh: the grey page's Retry, waits for a read
         elif path == "/api/live":
             self.send(200, live())
+        elif path == "/api/whatsnew":
+            self.send(200, whats_new((query.get("since") or [""])[0]))
         elif path == "/api/summary":
             self.send(200, menu_summary())
         elif path == "/api/config":
@@ -3263,6 +3294,10 @@ class Handler(BaseHTTPRequestHandler):
         if action == "run":
             ok, message = run_check()
             self.send(200 if ok else 409, {"ok": ok, "message": message, "status": status(fresh=ok)})
+            return
+        if action == "whats-new":
+            ok, message = set_whats_new(request.get("on"))
+            self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action == "hours":
             ok, message = set_hours(request.get("from"), request.get("to"), request.get("on"))

@@ -2342,22 +2342,32 @@ class Pages(unittest.TestCase):
         self.assertEqual([page.js(line), page.js(red)], ["", []], "a repo in the list: fixed")
         self.assertEqual(page.errors(), [])
 
-    def test_a_card_names_a_running_check_the_approval_does_not_wait_for(self):
+    def test_a_card_has_a_pill_per_failing_check_red_when_required_amber_when_not(self):
+        """One pill per failing check, named as on GitHub, its link the check's Details; red when GitHub requires it,
+        amber when not; required first; past 3, "+2 more" with the rest on hover. Running: one muted pill."""
         page = self.page()
 
-        def pills(runs, state="running"):
-            return page.js("((runs, state) => { const box = document.createElement('div');"
+        def pills(ci):
+            return page.js("(ci => { const box = document.createElement('div');"
                            " box.innerHTML = cardOf({repo: 'web', number: 1, title: 't', url: 'https://x/pull/1', turn: 'author',"
-                           " reason: 'r', ci: {state, url: 'https://x/runs/1', runs}});"
-                           " return [...box.querySelectorAll('.pill')].map(p => [p.textContent.trim(), p.title]); })("
-                           + json.dumps(runs) + ", " + json.dumps(state) + ")")
-        deploy = {"name": "Deploy", "state": "running", "waited": False, "url": "https://x/runs/2"}
-        self.assertEqual(pills([deploy, {"name": "Lint", "state": "green", "waited": True}]),
-                         [["Deploy running", "The review does not wait for it"]])
-        self.assertEqual(pills([deploy, {"name": "Lint", "state": "running", "waited": True}]), [["CI running", "The run"]])
-        self.assertEqual(pills([deploy, {"name": "Lint", "state": "red", "waited": True}], "red"),
-                         [["CI red", "The failing run"]], "a red check is never hidden behind the skipped one")
-        self.assertEqual(pills([{"name": "test", "state": "running"}]), [["CI running", "The run"]], "a server without the key")
+                           " reason: 'r', ci});"
+                           " return [...box.querySelectorAll('.pill')].map(p => [p.textContent.trim(), p.className,"
+                           " p.getAttribute('href'), p.title]); })(" + json.dumps(ci) + ")")
+        check = lambda name, required: {"name": name, "required": required, "url": f"https://x/runs/{name}/job/1"}
+        self.assertEqual(pills({"state": "amber", "failing": [check("PR Size Labeler", False)], "running": 0}),
+                         [["PR Size Labeler", "pill amber", "https://x/runs/PR Size Labeler/job/1",
+                           "PR Size Labeler failed. Not required: it does not block the merge"]])
+        self.assertEqual(pills({"state": "red", "failing": [check("test", True), check("labeler", False)], "running": 1}),
+                         [["test", "pill red", "https://x/runs/test/job/1",
+                           "test failed. GitHub requires it: it blocks the merge"],
+                          ["labeler", "pill amber", "https://x/runs/labeler/job/1",
+                           "labeler failed. Not required: it does not block the merge"],
+                          ["Checks running", "pill ", "https://x/pull/1/checks", "The PR's checks, on GitHub"]])
+        many = pills({"state": "red", "failing": [check(n, n in "ab") for n in "abcde"]})
+        self.assertEqual([p[:3] for p in many[3:]], [["+2 more", "pill amber", None]])
+        self.assertEqual(many[3][3], "d (not required), e (not required)")
+        self.assertEqual([p[0] for p in many[:3]], ["a", "b", "c"])
+        self.assertEqual(pills({"state": "green", "failing": [], "running": 0}), [])
         self.assertEqual(page.errors(), [])
 
     def test_a_card_shows_the_repos_stale_main_check_as_a_red_pill_not_ci_red(self):
@@ -2369,8 +2379,8 @@ class Pages(unittest.TestCase):
                        " !!c.querySelector('[data-unblock]')])(document.getElementById('pr-web-80'))")
         self.assertEqual(card[0][0], ["Stale main", "pill red", "https://github.com/acme/web/actions/runs/8000"])
         self.assertFalse([pill for pill in card[0] if pill[0].startswith("Held")], card[0])
-        self.assertEqual([pill[2] for pill in card[0] if pill[0] == "CI red"], ["https://github.com/acme/web/actions/runs/80"],
-                         "its own CI run, not the Stale main check")
+        self.assertEqual([pill[1:] for pill in card[0] if pill[0] == "test"],
+                         [["pill red", "https://github.com/acme/web/actions/runs/80"]], "its own CI run, not the Stale main check")
         self.assertFalse(card[1])
         self.assertIn("update the branch", page.js("document.querySelector('#pr-web-80 .pill').title"))
         self.assertEqual(page.js("(c => c.querySelector('.why').textContent.split(' · ')[0])(document.getElementById('pr-web-80'))"),
@@ -2585,7 +2595,7 @@ class Pages(unittest.TestCase):
                     card = page.js("(c => [c.closest('.band.me') !== null, c.querySelector('.title').textContent,"
                                    " [...c.querySelectorAll('.pill')].map(p => p.textContent), [...c.querySelectorAll('button')].map(b => b.textContent),"
                                    " getComputedStyle(document.querySelector('.band.me .clear')).display])(document.querySelector('#prs .card.tourex'))")
-                    self.assertEqual(card, [True, "Add a retry to the payment call", ["CI red"], ["Approve", "Review now"], "none"])
+                    self.assertEqual(card, [True, "Add a retry to the payment call", ["test", "PR Size Labeler"], ["Approve", "Review now"], "none"])
                     page.js("render(); 0")                # the page is drawn again: the example stays
                     self.assertEqual(page.js("document.querySelectorAll('#prs .card.tourex').length"), 1)
                     page.js("document.querySelectorAll('.tourex button, .tourex a').forEach(b => b.click()); 0")

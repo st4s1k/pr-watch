@@ -310,6 +310,7 @@ gh api repos/<owner/repo>/pulls/<pr>/reviews --input <review-file> --jq .id
 gh api repos/<owner/repo>/branches/main --jq .commit.sha
 gh api "repos/<owner/repo>/actions/runs?head_sha=<head>&event=pull_request" --jq '.workflow_runs[] | [.name, .pull_requests[0].base.sha, .conclusion]'
 gh pr checks <pr> -R <owner/repo> --json workflow,name,bucket
+gh pr checks <pr> -R <owner/repo> --required --json name,bucket,link
 ```
 
 A next round: the threads, a reply (its text in a file), a resolve, a delete, a round's review folded away.
@@ -408,8 +409,9 @@ and the "your turn" count in the menu bar:
 - Cards in bands, one colour per card by whose turn it is: Your turn (smallest first), Reviewing now (step,
   6-part bar, "waiting for", age of the lock; amber after 5 min, red "Lock stuck" after 10), Author's
   turn, Quiet (approved, drafts; folded). Each card: repo tag, one plain sentence with its age ("james
-  replied · 48 min"), pills only for the repo's Stale main check (amber: the author updates the branch; never
-  counted as CI red), CI red, conflicts and change requests, each linked.
+  replied · 48 min"), pills for the repo's Stale main check (the author updates the branch; never counted as CI
+  red), each failing check (red when GitHub requires it, amber when not; its link is the check's Details),
+  conflicts and change requests, each linked.
 - Settings (gear icon): every key of config.json, validated before saving (each repo readable with gh,
   and gh logged in as "me"), previous version kept as `config.json.bak` ("Undo last save"); asks before
   dropping unsaved edits; "Re-run setup" opens the wizard.
@@ -681,6 +683,9 @@ for many minutes on a queued security scan before posting its verdict).
 - **A check that is already red when you post**: read why. Red because of the PR's own code (a test it breaks, a
   scan finding in its files): a finding, no approval. Red for infra (the runner, a mirror, a flaky job): approve on
   the code and say so in one short line of the approval.
+- **Only a check GitHub requires counts as red** (`gh pr checks <pr> --required`; the Stale main check aside, below). A red check it does not require
+  (a size labeler, a notification) is no finding, holds no approval and gets no line; name a red check by its name
+  ("test red"), never "CI red". Why: the maintainer: "CI red should ignore PR size labeler, its non blocking".
 - `approval_skip_checks` (`$SKIP`) no longer changes anything: the approval waits for no check.
 - **The repo's Stale main check red**: one line in the triage note; the approval still goes up (above).
 
@@ -774,7 +779,7 @@ Then post the real outcome, re-checking `state` first:
   blank, so there is nothing left to write. Never recap what the PR does, what the author fixed, or what
   you checked and found correct — they know what they wrote, and a recap is the same noise as a triage
   note saying nothing is wrong. If one thing is still genuinely outstanding for someone else, that one
-  thing is the entire body and nothing else goes near it. CI red for reasons the PR did not cause (a base
+  thing is the entire body and nothing else goes near it. A required check red for reasons the PR did not cause (a base
   scan flake) is named there too.
 - **Findings** — a `COMMENT` review carrying them, plus the triage note. Comments inform; they do not
   hard-block, which is what the dismissal is for.

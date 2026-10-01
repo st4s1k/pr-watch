@@ -72,6 +72,12 @@ shipped is in `CHANGELOG.md`.
 - **A check's pill opens what GitHub's Details opens for that check, nothing else.**
   Why: the maintainer: "badges reflect CI checks and when I click on them it is the same as if I was clicking
   details in github".
+- **A check's pill is red when GitHub requires it, amber when not; only a red one makes Author must fix.** One pill
+  per failing check, named as on GitHub, its click its Details; required first, past 3 "+N more". The review reads
+  the required ones only, and names the check, never "CI red".
+  Why: the maintainer: "CI red should ignore PR size labeler, its non blocking", then "we can display all the checks
+  that fail, even those non required, but with another color, not red" (a PR sat under Author must fix with only
+  the labeler failing).
 - **Authors can overrule any finding by resolving its thread.** A resolved thread is never raised again.
 - **Leaving a setup run again saves nothing; a first setup has no Cancel.** Cancel, Escape and closing the app's
   window go back to the dashboard, and ask first only when something changed. Only Install saves.

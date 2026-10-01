@@ -249,8 +249,6 @@ INTERVAL_PRESETS = (0, 60, 300, 900, 1800, 3600)    # the header's Manual (0) 1m
 PLIST_KEYS = ("label", "state_dir", "check_interval")   # the settings the watcher's plist is made of (render_plist)
 SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
 PRESETS_FILE = os.environ.get("PR_WATCH_PRESETS") or os.path.join(REPO_DIR, "presets", "default-presets.json")
-NOT_CI = ("slack", prwatch.STALE_MAIN)                # notification workflows are not checks, nor is the repo's own
-                                                     # Stale main workflow: its status shows on its own (stale_main_of)
 LOCK_STEP = re.compile(r"reviewing: step (\d+) of (\d+), (\w+)")
 LOCK_UPDATED = re.compile(r"Updated (\d{1,2}):(\d{2}) UTC")
 LOCK_WAITING = re.compile(r"\*\*Waiting for:\*\*\s*(.+)")
@@ -512,42 +510,66 @@ def health_of(w, health, now=None, fetch=None, looks=False, hosts=None):
 
 # ---------- GitHub data ----------
 
-def runs_of(config, head):
-    """The PR head's pull_request workflow runs, newest first."""
-    return (gh(config["host"], "api", f"repos/{config['repo']}/actions/runs?head_sha={head}&event=pull_request&per_page=30")
-            or {}).get("workflow_runs", [])
+CHECKS = """query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) { commits(last: 1) { nodes { commit {
+    statusCheckRollup { contexts(first: 100) { nodes { __typename
+      ... on CheckRun { name status conclusion detailsUrl startedAt completedAt isRequired(pullRequestNumber: $number)
+                        checkSuite { workflowRun { workflow { name } } } }
+      ... on StatusContext { context state description targetUrl createdAt isRequired(pullRequestNumber: $number) }
+    } } } } } } } } }"""
 
 
-def ci_of(runs, main, skip=()):
-    """The CI of a PR head, one entry per workflow. skip: the checks the approval does not wait for
-    (approval_skip_checks); these are workflow runs, so a listed workflow name marks its run "waited": false (case
-    aside)."""
-    skipped = {name.lower() for name in skip}
-    newest = {}
-    for run in runs:                                      # newest first; keep one per workflow
-        if any(word in run["name"].lower() for word in NOT_CI):
+def checks_of(config, number):
+    """The checks on a PR's head, as GitHub lists them under the PR (check runs and commit statuses), each with
+    whether GitHub requires it for this PR's merge: one GraphQL query. The first 100 only: no PR has more."""
+    owner, name = config["repo"].split("/")
+    found = gh(config["host"], "api", "graphql", "-f", f"query={CHECKS}", "-f", f"owner={owner}", "-f", f"name={name}",
+               "-F", f"number={number}") or {}
+    nodes = (((found.get("data") or {}).get("repository") or {}).get("pullRequest") or {}).get("commits", {}).get("nodes")
+    rollup = (nodes or [{}])[0].get("commit", {}).get("statusCheckRollup") or {}
+    return (rollup.get("contexts") or {}).get("nodes") or []
+
+
+def check_state(item):
+    """red, running or green, for a check run (status, conclusion) or a commit status (state)."""
+    if "context" in item:                                 # a commit status: SUCCESS, PENDING, EXPECTED, FAILURE, ERROR
+        return {"SUCCESS": "green", "PENDING": "running", "EXPECTED": "running"}.get(item.get("state"), "red")
+    if item.get("status") != "COMPLETED":
+        return "running"
+    return "green" if item.get("conclusion") in ("SUCCESS", "NEUTRAL", "SKIPPED") else "red"
+
+
+def ci_of(contexts):
+    """The checks of a PR head (checks_of): "failing", one entry per failing check {name, required, url (its Details
+    on GitHub), at}, required first; "state": red (a check GitHub requires fails: the author must fix it), running,
+    amber (only checks it does not require fail), green or none; "running": how many still run. The repo's Stale main
+    check is left out: it shows on its own (stale_main_of)."""
+    newest = {}                                           # a run again (a new event, a re-run) leaves the old one
+    for item in contexts or []:                           # listed: the newest per workflow and name counts
+        name = str(item.get("context") or item.get("name") or "").strip()
+        if not name or name.lower() == prwatch.STALE_MAIN:
             continue
-        newest.setdefault(run["name"], run)
-    if not newest:
-        return {"state": "none", "onLatestMain": None, "runs": [], "url": None, "redAt": None}
-    states = []
-    for run in newest.values():
-        if run["status"] != "completed":
-            states.append("running")
-        elif run["conclusion"] in ("success", "skipped", "neutral"):
-            states.append("green")
-        else:
-            states.append("red")
-    bases = [run["pull_requests"][0]["base"]["sha"] for run in newest.values() if run.get("pull_requests")]
-    listed = [{"name": name, "state": s, "url": run.get("html_url"), "at": run.get("updated_at") or run.get("created_at"),
-               "waited": name.lower() not in skipped} for (name, run), s in zip(newest.items(), states)]
-    waited = [r["state"] for r in listed if r["waited"]]  # running wins, but a skipped check never hides a red one
-    state = "running" if "running" in waited else ("red" if "red" in states else
-                                                   "running" if "running" in states else "green")
-    failing = next((r for r in listed if r["state"] == "red"), None)
-    return {"state": state, "onLatestMain": all(base == main for base in bases) if bases else None,
-            "runs": listed, "url": failing["url"] if failing else (listed[0]["url"] if listed else None),
-            "redAt": failing["at"] if failing else None}
+        workflow = (((item.get("checkSuite") or {}).get("workflowRun") or {}).get("workflow") or {}).get("name")
+        started = item.get("startedAt") or item.get("createdAt") or ""
+        if (workflow, name) in newest and newest[(workflow, name)][0] > started:
+            continue
+        newest[(workflow, name)] = (started, {
+            "name": name, "state": check_state(item), "required": bool(item.get("isRequired")),
+            "url": item.get("detailsUrl") or item.get("targetUrl"),
+            "at": item.get("completedAt") or item.get("startedAt") or item.get("createdAt")})
+    checks = [check for _, check in newest.values()]
+    failing = sorted((dict(name=c["name"], required=c["required"], url=c["url"], at=c["at"])
+                      for c in checks if c["state"] == "red"), key=lambda c: not c["required"])
+    running = sum(c["state"] == "running" for c in checks)
+    required = [c for c in failing if c["required"]]
+    state = "none" if not checks else "red" if required else "running" if running else "amber" if failing else "green"
+    return {"state": state, "failing": failing, "running": running, "redAt": required[0]["at"] if required else None}
+
+
+def red_names(ci):
+    """The failing checks GitHub requires, for a sentence: "test", "test, lint", "test, lint, build and 2 more"."""
+    names = [c["name"] for c in (ci or {}).get("failing") or [] if c.get("required")]
+    return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "") if names else "CI"
 
 
 is_lock = prwatch.is_lock                             # the lock's exact format, never the bare word "reviewing"
@@ -788,7 +810,7 @@ def repo_data(config, pool):
             for pr in sorted(listed, key=lambda p: p["number"]) if pr["author"]["login"] == config["me"]]
     pending = pool.submit(waiting, config["name"])
     reads = {pr["number"]: (pool.submit(gh, host, "api", f"repos/{repo}/pulls/{pr['number']}/reviews?per_page=100"),
-                            pool.submit(runs_of, config, pr["headRefOid"])) for pr in others}
+                            pool.submit(checks_of, config, pr["number"])) for pr in others}
     authors_of = {pr["author"]["login"]: pr["author"] for pr in others}
     names = {login: pool.submit(author_name, host, author) for login, author in authors_of.items()}
     main = head.result()["sha"]
@@ -800,7 +822,7 @@ def repo_data(config, pool):
     prs = []
     for pr in others:
         facts = review_facts(config, pr["number"], reads[pr["number"]][0].result() or [], pr["url"])
-        ci = ci_of(reads[pr["number"]][1].result(), main, SETTINGS["approval_skip_checks"])
+        ci = ci_of(reads[pr["number"]][1].result())
         prs.append(dict(facts, **{
             "number": pr["number"], "title": pr["title"], "author": pr["author"]["login"], "url": pr["url"],
             "authorName": names[pr["author"]["login"]].result(),
@@ -1036,14 +1058,12 @@ def reason_of(pr, turn):
         if stale(pr):                                     # the repo's own Stale main check, not CI: an update
             return f"Author must update the branch: {branch} moved"   # runs the checks again anyway
         if ci.get("state") == "red":
-            return "Author must fix: CI red"
+            return f"Author must fix: {red_names(ci)} red"
         if pr.get("myOpenThreads"):
             count = pr["myOpenThreads"]
             open_text = "your comment is open" if count == 1 else f"your {count} comments are open"
             return (f"Approved by others · {open_text}" if pr.get("reviewDecision") == "APPROVED"
                     else f"Author's turn: {open_text}")
-        if ci.get("onLatestMain") is False:
-            return f"Author should rebase: CI ran on old {branch}"
         return "Nothing new since your last look"
     return "Draft" if pr.get("draft") else "Approved"
 
@@ -1113,8 +1133,6 @@ def since_of(pr, turn, events, marked=None):
             return pr["staleMain"].get("at") or newest_event
         if (pr.get("ci") or {}).get("state") == "red":
             return (pr.get("ci") or {}).get("redAt") or newest_event
-        if (pr.get("ci") or {}).get("onLatestMain") is False:
-            return newest_event
         return marked or newest_event                     # "Nothing new since your last look"
     return newest_event
 

@@ -109,8 +109,8 @@ More on each:
   - Always at their latest main: `bin/refs.py sync` fetches them, and reads go to `origin/<default branch>` at the
     commit fetched, never to the folder's files. Nothing there is pulled, checked out or reset.
   - ⚙ Settings shows each one's last fetch ("fetched 5 min ago · main at abc1234") with **Fetch now**.
-- **`approval_skip_checks`**: the review waits for no check, so this is not in ⚙ Settings. A card still names such a
-  check while only it runs and no check is red ("Deploy running").
+- **`approval_skip_checks`**: the review waits for no check, so this is not in ⚙ Settings. A card's check pills
+  follow GitHub's own required checks instead: red when required, amber when not.
 
 ## Team presets
 

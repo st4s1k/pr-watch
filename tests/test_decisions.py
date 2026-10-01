@@ -635,35 +635,66 @@ class Turns(unittest.TestCase):
         self.assertEqual(said(staleMain={"state": "red"}, ci={"state": "red"}), "Author must update the branch: main moved",
                          "an update runs the checks again anyway")
         self.assertEqual(said(changesRequested=True, changesBy=["anna"]), "Author must fix: changes requested by anna")
-        self.assertEqual(said(ci={"state": "red"}), "Author must fix: CI red")
+        red = lambda *names: {"state": "red", "failing": [{"name": n, "required": True} for n in names]
+                              + [{"name": "labeler", "required": False}]}
+        self.assertEqual(said(ci=red("test")), "Author must fix: test red", "named, never the amber one")
+        self.assertEqual(said(ci=red("test", "lint", "build", "e2e", "scan")),
+                         "Author must fix: test, lint, build and 2 more red")
         self.assertEqual(said(draft=True), "Draft")
 
 
-class ApprovalSkips(unittest.TestCase):
-    """approval_skip_checks: the checks the review's approval does not wait for (e.g. a deploy job)."""
+class CheckPills(unittest.TestCase):
+    """A check's pill is red when GitHub requires it, amber when not; only a red one makes Author must fix. The
+    maintainer: "CI red should ignore PR size labeler, its non blocking", "we can display all the checks that fail,
+    even those non required, but with another color, not red"."""
 
-    def run_of(self, name, status="completed", conclusion="success"):
-        return {"name": name, "status": status, "conclusion": conclusion, "html_url": f"https://x/runs/{name}",
-                "pull_requests": [{"base": {"sha": MAIN}}]}
+    def run_of(self, name, required=True, status="COMPLETED", conclusion="SUCCESS"):
+        return {"__typename": "CheckRun", "name": name, "status": status, "conclusion": conclusion,
+                "detailsUrl": f"https://x/runs/{name}", "isRequired": required, "completedAt": "2026-01-01T09:00:00Z"}
 
-    def test_a_listed_workflow_is_not_waited_for_case_aside(self):
-        runs = [self.run_of("Deploy", status="in_progress"), self.run_of("Lint")]
-        ci = server.ci_of(runs, MAIN, ["deploy", "Docs"])
-        self.assertEqual(ci["state"], "running", "it still runs, and a red one still blocks the merge")
-        self.assertEqual([(r["name"], r["waited"]) for r in ci["runs"]], [("Deploy", False), ("Lint", True)])
-        self.assertTrue(all(r["waited"] for r in server.ci_of(runs, MAIN)["runs"]), "empty: every check is waited for")
+    def test_a_failing_check_not_required_is_amber_and_holds_nothing(self):
+        ci = server.ci_of([self.run_of("PR Size Labeler", required=False, conclusion="FAILURE"), self.run_of("test")])
+        self.assertEqual((ci["state"], [(c["name"], c["required"], c["url"]) for c in ci["failing"]]),
+                         ("amber", [("PR Size Labeler", False, "https://x/runs/PR Size Labeler")]))
+        pr = {"ci": ci, "reviewDecision": "APPROVED"}
+        self.assertEqual(server.turn_of(pr), "done", "approved stays approved")
+        self.assertEqual(server.turn_of({"ci": ci, "readyAt": "2026-01-01T09:00:00Z"}), "ready")
 
-    def test_a_skipped_check_still_running_never_hides_a_red_one(self):
-        runs = [self.run_of("Deploy", status="in_progress"), self.run_of("Lint", conclusion="failure")]
-        ci = server.ci_of(runs, MAIN, ["Deploy"])
-        self.assertEqual((ci["state"], ci["url"]), ("red", "https://x/runs/Lint"))
+    def test_a_required_one_red_wins_over_running_and_comes_first(self):
+        ci = server.ci_of([self.run_of("labeler", required=False, conclusion="FAILURE"),
+                           self.run_of("deploy", status="IN_PROGRESS", conclusion=None),
+                           self.run_of("test", conclusion="TIMED_OUT")])
+        self.assertEqual((ci["state"], ci["running"], [c["name"] for c in ci["failing"]]), ("red", 1, ["test", "labeler"]))
         pr = {"ci": ci}
-        self.assertEqual(server.reason_of(pr, server.turn_of(pr)), "Author must fix: CI red")
-        self.assertEqual(server.ci_of(runs, MAIN)["state"], "running", "a waited check still running comes first")
+        self.assertEqual(server.reason_of(pr, server.turn_of(pr)), "Author must fix: test red")
 
-    def test_the_key_defaults_to_an_empty_list(self):
+    def test_a_commit_status_counts_as_a_check(self):
+        status = {"__typename": "StatusContext", "context": "ci/jenkins", "state": "ERROR", "isRequired": True,
+                  "targetUrl": "https://jenkins/1", "createdAt": "2026-01-01T08:00:00Z"}
+        ci = server.ci_of([status, dict(status, context="docs", state="PENDING", isRequired=False)])
+        self.assertEqual((ci["state"], ci["failing"], ci["running"]),
+                         ("red", [{"name": "ci/jenkins", "required": True, "url": "https://jenkins/1",
+                                   "at": "2026-01-01T08:00:00Z"}], 1))
+        self.assertEqual(server.ci_of([])["state"], "none")
+        self.assertEqual(server.ci_of([self.run_of("skipped", conclusion="SKIPPED")])["state"], "green")
+
+    def test_a_run_again_counts_its_newest_run_only(self):
+        """A labeler's label starts the workflow again and cancels the first run: both stay listed under the commit."""
+        old = dict(self.run_of("test", conclusion="CANCELLED"), startedAt="2026-01-01T09:00:00Z")
+        new = dict(self.run_of("test"), startedAt="2026-01-01T09:05:00Z")
+        self.assertEqual(server.ci_of([old, new])["state"], "green")
+        self.assertEqual(server.ci_of([new, old])["state"], "green", "whatever the order")
+        other = dict(self.run_of("test", conclusion="FAILURE"), checkSuite={"workflowRun": {"workflow": {"name": "e2e"}}})
+        self.assertEqual([c["name"] for c in server.ci_of([old, new, other])["failing"]], ["test"],
+                         "a job of the same name in another workflow is another check")
+
+    def test_approval_skip_checks_defaults_to_an_empty_list(self):
         self.assertEqual(prwatch.expand({})["approval_skip_checks"], [])
         self.assertEqual(prwatch.expand({"approval_skip_checks": None})["approval_skip_checks"], [])
+
+    def test_a_notification_check_is_a_check_like_any_other(self):
+        ci = server.ci_of([self.run_of("Slack notify", required=False, conclusion="FAILURE")])
+        self.assertEqual((ci["state"], [c["name"] for c in ci["failing"]]), ("amber", ["Slack notify"]))
 
 
 
@@ -712,13 +743,13 @@ class StaleMain(unittest.TestCase):
                              reviewDecision="APPROVED")
             self.assertEqual(server.turn_of(card), "done", state)
 
-    def test_its_workflow_run_is_not_ci(self):
-        runs = [{"name": "Stale main", "status": "completed", "conclusion": "failure", "html_url": "https://x/1",
-                 "pull_requests": [{"base": {"sha": MAIN}}]},
-                {"name": "test", "status": "completed", "conclusion": "success", "html_url": "https://x/2",
-                 "pull_requests": [{"base": {"sha": MAIN}}]}]
-        ci = server.ci_of(runs, MAIN)
-        self.assertEqual((ci["state"], [r["name"] for r in ci["runs"]]), ("green", ["test"]))
+    def test_its_check_is_not_among_the_check_pills(self):
+        checks = [dict(self.RED, isRequired=True),
+                  {"__typename": "CheckRun", "name": "Stale main", "status": "COMPLETED", "conclusion": "FAILURE",
+                   "isRequired": True},
+                  {"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"}]
+        ci = server.ci_of(checks)
+        self.assertEqual((ci["state"], ci["failing"]), ("green", []), "its own pill and reason, never CI red")
 
     def test_the_old_guard_recognises_exactly_its_own_words(self):
         """The sweep after the update releases the old guard's holds by their words: never a finding."""

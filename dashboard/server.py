@@ -22,8 +22,10 @@ while someone looks at it.
     GET  /api/summary      what the desktop app's menu bar shows, with no GitHub call: {configured, yourTurn (the
                            PRs waiting for your review pass at the watcher's last good check of each repo, less
                            those under review, "Reviewing now": claimed here, or with a live lock on the
-                           dashboard's last cards), paused, off, manual (check_interval 0: the icon greys), checking,
-                           critical (an open critical error: a red dot on the icon), update (a newer release, or null)}
+                           dashboard's last cards), paused, off (the icon's amber pause and red power badges), since
+                           (paused or shut down since "21:50", for its tooltip, or null), manual (check_interval 0:
+                           the icon greys), checking, critical (an open critical error: a red dot on the icon),
+                           update (a newer release, or null)}
     GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age,
                            and the session that claimed its review pass), the session that watches the events,
                            timeline (GitHub data cached for 20 s; a repo that fails keeps its last good PRs)
@@ -1416,8 +1418,9 @@ def menu_summary():
     info = new_code_check(update_info())
     waiting = [(repo["name"], number) for repo in config["repos"]
                for number in (health.get(repo["name"]) or {}).get("waiting") or []]
+    since = (w["off"] or w["paused"] or {}).get("since")    # the icon's tooltip: "paused since 21:50"
     return {"configured": config_exists(), "paused": bool(w["paused"]), "off": bool(w["off"]),
-            "manual": not w["interval"], "checking": w["checking"],
+            "since": prwatch.when(since) if since else None, "manual": not w["interval"], "checking": w["checking"],
             "critical": prwatch.errors_summary(WATCH_DIR)["worst"] == "critical",
             "yourTurn": sum(1 for key in waiting if key not in reviewing),
             "running": [key.replace("#", " #") for key in running],

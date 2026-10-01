@@ -265,8 +265,30 @@ class Source(unittest.TestCase):
         self.assertIn('if message.body as? String == "quit" { NSApp.terminate(nil); return }', self.swift)
         self.assertIn("panelShown(false)", self.method("closePanel"))
         menu = self.method("rebuildMenu")
-        for line in ("|| summary?.manual == true", "menuBarIcon(dot: summary?.critical == true"):
+        for line in ("|| summary?.manual == true", "menuBarIcon(badge: badge, dot: summary?.critical == true, grey: grey)"):
             self.assertIn(line, menu)
+
+    def test_the_menu_bar_icon_says_paused_and_shut_down_in_its_corner(self):
+        """The maintainer: "when it is powered off or paused I want an appropriate icon in the menu bar, with an
+        indicator in the corner of the main icon". Paused: an amber pause badge; shut down: a red power one (shut down
+        wins); a critical error keeps its red dot top right, also with a badge. Their colours stay in both menu bars
+        (not a template), the glyph follows the menu bar's text colour, never the theme; the tooltip says the state."""
+        menu = self.method("rebuildMenu")
+        for line in ('let badge: MenuBadge? = off ? .off : summary?.paused == true ? .paused : nil',
+                     "let grey = summary == nil || summary?.paused == true || off || summary?.manual == true",
+                     "status.button?.appearsDisabled = grey && icon.isTemplate",
+                     '.foregroundColor: NSColor.secondaryLabelColor', "status.button?.title = number",
+                     'let state = off ? "shut down" : summary?.paused == true ? "paused" : nil',
+                     'summary?.since.map { " since \\($0)" }'):
+            self.assertIn(line, menu)
+        start = self.swift.index("func menuBarIcon(")
+        icon = self.swift[start:self.swift.index("\n}\n", start)]
+        for line in ("if badge == .paused {", "} else if badge == .off {", "if dot { mark(86, 12, 12",
+                     "image.isTemplate = badge == nil && !dot", "NSGraphicsContext.current?.compositingOperation = .clear",
+                     "NSColor.labelColor.withAlphaComponent(grey ? 0.45 : 1)"):
+            self.assertIn(line, icon)
+        self.assertNotIn("NSApp.appearance", self.swift, "the icon follows the menu bar, never the dashboard's theme")
+        self.assertIn("let since: String?", self.swift)
 
     def test_the_panel_opens_over_a_full_screen_app_without_leaving_its_space(self):
         """The panel never activates the app (which took you to the dashboard window's Space, the desktop): a
@@ -504,7 +526,7 @@ class Built(unittest.TestCase, App):
         client = Client(base, token)
         code, summary = client.call("/api/summary")
         self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "manual": False,
-                                                 "checking": False, "critical": False, "yourTurn": waiting,
+                                                 "since": None, "checking": False, "critical": False, "yourTurn": waiting,
                                                  "running": [], "update": None}))
         self.assertEqual(client.call("/api/status")[1]["update"]["version"], "v1.0.0")
         self.assertEqual(files_in(self.app), before, "nothing is written into the app (no __pycache__)")

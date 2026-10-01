@@ -678,7 +678,9 @@ class Changes(unittest.TestCase):
             self.assertEqual((code, answer["message"]), (409, "The watcher is off: Power on first"), action)
         self.assertNotEqual(self.box.run([os.path.join(REPO, "bin", "pr-watch-ctl.sh"), "resume"]).returncode, 0)
         self.assertFalse(self.box.launchctl()[-1][0] in ("enable", "bootstrap"), "Resume by hand loads nothing")
-        self.assertEqual(self.api.call("/api/summary")[1]["off"], True)
+        summary = self.api.call("/api/summary")[1]
+        self.assertEqual((summary["off"], summary["since"]), (True, prwatch.when(w["off"]["since"])),
+                         "the icon's tooltip: shut down since …")
         self.assertEqual([r for r in errors(self.box).values() if r["severity"] == "critical"], [])
         before = len(self.box.launchctl())
         code, answer = self.api.call("/api/action", {"action": "power-on"})
@@ -788,7 +790,8 @@ class Changes(unittest.TestCase):
         code, summary = self.api.call("/api/summary")
         summary.pop("critical")                           # other tests of this sandbox report errors
         self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "manual": False,
-                                                 "checking": False, "yourTurn": len(me), "running": [], "update": offered}))
+                                                 "since": None, "checking": False, "yourTurn": len(me), "running": [],
+                                                 "update": offered}))
         self.assertEqual(len(self.box.calls()), calls, "no gh call")
         claims = os.path.join(self.box.state, "claims")
         for name in os.listdir(claims):                   # a pass that runs elsewhere: only its lock on GitHub
@@ -810,7 +813,9 @@ class Changes(unittest.TestCase):
         self.assertEqual((card["reason"], card["lock"]["detail"]), ("Reviewing · step 2 of 6 · Ticket", "reading the ticket"))
         self.assertEqual(len(self.box.calls()), calls, "no gh call")
         self.api.call("/api/action", {"action": "pause"})
-        self.assertTrue(self.api.call("/api/summary")[1]["paused"])
+        summary = self.api.call("/api/summary")[1]
+        self.assertTrue(summary["paused"])
+        self.assertRegex(summary["since"], r"^\d\d:\d\d$", "the icon's tooltip: paused since 21:50")
 
     def test_the_menu_bar_panel_needs_the_token_and_the_icon_says_manual_and_critical(self):
         """/panel is the dashboard page in the menu-bar icon's panel, with the token only. /api/summary says what the

@@ -289,7 +289,10 @@ Each change to `config.json` adds one line to `settings.log`, e.g. `config chang
 **The icon** shows the count: the PRs waiting for your review pass at the watcher's last check, less the ones being
 reviewed now.
 
-- It greys while paused or in Manual. A red dot means a critical error.
+- Paused: dimmed, with an amber pause badge in its bottom right corner. Shut down: dimmed, with a red power badge.
+- Manual: dimmed, no badge. A red dot top right means a critical error, also next to a badge.
+- It follows your menu bar (dark glyph on a light bar), never the dashboard's theme. Its tooltip says the state:
+  "PR Watch: paused since 21:50".
 
 **A click** opens its panel, in your theme:
 

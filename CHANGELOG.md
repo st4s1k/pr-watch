@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The menu-bar icon says paused and shut down
+- **Added** Paused: the icon dims, with an amber pause badge in its bottom right corner. Shut down: dimmed, with a red
+  power badge. A critical error keeps its red dot top right, also next to a badge.
+- **Added** The icon's tooltip says the state and since when: "PR Watch: paused since 21:50".
+- **Changed** The badges and the dot keep their colours in a light and a dark menu bar; the glyph follows the menu bar,
+  never the dashboard's theme.
+
 ## v1.44.4 · 2026-10-02
 
 ### "Fixed since" stays open

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The waiting overlay covers the whole page's data, blurred
+- **Fixed** When the page's data is old, a read failed or the dashboard restarts, the line that says why now covers
+  both columns (the PRs, Repos and Recent), which blur under it, instead of the PR column only. The line stays in the
+  middle of the screen while you scroll; the header, the controls and the tabs row stay usable.
+
 ## v1.32.2 · 2026-10-01
 
 ### No more "prevented from modifying apps" pop-ups, take two

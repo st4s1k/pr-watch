@@ -890,7 +890,7 @@ class Pages(unittest.TestCase):
 
     def test_a_grey_page_says_why_over_the_cards(self):
         """Item: every card grey, the chip "OK · 2 min ago · data from 17:39", and nothing said why (a read of GitHub
-        ran past the 2 min limit). Over the cards only, a line says why: a read that runs (slow after a minute), a read
+        ran past the 2 min limit). Over both columns, blurred, a line says why: a read that runs (slow after a minute), a read
         that failed (with Retry), a server that restarts or stopped; it goes the moment fresh data comes. The server's
         answers are crafted in the page (its fetch), the rest of each answer is the server's own."""
         page = self.page()
@@ -933,14 +933,33 @@ class Pages(unittest.TestCase):
         self.assertEqual((shown["line"], shown["spin"], shown["log"]), ("The dashboard is restarting…", True, False))
         self.assertTrue(page.wait("$('coverLine').textContent === 'The dashboard is restarting…' && (downSince -= 31000) && (renderCover(), $('coverLine').textContent === 'The dashboard stopped')"))
         self.assertFalse(page.js("!$('coverLog').hidden"), "Open the log: only in the app, which can open the file")
-        # over the cards only: the header and the controls stay usable, the cover sits in the cards' column
+        # over both columns, blurred: the header, the controls and the tabs row stay usable; the box in the middle
         box = page.js("(() => { const c = $('cover').getBoundingClientRect(), p = $('prs').getBoundingClientRect(),"
-                      " b = $('runBtn'), r = b.getBoundingClientRect();"
-                      " return {left: c.left === p.left, width: c.width === p.width, top: c.top === p.top,"
+                      " s = document.querySelector('.side').getBoundingClientRect(), x = document.querySelector('.coverbox').getBoundingClientRect(),"
+                      " t = document.querySelector('.tabrow').getBoundingClientRect(), b = $('runBtn'), r = b.getBoundingClientRect(),"
+                      " cs = getComputedStyle($('cover')), blur = cs.backdropFilter || cs.webkitBackdropFilter,"
+                      " card = document.querySelector('#prs .card, #prs .row, #repoList .repo-line');"
+                      " return {prs: c.left <= p.left && c.right >= p.right && c.top <= p.top && c.bottom >= p.bottom,"
+                      " side: c.left <= s.left && c.right >= s.right && c.top <= s.top && c.bottom >= s.bottom,"
+                      " below: c.top >= t.bottom && c.top > r.bottom, centred: Math.abs((x.left + x.right) - (c.left + c.right)) <= 2,"
+                      " inside: x.top >= c.top && x.bottom <= c.bottom, blur, card: !!card,"
+                      " grey: !!card && getComputedStyle(card.closest('.card, .row, .repos')).filter !== 'none',"
                       " control: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b}; })()")
-        self.assertEqual(box, {"left": True, "width": True, "top": True, "control": True})
+        self.assertEqual(box, {"prs": True, "side": True, "below": True, "centred": True, "inside": True, "blur": "blur(3px)",
+                               "card": True, "grey": False, "control": True})
+        self.assertEqual(page.js("[$('prs').closest('[inert]') !== null, document.querySelector('.side').closest('[inert]') !== null]"),
+                         [True, True], "Tab does not reach the blurred cards")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": False})
+        page.js("new Promise(done => { const wait = () => innerWidth === 390 ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+        phone = page.js("(() => { const c = $('cover').getBoundingClientRect(), p = $('prs').getBoundingClientRect(),"
+                        " s = document.querySelector('.side').getBoundingClientRect(), x = document.querySelector('.coverbox').getBoundingClientRect();"
+                        " return {both: c.top <= p.top && c.bottom >= s.bottom && s.top > p.top, fits: x.left >= 0 && x.right <= innerWidth,"
+                        " sideways: document.documentElement.scrollWidth > innerWidth}; })()")
+        page.call("Emulation.clearDeviceMetricsOverride", {})
+        self.assertEqual(phone, {"both": True, "fits": True, "sideways": False}, "a phone: one column, the box on the screen")
         shown = cover("d => d")                           # fresh data: the cover goes at once
         self.assertEqual((shown["shown"], shown["grey"]), (False, False))
+        self.assertEqual(page.js("[document.body.classList.contains('covered'), $('prs').closest('[inert]') !== null]"), [False, False])
         page.js("window.craft = null; 0")
         self.assertEqual(page.errors(), [])
 

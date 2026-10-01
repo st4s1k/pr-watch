@@ -125,11 +125,13 @@ shipped is in `CHANGELOG.md`.
   An update or a Settings change keeps it off; Install turns it on. Off by choice is never an error.
   Why: the maintainer: "I want a power up / shut down button for the watcher"; Pause keeps updates going on
   purpose, so "off" needed its own control.
-- **Grey cards always say why, in a line over the cards only**: a read that runs (and since when), a read that failed
-  (with Retry), a server that restarts or stopped. The header and the controls stay usable; the line goes the moment
-  fresh data comes.
+- **Grey cards always say why, in a line over both columns** (PRs, Repos, Recent), blurred under it: a read that runs
+  (and since when), a read that failed (with Retry), a server that restarts or stopped. The header, the controls and
+  the tabs row stay usable; the line goes the moment fresh data comes.
   Why: the maintainer: "why is the app grayed out sometimes ... nothing says anything is wrong", "want some kind of
   overlay spinner with something written for clarity".
+  Then: "it is only in the column with PRs, other elements are affected as well, maybe it could cover them all,
+  blurring background instead of card".
 - **Every time on the pages reads the same way: "14:41" today, "yesterday 14:41", "Sat 14:41" within a week, then
   "26 Sept 14:41".** 24 h, whatever the Mac's language. The dashboard's `when()` and `prwatch.when()` (the setup page,
   the Health lines, notifications) keep the same rule.

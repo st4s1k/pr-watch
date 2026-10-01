@@ -159,3 +159,7 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   it; the builder is the author of the ticket's PRs (`gh pr list --search <subtask key>`). Check before writing
   "cc @…", and check whether the work is the user's own. **Why:** 2026-10-01, a reply tagged a QA colleague as a
   subtask's owner because Jira listed them; they were its QA, and the subtask was the maintainer's own work.
+
+- **"Eloquent" or "narrated" still means compact.** A Slack post stays at three or four short paragraphs: what it
+  is, how it works in two sentences, one concrete example, a closing line. **Why:** 2026-10-01, a narrated Slack
+  post about a skill came back with "need a more compact description".

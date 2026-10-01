@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The review line, in one place
+
+- **Added** a **Review line** panel above Repos: the pass running now (its step, since when), then the PRs in the
+  order their reviews start, numbered as on their cards, each with why it is there or what it waits for ("Review
+  now", "waits for its author until 15:40", "starts at 08:00", "private").
+- **Added** a click on a row goes to its card, on its repo's tab or My PRs when needed; under the rows, "4 of 10
+  passes today" when a daily limit is set, and a line when nothing starts by itself (paused, Manual, off).
+- **Added** the menu-bar panel shows the same line, compact, under its PR list; the tour has a stop for it.
+
 ## v1.38.0 · 2026-10-01
 
 ### A PR in line can be sent to the front

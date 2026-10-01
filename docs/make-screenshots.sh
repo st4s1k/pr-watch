@@ -223,7 +223,7 @@ try:
         page.open(f"{base}/panel?t={token}&theme={THEME}")
         page.wait("document.querySelectorAll('#panelBody .prow').length > 0")
         page.js("panelShown(false); 0")
-        shot("menubar-panel", 380, None, "document.querySelectorAll('#panelBody .pband').length === 2", header=False,
+        shot("menubar-panel", 380, None, "document.querySelectorAll('#panelBody .pband').length === 3", header=False,
              tall="document.getElementById('page').offsetHeight")        # the height the page gives the app's panel
 
         # the next release is out: the update dialog, as its link opens it

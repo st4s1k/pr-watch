@@ -111,7 +111,7 @@ button.power.on { color: var(--green); border-color: var(--green); }
 .card.ready { border-left-color: var(--green); }   /* Ready for your approval */
 .band.ready > h2, .card.ready .why { color: var(--green); }
 .card .approve { font-weight: 650; color: var(--green); }
-.card.stale, body.stale .card, body.stale .row, body.stale .timeline, body.stale .repos { filter: grayscale(1); opacity: .6; }
+.card.stale, body.stale .card, body.stale .row, body.stale .timeline, body.stale .repos, body.stale .rline { filter: grayscale(1); opacity: .6; }
 .card.flash { animation: flash 1.6s ease-out 2; }
 @keyframes flash { 30% { box-shadow: 0 0 0 4px var(--blue); } }
 .card .top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
@@ -228,7 +228,7 @@ details.quiet[open] > summary h2::before { transform: rotate(90deg); }
   .cover { background: color-mix(in srgb, var(--bg) 70%, transparent); } }   /* no blur: the dim alone */
 .cover[hidden] { display: none; }
 body.covered .grid { min-height: 180px; }
-body.covered .grid .card, body.covered .grid .row, body.covered .grid .timeline, body.covered .grid .repos { filter: none; opacity: 1; }
+body.covered .grid .card, body.covered .grid .row, body.covered .grid .timeline, body.covered .grid .repos, body.covered .grid .rline { filter: none; opacity: 1; }
 .coverbox { position: sticky; top: calc(50vh - 50px); bottom: calc(50vh - 50px); margin: 24px auto; width: max-content;
   max-width: min(460px, 92%); box-sizing: border-box;
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; padding: 14px 18px;
@@ -251,6 +251,12 @@ svg.spin { width: 1em; height: 1em; flex: none; vertical-align: -0.15em; margin-
 .repo-line .err { color: var(--red); font-weight: 700; }
 .repo-line .count { color: var(--muted); font-size: 12.5px; }
 .timeline { padding: 6px 0; }
+.rline { padding: 6px 0; }
+.rline .pos { flex: none; min-width: 16px; text-align: right; color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; }
+.rline .lines { color: var(--muted); font-size: 12px; font-weight: 400; }
+.rline .now .pos, .rline .now .lwhy { color: var(--blue); }
+.rline .now .pos svg { width: 13px; height: 13px; vertical-align: -2px; }
+.rline .lfoot { padding: 6px 14px 4px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .item { display: flex; gap: 10px; padding: 9px 14px; align-items: flex-start; color: inherit; text-decoration: none; }
 a.item:hover { background: var(--grey-bg); }
 .item + .item { border-top: 1px solid var(--line); }
@@ -633,6 +639,15 @@ body.panel .strip, body.panel .banner { margin-bottom: 10px; }
 .prow .pbar { height: 3px; border-radius: 2px; background: var(--grey-bg); margin: 4px 0 2px; overflow: hidden; }
 .prow .pbar i { display: block; height: 100%; background: var(--blue); border-radius: 2px; }
 .prow .pdo { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pline { background: var(--panel); border-radius: 10px; box-shadow: var(--shadow); padding: 5px 10px; font-size: 12.5px; }
+.pline .pl { display: flex; align-items: baseline; gap: 6px; padding: 3px 0; color: inherit; text-decoration: none; min-width: 0; }
+.pline .pl:hover b { color: var(--blue); text-decoration: underline; }
+.pline .pos { flex: none; min-width: 12px; text-align: right; color: var(--muted); font-weight: 650; }
+.pline .now .pos, .pline .now .lwhy { color: var(--blue); }
+.pline .pos svg { width: 12px; height: 12px; vertical-align: -2px; }
+.pline b { flex: none; }
+.pline .lwhy { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pline > .lwhy { display: block; padding: 3px 0; }
 .pmore { display: inline-block; font-size: 12.5px; margin: 0 0 4px 2px; }
 .pnone { color: var(--muted); font-size: 13px; padding: 8px 10px; background: var(--panel); border-radius: 10px; box-shadow: var(--shadow); }
 .pupd { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 10px; border-radius: 10px;
@@ -717,6 +732,7 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
     <div class="cover" id="cover" hidden><div class="coverbox"><span class="spin" id="coverSpin" aria-hidden="true"></span><span id="coverLine" role="status"></span><span class="sub" id="coverSub"></span><button id="coverRetry" hidden title="Read GitHub again now">Retry</button><button id="coverLog" hidden title="The dashboard's log, where it says why it stopped">Open the log</button></div></div>
     <div class="prsbox"><section id="prs" aria-label="Open PRs"></section></div>
     <div class="side">
+      <section id="lineBox"><h2>Review line</h2><div class="panel rline" id="lineList"></div></section>
       <section><h2>Repos</h2><div class="panel repos" id="repoList"></div></section>
       <section><h2>Recent</h2><div class="panel"><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav><div class="timeline" id="timeline"></div></div></section>
     </div>
@@ -876,6 +892,10 @@ function parseHash() {                                  // #api, #api/209 (a car
   const h = decodeURIComponent((location.hash || "").slice(1));   // #errors, #activity, #update, #whatsnew
   if (!h || ["settings", "errors", "activity", "update", "whatsnew", "uninstall", "tour"].includes(h) || h.startsWith("settings/")) return null;
   if (h === "my-prs") return {name: MINE_TAB, pr: null, terminal: false};
+  if (h.startsWith("my-prs/")) {                        // #my-prs/api/199: your own PR's card (the review line's links)
+    const [, repo, pr] = h.split("/");
+    return {name: MINE_TAB, repo, pr: Number(pr) || null, mine: true, terminal: false};
+  }
   const [name, pr, what] = h.split("/");
   return {name: name || "all", pr: pr ? Number(pr) : null, terminal: what === "terminal"};
 }
@@ -1469,8 +1489,11 @@ function renderPrs() {
   document.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
   document.querySelectorAll("[data-term]").forEach(button => button.onclick = () => openTerminal(button));
   document.querySelectorAll("[data-revnow]").forEach(button => button.onclick = () => reviewNow(button));
-  if (flashWanted) {                                    // #api/209: open that card and make it flash
-    const want = flashWanted, el = $(`pr-${want.name}-${want.pr}`);
+  flashCard();
+}
+function flashCard() {                                  // #api/209, #my-prs/api/199: open that card and make it flash
+  if (flashWanted) {
+    const want = flashWanted, el = $(want.mine ? `mine-${want.repo}-${want.pr}` : `pr-${want.repo || want.name}-${want.pr}`);
     if (el) {
       flashWanted = null;
       const parent = el.closest("details"); if (parent) parent.open = true;
@@ -1509,6 +1532,7 @@ function renderMine() {
     more.hidden = false;
     more.onclick = () => { codeShown.add(more.dataset.code); box.classList.remove("fold"); more.remove(); };
   });
+  flashCard();
 }
 function mineCard(pr) {
   const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, bg = state.background || {};
@@ -1659,6 +1683,89 @@ function renderRepos() {
     act(e.target.checked ? "repo-auto-review-on" : "repo-auto-review-off", e.target.closest(".switch"), {repo: box.dataset.autoRepo}));
 }
 
+// ---------- The review line: passes run one at a time (bin/background.py); the one running, then the PRs in line ----------
+function lineEntries() {                               // [{pr, running, n}] in the order the passes start; no GitHub read
+  const prs = allPrs().concat((state.myPrs || []).map(p => Object.assign({}, p, {mine: true})));
+  const runs = p => (p.background || {}).phase === "reviewing", key = p => `${p.repo}#${p.number}`;
+  const keys = [...new Set(((state.background || {}).running || []).concat(prs.filter(runs).map(key)))];
+  const running = keys.map(k => prs.find(p => key(p) === k && runs(p))   // its card read before the pass began: no start
+    || Object.assign({}, prs.find(p => key(p) === k) || {repo: k.split("#")[0], number: Number(k.split("#")[1]), stub: true},
+      {background: {phase: "reviewing"}}))             // no card yet (a new PR, a repo not read): no link
+    .sort((a, b) => (Date.parse(a.background.startedAt) || 8.64e15) - (Date.parse(b.background.startedAt) || 8.64e15));   // unknown: last
+  const rank = p => {                                   // as bin/background.py in_order(): the ones that may start now by
+    const q = p.queued, last = p.mine || q.private ? 1 : 0;   // their place; then the ones that wait for their author
+    return q.place ? [0, q.place, 0, 0] : q.quietUntil ? [1, Date.parse(q.quietUntil) || 0, 0, 0]   // (the soonest
+      : [2, last, q.retried ? 1 : 0, p.lines || 0];    // first); then the hours': theirs before yours, a retry last, smallest first
+  };
+  const cmp = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
+  const waiting = prs.filter(p => p.queued).map(p => [rank(p), p]).sort(([a], [b]) => cmp(a, b)).map(([, p]) => p);
+  let n = Math.max(0, ...waiting.map(p => p.queued.place || 0));   // the server's place, as on the cards; the rest after
+  return running.map(pr => ({pr, running: true}))
+    .concat(waiting.map(pr => ({pr, running: false, again: runs(pr), n: pr.queued.place || ++n})));
+}
+function lineWhy(pr, running, again) {                  // in the words the card uses
+  const parts = [];
+  if (running) {
+    const b = pr.background, lock = pr.lock || b.progress || {};
+    parts.push("Reviewing now", lock.step ? `step ${lock.step} of ${lock.of}` : "starting");
+    if (b.startedAt) parts.push(`since ${when(b.startedAt)}`);
+  } else {
+    const q = pr.queued, from = ((state.autoReview || {}).hours || {}).from || "the start of the hours";
+    if (again) parts.push("again after the pass that runs now");
+    if (q.quietUntil) parts.push(q.pushes ? `waits until you stop pushing, until ${when(q.quietUntil)}` : `waits for its author until ${when(q.quietUntil)}`);
+    else if (!q.place && !q.asked && (q.why === "hours" || !hoursOn())) parts.push(`starts at ${from}`);
+    if (q.front) parts.push("you sent it to the front");
+    else if (q.asked) parts.push("Review now");
+    if (q.retried && !q.front) parts.push("once more (stopped at its time limit)");
+    if (q.waitingSince) parts.push(`waited ${span(secondsSince(q.waitingSince))}, goes first`);
+    if (!parts.length) parts.push(pr.mine ? "new push" : fileNames(pr.reason || "new push"));
+  }
+  if (pr.mine || (pr.queued || {}).private) parts.push("private");
+  return parts.join(" · ");
+}
+const lineHash = pr => pr.mine ? `my-prs/${encodeURIComponent(pr.repo)}/${pr.number}` : `${encodeURIComponent(pr.repo)}/${pr.number}`;
+function lineNote() {                                   // why nothing starts now, when nothing does
+  const bg = state.background || {}, w = state.watcher || {};
+  return w.off ? "The watcher is off: nothing starts until Power on"
+    : w.paused ? "Paused: nothing starts until you resume"
+    : bg.failing ? `Can't start yet: ${bg.failing.why}`
+    : bg.active === false ? `Nothing starts by itself: ${bg.why || "automatic review is off"}`
+    : Number(w.interval) === 0 ? "Manual: the next one starts at a Check now" : "";
+}
+function lineToday() {                                  // "4 of 10 passes today", when a daily limit is set
+  const a = state.autoReview || {};
+  return a.maxPerDay ? `${a.today || 0} of ${a.maxPerDay} passes today` : "";
+}
+function renderLine() {
+  if (PANEL || !state) return;
+  const entries = lineEntries(), note = lineNote(), today = lineToday();
+  $("lineList").innerHTML = (entries.length ? entries.map(({pr, running, again, n}, i) =>
+    `<${pr.stub ? "div" : "a"} class="item${running ? " now" : ""}"${pr.stub ? "" : ` href="#${lineHash(pr)}" data-line="${i}" title="Its card"`}>`
+    + `<span class="pos">${running ? ICON.spinner : n}</span><div><div class="what">${esc(pr.repo)} #${pr.number}`
+    + (pr.lines != null ? `<span class="lines"> · ${pr.lines} lines</span>` : "")
+    + `</div><div class="when lwhy">${esc(lineWhy(pr, running, again))}</div></div></${pr.stub ? "div" : "a"}>`).join("")
+    : '<div class="item"><span class="when">Nothing in line</span></div>')
+    + (note && entries.length ? `<div class="lfoot">${esc(note)}</div>` : "") + (today ? `<div class="lfoot">${esc(today)}</div>` : "");
+  $("lineList").querySelectorAll("[data-line]").forEach(row => row.onclick = e => {
+    e.preventDefault();
+    const pr = entries[Number(row.dataset.line)].pr;   // its card: on this tab when it shows there, else on its own
+    const target = pr.mine ? MINE_TAB : tab === "all" || tab === pr.repo ? tab : pr.repo;
+    flashWanted = {name: target, repo: pr.repo, pr: pr.number, mine: !!pr.mine};
+    if (target !== tab) chooseTab(target); else renderPrs();
+  });
+}
+function panelLine() {                                  // the menu-bar panel: the same line, compact; a row opens its card
+  const entries = lineEntries(), note = lineNote(), today = lineToday();
+  const rows = entries.slice(0, PANEL_ROWS).map(({pr, running, again, n}) =>
+    `<${pr.stub ? "div" : "a"} class="pl${running ? " now" : ""}"${pr.stub ? "" : ` href="${panelAt(lineHash(pr))}" title="Its card on the dashboard"`}>`
+    + `<span class="pos">${running ? ICON.spinner : n}</span><b>${esc(pr.repo)} #${pr.number}</b>`
+    + `<span class="lwhy">${esc(lineWhy(pr, running, again))}</span></${pr.stub ? "div" : "a"}>`).join("");
+  const more = entries.length - PANEL_ROWS;
+  return `<div class="pband line"><h2>Review line</h2><div class="pline">${rows || '<span class="lwhy">Nothing in line</span>'}`
+    + (more > 0 ? `<a class="pmore" href="${panelAt()}">and ${more} more</a>` : "")
+    + [note && entries.length ? note : "", today].filter(Boolean).map(t => `<div class="lwhy">${esc(t)}</div>`).join("") + "</div></div>";
+}
+
 function renderTimeline() {                           // newest first (the server sorts), 5 a page
   const all = (state.timeline || []).filter(item => tab === "all" || tab === MINE_TAB || item.repo === tab || (item.text || "").startsWith(tab + " "));
   const view = pageSlice(all, recentPage, RECENT_PER_PAGE);
@@ -1698,7 +1805,7 @@ function renderPager(view) {
 function render() {
   if (!state) return;
   const saved = remember();                             // a re-render must not drop the keyboard focus
-  document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderRepos(); renderTimeline();
+  document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderLine(); renderRepos(); renderTimeline();
   renderCover();
   keepFocus(saved);
 }
@@ -2463,7 +2570,7 @@ async function loadLive() {                           // the reviewing cards of 
       if (!card || pr.turn !== "reviewing" || (facts(card.lock) === facts(pr.lock) && card.reason === pr.reason)) return;
       pr.lock = card.lock; pr.reason = card.reason; moved = true;
     }));
-    if (moved) { const saved = remember(); renderPrs(); keepFocus(saved); }
+    if (moved) { const saved = remember(); renderPrs(); renderLine(); keepFocus(saved); }
   } catch (failure) { /* the 10 s load says the server is down */ } finally { liveBusy = false; }
 }
 setInterval(loadLive, 3000);
@@ -2539,7 +2646,8 @@ function renderPanel() {
       + panelBand("reviewing", "Reviewing now", reviewing, pr => panelRow(pr, panelStep(pr),
           (pr.background || {}).phase === "reviewing" && LOCAL_PAGE
             ? `<a class="linkbtn" href="${panelAt(`${encodeURIComponent(pr.repo)}/${pr.number}/terminal`)}" title="This Claude session in a terminal, on the dashboard">Terminal</a>`
-            : `<a class="linkbtn" href="${panelAt(`${encodeURIComponent(pr.repo)}/${pr.number}`)}" title="Its card on the dashboard">Open</a>`));
+            : `<a class="linkbtn" href="${panelAt(`${encodeURIComponent(pr.repo)}/${pr.number}`)}" title="Its card on the dashboard">Open</a>`))
+      + panelLine();
     body.querySelectorAll("[data-revnow]").forEach(button => button.onclick = () => reviewNow(button));
     body.querySelectorAll("[data-approve]").forEach(button => button.onclick = () => approvePr(button));
     if ($("panelUpd")) $("panelUpd").onclick = showUpdate;
@@ -3717,6 +3825,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: CI, Stale main, a change request, conflicts; a check's pill opens what GitHub's Details opens. Review now puts it ahead in line for a review; on a card already in line, Go first sends it to the front."},
   {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub, and it waits for the others' reviews in line. After a push it waits until you stop pushing; Review now does not wait, and Go first sends one in line ahead of your others. Its prompts fix, commit and push, so the next review sees the fix. A branch behind main says so in red, with a prompt that rebases it and pushes."},
+  {at: "#lineBox", title: "The review line.", text: "One pass at a time, in this order: the one running now, then the PRs in line, each with why it is there or what it waits for. A click goes to its card."},
   {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, team presets, reviews, Jira, updates, your phone. This tour is there too, under Take the tour."},
 ], [
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},

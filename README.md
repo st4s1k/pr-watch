@@ -55,6 +55,7 @@ opens a small panel with the same controls.
 | Stop the PR checks for a while | **Pause**: for an hour, or until you resume. Updates still run. |
 | Turn the watcher off | **Shut down**: no checks, reviews or updates, also after a restart, until **Power on**. |
 | Review one PR now | **Review now** on its card in **Your turn**: a Claude Code pass in the background. A card in line has **Go first**. |
+| See what reviews next | **Review line**, above Repos: the pass running now, then the PRs in the order they start, and why. |
 | Watch a review that runs | **Open terminal** on its card: the Claude session, in the page. |
 | Change a setting | ⚙ **Settings**: every setting, checked as you type. |
 

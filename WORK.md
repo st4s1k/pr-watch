@@ -43,18 +43,30 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **My PRs: the findings panel reads cleanly.** *(S · bug)* The maintainer: "this doesn't look good" (findings' code
+1. **A session that dies says why; a private one never mentions a claim or lock.** *(S · bug)* The maintainer: "check
+   error log claim lock came off or something" (a My PRs private review of billing#65 ended 28 s after it started;
+   the error said its claim and lock came off, though a private review has neither, and nothing said why). Sessions keep
+   their last screen and exit status for the error; private reviews get their own folder per PR. Spec:
+   `~/Workspace/pr-watch-tools/specs/sessiondeath.md`.
+2. **My PRs: the findings panel reads cleanly.** *(S · bug)* The maintainer: "this doesn't look good" (findings' code
    boxes overlapped the next finding, file paths ran past the card, code lines were cut behind a thick scrollbar, the
    session line wrapped, an all-caps band heading). Findings in normal flow, file name with a muted folder that wraps,
    code that wraps (folded past ~12 lines), the usual session line, "My PRs 8" with a short muted line. Spec:
    `~/Workspace/pr-watch-tools/specs/mineview.md`.
 
-2. **A session that dies says why; a private one never mentions a claim or lock.** *(S · bug)* The maintainer: "check
-   error log claim lock came off or something" (a My PRs private review of a PR ended 28 s after it started;
-   the error said its claim and lock came off, though a private review has neither, and nothing said why). Sessions keep
-   their last screen and exit status for the error; private reviews get their own folder per PR. Spec:
-   `~/Workspace/pr-watch-tools/specs/sessiondeath.md`.
-
+3. **My PRs: a PR behind main says so, with a prompt to rebase.** *(S · feature)* The maintainer: "no action I can take
+   here from UI" (billing#65's private review said "rebase and push"; the card had nothing), then "only prompts ...
+   or at least a message visible in UI red or something saying to rebase stale main something, invent". A red line on
+   the card ("Behind main (a718468): rebase on main and force-push") and Copy as prompt, whose prompt rebases and
+   pushes with --force-with-lease; nothing goes to GitHub. Spec: `~/Workspace/pr-watch-tools/specs/minebehind.md`.
+4. **The menu-bar panel uses the same interval picker as the dashboard.** *(S · polish)* The maintainer: "you didn't add
+   the same style picker for the check interval in menu bar view". The panel's preset pills go; its chip ends with the
+   same "every 1m ▾" button and plain menu (with the after-hours value and moon), fitting the 380 px popover. Spec:
+   `~/Workspace/pr-watch-tools/specs/panelpicker.md`.
+5. **Ages read in weeks past 7 days.** *(S · polish)* The maintainer, on "CI red · 126 d": "we should format this as well
+   as we did with time, more than 24h 1d, 7d - 1w, max in weeks, months are variable, don't want to mess with
+   calendars". s, min, h, d, then w from 7 days ("18 w"); never months; the page and setup.py the same. Spec:
+   `~/Workspace/pr-watch-tools/specs/spans.md`.
 ## Later (parked, not in the queue)
 
 - **Public copy on the maintainer's public GitHub.** A separate public repository with no mention of internal

@@ -1412,6 +1412,29 @@ class FailureLog(unittest.TestCase):
         self.assertEqual([(r["message"], r["count"]) for r in prwatch.read_errors(self.state)],
                          [("web block failed: HTTP 500", 5), ("web block failed: HTTP 422", 5)])
 
+    def test_a_step_that_works_again_closes_every_record_it_left(self):
+        """Item: a record closed only on the step's last message: logged out (critical), then a 500, then both fixed,
+        and the critical record stayed open (the menu-bar dot stayed red)."""
+        self.run_cycles(12, lambda m: {"web block": "HTTP 401: Bad credentials" if m < 5 else "HTTP 500"} if m < 10
+                        else {})
+        records = {r["message"]: r["recoveredAt"] for r in prwatch.read_errors(self.state)}
+        self.assertEqual(records, {"web block failed: HTTP 401: Bad credentials": "2026-09-25T14:10:00Z",
+                                   "web block failed: HTTP 500": "2026-09-25T14:10:00Z"})
+
+    def test_a_step_that_failed_then_did_not_run_closes_its_record_when_it_works(self):
+        """A step that failed, did not run for a check (its repo skipped), then works: its record closes too, also
+        with nothing of it in the last check's failing steps."""
+        self.run_cycles(1, lambda m: {"web block": "HTTP 401: Bad credentials"})
+        wd = watcher_module()
+        wd.STATE, wd.dry_run, wd.now = self.state, False, lambda: "2026-09-25T14:05:00Z"
+        wd.CONFIG = {"repos": [{"name": "web", "host": "github.com"}]}
+        wd.HEALTH.update(failing={}, was_failing={})
+        wd.RAN_OK.clear()
+        wd.RAN_OK.update({"web block", "api block"})
+        wd.log_recoveries()
+        [record] = prwatch.read_errors(self.state)
+        self.assertEqual(record["recoveredAt"], "2026-09-25T14:05:00Z")
+
     def test_an_hourly_check_keeps_an_acknowledged_failure_acknowledged(self):
         """Finding: with the 1 h check interval an acknowledged failure that never stopped came back at every
         check. Only the step working again brings it back."""

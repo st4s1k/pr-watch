@@ -3843,7 +3843,7 @@ async function runUpdate() {
     $("dlgTitle").textContent = "Update available";       // not "Installing …" any more
     const colour = result.ok ? "green" : "red", icon = result.ok ? "check" : "cross";
     $("dlgBody").innerHTML = `<div class="done-big"><div class="icon ${colour}">${ICON[icon]}</div>
-      <div class="what">${esc(result.ok ? "Nothing to update" : "Not updated")}</div></div>
+      <div class="what">${esc(result.ok ? "Nothing to update" : result.updated ? "Updated, not finished" : "Not updated")}</div></div>
       <div class="warnbox ${result.ok ? "" : "bad"}">${esc(result.message || "")}${setupLink(result.message)}</div>`;
     closeButton(); load();
     return;

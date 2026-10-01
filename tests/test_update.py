@@ -300,8 +300,7 @@ class AutoUpdate(Copies):
 
     def test_a_failed_reapply_is_in_the_errors_panel(self):
         self.box.edit_config(lambda c: c.update(auto_update=True))
-        self.break_code(self.src, 'print(json.dumps({"steps": reapply(config, skill_names(old), skill_names(new), '
-                                  'commits=(old, new))}))',
+        self.break_code(self.src, 'steps = reapply(config, skill_names(old), skill_names(new), commits=(old, new))',
                         'sys.exit("re-apply broke")')      # the new release's re-apply fails
         v12 = self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
         self.cycle()
@@ -315,7 +314,7 @@ class AutoUpdate(Copies):
         is no app swap here; once it is done, nothing says installing: a mark an update left that stopped half-way
         neither (only an update that holds the lock installs)."""
         self.box.edit_config(lambda c: c.update(auto_update=True))
-        line = 'print(json.dumps({"steps": reapply(config, skill_names(old), skill_names(new), commits=(old, new))}))'
+        line = 'steps = reapply(config, skill_names(old), skill_names(new), commits=(old, new))'
         during = os.path.join(self.box.state, "status.during")
         self.break_code(self.src, line, f"json.dump(status(config), open({during!r}, 'w')); " + line)
         self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
@@ -1150,6 +1149,50 @@ class PausedOrManual(Copies):
         self.assertEqual((self.loaded(), self.box.state_file(".pr-watchd.off")), (False, since))
         on = self.box.run([os.path.join(self.installed, "bin", "pr-watch-ctl.sh"), "power-on"], env=quiet)
         self.assertEqual((on.returncode, self.loaded()), (0, True), on.stdout + on.stderr)
+
+    def test_a_watcher_the_update_cannot_load_again_is_critical_and_the_update_did_not_finish(self):
+        """Item: a refused reload after an update only added a step; "updated" was said, nothing recorded, and 5 min
+        later Health said "Watcher: not loaded" without why. Now: one critical record with launchctl's own error, and
+        the update says it did not finish."""
+        quiet = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
+        self.install()
+        with open(os.path.join(self.src, "launchd", "pr-watch.plist.template"), "a") as out:
+            out.write("<!-- v1.2.0 -->\n")                # the release changes the LaunchAgent
+        self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
+        open(os.path.join(self.box.fake, "launchd", f"test.pr-watch.{self.box.id}.refused"), "w").close()
+        done = self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "apply"], env=quiet,
+                            cwd=self.installed)
+        result = json.loads(done.stdout)
+        failure = "launchctl bootstrap failed: Bootstrap failed: 5: Input/output error"
+        self.assertEqual((done.returncode, result["ok"], result["updated"], self.head() != self.v11), (1, False, True, True))
+        self.assertIn(f"watcher reload FAILED: {failure}", result["steps"])
+        self.assertEqual(result["message"], f"updated v1.0.0 -> v1.2.0, but it did not finish: the watcher could not be "
+                                            f"loaded again ({failure}). Press Resume; if it fails again: ⚙ Settings → "
+                                            "Re-run setup → Install")
+        self.assertEqual([(r["source"], r["severity"], r["message"]) for r in prwatch.read_errors(self.box.state)],
+                         [("background job", "critical", f"The watcher is not loaded: {failure}")],
+                         "one record: no second one for the same failure")
+
+    def test_an_automatic_update_that_did_not_finish_says_so_once(self):
+        """The automatic update whose watcher launchd refuses: no "updated" notification (the critical record sends
+        its own), the release counted as tried, and the dashboard's line says it did not finish."""
+        quiet = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
+        self.install()
+        self.box.edit_config(lambda c: c.update(auto_update=True))
+        with open(os.path.join(self.src, "launchd", "pr-watch.plist.template"), "a") as out:
+            out.write("<!-- v1.2.0 -->\n")
+        self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
+        open(os.path.join(self.box.fake, "launchd", f"test.pr-watch.{self.box.id}.refused"), "w").close()
+        self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "check"], env=quiet,
+                     cwd=self.installed)                 # the look that finds v1.2.0
+        done = self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "auto"], env=quiet,
+                            cwd=self.installed)
+        message = "Updated to v1.2.0, but it did not finish: see Errors"
+        self.assertEqual(json.loads(done.stdout), {"action": "unfinished", "message": message}, done.stderr)
+        self.assertEqual(self.texts(), [])
+        self.assertEqual((self.saved()["autoTried"], self.saved()["autoResult"]["ok"], self.saved()["autoResult"]["message"]),
+                         ("v1.2.0", False, message))
+        self.assertEqual([r["severity"] for r in prwatch.read_errors(self.box.state)], ["critical"])
 
 class QuickLook(Copies):
     """A new release arrives within 5 minutes: between two full looks (6 h), the watcher asks GitHub for the release

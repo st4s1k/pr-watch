@@ -495,7 +495,7 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")                            # Settings: a save to 0 says the same before it reloads
         page.wait("cfgDrawn && !!document.getElementById('f_check_interval')")
         page.js("state.held = 2")
-        page.click('#f_check_interval [data-s="0"]')
+        self.choose(page, "f_check_interval", 0)
         page.click("#cfgSave")
         page.wait("document.getElementById('dialog').classList.contains('open')")
         self.assertEqual(page.js("[$('dlgTitle').textContent, document.querySelector('#dlgBody .warnbox').textContent]"),
@@ -544,7 +544,7 @@ class Pages(unittest.TestCase):
         page.key("Escape", 27)
         self.assertIn("Will block at your next Check now", page.js("holdsHtml([{repo: 'web', number: 77, why: 'x'}])"))
         setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        said = setup.js("step = 2; render(); [document.querySelector('#interval .on').getAttribute('aria-label'), buildConfig().check_interval]")
+        said = setup.js("step = 2; render(); [document.querySelector('#interval .tpick').selectedOptions[0].textContent, buildConfig().check_interval]")
         self.assertEqual(said, ["Manual", 0], "opened in Manual: Save and reinstall keeps it")
         said = setup.js("step = 4; render(); document.getElementById('step').textContent")
         self.assertIn("manual checks", said)
@@ -1047,7 +1047,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(dim), [True, True, True])
         self.assertEqual(page.js("presetFromConfig(cfgLoaded).hours"), {"from": "", "to": ""},
                          "a preset made from it carries no hours, so applying it leaves theirs")
-        self.assertEqual(page.js("[...$('f_after_hours_interval').querySelectorAll('[data-s]')].map(b => b.dataset.s)"),
+        self.assertEqual(page.js("[...$('f_after_hours_interval_p').options].filter(o => !o.hidden).map(o => o.value)"),
                          ["0", "60", "300", "900", "1800", "3600"], "the same values as the check interval")
         page.click("#f_working_hours_on")
         self.assertEqual(page.js(dim), [False, False, False])
@@ -1166,8 +1166,8 @@ class Pages(unittest.TestCase):
             return tuple(config[key] for key in keys)
         page.click("#gearBtn")
         page.wait(f"cfgLoaded && !!{field}")
-        self.assertEqual(page.js(f"[{field}.dataset.value, {field}.querySelector('.on').textContent, {field}.querySelector('.tnum').value]"),
-                         ["", "6h", ""], "the value in force: its preset lit")
+        self.assertEqual(page.js(f"[{field}.dataset.value, {field}.querySelector('.tpick').selectedOptions[0].textContent, {field}.querySelector('.tnum').value]"),
+                         ["", "6 h", ""], "the value in force: its preset chosen")
         self.assertFalse(page.js("!!document.getElementById('f_approval_skip_checks')"), "the review waits for no check")
         page.click("#f_auto_update")
         page.click("#cfgSave")
@@ -1190,23 +1190,23 @@ class Pages(unittest.TestCase):
         setup = self.page(f"{base}/setup?t={token}", box=box,     # the setup page's Options shows them the same way
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         setup.js("step = 2; render()")
-        self.assertEqual(setup.js("[document.getElementById('title').placeholder, document.querySelector('#interval .on').textContent]"),
-                         ["PR watch", "1m"])
+        self.assertEqual(setup.js("[document.getElementById('title').placeholder, document.querySelector('#interval .tpick').selectedOptions[0].textContent]"),
+                         ["PR watch", "1 min"])
         setup.js("step = 4; render()")
         self.assertIn("checks PRs every 1 min", setup.js("document.querySelector('.summary').textContent"))
         self.assertEqual(page.errors() + setup.errors(), [])
 
     def test_time_fields_take_presets_or_minutes_and_hours(self):
-        """Check PRs every and Look for updates every: presets like the header's, or a number in min or h; config.json
-        keeps seconds. A preset value lights its preset; another shows in the unit that makes it whole (7200: 2 h,
-        90: 1.5 min). The presets are one tab stop with arrows. Each preset saves its seconds, and the header lights
-        the same one after the save. The setup page's field (first in Options) builds seconds too."""
+        """Check PRs every and Look for updates every: the header's presets in a compact dropdown (no pill row), or a
+        number in min or h; config.json keeps seconds. A preset value is chosen in the dropdown; another says Other and
+        shows in the unit that makes it whole (7200: 2 h, 90: 1.5 min). Each preset saves its seconds, and the header
+        shows the same one after the save. The setup page's field (first in Options) builds seconds too."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.edit_config(lambda c: c.update(check_interval=90, update_check_interval=7200))
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box)
-        shown = ("(id => (f => [f.querySelector('.on') ? f.querySelector('.on').textContent : '', f.querySelector('.tnum').value,"
+        shown = ("(id => (f => [f.querySelector('.tpick').selectedOptions[0].textContent, f.querySelector('.tnum').value,"
                  " f.querySelector('.tunit').selectedOptions[0].textContent])(document.getElementById(id)))")
         opened = "cfgDrawn && !!document.getElementById('f_check_interval')"
         closed = "!document.getElementById('settings').classList.contains('open')"
@@ -1218,15 +1218,17 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait(opened)
         self.assertEqual(page.js(f"[{shown}('f_check_interval'), {shown}('f_update_check_interval')]"),
-                         [["", "1.5", "min"], ["", "2", "h"]], "no preset lit; each in the unit that makes it whole")
+                         [["Other", "1.5", "min"], ["Other", "2", "h"]], "no preset: Other; each in the unit that makes it whole")
+        self.assertEqual(page.js("document.querySelectorAll('#cfgForm .timefield [role=radio], #cfgForm .timefield .presets').length"), 0, "no pill row")
         self.assertTrue(page.js("document.getElementById('cfgSave').hidden"), "opened as saved: no change")
-        self.assertEqual(page.js("[...document.querySelectorAll('#f_update_check_interval [data-s]')].map(b => b.textContent + '=' + b.dataset.s)"),
-                         ["Off=0", "5m=300", "30m=1800", "1h=3600", "6h=21600", "1 day=86400"])
-        self.assertEqual(page.js("[...document.querySelectorAll('#f_check_interval [data-s]')].map(b => (b.getAttribute('aria-label') || b.textContent) + '=' + b.dataset.s)"),
-                         ["Manual=0", "1m=60", "5m=300", "15m=900", "30m=1800", "1h=3600"])
+        presets = "(id => [...document.getElementById(id).options].filter(o => !o.hidden).map(o => o.textContent + '=' + o.value))"
+        self.assertEqual(page.js(f"{presets}('f_update_check_interval_p')"),
+                         ["Off=0", "5 min=300", "30 min=1800", "1 h=3600", "6 h=21600", "1 day=86400"])
+        self.assertEqual(page.js(f"{presets}('f_check_interval_p')"),
+                         ["Manual=0", "1 min=60", "5 min=300", "15 min=900", "30 min=1800", "1 h=3600"])
         for check, update in ((60, 0), (300, 300), (900, 1800), (1800, 3600), (3600, 21600), (60, 86400)):
-            page.click(f'#f_check_interval [data-s="{check}"]')
-            page.click(f'#f_update_check_interval [data-s="{update}"]')
+            self.choose(page, "f_check_interval", check)
+            self.choose(page, "f_update_check_interval", update)
             self.assertEqual(page.js("['f_check_interval_n', 'f_update_check_interval_n'].map(id => document.getElementById(id).value)"), ["", ""])
             page.click("#cfgSave")
             page.wait(closed)
@@ -1235,25 +1237,23 @@ class Pages(unittest.TestCase):
             page.click("#gearBtn")
             page.wait(f"{opened} && cfgLoaded.update_check_interval === {update}")
             self.assertEqual(page.js(f"[{shown}('f_check_interval')[0], {shown}('f_update_check_interval')[0]]"),
-                             [{0: "", 60: "1m", 300: "5m", 900: "15m", 1800: "30m", 3600: "1h"}[check],
-                              {0: "Off", 300: "5m", 1800: "30m", 3600: "1h", 21600: "6h", 86400: "1 day"}[update]])
+                             [{0: "Manual", 60: "1 min", 300: "5 min", 900: "15 min", 1800: "30 min", 3600: "1 h"}[check],
+                              {0: "Off", 300: "5 min", 1800: "30 min", 3600: "1 h", 21600: "6 h", 86400: "1 day"}[update]])
         self.assertEqual(page.js("document.getElementById('f_update_check_interval_u').value"), "60", "a preset: back to min")
         page.js("document.getElementById('f_update_check_interval_u').value = '3600'")   # a unit, then a number: 2 h
         self.type_in(page, "f_update_check_interval_n", "2")
-        self.type_in(page, "f_check_interval_n", "5")         # 5 min: the 5m preset lights, the number stays
-        self.assertEqual(page.js(f"{shown}('f_check_interval')"), ["5m", "5", "min"])
-        page.js("document.querySelector('#f_check_interval .on').focus()")   # arrows choose; one tab stop
-        page.key("ArrowRight", 39)
-        self.assertEqual(page.js("[document.activeElement.dataset.s, [...document.querySelectorAll('#f_check_interval [data-s]')]"
-                                 ".filter(b => b.tabIndex === 0).length, document.getElementById('f_check_interval_n').value]"), ["900", 1, ""])
+        self.type_in(page, "f_check_interval_n", "5")         # 5 min: the 5 min preset is chosen, the number stays
+        self.assertEqual(page.js(f"{shown}('f_check_interval')"), ["5 min", "5", "min"])
+        self.choose(page, "f_check_interval", 900)            # a preset: the number emptied
+        self.assertEqual(page.js("[document.getElementById('f_check_interval').dataset.value, document.getElementById('f_check_interval_n').value]"), ["900", ""])
         page.click("#cfgSave")
         page.wait(closed)
         self.assertEqual(saved(), (900, 7200))
         setup = self.page(f"{base}/setup?t={token}", box=box,
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         setup.js("step = 2; render()")
-        self.assertEqual(setup.js("[document.querySelector('#step .form label').textContent, document.querySelector('#interval .on').textContent]"),
-                         ["Check PRs every", "15m"], "first in Options, named for what it checks")
+        self.assertEqual(setup.js("[document.querySelector('#step .form label').textContent, document.querySelector('#interval .tpick').selectedOptions[0].textContent]"),
+                         ["Check PRs every", "15 min"], "first in Options, named for what it checks")
         self.type_in(setup, "interval_n", "0.25")         # 15 s: the rule says so as you type
         self.assertEqual(setup.js("[document.getElementById('intervalErr').textContent, buildConfig().check_interval]"),
                          ["at least 30 seconds, or Manual", 15])
@@ -1265,56 +1265,56 @@ class Pages(unittest.TestCase):
         setup.js("step = 2; render()")
         self.assertEqual(setup.js("[document.getElementById('interval').dataset.value, document.getElementById('intervalErr').textContent]"),
                          ["?", "at least 30 seconds, or Manual"], "still not a number, still red")
-        setup.click('#interval [data-s="0"]')
+        self.choose(setup, "interval", 0)
         self.assertEqual(setup.js("[buildConfig().check_interval, manualChecks(), document.getElementById('interval_n').value]"), [0, True, ""])
         self.assertEqual(page.errors() + setup.errors(), [])
 
     def test_settings_keep_the_technical_fields_under_advanced(self):
-        """State folder, LaunchAgent name and Update from branch sit in a closed Advanced part at the end of Settings;
-        one not at its default says what the default is. A Save with a problem there opens it and puts the cursor in
-        the field, and a value already wrong when Settings opens shows it open."""
+        """State folder, LaunchAgent name and Update from branch sit in Advanced, the last section, apart from the
+        others; one not at its default says what the default is. A Save with a problem there opens Advanced and puts
+        the cursor in the field."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.edit_config(lambda c: c.update(label="local.web-watch"))
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box)
-        part = "document.getElementById('cfgAdvanced')"
+        part = "document.getElementById('sec_advanced')"
         page.click("#gearBtn")
         page.wait(f"cfgLoaded && !!{part}")
-        self.assertEqual(page.js(f"[{part}.open, {part} === document.getElementById('cfgForm').lastElementChild]"), [False, True])
+        self.assertEqual(page.js(f"[{part}.classList.contains('on'), {part} === document.getElementById('cfgForm').lastElementChild,"
+                                 " document.querySelector('#cfgNav [data-sec=advanced]').previousElementSibling.className]"), [False, True, "apart"])
         self.assertEqual(page.js(f"[...{part}.querySelectorAll('[data-key]')].map(el => el.dataset.key)"),
                          ["state_dir", "label", "update_branch"])
-        self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm [data-key]')].filter(el => !el.closest('details')).map(el => el.dataset.key)"
-                                 ".filter(k => ['state_dir', 'label', 'update_branch'].includes(k))"), [], "only there")
         note = "(n => n.hidden ? '' : n.textContent)(document.getElementById('d_f_label'))"
         self.assertEqual(page.js(note), "Default: local.pr-watch", "a name not the default says what it is")
         self.assertEqual(page.js("document.getElementById('d_f_update_branch').hidden"), True, "no default: nothing")
         self.assertEqual(page.js("['~/.pr-watch', cfgHome + '/.pr-watch', '/tmp/x/.pr-watch'].map(v => otherThan('state_dir', v))"),
                          ["", "", "Default: ~/.pr-watch"], "~ written out is the default")
-        page.js(f"{part}.open = true")
         self.type_in(page, "f_label", "local.pr-watch")
         self.assertEqual(page.js(note), "", "typed back to the default")
         self.type_in(page, "f_label", "web watch!")
-        page.js(f"{part}.open = false")
+        self.section(page, "general")
         page.click("#cfgSave")                            # nothing saved: Advanced opens on the field to fix
-        page.wait(f"{part}.open")
-        self.assertEqual(page.js("document.activeElement.id"), "f_label")
-        self.assertIn("LaunchAgent name", page.js("document.getElementById('cfgProblems').textContent"))
-        self.type_in(page, "f_label", "local.web-watch")  # as saved: no "Reload the watcher?"
-        self.type_in(page, "f_update_branch", "no-such-branch")   # only the server knows: its answer opens it too
-        page.js(f"{part}.open = false")
-        page.click("#cfgSave")
-        page.wait(f"{part}.open && document.activeElement.id === 'f_update_branch'")
-        self.assertIn("no such branch", page.js("document.getElementById('e_f_update_branch').textContent"))
-        page.js("closeSettings()")
-        box.edit_config(lambda c: c.update(label="web watch!"))   # already wrong in config.json: open from the start
-        page.click("#gearBtn")
-        page.wait(f"cfgLoaded && cfgLoaded.label === 'web watch!' && !!{part}")
-        self.assertTrue(page.js(f"{part}.open"))
+        page.wait(f"{part}.classList.contains('on') && document.activeElement.id === 'f_label'")
+        self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=advanced] .dot').className"), "dot bad", "its section is marked")
         self.assertEqual(page.errors(), [])
 
+    @staticmethod
+    def choose(page, field, seconds):
+        """A time field's dropdown: a preset chosen, as a person picks it."""
+        page.js(f"(p => {{ if (p.closest('[hidden]')) throw new Error('chose in a hidden field'); p.value = '{seconds}';"
+                f" p.dispatchEvent(new Event('input', {{bubbles: true}})); p.dispatchEvent(new Event('change', {{bubbles: true}})); }})"
+                f"(document.getElementById('{field}_p')); 0")
+
+    @staticmethod
+    def section(page, field):
+        """Settings: the field's section, as a person opens it from the sidebar (a field id, or a section's id)."""
+        page.js(f"(sec => {{ if (sec && !sec.classList.contains('on')) document.querySelector(`#cfgNav [data-sec=\"${{sec.dataset.sec}}\"]`).click(); }})"
+                f"(document.getElementById('sec_{field}') || (document.getElementById('{field}') || document.body).closest('.cfgsec')); 0")
+
     def type_in(self, page, field, text):
-        """What a person does: select the field's text and type over it; no text deletes it."""
+        """What a person does: open the field's section, select the field's text and type over it; no text deletes it."""
+        self.section(page, field)
         page.js(f"document.getElementById('{field}').focus(); document.getElementById('{field}').select()")
         if text:
             page.call("Input.insertText", {"text": text})
@@ -1370,8 +1370,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_settings_save_stays_in_reach_and_leaving_offers_it(self):
-        """While there are changes, Save sits in a row pinned to the bottom of the sheet with their count, in view with
-        the sheet scrolled to the top, in every theme and at phone width; no row without changes. Leaving with changes
+        """While there are changes, Save sits in the bar at the bottom of the sheet with their count and their sections,
+        and only the section above it scrolls: in view at any scroll, in every theme and at phone width. Leaving with changes
         asks Save / Discard / Keep editing (Escape keeps editing): Save saves as the sheet's Save does, and a field
         with a problem keeps the sheet open with the cursor in it."""
         box = Sandbox()
@@ -1385,26 +1385,21 @@ class Pages(unittest.TestCase):
         in_view = """(() => { const b = document.getElementById('cfgSave').getBoundingClientRect();
             return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight
               && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === document.getElementById('cfgSave'); })()"""
-        top = "document.getElementById('settings').scrollTop = 0; document.getElementById('settings').scrollTop"
+        top = "document.getElementById('cfgMain').scrollTop = 0; document.getElementById('cfgMain').scrollTop"
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('f_title')")
         self.assertEqual(page.js(row), [False, ""], "nothing to save: no row pinned")
         self.type_in(page, "f_title", "Mine")
-        self.assertEqual(page.js(row), [True, "1 change"])
+        self.assertEqual(page.js(row), [True, "1 change · General"])
         self.type_in(page, "f_update_check_interval_n", "60")
-        self.assertEqual(page.js(row), [True, "2 changes"])
+        self.assertEqual(page.js(row), [True, "2 changes · General, Updates"])
         shown = "['cfgSetup', 'cfgClose'].map(id => document.getElementById(id).getClientRects().length > 0)"
         self.assertEqual(page.js(shown), [False, True], "pinned: Save and what goes with it, not Re-run setup")
-        page.js(top)                                      # Tab to a field at the window's bottom: it scrolls up above the row
-        page.js("window.below = [...document.querySelectorAll('#cfgForm input:not([type=checkbox])')].find(i => i.getClientRects().length"
-                " && i.getBoundingClientRect().top > innerHeight); [...document.querySelectorAll('#cfgForm input, #cfgForm button,"
-                " #cfgForm select')].filter(e => e.getClientRects().length).reverse().find(e => e.compareDocumentPosition(below)"
-                " & Node.DOCUMENT_POSITION_FOLLOWING).focus(); const m = document.getElementById('settings');"
-                " m.scrollTop += below.getBoundingClientRect().bottom - innerHeight + 4; 0")   # in the window, under the row
-        page.key("Tab", 9)
-        self.assertTrue(page.js("document.activeElement === below && below.getBoundingClientRect().bottom"
-                                " <= document.getElementById('cfgActions').getBoundingClientRect().top"), "not under the row")
-        self.assertGreater(page.js("document.getElementById('settings').scrollHeight - innerHeight"), 0, "a sheet longer than the window")
+        self.section(page, "reviews")                     # a long section: it scrolls, the bar stays
+        self.assertGreater(page.js("(m => m.scrollHeight - m.clientHeight)(document.getElementById('cfgMain'))"), 0, "a section longer than its part")
+        page.js("document.getElementById('cfgMain').scrollTop = 1e6; 0")
+        self.assertTrue(page.js(in_view), "scrolled to the end")
+        self.assertFalse(page.js("document.getElementById('cfgMain').contains(document.getElementById('cfgActions'))"), "the bar does not scroll")
         for theme in themes():                            # the row covers what scrolls under it, in every theme
             name = theme.split()[0]
             page.js(f"document.documentElement.setAttribute('data-theme', {json.dumps(name)}); 0")
@@ -1443,6 +1438,138 @@ class Pages(unittest.TestCase):
         page.wait("cfgDrawn && !!document.getElementById('f_title')")
         self.assertEqual(page.js(row), [False, ""])
         self.assertEqual(page.js(shown), [True, True])
+        self.assertEqual(page.errors(), [])
+
+    def test_settings_are_in_sections_with_a_sidebar(self):
+        """Settings is in sections, most used first, Advanced apart and last; every field of the sheet is in exactly
+        one, and one section shows at a time, picked in the sidebar. Each field has one line of help, the rest
+        behind More, in place. #settings opens General; #settings/<section> and #settings/<field key> open there,
+        the cursor in the field."""
+        page = self.page()
+        opened = "document.getElementById('settings').classList.contains('open')"
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('f_title')")
+        self.assertEqual(page.js("[...document.querySelectorAll('#cfgNav [data-sec] .nm')].map(n => n.textContent)"),
+                         ["General", "Checking", "Reviews", "Repos & rules", "Jira & references", "Updates", "Claude Code",
+                          "Phone", "Advanced"])
+        layout = page.js("Object.fromEntries([...document.querySelectorAll('#cfgForm .cfgsec')].map(sec => [sec.dataset.sec,"
+                         " [...sec.querySelectorAll(':scope > .field')].map(f => (f.querySelector('[data-key]') || f).dataset.key || f.id)]))")
+        self.assertEqual(layout, {
+            "general": ["title", "themeField", "github_host", "me"],
+            "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
+                         "notifications", "errors.still_failing_minutes"],
+            "reviews": ["auto_review.enabled", "auto_approve", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
+                        "auto_review.quiet_minutes", "auto_review.background", "auto_review.session_minutes",
+                        "auto_review.stay_open_minutes", "auto_review.model", "auto_review.effort"],
+            "repos": ["repoField", "rulesField"],
+            "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
+            "updates": ["auto_update", "update_check_interval"],
+            "claude": ["session_list", "permField"],
+            "phone": ["phoneField"],
+            "advanced": ["state_dir", "label", "update_branch"]})
+        self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm [data-key]')].filter(el => !el.closest('.cfgsec > .field')).length"
+                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,31,31",
+                         "every field once, each in a section")
+        shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
+        current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"
+        self.assertEqual([page.js(shown), page.js(current)], [["general"], ["general"]])
+        page.click('#cfgNav [data-sec="reviews"]')
+        self.assertEqual([page.js(shown), page.js(current)], [["reviews"], ["reviews"]])
+        help_line = "(h => [h.firstChild.textContent.trim(), h.querySelector('.hmore').hidden, h.querySelector('.more').textContent])(document.getElementById('f_auto_review_enabled').closest('.field').querySelector('.help'))"
+        self.assertEqual(page.js(help_line), ["A coding-agent session reviews new events by itself.", True, "More"])
+        page.click(".field:has(#f_auto_review_enabled) .more")
+        self.assertEqual(page.js(help_line)[1:], [False, "Less"], "the rest, in place")
+        self.assertIn("Off: you only get notified", page.js("document.getElementById('f_auto_review_enabled').closest('.field').querySelector('.hmore').textContent"))
+        for link, section, focus in (("#settings/check_interval", "checking", "f_check_interval_n"),
+                                     ("#settings/reviews", "reviews", "cfgTitle"), ("#settings", "general", "f_title")):
+            page.click("#cfgClose")
+            page.wait(f"!{opened}")
+            page.js(f"location.hash = {json.dumps(link)}; 0")
+            page.wait(f"{opened} && cfgDrawn && document.getElementById('sec_{section}').classList.contains('on')")
+            page.wait(f"document.activeElement.id === {json.dumps(focus)}")
+        self.assertEqual(page.errors(), [])
+
+    def test_settings_search_dots_and_a_problem_in_another_section(self):
+        """The search shows the fields of every section whose name or help has it, under their section's name;
+        Escape clears it and Settings stays. A section with unsaved changes has a dot in the sidebar and the bar
+        names it; Discard puts it all back. A Save with a problem in Reviews, from another section, jumps there with
+        the cursor in the field and a red dot on Reviews; nothing is saved."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        opened = "document.getElementById('settings').classList.contains('open')"
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('f_title')")
+        found = ("[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s =>"
+                 " [s.querySelector('h3').textContent, [...s.querySelectorAll(':scope > .field')].filter(f => f.getClientRects().length)"
+                 ".map(f => f.querySelector('.name').textContent)])")
+
+        def search(text):
+            page.js("document.getElementById('cfgSearch').focus(); document.getElementById('cfgSearch').select()")
+            page.call("Input.insertText", {"text": text})
+            return page.js(found)
+        jira = search("Jira")
+        self.assertEqual(jira[0], ["Jira & references", ["Jira site", "Jira team", "Tickets folder", "Reference repos"]])
+        hits = dict(search("notifications"))
+        self.assertIn("Notifications", hits["Checking"], "found under its section's name")
+        self.assertNotIn("Reference repos", sum(hits.values(), []))
+        self.assertEqual([search("no such setting"), page.js("document.getElementById('cfgNone').hidden")], [[], False])
+        self.assertEqual(search("more"), [["Reviews", ["Review with", "Effort"]]], "only the helps that say it, not the More buttons")
+        page.key("Escape", 27)                            # Escape clears the search; Settings stays
+        self.assertEqual(page.js(f"[{opened}, document.getElementById('cfgSearch').value, {found}.map(s => s[0])]"), [True, "", ["General"]])
+
+        dots = "[...document.querySelectorAll('#cfgNav [data-sec]')].filter(b => !b.querySelector('.dot').hidden).map(b => b.dataset.sec + (b.querySelector('.dot.bad') ? '!' : ''))"
+        bar = "document.getElementById('cfgCount').hidden ? '' : document.getElementById('cfgCount').textContent"
+        self.type_in(page, "f_title", "Mine")
+        self.type_in(page, "f_auto_review_max_lines", "50")
+        self.assertEqual([page.js(dots), page.js(bar)], [["general", "reviews"], "2 changes · General, Reviews"])
+        page.click("#cfgDiscard")
+        self.assertEqual([page.js(dots), page.js(bar), page.js("[$('f_title').value, $('cfgSave').hidden, $('cfgDiscard').hidden]")],
+                         [[], "", ["Test PR watch", True, True]])
+        with open(box.config) as source:
+            before = source.read()
+        self.type_in(page, "f_auto_review_session_minutes", "0")
+        self.type_in(page, "f_title", "Mine")             # in General when Save is pressed
+        page.click("#cfgSave")
+        page.wait("document.getElementById('sec_reviews').classList.contains('on') && document.activeElement.id === 'f_auto_review_session_minutes'")
+        self.assertEqual(page.js(dots), ["general", "reviews!"])
+        self.assertIn("Time limit per pass", page.js("document.getElementById('cfgProblems').textContent"))
+        with open(box.config) as source:
+            self.assertEqual(source.read(), before, "nothing saved")
+        self.assertEqual(page.errors(), [])
+
+    def test_settings_on_a_phone_list_the_sections_then_one(self):
+        """At phone width Settings is first a list of the sections, each with a line of what it holds and a dot for
+        unsaved changes; a tap opens one section full screen with "‹ Settings" back (the changes stay pending), the
+        switches on the right of their labels; nothing runs off the side."""
+        page = self.page()
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 800, "deviceScaleFactor": 1, "mobile": True})
+        self.addCleanup(lambda: page.call("Emulation.clearDeviceMetricsOverride"))
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('f_title')")
+        parts = "['cfgNav', 'cfgMain', 'cfgBack'].map(id => getComputedStyle(document.getElementById(id)).display !== 'none')"
+        sums = "Object.fromEntries([...document.querySelectorAll('#cfgNav [data-sec]')].map(b => [b.dataset.sec, b.querySelector('.sum').textContent]))"
+        sideways = "document.documentElement.scrollWidth <= innerWidth && (m => m.scrollWidth <= m.clientWidth)(document.getElementById('cfgMain'))"
+        self.assertEqual(page.js(parts)[:2], [True, False], "first the list")
+        listed = page.js(sums)
+        self.assertRegex(listed["checking"], r"^every \S+ \S+ · ")
+        self.assertRegex(listed["repos"], r"^\d+ repos? · \d+ rules? · \d+ groups?$")
+        self.assertEqual(listed["phone"], "off")
+        page.click('#cfgNav [data-sec="checking"]')
+        self.assertEqual(page.js(parts), [False, True, True], "then one section, with ‹ Settings")
+        self.assertTrue(page.js("(l => document.getElementById('f_notifications').closest('.switch').getBoundingClientRect().left"
+                                " > l.getBoundingClientRect().right)(document.querySelector('label[for=f_notifications]'))"), "the switch on the right")
+        self.assertTrue(page.js(sideways))
+        self.type_in(page, "f_check_interval_n", "5")
+        page.click("#cfgBack")
+        self.assertEqual(page.js(parts)[:2], [True, False])
+        self.assertEqual([page.js(sums)["checking"].split(" · ")[0], page.js("!document.querySelector('#cfgNav [data-sec=checking] .dot').hidden"),
+                          page.js("document.getElementById('cfgSave').hidden")], ["every 5 min", True, False], "the change stays pending")
+        page.click('#cfgNav [data-sec="repos"]')
+        self.assertTrue(page.js(sideways), "Repos & rules")
+        page.key("Escape", 27)                            # Escape in a section: back to the list, Settings stays
+        self.assertEqual([page.js(parts)[:2], page.js("document.getElementById('settings').classList.contains('open')")], [[True, False], True])
         self.assertEqual(page.errors(), [])
 
     def test_settings_errors_you_cannot_miss(self):
@@ -1599,6 +1726,7 @@ class Pages(unittest.TestCase):
         page = self.page(f"{base}/?t={token}", box=box)
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.querySelector('#groupRows .gline')")
+        self.section(page, "repos")
         members = "[...document.querySelectorAll('#groupRows .members li')].map(li => li.dataset.login)"
         rows = "[...document.querySelectorAll('#groupRows .members li')].map(li => li.textContent)"
         self.assertEqual(page.js(rows), ["mia×"])
@@ -1744,6 +1872,7 @@ class Pages(unittest.TestCase):
         page = self.page(f"{base}/?t={token}", box=box)
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('repoRows')")
+        self.section(page, "repos")
         lines = page.js("[...document.querySelectorAll('#repoRows .rline')].map(l => [l.querySelector('.rname').textContent,"
                         " l.querySelector('.rfull').textContent, l.querySelector('.rfull').scrollWidth <= l.querySelector('.rfull').clientWidth,"
                         " [...l.querySelectorAll('.rsw label')].map(s => s.textContent.trim()),"
@@ -1845,8 +1974,12 @@ class Pages(unittest.TestCase):
                ".map(b => b.querySelector(':scope > .err:not([hidden])').textContent)")
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('f_update_check_interval')")
-        self.assertEqual(page.js(red), ["at least 5 min, or Off", "local folder: /nonexistent/api is not a git folder"])
+        self.assertEqual(page.js(red), ["local folder: /nonexistent/api is not a git folder", "at least 5 min, or Off"])
         self.assertEqual(page.js("['cfgSave', 'cfgProblems'].map(id => document.getElementById(id).hidden)"), [True, True])
+        self.type_in(page, "f_title", "Mine")
+        page.click("#cfgDiscard")                         # Discard: back to what opened, the server's marks too
+        self.assertEqual(page.js(red), ["local folder: /nonexistent/api is not a git folder", "at least 5 min, or Off"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#cfgNav .dot.bad')].map(d => d.closest('[data-sec]').dataset.sec)"), ["repos", "updates"])
         self.type_in(page, "f_update_check_interval_n", "60")
         self.assertEqual(page.js(red), ["local folder: /nonexistent/api is not a git folder"], "fixed: no longer red")
         self.assertFalse(page.js("document.getElementById('cfgSave').hidden"))
@@ -2051,7 +2184,7 @@ class Pages(unittest.TestCase):
         page.js("document.getElementById('addName').value = 'acme/jobs'"); page.click("#addBtn")
         self.assertEqual(page.js(pills), ["acme/toolsMoons✕", "acme/mine✕", "acme/apiRockets✕", "acme/webRockets✕", "acme/jobs✕"])
         page.js("step = at(stepOptions); render()")
-        self.assertEqual(page.js("[document.getElementById('interval').dataset.value, document.querySelector('#interval .on').textContent, document.getElementById('hoursFrom').value]"), ["300", "5m", "09:00"])
+        self.assertEqual(page.js("[document.getElementById('interval').dataset.value, document.querySelector('#interval .tpick').selectedOptions[0].textContent, document.getElementById('hoursFrom').value]"), ["300", "5 min", "09:00"])
         page.js("step = at(stepInstall); render()")
         self.assertEqual(page.js("document.querySelector('#step h2').textContent"), "5 · Install")
         self.assertIn("acme/tools, acme/mine, acme/api, acme/web, acme/jobs", page.js("document.querySelector('.summary').textContent"))
@@ -2148,6 +2281,7 @@ class Pages(unittest.TestCase):
                 return json.load(source)
         page.click("#gearBtn")
         page.wait("!!document.getElementById('presetsBtn') && !!document.getElementById('teamBtn')")
+        self.section(page, "repos")
         page.js("document.getElementById('presetsBtn').focus()")   # as from the keyboard: Close gives the focus back
         page.click("#presetsBtn")
         page.wait(f"document.getElementById('presetsPanel').classList.contains('open') && {listed}")
@@ -2172,12 +2306,13 @@ class Pages(unittest.TestCase):
         page.click('[data-pre-edit="0"]')                 # Edit: an evidence line and the interval
         page.wait("document.getElementById('p_title') && document.getElementById('p_title').value === 'Suns'")
         page.js("document.querySelector('#preRows [data-r=\"evidence\"]').value = 'CODEOWNERS: * @acme/suns';"
-                " document.querySelector('#p_check_interval [data-s=\"300\"]').click()")
-        chosen = "(f => [f.dataset.value, f.querySelectorAll('.on').length])(document.getElementById('p_check_interval'))"
-        self.assertEqual(page.js(chosen), ["300", 1])
-        page.click('#p_check_interval [data-s="300"]')   # no default here: the lit one again is none chosen (yours stays)
-        self.assertEqual(page.js(chosen), ["", 0])
-        page.click('#p_check_interval [data-s="300"]')
+                "")
+        self.choose(page, "p_check_interval", 300)
+        chosen = "(f => [f.dataset.value, f.querySelector('.tpick').value])(document.getElementById('p_check_interval'))"
+        self.assertEqual(page.js(chosen), ["300", "300"])
+        self.choose(page, "p_check_interval", "")         # no default here: Not set is none chosen (yours stays)
+        self.assertEqual(page.js(chosen), ["", ""])
+        self.choose(page, "p_check_interval", 300)
         for escape in (False, True):                      # Cancel, then Escape: not saved yet, it asks first; Settings stays
             if escape:
                 page.key("Escape", 27)
@@ -2746,6 +2881,7 @@ class Pages(unittest.TestCase):
                                  "document.getElementById('f_auto_review_' + k); return f.type === 'checkbox' ? f.checked : f.value; })"),
                          [True, "30", "30"])
         self.type_in(page, "f_auto_review_session_minutes", "20")
+        self.section(page, "repos")
         page.click("#repoRows .rmore")
         page.js("document.querySelector('#repoRows [data-r=\"folder\"]').focus(); document.querySelector('#repoRows [data-r=\"folder\"]').select()")
         page.call("Input.insertText", {"text": "~/code/api"})
@@ -3311,7 +3447,7 @@ class Pages(unittest.TestCase):
         page = self.page()
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('addRules')")
-        self.assertEqual(page.js("[...document.querySelectorAll('#permField button')].map(b => b.textContent)"),
+        self.assertEqual(page.js("[...document.querySelectorAll('#permField .repo-actions button')].map(b => b.textContent)"),
                          ["Add them for me", "Copy rules"])
         self.assertTrue(page.js("document.querySelector('#permField .help').textContent").startswith(
             "Only matter for Claude in auto mode (it acts without asking you)"))

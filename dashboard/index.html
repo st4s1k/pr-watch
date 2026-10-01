@@ -226,9 +226,6 @@ a.item:hover { background: var(--grey-bg); }
 .field .help { grid-column: 2; color: var(--muted); font-size: 12.5px; }
 .field .help.dflt[hidden] { display: none; }
 .field.dim > :not(.err) { opacity: .5; }                /* the working hours' times while the switch is off: kept, not in force */
-details.advanced { border-top: 1px solid var(--line); }
-details.advanced > summary { cursor: pointer; font-weight: 600; padding: 10px 0; width: fit-content; }
-details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-left: 6px; }
 .field .err, .repo-row .err { grid-column: 2; color: var(--red); font-size: 12.5px; font-weight: 600; }
 .field .refs { grid-column: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin-top: 4px;
   font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }   /* a long path in git's message wraps */
@@ -244,11 +241,69 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
   font: inherit; min-width: 160px; }
 .field.bad:not(.repos) input, .field.bad textarea, .field.bad select, .repo-row.bad input, .rdetails input.bad { border-color: var(--red); }   /* over the plain border above */
 .bad input:focus-visible, .bad textarea:focus-visible { outline-color: var(--red); }
-/* a Save with a problem says so at the top of Settings; the line stays in view while the sheet scrolls to the field:
-   8 px under the window's edge (the modal's 40 px padding counts), a strip of the sheet's colour above it */
-#cfgProblems { position: sticky; top: -32px; z-index: 1; box-shadow: 0 -10px 0 var(--panel), var(--shadow); }
-#settings:has(#cfgProblems:not([hidden])) { scroll-padding-top: 72px; }   /* a field Tab reaches scrolls in below the line */
-#settings:has(#cfgActions.pinned) { scroll-padding-bottom: 84px; }   /* and above the pinned Save row */
+/* Settings: a header (title, search, ✕), the sections on the left, one section at a time on the right, the Save bar
+   at the bottom; only the section scrolls. A phone: the list of sections, then one section full screen */
+#settings .sheet { max-width: 920px; height: min(calc(100vh - 80px), 860px); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.cfghead { display: flex; align-items: center; gap: 12px; padding: 14px 18px 14px 22px; border-bottom: 1px solid var(--line); flex: none; }
+.cfghead h2 { margin: 0; flex: 1; }
+.cfghead input[type=search] { width: min(300px, 45vw); padding: 7px 11px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); font: inherit; }
+.cfgx { border: 0; background: none; box-shadow: none; font-size: 17px; line-height: 1; color: var(--muted); padding: 6px 8px; }
+.cfgx:hover { color: var(--text); background: var(--grey-bg); }
+.cfgbody { flex: 1; min-height: 0; display: flex; }
+.cfgnav { flex: 0 0 190px; border-right: 1px solid var(--line); padding: 12px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.cfgnav button { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; text-align: left; border: 0; background: none;
+  box-shadow: none; padding: 7px 10px; border-radius: 8px; font-weight: 550; color: var(--text); }
+.cfgnav button:hover { background: var(--grey-bg); }
+.cfgnav button.on, .cfgnav button.on:hover { background: var(--hl-bg); color: var(--hl); }
+.cfgnav .nm { flex: 1; min-width: 0; }
+.cfgnav .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--hl); flex: none; }
+.cfgnav .dot.bad { background: var(--red); }
+.cfgnav .dot[hidden], .cfgnav .sum, .cfgnav .chev { display: none; }
+.cfgnav .apart { border-top: 1px solid var(--line); margin: 8px 4px; }
+.cfgnav [data-sec="advanced"]:not(.on) .nm { color: var(--muted); }
+.cfgmain { flex: 1; min-width: 0; overflow-y: auto; padding: 14px 22px 20px; }
+.cfgmain:has(#cfgProblems:not([hidden])) { scroll-padding-top: 60px; }   /* a field Tab reaches scrolls in below the line */
+.cfgsec { display: none; }
+.cfgsec.on { display: block; }
+.cfgsec > h3 { margin: 0; font-size: 16px; color: var(--text); text-transform: none; letter-spacing: -.01em; }
+.cfgsec > .secsub { color: var(--muted); font-size: 12.5px; margin: 2px 0 10px; }
+#settings.searching .cfgsec { display: none; }        /* a search: every section with a match, its matching fields only */
+#settings.searching .cfgsec.hit { display: block; margin-bottom: 14px; }
+#settings.searching .cfgsec .nohit { display: none; }
+#settings.searching .cfgsec > .secsub { display: none; }
+#settings.searching .cfgnav button.on { background: none; color: var(--text); }
+.cfgnone { color: var(--muted); padding: 18px 0; }
+.cfgback { display: none; }
+.cfgmain > .path { margin: 18px 0 0; }
+.field .help .more { font-size: inherit; margin-left: 2px; }
+/* a Save with a problem says so at the top of the section; the line stays in view while the section scrolls to the field */
+#cfgProblems { position: sticky; top: -14px; z-index: 1; box-shadow: 0 -10px 0 var(--panel), var(--shadow); margin-bottom: 8px; }
+#settings .actions { flex: none; margin: 0; padding: 12px 22px; border-top: 1px solid var(--line); background: var(--panel); }
+#settings .actions.pinned .linkbtn, #settings .actions.pinned #cfgUndo { display: none; }   /* changes: Save and what goes with it */
+@media (max-width: 700px) {
+  #settings { padding: 0; }
+  #settings .sheet { height: 100vh; height: 100dvh; max-width: none; border-radius: 0; }
+  .cfghead { flex-wrap: wrap; padding: 16px 16px 12px; border-bottom: 0; }
+  .cfghead h2 { font-size: 22px; }
+  .cfghead input[type=search] { order: 3; width: 100%; }
+  .cfgnav { flex: 1; border-right: 0; border-top: 1px solid var(--line); padding: 0; gap: 0; }
+  .cfgnav button, .cfgnav button.on, .cfgnav button:hover { padding: 11px 16px; border-radius: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); }
+  .cfgnav .nm { flex: 0 1 auto; font-weight: 650; }
+  .cfgnav .chev { display: inline; margin-left: auto; color: var(--muted); }
+  .cfgnav .sum { display: block; order: 4; width: 100%; color: var(--muted); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
+  .cfgnav .apart { display: none; }
+  #settings:not(.picked) .cfgmain, #settings.picked .cfgnav, #settings.searching .cfgnav { display: none; }
+  #settings.searching .cfgmain { display: block; }
+  #settings.picked:not(.searching) .cfghead { display: none; }
+  #settings:not(.searching) .cfgback { display: inline-block; margin-bottom: 8px; }
+  .cfgmain { padding: 14px 16px 20px; }
+  .cfgsec > h3 { font-size: 20px; }
+  #settings .actions { padding: 10px 16px; }
+  #settings .actions.pinned #cfgCheck { display: none; }   /* the bar: changes, Discard, Save on one line */
+  .field.swf { grid-template-columns: minmax(0, 1fr) auto; }   /* a switch on the right of its label */
+  .field.swf > .help, .field.swf > .err, #phoneField .phone { grid-column: 1 / -1; }
+}
 .repo-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 64px 78px auto; gap: 6px; align-items: center; margin-top: 6px; }
 .repo-row .err { grid-column: 1 / -1; }
 .repo-row .folder { grid-column: 1 / 4; }             /* a line of its own under the repo */
@@ -317,11 +372,7 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
   .rdetails { grid-template-columns: 1fr; } .rdetails > span { display: none; }
 }
 .sheet .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
-.sheet .actions.pinned { position: sticky; bottom: 0; z-index: 2; background: var(--panel); margin: 16px -22px -20px;
-  padding: 12px 22px; border-top: 1px solid var(--line); border-radius: 0 0 16px 16px; }   /* changes: Save in reach at any scroll */
 .sheet .actions .count { color: var(--muted); font-size: 12.5px; }
-.sheet .actions.pinned .linkbtn { display: none; }     /* pinned: Save and what goes with it; the rest once saved or discarded */
-@media (max-width: 620px) { .sheet .actions.pinned #cfgUndo:disabled { display: none; } }
 .sheet .note { color: var(--amber); font-size: 12.5px; }
 .remove { border: 0; background: none; color: var(--red); font-size: 16px; }
 .repo-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
@@ -338,7 +389,7 @@ details.advanced > summary .meta { font-weight: 400; color: var(--muted); font-s
 #phoneField .phone .addr .rules { margin: 0; flex: 1 1 260px; }
 #phoneField .phone .qr { width: 176px; height: 176px; border-radius: 10px; overflow: hidden; background: #fff; }
 #phoneField .phone .qr svg { display: block; width: 100%; height: 100%; }
-@media (max-width: 620px) { #phoneField .phone { grid-column: 1; } }
+@media (max-width: 620px) { #phoneField .phone { grid-column: 1 / -1; } }
 .repo-actions .err { color: var(--red); font-size: 12.5px; font-weight: 600; }
 #teamBox { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 /* Team presets…: the manager over Settings. Its list (a small "built-in" tag on the ones pr-watch brings), then
@@ -623,23 +674,32 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
 </div>
 <div class="modal" id="settings">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
-    <h2 id="cfgTitle" tabindex="-1">Settings</h2>
-    <div class="path" id="cfgPath"></div>
-    <div class="warnbox bad" id="cfgProblems" role="alert" hidden></div>
-    <div class="field"><span class="name" id="themeLabel">Theme</span>
-      <div id="themeRadios" role="radiogroup" aria-labelledby="themeLabel"></div>
-      <div class="help">Kept in this browser, not in config.json. Auto follows macOS between Light and Dark.</div></div>
-    <div id="cfgForm"></div>
+    <div class="cfghead"><h2 id="cfgTitle" tabindex="-1">Settings</h2>
+      <input type="search" id="cfgSearch" placeholder="Search settings" aria-label="Search settings" autocomplete="off">
+      <button class="cfgx" id="cfgClose" title="Close Settings" aria-label="Close Settings">✕</button></div>
+    <div class="cfgbody">
+      <nav class="cfgnav" id="cfgNav" aria-label="Settings sections"></nav>
+      <div class="cfgmain" id="cfgMain">
+        <button class="linkbtn cfgback" id="cfgBack">‹ Settings</button>
+        <div class="warnbox bad" id="cfgProblems" role="alert" hidden></div>
+        <div class="field" id="themeField"><span class="name" id="themeLabel">Theme</span>
+          <div id="themeRadios" role="radiogroup" aria-labelledby="themeLabel"></div>
+          <div class="help">Auto follows macOS between Light and Dark. <span class="hmore" hidden>Kept in this browser, not in config.json.</span><button class="linkbtn more" aria-expanded="false">More</button></div></div>
+        <div id="cfgForm"></div>
+        <div class="cfgnone" id="cfgNone" hidden>No setting matches.</div>
+        <div class="path" id="cfgPath"></div>
+      </div>
+    </div>
     <div class="actions" id="cfgActions">
       <span class="count" id="cfgCount" hidden></span>
-      <button class="primary" id="cfgSave" hidden>Save</button>
-      <button id="cfgCheck">Check</button>
-      <button id="cfgUndo" title="Put back the version before the last save">Undo last save</button>
+      <button id="cfgDiscard" hidden>Discard</button>
       <span class="note" id="cfgNote"></span>
       <span class="spacer"></span>
+      <button id="cfgCheck">Check</button>
+      <button id="cfgUndo" title="Put back the version before the last save">Undo last save</button>
       <button class="linkbtn danger" id="cfgUninstall" title="Stop everything of PR Watch and remove it" hidden>Uninstall PR Watch…</button>
       <button class="linkbtn" id="cfgSetup" title="The guided setup: checks, repos, options, extras, install">Re-run setup</button>
-      <button id="cfgClose">Close</button>
+      <button class="primary" id="cfgSave" hidden>Save</button>
     </div>
   </div>
 </div>
@@ -740,14 +800,14 @@ const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"],
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
 let state = null, busy = 0, acted = 0, resumedAt = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
 let uninstalling = false;                               // Uninstall PR Watch… runs, or ran: the page reads nothing more (its server stops)
-const OPEN_SETTINGS = location.hash === "#settings";
+const OPEN_SETTINGS = /^#settings(\/|$)/.test(location.hash);   // #settings, or #settings/<section or field key>
 let tab = "all";
 let recentPage = 1;                                     // Recent's page: kept across the 10 s refresh, 1 on a new tab
 const RECENT_PER_PAGE = 5;
 
 function parseHash() {                                  // #api, #api/209 (a card), #api/209/terminal (its terminal), #settings,
   const h = decodeURIComponent((location.hash || "").slice(1));   // #errors, #activity, #update, #whatsnew
-  if (!h || ["settings", "errors", "activity", "update", "whatsnew", "uninstall"].includes(h)) return null;
+  if (!h || ["settings", "errors", "activity", "update", "whatsnew", "uninstall"].includes(h) || h.startsWith("settings/")) return null;
   const [name, pr, what] = h.split("/");
   return {name: name || "all", pr: pr ? Number(pr) : null, terminal: what === "terminal"};
 }
@@ -764,7 +824,7 @@ function chooseTab(name) {
   render();
 }
 window.addEventListener("hashchange", () => {         // the desktop app's menu loads #settings, #update this way
-  if (location.hash === "#settings") { openSettings(); return; }
+  if (/^#settings(\/|$)/.test(location.hash)) { openSettings(); return; }
   if (location.hash === "#errors") { openErrors(); return; }
   if (location.hash === "#update" || location.hash === "#whatsnew") { openFromHash(); return; }
   if (location.hash === "#activity") { openActivity(); return; }
@@ -1546,6 +1606,9 @@ document.addEventListener("keydown", e => {
   else if ($("dialog").classList.contains("open")) closeDialog();
   else if (termShown()) closeTerminal();
   else if (presetsOpen()) tryClosePresets();
+  else if ($("settings").classList.contains("open") && cfgSearchText()) { $("cfgSearch").value = ""; searchSettings(); $("cfgSearch").focus(); }
+  else if ($("settings").classList.contains("open") && $("settings").classList.contains("picked") && matchMedia("(max-width: 700px)").matches
+           && !document.querySelector('#repoRows .rmore[aria-expanded="true"]')) $("cfgBack").click();   // a phone: back to the list first
   else if ($("settings").classList.contains("open")) {
     const open = [...document.querySelectorAll('#repoRows .rmore[aria-expanded="true"]')];   // a repo's details close first
     if (!open.length) tryCloseSettings();
@@ -2361,50 +2424,68 @@ if (PANEL) {
 load();
 
 // ---------- Settings: every key of config.json ----------
+// The sections, most used first (Advanced apart, last): [id, name, what it is for]
+const SECTIONS = [
+  ["general", "General", "Your name on this page, how it looks, and your GitHub account."],
+  ["checking", "Checking", "How often pr-watch looks at GitHub, and when it tells you."],
+  ["reviews", "Reviews", "What a review does by itself, and how much of your plan it may use."],
+  ["repos", "Repos & rules", "The repos you watch, and what a review may do per repo or author."],
+  ["jira", "Jira & references", "Where the review skills read tickets, decisions and contracts."],
+  ["updates", "Updates", "How new releases of PR Watch come in."],
+  ["claude", "Claude Code", "What a Claude session you open yourself gets from pr-watch."],
+  ["phone", "Phone", "Your PRs and their buttons on your phone, on the same Wi-Fi."],
+  ["advanced", "Advanced", "Nobody needs these day to day."],
+];
+// [key, label, kind, help, section]
 const FIELDS = [
-  ["title", "Title", "text", "Name on this page, the notifications and the Desktop app."],
-  ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host."],
-  ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post a new hold every minute."],
-  ["check_interval", "Check PRs every", "time", "How often the watcher looks at your PRs on GitHub (new events, holds, your turn). It counts from the end of one check, so checks never overlap. Manual: only when you press Check now. The same buttons sit next to the countdown. A new value applies from the next check; only Manual on or off reloads the watcher."],
-  ["working_hours.on", "Working hours", "checkbox", "On: checks slow down and reviews wait outside these hours. Off: always working, at any hour. The switch next to Automatic review does the same."],
-  ["working_hours.from", "Working hours from", "text", "When pr-watch works for you: checks every interval above, notifications, automatic review. Local time, 24 h (HH:MM). The fields next to the Automatic review switch set them too."],
-  ["working_hours.to", "Working hours to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day."],
-  ["after_hours_interval", "Outside the hours, check every", "time", "Outside: a check at this interval, no notifications; Manual: none by itself, only Check now. That check still holds and releases PRs for the Stale-main guard, and PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night. The countdown's button sets it too, outside the hours."],
-  ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off; Pause stops them all."],
-  ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again."],
-  ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials."],
-  ["jira_team", "Jira team", "text", "Your team's value in the ticket's Team field, so Claude can tell your team's tickets from others'. Optional."],
-  ["tickets_dir", "Tickets folder", "text", "Where Claude keeps its notes on each ticket and its review records."],
-  ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional."],
-  ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage); a background pass already running finishes (Stop on its card ends it)."],
-  ["auto_approve", "Auto approve when nothing is outstanding", "checkbox", "Off (manual approve): you stay the one who signs off, pr-watch prepares it. A review that finds nothing outstanding says so in a comment, and its card moves to Ready for your approval, with an Approve button. On: the review approves by itself. Rules below can set it per repo or author."],
-  ["review_level", "What a review may do", "select", "Full review: comments, the short lock while it reviews, and its verdict. Comments only: comments and a closing comment, never a lock, an approval or a change request (for PRs you may not approve). Not reviewed: no review and no Your turn card; the PR shows folded under Not reviewed. This is for every PR; Rules below set it per repo or author."],
-  ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit."],
-  ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit."],
-  ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, one at a time, in the repo's local folder (below; without one, in a copy it keeps). Needs tmux, Claude Code and the review skills. Off: a session you open follows the events."],
-  ["auto_review.session_minutes", "Time limit per pass (min)", "number", "A background review still running after this is stopped: its claim and its lock come off."],
-  ["auto_review.stay_open_minutes", "Open for questions (min)", "number", "After its pass a background session stays open this long for your questions (e.g. tmux attach -t pr-watch-web-77), then closes. 0: it closes at once."],
-  ["auto_review.quiet_minutes", "Wait while the author answers (min)", "number", "A background review waits only while the author is working through your comments: some are still unanswered and they keep pushing or replying, so their changes get one review, not three. It starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a push with none of your comments open, starts at once; so does Review now. 0: never wait."],
-  ["auto_review.model", "Review with", "select", "The Claude model background reviews run with. Sonnet: cheaper and faster, fine for most PRs. Opus: uses more of your plan, for large or tricky ones. Default: the model Claude Code uses when you open it."],
-  ["auto_review.effort", "Effort", "select", "How hard Claude thinks before it answers. Lower: faster and uses less of your plan. Higher: finds more in tricky PRs, and uses more. Default: Claude Code's own."],
-  ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address."],
-  ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe; you get a notification with what changed."],
-  ["update_check_interval", "Look for updates every", "time", "How often the watcher looks for a new release of this tool (also while paused and in Manual); the dashboard also looks once when it starts. Off turns both off (Check for updates still works). Default 6 h; a value saved in config.json stays until you change it."],
-  // Advanced: nobody needs them day to day; drawn last, in a part that stays closed until one needs fixing
-  ["state_dir", "State folder", "text", "Change it only to keep pr-watch's logs and review state somewhere else. A new folder starts empty; the watcher reloads.", true],
-  ["label", "LaunchAgent name", "text", "Change it only to run a second copy of pr-watch next to this one: macOS runs the watcher under this name. The watcher reloads.", true],
-  ["update_branch", "Update from branch", "text", "Change it only to install releases (tags like v1.2.0) from another branch, e.g. main or origin/main. Empty: the branch this copy tracks.", true],
+  ["title", "Title", "text", "Name on this page, the notifications and the Desktop app.", "general"],
+  ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host.", "general"],
+  ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post a new hold every minute.", "general"],
+  ["check_interval", "Check PRs every", "time", "How often the watcher looks at your PRs on GitHub (new events, holds, your turn). It counts from the end of one check, so checks never overlap. Manual: only when you press Check now. The same buttons sit next to the countdown. A new value applies from the next check; only Manual on or off reloads the watcher.", "checking"],
+  ["working_hours.on", "Working hours", "checkbox", "On: checks slow down and reviews wait outside these hours. Off: always working, at any hour. The switch next to Automatic review does the same.", "checking"],
+  ["working_hours.from", "Working hours from", "text", "When pr-watch works for you: checks every interval above, notifications, automatic review. Local time, 24 h (HH:MM). The fields next to the Automatic review switch set them too.", "checking"],
+  ["working_hours.to", "Working hours to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day.", "checking"],
+  ["after_hours_interval", "Outside the hours, check every", "time", "Outside: a check at this interval, no notifications; Manual: none by itself, only Check now. That check still holds and releases PRs for the Stale-main guard, and PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night. The countdown's button sets it too, outside the hours.", "checking"],
+  ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off; Pause stops them all.", "checking"],
+  ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again.", "checking"],
+  ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials.", "jira"],
+  ["jira_team", "Jira team", "text", "Your team's value in the ticket's Team field, so Claude can tell your team's tickets from others'. Optional.", "jira"],
+  ["tickets_dir", "Tickets folder", "text", "Where Claude keeps its notes on each ticket and its review records.", "jira"],
+  ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional.", "jira"],
+  ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage); a background pass already running finishes (Stop on its card ends it).", "reviews"],
+  ["auto_approve", "Auto approve when nothing is outstanding", "checkbox", "Off (manual approve): you stay the one who signs off, pr-watch prepares it. A review that finds nothing outstanding says so in a comment, and its card moves to Ready for your approval, with an Approve button. On: the review approves by itself. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
+  ["review_level", "What a review may do", "select", "Full review: comments, the short lock while it reviews, and its verdict. Comments only: comments and a closing comment, never a lock, an approval or a change request (for PRs you may not approve). Not reviewed: no review and no Your turn card; the PR shows folded under Not reviewed. This is for every PR; Rules (in Repos & rules) set it per repo or author.", "reviews"],
+  ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit.", "reviews"],
+  ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit.", "reviews"],
+  ["auto_review.quiet_minutes", "Wait while the author answers (min)", "number", "A background review waits only while the author is working through your comments: some are still unanswered and they keep pushing or replying, so their changes get one review, not three. It starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a push with none of your comments open, starts at once; so does Review now. 0: never wait.", "reviews"],
+  ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, one at a time, in the repo's local folder (a repo's ⋯ in Repos & rules; without one, in a copy it keeps). Needs tmux, Claude Code and the review skills. Off: a session you open follows the events.", "reviews"],
+  ["auto_review.session_minutes", "Time limit per pass (min)", "number", "A background review still running after this is stopped: its claim and its lock come off.", "reviews"],
+  ["auto_review.stay_open_minutes", "Open for questions (min)", "number", "After its pass a background session stays open this long for your questions (e.g. tmux attach -t pr-watch-web-77), then closes. 0: it closes at once.", "reviews"],
+  ["auto_review.model", "Review with", "select", "The Claude model background reviews run with. Sonnet: cheaper and faster, fine for most PRs. Opus: uses more of your plan, for large or tricky ones. Default: the model Claude Code uses when you open it.", "reviews"],
+  ["auto_review.effort", "Effort", "select", "How hard Claude thinks before it answers. Lower: faster and uses less of your plan. Higher: finds more in tricky PRs, and uses more. Default: Claude Code's own.", "reviews"],
+  ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address.", "claude"],
+  ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe; you get a notification with what changed.", "updates"],
+  ["update_check_interval", "Look for updates every", "time", "How often the watcher looks for a new release of this tool (also while paused and in Manual); the dashboard also looks once when it starts. Off turns both off (Check for updates still works). Default 6 h; a value saved in config.json stays until you change it.", "updates"],
+  ["state_dir", "State folder", "text", "Change it only to keep pr-watch's logs and review state somewhere else. A new folder starts empty; the watcher reloads.", "advanced"],
+  ["label", "LaunchAgent name", "text", "Change it only to run a second copy of pr-watch next to this one: macOS runs the watcher under this name. The watcher reloads.", "advanced"],
+  ["update_branch", "Update from branch", "text", "Change it only to install releases (tags like v1.2.0) from another branch, e.g. main or origin/main. Empty: the branch this copy tracks.", "advanced"],
 ];
 let cfgLoaded = null, cfgHome = "", cfgDefaults = {}, cfgRules = {}, cfgPermissions = [], cfgDrawn = "", saving = false, settingsReturn = null;
-function openSettings() {
-  if (!$("settings").classList.contains("open")) settingsReturn = remember();
+let cfgErrors = {};                                     // what the server found wrong in config.json as Settings opened
+function openSettings() {                               // at General (a phone: the list of sections); #settings/<section or key>: there
+  const m = location.hash.match(/^#settings\/(.+)$/), at = m ? decodeURIComponent(m[1]) : "";
+  if (!$("settings").classList.contains("open")) {
+    settingsReturn = remember();
+    cfgSection = "general"; $("settings").classList.remove("picked", "searching"); $("cfgSearch").value = "";
+  }
+  if (at) { cfgSection = SECTIONS.some(([id]) => id === at) ? at : sectionOfKey(at) || "general"; $("settings").classList.add("picked"); }
   $("settings").classList.add("open"); syncLayers();
   $("cfgTitle").focus();                                // the form follows once loaded
-  loadConfig();
+  loadConfig(at);
 }
 function closeSettings() {
   $("settings").classList.remove("open"); syncLayers();
-  if (location.hash === "#settings") history.replaceState(null, "", location.pathname + location.search);
+  if (/^#settings(\/|$)/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
   giveBack(settingsReturn); settingsReturn = null;
 }
 async function tryCloseSettings() {                    // unsaved edits: ask first; Save saves as the sheet's Save does
@@ -2418,7 +2499,7 @@ async function tryCloseSettings() {                    // unsaved edits: ask fir
   }
   closeSettings();
 }
-async function loadConfig() {
+async function loadConfig(at) {                         // at: a section or a field's key to open (#settings/reviews, #settings/check_interval)
   $("cfgNote").textContent = ""; $("cfgProblems").hidden = true; showChanges(0);
   cfgDrawn = "";                                        // no change until the form is drawn from what is saved
   const answer = await fetch("/api/config" + Q, {cache: "no-store"});
@@ -2430,14 +2511,21 @@ async function loadConfig() {
   loadRefs();
   loadTeams();
   loadPhone();
-  drawConfig(cfgLoaded, data.errors || {}, true);       // a value already wrong in config.json is red from the start
+  cfgErrors = data.errors || {};
+  drawConfig(cfgLoaded, cfgErrors, true);               // a value already wrong in config.json is red from the start
   cfgDrawn = formNow();                                 // what a change is measured against
-  if (document.activeElement === $("cfgTitle") && $("f_title")) $("f_title").focus();
+  const key = at && $("f_" + at.replace(/\./g, "_")), target = key && (key.querySelector(".tnum") || key);   // a field's key: the cursor in it
+  if (target) target.focus();
+  else if (document.activeElement === $("cfgTitle") && $("f_title") && cfgSection === "general") $("f_title").focus();
+}
+function helpHtml(help) {                               // one line of help: the first sentence; the rest under More, in place
+  const cut = help.search(/\.\s+(?=[A-Z0-9])/);
+  if (cut < 0) return help;
+  return `${help.slice(0, cut + 1)} <span class="hmore" hidden>${help.slice(cut + 1).trim()}</span><button type="button" class="linkbtn more" aria-expanded="false">More</button>`;
 }
 function drawConfig(cfg, errors, fresh) {               // errors: {field: text} from the server; a value that breaks its rule says so too
   const stopped = fresh || !$("repoRows") ? [] : [...$("repoRows").querySelectorAll(".rline.gone")];   // drawn again unsaved: they stay, with Undo
-  const advancedOpen = !fresh && !!$("cfgAdvanced") && $("cfgAdvanced").open;   // drawn again: Advanced stays as it was
-  const field = ([key, label, kind, help, advanced]) => {
+  const field = ([key, label, kind, help, section]) => {
     const value = inForce(cfg, key) ?? "", fallback = getKey(cfgDefaults, key);
     const id = "f_" + key.replace(/\./g, "_"), told = `aria-describedby="e_${id}"`;
     let input;
@@ -2453,12 +2541,12 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
     } else if (kind === "textarea") input = `<textarea id="${id}" data-key="${key}" ${told}>${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
     else input = `<input id="${id}" type="${kind}" data-key="${key}" ${told} value="${esc(String(value))}"${fallback ? ` placeholder="${esc(String(fallback))}"` : ""}>`;
     const refs = key === "reference_repos" ? '<div class="refs" id="refState" aria-live="polite"></div>' : "";
-    const other = advanced ? `<div class="help dflt" id="d_${id}"${otherThan(key, value) ? "" : " hidden"}>${otherThan(key, value)}</div>` : "";
-    return `<div class="field"><label class="name" for="${id}${kind === "time" ? "_n" : ""}">${label}</label><div>${input}</div><div class="err" id="e_${id}" hidden></div>`
-      + `<div class="help">${help}</div>${other}${refs}</div>`;
+    const other = section === "advanced" ? `<div class="help dflt" id="d_${id}"${otherThan(key, value) ? "" : " hidden"}>${otherThan(key, value)}</div>` : "";
+    return `<div class="field${kind === "checkbox" ? " swf" : ""}"><label class="name" for="${id}${kind === "time" ? "_p" : ""}">${label}</label><div>${input}</div><div class="err" id="e_${id}" hidden></div>`
+      + `<div class="help">${helpHtml(help)}</div>${other}${refs}</div>`;
   };
-  let html = FIELDS.filter(f => !f[4]).map(field).join("");
-  html += `<div class="field repos ${errors.repos ? "bad" : ""}" id="repoField"><div class="rtop"><span class="name">Repos</span><span class="meta" id="repoCount"></span></div>
+  const extra = {
+    repos: `<div class="field repos ${errors.repos ? "bad" : ""}" id="repoField"><div class="rtop"><span class="name">Repos</span><span class="meta" id="repoCount"></span></div>
     <div class="help">The repos whose PRs you review. Each switch works per repo.</div>
     <div class="help legend"><span><b>Guard</b> holds a PR until its checks ran on the latest main</span><span><b>Auto review</b> Claude reviews its PRs by itself</span></div>
     ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}
@@ -2467,22 +2555,24 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
         <div class="raddrow"><input type="text" id="addRepoName" autocomplete="off" placeholder="owner/name" aria-describedby="addRepoErr" aria-controls="repoChoices"><button id="addRepo">Add</button></div>
         <div class="err" id="addRepoErr" hidden></div><div class="rchoices" id="repoChoices" role="listbox" aria-label="Your repos" hidden></div></div></div>
     <div class="repo-actions"><span id="teamBox"></span></div></div>
-    ${rulesField(cfg, errors)}
-    <div class="field" id="permField"><span class="name">Permission rules</span>
-      <div class="help">Only matter for Claude in auto mode (it acts without asking you): they let it install pr-watch or change its switches for you. The dashboard and the reviews do not need them.
-        Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it.</div>
+    ${rulesField(cfg, errors)}`,
+    claude: `<div class="field" id="permField"><span class="name">Permission rules</span>
+      <div class="help">${helpHtml("Only matter for Claude in auto mode (it acts without asking you): they let it install pr-watch or change its switches for you. The dashboard and the reviews do not need them. Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it.")}</div>
       <div class="rules" id="permRules">${cfgPermissions.map(esc).join(",\n")}</div>
-      <div class="repo-actions"><button id="addRules">Add them for me</button><button class="linkbtn" id="copyRules">Copy rules</button><span id="rulesResult" aria-live="polite"></span></div></div>
-    <div class="field" id="phoneField"><label class="name" for="phoneOn">Open on your phone</label>
+      <div class="repo-actions"><button id="addRules">Add them for me</button><button class="linkbtn" id="copyRules">Copy rules</button><span id="rulesResult" aria-live="polite"></span></div></div>`,
+    phone: `<div class="field swf" id="phoneField"><label class="name" for="phoneOn">Open on your phone</label>
       <div><label class="switch small"><input type="checkbox" id="phoneOn" ${cfg.phone_access ? "checked" : ""}><span class="track"></span></label></div>
-      <div class="help">See your PRs and press the buttons from your phone, on the same Wi-Fi as this Mac. Nothing is opened to the internet.</div>
-      <div class="help detail">Plain http on your Wi-Fi: fine at home, not on public Wi-Fi. It stops by itself on another network. Only devices on that network get in, and the address's token is still needed. The dashboard stays up while this is on; the setup, updates and the terminal open only on the Mac.</div>
-      <div class="phone" id="phoneState" aria-live="polite"></div></div>
-    <details class="advanced" id="cfgAdvanced"><summary>Advanced <span class="meta">State folder, LaunchAgent name, Update from branch: nobody needs them day to day</span></summary>
-      ${FIELDS.filter(f => f[4]).map(field).join("")}</details>`;
-  $("cfgForm").innerHTML = html;
+      <div class="help">${helpHtml("See your PRs and press the buttons from your phone, on the same Wi-Fi as this Mac. Nothing is opened to the internet. Plain http on your Wi-Fi: fine at home, not on public Wi-Fi. It stops by itself on another network. Only devices on that network get in, and the address's token is still needed. The dashboard stays up while this is on; the setup, updates and the terminal open only on the Mac.")}</div>
+      <div class="phone" id="phoneState" aria-live="polite"></div></div>`,
+  };
+  $("cfgForm").innerHTML = SECTIONS.map(([id, name, sub]) => `<section class="cfgsec" id="sec_${id}" data-sec="${id}" aria-labelledby="sh_${id}">`
+    + `<h3 id="sh_${id}" tabindex="-1">${esc(name)}</h3><div class="secsub">${esc(sub)}</div>`
+    + FIELDS.filter(f => f[4] === id).map(field).join("") + (extra[id] || "") + `</section>`).join("");
+  $("f_title").closest(".field").after(THEME_FIELD);   // General: the title, the theme (kept in this browser), the GitHub account
   $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
-  if (advancedOpen || $("cfgAdvanced").querySelector(".field.bad")) $("cfgAdvanced").open = true;   // one already wrong: in sight
+  drawNav();
+  showSection(cfgSection);
+  if (cfgSearchText()) searchSettings();
   dimHours();
   $("addRules").onclick = addRules;
   $("phoneOn").onchange = switchPhone;
@@ -2503,6 +2593,88 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   drawTeams();
   cfgEdited();
 }
+// The sidebar: a section each (a dot: unsaved changes there; red: a problem there), and on a phone a line of what it holds
+const THEME_FIELD = $("themeField");
+let cfgSection = "general";
+function drawNav() {
+  $("cfgNav").innerHTML = SECTIONS.map(([id, name]) => (id === "advanced" ? '<div class="apart" role="separator"></div>' : "")
+    + `<button type="button" data-sec="${id}" aria-controls="sec_${id}"><span class="nm">${esc(name)}</span>`
+    + `<span class="dot" hidden></span><span class="chev" aria-hidden="true">›</span><span class="sum"></span></button>`).join("");
+  $("cfgNav").querySelectorAll("[data-sec]").forEach(b => b.onclick = () => {
+    if (cfgSearchText()) { $("cfgSearch").value = ""; searchSettings(); }
+    showSection(b.dataset.sec, true);
+  });
+}
+function showSection(id, picked) {                      // one section on the right; picked (a click, a problem, a link): on a phone, it opens
+  if (!$("sec_" + id)) id = "general";
+  cfgSection = id;
+  $("cfgForm").querySelectorAll(".cfgsec").forEach(sec => sec.classList.toggle("on", sec.dataset.sec === id));
+  $("cfgNav").querySelectorAll("[data-sec]").forEach(b => {
+    b.classList.toggle("on", b.dataset.sec === id);
+    if (b.dataset.sec === id) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+  });
+  if (picked) { $("settings").classList.add("picked"); $("cfgMain").scrollTop = 0; }
+}
+function sectionOfKey(path) {                           // a changed key's section: its field's, the lists' Repos & rules
+  const top = path.split(".")[0];
+  if (["repos", "rules", "groups"].includes(top)) return "repos";
+  const f = FIELDS.find(([key]) => key === path || path.startsWith(key + ".") || key.startsWith(path + "."));
+  return f ? f[4] : null;
+}
+function markNav(keys) {
+  const changed = new Set(keys.map(sectionOfKey).filter(Boolean)), cfg = readForm();
+  $("cfgNav").querySelectorAll("[data-sec]").forEach(b => {
+    const sec = $("sec_" + b.dataset.sec), bad = !!sec && !!sec.querySelector(".field.bad, .rline.bad"), dot = b.querySelector(".dot");
+    dot.hidden = !bad && !changed.has(b.dataset.sec); dot.classList.toggle("bad", bad);
+    dot.title = bad ? "Something here needs fixing" : "Changes not saved yet";
+    b.querySelector(".sum").textContent = sectionSummary(b.dataset.sec, cfg);
+  });
+  return SECTIONS.filter(([id]) => changed.has(id)).map(([, name]) => name);
+}
+function sectionSummary(id, cfg) {                      // the phone's list: what each section holds now
+  const n = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
+  const every = (key, off) => { const v = Number(inForce(cfg, key)); return v === 0 ? off : "every " + timeText(v); };
+  const from = inForce(cfg, "working_hours.from"), to = inForce(cfg, "working_hours.to");
+  const hours = !inForce(cfg, "working_hours.on") ? "working hours off" : from === to ? "all day" : `${from}–${to}`;
+  return {
+    general: [inForce(cfg, "me"), inForce(cfg, "github_host")].filter(Boolean).join(" · ") || "title, theme, GitHub login",
+    checking: [every("check_interval", "manual"), hours].join(" · "),
+    reviews: [inForce(cfg, "auto_review.enabled") ? "automatic" : "manual only", inForce(cfg, "auto_approve") ? "auto approve" : "manual approve"].join(" · "),
+    repos: [n(cfg.repos.length, "repo"), n(cfg.rules.length, "rule"), n(Object.keys(cfg.groups).length, "group")].join(" · "),
+    jira: inForce(cfg, "jira_site") ? String(inForce(cfg, "jira_site")).replace(/^https?:\/\//, "") : "site, team, tickets folder",
+    updates: [inForce(cfg, "auto_update") ? "install automatically" : "ask first", every("update_check_interval", "no look by itself")].join(" · "),
+    claude: inForce(cfg, "session_list") ? "waiting PRs on" : "waiting PRs off",
+    phone: $("phoneOn") && $("phoneOn").checked ? "on" : "off",
+    advanced: "state folder, LaunchAgent name, update branch",
+  }[id] || "";
+}
+// Search: the fields of every section whose name or help has it, under their section's name; Escape clears it
+function cfgSearchText() { return $("cfgSearch").value.trim().toLowerCase(); }
+function searchSettings() {
+  const q = cfgSearchText();
+  $("settings").classList.toggle("searching", !!q);
+  let any = false;
+  $("cfgForm").querySelectorAll(".cfgsec").forEach(sec => {
+    const own = sec.querySelector("h3").textContent.toLowerCase().includes(q);
+    let hit = false;
+    sec.querySelectorAll(":scope > .field").forEach(f => {
+      const text = [...f.querySelectorAll(":scope > .name, .rtop .name, :scope > .help")]   // the help without its More button
+        .map(x => [...x.childNodes].filter(n => !(n.classList && n.classList.contains("more"))).map(n => n.textContent).join("")).join(" ").toLowerCase();
+      const match = !q || own || text.includes(q);
+      f.classList.toggle("nohit", !match); hit = hit || match;
+    });
+    sec.classList.toggle("hit", !!q && hit); any = any || hit;
+  });
+  $("cfgNone").hidden = !q || any;
+}
+$("cfgSearch").addEventListener("input", searchSettings);
+$("cfgBack").onclick = () => { $("settings").classList.remove("picked"); const b = $("cfgNav").querySelector(`[data-sec="${cfgSection}"]`); if (b) b.focus(); };
+$("cfgMain").addEventListener("click", e => {           // More: the rest of the help, in place
+  const b = e.target.closest(".help .more");
+  if (!b) return;
+  const rest = b.parentElement.querySelector(".hmore"), open = rest.hidden;
+  rest.hidden = !open; b.setAttribute("aria-expanded", String(open)); b.textContent = open ? "Less" : "More";
+});
 // Rules: settings per repo and author (prwatch.pr_settings), most specific wins; groups: named sets of logins
 const RULE_LEVELS = [["", "Level: as above"], ["full", "Full review"], ["comments", "Comments only"], ["none", "Not reviewed"]];
 const RULE_APPROVE = [["", "as above"], ["on", "auto approve"], ["off", "manual approve"]];
@@ -2545,7 +2717,7 @@ function rulesField(cfg, errors) {
   const groups = cfg.groups && typeof cfg.groups === "object" ? cfg.groups : {};
   const bad = errors.rules || errors.groups;
   return `<div class="field rulesf ${bad ? "bad" : ""}" id="rulesField"><span class="name">Rules</span>
-    <div class="help">For PRs you may not approve, or authors whose PRs you do not review: a rule on a repo, an author or both sets what a review may do and whether it approves by itself. The most specific wins: a rule on a repo and an author, then one on an author, then one on a repo, then the settings above; of two at the same level, the lower one.</div>
+    <div class="help">${helpHtml("For PRs you may not approve, or authors whose PRs you do not review: a rule on a repo, an author or both sets what a review may do and whether it approves by itself. The most specific wins: a rule on a repo and an author, then one on an author, then one on a repo, then the settings in Reviews; of two at the same level, the lower one.")}</div>
     <div class="err" id="e_rules"${bad ? "" : " hidden"}>${esc(bad || "")}</div>
     <div id="ruleRows">${(Array.isArray(cfg.rules) ? cfg.rules : []).map(r => ruleLine(r, cfg.repos || [])).join("")}</div>
     <div class="repo-actions"><button id="addRule">Add rule</button></div>
@@ -2685,20 +2857,24 @@ function formNow() {                                    // the form as Save send
   return JSON.stringify(cfg);
 }
 function cfgChanged() { return !!cfgDrawn && formNow() !== cfgDrawn; }
-function changeCount() {                                // the settings that differ: a key each, a list (repos, rules) as one
-  const plain = o => !!o && typeof o === "object" && !Array.isArray(o);
-  const differ = (was, now) => plain(was) && plain(now)  // two groups: counted key by key; else one change
-    ? [...new Set([...Object.keys(was), ...Object.keys(now)])].reduce((n, k) => n + differ(was[k], now[k]), 0)
-    : +(JSON.stringify(was) !== JSON.stringify(now));
-  return cfgDrawn ? differ(JSON.parse(cfgDrawn), JSON.parse(formNow())) : 0;
+function changedKeys() {                                // the settings that differ: a key each, a list (repos, rules) as one
+  const plain = o => !!o && typeof o === "object" && !Array.isArray(o), keys = [];
+  const differ = (was, now, path) => {                  // two groups: compared key by key; else one change
+    if (plain(was) && plain(now)) [...new Set([...Object.keys(was), ...Object.keys(now)])].forEach(k => differ(was[k], now[k], path ? path + "." + k : k));
+    else if (JSON.stringify(was) !== JSON.stringify(now)) keys.push(path);
+  };
+  if (cfgDrawn) differ(JSON.parse(cfgDrawn), JSON.parse(formNow()), "");
+  return keys;
 }
-function showChanges(n) {                               // Save only after a change, in a row pinned to the sheet's bottom
-  $("cfgSave").hidden = !n; $("cfgCount").hidden = !n;
-  $("cfgCount").textContent = n === 1 ? "1 change" : n + " changes";
+function changeCount() { return changedKeys().length; }
+function showChanges(n, where) {                        // Save and Discard only after a change: "2 changes · Checking"
+  $("cfgSave").hidden = !n; $("cfgCount").hidden = !n; $("cfgDiscard").hidden = !n;
+  $("cfgCount").textContent = (n === 1 ? "1 change" : n + " changes") + (where && where.length ? " · " + where.join(", ") : "");
   $("cfgActions").classList.toggle("pinned", !!n);
 }
 function cfgEdited() {
-  showChanges(cfgChanged() ? Math.max(1, changeCount()) : 0);
+  const keys = cfgChanged() ? changedKeys() : [], where = markNav(keys);
+  showChanges(cfgChanged() ? Math.max(1, keys.length) : 0, where);
   if (!$("cfgProblems").hidden) tellProblems();         // the line on top goes once every field is fixed
 }
 function broken(el) {                                   // the rule the field's value breaks, or ""
@@ -2722,7 +2898,7 @@ function problems() {                                   // the fields marked red
   return [...$("cfgForm").querySelectorAll(".field.bad, .rline.bad")].map(box => {
     if (box.classList.contains("rline"))                // its field in the details, else its ⋯
       return {el: box.querySelector(".rdetails input.bad") || box.querySelector(".rmore"), name: box.dataset.repo || "a repo"};
-    const el = box.id === "repoField" ? $("addRepoName") : box.querySelector("input:not([type=checkbox]), textarea, select");
+    const el = box.id === "repoField" ? $("addRepoName") : box.querySelector(".tnum") || box.querySelector("input:not([type=checkbox]), textarea, select");
     return {el, name: box.querySelector(".name").textContent.replace(/ \(.*\)$/, "")};
   });
 }
@@ -2735,7 +2911,8 @@ function showProblems() {                               // a Save with a problem
   tellProblems();
   const first = problems()[0];
   if (first) {
-    const part = first.el.closest("details"); if (part) part.open = true;   // Advanced, closed: opened to show it
+    $("cfgSearch").value = ""; searchSettings();
+    showSection(first.el.closest(".cfgsec").dataset.sec, true);   // its section, in view
     first.el.focus({preventScroll: true}); first.el.scrollIntoView({block: "center"});
     if (typeof first.el.selectionStart === "number") first.el.selectionStart = first.el.selectionEnd = first.el.value.length;   // after its text
   }
@@ -3177,7 +3354,7 @@ function readForm() {
 function guardOff(cfg, names) {                        // those repos' guard switches off
   return Object.assign({}, cfg, {repos: cfg.repos.map(r => names.includes(r.name || (r.repo || "").split("/").pop()) ? Object.assign({}, r, {blocker: false}) : r)});
 }
-function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo"].forEach(id => $(id).disabled = on || (id === "cfgUndo" && !cfgLoaded)); }
+function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo", "cfgDiscard"].forEach(id => $(id).disabled = on || (id === "cfgUndo" && !cfgLoaded)); }
 async function sendConfig(check) {
   if (saving) return;                                   // no double save while one runs
   const bad = [...$("cfgForm").querySelectorAll("[data-key]")].filter(el => broken(el));
@@ -3249,6 +3426,11 @@ $("gearBtn").onclick = openSettings;
 $("cfgClose").onclick = tryCloseSettings;
 $("cfgSave").onclick = () => sendConfig(false);
 $("cfgCheck").onclick = () => sendConfig(true);
+$("cfgDiscard").onclick = () => {                       // back to what Settings opened with; the section stays
+  $("cfgNote").textContent = ""; $("cfgProblems").hidden = true;
+  drawConfig(cfgLoaded, cfgErrors, true); toast("Changes discarded");
+  $("sh_" + cfgSection).focus();                        // the button went with the changes: the focus stays in the section
+};
 $("cfgUndo").onclick = undoConfig;
 $("cfgSetup").onclick = () => { location.href = "/setup" + Q; };
 $("cfgUninstall").hidden = !LOCAL_PAGE;                 // the uninstall runs only on the Mac, never from the phone

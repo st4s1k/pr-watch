@@ -10,17 +10,25 @@ is made up.
 
 **Everything is editable on the dashboard: ⚙ Settings.**
 
+- It is in sections, picked on the left: General, Checking, Reviews, Repos & rules, Jira & references, Updates,
+  Claude Code, Phone, then Advanced. On a phone: the list of sections, then one section. The search at the top finds
+  a field by its name or help in every section; Escape clears it.
+- Each field has one line of help; **More** shows the rest.
+- A section with unsaved changes has a dot (red: a problem there); the bar at the bottom says how many and where.
+  **Discard** puts them back.
+- A link opens a section or a field: `#settings/reviews`, `#settings/check_interval`.
 - A key missing from `config.json` shows its default, and a field you empty goes back to it (in grey).
 - **Save** shows once something differs from what is saved. Enter in a field saves too.
 - A value out of range turns its field red with its rule as you type. One already wrong in `config.json` is red when
   Settings opens.
-- A Save with a problem saves nothing, puts the cursor in the first field to fix and names them all at the top.
+- A Save with a problem saves nothing, opens the section of the first field to fix with the cursor in it, and names
+  them all at the top.
 - It checks each value: every repo must be readable with `gh`, and `gh` must be logged in as `me`.
 - It keeps the previous version as `config.json.bak` (**Undo last save**).
 - It reloads the watcher when Manual is switched on or off, or the state folder or label changes.
-- The fields nobody needs day to day (**State folder**, **LaunchAgent name**, **Update from branch**) are in a closed
-  **Advanced** part at the end, each with when to change it. One that is not its default says what the default is. A
-  problem there opens it.
+- The fields nobody needs day to day (**State folder**, **LaunchAgent name**, **Update from branch**) are in
+  **Advanced**, the last section, each with when to change it. One that is not its default says what the default is.
+  A Save with a problem there opens it.
 
 ![Settings](dashboard-settings.png)
 

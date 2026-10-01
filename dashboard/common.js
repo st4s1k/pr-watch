@@ -140,13 +140,13 @@ function shortName(full, taken) {
 const HAND_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
   + '<path d="M6.5 7.5V3.8a1 1 0 0 0-2 0v6.7M8.5 7.5V2.8a1 1 0 0 0-2 0M10.5 7.5V3.8a1 1 0 0 0-2 0"/>'
   + '<path d="M10.5 8V5.8a1 1 0 0 1 2 0V10a4.5 4.5 0 0 1-4.5 4.5H7.6c-1.3 0-2.2-.5-3-1.3L2.4 11a1 1 0 0 1 1.4-1.4l.7.7"/></svg>';
-const TIME_PRESETS = {                                  // [seconds, button, tooltip]
-  check: [[0, "Manual", "Manual: checks only when you press Check now"], [60, "1m", "Every minute"], [300, "5m", "Every 5 minutes"],
-          [900, "15m", "Every 15 minutes"], [1800, "30m", "Every 30 minutes"], [3600, "1h", "Every hour"]],
-  after: [[0, "Manual", "Manual: after hours only Check now checks"], [60, "1m", "Every minute"], [300, "5m", "Every 5 minutes"],
-          [900, "15m", "Every 15 minutes"], [1800, "30m", "Every 30 minutes"], [3600, "1h", "Every hour"]],
-  update: [[0, "Off", "Off: no look by itself; Check for updates still works"], [300, "5m", "Every 5 minutes"], [1800, "30m", "Every 30 minutes"],
-           [3600, "1h", "Every hour"], [21600, "6h", "Every 6 hours"], [86400, "1 day", "Once a day"]],
+const TIME_PRESETS = {                                  // [seconds, name in the dropdown, tooltip]
+  check: [[0, "Manual", "Manual: checks only when you press Check now"], [60, "1 min", "Every minute"], [300, "5 min", "Every 5 minutes"],
+          [900, "15 min", "Every 15 minutes"], [1800, "30 min", "Every 30 minutes"], [3600, "1 h", "Every hour"]],
+  after: [[0, "Manual", "Manual: after hours only Check now checks"], [60, "1 min", "Every minute"], [300, "5 min", "Every 5 minutes"],
+          [900, "15 min", "Every 15 minutes"], [1800, "30 min", "Every 30 minutes"], [3600, "1 h", "Every hour"]],
+  update: [[0, "Off", "Off: no look by itself; Check for updates still works"], [300, "5 min", "Every 5 minutes"], [1800, "30 min", "Every 30 minutes"],
+           [3600, "1 h", "Every hour"], [21600, "6 h", "Every 6 hours"], [86400, "1 day", "Once a day"]],
 };
 function timeShown(seconds) {                           // {number, unit}: whole hours in h, else min to 0.1 (exact: no rounding)
   if (seconds >= 3600 && seconds % 3600 === 0) return {number: seconds / 3600, unit: 3600, exact: true};
@@ -160,19 +160,18 @@ function timeText(seconds) {                            // 30 s, 1.5 min, 5 min,
   return `${t.number} ${t.unit === 3600 ? "h" : "min"}`;
 }
 // o: {id, key (Settings' data-key), kind ("check" / "after" / "update"), value (seconds; "" or null: empty), fallback (the seconds
-// an empty field means, lit; null: none), label, escape, described (aria-describedby of its number)}
+// an empty field means, chosen; null: none), label, escape, described (aria-describedby of its number)}
+// A compact dropdown of the presets (no pill row), "or", a number and its unit; another value: the dropdown says Other
 function timeField(o) {
   const escape = o.escape, value = o.value === "" || o.value == null ? "" : o.value === "?" ? "?" : Number(o.value);   // "?": not a number
   const presets = TIME_PRESETS[o.kind], lit = value === "" ? o.fallback : value;
   const at = presets.findIndex(([s]) => s === lit);
   const shown = value !== "" && at < 0 && Number.isFinite(value) ? timeShown(value) : null;
-  const buttons = presets.map(([s, name, title], i) => {
-    const hand = s === 0 && o.kind !== "update";   // Manual: a still hand
-    return `<button type="button" role="radio" data-s="${s}" class="${i === at ? "on" : ""}" aria-checked="${i === at}" tabindex="${i === Math.max(at, 0) ? 0 : -1}"`
-      + ` title="${escape(title)}"${hand ? ` aria-label="${escape(name)}"` : ""}>${hand ? HAND_ICON : escape(name)}</button>`;
-  }).join("");
+  const options = (o.fallback == null ? [["", "Not set", "Not set: yours stays"]] : []).concat(presets)
+    .map(([s, name, title]) => `<option value="${s}" title="${escape(title)}"${s === lit || (s === "" && lit == null && !shown) ? " selected" : ""}>${escape(name)}</option>`).join("")
+    + `<option value="other" hidden disabled${at < 0 && (shown || value === "?") ? " selected" : ""}>Other</option>`;
   return `<div class="timefield" id="${o.id}"${o.key ? ` data-key="${o.key}"` : ""} data-value="${escape(String(value))}" data-fallback="${o.fallback ?? ""}">`
-    + `<div class="presets" role="radiogroup" aria-label="${escape(o.label)}">${buttons}</div><span class="or">or</span>`
+    + `<select class="tpick" id="${o.id}_p" aria-label="${escape(o.label)}">${options}</select><span class="or">or</span>`
     + `<input type="number" class="tnum" id="${o.id}_n" min="0" step="any" aria-label="${escape(o.label)}, a number"`
     + `${o.described ? ` aria-describedby="${o.described}"` : ""} value="${shown ? shown.number : ""}"${shown && !shown.exact ? ` title="${value} seconds"` : ""}>`
     + `<select class="tunit" id="${o.id}_u" aria-label="${escape(o.label)}, unit"><option value="60">min</option>`
@@ -182,39 +181,23 @@ function timeSeconds(box) {                             // the field's seconds: 
   const value = box.dataset.value;
   return value === "" || value === "?" ? value : Number(value);
 }
-function timeLight(box) {                               // the preset of the value in force lit (none: the first takes the tab stop)
+function timeLight(box) {                               // the dropdown on the value in force (no preset: Other; nothing: Not set)
   const value = timeSeconds(box), lit = value === "" ? (box.dataset.fallback === "" ? null : Number(box.dataset.fallback)) : value;
-  const buttons = [...box.querySelectorAll("[data-s]")], at = buttons.findIndex(b => Number(b.dataset.s) === lit);
-  buttons.forEach((b, i) => {
-    b.classList.toggle("on", i === at); b.setAttribute("aria-checked", String(i === at));
-    b.tabIndex = i === Math.max(at, 0) ? 0 : -1;
-  });
+  const pick = box.querySelector(".tpick"), match = [...pick.options].find(op => op.value !== "" && op.value !== "other" && Number(op.value) === lit);
+  pick.value = match ? match.value : lit == null ? "" : "other";
 }
 function timeChanged(box) { timeLight(box); box.dispatchEvent(new Event("input", {bubbles: true})); }   // the page's own input handler
 try {
-  document.addEventListener("click", e => {             // a preset: its seconds, the number emptied
-    const b = e.target.closest && e.target.closest(".timefield [data-s]");
-    if (!b) return;
-    const box = b.closest(".timefield"), number = box.querySelector(".tnum");
-    const unset = box.dataset.fallback === "" && box.dataset.value === b.dataset.s;   // no default (preset editor): the lit one again is none
-    box.dataset.value = unset ? "" : b.dataset.s; number.value = ""; number.removeAttribute("title");
-    box.querySelector(".tunit").value = "60";
-    b.focus();
-    timeChanged(box);
-  });
-  document.addEventListener("keydown", e => {           // the presets are one tab stop; arrows (and Home / End) choose
-    const b = e.target.closest && e.target.closest(".timefield [data-s]");
-    if (!b || e.altKey || e.metaKey || e.ctrlKey) return;
-    const buttons = [...b.parentNode.querySelectorAll("[data-s]")], i = buttons.indexOf(b);
-    const to = {ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: buttons.length - 1}[e.key];
-    if (to === undefined) return;
-    e.preventDefault();
-    buttons[(to + buttons.length) % buttons.length].click();
-  });
-  document.addEventListener("input", e => {             // the number or its unit; captured, so the page reads the new seconds
+  document.addEventListener("input", e => {             // a preset, the number or its unit; captured, so the page reads the new seconds
     const box = e.target.closest && e.target.closest(".timefield");
     if (!box || e.target === box) return;
     const number = box.querySelector(".tnum"), text = number.value.trim();
+    if (e.target.classList.contains("tpick")) {         // a preset: its seconds, the number emptied
+      if (e.target.value === "other") { timeLight(box); return; }
+      box.dataset.value = e.target.value; number.value = ""; number.removeAttribute("title");
+      box.querySelector(".tunit").value = "60";
+      timeLight(box); return;
+    }
     if (e.target !== number && text === "" && !number.validity.badInput) return;   // a unit with no number: the preset stays
     number.removeAttribute("title");
     box.dataset.value = number.validity.badInput ? "?" : text === "" ? ""

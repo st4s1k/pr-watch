@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Settings in sections, a sidebar on the left
+- **Changed** ⚙ Settings is in sections, picked on the left: General, Checking, Reviews, Repos & rules, Jira &
+  references, Updates, Claude Code, Phone, then Advanced. A dot marks a section with unsaved changes (red: a problem
+  there); the bar at the bottom says how many and where, with **Discard** and **Save**. A Save with a problem opens
+  the section of the field to fix.
+- **Added** A search at the top finds a field by its name or help in every section; Escape clears it. Each field has
+  one line of help, and **More** shows the rest in place.
+- **Changed** On a phone, Settings is a list of the sections with a line of what each holds; a tap opens one, and
+  "‹ Settings" goes back.
+- **Changed** Time fields pick their presets from a compact dropdown instead of a row of pills, in Settings, the
+  setup and the team presets; a number in min or h still works.
+
 ## v1.28.1 · 2026-10-01
 
 ### Rules and groups in Settings: clear approval box, members as a list

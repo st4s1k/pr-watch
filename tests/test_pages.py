@@ -3438,7 +3438,8 @@ class Pages(unittest.TestCase):
             json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": just}], out)
         page.js("load()")
         page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === 'review: next in the background'")
-        self.assertEqual(page.js(buttons), [], "not on a card already in line")
+        self.assertEqual(page.js("[...document.querySelectorAll('[data-revnow]')].map(b => b.textContent)"), ["Go first"],
+                         "a card already in line: Go first")
         waited = (datetime.now(timezone.utc) - timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
         with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # in line 20 min: it goes first
             json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": just, "since": waited}], out)
@@ -3526,6 +3527,49 @@ class Pages(unittest.TestCase):
         page.js("load()")
         self.assertEqual(page.wait(f"document.querySelector('#pr-api-209.card.reviewing') && {line(215)}"),
                          "Review queued · starts after api #209")
+        self.assertEqual(page.errors(), [])
+
+    def test_go_first_sends_a_card_in_line_to_the_front(self):
+        """The maintainer, on a PR waiting 28 min in line: "do you see a button there saying review now?". A card in
+        line has Go first (the others' PRs and My PRs alike): it goes ahead of the ones that only came in; the pass
+        that runs is not stopped, and its card has none."""
+        box = Sandbox()                                   # api #209 in its pass; #215 and your #199 in line
+        self.addCleanup(box.close)
+        box.background_on()
+        os.remove(os.path.join(box.state, "watch-owner.json"))
+        now = datetime.now(timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+        os.makedirs(os.path.join(box.state, "background"))
+        with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-209": {"session": "s-209", "limit": 30, "stay": 30, "startedAt": now,
+                                            "name": "pr-watch-api-209", "repo": "api", "pr": 209}}, out)
+        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
+            json.dump([{"repo": "api", "pr": 215, "lines": 2, "why": "auto", "at": now},
+                       {"repo": "api", "pr": 199, "lines": 6, "why": "auto", "at": now, "private": True}], out)
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-215') !== null")
+        buttons = "[...document.querySelectorAll('#prs .acts .revnow')].map(b => [b.closest('.card').id, b.textContent, b.disabled])"
+        self.assertEqual(page.js(buttons), [["pr-api-215", "Go first", False]], "none on the card being reviewed")
+        self.assertEqual(page.js("document.querySelector('#pr-api-215 .acts .revnow').title"),
+                         "Review this one next, ahead of the others in line")
+        page.click("#pr-api-215 [data-revnow]")
+        self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
+                         "api #215 moved to the front; it is first in line: it starts at the first check after the "
+                         "review that runs now")
+        page.wait("(document.querySelector('#pr-api-215 .bgline.queued') || {}).textContent === "
+                  "'Review queued · you sent it to the front · starts after api #209'")
+        self.assertEqual(page.js(buttons), [["pr-api-215", "In line", True]])
+        self.assertNotIn("passEndedAt", json.loads(box.state_file("background/sessions.json"))["pr-watch-api-209"])
+        page.js("location.hash = '#my-prs'")
+        page.wait("!!document.querySelector('.minecard [data-revmine]')")
+        self.assertEqual(page.js("document.querySelector('.minecard [data-revmine]').textContent"), "Go first")
+        self.assertEqual(page.js("(h => { h.active = false; const label = mineCard(state.myPrs[0]).match(/>(Go first|Review now)</)[1];"
+                                 " h.active = true; return label; })(state.autoReview.hours)"), "Review now",
+                         "outside the hours a PR in line waits for them: Review now starts it")
+        page.click(".minecard [data-revmine]")
+        page.wait("document.getElementById('toastText').textContent.startsWith('api #199 moved to the front')")
+        page.wait("document.querySelector('.minecard .why').textContent === "
+                  "'In line · after the others\\' reviews (1) · you sent it to the front'")
+        self.assertEqual(page.js("document.querySelectorAll('.minecard .revnow').length"), 0, "in line, asked: no button")
         self.assertEqual(page.errors(), [])
 
     def test_review_now_answers_at_once_on_its_card(self):

@@ -19,10 +19,13 @@ Usage:
                                          why it does not start; the working hours and its repo's Auto review
                                          switch do not count: you asked), and starts it now when
                                          no pass runs or starts and the watcher is not paused (in Manual a PR in
-                                         line waits for Check now). The dashboard's card has the same button.
+                                         line waits for Check now). On a PR in line already it sends it to the
+                                         front ("moved to the front"): its card's Go first. The dashboard's card
+                                         has the same button.
     background.py review-mine <repo> <pr> the same for a private review of your own PR (My PRs, bin/selfreview.py:
                                          nothing goes to GitHub): a head not reviewed in private yet, the size and
-                                         daily limits; the dashboard's My PRs page has the same button. With
+                                         daily limits (one in line already: sent to the front of yours, as Go
+                                         first); the dashboard's My PRs page has the same button. With
                                          automatic review on, a PR reviewed so once is reviewed again after each
                                          push (the watcher's check, decided as an event: pushed_mine), once
                                          your pushes stop (the wait below, with no threads read)
@@ -385,11 +388,13 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
                      None)                                # its first time in line: what max_wait counts from
         if why:
             at = stamp(prwatch.clock())
+            front = False
             if pressed and not retried:                   # Review now: still first, in press order, no wait
-                asked, at, counts = True, pressed.get("at") or at, None
+                asked, at, counts, front = True, pressed.get("at") or at, None, bool(pressed.get("front"))
             entry = dict({"repo": repo["name"], "pr": number, "lines": lines, "why": why, "at": at,
                           "since": since if since and not retried else at},
                          **({"retried": True} if retried else {}), **({"asked": True} if asked else {}),
+                         **({"front": True} if front else {}),
                          **({"private": True} if private else {}))
             if pushed and not asked and not retried and prwatch.quiet_minutes(config):   # you push: one pass once
                 entry["wait"] = {"since": (waited or {}).get("since") or at, "pushes": True}  # you stop, at the latest
@@ -1107,11 +1112,11 @@ def take_next(config, needs, now, pick=True, skip=(), said=None):
 def in_order(entries, config=None, now=None):
     """The line's order: every pass on someone else's PR before any private review of your own (My PRs: yours never
     makes theirs wait); in each, the ones asked for with Review now first, in the order they were asked for (a tie:
-    the one put in line first), then the ones that waited auto_review.max_wait or longer (prwatch.overdue), oldest
+    the one put in line first; a retry only when Go first sent it there), then the ones that waited auto_review.max_wait or longer (prwatch.overdue), oldest
     first, so smaller ones cannot keep a big one waiting, then smallest first, a retry after its time limit last.
     Without config: no wait counts."""
     def line(group):
-        asked = sorted((e for e in group if e.get("asked") and not e.get("retried")), key=lambda e: e.get("at") or "")
+        asked = sorted((e for e in group if ahead(e)), key=lambda e: e.get("at") or "")
         late = {id(e): prwatch.overdue(config, e, now or prwatch.clock()) for e in group} if config else {}
         old = sorted((e for e in group if e not in asked and late.get(id(e))),   # a tie (the hours began): smallest
                      key=lambda e: (late[id(e)], e.get("lines") or 0, e.get("at") or ""))
@@ -1370,7 +1375,8 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
     into the ask. Returns (ok, message,
     start): start is True when no pass runs or starts and the watcher is not paused, so the caller runs start_now()
     instead of leaving the start to the next check. turn: the dashboard's, entered to put the PR in line: presses
-    read GitHub side by side, then go in line in the order they came in."""
+    read GitHub side by side, then go in line in the order they came in. A PR in line already and not asked for (Go
+    first on its card) is sent to the front: asked for from now, as a press, and said "moved to the front"."""
     turn = turn or contextlib.nullcontext()
     short = f"{repo['name']} #{number}"
     first = "the first check" if prwatch.interval_of(config) else "the first Check now"   # Manual: only Check now
@@ -1381,20 +1387,29 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
     if (found["sessions"].get(key) or {}).get("phase") == "reviewing":
         return False, f"{short}: its review runs already", False
     hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]
-    if in_line(found["queue"].get(key), hours):
+    if ahead(found["queue"].get(key)):
         return True, f"{short} is in line already", False
     claim = prwatch.live_claims(config).get((repo["name"], number))
     if claim:
         return False, f"{short}: session {str(claim.get('session'))[:8]} reviews it now", False
-    def hurried():
-        # in line and counted, waiting for its author: Review now does not wait (one that waits for the
-        # hours is decided below, as a new ask, and counted then)
+    def hurried(waiting):
+        # in line and counted: Go first sends it to the front; one waiting for its author: Review now does not
+        # wait (one that waits for the hours is decided below, as a new ask, and counted then)
+        if in_line(waiting, hours):
+            hurry(config, repo, number, front=True)
+            prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review sent to the "
+                                                    f"front from {by}")
+            return (True, *fronted(next_start(config, key, short, first), short))
         hurry(config, repo, number)
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
         return (True, *next_start(config, key, short, first))
     if (found["queue"].get(key) or {}).get("why") == "auto":
         with turn:
-            return hurried()
+            waiting = listing(config)["queue"].get(key)   # pressed twice: the first press moved it already
+            if ahead(waiting):
+                return True, f"{short} is in line already", False
+            if waiting and waiting.get("why") == "auto":
+                return hurried(waiting)
     pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "state,isDraft,author",
                     timeout=60)
     if pr["state"] != "OPEN" or pr["isDraft"] or pr["author"]["login"] == repo["me"]:
@@ -1410,10 +1425,10 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
     lines = prwatch.lines_in(line)
     with turn:                                            # the daily limit, and the line, one press at a time
         waiting = listing(config)["queue"].get(key)       # put in line meanwhile: the same card on two pages, a push
-        if in_line(waiting, hours):
+        if ahead(waiting):
             return True, f"{short} is in line already", False
         if waiting and waiting.get("why") == "auto":
-            return hurried()
+            return hurried(waiting)
         auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines, hours=False)   # you asked:
         if not auto:                                                                    # its repo's switch does not count
             return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
@@ -1433,7 +1448,8 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
     """Review now on the My PRs page (`pr-watch-ctl.sh review-mine`): a private review of your own PR put in line
     (bin/selfreview.py: nothing goes to GitHub), as Review now puts another's: ahead of your PRs that only came
     in, behind every pass on someone else's PR (in_order()), a head not reviewed in private yet, within the size and
-    daily limits (counted then); the working hours never hold it. Returns (ok, message, start), as review_now()."""
+    daily limits (counted then); the working hours never hold it. One in line already and not asked for (Go first on
+    its card) is sent to the front of your private reviews. Returns (ok, message, start), as review_now()."""
     turn = turn or contextlib.nullcontext()
     short = f"{repo['name']} #{number}"
     first = "the first check" if prwatch.interval_of(config) else "the first Check now"
@@ -1444,8 +1460,18 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
     if (found["sessions"].get(key) or {}).get("phase") == "reviewing":
         return False, f"{short}: its review runs already", False
     hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]
-    if in_line(found["queue"].get(key), hours):
+    if ahead(found["queue"].get(key)):
         return True, f"{short} is in line already", False
+    if in_line(found["queue"].get(key), hours):           # Go first: in line already, sent to the front
+        with turn:
+            waiting = listing(config)["queue"].get(key)
+            if ahead(waiting):
+                return True, f"{short} is in line already", False
+            if in_line(waiting, hours):
+                hurry(config, repo, number, front=True)
+                prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review sent to the "
+                                                        f"front from {by}")
+                return (True, *fronted(next_start(config, key, short, first), short))
     pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
                     "state,author,headRefOid,additions,deletions", timeout=60)
     if pr["state"] != "OPEN" or (pr.get("author") or {}).get("login") != repo["me"]:
@@ -1485,6 +1511,12 @@ def pushed_mine(config, repo, number, head, lines):
         queue(config, repo, number, lines, "hours", private=True, pushed=True)   # a push at 07:58 and one at 08:02:
         return [(f"{tag}: pushed {head[:7]}: private review when the working hours start", None)]   # one pass
     return [(f"{tag}: pushed {head[:7]}: no private review: {why_not(config, repo, lines, text)}", None)]
+
+
+def ahead(entry):
+    """True for a line entry asked for (Review now, Go first) that goes ahead of the ones that only came in: a retry
+    after its time limit only when Go first sent it to the front (else it waits last, and Go first can move it)."""
+    return bool(entry) and bool(entry.get("asked")) and bool(entry.get("front") or not entry.get("retried"))
 
 
 def in_line(entry, hours):
@@ -1529,15 +1561,25 @@ def ordinal(number):
     return f"{number}{'th' if 11 <= number % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th')}"
 
 
-def hurry(config, repo, number):
+def fronted(said, short):
+    """next_start()'s (message, start) for a PR Go first sent to the front: "web #78 moved to the front; it is 2nd
+    in line: it starts at the first check after web #77"."""
+    message, start = said
+    rest = message[len(short):]
+    if rest.startswith(" is "):                           # "web #78 is 2nd in line: it starts ..."
+        return f"{short} moved to the front; it{rest}", start
+    return f"{short} moved to the front: {rest.lstrip(': ')}", start
+
+
+def hurry(config, repo, number, front=False):
     """Review now on a PR that waits for its author: its entry is asked for (in line with the other asks, no wait), and stays
-    counted as it was."""
+    counted as it was. front: Go first on a PR in line (the entry says so: its card's line, and a retry goes first too)."""
     path = home(config, "queue.json")
     with locked(path):
         entries = load(path, [])
         mine = [entry for entry in entries if (entry.get("repo"), entry.get("pr")) == (repo["name"], number)]
         for entry in mine:                                # to the end: asked in the same second, press order holds
-            entry.update(asked=True, at=stamp(prwatch.clock()))
+            entry.update(asked=True, at=stamp(prwatch.clock()), **({"front": True} if front else {}))
         prwatch.write_json(path, [entry for entry in entries if entry not in mine] + mine)
 
 
@@ -1637,7 +1679,7 @@ def listing(config):
     "sessions": {"web#77": {name, phase "reviewing"|"open", startedAt, endedAt (its pass's end, or None), endsAt,
     closesAt, asking (since when it may wait for an answer, or None), attach, progress (a running pass's
     progress())}}, "queue": {"web#78": {why "auto"|"hours", at, retried (its one more try after its time limit: only
-    then), asked (Review now: only then), place
+    then), asked (Review now: only then), front (Go first sent it to the front from its place in line: only then), place
     (1 = next to start, among the ones that may start now: only for those), others (a private review's: the passes
     on other people's PRs that start before it; only when some do), quietUntil, unanswered, open (while it waits
     for its author: when it starts at the latest, and the reviewer's comments unanswered and open; only then),
@@ -1671,7 +1713,8 @@ def listing(config):
         late = ready and prwatch.overdue(config, entry, prwatch.clock())   # goes first: waited max_wait or longer
         waiting[f"{entry['repo']}#{entry['pr']}"] = dict(
             {"why": entry.get("why"), "at": entry.get("at")}, **({"retried": True} if entry.get("retried") else {}),
-            **({"asked": True} if entry.get("asked") else {}), **({"place": place} if ready else {}),
+            **({"asked": True} if entry.get("asked") else {}), **({"front": True} if entry.get("front") else {}),
+            **({"place": place} if ready else {}),
             **({"private": True} if entry.get("private") else {}),
             **({"waitingSince": stamp(late)} if late else {}),
             **({"others": others} if ready and entry.get("private") and others else {}),

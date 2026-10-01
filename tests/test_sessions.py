@@ -2524,6 +2524,79 @@ class MineLast(unittest.TestCase):
         self.assertEqual(self.started(), ["pr-watch-api-199", "pr-watch-api-220"])
 
 
+class GoFirst(unittest.TestCase):
+    """The maintainer, on a PR waiting 28 min in line: "do you see a button there saying review now?". A PR in line
+    can be sent to the front (Go first on its card, review-now / review-mine on it): it goes ahead of the ones that
+    only came in, as a Review now; the pass that runs is never stopped."""
+    cycle, set_clock, sessions, started, closed, new_pr, stop, queued, said, review_now = (
+        Background.cycle, Background.set_clock, Background.sessions, Background.started, Background.closed,
+        Background.new_pr, Background.stop, Background.queued, Background.said, Background.review_now)
+    setUp, line = Background.setUp, MineLast.line
+
+    def test_go_first_on_the_last_in_line_starts_it_next(self):
+        self.new_pr(220, 5)
+        self.new_pr(221, 9)
+        self.cycle(FAKE_CLAUDE="hang")                    # 215 runs; 220, then 221 (smallest first) wait
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], [220, 221]))
+        self.assertEqual((self.line()["api#220"]["place"], self.line()["api#221"]["place"]), (1, 2))
+        moved = self.review_now(221)
+        self.assertEqual((moved.returncode, moved.stdout),
+                         (0, "api #221 moved to the front; it is first in line: it starts at the first check after "
+                             "the review that runs now\n"), moved.stderr)
+        line = self.line()
+        self.assertEqual((line["api#221"]["place"], line["api#221"].get("front"), line["api#220"]["place"]), (1, True, 2))
+        self.assertIn("api PR 221: background review sent to the front from the terminal", self.said())
+        self.assertEqual(self.review_now(221).stdout, "api #221 is in line already\n", "pressed twice: moved once")
+        self.assertEqual((self.closed(), "passEndedAt" in self.sessions()["pr-watch-api-215"]), ([], False),
+                         "the pass that runs is not stopped")
+        self.stop(215)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215", "pr-watch-api-221"], [220]))
+
+    def test_go_first_on_a_retry_puts_it_first(self):
+        """A retry after its time limit waits last, also one of a pass you asked for; sent to the front, it goes
+        first."""
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")                    # 215 runs, 220 waits
+        with open(os.path.join(self.box.state, "background", "queue.json")) as text:
+            entries = json.load(text)
+        entries.append({"repo": "api", "pr": 199, "lines": 1, "why": "auto", "at": at()["PR_WATCH_NOW"],
+                        "retried": True, "asked": True})
+        with open(os.path.join(self.box.state, "background", "queue.json"), "w") as out:
+            json.dump(entries, out)
+        self.assertEqual((self.line()["api#220"]["place"], self.line()["api#199"]["place"]), (1, 2))
+        moved = self.review_now(199)
+        self.assertTrue(moved.stdout.startswith("api #199 moved to the front; it is first in line"), moved.stderr)
+        self.assertEqual((self.line()["api#199"]["place"], self.line()["api#199"].get("retried")), (1, True),
+                         "still its one more try")
+
+    def test_a_private_review_in_line_goes_first_among_yours(self):
+        self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 215]))
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")                    # 220 runs
+        os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)
+        with open(os.path.join(self.box.state, "background", "queue.json"), "w") as out:   # your push, in line
+            json.dump([{"repo": "api", "pr": 199, "lines": 6, "why": "auto", "at": at()["PR_WATCH_NOW"],
+                        "private": True}], out)
+        moved = PrivateReview.review_mine(self)
+        self.assertEqual((moved.returncode, moved.stdout),
+                         (0, "api #199 moved to the front; it is first in line: it starts at the first check after "
+                             "the review that runs now\n"), moved.stderr)
+        self.assertEqual((self.line()["api#199"].get("asked"), self.line()["api#199"].get("front")), (True, True))
+        self.assertIn("api PR 199: private review sent to the front from the terminal", self.box.state_file("actions.log"))
+        self.assertEqual(PrivateReview.review_mine(self).stdout, "api #199 is in line already\n")
+        self.assertEqual(self.closed(), [], "the pass that runs is not stopped")
+
+    def test_go_first_order(self):
+        entries = [{"repo": "api", "pr": 1, "lines": 1, "retried": True, "asked": True, "front": True, "at": "3"},
+                   {"repo": "api", "pr": 2, "lines": 1, "retried": True, "asked": True, "at": "1"},
+                   {"repo": "api", "pr": 3, "lines": 90, "asked": True, "front": True, "at": "2"},
+                   {"repo": "api", "pr": 4, "lines": 5, "at": "0"}]
+        ordered = self.box.run(["/usr/bin/python3", "-c", "import json, sys; sys.path.insert(0, 'bin'); import "
+                                f"background; print([e['pr'] for e in background.in_order({entries!r})])"])
+        self.assertEqual(ordered.stdout, "[3, 1, 4, 2]\n", "press order among the asks; a retry not sent: last")
+
+
 class NoStarve(unittest.TestCase):
     """The maintainer, on a 516-line PR in line for 28 min behind smaller ones: "this is waiting very long time". A PR
     that waited auto_review.max_wait (15 min) or longer goes ahead of the smaller ones, oldest first; Review now still

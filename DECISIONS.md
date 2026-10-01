@@ -186,6 +186,11 @@ shipped is in `CHANGELOG.md`.
   then dropped without a word. The person asked for that PR, so it goes before the ones that only came in. "Nothing
   new" is checked first and said at once: the maintainer's "that's weird" was a queued pass for a head already
   approved, next to a "notify only (outside …)" note.
+- **A card in line has Go first: it sends that PR to the front, as Review now would.** Several go in press order;
+  the pass that runs is never stopped; `review-now` / `review-mine` on a PR in line do the same ("moved to the
+  front"). A retry after its time limit still waits last, unless Go first sends it.
+  Why: the maintainer, on a PR waiting 28 min in line: "do you see a button there saying review now?" (none, and the
+  command answered "in line already").
 - **A pass starts only if its switches say so at that moment; Review now starts also with its repo's Auto review
   off.** The start step reads config.json again just before a pass starts, the watcher when it writes an event
   line; switching Auto review off (a repo's, or all) takes those PRs off the line at once, never a running pass.

@@ -54,7 +54,7 @@ opens a small panel with the same controls.
 | Check more or less often | **every 1m ▾** at the end of the chip: **manual** (only Check now checks) or 1 min to 1 hour. |
 | Stop the PR checks for a while | **Pause**: for an hour, or until you resume. Updates still run. |
 | Turn the watcher off | **Shut down**: no checks, reviews or updates, also after a restart, until **Power on**. |
-| Review one PR now | **Review now** on its card in **Your turn**: a Claude Code pass in the background. |
+| Review one PR now | **Review now** on its card in **Your turn**: a Claude Code pass in the background. A card in line has **Go first**. |
 | Watch a review that runs | **Open terminal** on its card: the Claude session, in the page. |
 | Change a setting | ⚙ **Settings**: every setting, checked as you type. |
 

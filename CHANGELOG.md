@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A PR in line can be sent to the front
+
+- **Added** a card waiting in line has **Go first**: that PR is reviewed next, ahead of the ones that only came in
+  (several in the order you press them). The review that runs goes on; the card says "you sent it to the front".
+- **Added** on My PRs, Go first moves yours ahead of your others; the others' reviews still go first.
+- **Changed** `pr-watch-ctl.sh review-now` (and `review-mine`) on a PR in line sends it to the front and says "moved
+  to the front", instead of "in line already". A retry after its time limit still waits last, unless you send it.
+
 ## v1.37.1 · 2026-10-01
 
 ### A private review waits until you stop pushing

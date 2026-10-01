@@ -2,8 +2,10 @@
 # Takes the README's pictures of the dashboard, its menu-bar panel and the setup page, in the Spring Night theme
 # (a dark one), from the test fixtures (tests/fixtures/default: acme/api and acme/web, reviewed by octo-reviewer).
 # bin/release.sh runs it before each release commit, with the version it releases, and make-theme-preview.sh, which
-# cuts docs/themes.png from the shots this takes with --themes.
-#   docs/make-screenshots.sh [--version vX.Y.Z] [out-dir]   default: docs/, and the newest release tag here
+# cuts docs/using/themes.png from the shots this takes with --themes.
+#   docs/development/make-screenshots.sh [--version vX.Y.Z] [out-dir]
+#                             default: each picture into the folder of the doc that shows it (docs/<doc>/, where it
+#                             is already; a new one in docs/using/), and the newest release tag here
 #     dashboard-all.png       1240 wide, as tall as the page (about 1080): All, with Your turn, Reviewing now
 #                                        (its step and what it waits for), Author's turn, Quiet, Repos and Recent
 #     dashboard-tab.png       1240x760   one repo's tab (api)
@@ -12,7 +14,7 @@
 #     setup-wizard.png        1100x760   a first setup's step 2, You & repos, with acme/api and acme/web ticked
 #     menubar-panel.png       380 wide, as tall as the panel: the desktop app's menu-bar panel (/panel), with rows
 #                                        in Your turn and Reviewing now
-#   docs/make-screenshots.sh [--version vX.Y.Z] --themes light,dark,... out-dir
+#   docs/development/make-screenshots.sh [--version vX.Y.Z] --themes light,dark,... out-dir
 #                             instead: the dashboard's top, 1240x900, in each of these themes (<id>.png)
 # The header shows the version, as a release shows it (v1.2.0): never a commit; each picture written is printed with
 # the version its header shows ("wrote .../dashboard-all.png (header v1.2.0)"). A run gives the same files again
@@ -31,15 +33,15 @@
 # it. The sandbox's folder shows as ~. No image libraries. Needs Google Chrome (CHROME=/path/to/chrome for another
 # one).
 set -euo pipefail
-cd "$(dirname "$0")/.." || exit 1
+cd "$(dirname "$0")/../.." || exit 1
 PY=/usr/bin/python3
-VERSION=""; THEMES=""; OUT=docs
+VERSION=""; THEMES=""; OUT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION=${2:?--version needs vX.Y.Z}; shift ;;
     --themes) THEMES=${2:?--themes needs light,dark,...}; shift ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
-    -*) echo "unknown option $1 (see docs/make-screenshots.sh --help)"; exit 2 ;;
+    -*) echo "unknown option $1 (see docs/development/make-screenshots.sh --help)"; exit 2 ;;
     *) OUT=$1 ;;
   esac
   shift
@@ -49,6 +51,18 @@ done
 [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "no version: --version vX.Y.Z"; exit 2; }
 chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 [ -x "$chrome" ] || { echo "no Chrome at $chrome (set CHROME=...)"; exit 1; }
+if [ -z "$OUT" ]; then                                 # into the docs: taken into a temp folder, then each to its doc
+  [ -z "$THEMES" ] || { echo "--themes needs an out-dir"; exit 2; }
+  work=$(mktemp -d "${TMPDIR:-/tmp}/pr-watch-pictures.XXXXXX")
+  trap 'rm -rf "$work"' EXIT
+  CHROME=$chrome docs/development/make-screenshots.sh --version "$VERSION" "$work"
+  for png in "$work"/*.png; do
+    home=$(ls docs/*/"${png##*/}" 2>/dev/null | head -1 || true)   # bin/release.sh puts them by the same rule
+    home=${home:-docs/using/${png##*/}}
+    cp "$png" "$home"; echo "put $home"
+  done
+  exit 0
+fi
 mkdir -p "$OUT"
 CHROME=$chrome exec "$PY" - "$VERSION" "$(cd "$OUT" && pwd)" "$THEMES" << 'PY'
 import base64, json, os, re, shutil, subprocess, sys, time

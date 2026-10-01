@@ -8,15 +8,16 @@
 # It stops at the first check that fails: the working tree is clean; this copy is level with its upstream branch
 # (fetched first, with the release tags); the version is vX.Y.Z and newer than every release tag; CHANGELOG.md
 # starts with a "## Unreleased" section that says something; gh is logged in to the remote's host; the tests pass
-# (tests/run.sh, or the command in RELEASE_TESTS); the README pictures are taken again, with vX.Y.Z in their
-# header (docs/make-theme-preview.sh and docs/make-screenshots.sh, or the command in RELEASE_PICTURES, into the
-# temp folder $PICTURES; without Chrome they stay as they are, and a picture script that fails stops the release,
-# with its log); the upstream branch did not move meanwhile. Then that heading becomes "## vX.Y.Z · <today>" (its ###
-# changes stay) in a commit "Release vX.Y.Z", with the pictures that changed (docs/*.png), the tag vX.Y.Z goes
-# on that commit, the desktop app is built from it (bin/build-app.sh: the DMG and its .sha256), the commit and the
-# tag are pushed together, `gh release create` makes the release with that section as its notes, a draft until
-# `gh release upload` has attached the DMG and its .sha256 (no app sees a release without them), and then
-# publishes it. So a release always has its DMG, also where GitHub Actions has no macOS runner
+# (tests/run.sh, or the command in RELEASE_TESTS); the README pictures are taken again, with vX.Y.Z in their header
+# (docs/development/make-theme-preview.sh and docs/development/make-screenshots.sh, or the command in
+# RELEASE_PICTURES, into the temp folder $PICTURES; without Chrome they stay as they are, and a picture script that
+# fails stops the release, with its log); the upstream branch did not move meanwhile. Then that heading becomes
+# "## vX.Y.Z · <today>" (its ### changes stay) in a commit "Release vX.Y.Z", with the pictures that changed (each in
+# the folder of the doc that shows it, docs/<doc>/<name>.png: where it is already, a new one in docs/using/), the tag
+# vX.Y.Z goes on that commit, the desktop app is built from it (bin/build-app.sh: the DMG and its .sha256), the commit
+# and the tag are pushed together, `gh release create` makes the release with that section as its notes, a draft until
+# `gh release upload` has attached the DMG and its .sha256 (no app sees a release without them), and then publishes
+# it. So a release always has its DMG, also where GitHub Actions has no macOS runner
 # (.github/workflows/release-dmg.yml replaces it with its own build, signed when it can). A build or a push that
 # fails takes the commit and the tag back here, the pictures too: nothing is released, run it again. A DMG that
 # does not build, attach or publish also goes to the dashboard's Errors panel (errors.log), with what to do.
@@ -92,14 +93,18 @@ then run bin/release.sh again; or release with --no-dmg." "$DIST/build.log"
 tests=${RELEASE_TESTS:-tests/run.sh}
 say "running the tests: $tests"
 bash -c "$tests" || fail "the tests failed: no release"
-PICTURES="$DIST/pictures"; changed=()       # the README pictures this release changes: docs/<name>.png
+PICTURES="$DIST/pictures"; changed=()       # the README pictures this release changes: docs/<doc>/<name>.png
+home() {                                    # where a picture lives: the doc folder that has it, a new one in using/
+  local found; found=$(ls docs/*/"$1" 2>/dev/null | head -1 || true)
+  echo "${found:-docs/using/$1}"
+}
 chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 if [ $PICS = 0 ]; then
   say "the README pictures stay as they are (--no-pictures)"
 elif [ ! -x "$chrome" ]; then
   say "no Chrome at $chrome, so the README pictures stay as they are (CHROME=/path/to/chrome for another one)"
 else
-  pictures=${RELEASE_PICTURES:-'docs/make-theme-preview.sh --version "$VERSION" "$PICTURES/themes.png" && docs/make-screenshots.sh --version "$VERSION" "$PICTURES"'}
+  pictures=${RELEASE_PICTURES:-'docs/development/make-theme-preview.sh --version "$VERSION" "$PICTURES/themes.png" && docs/development/make-screenshots.sh --version "$VERSION" "$PICTURES"'}
   say "taking the README pictures: $pictures"
   mkdir "$PICTURES"
   log=$(mktemp "${TMPDIR:-/tmp}/pr-watch-pictures.XXXXXX")
@@ -110,7 +115,8 @@ else
   rm -f "$log"
   for png in "$PICTURES"/*.png; do
     [ -e "$png" ] || continue
-    cmp -s "$png" "docs/${png##*/}" || changed+=("docs/${png##*/}")
+    picture=$(home "${png##*/}")
+    cmp -s "$png" "$picture" || changed+=("$picture")
   done
   say "README pictures: ${#changed[@]} changed${changed[*]:+ (${changed[*]})}"
 fi
@@ -131,7 +137,7 @@ if [ $DRY = 1 ]; then
   exit 0
 fi
 "$PY" bin/update.py cut "$VERSION" > "$NOTES"
-for picture in ${changed[@]+"${changed[@]}"}; do cp "$PICTURES/${picture#docs/}" "$picture"; done
+for picture in ${changed[@]+"${changed[@]}"}; do cp "$PICTURES/${picture##*/}" "$picture"; done
 git add -- CHANGELOG.md ${changed[@]+"${changed[@]}"}
 git commit --quiet -m "Release $VERSION" -- CHANGELOG.md ${changed[@]+"${changed[@]}"}
 git tag -a "$VERSION" -m "Release $VERSION"

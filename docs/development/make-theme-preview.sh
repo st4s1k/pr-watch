@@ -1,19 +1,19 @@
 #!/bin/bash
-# Builds docs/themes.png, the README's first picture: the same fixture dashboard in every theme (THEMES below,
+# Builds docs/using/themes.png, the README's first picture: the same fixture dashboard in every theme (THEMES below,
 # without Auto), cut into labelled diagonal slices that meet edge to edge: no lines on the seams, only a slight
 # shadow to the right of each, as if each slice lay on the next.
-#   docs/make-theme-preview.sh [--version vX.Y.Z] [out.png [dir]]
-#                             default: docs/themes.png, and the newest release tag here; dir also gets the single
+#   docs/development/make-theme-preview.sh [--version vX.Y.Z] [out.png [dir]]
+#                             default: docs/using/themes.png, and the newest release tag here; dir also gets the single
 #                             shots. The header shows that version, as a release shows it (v1.2.0): never a commit.
-# How: docs/make-screenshots.sh --themes takes one shot per theme (its sandbox, fixtures and fixed moment, so a run
-# gives the same picture again when nothing on the page changed: see there); an HTML page lays them over each
-# other (the last whole at the back, each one to its left cut with a CSS clip-path polygon and laid on top, so
-# each seam is one cut edge over a picture, never the page background, and its drop shadow falls on the slice to
-# its right); Chrome shoots that page, without the GPU (the same pixels every time). No image libraries. Needs
-# Google Chrome (CHROME=/path/to/chrome for another one). Chrome runs with its own profile folder in a temp folder,
-# a mock keychain and basic password storage, so macOS never asks for the keychain.
+# How: docs/development/make-screenshots.sh --themes takes one shot per theme (its sandbox, fixtures and fixed moment,
+# so a run gives the same picture again when nothing on the page changed: see there); an HTML page lays them over each
+# other (the last whole at the back, each one to its left cut with a CSS clip-path polygon and laid on top, so each
+# seam is one cut edge over a picture, never the page background, and its drop shadow falls on the slice to its
+# right); Chrome shoots that page, without the GPU (the same pixels every time). No image libraries. Needs Google
+# Chrome (CHROME=/path/to/chrome for another one). Chrome runs with its own profile folder in a temp folder, a mock
+# keychain and basic password storage, so macOS never asks for the keychain.
 set -euo pipefail
-cd "$(dirname "$0")/.." || exit 1
+cd "$(dirname "$0")/../.." || exit 1
 PY=/usr/bin/python3
 W=1240; H=900                                          # one shot, and the whole picture
 # id|label|label style, left to right. A new theme is one more line; the slices share the width evenly.
@@ -30,12 +30,12 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --version) version=(--version "${2:?--version needs vX.Y.Z}"); shift ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
-    -*) echo "unknown option $1 (see docs/make-theme-preview.sh --help)"; exit 2 ;;
+    -*) echo "unknown option $1 (see docs/development/make-theme-preview.sh --help)"; exit 2 ;;
     *) args+=("$1") ;;
   esac
   shift
 done
-out=${args[0]:-docs/themes.png}
+out=${args[0]:-docs/using/themes.png}
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
 keep=${args[1]:-}
 chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
@@ -45,7 +45,7 @@ trap 'rm -rf "$work"' EXIT
 
 # one shot per theme: <id>.png (it prints each one with the version its header shows)
 ids=$(cut -d '|' -f 1 <<< "$THEMES" | paste -s -d , -)
-CHROME=$chrome docs/make-screenshots.sh ${version[@]+"${version[@]}"} --themes "$ids" "$work"
+CHROME=$chrome docs/development/make-screenshots.sh ${version[@]+"${version[@]}"} --themes "$ids" "$work"
 
 # the slices: seam k sits at k/n of the width on average, leaning by SLANT% of the width from top to bottom
 THEMES="$THEMES" "$PY" - "$W" "$H" > "$work/slices.html" << 'PY'

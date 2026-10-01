@@ -1,7 +1,7 @@
 # Install, update, uninstall
 
 How to install PR watch (the app or a git checkout), what it needs, how it updates, and how to remove it.
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 ## The app
 
@@ -19,8 +19,9 @@ The setup checks what a DMG cannot hold, each with a **Fix** button:
 - Python 3: Apple's Command Line Tools. When they are missing, the app offers to install them before anything else.
 - Claude Code (optional, for automatic reviews).
 
-The menu bar, the panel and the app's notifications: [Using → The menu-bar panel](using.md#the-menu-bar-panel).
-Where the app keeps its files: [How it works → Where things live](how-it-works.md#where-things-live).
+The menu bar, the panel and the app's notifications:
+[Using → The menu-bar panel](../using/README.md#the-menu-bar-panel).
+Where the app keeps its files: [How it works → Where things live](../how-it-works/README.md#where-things-live).
 
 ### The app is not signed
 
@@ -60,8 +61,9 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
 1. **Check**: what your Mac needs, each with a **Fix** button, e.g. `brew install gh` or its download page, or a GitHub
    login with a one-time code.
 2. **You & repos**: your GitHub host and login, then the list of your repos to tick.
-   - **Your team (optional)** is there only with [team presets](configuration.md#team-presets). Pick your team and
-     **Use it**: it ticks its repos with their switches and fills its hours and interval. **Undo** takes it back.
+   - **Your team (optional)** is there only with [team presets](../configuration/README.md#team-presets). Pick
+     your team and **Use it**: it ticks its repos with their switches and fills its hours and interval. **Undo**
+     takes it back.
 3. **Options**: notifications, automatic review and its hours, and how often to check
    (`0`: only when you press **Check now**).
 4. **Extras** (optional): three switches.
@@ -71,7 +73,7 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
      is written in your repos.
    - **Jira**: so Claude can read the ticket behind a PR.
    - Reviews run in copies pr-watch keeps of your repos. A repo's own local folder and the
-     [permission rules](reviews.md#permission-rules) are in ⚙ Settings.
+     [permission rules](../reviews/README.md#permission-rules) are in ⚙ Settings.
 5. **Install**: one button.
    - It ends with **Installed and working** (the first check and a test notification), then the dashboard.
    - In Manual it ends with **Installed** and a test notification; the first check waits for **Check now**.
@@ -169,7 +171,7 @@ release yet is never installed.
 
 1. You get **one** notification, and a green **Update** button appears in the dashboard (its tooltip names the
    release).
-2. Click it to read what changed: the section of every release after yours, from [CHANGELOG.md](../CHANGELOG.md), so
+2. Click it to read what changed: the section of every release after yours, from [CHANGELOG.md](../../CHANGELOG.md), so
    two releases behind shows both. Then **Update now** (or **Cancel**).
 3. A checkout fast-forwards to that release, refreshes what the new version needs (Desktop app, background job — only
    what changed — and the skills, merged with your edits), and the dashboard restarts itself. The page reloads on its
@@ -208,7 +210,7 @@ logged in there to see the releases: the setup page has its **Log in**.
 
 **By hand:** `git fetch --tags && git merge --ff-only v1.2.0 && ./install.sh` does the same.
 
-How releases are made: [Development → Releases](development.md#releases).
+How releases are made: [Development → Releases](../development/README.md#releases).
 
 ## Uninstall
 

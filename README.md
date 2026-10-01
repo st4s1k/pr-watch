@@ -2,7 +2,7 @@
 
 **Your team's pull requests, watched from your Mac — so reviews start on time and nothing merges on stale checks.**
 
-![The dashboard in each theme: Light, Ocean Breeze, Spring, Spring Night, Steampunk, Dark and Cosmic](docs/themes.png)
+![The dashboard in each theme: Light, Ocean Breeze, Spring, Spring Night, Steampunk, Dark and Cosmic](docs/using/themes.png)
 
 - **Watches** every repo you list, every minute (or only when you press **Check now**), even with no app open.
 - **Tells you** with a macOS notification when a PR is opened, pushed or answered; a click opens it.
@@ -18,7 +18,8 @@
 1. Download `PR-Watch-vX.Y.Z.dmg` from the newest release.
 2. Open it, drag **PR Watch** onto **Applications**, and open it from Applications.
 3. macOS blocks the first launch once, because the app is not signed: click **Done**, then **Open Anyway** in
-   System Settings → Privacy & Security. Step by step: [The app is not signed](docs/install.md#the-app-is-not-signed).
+   System Settings → Privacy & Security. Step by step:
+   [The app is not signed](docs/install/README.md#the-app-is-not-signed).
 
 The first launch opens the setup. It checks what your Mac needs (`gh` and its login, Python 3, Claude Code), each with
 a **Fix** button, then asks for your repos.
@@ -36,13 +37,13 @@ within seconds; the page says so first.
 - **Open Anyway**, once, for the app, as above.
 - **Desktop access**, once, when a checkout builds its Desktop app.
 
-The setup in full, what it needs and how to uninstall: [docs/install.md](docs/install.md).
+The setup in full, what it needs and how to uninstall: [docs/install](docs/install/README.md).
 
 ## Daily use
 
 <p>
-  <img src="docs/dashboard-all.png" alt="The dashboard: your turn first, then reviews running, then the author's turn" width="520">
-  <img src="docs/menubar-panel.png" alt="The menu-bar panel: the watcher, its controls, your turn, reviewing now" width="280">
+  <img src="docs/using/dashboard-all.png" alt="The dashboard: your turn first, then reviews running, then the author's turn" width="520">
+  <img src="docs/using/menubar-panel.png" alt="The menu-bar panel: the watcher, its controls, your turn, reviewing now" width="280">
 </p>
 
 The app is the dashboard in a window, and a menu-bar icon with the number of PRs waiting for you. A click on the icon
@@ -59,17 +60,19 @@ opens a small panel with the same controls.
 | Watch a review that runs | **Open terminal** on its card: the Claude session, in the page. |
 | Change a setting | ⚙ **Settings**: every setting, checked as you type. |
 
-Every action, the health chip, Errors, Activity and the menu-bar panel: [docs/using.md](docs/using.md).
+Every action, the health chip, Errors, Activity and the menu-bar panel: [docs/using](docs/using/README.md).
 
 ## More
 
-- [Install](docs/install.md): the setup step by step, what it needs, the unsigned app, updating, uninstall.
-- [Using the dashboard](docs/using.md): every action, the chip, Errors, Activity, the logs, the menu-bar panel.
-- [Configuration](docs/configuration.md): every key of `config.json`, Settings, team presets.
-- [Reviews with Claude Code](docs/reviews.md): automatic reviews, background sessions, limits, permissions.
-- [How it works](docs/how-it-works.md): the watcher, the dashboard, and where each file lives.
-- [Troubleshooting](docs/troubleshooting.md): not logged in, no notifications, no update, a stuck lock.
-- [Development](docs/development.md): the tests, the pictures, building the app, releases.
+All of them in [docs](docs/README.md):
+
+- [Install](docs/install/README.md): the setup step by step, what it needs, the unsigned app, updating, uninstall.
+- [Using the dashboard](docs/using/README.md): every action, the chip, Errors, Activity, the logs, the menu-bar panel.
+- [Configuration](docs/configuration/README.md): every key of `config.json`, Settings, team presets.
+- [Reviews with Claude Code](docs/reviews/README.md): automatic reviews, background sessions, limits, permissions.
+- [How it works](docs/how-it-works/README.md): the watcher, the dashboard, and where each file lives.
+- [Troubleshooting](docs/troubleshooting/README.md): not logged in, no notifications, no update, a stuck lock.
+- [Development](docs/development/README.md): the tests, the pictures, building the app, releases.
 
 ---
 

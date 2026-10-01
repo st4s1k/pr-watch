@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Docs: one folder per doc, shown when opened
+
+- **Changed** each doc is a folder with its text in README.md and its pictures beside it: docs/install/,
+  docs/using/, docs/configuration/, docs/reviews/, docs/how-it-works/, docs/troubleshooting/, docs/development/.
+  On GitHub a doc shows as soon as its folder opens.
+- **Added** docs/README.md lists the docs, so opening docs/ shows the list.
+- **Changed** the picture scripts moved to docs/development/; a release puts each new picture into the folder of
+  the doc that shows it. Every link follows.
+
 ## v1.40.0 · 2026-10-01
 
 ### The tour shows an example where the page has nothing to show

@@ -366,6 +366,175 @@ class PassCommands(unittest.TestCase):
         self.assertEqual((self.claim_files(), self.box.state_file("review/api.json")), ([], ""))
         self.assertIn("released api PR 215", stopped.stdout)
 
+    def flaky(self, match, times, error="gh: Internal Server Error (HTTP 500)"):
+        with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "flaky.json"), "w") as out:
+            json.dump([{"match": match, "times": times, "error": error}], out)
+
+    def records(self):
+        return [record for record in prwatch.read_errors(self.box.state) if record["source"] == "review passes"]
+
+    def dismissals(self):
+        return [m for m in self.posted() if m["path"].endswith("/dismissals")]
+
+    def locks_left(self):
+        return json.loads(self.box.state_file("locks-left.json") or "{}")
+
+    def test_a_clean_end_reports_nothing(self):
+        self.start()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertEqual((self.records(), self.locks_left()), ([], {}))
+
+    def check(self, minutes=3):
+        checked = self.box.run(WATCH + ["check", "api"], env=at(minutes=minutes))
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+        self.assertNotIn("lock", checked.stdout, "the check's output stays its events")
+        return checked
+
+    def test_a_lock_end_pass_could_not_take_off_is_critical_and_tried_once_more_2_min_later(self):
+        """From the error audit: a failed dismissal only printed in the session's window, and its lock held the
+        merge with nothing in Errors."""
+        _, kept = self.start()
+        self.flaky("/dismissals", 1)
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
+        self.assertEqual(ended.returncode, 1, ended.stdout + ended.stderr)
+        self.assertIn("lock not dismissed", ended.stdout)
+        self.assertEqual(self.claim_files(), [], "released all the same")
+        [record] = self.records()
+        self.assertEqual((record["severity"], record["link"]), ("critical", "https://github.com/acme/api/pull/215"))
+        self.assertTrue(record["message"].startswith("api PR 215: lock not dismissed:"), record)
+        self.assertIn("tries once more", record["fixHint"])
+        self.assertEqual(list(self.locks_left()), ["api#215"])
+        self.assertEqual(self.dismissals(), [], "the one that failed posted nothing")
+
+        self.check(minutes=1)
+        self.assertEqual((self.dismissals(), list(self.locks_left())), ([], ["api#215"]), "a blip: not yet")
+        self.check()
+        self.assertEqual([(m["path"], m["fields"]["message"]) for m in self.dismissals()],
+                         [(f"repos/acme/api/pulls/215/reviews/{kept['marker']}/dismissals",
+                           "Lock off: this review no longer holds the merge.")])
+        [record] = self.records()
+        self.assertTrue(record.get("recoveredAt"), "the record closes once the lock is off")
+        self.assertIn("api PR 215: the lock end-pass left was taken off at a later check",
+                      self.box.state_file("actions.log"))
+        self.assertEqual(self.locks_left(), {})
+        self.check(minutes=10)
+        self.assertEqual(len(self.dismissals()), 1, "tried once, not at every check")
+
+    def test_a_lock_still_on_after_its_one_more_try_says_so_and_is_not_tried_again(self):
+        self.start()
+        self.flaky("/dismissals", 2)
+        self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
+        self.check()
+        [record] = self.records()
+        self.assertEqual(record["severity"], "critical")
+        self.assertIn("still on after one more try", record["message"])
+        self.assertIn("dismiss that review on the PR", record["fixHint"])
+        self.check(minutes=10)
+        tried = [c for c in self.box.calls() if "/dismissals" in " ".join(c["args"]) and c.get("flaky")]
+        self.assertEqual((len(tried), self.dismissals()), (2, []), "the end, one more try, then nothing")
+
+    def test_a_lock_end_pass_run_again_takes_off_needs_no_more_try(self):
+        self.start()
+        self.flaky("/dismissals", 1)
+        self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
+        again = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        self.assertEqual((self.locks_left(), len(self.dismissals())), ({}, 1))
+        [record] = self.records()
+        self.assertTrue(record.get("recoveredAt"), record)
+
+    def test_a_later_pass_s_clean_end_keeps_the_older_lock_for_its_try(self):
+        """In Manual no check runs: a later pass on the PR ends clean, and the older lock must still be tried."""
+        self.start()
+        self.flaky("/dismissals", 1)
+        self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
+        pushed = "f" * 40
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid=pushed) for pr in data["prs"]
+                                                if pr["number"] == 215])
+        self.start()
+        ended = self.watch("end-pass", "api", "215", "session-a", pushed, "--verdict", "request")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertEqual(list(self.locks_left()), ["api#215"])
+        [record] = self.records()
+        self.assertFalse(record.get("recoveredAt"), "the older lock is still on")
+
+    def test_a_lock_whose_id_was_never_read_waits_for_the_pass_on_the_pr_then_is_tried(self):
+        _, kept = self.start()
+        os.remove(self.status + ".pass.json")                # end-pass looks for the lock on GitHub
+        self.flaky("pulls/215/reviews?per_page", 1)
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
+        self.assertIn("lock not found", ended.stdout)
+        self.assertEqual(self.locks_left(), {"api#215": {"review": None, "at": at()["PR_WATCH_NOW"]}})
+        other = self.box.run(WATCH + ["claim", "api", "215", HEAD, "session-b"], env=at())
+        self.assertEqual(other.returncode, 0)
+        self.check()
+        self.assertEqual((self.dismissals(), list(self.locks_left())), ([], ["api#215"]), "a pass holds the PR")
+        self.box.run(WATCH + ["release", "api", "215", "session-b"], env=at())
+        self.check()
+        self.assertEqual([m["path"] for m in self.dismissals()],
+                         [f"repos/acme/api/pulls/215/reviews/{kept['marker']}/dismissals"])
+        self.assertEqual(self.locks_left(), {})
+
+    def test_a_try_that_cannot_reach_github_is_not_the_one_more_try(self):
+        self.start()
+        self.flaky("/dismissals", 1)
+        self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
+        self.flaky("pr view 215", 9, "dial tcp: lookup api.github.com: i/o timeout")
+        self.check()
+        self.assertEqual((self.dismissals(), list(self.locks_left())), ([], ["api#215"]))
+        self.flaky("pr view 215", 0)
+        self.check(minutes=10)
+        self.assertEqual(len(self.dismissals()), 1)
+
+    def test_a_lock_on_a_merged_pr_blocks_nothing(self):
+        self.start()
+        self.flaky("/dismissals", 1)
+        self.box.repo("acme/api", lambda data: [pr.update(state="MERGED") for pr in data["prs"] if pr["number"] == 215])
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
+        self.assertIn("the PR is closed: its lock blocks nothing", ended.stdout)
+        self.assertEqual((self.records(), self.locks_left()), ([], {}))
+
+    def test_a_broken_list_of_locks_left_never_breaks_the_check(self):
+        os.makedirs(self.box.state, exist_ok=True)
+        with open(os.path.join(self.box.state, "locks-left.json"), "w") as out:
+            json.dump({"api#x": 1, "api#215": "?"}, out)
+        self.check()
+        self.assertEqual(self.locks_left(), {})
+
+    def test_a_triage_note_not_posted_reports(self):
+        self.start()
+        self.flaky("issues/215/comments", 1)
+        note = os.path.join(self.box.tmp, "note.md")
+        with open(note, "w") as out:
+            out.write("**Triage — head `2150000`.** Nothing outstanding.\n")
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request", "--note", note)
+        self.assertEqual(ended.returncode, 1, ended.stdout + ended.stderr)
+        [record] = self.records()
+        self.assertEqual(record["severity"], "error")
+        self.assertTrue(record["message"].startswith("api PR 215: triage note not posted:"), record)
+
+    def test_a_failed_approval_reports_and_leaves_the_card_ready_for_your_approval(self):
+        self.start()
+        self.flaky("event=APPROVE", 1)
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
+        self.assertEqual(ended.returncode, 1, ended.stdout + ended.stderr)
+        [record] = self.records()
+        self.assertEqual(record["severity"], "error")
+        self.assertTrue(record["message"].startswith("api PR 215: not approved:"), record)
+        self.assertIn("Ready for your approval", record["fixHint"])
+        mark = json.loads(self.box.state_file("review/api.json"))["215"]
+        self.assertEqual((mark["head"], mark.get("ready")), (HEAD, True), "the card offers Approve")
+        self.assertEqual(self.locks_left(), {}, "its lock came off")
+
+    def test_an_end_the_next_pass_takes_care_of_is_not_an_error(self):
+        self.start()
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid="f" * 40) for pr in data["prs"]
+                                                if pr["number"] == 215])
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
+        self.assertEqual(ended.returncode, 1)
+        self.assertEqual(self.records(), [], "a push since: the next pass reviews it")
+
 
 class ReviewLevels(unittest.TestCase):
     """Settings per repo and author (the maintainer: "I can't approve their PRs cause I'm a java dev, pr watch can

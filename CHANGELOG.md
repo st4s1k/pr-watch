@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The review timer never dies silently
+- **Fixed** One hung tmux call no longer stops the time keeper of the background reviews. A turn that fails is a
+  warning in Errors (with the step it was on) and the next turn runs; a session whose turn fails waits for the next,
+  the others are kept on time. In Manual, Pause or after hours a pass now still stops at its time limit.
+- **Fixed** A time keeper that is gone while review sessions are open is started again by the dashboard's health
+  check (every 5 min), and said in Errors and the actions log.
+- **Changed** With a config.json that does not read, the time keeper goes on with the last good settings.
+
 ## v1.44.1 · 2026-10-02
 
 ### Your new PRs get a private review by themselves

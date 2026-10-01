@@ -99,7 +99,9 @@ At the end of each cycle, tick():
     a cycle's, or Review now's, which does not wait for the next cycle.
 Between two cycles (Manual: a cycle only on Check now; a pause) the time keeper, `background.py timer` in tmux
 session pr-watch-timer, does the same every minute (PR_WATCH_BEAT: other seconds) to the sessions: the time limit,
-the close after the time open for questions, a session that ended. It ends when no session is left.
+the close after the time open for questions, a session that ended. It ends when no session is left. A turn that
+fails (a tmux call that hangs) is reported and the next one runs; the dashboard's health check starts a keeper that is
+missing while sessions are left (revive_timer).
 State in <state_dir>/background/: queue.json, sessions.json (one record per tmux session), failing.json (why the
 last start failed: "" for every PR, else per repo), and a folder per session for the files of its pass (the
 status file of review-status.py). Actions go to actions.log:
@@ -127,6 +129,7 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -1129,8 +1132,9 @@ def in_order(entries, config=None, now=None):
 def settle(config, sessions, now):
     """Each session's turn: a finished pass stays open for questions, then closes; a pass over its time limit is
     stopped; a session that ended before its pass did is cleaned up; a pass with no claim ASK_MINUTES after its start
-    may be waiting for an answer. A record that cannot be read (written by hand) is dropped. Changes `sessions`;
-    returns what to log."""
+    may be waiting for an answer. A record that cannot be read (written by hand) is dropped. A session whose turn
+    fails otherwise (a tmux call that hangs) is reported and kept as it is for the next turn, the others' turns
+    done. Changes `sessions`; returns what to log."""
     said = []
     for name in sorted(sessions):
         try:
@@ -1141,7 +1145,15 @@ def settle(config, sessions, now):
             del sessions[name]
             said.append((f"background session {name}: record dropped, it cannot be read "
                          f"({prwatch.one_line(failure, 80)})", None))
+        except Exception as failure:
+            prwatch.report(SOURCE, "warning", f"{TURN_FAILED} {name}; it is tried again at the next turn",
+                           detail=f"{prwatch.one_line(failure, 200)}\n{traceback.format_exc()}",
+                           fix_hint="Nothing to do when it passes; when it stays, send the support bundle.",
+                           state_dir=config["state_dir"])
     return said
+
+
+TURN_FAILED = "A turn failed for background session"
 
 
 def settle_one(config, sessions, name, now):
@@ -1304,24 +1316,75 @@ def recheck_ended(config, record):
 def keep_time():
     """`background.py timer`, in tmux session pr-watch-timer: every minute what the end of a cycle does to the
     sessions (settle), also while no cycle runs. When no session is left it closes its own tmux session, under the
-    lock, and so ends."""
+    lock, and so ends. A turn that fails is reported with its step and the next turn runs (a session whose turn
+    fails, a tmux call that hangs past its 30 s, is kept by settle() for the next): in Manual, a pause or after hours
+    no check would start the keeper again. A config.json that does not read: its last good settings."""
     beat = float(os.environ.get("PR_WATCH_BEAT") or 60)
+    failed_before = True                                  # a keeper before this one may have left its record open
     while True:
         time.sleep(beat)
-        config = prwatch.load()                           # a change in Settings counts from the next turn
-        path = home(config, "sessions.json")
-        if not os.path.isdir(home(config)):               # uninstall --purge
-            return
-        with locked(path):
-            sessions = load(path, {})
-            if not sessions:
-                kill(TIMER)                               # this process ends with it
+        step, config = "reading the settings", None
+        try:
+            try:
+                config = prwatch.load()                   # a change in Settings counts from the next turn
+            except (ValueError, TypeError, AttributeError):
+                config = prwatch.last_good()              # a typo in config.json: the time limits still hold
+            path = home(config, "sessions.json")
+            if not os.path.isdir(home(config)):           # uninstall --purge
                 return
-            before = json.dumps(sessions, sort_keys=True)
-            said = settle(config, sessions, prwatch.clock())
-            if json.dumps(sessions, sort_keys=True) != before:
-                prwatch.write_json(path, sessions)
-        tell(config, said)
+            with locked(path):
+                step = "reading the sessions"
+                sessions = load(path, {})
+                if not sessions:
+                    step = "ending itself"
+                    prwatch.recovered(SOURCE, TIMER_FAILED, state_dir=config["state_dir"], prefix=True)
+                    kill(TIMER)                           # this process ends with it
+                    return
+                before = json.dumps(sessions, sort_keys=True)
+                step = "keeping the sessions' time"
+                said = settle(config, sessions, prwatch.clock())
+                if json.dumps(sessions, sort_keys=True) != before:
+                    step = "writing the sessions"
+                    prwatch.write_json(path, sessions)
+            step = "saying what it did"
+            tell(config, said)
+            if failed_before:
+                prwatch.recovered(SOURCE, TIMER_FAILED, state_dir=config["state_dir"], prefix=True)
+                failed_before = False
+        except Exception as failure:
+            failed_before = True
+            prwatch.report(SOURCE, "warning", f"{TIMER_FAILED} while {step}; it goes on",
+                           detail=f"{prwatch.one_line(failure, 200)}\n{traceback.format_exc()}",
+                           fix_hint="Nothing to do when it passes; when it stays, send the support bundle.",
+                           state_dir=(config or {}).get("state_dir"), recovers=True)
+
+
+TIMER_FAILED = "The review timer's turn failed"
+
+
+def revive_timer(config):
+    """The dashboard's health check: a time keeper missing (or ended in its window) while sessions are left is
+    started again, and that is said in actions.log and errors.log. Returns the line said, or None."""
+    if not os.path.isdir(home(config)) or not tool("tmux") or not load(home(config, "sessions.json"), {}):
+        return None
+    if server_of(TIMER) == SERVER and dead(TIMER) is None:  # the usual answer, without waiting for a turn's lock
+        return None
+    path = home(config, "sessions.json")
+    with locked(path):                                    # the keeper ends under it: never seen just before it ends
+        if not load(path, {}):
+            return None
+        where = server_of(TIMER)
+        if where == SERVER and dead(TIMER) is None:
+            return None
+        if where == SERVER:
+            kill(TIMER)                                   # its window outlived it
+        keep_timer()
+    line = "background review timer was not running while sessions were open: the health check started it again"
+    prwatch.log_action(config["state_dir"], line)
+    prwatch.report(SOURCE, "warning", "The review timer had stopped while review sessions were open; the health "
+                   "check started it again", fix_hint="Nothing to do; when it comes back, send the support bundle.",
+                   state_dir=config["state_dir"])
+    return line
 
 
 def tell(config, said):

@@ -360,6 +360,9 @@ shipped is in `CHANGELOG.md`.
 ## How we build
 
 - **pr-watch is built from its own session** (opened in this folder), never from a session in a service repo.
+- **The tour follows the page: an item that adds, removes or changes a part changes its stop in the same commit.**
+  A part only in Settings is named in the stop of what it serves, not lit.
+  Why: the maintainer: "dont forget to update the tour while adding/removing features"; parts shipped without a stop.
 - **Full test runs happen in a frozen copy (`../pr-watch-test`); building goes on in `../pr-watch-dev`.**
   Why: the full run takes minutes; the build should not wait for it, and edits must not change the files under test.
 - **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.

@@ -2369,17 +2369,25 @@ class Pages(unittest.TestCase):
 
     def test_the_tour_lights_one_element_at_a_time_and_walks_by_keys(self):
         """Item: a guided tour. #tour (the first setup's way to the dashboard, the app's Take the Tour) dims the page
-        and lights one element, a card next to it: the 7 essentials, "1 of 7", then an optional More part. Next, Back,
+        and lights one element, a card next to it: the 9 essentials, "1 of 9", then an optional More part. Next, Back,
         the arrows, Escape and Skip tour; every step points at an element of the page; a step whose element is not
         shown is skipped; Settings → Take the tour starts it again. The card stays in the window, also on a phone, and
         reads 4.5:1 in every theme."""
         page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
         steps = page.js("TOUR.map(part => part.map(step => [step.title, tourTargets(step).length]))")
-        self.assertEqual([len(part) for part in steps], [7, 9])
+        self.assertEqual([len(part) for part in steps], [9, 12])
         for title, found in steps[0] + steps[1]:
             with self.subTest(step=title):
                 self.assertGreater(found, 0, "no element on the page")
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "1 of 7", "The watcher's pulse.", "Next", True, True])
+        # every part of the page has its stop (the tour follows the page); none speaks of the old guard or its holds
+        parts = ["#chip", "#everyBtn", "#powerBtn", "#pauseBtn", "#runBtn", "#notifySw", "#autoSw", "#autoHours", "#tabs",
+                 '[data-tab=":mine"]', "#eventsLog", "#actionsLog", "#checkUpd", "#activityBtn", "#errorsBtn", "#versionBtn",
+                 "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#prs .card", "#prs .band > h2"]
+        self.assertEqual(page.js("(parts => { const lit = TOUR.flat().flatMap(s => [].concat(s.at, s.or || []));"
+                                 " return parts.filter(p => !lit.includes(p)); })(%s)" % json.dumps(parts)), [])
+        self.assertEqual(page.js("TOUR.flat().filter(s => /guard|\\bhold/i.test(s.title + ' ' + s.text)).map(s => s.title)"), [])
+        self.assertIn("team preset", page.js("TOUR[1].find(s => s.title === 'Repos.').text"), "they live in Settings: named, not lit")
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "1 of 9", "The watcher's pulse.", "Next", True, True])
         self.assertEqual(page.js("location.hash"), "", "the tour starts once from the address")
         lit = ("(() => { const h = $('tourHole').getBoundingClientRect(), c = $('tourCard').getBoundingClientRect();"
                " const t = tourTargets(tourSteps[tourAt]).map(e => e.getBoundingClientRect());"
@@ -2389,25 +2397,25 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(lit), [True, True, True], "lit, the card in the window and beside it")
         self.assertTrue(page.js("$('page').inert && document.activeElement === $('tourNext')"))
         page.key("ArrowRight", 39)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["2 of 7", "How often it checks."])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["2 of 9", "How often it checks."])
         page.key("ArrowLeft", 37)
-        self.assertEqual(page.js(self.TOUR_NOW)[1], "1 of 7")
-        for _ in range(6):
+        self.assertEqual(page.js(self.TOUR_NOW)[1], "1 of 9")
+        for _ in range(8):
             page.click("#tourNext")
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "7 of 7", "Settings.", "Done", False, False])
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "9 of 9", "Settings.", "Done", False, False])
         page.click("#tourMore")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 9", "Notifications."])
-        for _ in range(8):
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 12", "Notifications."])
+        for _ in range(11):
             page.key("ArrowRight", 39)
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 9 of 9", "Themes.", "Done", True])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 12 of 12", "Support.", "Done", True])
         page.js("tourBegin(1)")
         page.key("ArrowLeft", 37)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["7 of 7", "Settings."], "Back from More: the last essential")
-        page.js("tourBegin(0); tourAt = 5; showTourStep(); tourSteps[5] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; 0")
-        page.wait("document.getElementById('tourCount').textContent === '6 of 6'")   # the card went: so does its step
-        self.assertEqual(page.js("$('tourTitle').textContent"), "Settings.")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["9 of 9", "Settings."], "Back from More: the last essential")
+        page.js("tourBegin(0); tourAt = 6; showTourStep(); tourSteps[6] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; 0")
+        page.wait("document.getElementById('tourCount').textContent === '7 of 8'")   # the card went: so does its step
+        self.assertEqual(page.js("$('tourTitle').textContent"), "My PRs.")
         page.js("history.replaceState(null, '', location.pathname + location.search + '#errors');"
                 " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu: what it opens is on top
         page.wait("errorsOpen()")
@@ -2423,10 +2431,10 @@ class Pages(unittest.TestCase):
         page.wait("cfgDrawn !== ''")
         page.click("#cfgTour")
         page.wait("!document.getElementById('tour').hidden")
-        self.assertEqual(page.js(self.TOUR_NOW)[:2], [False, "1 of 7"], "Automatic review lights its switch alone")
+        self.assertEqual(page.js(self.TOUR_NOW)[:2], [False, "1 of 9"])
         self.assertFalse(page.js("$('settings').classList.contains('open')"), "Settings closes first")
         page.js("tourBegin(1)")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 8", "One tab per repo."])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 10", "One tab per repo."], "Notifications and Working hours not shown: skipped")
         for theme in THEMES:
             page.js(f"applyTheme('{theme}')")
             colours = page.js("[...document.querySelectorAll('#tourCard .count, #tourCard p, #tourCard button:not(.primary)')].map(e =>"
@@ -2470,7 +2478,7 @@ class Pages(unittest.TestCase):
                     self.assertTrue(setup.js("new Promise(done => setTimeout(() => done($('tour').hidden), 600))"))
                 else:
                     setup.wait("!document.getElementById('tour').hidden")
-                    self.assertEqual(setup.js(self.TOUR_NOW)[1], "1 of 7")
+                    self.assertEqual(setup.js(self.TOUR_NOW)[1], "1 of 9")
             self.assertEqual(setup.errors(), [])
 
     def dialog(self, page, title):

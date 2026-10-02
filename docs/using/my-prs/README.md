@@ -40,4 +40,23 @@ A branch behind main says so in red: *"Behind main (a718468): rebase on main and
 it."* (the repo's Stale main check is red, or main's head is not in the branch), or *"Conflicts with main: ..."*.
 
 - Its **Copy as prompt** rebases on `origin/main`, runs the tests and pushes with `git push --force-with-lease`.
-- Nothing goes to GitHub from the page. The line goes at the next read once the branch has main's head.
+- The line goes at the next read once the branch has main's head.
+
+## Auto-rebase
+
+The **Auto-rebase** switch next to the **My PRs** title (off by default; also in Settings → Reviews) rebases a PR of
+yours that is behind main and pushes it, by itself, at each check: when main moves, and also one that was behind
+already. The cost first: every push reruns CI, and where the repo dismisses approvals on push, it drops them.
+
+- Only your own PRs whose base is main, from a branch of the repo (not a fork); never while its private review runs;
+  inside the working hours, not while paused.
+- It works in a copy pr-watch keeps, never your checkout. It runs the repo's **Auto-rebase check** (its **⋯** in
+  Settings → Repos & rules) before it pushes, then pushes with `--force-with-lease`: a push made meanwhile is never
+  overwritten.
+- Each push leaves one comment on the PR: the new head, the main it is on, whether the patches are unchanged
+  (`git range-diff`) and the check's result. The card says *"Rebased on main a718468, patches unchanged, check
+  passed · 14:41"*.
+- It skips, in red on the card, with **Copy as prompt** next to it: conflicts (the files named), a failed check (its
+  last lines under **details**), commits by someone else, your local branch with commits not on GitHub, or your
+  checkout of it with uncommitted changes. One warning in Errors, one line in the actions log. It tries again only
+  once main or the branch moves.

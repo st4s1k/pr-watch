@@ -19,10 +19,12 @@ it. Each row has:
   - **Host**: only for a repo on another host than the one in General.
   - **Local folder**: only if you want its background reviews to run in your own clone. Nothing is written in it.
     Empty: a copy pr-watch keeps in its state folder.
+  - **Auto-rebase check**: a command Auto-rebase runs in the rebased branch before it pushes (`make test`); if it
+    fails, nothing is pushed. Empty: none. Set only on the Mac, never from the phone.
   - **Stop watching**: takes it off the list at the next Save; **Undo** brings it back.
 
-Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_review?}`; `"auto_review": false` keeps it
-notify-only. Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
+Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_review?, auto_rebase?}`; `"auto_review": false` keeps
+it notify-only; `"auto_rebase": {"check": "make test"}` is its Auto-rebase check. Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
 guard pr-watch had before) is ignored and dropped on the next Save. Your login and at least one repo are required.
 
 ### Team presets

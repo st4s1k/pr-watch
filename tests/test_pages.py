@@ -596,7 +596,7 @@ class Pages(unittest.TestCase):
                           ["4", "Queued", "s-grey"], ["5", "Not reviewed yet", "s-grey"], ["6", "Nothing found", "s-green"]],
                          "what needs you first and open; reviewing, queued, not reviewed, then the clean ones, folded")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 6", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
+                         ["My PRs 6Auto-rebase", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
         self.assertEqual(page.js("getComputedStyle(document.querySelector('.band.mine > h2')).textTransform"), "none")
         folded = "[...document.querySelectorAll('.minecard:not(.open)')].map(c => [...c.children].map(e => e.className))"
         self.assertEqual(page.js(f"setMine(), {folded}"), [["top"]] * 4, "folded: one line")
@@ -728,6 +728,62 @@ class Pages(unittest.TestCase):
         self.assertEqual(box.unhandled(), [])
         self.assertEqual(page.errors(), [])
 
+    def test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the_card(self):
+        """Item: "My PRs rebase themselves when main moves". The switch next to "My PRs" (off by default) saves
+        auto_rebase.on at once, logged as the switch; a card behind main says it is rebased at the next check, a skip
+        of this head stays red with its details, and a push it made says what it did."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        head = "1990000000000000000000000000000000000199"
+        box.repo("acme/api", lambda d: d.update(behind={head: 2}))
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('#mine-api-199 .behind')")
+        self.assertEqual(page.js("[$('autoRebase').checked, $('rebaseSw').parentElement.tagName, !!document.querySelector('.rbnote')]"),
+                         [False, "H2", False], "off by default, in the title")
+        page.click("#autoRebase")
+        rebasing = lambda: json.loads(box.read("config.json")).get("auto_rebase")
+        self.assertEqual(box.wait_for(rebasing), {"on": True}, page.js("$('toastText').textContent"))
+        page.wait("state.autoRebase.on && !locks.size")
+        self.assertIn("auto_rebase.on: false → true (dashboard: Auto-rebase switch)", box.state_file("settings.log"))
+        self.assertEqual(page.js("[$('autoRebase').checked, document.querySelector('#mine-api-199 .rbnote').textContent]"),
+                         [True, "Auto-rebase is on: rebased at the next check."])
+        note = "(renderPrs(), document.querySelector('#mine-api-199 .rbnote').textContent)"
+        self.assertEqual(page.js(f"state.watcher = Object.assign({{}}, state.watcher, {{interval: 0}}), {note}"),
+                         "Auto-rebase is on: rebased at the next Check now.", "Manual: never by itself")
+        self.assertEqual(page.js(f"state.autoReview.hours = Object.assign({{}}, state.autoReview.hours, {{active: false, from: '08:00'}}),"
+                                 f" state.watcher.interval = 60, {note}"),
+                         "Auto-rebase is on: rebased when the working hours start (08:00).")
+        os.makedirs(os.path.join(box.state, "rebase"), exist_ok=True)
+        results = os.path.join(box.state, "rebase", "api.json")
+        with open(results, "w") as out:
+            json.dump({"199": {"state": "skipped", "why": "check", "text": "not rebased: the check failed (make test)",
+                               "detail": "Test x failed", "main": "a0" * 20, "head": head, "base": "main",
+                               "at": "2026-09-25T10:00:00Z"}}, out)
+        reread = lambda: page.js("fetch('/api/status' + Q + '&fresh=1', {cache: 'no-store'}).then(() => load()); 0")
+        reread()
+        skip = "document.querySelector('#mine-api-199 .behind .rbskip')"
+        self.assertTrue(page.wait(f"{skip} && {skip}.textContent.startsWith('Auto-rebase skipped it: the check failed (make test) (')"))
+        self.assertEqual(page.js("document.querySelector('#mine-api-199 .behind details pre').textContent"), "Test x failed")
+        self.assertIsNone(page.js("document.querySelector('#mine-api-199 .rbnote')"), "a skip says why, not that it comes")
+        new = "1992000000000000000000000000000000000199"
+        box.repo("acme/api", lambda d: (next(p for p in d["prs"] if p["number"] == 199).update(headRefOid=new),
+                                        d.update(behind={})))
+        with open(results, "w") as out:
+            json.dump({"199": {"state": "rebased", "text": "rebased on main a0a0a0a, patches unchanged, check passed",
+                               "main": "a0" * 20, "head": head, "newHead": new, "base": "main",
+                               "at": "2026-09-25T10:00:00Z"}}, out)
+        reread()
+        page.wait("(state.myPrs[0].rebase || {}).state === 'rebased'")
+        page.click("#mine-api-199 .caret")                 # nothing needs you now: folded, a click opens it
+        line = "document.querySelector('#mine-api-199 .rebased')"
+        self.assertTrue(page.wait(f"{line} && {line}.textContent.startsWith('Rebased on main a0a0a0a, patches unchanged, check passed · ')"))
+        self.assertIsNone(page.js("document.querySelector('#mine-api-199 .behind')"))
+        page.click("#autoRebase")
+        self.assertTrue(box.wait_for(lambda: rebasing() == {"on": False}))
+        self.assertEqual(box.mutations(), [])
+        self.assertEqual(page.errors(), [])
+
     def test_my_prs_findings_read_cleanly_at_both_widths(self):
         """The findings panel in normal flow: no finding's box runs into the next, nothing wider than its card at 1240
         and 390 px, code lines wrap (no sideways scroll) and a long box folds with Show all, and folds again with Show
@@ -770,7 +826,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelector('.tab.on').textContent.trim(), document.querySelector('.tab.on .badge').title]"),
                          ["My PRs 2", "PRs with open findings"], "two PRs with 2 and 1 open findings: 2")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 2", "2 need you · private, nothing goes to GitHub"])
+                         ["My PRs 2Auto-rebase", "2 need you · private, nothing goes to GitHub"])
         heading = "document.querySelector('#mine-api-199 .ffile a')"
         self.assertEqual(page.js(f"[{heading}.querySelector('.fdir').textContent, {heading}.querySelector('.fname').textContent, {heading}.title]"),
                          [path[:path.rindex("/") + 1], "DoubleChargeGuardService.java", path])
@@ -2182,7 +2238,7 @@ class Pages(unittest.TestCase):
             "general": ["title", "themeField", "github_host", "me"],
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
                          "notifications", "errors.still_failing_minutes"],
-            "reviews": ["auto_review.enabled", "auto_approve", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
+            "reviews": ["auto_review.enabled", "auto_approve", "auto_rebase.on", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
                         "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
                         "auto_review.at_once.mine", "auto_review.background",
                         "auto_review.session_minutes",
@@ -2194,7 +2250,7 @@ class Pages(unittest.TestCase):
             "phone": ["phoneField"],
             "advanced": ["state_dir", "label", "update_branch"]})
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm [data-key]')].filter(el => !el.closest('.cfgsec > .field')).length"
-                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,35,35",
+                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,36,36",
                          "every field once, each in a section")
         shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
         current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"
@@ -2618,7 +2674,7 @@ class Pages(unittest.TestCase):
         page.js(f"{more}.focus()")
         page.key("Enter", 13)                             # ⋯ opens the details; they follow it in Tab order
         details = page.js("[...document.querySelector('#repoRows .rdetails').querySelectorAll('label, button')].map(e => e.textContent)")
-        self.assertEqual(details, ["Short name", "Host", "Local folder", "Stop watching api"])
+        self.assertEqual(details, ["Short name", "Host", "Local folder", "Auto-rebase check", "Stop watching api"])
         self.assertEqual(page.js(f"[{more}.getAttribute('aria-expanded'), document.querySelector('#repoRows .rdetails').offsetHeight > 0]"),
                          ["true", True])
         page.key("Tab", 9)

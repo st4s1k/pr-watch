@@ -637,6 +637,8 @@ def validate(raw, remote=True):
     check("review_level", level)
     clean["review_level"] = level
     clean["auto_approve"] = bool(given("auto_approve"))
+    rebasing = raw.get("auto_rebase") if isinstance(raw.get("auto_rebase"), dict) else {}
+    clean["auto_rebase"] = {"on": rebasing.get("on") is True}   # off by default
     groups, rules, problem = review_rules(raw)
     clean["groups"], clean["rules"] = groups, rules
     if problem:
@@ -679,6 +681,10 @@ def validate(raw, remote=True):
             cleaned["review_level"] = entry["review_level"]
         if isinstance(entry.get("auto_approve"), bool):
             cleaned["auto_approve"] = entry["auto_approve"]
+        check_command = str((entry.get("auto_rebase") or {}).get("check") or "").strip() \
+            if isinstance(entry.get("auto_rebase"), dict) else ""
+        if check_command:                                     # Auto-rebase: run before its push (bin/rebase.py)
+            cleaned["auto_rebase"] = {"check": check_command}
         folder = str(entry.get("folder", "") or "").strip()
         if folder:                                            # where its background reviews run; optional
             cleaned["folder"] = folder

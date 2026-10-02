@@ -128,6 +128,8 @@ AUTO = {"today": 0, "background": False}               # automatic reviews today
                                                        # background: the watcher starts the sessions (tmux)
 WAITS = []                                             # (repo, pr, lines, "auto"|"hours"|None, line) for step 4
 MINE = []                                              # (repo, pr, head, lines): your own PRs, for step 4
+REBASE = {}                                            # repo name -> (repo, [your own PRs]): Auto-rebase (bin/rebase.py)
+FULL_LIST = set()                                      # repos whose PR list came back full: older PRs may be missing
 LOGINS = {}                                            # host -> (login or None, error or None), once per cycle
 HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
 RAN_OK = set()                                         # "<repo> <step>" that ran and worked this cycle
@@ -185,12 +187,17 @@ def watch(repo, reported):
     for line in run.stdout.splitlines():
         if line.startswith("# listed "):                # a full PR list: older open PRs may be missing from it
             listed = {int(number) for number in line.split()[2:]}
+            FULL_LIST.add(repo["name"])
         elif line.startswith("# open "):
             HEALTH["repos"][repo["name"]]["prs"] = int(line.split()[-1])
         elif line.startswith("# mine "):                 # your own PR: reviewed in private, again after a push
-            number, head, size = line.split()[2:5]
+            number, head, size, *more = line.split()[2:]
             if AUTO["background"]:
                 MINE.append((repo, int(number), head, int(size)))
+            if len(more) >= 3:                         # base, branch, same|fork
+                REBASE.setdefault(repo["name"], (repo, []))[1].append(
+                    {"number": int(number), "head": head, "base": more[0], "branch": more[1] if more[1] != "-" else None,
+                     "cross": more[2] == "fork"})
         elif line.startswith("# unreachable "):          # a PR's read gave up on the host: the other repos give up
             host, error = line.split(" ", 3)[2:]
             prwatch.give_up(host, error)
@@ -585,6 +592,7 @@ def check_prs():
         tidy_once()
         prwatch.sweep_temp(STATE)                      # what a read stopped mid-write left
     run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})
+    run_rebases()
     log_recoveries()
     if not dry_run:
         write_json(reported_file, reported)
@@ -628,6 +636,32 @@ def run_background(current):
                                 "again. It is tried again at the next check.", state_dir=STATE, at=now(), recovers=True)
         return
     background.tell(CONFIG, said)
+
+
+def run_rebases():
+    """Step 5: Auto-rebase (bin/rebase.py), after the check's reads and the review starts: each PR of yours behind
+    main is rebased and pushed, one at a time, never one a private review runs on now. Only while Auto-rebase is on
+    (as config.json says now), inside the working hours (automatic work), not paused (also checked before each PR),
+    and where gh posts as you. Never stops the cycle: a
+    failure is one error record."""
+    if dry_run or paused_meanwhile():
+        return
+    settings = prwatch.reread(CONFIG)
+    import rebase                                      # loaded only by this step
+    if not rebase.on(settings) or not prwatch.working_hours(settings, prwatch.clock().astimezone())["active"]:
+        return
+    sessions = background.listing(CONFIG)["sessions"]
+    for repo in CONFIG["repos"]:                       # each repo read in full: its PRs no longer open are forgotten
+        name, mine = repo["name"], REBASE.get(repo["name"], (repo, []))[1]
+        if f"{name} watch" not in RAN_OK or f"{name} login" not in RAN_OK:   # gh posts as someone else: no push
+            continue
+        try:
+            rebase.run_repo(settings, repo, mine, rebase.busy(sessions, name), stop=paused_meanwhile,
+                            forget=name not in FULL_LIST)
+        except Exception as failure:
+            prwatch.report(rebase.SOURCE, "error", f"{name}: auto-rebase failed: {prwatch.one_line(failure)}",
+                           detail=traceback.format_exc(), fix_hint="Nothing was pushed. It is tried again at the next "
+                           "check.", state_dir=STATE, at=now(), repo=name)
 
 
 def check_for_update():

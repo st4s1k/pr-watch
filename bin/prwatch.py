@@ -1400,10 +1400,10 @@ def report(source, severity, message, detail=None, fix_hint=None, link=None, sta
     One record per distinct error (error_key: the source, the repo, and the message without its numbers, ids and
     times): a repeat counts up, moves lastSeen and keeps the newest message, detail, fix hint and link. source: the
     part that failed ("watcher", "dashboard", "updates", "reference repos", "settings", "background job", "setup",
-    "team presets", "background reviews", "review passes", "health"); severity: info, warning, error or critical;
-    repo: the name of the repo it is about, if any. Tokens and passwords are blanked out first. The record returned
-    has "new": True for an error not seen before, or one that happens again after it stopped. Such a comeback is no
-    longer acknowledged, unless it was announced and is back before it stayed fixed STAYS_FIXED (fixing: the same
+    "team presets", "background reviews", "review passes", "health", "release", "desktop app"); severity: info,
+    warning, error or critical; repo: the name of the repo it is about, if any. Tokens and passwords are blanked out
+    first. The record returned has "new": True for an error not seen before, or one that happens again after it
+    stopped. Such a comeback is no longer acknowledged, unless it was announced and is back before it stayed fixed STAYS_FIXED (fixing: the same
     stretch). It stopped when recovered() was called for it; or, when the caller never calls recovered()
     (recovers=False), when an hour went by without it. recovers=True: only recovered() says so, as a check every
     hour or a Mac asleep is not a stop.
@@ -1704,12 +1704,16 @@ SUPPORT_TAIL = 512 * 1024                              # bytes of each log's end
 SUPPORT_LOGS = ("errors.log", "errors.log.1", "events.log", "actions.log", "settings.log", "dashboard.out",
                 "pr-watchd.out")
 SUPPORT_STATE = ("health.json", "update.json", "refs.json", "review-count.json")
+APP_LOGS = os.path.join("~", "Library", "Logs")       # <name>/dashboard.log: the app's dashboard writes there (a
+                                                       # page request that failed, a start that did not happen); the
+                                                       # DMG's app is PR Watch, a checkout's is named by config title
 
 
 def support_bundle(config, about=None, at=None):
     """Writes <state_dir>/support/pr-watch-support-<time>.zip and returns its path: about.json (`about`, e.g. the
-    version, with this Mac's macOS and Python), the end of each log, the state files the Errors panel and the chip
-    are made from, the broken copies read_state kept, and config.json. Every text goes through redact() first, so
+    version, with this Mac's macOS and Python), the end of each log (the app's dashboard.log as app-dashboard.log),
+    the state files the Errors panel and the chip are made from, the broken copies read_state kept, and
+    config.json. Every text goes through redact() first, so
     no token or password leaves the Mac; no review record, PR text or session goes in. Older bundles past the
     newest SUPPORT_KEEP are removed."""
     import platform
@@ -1724,6 +1728,9 @@ def support_bundle(config, about=None, at=None):
     facts = dict(about or {}, made=(at or clock()).strftime(STAMP), macos=platform.mac_ver()[0] or platform.platform(),
                  python=platform.python_version(), stateDir=state_dir, config=config_path())
     files = [(name, os.path.join(state_dir, name), True) for name in SUPPORT_LOGS] \
+        + [("app-dashboard.log" if name == "PR Watch" else f"app-dashboard-{name}.log",
+            os.path.join(os.path.expanduser(APP_LOGS), name, "dashboard.log"), True)
+           for name in dict.fromkeys(("PR Watch", config.get("title") or DEFAULTS["title"]))] \
         + [(name, os.path.join(state_dir, name), False) for name in SUPPORT_STATE] \
         + [(name, os.path.join(state_dir, name), False) for name in sorted(os.listdir(state_dir))
            if name.endswith(".broken")] \

@@ -3159,6 +3159,27 @@ class Handler(BaseHTTPRequestHandler):
             term.close()
 
     def do_GET(self):
+        """A page request that fails answers 500 and goes to the Errors panel, never dies in its thread with its
+        error only in the dashboard's own log."""
+        try:
+            urllib.parse.urlparse(self.path)
+        except ValueError:                               # an address no page asks for ("//[x/"): no record of it
+            self.send(400, {"error": "bad address"})
+            return
+        try:
+            self.get()
+        except ConnectionError:                          # the page went away mid-answer
+            pass
+        except Exception as failure:
+            path = self.path.split("?")[0]
+            report("dashboard", "error", f"The page request {path} failed: {failure}", traceback.format_exc(),
+                   "Reload the page. If it happens again, make a support bundle (Errors → Support bundle) and send it.")
+            try:
+                self.send(500, {"error": "failed", "message": f"{path} failed: {str(failure)[:200]}"})
+            except OSError:                              # the answer had begun, or the page went away
+                pass
+
+    def get(self):
         if not self.authorised():
             return
         parsed = urllib.parse.urlparse(self.path)

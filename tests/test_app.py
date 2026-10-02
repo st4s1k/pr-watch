@@ -118,6 +118,24 @@ class Source(unittest.TestCase):
             self.assertIn(line, start)
         self.assertNotIn("while !head.contains(10)", start, "not the first line only")
 
+    def test_open_at_login_that_fails_is_reported(self):
+        """From the error audit: a login item macOS refused (or that waits for approval) was dropped without a word."""
+        self.assertNotIn("try? SMAppService.mainApp.register()", self.swift)
+        self.assertEqual(self.swift.count("registerLogin()"), 3, "its definition, the first start and the toggle")
+        register = self.method("registerLogin")
+        self.assertIn('catch { loginFailed("on", error); return false }', register)
+        self.assertIn("SMAppService.mainApp.status == .requiresApproval", register)
+        self.assertIn('hint: "Turn \\(bundleName) \\(way) in System Settings → General → Login Items."',
+                      self.method("loginFailed"))
+        self.assertIn('report("warning", ', self.method("loginFailed"))
+        self.assertIn('[home + "/bin/prwatch.py", "report", "desktop app", severity, message, hint, file.path]',
+                      self.method("report"))
+        toggle = self.method("toggleLogin")
+        self.assertIn('catch { loginFailed(way, error); done = false }', toggle)
+        self.assertIn("done = registerLogin()", toggle)
+        self.assertIn('alert.messageText = "Open at Login could not be turned \\(way)"', toggle, "on or off")
+        self.assertIn("SMAppService.openSystemSettingsLoginItems()", toggle, "pressed: said at once")
+
     def test_closing_quitting_settings_and_update_ask_a_changed_setup_first(self):
         leave = self.method("leaveSetup")
         for line in ('web.url?.path == "/setup" else { go(true); return }', "window.makeKeyAndOrderFront(nil)",

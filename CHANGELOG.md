@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The support bundle has the app's dashboard log; the app says why it could not start
+- **Fixed** The support bundle now has the app's own dashboard log (as `app-dashboard.log`), where a page request
+  that failed or a start that did not happen leaves its error; tokens are blanked out as in the other logs.
+- **Fixed** A page request that fails answers with an error and shows in Errors, instead of dying without a trace.
+- **Fixed** Open at Login that macOS refuses, or that waits for your approval, shows in Errors with where to turn
+  it on; pressed in the menu, it also says so at once, with Open Login Items.
+- **Fixed** A release that `gh release create` did not make shows in Errors, like the DMG steps.
+
 ## v1.47.1 · 2026-10-02
 
 ### Power and Pause are icon buttons; Quit is red

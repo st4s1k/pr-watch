@@ -316,6 +316,26 @@ class SupportBundle(unittest.TestCase):
         self.assertTrue(texts["actions.log"].startswith("y"), "never the middle of a line")
         self.assertEqual(oct(os.stat(path).st_mode & 0o777), "0o600")
 
+    def test_the_bundle_has_the_apps_dashboard_log(self):
+        log = os.path.join(UNIT_HOME, "Library", "Logs", "PR Watch", "dashboard.log")
+        os.makedirs(os.path.dirname(log), exist_ok=True)
+        self.addCleanup(os.remove, log)
+        with open(log, "w") as out:
+            out.write(f"Traceback (most recent call last):\nKeyError: 'repos' · token {self.SECRET}\n")
+        with zipfile.ZipFile(prwatch.support_bundle(self.config)) as bundle:
+            text = bundle.read("app-dashboard.log").decode()
+        self.assertIn("KeyError: 'repos'", text)
+        self.assertNotIn(self.SECRET, text)
+
+    def test_a_checkout_apps_log_is_found_by_its_title(self):
+        log = os.path.join(UNIT_HOME, "Library", "Logs", "Reviews", "dashboard.log")
+        os.makedirs(os.path.dirname(log), exist_ok=True)
+        self.addCleanup(os.remove, log)
+        with open(log, "w") as out:
+            out.write("started\n")
+        with zipfile.ZipFile(prwatch.support_bundle(dict(self.config, title="Reviews"))) as bundle:
+            self.assertEqual(bundle.read("app-dashboard-Reviews.log").decode(), "started\n")
+
     def test_the_newest_five_are_kept(self):
         from datetime import datetime, timedelta, timezone
         start = datetime(2026, 10, 1, 9, 0, tzinfo=timezone.utc)

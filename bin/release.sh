@@ -39,7 +39,7 @@ done
 [ -n "$VERSION" ] || { echo "usage: bin/release.sh vX.Y.Z [--dry-run] [--no-dmg] [--no-pictures]"; exit 2; }
 say()  { echo "• $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
-report() {   # a DMG step that failed also goes to the dashboard's Errors panel: <what failed> <fix> [<log file>]
+report() {   # a release or DMG step that failed also goes to the dashboard's Errors panel: <what failed> <fix> [<log file>]
   "$PY" -B bin/prwatch.py report release error "Release $VERSION: $1" "$2" ${3:+"$3"} > /dev/null 2>&1 || true
 }
 
@@ -156,9 +156,15 @@ git push --quiet --atomic "$remote" "HEAD:refs/heads/$branch" "refs/tags/$VERSIO
 say "pushed $VERSION to $upstream"
 create=(--title "$VERSION" --notes-file "$NOTES" --verify-tag)
 [ $DMG = 0 ] || create+=(--draft)                  # published once its DMG is attached
-gh release create "$VERSION" "${create[@]}" \
-  || fail "gh release create failed. The tag is pushed, so git checkouts update to $VERSION; publish its notes by hand:
-  gh release create $VERSION --notes-file <its section of CHANGELOG.md>"
+gh release create "$VERSION" "${create[@]}" || {
+  attach=""                                        # app installs see it only with its DMG
+  [ $DMG = 0 ] || attach="
+  gh release upload $VERSION $dmg $dmg.sha256"
+  report "gh release create failed" "The tag is pushed, so git checkouts update to $VERSION; app installs wait for \
+the release$([ $DMG = 1 ] && echo " and its DMG"). Make it by hand with the commands bin/release.sh printed."
+  fail "gh release create failed. The tag is pushed, so git checkouts update to $VERSION; publish its notes by hand:
+  gh release create $VERSION --notes-file <its section of CHANGELOG.md>$attach"
+}
 if [ $DMG = 1 ]; then
   gh release upload "$VERSION" "$dmg" "$dmg.sha256" || {
     report "the DMG was not attached, so it is still a draft" "Attach it and publish it by hand, with the two commands \

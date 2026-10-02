@@ -1551,6 +1551,19 @@ class Release(Copies):
         self.assertEqual((len(self.created()), self.uploaded()), (1, []))
         self.assertNotIn("--draft", self.created()[0]["args"], "published at once: the workflow attaches the DMG")
 
+    def test_a_release_gh_does_not_create_is_reported(self):
+        """The tag is pushed, the release not made: it says so, with the command, and the Errors panel has it."""
+        with open(os.path.join(self.box.fake, "fixtures", "flaky.json"), "w") as out:
+            json.dump([{"match": "release create", "times": 1, "error": "HTTP 422: Validation Failed"}], out)
+        result = self.release("v1.1.0", "--no-dmg")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("gh release create failed", result.stderr)
+        self.assertEqual((self.tags(self.remote), self.created()), (["v1.0.0", "v1.1.0"], []))
+        [record] = map(json.loads, self.box.state_file("errors.log").splitlines())
+        self.assertEqual((record["source"], record["severity"], record["message"]),
+                         ("release", "error", "Release v1.1.0: gh release create failed"))
+        self.assertIn("app installs wait for the release", record["fixHint"])
+
     def test_it_refuses_and_says_why(self):
         def refused(why, version="v1.1.0", *args):
             result = self.release(version, *args)

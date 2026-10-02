@@ -1921,6 +1921,50 @@ class Support(unittest.TestCase):
         self.assertIsNotNone(server.support_info(), "support.json in the repo has the maintainer's details")
 
 
+class PageRequestFails(unittest.TestCase):
+    """A page request that raises answers 500 and leaves one record in the Errors panel, never dies in its thread
+    with its error only in the dashboard's own log."""
+
+    def test_a_get_that_raises_answers_500_and_one_record(self):
+        old, server.WATCH_DIR = server.WATCH_DIR, temp_folder(self)
+        self.addCleanup(setattr, server, "WATCH_DIR", old)
+        for attempt in range(2):
+            handler, sent = object.__new__(server.Handler), []
+            handler.path = "/api/status?t=secret-token"
+            handler.get = mock.Mock(side_effect=KeyError("repos"))
+            handler.send = lambda code, body, *rest, sent=sent: sent.append((code, body))
+            handler.do_GET()
+            self.assertEqual(sent, [(500, {"error": "failed", "message": "/api/status failed: 'repos'"})])
+        [record] = prwatch.read_errors(server.WATCH_DIR)
+        self.assertEqual((record["source"], record["severity"], record["count"]), ("dashboard", "error", 2))
+        self.assertEqual(record["message"], "The page request /api/status failed: 'repos'")
+        self.assertIn("KeyError", record["detail"])
+        self.assertNotIn("secret-token", json.dumps(record))
+
+    def test_a_page_that_went_away_is_no_error(self):
+        old, server.WATCH_DIR = server.WATCH_DIR, temp_folder(self)
+        self.addCleanup(setattr, server, "WATCH_DIR", old)
+        handler = object.__new__(server.Handler)
+        handler.path = "/"
+        handler.get = mock.Mock(side_effect=BrokenPipeError())
+        handler.send = mock.Mock()
+        handler.do_GET()
+        handler.send.assert_not_called()
+        self.assertEqual(prwatch.read_errors(server.WATCH_DIR), [])
+
+    def test_an_address_that_does_not_parse_answers_400_and_no_record(self):
+        """urlparse raises on it ("Invalid IPv6 URL"): before, the 500 path raised again and the thread died; a
+        device without the token must not write records either."""
+        old, server.WATCH_DIR = server.WATCH_DIR, temp_folder(self)
+        self.addCleanup(setattr, server, "WATCH_DIR", old)
+        handler, sent = object.__new__(server.Handler), []
+        handler.path = "//[x/"
+        handler.send = lambda code, body, *rest: sent.append((code, body))
+        handler.do_GET()
+        self.assertEqual(sent, [(400, {"error": "bad address"})])
+        self.assertEqual(prwatch.read_errors(server.WATCH_DIR), [])
+
+
 class IntervalWords(unittest.TestCase):
     def test_presets_in_words(self):
         self.assertEqual([server.every_text(s) for s in server.INTERVAL_PRESETS],

@@ -266,7 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
             if !UserDefaults.standard.bool(forKey: "loginItemAsked") {   // open at login, once by default
                 UserDefaults.standard.set(true, forKey: "loginItemAsked")
-                try? SMAppService.mainApp.register()
+                registerLogin()
             }
         }
         startServer { [weak self] in
@@ -1115,9 +1115,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     @objc func toggleLogin(_ sender: Any?) {
-        if SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() }
-        else { try? SMAppService.mainApp.register() }
+        let way = SMAppService.mainApp.status == .enabled ? "off" : "on"
+        var done = true
+        if way == "off" {
+            do { try SMAppService.mainApp.unregister() }
+            catch { loginFailed(way, error); done = false }
+        } else {
+            done = registerLogin()
+        }
+        if !done {                                        // pressed: said at once, not only in Errors
+            let alert = NSAlert()
+            alert.messageText = "Open at Login could not be turned \(way)"
+            alert.informativeText = "Turn \(bundleName) \(way) in System Settings → General → Login Items."
+            alert.addButton(withTitle: "Open Login Items")
+            alert.addButton(withTitle: "OK")
+            NSApp.activate(ignoringOtherApps: true)
+            if alert.runModal() == .alertFirstButtonReturn { SMAppService.openSystemSettingsLoginItems() }
+        }
         rebuildMenu()
+    }
+
+    /// Open at Login on; a refusal (or one that waits for your approval in System Settings) goes to Errors.
+    @discardableResult
+    func registerLogin() -> Bool {
+        do { try SMAppService.mainApp.register() }
+        catch { loginFailed("on", error); return false }
+        if SMAppService.mainApp.status == .requiresApproval {
+            loginFailed("on", "it waits for your approval in System Settings")
+            return false
+        }
+        return true
+    }
+
+    func loginFailed(_ way: String, _ error: Any) {
+        report("warning", "Open at Login could not be turned \(way)", detail: "\(error)",
+               hint: "Turn \(bundleName) \(way) in System Settings → General → Login Items.")
+    }
+
+    /// A failure of the app's own goes to the dashboard's Errors panel (prwatch.py report), as the scripts' do,
+    /// and to its log.
+    func report(_ severity: String, _ message: String, detail: String, hint: String) {
+        log?.write(Data("\(message): \(detail)\n".utf8))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("pr-watch-report-\(UUID().uuidString)")
+        try? detail.write(to: file, atomically: true, encoding: .utf8)
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: python)
+        task.arguments = [home + "/bin/prwatch.py", "report", "desktop app", severity, message, hint, file.path]
+        task.environment = environment()
+        task.currentDirectoryURL = URL(fileURLWithPath: home)
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = log ?? FileHandle.nullDevice
+        task.terminationHandler = { _ in try? FileManager.default.removeItem(at: file) }
+        if (try? task.run()) == nil { try? FileManager.default.removeItem(at: file) }
     }
 
     // ---------- notifications ----------

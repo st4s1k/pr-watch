@@ -1,0 +1,101 @@
+# Settings → Reviews
+
+What a review does by itself, and how much of your Claude plan it may use. Back to
+[Configuration](../README.md) or the [README](../../../README.md). How reviews run:
+[Reviews with Claude Code](../../reviews/README.md).
+
+Open it with ⚙, or the link `#settings/reviews`. Rules in [Repos & rules](../repos-and-rules/README.md#rules)
+change Auto approve and What a review may do per repo or author.
+
+![Settings, Reviews](settings-reviews.png)
+
+### Automatic review
+
+A Claude Code session reviews new events by itself: a new PR, a push, a reply. Off: you only get notified, and no
+session is woken, so no usage. A pass already running finishes (Stop on its card ends it). The switch is also on
+the dashboard and in the menu-bar panel.
+
+Key `auto_review.enabled`, default `true`.
+
+### Auto approve when nothing is outstanding
+
+Off (manual approve): you stay the one who signs off. A review that finds nothing says "ready for approval", and
+the card waits under Ready for your approval with **Approve**, which approves only the head that was reviewed. On
+(auto approve): the review approves by itself.
+
+Key `auto_approve`, default `false`.
+
+### What a review may do
+
+For PRs you may not approve, or do not want reviewed. **Full review**: comments, the short lock while it reviews,
+and its verdict. **Comments only**: comments and a closing comment; never a lock, an approval or a change request.
+**Not reviewed**: no review and no Your turn card; the PR shows folded under Not reviewed.
+
+Key `review_level`, default `full` (`full`, `comments` or `none`). Rule: Full review, Comments only or Not reviewed.
+
+### Auto review up to (lines)
+
+Keeps big PRs for you to look at first: a bigger one only notifies. Empty: no limit.
+
+Key `auto_review.max_lines`, default `null` (no limit). Rule: a whole number of 1 or more, or empty for no limit.
+
+### Auto reviews per day
+
+Keeps automatic review inside your usage plan: after this many in a day, events only notify until tomorrow. Review
+now counts too. Empty: no limit.
+
+Key `auto_review.max_per_day`, default `null` (no limit). Rule: a whole number of 1 or more, or empty for no limit.
+
+### Wait while the author answers (min)
+
+Saves usage while an author works through your comments: their changes get one review, not three. A review waits
+only while some of your comments are still unanswered and the author did something in the last few minutes. It
+starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a
+push with none of your comments open, starts at once; so does Review now. Your own PRs' private reviews wait the
+same way until you stop pushing. `0`: never wait.
+
+Key `auto_review.quiet_minutes`, default `5`. Rule: a whole number of minutes, 0 or more.
+
+### Goes first after waiting
+
+So a big PR is not kept waiting by smaller ones: once it has waited this long it goes ahead, oldest first; the
+others go smallest first. Its wait counts only while it could start (not outside the working hours, not while it
+waits for its author). Off: always smallest first.
+
+Key `auto_review.max_wait`, default `900` (15 min), in seconds; `0` is Off. Rule: at least 1 min, or Off.
+
+### Review in the background
+
+The watcher starts the Claude Code session itself, in tmux, one PR at a time, in the repo's local folder (a repo's
+⋯ in Repos & rules) or in a copy it keeps. The dashboard has a terminal for it. Needs tmux, Claude Code and the
+review skills. Off: a session you open yourself follows the events.
+
+Key `auto_review.background`, default `true`.
+
+### Time limit per pass (min)
+
+Stops a pass that runs too long: its claim and its lock come off. A pass stopped here is tried once more; a second
+stop is not.
+
+Key `auto_review.session_minutes`, default `30`. Rule: a whole number of minutes, 1 or more.
+
+### Open for questions (min)
+
+After its pass a background session stays open this long, so you can ask it about what it found (its terminal on
+the card), then closes. `0`: it closes at once.
+
+Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minutes, 0 or more.
+
+### Review with
+
+The Claude model background reviews run with. Sonnet: cheaper and faster, fine for most PRs. Opus: uses more of
+your plan, for large or tricky ones. Default: the model Claude Code uses when you open it.
+
+Key `auto_review.model`, default `""` (Claude Code's own). Rule: Default, sonnet or opus.
+
+### Effort
+
+How hard Claude thinks before it answers. Lower: faster, uses less of your plan. Higher: finds more in tricky PRs,
+uses more. Default: Claude Code's own.
+
+Key `auto_review.effort`, default `""` (Claude Code's own). Rule: Default, low, medium, high, xhigh or max.

@@ -1,0 +1,38 @@
+# Settings → General
+
+Your name on the page, how it looks, and the GitHub account reviews post as. Back to
+[Configuration](../README.md) or the [README](../../../README.md).
+
+Open it with ⚙, or the link `#settings/general`.
+
+![Settings, General](settings-general.png)
+
+### Title
+
+The name on the dashboard, in the notifications and on the Desktop app. Change it when you run two copies, or
+just to make it yours.
+
+Key `title`, default `PR watch`.
+
+### Theme
+
+How the dashboard, the menu-bar panel and the setup look. **Auto** follows macOS between Light and Dark; the
+colour themes are Ocean Breeze, Cosmic, Steampunk, Spring and Spring Night. The menu-bar icon follows the menu bar,
+never the theme.
+
+Not in `config.json`: kept in this browser. `?theme=<id>` in the address picks one for that page.
+
+### GitHub host
+
+The host your repos live on when a repo does not name its own: `github.com`, or your company's GitHub Enterprise
+host. Change it only for Enterprise.
+
+Key `github_host`, default `github.com`. Rule: a host name, e.g. github.com.
+
+### Your login
+
+The GitHub account `gh` is logged in as. Reviews post under this name, your own PRs go to My PRs instead of the
+review queue, and your earlier reviews are recognised. Save checks that `gh` is logged in as exactly this
+account, so a review never posts under another name.
+
+Key `me`, default `""`. Rule: required.

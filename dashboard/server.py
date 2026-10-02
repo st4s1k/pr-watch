@@ -246,6 +246,7 @@ import phone  # noqa: E402
 import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
+import rebase  # noqa: E402
 import refs  # noqa: E402
 import selfreview  # noqa: E402
 import setup  # noqa: E402
@@ -263,7 +264,8 @@ LOCK_SLOW, LOCK_STUCK = 300, 600                     # a "reviewing" lock with n
 AGE_OLD = 3 * 3600                                   # a card's age turns amber after this
 ACTIONS = {"pause": "pause", "resume": "resume", "run": "run", "shutdown": "shutdown", "power-on": "power-on",
            "notify-on": "notify-on", "notify-off": "notify-off",
-           "auto-review-on": "auto-review-on", "auto-review-off": "auto-review-off"}
+           "auto-review-on": "auto-review-on", "auto-review-off": "auto-review-off",
+           "auto-rebase-on": "auto-rebase-on", "auto-rebase-off": "auto-rebase-off"}
 REPO_ACTIONS = {"repo-auto-review-on": "auto-review-on", "repo-auto-review-off": "auto-review-off"}
 INTERVAL_PRESETS = (0, 60, 300, 900, 1800, 3600)    # the header's Manual (0) 1m 5m 15m 30m 1h
 PLIST_KEYS = ("label", "state_dir", "check_interval")   # the settings the watcher's plist is made of (render_plist)
@@ -820,14 +822,15 @@ def repo_data(config, pool):
     repo, host, read_from = config["repo"], config["host"], stamp()
     listing = pool.submit(prwatch.open_prs, host, repo,
                           "number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,"
-                          "baseRefName,statusCheckRollup", config["name"], None, gh)
+                          "baseRefName,statusCheckRollup,isCrossRepository", config["name"], None, gh)
     branch = gh(host, "api", f"repos/{repo}", "--jq", "{b: .default_branch}")["b"]
     head = pool.submit(gh, host, "api", f"repos/{repo}/branches/{branch}", "--jq", "{sha: .commit.sha}")
     listed = listing.result()[0]
     others = [pr for pr in sorted(listed, key=lambda p: p["number"]) if pr["author"]["login"] != config["me"]]
     mine = [{"number": pr["number"], "title": pr["title"], "url": pr["url"], "head": pr["headRefOid"],
              "lines": pr["additions"] + pr["deletions"], "draft": pr["isDraft"], "base": pr["baseRefName"],
-             "mergeable": pr.get("mergeable"), "staleMain": stale_main_of(pr.get("statusCheckRollup"))}
+             "mergeable": pr.get("mergeable"), "staleMain": stale_main_of(pr.get("statusCheckRollup")),
+             "fork": bool(pr.get("isCrossRepository"))}
             for pr in sorted(listed, key=lambda p: p["number"]) if pr["author"]["login"] == config["me"]]
     pending = pool.submit(waiting, config["name"])
     reads = {pr["number"]: (pool.submit(gh, host, "api", f"repos/{repo}/pulls/{pr['number']}/reviews?per_page=100"),
@@ -1323,6 +1326,7 @@ def status(fresh=False):
     data["repos"] = repos
     data["myPrs"] = my_prs(config, repos, sessions)
     settings = config["auto_review"]
+    data["autoRebase"] = {"on": rebase.on(config)}
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
                           "hours": dict(prwatch.working_hours(config), afterEvery=prwatch.after_hours_every(config))}
@@ -1365,12 +1369,26 @@ def my_prs(config, repos, sessions):
     found = []
     for repo in repos:
         records = selfreview.records(config, repo["name"])
+        rebased = rebase.results(config, repo["name"])
         for pr in repo.get("mine") or []:
             key, record = f"{repo['name']}#{pr['number']}", records.get(pr["number"])
             found.append(dict(pr, repo=repo["name"], review=record, background=sessions["sessions"].get(key),
                               queued=sessions["queue"].get(key), stale=bool(repo.get("stale")),
-                              current=bool(record and record.get("head") and pr["head"].startswith(record["head"]))))
+                              current=bool(record and record.get("head") and pr["head"].startswith(record["head"])),
+                              rebase=rebase_of(rebased.get(pr["number"]), pr["head"])))
     return found
+
+
+def rebase_of(result, head):
+    """What Auto-rebase did to this PR at its head, for its card: a push that made this head, or a skip of this head
+    (bin/rebase.py); None for anything older or a PR already on main."""
+    if not isinstance(result, dict) or not head:
+        return None
+    if result.get("state") == "rebased" and result.get("newHead") == head:
+        return {key: result.get(key) for key in ("state", "text", "at", "main", "base", "head", "newHead", "detail")}
+    if result.get("state") == "skipped" and result.get("head") == head:
+        return {key: result.get(key) for key in ("state", "why", "text", "at", "main", "base", "detail")}
+    return None
 
 
 def mark_finding(request):
@@ -1972,6 +1990,9 @@ def apply_config(raw, check_only, request=None, remote=False, by=None):
     if remote and not errors and config_exists():      # from the phone: what points at other places stays
         now = setup.validate(prwatch.read_raw())[1]
         errors = {key: "change this on the Mac itself" for key in RISKY if clean.get(key) != now.get(key)}
+        checks = lambda c: {r["name"]: (r.get("auto_rebase") or {}).get("check") for r in c.get("repos") or []}
+        if any(command and command != checks(now).get(name) for name, command in checks(clean).items()):
+            errors["repos"] = "an Auto-rebase check runs on the Mac: change it on the Mac itself"
     if errors or check_only:
         return {"ok": not errors, "errors": errors, "config": clean}
     old = SETTINGS
@@ -3606,7 +3627,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send(400, {"error": "unknown action"})
             return
-        switch = {"auto-review": "Automatic review", "notify": "Notifications"}.get(
+        switch = {"auto-review": "Automatic review", "notify": "Notifications", "auto-rebase": "Auto-rebase"}.get(
             action.removeprefix("repo-").rsplit("-", 1)[0])
         page = "panel" if request.get("panel") else "phone" if self.remote else "dashboard"   # settings.log: who
         by = f"{page}: {'Repos' if action in REPO_ACTIONS else switch} switch" if switch else f"{page}: {action}"

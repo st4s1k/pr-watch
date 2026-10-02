@@ -16,6 +16,9 @@
 #                   auto-review-on [repo] | auto-review-off [repo]   automatic review by a coding agent
 #                   auto-review-hours <from> <to>|on|off the working hours, local time, 24 h (08:00 19:00),
 #                                                        or their switch (off: always working)
+#                   auto-rebase-on | auto-rebase-off     Auto-rebase (bin/rebase.py): your PRs behind main rebased
+#                                        and pushed by the watcher's check; on starts a check at once (not while
+#                                        paused or off, nor in Manual)
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
 #                                        pass now (claim released, lock dismissed), or closes its finished window
 #                   review-now <repo> <pr>               puts that PR in the queue for a background review pass,
@@ -201,6 +204,12 @@ run_now() {
     || { rm -f "$STATE/.pr-watchd.check-now"; echo "Could not start a check: $out"; exit 1; }
 }
 
+rebase_soon() {                                                 # Auto-rebase on: a check now, quietly
+  [ -z "$(off)" ] && [ -z "$(paused)" ] && ! manual && loaded || return 0   # Manual: only Check now checks
+  mkdir -p "$STATE" && : > "$STATE/.pr-watchd.check-now"
+  "$LAUNCHCTL" kickstart "$DOMAIN/$LABEL" > /dev/null 2>&1 || rm -f "$STATE/.pr-watchd.check-now"
+}
+
 case "$1" in
   status)      status ;;
   pause)       pause "${2:-}" ;;
@@ -212,6 +221,8 @@ case "$1" in
   run)         run_now ;;
   auto-review-on)  "$PY" "$HERE/prwatch.py" set-auto-review true ${2:+"$2"} ;;
   auto-review-off) "$PY" "$HERE/prwatch.py" set-auto-review false ${2:+"$2"} ;;
+  auto-rebase-on)  "$PY" "$HERE/prwatch.py" set-auto-rebase true && rebase_soon ;;
+  auto-rebase-off) "$PY" "$HERE/prwatch.py" set-auto-rebase false ;;
   auto-review-hours) "$PY" "$HERE/prwatch.py" set-auto-review-hours ${2:+"$2"} ${3:+"$3"} ;;
   review-stop) "$PY" "$HERE/background.py" stop ${2:+"$2"} ${3:+"$3"} ;;
   review-now)  "$PY" "$HERE/background.py" review-now ${2:+"$2"} ${3:+"$3"} ;;

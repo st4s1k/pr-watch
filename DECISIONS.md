@@ -275,7 +275,8 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "need a smarter debounce, I set it to 0 now cause it kept PRs waiting, debounce only when
   there are unaddressed comments"; before, every PR waited 5 min after each event, also a new one. The first wait
   came from "is there a way to be more conservative on the token usage?" (three passes in ten minutes on one PR).
-- **Your own PRs get a private review on My PRs: nothing of it goes to GitHub.** No claim, lock, comment, approval or
+- **Your own PRs get a private review on My PRs: nothing of it goes to GitHub** (Auto-rebase's push and its comment,
+  below, are the one exception; the review itself still posts nothing). No claim, lock, comment, approval or
   status; its session may only read GitHub (gh pr view/diff/checks, git's reading commands, no option of git that
   runs a command or writes a file) and writes only its findings into `<state_dir>/self-review/`. It takes the same
   limits, in a queue of its own (My PRs, below); with automatic review on, every PR of yours
@@ -308,10 +309,22 @@ shipped is in `CHANGELOG.md`.
   3 × `quiet_minutes` after the first; a running one goes on; Review now does not wait; 0: no wait.
   Why: the maintainer, on a PR waiting 28 min: "this is waiting very long time"; behind it, four private reviews of
   one PR in 15 minutes, one per push, each on a head already left behind.
-- **A My PRs card that needs work on the branch gives a line and a prompt, never a change on GitHub.** A branch
-  behind main (its Stale main check red, or main's head not in it) or in conflict with main says so in red, with Copy
-  as prompt; that prompt rebases and pushes with --force-with-lease, as a rebase only on the Mac changes nothing.
-  Why: the maintainer chose "only prompts ... or at least a message visible in UI red" over an Update branch button.
+- **A My PRs card that needs work on the branch gives a line and a prompt; it changes nothing on GitHub unless
+  Auto-rebase is on: then My PRs rebases and pushes a PR of yours that fell behind main.** A branch behind main (its
+  Stale main check red, or main's head not in it) or in conflict with main says so in red, with Copy as prompt; that
+  prompt rebases and pushes with --force-with-lease, as a rebase only on the Mac changes nothing.
+  Why: the maintainer chose "only prompts ... or at least a message visible in UI red" over an Update branch button;
+  then "need a job that will monitor main changes, fetch periodically, and if main moved, rebase open PRs", "I think
+  it should be a part of that app instead", "try to ship auto rebase my prs until I arrive, I want them rebased".
+- **Auto-rebase is off by default, one switch next to the My PRs title, and never overwrites or guesses.** On, each
+  check rebases every PR of yours behind main (base main, not a fork, no private review running, inside the working
+  hours) in a worktree of pr-watch's own clone, runs the repo's Auto-rebase check, pushes with
+  --force-with-lease=<branch>:<the head it read> and leaves one PR comment (new head, main, range-diff, check). It
+  skips, red on the card and one warning in Errors, on conflicts, a failed check, someone else's commits, your local
+  unpushed commits or uncommitted changes in your checkout of that branch, and a push made meanwhile; one try per
+  (main head, PR head). The check command is set only on the Mac, never from the phone.
+  Why: the maintainer: "it should be togglable", "yes, put it next to My PRs"; each push reruns CI and may drop
+  approvals, so it is opt-in; a command run on the Mac is risky from the phone, as the terminal is.
 - **My PRs: a colour and a word per state, what needs you first, every card folds.** Amber findings, red behind main
   or conflicts, blue reviewing, grey queued or not reviewed, green clean, on the card's edge and in a word on its
   first line. The ones that need you come first and open; the rest are one line. A click on the first line opens or

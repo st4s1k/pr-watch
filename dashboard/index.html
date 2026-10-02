@@ -136,6 +136,7 @@ button.power:hover { filter: brightness(1.08); }
 /* one colour and one word per state (the card's edge, its first line); what needs you open, the rest one line each */
 .band.mine > h2 { text-transform: none; letter-spacing: -.01em; font-size: 18px; color: var(--text); margin: 0 0 4px; }
 .band.mine > h2 .n { font-weight: 500; }
+.band.mine > h2 .switch { display: inline-flex; vertical-align: middle; margin-left: 14px; font-size: 13px; font-weight: 500; letter-spacing: 0; }   /* Auto-rebase, next to My PRs */
 .band > .bandnote { margin: 0 0 16px; font-size: 13px; color: var(--text); }   /* 2 need you · 1 queued · private, nothing goes to GitHub */
 .band > .bandnote .priv { color: var(--muted); }
 .card.minecard { margin-bottom: 8px; padding: 10px 18px; }
@@ -171,6 +172,10 @@ button.power:hover { filter: brightness(1.08); }
   font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }   /* My PRs: behind main, rebase; Copy as prompt after it */
 .card .behind a { color: inherit; }
 .card .behind .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
+.card .behind details { flex-basis: 100%; font-weight: 400; color: var(--muted); }   /* Auto-rebase: the check's last lines */
+.card .behind details pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; }
+.card .behind .rbnote, .card .rebased { font-weight: 400; color: var(--muted); }   /* Auto-rebase: what it did, or will do */
+.card.minecard > .rebased { margin: 10px 0 2px 17px; font-size: 13px; }
 .findings { margin-top: 12px; }
 .findings .fhead { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0 0 4px; }   /* the review's summary */
 .finding .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
@@ -1745,8 +1750,11 @@ function renderMine() {
   const parts = [[count(s => s.needs), "need you"], [count(s => s.kind === "reviewing" && !s.needs), "reviewing"],
     [count(s => s.kind === "queued"), "queued"], [count(s => s.kind === "unreviewed"), "not reviewed"],
     [count(s => s.kind === "clean"), "clean"]].filter(([c]) => c).map(([c, w]) => `${c} ${w}`);
-  $("prs").innerHTML = `<div class="band mine"><h2>My PRs <span class="n">${prs.length || ""}</span></h2><p class="bandnote">${parts.join(" · ")}`
-    + `<span class="priv">${parts.length ? " · p" : "P"}rivate, nothing goes to GitHub</span></p>`
+  const rebasing = !!(state.autoRebase || {}).on;      // the maintainer: "yes, put it next to My PRs"
+  $("prs").innerHTML = `<div class="band mine"><h2>My PRs <span class="n">${prs.length || ""}</span>`
+    + `<label class="switch small" id="rebaseSw" title="On: a PR of yours that falls behind main is rebased on it and pushed by itself, at each check. Each push reruns CI, and drops approvals where the repo dismisses them on push. Skips (conflicts, a failed check, someone else's commits, your local unpushed work) show in red on the card."><input type="checkbox" id="autoRebase" aria-label="Auto-rebase"${rebasing ? " checked" : ""}><span class="track"></span>Auto-rebase</label></h2>`
+    + `<p class="bandnote">${parts.join(" · ")}`
+    + `<span class="priv">${parts.length ? " · p" : "P"}${rebasing ? "rivate reviews; Auto-rebase pushes rebased branches" : "rivate, nothing goes to GitHub"}</span></p>`
     + (prs.length ? shown.map(x => mineCard(x.pr, x.s)).join("") : '<div class="clear">No open PRs of yours in the watched repos</div>') + "</div>";
   document.querySelectorAll(".minecard > .top").forEach(top => top.onclick = e => {   // the whole first line folds it,
     if (e.target.closest("a, select, button:not(.caret)")) return;   // but the title link and the buttons
@@ -1757,6 +1765,8 @@ function renderMine() {
     renderPrs();
     if (keys) $(card.id).querySelector(".caret").focus();   // Enter or Space on ›: the focus stays on it
   });
+  $("autoRebase").onchange = e => { const on = e.target.checked;   // shown at once; the answer carries the state
+    act(on ? "auto-rebase-on" : "auto-rebase-off", $("rebaseSw"), {}, () => state.autoRebase = {on}); };
   document.querySelectorAll("[data-revmine]").forEach(button => button.onclick = () => reviewMine(button));
   document.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
   document.querySelectorAll("[data-term]").forEach(button => button.onclick = () => openTerminal(button));
@@ -1812,7 +1822,7 @@ function mineCard(pr, s = mineState(pr)) {
     <div class="top"><button class="caret" aria-expanded="${open}" title="${open ? "Fold" : "Open"} this card">${ICON.chevron}</button><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>
       <span class="state ${s.colour}">${s.word}</span><span class="mwhen">${whenText}</span>${button ? `<span class="acts">${button}</span>` : ""}</div>${open
-    ? `<div class="byline">${byline}</div>${behindHtml(pr)}${said}${b ? bgHtml(pr) : ""}${findings}${hint || copyAll ? `<div class="foot">${hint}${copyAll}</div>` : ""}` : ""}</div>`;
+    ? `<div class="byline">${byline}</div>${behindHtml(pr)}${rebasedHtml(pr)}${said}${b ? bgHtml(pr) : ""}${findings}${hint || copyAll ? `<div class="foot">${hint}${copyAll}</div>` : ""}` : ""}</div>`;
 }
 function mineButton(pr, s, open) {                     // its card's button: Review now, Go first or Stop (the panel's row too)
   const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, bg = state.background || {};
@@ -1840,7 +1850,21 @@ function behindHtml(pr) {                               // the branch lacks its 
   const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : `Behind ${b}`;
   return `<div class="behind"><span>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="The repo's Stale main check on GitHub">${what}</a>` : what}${m.conflicts
     ? `: rebase on ${b}, fix them and force-push.` : `${m.main ? ` (${esc(m.main)})` : ""}: rebase on ${b} and force-push, so the checks run on it.`}</span>`
-    + `<button class="linkbtn" data-rebase="${esc(pr.repo)}#${pr.number}" title="A prompt that rebases this branch on ${b} and pushes it, to paste into a coding assistant session open in this repo">Copy as prompt${ICON.robot}</button></div>`;
+    + `<button class="linkbtn" data-rebase="${esc(pr.repo)}#${pr.number}" title="A prompt that rebases this branch on ${b} and pushes it, to paste into a coding assistant session open in this repo">Copy as prompt${ICON.robot}</button>${rebaseNote(pr)}</div>`;
+}
+function rebaseNote(pr) {                               // Auto-rebase on this head: why it skipped (red), or that it comes
+  const x = pr.rebase, m = pr.behindMain;
+  if (x && x.state === "skipped") return `<span class="rbskip">Auto-rebase skipped it: ${esc(x.text.replace(/^not rebased: /, ""))} (${esc(when(x.at))})</span>${x.detail
+    ? `<details><summary>details</summary><pre>${esc(x.detail)}</pre></details>` : ""}`;
+  if (!(state.autoRebase || {}).on || !m.main || pr.fork) return "";   // another base, a fork: never by itself
+  const w = state.watcher || {}, hours = (state.autoReview || {}).hours || {};
+  const when_ = w.off ? "once you power on" : w.paused ? "once you resume" : hours.active === false ? `when the working hours start${hours.from ? ` (${hours.from})` : ""}`
+    : Number(w.interval) === 0 ? "at the next Check now" : "at the next check";
+  return `<span class="rbnote">Auto-rebase is on: rebased ${esc(when_)}.</span>`;
+}
+function rebasedHtml(pr) {                              // Auto-rebase made this head: what it did
+  const x = pr.rebase;
+  return x && x.state === "rebased" ? `<div class="rebased">${esc(x.text.replace(/^rebased/, "Rebased"))} · ${esc(when(x.at))}${x.detail ? ` · ${esc(x.detail)}` : ""}</div>` : "";
 }
 function rebasePrompt(m) {                              // it pushes, as the findings' prompts do: a rebase only on the Mac changes nothing on GitHub
   const b = m.branch || "main";
@@ -3290,6 +3314,7 @@ const FIELDS = [
   ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional.", "jira"],
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage); a background pass already running finishes (Stop on its card ends it).", "reviews"],
   ["auto_approve", "Auto approve when nothing is outstanding", "checkbox", "Off (manual approve): you stay the one who signs off, pr-watch prepares it. A review that finds nothing outstanding says so in a comment, and its card moves to Ready for your approval, with an Approve button. On: the review approves by itself. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
+  ["auto_rebase.on", "Auto-rebase my PRs when main moves", "checkbox", "A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on today's main. The cost first: every push reruns CI, and where the repo dismisses approvals on push, it drops them. It skips (in red on its My PRs card) on conflicts, a failed check, someone else's commits, or your local unpushed or uncommitted work; nothing is overwritten. A repo's Auto-rebase check (its ⋯ in Repos & rules) runs before each push. The switch next to My PRs does the same.", "reviews"],
   ["review_level", "What a review may do", "select", "Full review: comments, the short lock while it reviews, and its verdict. Comments only: the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request (for PRs you may not approve). Not reviewed: no review and no Your turn card; the PR shows folded under Not reviewed. This is for every PR; Rules (in Repos & rules) set it per repo or author.", "reviews"],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit.", "reviews"],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit.", "reviews"],
@@ -4070,8 +4095,8 @@ function wireRemove(rows) {                             // a repo taken out is a
 let lineSeq = 0;                                        // ids that tie a ⋯ to its details
 function repoLine(r, err, host) {                       // host: the default one, for the Host field's placeholder
   const id = "rl" + (++lineSeq), where = err ? lineField(err) : "";
-  const input = (key, label, placeholder, hint) => `<label for="${id}_${key}">${label}</label><div><input type="text" id="${id}_${key}" data-r="${key}"
-    value="${esc(r[key] || "")}" placeholder="${esc(placeholder)}" aria-describedby="${id}_err"${where === key ? ' class="bad" aria-invalid="true"' : ""}>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
+  const input = (key, label, placeholder, hint, value = r[key]) => `<label for="${id}_${key}">${label}</label><div><input type="text" id="${id}_${key}" data-r="${key}"
+    value="${esc(value || "")}" placeholder="${esc(placeholder)}" aria-describedby="${id}_err"${where === key ? ' class="bad" aria-invalid="true"' : ""}>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
   return `<div class="rline ${err ? "bad" : ""}" data-repo="${esc(r.repo || "")}">
     <div class="rrow"><div class="rid"><b class="rname"></b><span class="rtag" hidden>local folder</span><div class="rfull"></div></div>
       <div class="rsw"><label class="switch small"><input type="checkbox" data-r="auto_review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span>Auto review</label></div>
@@ -4080,6 +4105,7 @@ function repoLine(r, err, host) {                       // host: the default one
       ${input("name", "Short name", (r.repo || "").split("/").pop(), "On cards, tabs and notifications.")}
       ${input("host", "Host", `${host} (your default)`)}
       ${input("folder", "Local folder", folderDefault(r.name || (r.repo || "").split("/").pop()), "Only if you want reviews to run in your own clone. Nothing is written in it.")}
+      ${input("rebase_check", "Auto-rebase check", "none", "A command Auto-rebase runs in the rebased branch before it pushes, e.g. make test; if it fails, nothing is pushed. Empty: none.", (r.auto_rebase || {}).check)}
       <span></span><div><button type="button" class="danger rstop"></button></div></div>
     <div class="err" id="${id}_err" ${err ? "" : "hidden"}>${esc(err || "")}</div></div>`;
 }
@@ -4194,6 +4220,8 @@ function readForm() {
     if (get("auto_review").checked) delete entry.auto_review; else entry.auto_review = false;
     const host = get("host").value.trim(); if (host) entry.host = host; else delete entry.host;
     const folder = get("folder").value.trim(); if (folder) entry.folder = folder; else delete entry.folder;
+    const check = get("rebase_check") ? get("rebase_check").value.trim() : "";   // Auto-rebase: before its push
+    if (check) entry.auto_rebase = Object.assign({}, entry.auto_rebase, {check}); else delete entry.auto_rebase;
     return entry;
   }).filter(r => r.repo || r.name);
   return cfg;
@@ -4432,7 +4460,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each (a click opens or folds one). With automatic review on they are reviewed by themselves, in a queue of their own and once you stop pushing; Review now does not wait, Go first moves one ahead. Prompts fix, commit and push; a branch behind main says so in red, with a prompt to rebase."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each (a click opens or folds one). With automatic review on they are reviewed by themselves, in a queue of their own and once you stop pushing; Review now does not wait, Go first moves one ahead. Prompts fix, commit and push; a branch behind main says so in red, with a prompt; Auto-rebase, next to the title, rebases and pushes it by itself."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why. Drag a row's handle (or Move up / down) for your own order.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},

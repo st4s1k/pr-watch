@@ -25,6 +25,15 @@ the card waits under Ready for your approval with **Approve**, which approves on
 
 Key `auto_approve`, default `false`.
 
+### Auto-rebase my PRs when main moves
+
+A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on
+today's main. The cost: every push reruns CI, and where the repo dismisses approvals on push, it drops them. Skips
+show in red on its My PRs card. The same switch sits next to the My PRs title. More in
+[My PRs](../../using/my-prs/README.md#auto-rebase).
+
+Key `auto_rebase.on`, default `false`.
+
 ### What a review may do
 
 For PRs you may not approve, or do not want reviewed. **Full review**: comments, the short lock while it reviews,

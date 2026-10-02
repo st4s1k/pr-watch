@@ -14,6 +14,7 @@ As a command (used by the shell scripts):
     prwatch.py folders                   each repo a Claude session may sit in: <name> <tab> <folder>, one per line
     prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
+    prwatch.py set-auto-rebase <true|false>   Auto-rebase (bin/rebase.py) on/off
     prwatch.py set-auto-review-hours <from> <to> | on | off   the working hours, local time, 24 h ("08:00 19:00"),
                                          or their switch (off: always working; the times stay)
     prwatch.py auto-review               one line on automatic review: on/off, hours, limits, today's count
@@ -148,6 +149,7 @@ DEFAULTS = {
     "auto_approve": False,                              # a pass that finds nothing outstanding approves by itself
     "groups": {},                                       # {name: [login, ...]}: named sets of authors, used in rules
     "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]
+    "auto_rebase": {"on": False},                       # My PRs behind main rebased and pushed (bin/rebase.py)
 }
 AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,
                  "stay_open_minutes": 30, "quiet_minutes": 5, "max_wait": 900, "model": "",
@@ -329,12 +331,14 @@ def expand(raw):
     errors = config["errors"] if isinstance(config["errors"], dict) else {}
     config["errors"] = dict(ERRORS_DEFAULTS, **{key: value for key, value in errors.items() if value not in (None, "")})
     config["repos"] = [repo_entry(config, entry) for entry in config["repos"]]
+    rebasing = config["auto_rebase"] if isinstance(config["auto_rebase"], dict) else {}
+    config["auto_rebase"] = {"on": rebasing.get("on") is True}
     return config
 
 
 def reread(config, repo=None):
     """`config` with its switches read again from config.json, as they are now: a check takes a while, and a switch
-    may have changed since `config` was read. Only the switches: automatic review's settings, the working hours,
+    may have changed since `config` was read. Only the switches: automatic review's settings, Auto-rebase, the working hours,
     the review level, Approve by itself, the groups and the rules, and each repo's Auto review (a repo no longer there is left out); the rest (the state folder, a repo's names)
     stays as the cycle began with it. As it was when config.json does not read (gone, half written). With repo:
     (config, that repo's entry, by its name, or None when it is no longer watched)."""
@@ -344,7 +348,7 @@ def reread(config, repo=None):
         now = config
     switches = {entry["name"]: entry.get("auto_review", True) for entry in now["repos"]}
     own = {entry["name"]: {key: entry.get(key) for key in RULE_KEYS} for entry in now["repos"]}
-    fresh = dict(config, auto_review=now["auto_review"], working_hours=now["working_hours"],
+    fresh = dict(config, auto_review=now["auto_review"], working_hours=now["working_hours"], auto_rebase=now["auto_rebase"],
                  **{key: now.get(key) for key in RULE_KEYS + ("groups", "rules")},
                  repos=[dict(entry, auto_review=switches[entry["name"]], **own[entry["name"]])
                         for entry in config["repos"] if entry["name"] in switches])
@@ -400,6 +404,7 @@ def repo_entry(config, entry):
         "auto_review": entry.get("auto_review", True),
         **{key: entry[key] for key in RULE_KEYS if entry.get(key) is not None},   # this repo's own review settings
         "folder": os.path.expanduser(entry["folder"]) if entry.get("folder") else None,   # the local clone, optional
+        **({"auto_rebase": entry["auto_rebase"]} if isinstance(entry.get("auto_rebase"), dict) else {}),   # its check
     }
 
 
@@ -2974,6 +2979,12 @@ def main():
             raw["auto_review"] = dict(raw.get("auto_review") or {}, enabled=value)
             save_config(raw)
             print(f"Automatic review {'on' if value else 'off'}")
+    elif action == "set-auto-rebase":
+        value = sys.argv[2:3] == ["true"]
+        raw = read_raw()
+        raw["auto_rebase"] = dict(raw.get("auto_rebase") if isinstance(raw.get("auto_rebase"), dict) else {}, on=value)
+        save_config(raw)
+        print("Auto-rebase on: your PRs behind main are rebased at the next check" if value else "Auto-rebase off")
     elif action == "set-auto-review-hours":
         switch = sys.argv[2:] in (["on"], ["off"])
         if len(sys.argv) != 4 and not switch:

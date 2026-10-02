@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### My PRs rebase themselves when main moves
+- **Added** Auto-rebase, a switch next to the My PRs title (off by default; also Settings → Reviews): at each
+  check, a PR of yours behind main is rebased on main in a copy pr-watch keeps (never your checkout) and pushed with
+  `--force-with-lease`, so a push made meanwhile is never overwritten. Also the ones already behind when you switch
+  it on.
+- **Added** Each push leaves one PR comment: the new head, the main it is on (and the PR whose merge moved it),
+  whether the patches are unchanged (`git range-diff`) and the check's result. The card says what it did.
+- **Added** A repo's Auto-rebase check (its ⋯ in Settings → Repos & rules) runs before each push; a failure pushes
+  nothing. It is set only on the Mac, never from the phone.
+- **Added** It skips, red on the card with Copy as prompt, one warning in Errors and one line in the actions log:
+  conflicts, a failed check (its last lines under details), commits by someone else, your local unpushed commits or
+  uncommitted changes on that branch, a push made meanwhile. Tried again only once main or the branch moves.
+- **Changed** It never runs on a PR whose private review runs, a fork's or another base's PR, outside the working
+  hours, while paused, or where gh is logged in as someone else; switching it on checks at once, except in Manual.
+
 ## v1.52.6 · 2026-10-02
 
 ### Main moving after your approval is no longer news

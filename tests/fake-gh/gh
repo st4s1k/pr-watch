@@ -10,7 +10,8 @@ State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a
                                      reviews: another poster in between), runs, issue_comments (each may have "node_id", else IC_<id>,
                                      and "minimized"),
                                      review_comments, "error" (makes every call on it fail), behind {"<head sha>": N} (compare
-                                     <main>...<head>: behind_by, else 0),
+                                     <main>...<head>: behind_by, else 0), pr_commits {"<pr>": [commits as
+                                     pulls/<pr>/commits lists them]} (else none),
                                      review_threads {"<pr>": [GraphQL thread nodes: id, isResolved,
                                      resolvedBy {login} or null, path, comments {nodes [{author {login}}]}]},
                                      "graphql_error" (makes only its GraphQL queries fail), checks {"<head sha>":
@@ -290,6 +291,9 @@ def api():
     if compare:                                        # "behind": {"<head sha>": commits of main it lacks}, else 0
         behind = data.get("behind", {}).get(compare.group(2), 0)
         return emit({"status": "diverged" if behind else "ahead", "behind_by": behind, "ahead_by": 1}, expr)
+    commits = re.match(r"^/pulls/(\d+)/commits$", rest)
+    if commits:                                        # "pr_commits": {"<pr>": [{"author": {"login"}, "commit": ...}]}
+        return emit(data.get("pr_commits", {}).get(commits.group(1), []), expr)
     reviews = re.match(r"^/pulls/(\d+)/reviews$", rest)
     if reviews:
         number = reviews.group(1)

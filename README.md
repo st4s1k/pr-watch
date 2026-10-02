@@ -43,11 +43,11 @@ The setup in full, what it needs and how to uninstall: [docs/install](docs/insta
 
 <p>
   <img src="docs/using/dashboard-all.png" alt="The dashboard: your turn first, then reviews running, then the author's turn" width="520">
-  <img src="docs/using/menubar-panel.png" alt="The menu-bar panel: the watcher, its controls, your turn, reviewing now" width="280">
+  <img src="docs/using/menubar-panel.png" alt="The menu-bar panel: the watcher, four count tiles, your turn, the switches and the menu" width="260">
 </p>
 
 The app is the dashboard in a window, and a menu-bar icon with the number of PRs waiting for you. A click on the icon
-opens a small panel with the same controls.
+opens a small panel: the controls, four counts and their PRs, each with its buttons, and the switches.
 
 | To | Do this |
 |---|---|

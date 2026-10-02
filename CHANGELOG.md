@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.51.0 · 2026-10-02
 
 ### Docs: every part of the dashboard explained, with its picture
 - **Added** One page per part of the dashboard in `docs/using/`, each with its picture: the header and controls,

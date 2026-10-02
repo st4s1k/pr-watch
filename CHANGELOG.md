@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.51.1 · 2026-10-02
 
 ### The panel's top line fits in one line
 - **Fixed** The menu-bar panel's first line never wraps: the state is one line, cut with … when long (all of it in

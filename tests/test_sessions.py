@@ -3727,7 +3727,9 @@ class SelfReviewRecord(unittest.TestCase):
         denied = [rule[5:-1] for rule in selfreview.denied_tools()]
         for command in ("git diff --output=/Users/me/.zshrc", "git log -p --output /tmp/x", "git show --ext-diff HEAD"):
             self.assertTrue(allowed(command) and any(fnmatch.fnmatchcase(command, rule) for rule in denied), command)
-        self.assertEqual([rule for rule in rules if rule.startswith("Edit(")], [f"Edit(/{state}/self-review/api/**)"])
+        self.assertEqual([rule for rule in rules if rule.startswith("Edit(")], [f"Edit(/{state}/self-review/api/**)",
+                                                                             f"Edit(/{state}/channels/CHANNEL-REVIEW-*.md)"],
+                         "its findings, and the channel files Open channel writes")
 
 
 class Reopen(unittest.TestCase):
@@ -3921,6 +3923,166 @@ class Reopen(unittest.TestCase):
                          "Review of 1a2b3c4 · the PR is now at 5d6e7f8 (2 pushes since)")
         self.assertEqual(background.note_of(record, "5d6e7f8", 1), "Review of 1a2b3c4 · the PR is now at 5d6e7f8 (1 push since)")
         self.assertEqual(background.note_of({}, "5d6e7f8", 1), "")
+
+
+class OpenChannel(unittest.TestCase):
+    """Open channel on a My PRs card (bin/channel.py): the channel written with the private review's open findings,
+    and the review that found them joins as the other side: typed into its window while open, else its session
+    reopened with its memory, else a new session with its record. It stays open while the channel is; the channel
+    closes by Close, by merge and by time. The maintainer: "the opened channel should contain the problems", "what's
+    the point in opening a channel if nobody joins?"."""
+    cycle, set_clock, sessions, review_mine, record, reviewed, claude_args = (
+        Background.cycle, Background.set_clock, Background.sessions, PrivateReview.review_mine, PrivateReview.record,
+        PrivateReview.reviewed, PrivateReview.claude_args)
+    log_of, py = Reopen.log_of, Reopen.py
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.box.background_on()
+        self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 215]))
+        self.clock = os.path.join(self.box.tmp, "now")
+        self.set_clock()
+        findings = [{"file": "src/app.py", "line": 3, "problem": "The retry never stops.", "fix": "for _ in range(3):"},
+                    {"file": "src/db.py", "line": 9, "problem": "The connection leaks.", "fix": ""}]
+        self.review_mine(FAKE_FINDINGS=json.dumps(findings))
+        self.assertTrue(self.reviewed(MINE), self.box.lines("claude.log"))
+        self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("passEndedAt"), step=0.1))
+
+    def open(self):
+        """Open channel as the dashboard's press does it: the channel written, then the review joins."""
+        done = self.py("import background, channel, prwatch, selfreview, json\nconfig = prwatch.load()\n"
+                       "repo = [r for r in config['repos'] if r['name'] == 'api'][0]\n"
+                       "record = channel.open_channel(config, repo, 199, 'Retry the upload', selfreview.read(config, 'api', 199), '/r')\n"
+                       "print(json.dumps(record))\nprint(json.dumps(background.join_channel(config, 'api', 199)))")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        record, joined = (json.loads(line) for line in done.stdout.splitlines())
+        return record, joined
+
+    def channel(self):
+        return json.loads(self.box.state_file("channels/pr-channels.json") or "{}").get("api#199")
+
+    def text(self, record):
+        with open(record["file"]) as source:
+            return source.read()
+
+    def test_the_channel_holds_the_findings_and_the_open_session_is_typed_into_and_stays(self):
+        record, joined = self.open()
+        self.assertEqual((record["name"], record["line"]), ("api-199", "/open-channel join api-199 api"),
+                         "the line names its alias: the two sides may share a folder")
+        self.assertEqual(os.path.basename(record["file"]), "CHANNEL-REVIEW-API-api-199.md")
+        text = self.text(record)
+        self.assertIn("# Chat log `api-199`: review ⇄ api", text)
+        self.assertIn("] review → api: the open findings of the private review of #199", text)
+        self.assertIn('**PR:** https://github.com/acme/api/pull/199 "Retry the upload", head `1990000`', text)
+        self.assertIn("Review findings (2)\n\n1. src/app.py:3\n   The retry never stops.\n\n   Suggested fix:", text)
+        self.assertIn("2. src/db.py:9\n   The connection leaks.", text)
+        self.assertIn("Questions about a finding, or what was done about it, can go here.", text)
+        for step in ("commit", "push", "run the tests"):
+            self.assertNotIn(step, text.lower(), "no step: what to do is the other session's call")
+        self.assertIn(f"| api-199 | {record['file']} |", self.box.state_file("channels/REGISTRY.md"))
+        self.assertEqual(joined, ["open session", "pr-watch-api-199", None, self.sessions()["pr-watch-api-199"]["session"]])
+        typed = [args for args in self.box.tmux() if args[:1] == ["send-keys"]]
+        self.assertEqual(typed[0][:4], ["send-keys", "-t", "=pr-watch-api-199:", "-l"])
+        self.assertTrue(typed[0][4].startswith("/open-channel join api-199 review · You are the review of api #199"))
+        self.assertIn(f"channel.py watch {record['file']}", typed[0][4])
+        self.assertEqual(typed[1][-1], "Enter")
+        self.assertEqual(self.channel()["joined"], "open session")
+        held = ("import background, channel, prwatch\nconfig = prwatch.load()\nprint(channel.holds(config, "
+                "'pr-watch-api-199', background.session_at(config, 'pr-watch-api-199')), "
+                "channel.holds(config, 'pr-watch-api-199', 'a-new-pass'))")
+        self.assertEqual(self.py(held).stdout.split(), ["True", "False"],
+                         "a new pass started in that tmux name is another session: it is not kept open for the channel")
+        self.set_clock(minutes=45)                        # past its 30 min open for questions: the channel keeps it
+        self.cycle()
+        self.assertIn("pr-watch-api-199", self.sessions())
+        closed = self.py("import channel, prwatch\nprint(channel.close(prwatch.load(), 'api', 199, 'closed on its card'))")
+        self.assertEqual(closed.stdout.strip(), "True", closed.stderr)
+        self.assertIn("pr-watch → all: close\n\nThe channel is closed: closed on its card.", self.text(record))
+        self.set_clock(minutes=45, seconds=5)             # the other side's watch reads the close message first
+        self.cycle()
+        self.assertTrue(os.path.exists(record["file"]))
+        self.set_clock(minutes=45, seconds=11)
+        self.cycle()
+        self.assertFalse(os.path.exists(record["file"]))
+        self.assertNotIn("api-199", self.box.state_file("channels/REGISTRY.md"))
+        self.assertIsNone(self.channel())
+        self.cycle()
+        self.assertNotIn("pr-watch-api-199", self.sessions(), "the window closes with its channel")
+
+    def test_a_taken_name_gets_a_number(self):
+        os.makedirs(os.path.join(self.box.state, "channels"), exist_ok=True)
+        with open(os.path.join(self.box.state, "channels", "REGISTRY.md"), "w") as out:
+            out.write("| name | file |\n|---|---|\n| api-199 | /elsewhere/CHANNEL-API-WEB.md |\n")
+        record, _ = self.open()
+        self.assertEqual(record["name"], "api-199-2")
+        self.assertIn("| api-199 | /elsewhere/CHANNEL-API-WEB.md |", self.box.state_file("channels/REGISTRY.md"))
+
+    def test_a_closed_review_is_reopened_with_the_join_as_its_first_message_and_closes_after_quiet_hours(self):
+        session = self.sessions()["pr-watch-api-199"]["session"]
+        self.set_clock(minutes=40)                        # its window closes
+        self.cycle()
+        self.assertEqual(self.sessions(), {})
+        self.log_of(session)
+        record, joined = self.open()
+        self.assertEqual(joined, ["reopened", "pr-watch-api-199-reopened", None, session])
+        resumed = self.box.wait_for(lambda: [entry for entry in self.box.lines("claude.log")
+                                             if "--resume" in entry.get("args", [])], timeout=20, step=0.1)
+        args = resumed[0]["args"]
+        self.assertTrue(args[0].startswith("/open-channel join api-199 review · "), args[0])
+        self.assertEqual(args[1:3], ["--resume", session])
+        tools = args[args.index("--allowedTools") + 1:]
+        for rule in (f"Bash({os.path.join(REPO, 'bin', 'channel.py')} watch *)",
+                     f"Edit(/{self.box.state}/channels/CHANNEL-REVIEW-*.md)"):
+            self.assertIn(rule, tools, "it can watch and answer on its channel")
+        for rule in ("Monitor", f"Edit(/{self.box.state}/channels/**)"):
+            self.assertNotIn(rule, tools, "and nothing more: not the registry, not another channel")
+        self.set_clock(minutes=120)                       # long past stay_open_minutes: the channel keeps it
+        self.cycle()
+        self.assertIn("pr-watch-api-199-reopened", json.loads(self.box.state_file("background/reopened.json")))
+        with open(record["file"], "a") as out:            # a message: the quiet time counts from here
+            out.write("\n### [2026-09-28 12:00] api → review: fixed both\n")
+        self.cycle()
+        self.set_clock(minutes=120 + 24 * 60 - 1)
+        self.cycle()
+        self.assertFalse(self.channel().get("closing"), "24 h since the last message, not since the open")
+        self.set_clock(minutes=120 + 24 * 60 + 1)
+        self.cycle()
+        self.assertIn("The channel is closed: no new message for 24 h.", self.text(record))
+        self.set_clock(minutes=120 + 24 * 60 + 2)
+        self.cycle()
+        self.assertIsNone(self.channel())
+        self.assertEqual(json.loads(self.box.state_file("background/reopened.json")), {}, "its session closed with it")
+
+    def test_nothing_to_reopen_a_new_session_joins_with_the_record_and_a_merge_closes_it(self):
+        self.set_clock(minutes=40)
+        self.cycle()                                      # its window closed; Claude Code kept no log of it
+        record, joined = self.open()
+        fresh = json.loads(self.box.state_file("background/reopened.json"))["pr-watch-api-199-reopened"]
+        self.assertTrue(fresh["fresh"])
+        self.assertEqual(joined, ["fresh", "pr-watch-api-199-reopened", "Claude Code no longer has its session",
+                                  fresh["session"]])
+        started = self.box.wait_for(lambda: [entry for entry in self.box.lines("claude.log")
+                                             if entry.get("args", [""])[0].startswith("/open-channel")], timeout=20, step=0.1)
+        prompt = started[0]["args"][0]
+        self.assertIn("self-review/api/199.json", prompt)
+        self.assertIn("gh pr diff 199", prompt)
+        self.assertIn("--disallowedTools", started[0]["args"], "a private review's list")
+        state = self.py("import channel, prwatch, json\nprint(json.dumps(channel.state_of(prwatch.load(), 'api', 199)))")
+        found = json.loads(state.stdout)
+        self.assertEqual({key: found[key] for key in ("name", "joined", "joinWhy")},
+                         {"name": "api-199", "joined": "fresh", "joinWhy": "Claude Code no longer has its session"})
+        self.assertTrue(found["last"]["text"].startswith("review → api: the open findings"))
+        hook = self.py("import background, prwatch, json\nconfig = prwatch.load()\n"
+                       f"print(background.channel_write(config, {{'tool_name': 'Edit', 'tool_input': {{'file_path': {record['file']!r}}}}}),"
+                       " background.channel_write(config, {'tool_name': 'Edit', 'tool_input': {'file_path': '/x/app.py'}}),"
+                       " background.channel_write(config, {'tool_name': 'Edit', 'tool_input': {'file_path': "
+                       f"{os.path.join(self.box.state, 'channels', 'REGISTRY.md')!r}}}}}))")
+        self.assertEqual(hook.stdout.split(), ["True", "False", "False"],
+                         "a newer review never refuses an answer on the channel; the registry is no answer")
+        merged = self.py("import background, prwatch\nprint(background.settle_channels(prwatch.load(), prwatch.clock(), {'api#199'}))")
+        self.assertEqual(merged.returncode, 0, merged.stderr)
+        self.assertIn("The channel is closed: the PR was merged or closed.", self.text(record))
 
 
 class SessionExport(unittest.TestCase):

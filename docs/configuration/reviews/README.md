@@ -112,6 +112,14 @@ the card), then closes. `0`: it closes at once.
 
 Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minutes, 0 or more.
 
+### Channel closes after (h)
+
+**Open channel** on a My PRs card lets the session that fixes your PR ask the review about its findings, and the
+review stays open to answer. The channel closes after this many hours with no new message (also with **Close** on
+the card, or when the PR is merged or closed), and the review's session closes with it.
+
+Key `auto_review.channel_hours`, default `24`. Rule: a whole number of hours, 1 or more.
+
 ### Review with
 
 The Claude model background reviews run with. Sonnet: cheaper and faster, fine for most PRs. Opus: uses more of

@@ -11,7 +11,8 @@ FAKE_CLAUDE names, with the commands its prompt gives (read as a shell reads the
     fail            exits at once with an error, as a Claude Code that cannot start
 A private review (My PRs: "Review your own PR ..."): self-start, then (pass) the findings file written from
 $FAKE_FINDINGS (a JSON list; default one finding on src/app.py:3) and self-end; hang: self-start, then it waits.
-`claude --resume <id> ...` (a closed session opened again): logged, then it waits.
+`claude --resume <id> ...` (a closed session opened again, its prompt first or none) and a session whose prompt is
+`/open-channel join ...` (a review joining a channel): logged, then it waits.
 Each step is logged too ({"step", "rc"}). It waits until it is stopped, or until its sandbox is gone."""
 import json
 import os
@@ -64,7 +65,7 @@ def main():
     mode = os.environ.get("FAKE_CLAUDE", "pass")
     if mode == "fail":
         sys.exit("error: Claude Code could not start")
-    if mode == "ask" or ARGS[:1] == ["--resume"]:
+    if mode == "ask" or "--resume" in ARGS or ARGS[0].startswith("/open-channel "):
         return wait()
     prompt = ARGS[0]
     if prompt.startswith("Review your own PR "):

@@ -70,6 +70,12 @@ while someone looks at it.
                            answers {"ask": {title, sub, most, quietUntil}} and saves nothing until it comes again
                            with "ack" (the page's warning, OK), unless an OK before keeps it quiet (1 d, 1 w, then
                            4 w); a Settings save that raises one asks the same way, or
+                           {"action": "channel-open", "repo": "<short name>", "pr": <number>}: Open channel on a My
+                           PRs card with open findings: the channel written (bin/channel.py: its file, its registry
+                           row, the findings as its first message), {name, line} in the answer (the join line the page
+                           copies), then the review joins (background.join_channel()), or
+                           {"action": "channel-close", "repo": "<short name>", "pr": <number>}: its Close: the close
+                           message, then the file, its row and the review's session (both only on the Mac), or
                            {"action": "mark-finding", "repo": "<short name>", "pr": <number>, "id": "f2",
                             "mark": "done"|"not relevant"|""}: one finding of a private review marked on that page
                            ("": open again), or
@@ -250,6 +256,7 @@ BIN = os.path.join(REPO_DIR, "bin")
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, BIN)
 import background  # noqa: E402
+import channel  # noqa: E402
 import phone  # noqa: E402
 import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
@@ -1361,6 +1368,10 @@ def status(fresh=False):
     if last_end and cache["began"] < last_end:           # a pass ended after the last read began: its PR's GitHub
         threading.Thread(target=refresh, daemon=True).start()   # facts follow within seconds, not at the next read
     data["repos"] = repos
+    try:                                                 # a channel quiet too long, or its PR merged: closed
+        background.settle_channels(config, prwatch.clock(), gone_channels(config, repos))
+    except Exception as failure:
+        report("background reviews", "warning", f"The channels' turn failed: {failure}", traceback.format_exc())
     data["myPrs"] = my_prs(config, repos, sessions, reopened)
     settings = config["auto_review"]
     data["autoRebase"] = {"on": rebase.on(config)}
@@ -1416,8 +1427,67 @@ def my_prs(config, repos, sessions, reopened=None):
                               current=selfreview.current(record, pr["head"])
                               and not selfreview.edited(record, pr["head"]),
                               edited=selfreview.edited(record, pr["head"]),
-                              rebase=rebase_of(rebased.get(pr["number"]), pr["head"])))
+                              rebase=rebase_of(rebased.get(pr["number"]), pr["head"]),
+                              channel=channel_of(config, repo["name"], pr["number"])))
     return found
+
+
+def channel_of(config, repo_name, number):
+    """The card's channel (bin/channel.py), with whether the review's session that joined still runs (a new pass in
+    its tmux name is another session)."""
+    found = channel.state_of(config, repo_name, number)
+    if found:
+        tmux, session = found.pop("tmux"), found.pop("session")
+        if found.get("joined"):
+            found["answering"] = bool(tmux and session) and background.session_at(config, tmux) == session \
+                and background.alive(tmux)
+    return found
+
+
+def gone_channels(config, repos):
+    """The open channels whose PR is no longer among your open PRs of a repo read well (merged or closed)."""
+    read = {repo["name"]: {pr["number"] for pr in repo.get("mine") or []} for repo in repos
+            if not repo.get("error") and not repo.get("stale") and "mine" in repo}
+    return {key for key, record in channel.records(config).items()
+            if record.get("repo") in read and record.get("pr") not in read[record["repo"]]}
+
+
+def open_channel(request):
+    """Open channel on a My PRs card: (ok, message, record). The channel is written here; the review joins after
+    the answer (join_channel)."""
+    name, number = str(request.get("repo") or ""), request.get("pr")
+    config = settings_now()
+    repo = next((entry for entry in config["repos"] if entry["name"] == name), None)
+    if repo is None or not isinstance(number, int):
+        return False, "which PR?", None
+    with cache_lock:
+        data = cache["data"] or {"repos": []}
+    pr = next((pr for entry in data["repos"] if entry.get("name") == name for pr in entry.get("mine") or []
+               if pr.get("number") == number), None)
+    if pr is None:
+        return False, f"{name} #{number} is not one of your open PRs", None
+    review = selfreview.read(config, name, number) or {}
+    if not any(isinstance(f, dict) and not f.get("mark") for f in review.get("findings") or []):
+        return False, f"{name} #{number}: no open findings to talk about", None
+    live = background.listing(config)["sessions"].get(f"{name}#{number}")
+    if live and live.get("phase") == "reviewing":
+        return False, f"{name} #{number}: its review runs now; open the channel once it is done", None
+    last = background.latest(config, name, number) or {}
+    record = channel.open_channel(config, repo, number, pr.get("title"), review,
+                                  last.get("copy") or last.get("where") or (live or {}).get("where"))
+    if record.get("already"):
+        return True, f"Channel {record['name']} is open already: copied its join line", record
+    return True, f"Channel {record['name']} opened: copied {record['line']}, paste it in a session open in {name}", record
+
+
+def join_channel(config, name, number):
+    """The review joins its channel, after the answer: what fails is in errors.log."""
+    try:
+        background.join_channel(config, name, number)
+    except Exception as failure:
+        channel.joined(config, name, number, None, None, f"the join failed: {prwatch.one_line(failure, 160)}")
+        report("background reviews", "error", f"Open channel: the review of {name} #{number} did not join: {failure}",
+               traceback.format_exc(), "Close the channel on its card and open it again.")
 
 
 def rebase_of(result, head):
@@ -3667,6 +3737,25 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 ok, message = False, "which order?"
             cache["at"] = 0.0
+            self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
+            return
+        if action in ("channel-open", "channel-close"):    # it starts and types into sessions: on the Mac only
+            if self.remote:
+                self.send(400, {"ok": False, "message": "Channels open and close only on the Mac itself."})
+                return
+            if action == "channel-open":
+                ok, message, record = open_channel(request)
+                self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status(),
+                                               **({"name": record["name"], "line": record["line"]} if record else {})})
+                if ok and not record.get("already"):
+                    threading.Thread(target=join_channel, args=(settings_now(), repo, request["pr"]), daemon=True).start()
+                return
+            try:
+                number = int(request.get("pr"))
+                ok = channel.close(settings_now(), str(repo or ""), number, "closed on its card")
+                message = f"{repo} #{number}: channel closed" if ok else f"{repo} #{number}: no channel open"
+            except (TypeError, ValueError):
+                ok, message = False, "which PR?"
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action in ("review-stop", "review-close"):

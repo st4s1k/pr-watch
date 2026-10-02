@@ -1494,7 +1494,7 @@ class Config(unittest.TestCase):
         self.assertEqual(config["working_hours"], {"on": False, "from": "08:00", "to": "19:00"})
         self.assertEqual(config["auto_review"], {"enabled": True, "max_lines": 400, "max_per_day": None, "background": True,
                                                  "session_minutes": 30, "stay_open_minutes": 30, "quiet_minutes": 5,
-                                                 "max_wait": 900, "model": "", "effort": "",
+                                                 "max_wait": 900, "model": "", "effort": "", "channel_hours": 24,
                                                  "at_once": {"prs": 1, "mine": 1}})
 
     def test_example_values_are_found(self):

@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Open channel: the review that found the problems talks to the session that fixes them
+- **Added** Open channel on a My PRs card with open findings, next to Copy all as prompt (on the Mac only): it writes
+  a channel the open-channel skill's way, named after the PR (api-199; taken: api-199-2), whose first message holds
+  the PR, the head reviewed and every open finding in the words of Copy as prompt, and copies its join line
+  (`/open-channel join api-199 api`) at once.
+- **Added** The review that found the problems joins as the other side: typed into its session while open, else its
+  session reopened with its memory, else a new session with its findings and the PR's diff. The card says who joined,
+  shows the latest message and its time, the join line with Copy, and Close.
+- **Added** The review's session stays open while its channel is, and closes with it. The channel closes with Close,
+  when the PR is merged or closed, or after Settings → Reviews → Channel closes after (h) (24 h) with no new message.
+- **Changed** A private review may edit only its channel's file (`channels/CHANNEL-REVIEW-*.md`) and run
+  `channel.py watch` besides what it could before; it still changes nothing in the repo or on GitHub.
+- **Changed** The copy box shown when the clipboard is not reachable names what it copies ("Copy the join line").
+
 ## v1.56.1 · 2026-10-03
 
 ### One way to stop the automatic checks: Manual

@@ -151,6 +151,7 @@ from datetime import datetime, timedelta, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import channel  # noqa: E402
 import prwatch  # noqa: E402
 import refs  # noqa: E402
 import selfreview  # noqa: E402
@@ -189,7 +190,7 @@ This window closes {stay} minutes after the release."""
 WHY_LINE = ("Every Bash description is \"<what it does> — to <why>\", the why being what you want to know, never what \
 you found: \"Read the error handler at the PR head — to see how errors map to HTTP status\". They show on the PR \
 under \"What the review did\"; a description without \" — to <why>\" is refused. pr-watch's scripts need none.")
-OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh")   # pr-watch's own: a description needs no why
+OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh", "channel.py")   # pr-watch's own: a description needs no why
 
 
 DIED = "{tag}: {what} failed: the session ended before its pass did"         # what: noun(), "private review" too
@@ -1033,7 +1034,9 @@ def slots(config, sessions):
             busy[queue_of(record)] += 1
             folders[folder_of(config, record)] = f"{record.get('repo')}#{record.get('pr')}"
             runs.add(folders[folder_of(config, record)])
-    for record in load(home(config, "reopened.json"), {}).values():   # your folder: a reopened session holds it too
+    for name, record in load(home(config, "reopened.json"), {}).items():   # your folder: a reopened session holds it
+        if isinstance(record, dict) and channel.holds(config, name, record.get("session")):
+            continue                                      # too, but not one that only answers on its channel
         repo = repo_of(config, record) if isinstance(record, dict) else None
         if repo and repo.get("folder") and record.get("where") == repo["folder"]:
             folders.setdefault(repo["folder"], f"{record.get('repo')}#{record.get('pr')}")
@@ -1331,7 +1334,8 @@ def settle_one(config, sessions, name, now):
             for message in (DIED, OVER):                  # the passes of this repo work again
                 for kind in ("background review", "private review"):
                     mended(config, message.format(tag=tag, what=kind, limit=record["limit"]), record["repo"])
-        if not up or now >= prwatch.parse_stamp(record["passEndedAt"]) + timedelta(minutes=int(record["stay"])):
+        if not up or now >= prwatch.parse_stamp(record["passEndedAt"]) + timedelta(minutes=int(record["stay"])) \
+                and not channel.holds(config, name, record.get("session")):   # the other side of an open channel stays
             if server:                                    # also a window whose Claude Code has ended
                 kill(name)
             refused(config, record)                       # also what it was asked while open for questions
@@ -1662,12 +1666,14 @@ def remake_copy(config, record):
     return True
 
 
-def reopen(config, repo_name, number, now=None):
+def reopen(config, repo_name, number, now=None, first=None):
     """Open terminal on a PR whose pass's window has closed: its latest session started again, `claude --resume
     <id>` in its own folder, with the allowed list and the hook it had, in tmux reopened_name(). One already open of
     that session is used as it is; one of an older session (a newer pass ran since) is closed once the latest can
     start. Its record goes into reopened.json first (pending), so no start or sweep removes the folder it makes again;
-    a fetch for that folder holds no lock. Returns the tmux name; raises Nothing saying why not."""
+    a fetch for that folder holds no lock. first: its first message (Open channel's join line). A session an open
+    channel has as its other side (join_channel(), also a new one) is used as it is. Returns the tmux name; raises
+    Nothing saying why not."""
     now, name = now or prwatch.clock(), reopened_name(repo_name, number)
     path = home(config, "reopened.json")
     record = latest(config, repo_name, number)
@@ -1677,8 +1683,9 @@ def reopen(config, repo_name, number, now=None):
     with locked(path):
         records = load(path, {})
         older = records.get(name) if isinstance(records.get(name), dict) else None
-        if older and record and older.get("session") == record.get("session") and not older.get("pending") \
-                and alive(name):
+        if older and not older.get("pending") and alive(name) \
+                and (record and older.get("session") == record.get("session")
+                     or channel.holds(config, name, older.get("session"))):
             records[name]["lastInput"] = stamp(now)
             prwatch.write_json(path, records)
             return name
@@ -1715,7 +1722,8 @@ def reopen(config, repo_name, number, now=None):
         tools = selfreview.allowed_tools(config, repo["name"], spelled) if private else allowed_tools(config, own)
         done = tmux("new-session", "-d", "-s", name, "-c", record["where"], "-e", f"PR_WATCH_BACKGROUND={name}",
                     "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}",
-                    "-e", NO_BYTECODE, claude, "--resume", record["session"], "--permission-mode", "dontAsk",
+                    "-e", NO_BYTECODE, claude, *([first] if first else []), "--resume", record["session"],
+                    "--permission-mode", "dontAsk",
                     "--settings", hook_settings(), *chosen(config), "--allowedTools", *tools,
                     *(["--disallowedTools", *selfreview.denied_tools()] if private else []))
         if done.returncode != 0:
@@ -1768,9 +1776,10 @@ def touched(config, name, now=None):
 
 
 def settle_reopened(config, now):
-    """Closes each reopened session stay_open_minutes after its last input, or once Claude Code in it ended, and
-    removes its folder. Returns what to log."""
-    path, said = home(config, "reopened.json"), []
+    """Closes each reopened session stay_open_minutes after its last input (never while an open channel has it as its
+    other side), or once Claude Code in it ended, and removes its folder; the channels' turn first
+    (settle_channels()). Returns what to log."""
+    path, said = home(config, "reopened.json"), settle_channels(config, now)
     if not os.path.exists(path):
         return said
     stay = minutes(config, "stay_open_minutes") or prwatch.AUTO_DEFAULTS["stay_open_minutes"]   # 0: you opened it
@@ -1790,8 +1799,9 @@ def settle_reopened(config, now):
                 last = prwatch.parse_stamp(record.get("lastInput") or record["openedAt"])
             except (KeyError, TypeError, ValueError, AttributeError):
                 last = None
-            if last and now < last + timedelta(minutes=stay) and alive(name):
-                continue
+            if (channel.holds(config, name, record.get("session")) or last and now < last + timedelta(minutes=stay)) \
+                    and alive(name):
+                continue                                  # the other side of an open channel stays
             if server_of(name):
                 kill(name)
             del records[name]
@@ -1814,6 +1824,142 @@ def end_reopened(config):
         kill(name)
         drop_copy(config, record, reopened=True)
     return [f"{record.get('repo')} #{record.get('pr')}: reopened session closed" for record in records.values()]
+
+
+# ---------- Open channel on a My PRs card: the review joins as the other side (bin/channel.py) ----------
+
+JOIN = ("{line} · You are the review of {repo} #{pr}: answer questions about your findings and what was done about "
+        "them; change nothing in the repo. Watch the channel with Monitor running: {watch} {file}")
+FRESH = (" · Your findings are in {record}; read the PR with gh pr view {pr} and gh pr diff {pr}. This is a new session: "
+         "the review's own could not be opened again ({why}).")
+
+
+def join_text(config, record):
+    """What the review's session gets: the join line with its alias, who it is, and its watch (channel.py watch, on
+    its list)."""
+    watch = " ".join(spelled(os.path.join(HERE, "channel.py"))[:1])
+    return JOIN.format(line=channel.join_line(record["name"], channel.ALIAS), repo=record["repo"], pr=record["pr"],
+                       watch=f"{watch} watch", file=shlex.quote(record["file"]))
+
+
+def type_into(name, text):
+    """Types one line into a tmux session and sends it. True when tmux took it."""
+    return tmux("send-keys", "-t", f"={name}:", "-l", text).returncode == 0 \
+        and tmux("send-keys", "-t", f"={name}:", "Enter").returncode == 0
+
+
+def join_channel(config, repo_name, number, now=None):
+    """The review of a PR joins its channel (channel.open_channel()) as its other side: typed into its session while
+    its window is open (a pass's, or a reopened one), else its latest session reopened with its memory (reopen(),
+    the join as its first message), else a new session with the review's record and the PR's diff. Records who
+    joined on the channel (and its session id: a new pass in that tmux name is not it); returns (how, tmux, why,
+    session): how "open session", "reopened", "fresh" or None (why)."""
+    record = channel.opened(config, repo_name, number)
+    if not record or record.get("closing"):
+        return None, None, "the channel is closed"
+    text = join_text(config, record)
+    for name in (session_name(repo_name, number), reopened_name(repo_name, number)):
+        live = load(home(config, "sessions.json"), {}).get(name) if name == session_name(repo_name, number) \
+            else load(home(config, "reopened.json"), {}).get(name)
+        if isinstance(live, dict) and not live.get("pending") and alive(name):
+            if name == session_name(repo_name, number) and not live.get("passEndedAt"):
+                how = (None, None, "its review runs now")
+            elif type_into(name, text):
+                how = ("open session", name, None, live.get("session"))
+            else:
+                how = (None, None, "tmux did not take the join line")
+            how += (None,) * (4 - len(how))
+            channel.joined(config, repo_name, number, *how)
+            return how
+    try:
+        name = reopen(config, repo_name, number, now, first=text)
+        how = ("reopened", name, None, session_at(config, name))
+    except Nothing as why:
+        try:
+            name = fresh_session(config, repo_name, number, text + FRESH.format(
+                record=shlex.quote(selfreview.record_path(config, repo_name, number)), pr=int(number), why=why), now)
+            how = ("fresh", name, str(why), session_at(config, name))
+        except Exception as failure:
+            how = (None, None, f"{why}; a new session did not start either: {prwatch.one_line(failure, 200)}")
+    except Exception as failure:
+        how = (None, None, f"its session did not reopen: {prwatch.one_line(failure, 200)}")
+    how += (None,) * (4 - len(how))
+    channel.joined(config, repo_name, number, *how)
+    return how
+
+
+def session_at(config, name):
+    """The Claude Code session id of the review session in tmux `name` (sessions.json, else reopened.json), or None."""
+    for kept in ("sessions.json", "reopened.json"):
+        record = load(home(config, kept), {}).get(name)
+        if isinstance(record, dict) and record.get("session"):
+            return record["session"]
+    return None
+
+
+def fresh_session(config, repo_name, number, prompt, now=None):
+    """A new session for a channel when the review's own cannot be opened again: in the repo's folder (yours, or
+    pr-watch's copy), with a private review's list, as reopened_name() (reopened.json, fresh): it closes as a
+    reopened one does. Returns its tmux name; raises RuntimeError saying why not."""
+    now, name = now or prwatch.clock(), reopened_name(repo_name, number)
+    repo, claude = next((entry for entry in config["repos"] if entry["name"] == repo_name), None), tool("claude")
+    if repo is None:
+        raise RuntimeError("its repo is no longer watched")
+    if not (claude and tool("tmux")):
+        raise RuntimeError("tmux or Claude Code is not installed")
+    where = checkout(config, repo)
+    if server_of(name):
+        close_reopened(config, name) or kill(name)
+    session = str(uuid.uuid4())
+    done = tmux("new-session", "-d", "-s", name, "-c", where, "-e", f"PR_WATCH_BACKGROUND={name}",
+                "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}", "-e", NO_BYTECODE,
+                claude, prompt, "--session-id", session, "--name", f"review {repo_name} #{int(number)} · channel",
+                "--permission-mode", "dontAsk", "--settings", hook_settings(), *chosen(config),
+                "--allowedTools", *selfreview.allowed_tools(config, repo_name, spelled),
+                "--disallowedTools", *selfreview.denied_tools())
+    if done.returncode != 0:
+        raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
+    path = home(config, "reopened.json")
+    with locked(path):
+        records = load(path, {})
+        records[name] = {"session": session, "name": session_name(repo_name, number), "repo": repo_name,
+                         "pr": int(number), "where": where, "private": True, "fresh": True, "tmux": name,
+                         "openedAt": stamp(now), "lastInput": stamp(now)}
+        prwatch.write_json(path, records)
+    with locked(home(config, "sessions.json")):
+        keep_timer()
+    prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: a new review session joined its channel "
+                                            f"(tmux {name})")
+    return name
+
+
+def settle_channels(config, now, gone=()):
+    """The channels' turn (channel.due()): a quiet one or one whose PR is gone (gone: "<repo>#<PR>" keys) is closed,
+    and a closed one's session closes with it (a pass's window: at its next turn, its time to stay being over).
+    Returns what to log."""
+    said = []
+    try:
+        removed = channel.due(config, now, gone)
+    except Exception as failure:                          # a channel must never stop the sessions' turn
+        prwatch.report(SOURCE, "warning", f"The channels' turn failed: {prwatch.one_line(failure, 200)}",
+                       detail=traceback.format_exc(), state_dir=config["state_dir"])
+        return said
+    for record in removed:
+        tmux_name = record.get("tmux") or ""
+        if tmux_name.endswith(REOPENED) and close_reopened(config, tmux_name):
+            said.append((f"{record['repo']} PR {record['pr']}: its channel {record['name']} closed, and the review "
+                         f"session that answered on it (tmux {tmux_name})", None))
+    return said
+
+
+def channel_write(config, call):
+    """True for an edit of a channel file Open channel wrote (<state_dir>/channels/CHANNEL-REVIEW-*.md): a session
+    answering on its channel changes nothing of the PR, so a newer review never refuses it."""
+    if not isinstance(call, dict) or call.get("tool_name") not in EDITS or not isinstance(call.get("tool_input"), dict):
+        return False
+    path = os.path.realpath(str(call["tool_input"].get("file_path") or ""))
+    return os.path.dirname(path) == os.path.realpath(channel.folder(config)) \
+        and re.fullmatch(r"CHANNEL-REVIEW-[^/]+\.md", os.path.basename(path)) is not None
 
 
 def reopened_of(config, repo_name, number):
@@ -2390,7 +2536,9 @@ def main():
             call, refused = None, ""                      # never block a session on a call it cannot read
         if not refused and changes(call) and os.environ.get("PR_WATCH_CONFIG"):
             try:                                          # the newer session wins: no change from an older one
-                refused = newer_refusal(prwatch.load(), call.get("session_id"), os.environ.get("PR_WATCH_BACKGROUND"))
+                config = prwatch.load()
+                refused = "" if channel_write(config, call) else \
+                    newer_refusal(config, call.get("session_id"), os.environ.get("PR_WATCH_BACKGROUND"))
             except Exception:                             # settings that do not read: never block on them
                 refused = ""
         if refused:

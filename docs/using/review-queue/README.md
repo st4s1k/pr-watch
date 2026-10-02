@@ -13,9 +13,12 @@ reviews of yours). Each has its own workers: one worker is one review running.
   greyed and its hover says why. More workers: more reviews done in the same time, and more usage at the same time
   (one Claude session per worker). ▲ asks first; after an OK it asks again only after 1 day, then 1 week, then 4
   weeks. ▼ never asks and stops nothing that runs. The same in ⚙ Settings → Reviews.
-- In each queue, first the passes running now: their step and since when.
+- In each queue, first the passes running now: their step and since when. A private review has no steps: it says
+  "starting" only until it has read the PR.
 - Then the queued PRs in the order they start, numbered, each with why it is there or what it waits for ("Review
   now", "New PR by Lena Kim", "waits for its author until 15:40", "starts at 08:00", "private").
+- A push to the code a running review already reads is not shown again; it runs only if that review ends by itself
+  with nothing recorded (a Stop takes it off too). A newer push shows ("again after the pass that runs now").
 - A click on a row goes to its card, on its repo's tab or My PRs when the tab you are on does not show it.
 - With a daily limit set: "4 of 10 passes today" (both queues count). A queue with nothing running or waiting:
   "Nothing queued".

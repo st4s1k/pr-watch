@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The panel's top line fits in one line
+- **Fixed** The menu-bar panel's first line never wraps: the state is one line, cut with … when long (all of it in
+  its hover); Power, the interval and Check now keep their full size.
+- **Changed** The panel's interval button says only the interval ("every 1m"); the working hours stay in its menu.
+  The dashboard's chip keeps "every 1m · 08–19".
+- **Fixed** Opening the panel says "Updating…" until fresh data comes (3 s at most), never an old "data from".
+
 ## v1.51.0 · 2026-10-02
 
 ### Docs: every part of the dashboard explained, with its picture

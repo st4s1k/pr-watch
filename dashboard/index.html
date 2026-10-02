@@ -647,7 +647,7 @@ body.panel { font: 12px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", s
 body.panel .wrap { max-width: none; padding: 0 0 4px; }
 body.panel header, body.panel .controls, body.panel .tabrow, body.panel .grid, body.panel #pausedStrip, body.panel #offStrip { display: none; }
 body.panel .ptool { display: flex; align-items: center; gap: 6px; padding: 8px 10px 6px; }
-body.panel #powerBtn { width: 26px; height: 22px; padding: 0; border-radius: 6px; }
+body.panel #powerBtn { flex: none; width: 26px; height: 22px; padding: 0; border-radius: 6px; }
 body.panel #powerBtn svg { width: 12px; height: 12px; }
 body.panel .chip { flex: 1; min-width: 0; gap: 5px; padding: 0; background: none; box-shadow: none; border-radius: 0; font-weight: 600; }
 body.panel .chip.red { background: none; }
@@ -661,7 +661,8 @@ body.panel .chip .pdot.pause { width: 8px; height: 9px; border-radius: 0; backgr
 body.panel .chip .pdot.off { background: var(--red); }
 body.panel .chip .ssince { color: var(--muted); font-weight: 450; white-space: nowrap; }
 body.panel .chip:not(.stale) .next { display: none; }
-body.panel .chip .next { font-size: 11px; }
+body.panel .chip .next { font-size: 11px; flex: 0 4 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+body.panel .chip .every, body.panel #everyBtn { flex: none; white-space: nowrap; }   /* line 1 never wraps: only the words give way */
 body.panel #everyBtn { padding: 1px 6px; font-size: 11px; font-weight: 550; color: var(--muted); }
 body.panel .ptool { position: relative; } body.panel .every { position: static; }   /* the menu: under the line, inside 300 px */
 body.panel #everyMenu { left: 10px; right: auto; top: calc(100% - 2px); }
@@ -1173,7 +1174,9 @@ function renderChip() {
   if (h.kind === "off") text = "Off since " + when(h.since);
   if (h.kind === "paused") text = "Paused since " + when(h.since) + (h.until ? " · until " + when(h.until) : "");
   let ringClass = "ring", offset = full, checking = false, old = "";
-  if (dataStale()) {                                     // stop the countdown; the state stays, how old the page is next to it
+  const updating = panelUpdating();
+  if (updating) { ringClass = "ring checking"; offset = full * 0.75; }   // the panel just opened: its read, not old data
+  else if (dataStale()) {                                     // stop the countdown; the state stays, how old the page is next to it
     level = "stale";
     old = serverDown ? "page not updated since " + when(lastOk) : "data from " + when(state.fetchedAt || state.now);
   } else if (w.running && !w.paused && manual) {
@@ -1204,7 +1207,7 @@ function renderChip() {
     + "checking now" + (w.checking && w.asked ? " · again right after" : "");   // Check now pressed during it
   if (checking && h.kind === "ok") text = running;       // alone: an "OK · 2 min ago" next to it reads as stuck
   else if (checking) next = "checking now";              // next to "GitHub down since …": the tooltip says the rest
-  chip.className = "chip " + level + ((manual || w.off) && !checking ? " manual" : "");   // off: the still hand too
+  chip.className = "chip " + level + ((manual || w.off) && !checking && !updating ? " manual" : "");   // off: the still hand too
   chip.parentElement.classList.toggle("manual", manual);   // the header: Buy me a coffee's cup alone, also while Check now runs
   const long = h.kind === "offline" || h.kind === "slow";   // its words fill the chip: what comes next only in the tooltip
   $("chipText").textContent = text; $("chipNext").textContent = (long ? "" : next) || old;
@@ -1212,16 +1215,19 @@ function renderChip() {
     + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "manual, only Check now checks until they start") : "")
     + (manual ? "\nManual: checks only when you press Check now" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
-  if (PANEL) panelChip(h, w, checking, manual);
+  if (PANEL) panelChip(h, w, checking, manual, updating);
 }
-function panelChip(h, w, checking, manual) {            // the panel's state, short: "Checking", "2 min ago", "Paused since 21:50"
+function panelChip(h, w, checking, manual, updating) {   // the panel's state, short: "Checking", "2 min ago", "Paused since 21:50"
   const since = (word, iso) => `<b>${word}</b> <span class="ssince">since ${esc(when(iso))}</span>`;
-  const html = w.off ? since("Shut down", w.off.since)
+  const html = updating ? "Updating…"
+    : w.off ? since("Shut down", w.off.since)
     : h.kind === "paused" ? since("Paused", h.since) + (h.until ? ` <span class="ssince">· until ${esc(when(h.until))}</span>` : "")
     : checking && h.kind === "ok" ? "Checking"
     : h.kind === "ok" ? esc(!w.lastFinished ? "no check yet" : manual ? "last check " + when(w.lastFinished) : ago(w.lastFinished) || "just now")
     : esc($("chipText").textContent);
   if ($("chipText").innerHTML !== html) $("chipText").innerHTML = html;
+  const said = $("chipText").textContent + ($("chipNext").textContent ? " · " + $("chipNext").textContent : "");
+  $("chip").title = said + ($("chip").title ? "\n" + $("chip").title : "");   // cut with … on the line: all of it in the hover
   $("panelDot").className = "pdot" + (w.off ? " off" : h.kind === "paused" ? " pause" : "");
   $("everyPick").hidden = !!(w.off || w.paused);          // paused or shut down: no interval
 }
@@ -1374,7 +1380,8 @@ function renderPresets() {                             // the chip's pill says t
   const night = !!w.afterHours;                          // outside the working hours: the after-hours interval is in force
   const after = Number(hours.afterEvery ?? 3600), shown = night ? Number(w.afterHours.every) : every, short = hoursShort(hours);
   // the panel's line is 300 px: its moon alone says after hours
-  $("everyBtn").innerHTML = `${night ? MOON : ""}${esc((night && !PANEL ? "after hours · " : "") + everyText(shown) + (short && !night ? " · " + short : ""))}<span class="caret" aria-hidden="true">▾</span>`;
+  // the panel: the interval alone, the hours in its menu
+  $("everyBtn").innerHTML = `${night ? MOON : ""}${esc((night && !PANEL ? "after hours · " : "") + everyText(shown) + (short && !night && !PANEL ? " · " + short : ""))}<span class="caret" aria-hidden="true">▾</span>`;
   $("everyBtn").classList.toggle("night", night);
   const both = short ? `\nWorking hours ${hours.window}: ${every ? "every " + timeText(every) : "manual"} · after hours: ${after ? "every " + timeText(after) : "manual"}` : "";
   const until = night && hoursWait() ? ` ${hoursWait()}` : "";
@@ -2130,6 +2137,9 @@ async function load() {
     const data = await answer.json(); serverDown = false; lastOk = Date.now();
     if (seen !== acted || busy) return;
     state = data;
+    // the panel just opened: an answer from the server's old cache keeps "Updating…" (its read of GitHub runs), asked again
+    if (panelUpdating() && dataStale()) setTimeout(() => { if (!panelAsleep() && !busy && !dialogBusy && !runBusy) load(); }, 1000);
+    else panelOpened = 0;
     if (state.configured === false && PANEL) { renderPanel(); return; }   // the panel says so, and links the setup
     if (state.configured === false) { location.href = "/setup" + Q; return; }
     const local = state.update && state.update.local;       // new code on disk (e.g. an automatic update): reload
@@ -2144,6 +2154,7 @@ async function load() {
     if (activityOpen()) loadActivity();
     if (state.loading) setTimeout(load, 1500);          // first fetch still running
   } catch (failure) {
+    panelOpened = 0;                                   // an answer too: the page says it lost its server
     if (!serverDown) downSince = Date.now();
     serverDown = true;
     if (!downRetry) downRetry = setTimeout(() => {       // back up in 2 s, not 10
@@ -2940,6 +2951,8 @@ setInterval(loadLive, 3000);
 // ---------- /panel: the menu-bar icon's panel. The same state, controls and actions as the page, compact ----------
 const PANEL_ROWS = 5;                                   // a list's rows; the rest: "+3 more", the dashboard
 let panelHidden = false;                                // the app closed the panel: nothing is asked meanwhile
+let panelOpened = 0;                                    // the panel just opened: "Updating…" until its read comes back (3 s at most)
+function panelUpdating() { return PANEL && panelOpened > 0 && Date.now() - panelOpened < 3000; }
 let panelPick = "me";                                   // the tile picked: what the list under the tiles shows
 let panelErrOpen = false, panelErrRead = 0;             // Errors, inside the panel; when its list was last read
 function panelAsleep() { return PANEL && (panelHidden || document.hidden); }
@@ -2950,7 +2963,11 @@ function bridge(message) {                              // the desktop app's pan
 }
 window.panelShown = on => {                             // the app, as it opens or closes the panel
   panelHidden = !on;
-  if (on && !busy && !dialogBusy && !runBusy) load();
+  if (!on || busy || dialogBusy || runBusy) { panelOpened = 0; return; }
+  panelOpened = Date.now();                            // never an old "data from" while its read runs
+  if (state) renderChip();
+  setTimeout(() => { if (state && !panelAsleep()) renderChip(); }, 3000);   // no answer by then: the stale note as before
+  load();
 };
 function panelAt(hash) { return "/" + Q + (hash ? "#" + hash : ""); }   // the dashboard: the app opens it in its window
 const GITHUB_LINK = pr => pr.url ? `<a href="${esc(pr.url)}" target="_blank" rel="noopener" title="Open it on GitHub">GitHub ↗</a>` : "";

@@ -350,6 +350,10 @@ shipped is in `CHANGELOG.md`.
   Only Open the dashboard, Settings and Logs open a window.
   Why: the maintainer: "this is too big for a tray app", "avoid redirecting to the main app when possible", "I like
   native menu stuff"; the picture is frozen at `~/Workspace/pr-watch-tools/specs/panel-accepted.png`.
+- **The panel's first line is always one line.** The state is cut with … (all of it in its hover); the interval
+  button says only the interval, the hours stay in its menu; opening the panel says "Updating…" until fresh data
+  comes, 3 s at most, never an old "data from".
+  Why: the maintainer sent the panel with "data from 07:01" over three lines and the pill cut ("every 1m · 08:00–2…").
 - **The menu-bar icon follows the menu bar, never the theme; paused and shut down show a corner badge (amber pause,
   red power), a critical error its red dot.** Manual only dims it; the number of your-turn PRs stays after it.
   Why: the maintainer: "when it is powered off or paused I want an appropriate icon in the menu bar, with an

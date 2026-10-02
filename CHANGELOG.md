@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Check now: the status says "checking now" at once
+- **Fixed** Check now: from the press until its answer, the chip says "checking now" with the turning ring and
+  stops its countdown (the panel's status line says "Checking"), also when the page reads the status in between;
+  before, it did so only when a check was already running. The answer brings "OK · just now" and a fresh countdown.
+
 ## v1.54.0 · 2026-10-02
 
 ### No approval on a branch that must be updated first

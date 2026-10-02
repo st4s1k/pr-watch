@@ -1221,8 +1221,45 @@ class Pages(unittest.TestCase):
                           " Object.assign(state.watcher, {running: true, paused: null, interval: 60, checking: true, asked: false});"
                           " checkNow(); $('chipText').textContent")
         self.assertEqual(pressed, "checking now · again right after", "Check now during a check: said at once")
-        # no check runs in this sandbox: the 5 s refresh, which goes on while Check now waits, says so
+        # no check runs in this sandbox: the 5 s refresh, which goes on while Check now waits, says so; the press is
+        # still out, so the chip still says it checks
         page.wait("$('chipText').textContent !== 'checking now · again right after'", timeout=8)
+        self.assertEqual(page.js("$('chipText').textContent"), "checking now")
+        self.assertEqual(page.errors(), [])
+
+    # Check now's slow check: a page read in between (the server's watcher says neither checking nor asked), then its answer
+    PRESS = ("(at => { window.answer = null; post = () => new Promise(done => window.answer = done); load = () => Promise.resolve();"
+             " state.health = {level: 'green', kind: 'ok', text: 'OK'};"
+             " Object.assign(state.watcher, {running: true, paused: null, off: null, interval: 60, checking: false, asked: false,"
+             " afterHours: null, lastFinished: at(45), lastEnd: at(45)}); renderChip(); 0 })"
+             "(s => new Date(Date.now() - s * 1000).toISOString())")
+    BETWEEN = ("(() => { state = JSON.parse(JSON.stringify(state)); Object.assign(state.watcher, {checking: false, asked: false});"
+               " render(); 0 })()")
+    ANSWER = ("(() => { const status = JSON.parse(JSON.stringify(state)), now = new Date().toISOString();"
+              " Object.assign(status.watcher, {checking: false, asked: false, lastFinished: now, lastEnd: now});"
+              " window.answer({ok: true, message: 'nothing new', status}); return new Promise(done => setTimeout(done, 50)); })()")
+
+    def test_check_now_says_checking_now_from_the_press_until_its_answer(self):
+        """The maintainer: "the countdown is still going even I pressed check now". From the press until the answer the
+        chip says "checking now" with the turning ring, no countdown, also after a read in between that does not say a
+        check runs; the answer brings the state it carries: "OK · just now" and a fresh countdown. Manual the same."""
+        page = self.page()
+        chip = "[$('chipText').textContent, $('chipNext').textContent, $('ring').getAttribute('class')]"
+        page.js(self.PRESS)
+        self.assertEqual(page.js(chip), ["OK · 45 s ago", "next in 15 s", "ring"], "before: the countdown")
+        page.js("checkNow(); 0")
+        self.assertEqual(page.js(chip), ["checking now", "", "ring checking"], "at once")
+        page.js(self.BETWEEN)
+        self.assertEqual(page.js(chip), ["checking now", "", "ring checking"], "a read in between brings no countdown back")
+        page.js(self.ANSWER)
+        said = page.js(chip)
+        self.assertEqual([said[0], said[1][:8], said[2]], ["OK · just now", "next in ", "ring"], "the answer: a fresh countdown")
+        self.assertEqual(page.js("$('runBtn').textContent"), "Check now")
+        page.js(self.PRESS + "; state.watcher.interval = 0; renderChip(); checkNow(); 0")
+        page.js(self.BETWEEN)
+        self.assertEqual(page.js(chip), ["checking now", "", "ring checking"], "Manual: the same")
+        page.js(self.ANSWER)
+        self.assertTrue(page.js("$('chipText').textContent").startswith("manual · last check "))
         self.assertEqual(page.errors(), [])
 
     # stamps around Monday 28 Sept 2026, 12:00 in Tokyo: today, its midnight (the day before in UTC), yesterday, the
@@ -5716,6 +5753,20 @@ class Pages(unittest.TestCase):
         page.call("Emulation.setDeviceMetricsOverride", {"width": 300, "height": 700, "deviceScaleFactor": 1, "mobile": False})
         page.js("panelShown(false); 0")
         return page
+
+    def test_the_panels_check_now_says_checking_from_the_press_until_its_answer(self):
+        """The panel's status line, as the dashboard's chip: "Checking" from the press of its Check now until the answer,
+        also after a read in between; then the state the answer carries."""
+        page = self.panel()
+        page.js(self.PRESS)
+        self.assertEqual(page.js("$('chipText').textContent"), "45 s ago")
+        page.js("checkNow(); 0")
+        self.assertEqual(page.js("$('chipText').textContent"), "Checking", "at once")
+        page.js(self.BETWEEN)
+        self.assertEqual(page.js("$('chipText').textContent"), "Checking", "after a read in between")
+        page.js(self.ANSWER)
+        self.assertEqual(page.js("$('chipText').textContent"), "just now")
+        self.assertEqual(page.errors(), [])
 
     PANEL_ROWS = "[...document.querySelectorAll('#panelBody .pr')].map(r => [r.querySelector('.tag').textContent, r.querySelector('.pn').textContent])"
 

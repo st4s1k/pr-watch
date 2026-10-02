@@ -21,7 +21,7 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
 - **The first line**, buttons only, always one line: the red power button (it asks first, inside the panel), the
   check menu (**every 1m ▾**, a moon after hours; the working hours are in its menu), then **Check now** and the
   pause icon. Pause asks as on the dashboard (*1 hour* or *until I resume*), inside the panel; paused, it is an amber
-  play icon and a click resumes. Paused: Check now is grey.
+  play icon and a click resumes. Paused: Check now is grey. Pressed, the state says "Checking" until it answers.
 - **The state**, under a thin line: "2 min ago", "Checking", "Paused since 21:50 · until 22:50", "Can't reach …",
   in full, on a second line when long. As the panel opens it says "Updating…" until fresh data comes (3 s at most),
   never an old "data from".

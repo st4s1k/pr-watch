@@ -29,20 +29,24 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 - Per file: what is wrong, a small fix, a link to the line on GitHub. A long fix folds; **Show all** opens it.
 - One about the PR's own text shows under **The PR description** (or **The PR title**), with the suggested text.
   Edit it on GitHub: the edit gets the next review, as a push does. Its **Copy as prompt** names the PR description
-  and the suggested text, with no steps.
+  in place of a file and line.
 - Mark each **Open**, **Done** or **Not relevant**.
-- **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: a prompt for a coding assistant session
-  already open in that repo. It fixes only that, adds or fixes the test, runs the tests, then commits and pushes: the
-  next review reads GitHub, so a fix only on your Mac is one it cannot see.
-- While findings are open the card ends with *"Fixed them? Commit and push: the next review starts by itself."*
-  (with the repo's Auto review off: *"..., then Review now."*).
+- **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: the findings as text, to paste into a
+  session already open in that repo. It says only what was found: *"Review finding"*, the place, the problem and the
+  suggested fix (several: *"Review findings (2)"*, numbered). It tells the session nothing to do: no fix, test, commit
+  or push steps; that is your session's and your call.
+- While findings are open the card ends with *"The next private review starts after a push."* (with the repo's Auto
+  review off: *"After a push, Review now starts the next private review."*). The review reads GitHub, so a fix only
+  on your Mac is one it cannot see.
 
 ## Behind main, or conflicts
 
-A branch behind main says so in red: *"Behind main (a718468): rebase on main and force-push, so the checks run on
-it."* (the repo's Stale main check is red, or main's head is not in the branch), or *"Conflicts with main: ..."*.
+A branch behind main says so in red: *"Behind main (a718468): the checks do not run on main as it is now."* (the
+repo's Stale main check is red, or main's head is not in the branch), or *"Conflicts with main."* (with the files,
+once Auto-rebase has tried it).
 
-- Its **Copy as prompt** rebases on `origin/main`, runs the tests and pushes with `git push --force-with-lease`.
+- Its **Copy as prompt** copies the branch's state only: *"Branch behind main: main is at a718468; the branch's base
+  is 3f2c1d0."*, and *"Conflicts with main in: ..."* when there are. No fetch, rebase or push steps.
 - The line goes at the next read once the branch has main's head.
 
 ## Auto-rebase

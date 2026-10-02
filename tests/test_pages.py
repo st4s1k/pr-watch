@@ -458,7 +458,8 @@ class Pages(unittest.TestCase):
         box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         head = "1990000000000000000000000000000000000199"
         link = f"https://github.com/acme/api/blob/{head}/src/retry.py#L42"
-        hint = lambda on, n="them": f"Fixed {n}? Commit and push" + (": the next review starts by itself." if on else ".")
+        hint = lambda on, what="a push": (f"The next private review starts after {what}." if on
+                                          else "The next private review reads what is on GitHub.")
         # the card with background reviews on or off, its repo's Auto review on or off
         card = ("((pr, on, repoOn = true) => { const was = [state.background, state.repos]; state.background ="
                 " Object.assign({}, was[0], {active: on}); state.repos = was[1].map(r => Object.assign({}, r,"
@@ -503,7 +504,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([page.js(f"{card}(Object.assign({{}}, state.myPrs[0], {{current: false}}), {on})") for on in ("true", "false")],
                          [None, None], "pushed since the review: no hint")
         self.assertEqual([page.js(f"{card}(state.myPrs[0], {on})") for on in ("true", "false")], [hint(True), hint(False)])
-        self.assertEqual(page.js(f"{card}(state.myPrs[0], true, false)"), "Fixed them? Commit and push, then Review now.",
+        self.assertEqual(page.js(f"{card}(state.myPrs[0], true, false)"), "After a push, Review now starts the next private review.",
                          "its repo's Auto review off: a push starts nothing by itself")
         self.assertEqual([page.js(f"{card}(Object.assign({{}}, state.myPrs[0], {extra}), true)")
                           for extra in ("{background: {phase: 'reviewing', startedAt: '2026-09-25T10:00:00Z'}}",
@@ -536,29 +537,38 @@ class Pages(unittest.TestCase):
         row = "document.querySelector('[data-copy-id=\"f2\"]')"
         self.assertEqual(page.js(f"[{row}.textContent, !!{row}.querySelector('svg.robot'), {row}.closest('.fside') !== null]"),
                          ["Copy as prompt", True, True], "the robot after the text, on the right of the row")
+        self.assertEqual([page.js(f"document.querySelector('{at}').title") for at in ('[data-copy-id=\"f2\"]', ".foot [data-copy]")],
+                         ["The finding as text, to paste into a session open in this repo",
+                          "The open findings as text, to paste into a session open in this repo"], "the hover says what is copied")
         page.click('[data-copy-id="f2"]')
         self.assertEqual(page.wait("copied.length && copied[0]"),
-                         "Fix this review finding:\nsrc/retry.py:42\nThe retry never stops.\n\nThe fix:\n"
-                         "for attempt in range(3):\n\nChange only what this needs, add or fix the test, run the tests, "
-                         "then commit and push.")
+                         "Review finding\n\nsrc/retry.py:42\nThe retry never stops.\n\nSuggested fix:\n"
+                         "for attempt in range(3):")
         page.click(".foot [data-copy]")
         self.assertEqual(page.wait("copied.length > 1 && copied[1]"),
-                         "Fix these review findings:\n\n1. src/retry.py:42\nThe retry never stops.\n\nThe fix:\n"
-                         "for attempt in range(3):\n\n2. src/retry.py:50\nThe wait does not grow.\n\nThe fix:\n"
-                         "time.sleep(2 ** attempt)\n\nChange only what these need, add or fix the tests, run the tests, "
-                         "then commit and push.", "the open ones only")
-        self.assertNotIn("do not push", page.js("promptOf(state.myPrs[0].review.findings)"))
+                         "Review findings (2)\n\n1. src/retry.py:42\n   The retry never stops.\n\n   Suggested fix:\n"
+                         "   for attempt in range(3):\n\n2. src/retry.py:50\n   The wait does not grow.\n\n   Suggested fix:\n"
+                         "   time.sleep(2 ** attempt)", "the open ones only, each line under its number")
+        self.assertEqual(page.js("promptOf([{file: 'a.py', line: 3, problem: 'Two\\nlines.\\n', fix: 'x = 1\\n'}, {file: 'b.py', problem: 'No fix.', fix: ''}])"),
+                         "Review findings (2)\n\n1. a.py:3\n   Two\n   lines.\n\n   Suggested fix:\n   x = 1\n\n2. b.py\n   No fix.",
+                         "every line under its number, no trailing blank lines, no fix line without a fix")
+        for text in [*page.js("copied"), page.js("promptOf(state.myPrs[0].review.findings)")]:
+            for step in ("Fix", "Change only", "run the tests", "commit", "push", "rebase", "--force"):
+                self.assertNotIn(step, text, "the findings only: what to do is the session's call")
         # a finding about the PR's description: under "The PR description", no line, no steps in its prompt
         desc = ("{id: 'f9', where: 'description', file: '', line: null, problem: 'It names the wrong ticket.',"
                 " fix: 'Fixes ABC-1.', since: 'new', mark: '', link: 'https://github.com/acme/api/pull/199'}")
         about = ("(() => { const d = document.createElement('div'); d.innerHTML = mineCard(Object.assign({}, state.myPrs[0],"
                  f" {{review: Object.assign({{}}, state.myPrs[0].review, {{findings: [{desc}], fixed: []}})}})); return"
                  " [d.querySelector('.findings > .ffile').textContent, d.querySelector('.findings > .ffile a').href,"
-                 " d.querySelectorAll('.finding .fline').length, d.querySelector('.pushhint').textContent.split('?')[1]]; })()")
+                 " d.querySelectorAll('.finding .fline').length, d.querySelector('.pushhint').textContent]; })()")
         self.assertEqual(page.js(about), ["The PR description", "https://github.com/acme/api/pull/199", 0,
-                                          " Edit the PR on GitHub" + hint(page.js("state.background.active"))[len("Fixed them? Commit and push"):]])
+                                          hint(page.js("state.background.active"), "an edit of the PR")])
         self.assertEqual(page.js(f"promptOf([{desc}])"),
-                         "Review finding:\nThe PR description\nIt names the wrong ticket.\n\nSuggested text:\nFixes ABC-1.")
+                         "Review finding\n\nThe PR description\nIt names the wrong ticket.\n\nSuggested fix:\nFixes ABC-1.")
+        self.assertEqual(page.js(f"promptOf([state.myPrs[0].review.findings[0], {desc}])").split("\n\n")[3:],
+                         ["2. The PR description\n   It names the wrong ticket.", "   Suggested fix:\n   Fixes ABC-1."],
+                         "with others: numbered like them")
         edited = ("(() => { const pr = Object.assign({}, state.myPrs[0], {current: false, edited: true}), s = mineState(pr);"
                   " const was = mineFold['api#199']; mineFold['api#199'] = {kind: s.kind + ' ' + s.word, open: true};"
                   " const d = document.createElement('div'); d.innerHTML = mineCard(pr, s);"
@@ -569,8 +579,8 @@ class Pages(unittest.TestCase):
         page.js("(b => { b.value = 'done'; b.dispatchEvent(new Event('change')); })"
                 "(document.querySelector('select[data-id=\"f2\"]')); 0")
         page.wait("document.getElementById('toastText').textContent === 'api #199: f2 marked done'")
-        self.assertEqual(page.wait("(e => e && e.textContent.startsWith('Fixed it') && e.textContent)(document.querySelector('.minecard .pushhint'))"),
-                         hint(page.js("state.background.active"), "it"), "one left: it")
+        self.assertEqual(page.wait("(e => e && e.textContent)(document.querySelector('.minecard .pushhint'))"),
+                         hint(page.js("state.background.active")), "one left: the same line")
         with open(os.path.join(box.state, "self-review", "api", "199.json")) as saved:
             self.assertEqual([f["mark"] for f in json.load(saved)["findings"]], ["done", "", "not relevant"])
         self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 1", "f3 still open")
@@ -630,7 +640,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("setMine(), (c => [...c.children].map(e => e.className))(document.getElementById('mine-api-1'))"),
                          ["top", "byline", "findings", "foot"], "open: the byline, the findings, the foot")
         self.assertEqual(page.js("document.querySelector('#mine-api-1 .foot').textContent"),
-                         "Fixed it? Commit and push" + page.js("pushNext(state.myPrs[5])") + "Copy all as prompt")
+                         page.js("pushNext(state.myPrs[5], 'a push')") + "Copy all as prompt")
         # the first line folds and opens; the title link and the buttons do not
         click = "(sel => { setMine(); document.querySelector(sel).click(); return document.querySelector(sel).closest('.card').classList.contains('open'); })"
         self.assertTrue(page.js(f"{click}('#mine-api-6 .tag')"), "a click on the line opens a folded card")
@@ -657,7 +667,7 @@ class Pages(unittest.TestCase):
         page.js("delete reviewMineSaid['api#5']; delete mineFold['api#5']; 0")
         self.assertEqual(page.js("setMine({4: {behindMain: {branch: 'main', conflicts: true}}}), (c => [c.querySelector('.state').textContent,"
                                  " c.classList.contains('open'), c.querySelector('.behind span').textContent])(document.getElementById('mine-api-4'))"),
-                         ["Queued", True, "Conflicts with main: rebase on main, fix them and force-push."], "queued, still behind: open, the red line in view")
+                         ["Queued", True, "Conflicts with main."], "queued, still behind: open, the red line in view")
         page.js("setMine(); 0")
         for theme in THEMES:                              # each state's word readable on the card
             with self.subTest(theme=theme):
@@ -676,12 +686,14 @@ class Pages(unittest.TestCase):
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors(), [])
 
-    def test_my_prs_says_a_branch_behind_main_with_a_prompt_that_rebases_and_pushes(self):
-        """An own PR whose branch lacks main's head: a red line under the status ("Behind main (a0a0a0a): rebase on
-        main and force-push ..."; "Behind main" links the repo's Stale main run), and Copy as prompt, whose prompt
-        rebases and pushes with --force-with-lease. Conflicts say so; a repo without the workflow is asked compare
-        main...head; an up-to-date PR has no line. Nothing goes to GitHub. The maintainer: "no action I can take here
-        from UI", "only prompts ... or at least a message visible in UI red"."""
+    def test_my_prs_says_a_branch_behind_main_with_a_prompt_that_states_it(self):
+        """An own PR whose branch lacks main's head: a red line under the status ("Behind main (a0a0a0a): the checks
+        do not run on main as it is now."; "Behind main" links the repo's Stale main run), and Copy as prompt, whose
+        text states the branch's state only: no fetch, rebase, test or push step. Conflicts say so (with the files
+        Auto-rebase met); a repo without the workflow is asked compare main...head, which also gives the branch's base;
+        an up-to-date PR has no line. Nothing goes to GitHub. The maintainer: "no action I can take here from UI",
+        "only prompts ... or at least a message visible in UI red", then "copy as prompt shouldn't instruct to do
+        anything dangerous, it's up to the individual user's session"."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
@@ -689,10 +701,11 @@ class Pages(unittest.TestCase):
         own = lambda change: box.repo("acme/api", lambda d: change(next(p for p in d["prs"] if p["number"] == 199)))
         own(lambda pr: pr.update(statusCheckRollup=[{"__typename": "StatusContext", "context": "Stale main",
                                                      "state": "FAILURE", "targetUrl": run}]))
+        box.repo("acme/api", lambda d: d.update(merge_base={"1990000000000000000000000000000000000199": "f" * 40}))
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         line = "(e => e && [e.querySelector('span').textContent, (e.querySelector('a') || {}).href || null])(document.querySelector('#mine-api-199 .behind'))"
-        self.assertEqual(page.js(line), ["Behind main (a0a0a0a): rebase on main and force-push, so the checks run on it.", run])
+        self.assertEqual(page.js(line), ["Behind main (a0a0a0a): the checks do not run on main as it is now.", run])
         self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-199'))")[1:3],
                          ["byline", "behind"], "under the byline, before the rest")
         self.assertEqual(page.js("(c => [c.className, c.querySelector('.state').textContent])(document.getElementById('mine-api-199'))"),
@@ -700,12 +713,11 @@ class Pages(unittest.TestCase):
         page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
                 " value: {writeText: text => { copied.push(text); return Promise.resolve(); }}}); 0")
         button = "document.querySelector('#mine-api-199 .behind [data-rebase]')"
-        self.assertEqual(page.js(f"[{button}.textContent, !!{button}.querySelector('svg.robot')]"), ["Copy as prompt", True])
+        self.assertEqual(page.js(f"[{button}.textContent, !!{button}.querySelector('svg.robot'), {button}.title]"),
+                         ["Copy as prompt", True, "The branch's state as text, to paste into a session open in this repo"])
         page.click("#mine-api-199 .behind [data-rebase]")
-        self.assertEqual(page.wait("copied.length && copied[0]"),
-                         "This branch is behind main (main is at a0a0a0a). Fetch, rebase it on origin/main, fix any "
-                         "conflicts, run the tests, then push with git push --force-with-lease. Check that the PR on "
-                         "GitHub shows the new head.")
+        self.assertEqual(page.wait("copied.length && copied[0]"), f"Branch behind main: main is at a0a0a0a; the branch's base is {'f' * 7}.",
+                         "the Stale main check says it; compare gives the base")
         page.wait("document.getElementById('toastText').textContent === 'Copied the prompt'")
         for theme in THEMES:                              # red, readable on the card
             with self.subTest(theme=theme):
@@ -724,17 +736,30 @@ class Pages(unittest.TestCase):
         reread = lambda: page.js("fetch('/api/status' + Q + '&fresh=1', {cache: 'no-store'}).then(() => load()); 0")
         own(lambda pr: (pr.pop("statusCheckRollup"), pr.update(mergeable="CONFLICTING")))
         reread()
-        self.assertEqual(page.wait(f"(l => l && l[0].startsWith('Conflicts') && l)({line})"),
-                         ["Conflicts with main: rebase on main, fix them and force-push.", None])
+        self.assertEqual(page.wait(f"(l => l && l[0].startsWith('Conflicts') && l)({line})"), ["Conflicts with main.", None])
         self.assertEqual(page.js("document.querySelector('#mine-api-199 .state').textContent"), "Conflicts")
+        conflicts = ("(r => { const pr = Object.assign({}, state.myPrs[0], {rebase: r}), d = document.createElement('div');"
+                     " d.innerHTML = behindHtml(pr); return [d.querySelector('span').textContent, rebasePrompt(pr)]; })")
+        self.assertEqual(page.js(f"{conflicts}(null)")[1], f"Branch behind main: main is at a0a0a0a; the branch's base is "
+                         f"{'f' * 7}.\nConflicts with main.", "compare was asked for this head: its base too")
+        met = ("{state: 'skipped', why: 'conflicts', text: 'not rebased: conflicts with main in a.py, b.py', files: ['a.py', 'b.py'],"
+               " main: state.myPrs[0].behindMain.main + '0'.repeat(33)}")
+        self.assertEqual(page.js(f"{conflicts}({met})"), ["Conflicts with main in a.py, b.py.",
+                         f"Branch behind main: main is at a0a0a0a; the branch's base is {'f' * 7}.\nConflicts with main in: a.py, b.py."],
+                         "the files Auto-rebase met at this head and main")
+        self.assertEqual(page.js(f"{conflicts}({met.replace('state.myPrs[0].behindMain.main', chr(39) + 'b' * 7 + chr(39))})")[0],
+                         "Conflicts with main.", "met at an older main: its files may differ")
         compares = lambda: [c for c in box.calls() if "/compare/" in " ".join(c.get("args") or [])]
-        self.assertEqual(len(compares()), 1, "no workflow on the head: compare asked, once for this head and main")
+        self.assertEqual(len(compares()), 1, "compare asked once for this head and main (the red check's read, then none)")
         new_head = "1991000000000000000000000000000000000199"
-        box.repo("acme/api", lambda d: d.update(behind={new_head: 3}))
+        box.repo("acme/api", lambda d: d.update(behind={new_head: 3}, merge_base={new_head: "3f2c1d0" + "0" * 33}))
         own(lambda pr: pr.update(mergeable="MERGEABLE", headRefOid=new_head))
         reread()
         self.assertEqual(page.wait(f"(l => l && l[0].startsWith('Behind') && l)({line})"),
-                         ["Behind main (a0a0a0a): rebase on main and force-push, so the checks run on it.", None])
+                         ["Behind main (a0a0a0a): the checks do not run on main as it is now.", None])
+        page.click("#mine-api-199 .behind [data-rebase]")
+        self.assertEqual(page.wait("copied.length > 1 && copied[1]"),
+                         "Branch behind main: main is at a0a0a0a; the branch's base is 3f2c1d0.")
         box.repo("acme/api", lambda d: d.update(main_sha="a1" * 20, behind={}))
         reread()
         page.wait("!document.querySelector('#mine-api-199 .behind') && state.myPrs.length === 1")
@@ -742,10 +767,13 @@ class Pages(unittest.TestCase):
         box.repo("acme/api", lambda d: d.update(default_branch="develop"))
         own(lambda pr: pr.update(mergeable="CONFLICTING", baseRefName="release"))
         reread()
-        self.assertEqual(page.wait(f"{line}"), ["Conflicts with release: rebase on release, fix them and force-push.", None],
-                         "the PR's own base, by name")
+        self.assertEqual(page.wait(f"{line}"), ["Conflicts with release.", None], "the PR's own base, by name")
         page.click("#mine-api-199 .behind [data-rebase]")
-        self.assertIn("rebase it on origin/release,", page.wait("copied.length > 1 && copied[1]"))
+        self.assertEqual(page.wait("copied.length > 2 && copied[2]"), "Branch behind release.\nConflicts with release.",
+                         "another base: no sha of the default branch")
+        for text in page.js("copied"):
+            for step in ("Fix", "fetch", "Fetch", "rebase", "run the tests", "commit", "push", "--force"):
+                self.assertNotIn(step, text, "the branch's state only")
         self.assertEqual(len(compares()), 3, "no compare for a base that is not the default branch")
         self.assertEqual(box.mutations(), [])
         self.assertEqual(box.unhandled(), [])
@@ -5922,12 +5950,16 @@ class Pages(unittest.TestCase):
                 " findings: [{id: 'f1', file: 'a.py', text: 'A finding'}]}}); panelPick = 'mine'; renderPanel(); 0")
         mine = page.js("(p => p.repo + '#' + p.number)(state.myPrs.find(p => p.review && p.current && (p.review.findings || []).some(f => !f.mark)))")
         self.assertIn("Copy prompt", page.js(f"[...document.querySelectorAll('#panelBody .pr')].find(r => r.querySelector('[data-copy=\"{mine}\"]')).textContent"))
+        self.assertEqual(page.js(f"document.querySelector('#panelBody [data-copy=\"{mine}\"]').title"),
+                         "The open findings as text, to paste into a session open in this repo", "says what is copied, as on the card")
         # the most buttons a row has: Copy prompt (behind main), Review now (pushed since its review), GitHub; inside 300 px
         page.js("(p => { delete p.queued; delete p.background; p.current = false; p.behindMain = {behind: 3};"
                 " state.myPrs.forEach(o => { if (o !== p) o.review = null; }); })(state.myPrs[0]); renderPanel(); 0")
         page.js("document.querySelector('#panelBody .pr').focus(); 0")
         self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr')[0].querySelectorAll('.pacts > *')].map(b => b.textContent)"),
                          ["Copy prompt", "Review now", "GitHub ↗"])
+        self.assertEqual(page.js("document.querySelector('#panelBody .pr [data-rebase]').title"),
+                         "The branch's state as text, to paste into a session open in this repo")
         self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr .pacts > *')].filter(b => b.getClientRects().length"
                                  " && b.getBoundingClientRect().right > innerWidth).length + (document.documentElement.scrollWidth > 300)"), 0,
                          "a row's buttons stay inside the panel")

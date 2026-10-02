@@ -774,17 +774,18 @@ class MineBehindMain(unittest.TestCase):
 
     def test_the_stale_main_check_red_or_main_not_in_the_branch_or_conflicts(self):
         self.assertEqual(server.behind_main(self.own([self.RED]), "main", MAIN, 0),
-                         {"branch": "main", "main": MAIN[:7], "conflicts": False, "url": self.RED["targetUrl"]})
-        self.assertEqual(server.behind_main(self.own(), "main", MAIN, 3),
-                         {"branch": "main", "main": MAIN[:7], "conflicts": False, "url": None}, "a repo without the workflow")
+                         {"branch": "main", "main": MAIN[:7], "forked": None, "conflicts": False, "url": self.RED["targetUrl"]})
+        self.assertEqual(server.behind_main(self.own(), "main", MAIN, 3, "b" * 40),
+                         {"branch": "main", "main": MAIN[:7], "forked": "b" * 7, "conflicts": False, "url": None},
+                         "a repo without the workflow: compare also says where the branch left main")
         self.assertEqual(server.behind_main(self.own(mergeable="CONFLICTING"), "main", MAIN, 0),
-                         {"branch": "main", "main": MAIN[:7], "conflicts": True, "url": None})
+                         {"branch": "main", "main": MAIN[:7], "forked": None, "conflicts": True, "url": None})
         self.assertIsNone(server.behind_main(self.own(), "main", MAIN, 0), "up to date")
         self.assertIsNone(server.behind_main(self.own([dict(self.RED, state="SUCCESS")]), "main", MAIN, 0))
         self.assertIsNone(server.behind_main(self.own([dict(self.RED, state="PENDING")]), "main", MAIN, 0),
                           "the check still runs: no line yet")
         self.assertEqual(server.behind_main(self.own([self.RED], base="release"), "develop", MAIN, 0),
-                         {"branch": "release", "main": None, "conflicts": False, "url": self.RED["targetUrl"]},
+                         {"branch": "release", "main": None, "forked": None, "conflicts": False, "url": self.RED["targetUrl"]},
                          "another base: named, and the default branch's sha is not its")
         self.assertEqual(server.behind_main(self.own(mergeable="CONFLICTING"), "develop", MAIN, 0)["branch"], "main",
                          "the PR's own base, not the repo's default branch")
@@ -796,16 +797,17 @@ class MineBehindMain(unittest.TestCase):
             calls.append(args[1])
             if "bad" in args[1]:
                 raise RuntimeError("HTTP 504")
-            return {"behind": 2}
+            return {"behind": 2, "base": "b" * 40}
+        two, none = {"behind": 2, "base": "b" * 40}, {"behind": 0, "base": None}
         with mock.patch.multiple(server, gh_once=gh_once, BEHIND={}, BEHIND_FAILED={}), \
                 mock.patch.object(server.time, "time", lambda: now[0]):
-            self.assertEqual([server.behind_by(config, "c" * 40, MAIN) for _ in range(2)], [2, 2])
+            self.assertEqual([server.behind_by(config, "c" * 40, MAIN) for _ in range(2)], [two, two])
             self.assertEqual(calls, [f"repos/acme/web/compare/{MAIN}...{'c' * 40}?per_page=1"])
-            self.assertEqual(server.behind_by(config, "c" * 40, "d" * 40), 2, "main moved: asked again")
-            self.assertEqual([server.behind_by(config, "bad", MAIN) for _ in range(2)], [0, 0])
+            self.assertEqual(server.behind_by(config, "c" * 40, "d" * 40), two, "main moved: asked again")
+            self.assertEqual([server.behind_by(config, "bad", MAIN) for _ in range(2)], [none, none])
             self.assertEqual(len(calls), 3, "a failure is kept: the next read does not wait on it again")
             now[0] += server.BEHIND_RETRY
-            self.assertEqual(server.behind_by(config, "bad", MAIN), 0)
+            self.assertEqual(server.behind_by(config, "bad", MAIN), none)
             self.assertEqual(len(calls), 4, "asked again after BEHIND_RETRY")
 
     def test_one_try_only_and_a_short_wait(self):

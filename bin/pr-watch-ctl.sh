@@ -24,6 +24,8 @@
 #                                        queued already it sends it to the front (Go first)
 #                   review-mine <repo> <pr>              a private review of your own PR (My PRs): nothing goes
 #                                        to GitHub; its findings show on the dashboard's My PRs page
+#                   queue-order <repo> <pr> [<repo> <pr> ...] | reset   your own order of the review queue (the
+#                                        dashboard's drag); reset: back to the automatic order
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
@@ -214,6 +216,7 @@ case "$1" in
   review-stop) "$PY" "$HERE/background.py" stop ${2:+"$2"} ${3:+"$3"} ;;
   review-now)  "$PY" "$HERE/background.py" review-now ${2:+"$2"} ${3:+"$3"} ;;
   review-mine) "$PY" "$HERE/background.py" review-mine ${2:+"$2"} ${3:+"$3"} ;;
+  queue-order) shift; "$PY" "$HERE/background.py" order "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
@@ -228,5 +231,6 @@ case "$1" in
                echo "       $me review-stop <repo> <pr>    ends a background review session (or closes its window)"
                echo "       $me review-now <repo> <pr>     puts that PR in the queue for a background review"
                echo "       $me review-mine <repo> <pr>    a private review of your own PR (nothing on GitHub)"
+               echo "       $me queue-order <repo> <pr> ... | reset   your own order of the review queue"
                exit 2 ;;
 esac

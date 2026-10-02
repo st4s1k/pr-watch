@@ -5358,6 +5358,112 @@ class Pages(unittest.TestCase):
         self.assertTrue(mine.js("document.getElementById('mine-api-199').classList.contains('open')"), "the link opens it, queued or not")
         self.assertEqual(mine.errors(), [])
 
+    QROWS = "[...document.querySelectorAll('#lineList .item')].map(r => r.querySelector('.what').textContent.split(' · ')[0])"
+    DRAG = ("((from, to, after, end) => {{ const row = k => document.querySelector(`#lineList [data-qkey='${{k}}']`);"
+            " const grip = row(from).querySelector('.grip'), r = row(to).getBoundingClientRect(), y = after ? r.bottom - 2 : r.top + 2;"
+            " const fire = (kind, y) => grip.dispatchEvent(new PointerEvent(kind, {{bubbles: true, pointerId: 1, button: 0, clientY: y}}));"
+            " fire('pointerdown', grip.getBoundingClientRect().top + 2); fire('pointermove', y);"
+            " const shown = [...document.querySelectorAll('.dropbefore, .dropafter')].map(e => e.dataset.qkey + ' ' + e.className.match(/drop\\w+/)[0]);"
+            " if (end === 'escape') document.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Escape', bubbles: true}})); else fire('pointerup', y);"
+            " return shown; }})({})")
+
+    def test_the_review_queue_drags_into_your_own_order(self):
+        """The maintainer: "I want to be able to drag items in the review line and reorder them as I wish". Each
+        queued row has a handle (on hover) and Move up / Move down; the running pass has neither; a drop shows a line
+        where it lands, moves the row at once and posts queue-order with every queued PR in the new order; a private
+        review stays among yours; Escape cancels; Reset to automatic order shows once you placed one."""
+        page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
+        page.js("load = () => Promise.resolve(); window.sent = []; post = async (path, body) => { sent.push(body); return {ok: true, message: 'ok'}; }; 0")
+        page.js(self.LINE + "; render(); 0")
+        self.assertEqual(page.js(self.QROWS), ["api #209", "web #81", "api #215", "api #199", "web #80"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#lineList .item')].map(r => [!!r.querySelector('.grip'), r.querySelectorAll('.lmove button').length])"),
+                         [[False, 0], [True, 2], [True, 2], [True, 2], [True, 2]], "the running pass cannot move")
+        self.assertEqual(page.js("[...document.querySelectorAll('#lineList [data-qmove]:disabled')].map(b => b.dataset.qmove)"),
+                         ["web#81:-1", "api#199:-1", "api#199:1", "web#80:1"], "the ends of each group")
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('#lineList [data-qkey] .lmove')).opacity"), "0", "until hover")
+        self.assertFalse(page.js("!!document.getElementById('lineReset')"), "nothing placed: no Reset")
+        # Move down by keyboard: the order is posted, the row moves at once, the focus stays on its button
+        page.js("document.querySelector('#lineList [data-qkey=\"web#81\"]').focus(); 0")
+        page.key("Tab", 9)                                # from the row: its Move up (off at the top), so Move down
+        self.assertEqual(page.js("document.activeElement.dataset.qmove"), "web#81:1")
+        page.key("Enter", 13)
+        page.wait("sent.length === 1")
+        self.assertEqual(page.js("sent.pop()"), {"action": "queue-order", "order": ["api#215", "web#81", "web#80", "api#199"]})
+        self.assertEqual(page.js(self.QROWS), ["api #209", "api #215", "web #81", "web #80", "api #199"],
+                         "your order, also the one that waits for its author")
+        self.assertEqual(page.js("[...document.querySelectorAll('#lineList .pos')].map(p => p.textContent)"), ["", "1", "2", "–", "3"],
+                         "the numbers say what starts when, as on the cards")
+        self.assertEqual(page.js("document.activeElement.dataset.qmove"), "web#81:1", "the focus stays on its button")
+        self.assertEqual(page.js("document.getElementById('lineReset').textContent"), "Reset to automatic order")
+        # a drag: a line where it lands, then the order; the one waiting for its author to the top of theirs
+        self.assertEqual(page.js(self.DRAG.format("'web#80', 'api#215', false")), ["api#215 dropbefore"])
+        page.wait("sent.length === 1")
+        self.assertEqual(page.js("sent.pop()"), {"action": "queue-order", "order": ["web#80", "api#215", "web#81", "api#199"]})
+        self.assertEqual(page.js(self.QROWS), ["api #209", "web #80", "api #215", "web #81", "api #199"])
+        self.assertEqual(page.js("document.querySelectorAll('.dragging, .dropbefore, .dropafter').length"), 0)
+        self.assertEqual(page.js(self.DRAG.format("'api#215', 'web#81', true")), ["web#81 dropafter"])
+        page.wait("sent.length === 1")
+        self.assertEqual(page.js("sent.pop()")["order"], ["web#80", "web#81", "api#215", "api#199"], "below the last: last")
+        # never into the other group, Escape cancels, a drop where it was posts nothing
+        self.assertEqual(page.js(self.DRAG.format("'api#199', 'web#81', false")), [], "a private review stays among yours")
+        self.assertEqual(page.js(self.DRAG.format("'web#81', 'web#80', false, 'escape'")), ["web#80 dropbefore"])
+        self.assertEqual(page.js(self.DRAG.format("'web#81', 'web#81', false")), [])
+        self.assertEqual(page.js("[sent.length, document.querySelectorAll('.dragging').length, queueDragging]"), [0, 0, False])
+        # the handle opens no card; Reset posts reset
+        page.js("location.hash = ''; document.querySelector('#lineList [data-qkey=\"web#81\"] .grip').click(); 0")
+        self.assertEqual(page.js("[location.hash, flashWanted]"), ["", None], "the handle is not a link to its card")
+        page.click("#lineReset")
+        page.wait("sent.length === 1")
+        self.assertEqual(page.js("sent.pop()"), {"action": "queue-order", "reset": True})
+        # quick presses: one request at a time, the last order goes next, nothing lost
+        page.js(self.LINE + "; render(); post = (path, body) => { sent.push(body); return new Promise(go => setTimeout(() => go({ok: true, message: 'ok'}), 300)); };"
+                " document.querySelector('[data-qmove=\"web#81:1\"]').click(); document.querySelector('[data-qmove=\"web#81:1\"]').click(); 0")
+        page.wait("sent.length === 2 && !orderSending")
+        self.assertEqual(page.js("sent.splice(0).map(b => b.order.join(' '))"),
+                         ["api#215 web#81 web#80 api#199", "api#215 web#80 web#81 api#199"])
+        self.assertEqual(page.js(self.QROWS)[1:4], ["api #215", "web #80", "web #81"])
+        # Move up on the row that becomes first: its Move up is off, the keyboard goes to its Move down
+        page.js("post = async (path, body) => { sent.push(body); return {ok: true, message: 'ok'}; };"
+                " document.querySelector('#lineList [data-qkey=\"api#215\"]').focus(); 0")
+        page.key("Tab", 9)
+        while page.js("document.activeElement.dataset.qmove") == "api#215:-1" and page.js("queueKeys().theirs[0]") != "api#215":
+            page.key("Enter", 13)
+        self.assertEqual([page.js("queueKeys().theirs[0]"), page.js("document.activeElement.dataset.qmove")], ["api#215", "api#215:1"])
+        # a phone: no hover, so the handle and Move up / down always show, and nothing sticks out
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
+        page.call("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 1})
+        self.assertTrue(page.js("matchMedia('(hover: none)').matches"))
+        page.js("render(); 0")
+        self.assertEqual(page.js("[getComputedStyle(document.querySelector('#lineList [data-qkey] .lmove')).opacity,"
+                                 " getComputedStyle(document.querySelector('#lineList [data-qkey] .grip')).visibility]"), ["1", "visible"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#lineList *')].filter(e => { const r = e.getBoundingClientRect(),"
+                                 " b = $('lineList').getBoundingClientRect(); return r.width && (r.left < b.left - 0.5 || r.right > b.right + 0.5); }).length"), 0)
+        self.assertEqual(page.errors(), [])
+
+    def test_the_panel_s_queued_rows_move_too(self):
+        """The menu-bar panel's queued list: the same handle and Move up / down in each row's hover actions, and
+        Reset to automatic order under it."""
+        page = self.panel()
+        page.js("load = () => Promise.resolve(); window.sent = []; post = async (path, body) => { sent.push(body); return {ok: true, message: 'ok'}; };"
+                + self.LINE + "; panelPick = 'queued'; renderPanel(); 0")
+        self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr')].map(r => [r.dataset.qkey, !!r.querySelector('.grip'),"
+                                 " [...r.querySelectorAll('[data-qmove]')].map(b => b.textContent + (b.disabled ? ' off' : ''))])"),
+                         [["web#81", True, ["↑ off", "↓"]], ["api#215", True, ["↑", "↓"]], ["api#199", True, ["↑ off", "↓ off"]],
+                          ["web#80", True, ["↑", "↓ off"]]])
+        page.js("window.opened = []; window.open = (...a) => { opened.push(a); return null; };"
+                " document.querySelector('#panelBody [data-qmove=\"api#215:-1\"]').click(); 0")
+        page.wait("sent.length === 1")
+        self.assertEqual(page.js("[sent.pop(), opened.length]"),
+                         [{"action": "queue-order", "panel": True, "order": ["api#215", "web#81", "web#80", "api#199"]}, 0])
+        self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr .pn')].map(n => n.textContent)"), ["next", "2nd", "waits", "3rd"],
+                         "your order; one that waits for its author has no number")
+        self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr')].map(r => r.dataset.qkey)").__len__(), 4)
+        self.assertEqual(page.js("document.querySelector('#panelBody .pr').dataset.qkey"), "api#215")
+        page.click("#panelReset")
+        page.wait("sent.length === 1")
+        self.assertEqual(page.js("sent.pop()"), {"action": "queue-order", "panel": True, "reset": True})
+        self.assertEqual(page.errors(), [])
+
     # ---------- /panel: the menu-bar icon's panel ----------
 
     def panel(self, before=None):

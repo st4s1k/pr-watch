@@ -3021,6 +3021,80 @@ class GoFirst(unittest.TestCase):
         self.assertEqual(ordered.stdout, "[3, 1, 4, 2]\n", "press order among the asks; a retry not sent: last")
 
 
+class OwnOrder(unittest.TestCase):
+    """The maintainer: "I want to be able to drag items in the review line and reorder them as I wish". Your order
+    (the dashboard's drag, Move up / down; `queue-order`) decides which pass starts next; a PR that comes in later goes
+    after the ones you placed; Review now and Go first still go to the very front; Reset: the automatic order again."""
+    cycle, set_clock, sessions, started, new_pr, push, stop, queued, review_now = (
+        Background.cycle, Background.set_clock, Background.sessions, Background.started, Background.new_pr,
+        Background.push, Background.stop, Background.queued, Background.review_now)
+    setUp, line = Background.setUp, MineLast.line
+
+    def order(self, *keys):
+        return self.box.run([CTL, "queue-order", *[part for key in keys for part in key.split("#")]],
+                            env={"PR_WATCH_NOW": self.clock})
+
+    def places(self):
+        return {key: (entry.get("place"), entry.get("placed")) for key, entry in self.line().items()}
+
+    def test_your_order_decides_the_next_pass_and_a_new_pr_goes_after_it(self):
+        self.new_pr(220, 5)
+        self.new_pr(221, 9)
+        self.cycle(FAKE_CLAUDE="hang")                    # 215 runs; 220, then 221 (smallest first) wait
+        self.assertEqual(self.places(), {"api#220": (1, None), "api#221": (2, None)})
+        moved = self.order("api#221", "api#220", "api#999")   # one not queued (left meanwhile): skipped
+        self.assertEqual((moved.returncode, moved.stdout), (0, "Queue reordered by you: api #221, api #220\n"),
+                         moved.stderr)
+        self.assertEqual(self.places(), {"api#221": (1, True), "api#220": (2, True)})
+        self.assertIn("queue reordered by you: api #221, api #220 (from the terminal)", self.box.state_file("actions.log"))
+        self.push(221, "e" * 40)                          # a newer event of a placed PR: its place stays
+        self.new_pr(222, 1)                               # the smallest, but it came in later: after yours
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.places(), {"api#221": (1, True), "api#220": (2, True), "api#222": (3, None)})
+        self.stop(215)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-215", "pr-watch-api-221"], "the first of your order")
+        self.assertEqual(self.places(), {"api#220": (1, True), "api#222": (2, None)}, "the rest keep your order")
+
+    def test_go_first_still_goes_first_and_reset_brings_the_automatic_order_back(self):
+        self.new_pr(220, 5)
+        self.new_pr(221, 9)
+        self.new_pr(222, 30)
+        self.cycle(FAKE_CLAUDE="hang")                    # 215 runs
+        self.review_now(221)                              # Go first, then you drag it down: your order wins
+        self.order("api#222", "api#221", "api#220")
+        self.assertEqual(self.places(), {"api#222": (1, True), "api#221": (2, True), "api#220": (3, True)})
+        moved = self.review_now(220)                      # Go first: out of your order, to the very front
+        self.assertTrue(moved.stdout.startswith("api #220 moved to the front; it is first in the queue"), moved.stderr)
+        self.assertEqual(self.places(), {"api#220": (1, None), "api#222": (2, True), "api#221": (3, True)})
+        moved = self.review_now(221)                      # asked before, placed since: Go first sends it again
+        self.assertTrue(moved.stdout.startswith("api #221 moved to the front; it is 2nd in the queue"), moved.stderr)
+        self.assertEqual(self.places(), {"api#220": (1, None), "api#221": (2, None), "api#222": (3, True)},
+                         "the asks in press order, then your order")
+        reset = self.box.run([CTL, "queue-order", "reset"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual((reset.returncode, reset.stdout), (0, "Queue back to the automatic order\n"), reset.stderr)
+        self.assertEqual(self.places(), {"api#220": (1, None), "api#221": (2, None), "api#222": (3, None)},
+                         "the asks in press order, then the automatic order")
+        self.assertIn("queue back to the automatic order (from the terminal)", self.box.state_file("actions.log"))
+        self.assertNotIn("placed", self.box.state_file("background/queue.json"))
+        nothing = self.order("api#999")
+        self.assertEqual((nothing.returncode, nothing.stderr), (1, "Nothing of that is queued now.\n"))
+
+    def test_each_group_keeps_its_own_order_and_your_order_beats_the_long_wait(self):
+        stamp = lambda minutes: at(minutes=minutes)["PR_WATCH_NOW"]   # noqa: E731
+        entries = [{"repo": "api", "pr": 1, "lines": 900, "at": stamp(-60), "placed": 1},
+                   {"repo": "api", "pr": 2, "lines": 700, "at": stamp(-60)},      # waited an hour: after yours
+                   {"repo": "api", "pr": 3, "lines": 4, "at": stamp(0), "placed": 0},
+                   {"repo": "api", "pr": 4, "lines": 999, "asked": True, "at": stamp(1)},
+                   {"repo": "api", "pr": 5, "lines": 1, "private": True, "at": stamp(0), "placed": 2},
+                   {"repo": "api", "pr": 6, "lines": 50, "private": True, "at": stamp(0), "placed": 3},
+                   {"repo": "api", "pr": 7, "lines": 1, "private": True, "at": stamp(0)}]
+        config = {"auto_review": {}, "repos": []}
+        self.assertEqual([entry["pr"] for entry in background.in_order(entries, config, T0)], [4, 3, 1, 2, 5, 6, 7],
+                         "Review now, your order, the long wait, the rest; yours after theirs")
+        self.assertIsNone(prwatch.overdue(config, entries[0], T0), "placed: no \"goes first\" of its own")
+
+
 class NoStarve(unittest.TestCase):
     """The maintainer, on a 516-line PR in line for 28 min behind smaller ones: "this is waiting very long time". A PR
     that waited auto_review.max_wait (15 min) or longer goes ahead of the smaller ones, oldest first; Review now still

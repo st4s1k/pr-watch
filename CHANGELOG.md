@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Drag the review queue into any order
+- **Added** Your own order of the review queue. Drag a queued row by its handle (⋮⋮, on hover), or use its Move up /
+  Move down (Tab reaches them; on a phone they always show); the menu-bar panel's queued list has the same. The next
+  pass is the first of your order; a PR that comes in later goes after the ones you placed; Review now and Go first
+  still go to the very front; the running pass does not move, and a private review stays among yours.
+- **Added** Reset to automatic order, under the queue once you placed any. In a terminal:
+  `pr-watch-ctl.sh queue-order <repo> <pr> ... | reset`. Each drop is one line in the actions log ("queue reordered by
+  you: api #12, web #7").
+- **Changed** While you have your own order, the queue shows every PR in it; one that cannot start yet (it waits for
+  its author) shows "–" in place of its number ("waits" in the panel).
+
 ## v1.48.0 · 2026-10-02
 
 ### The menu-bar panel, compact

@@ -29,6 +29,12 @@ Usage:
                                          automatic review on, every PR of yours gets one by itself (a draft too),
                                          and again after each push (the watcher's check, decided as an event:
                                          pushed_mine), once your pushes stop (the wait below, no threads read)
+    background.py order <repo> <pr> [<repo> <pr> ...]
+                                         your own order of the queue (the dashboard's drag, Move up / down): the
+                                         PRs named go in that order, each group apart (the passes on other people's
+                                         PRs, your private reviews); a PR that comes in later goes after them (Review
+                                         now and Go first still go to the very front); `order reset`: back to the
+                                         automatic order
     background.py end-all [--by <who>]   every session, as Stop or Close, and the timer (uninstall.sh, the app's
                                          Quit: nothing closes them later)
     background.py timer                  the time keeper (below); the watcher starts it
@@ -392,13 +398,16 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
                      None)                                # its first time in line: what max_wait counts from
         if why:
             at = stamp(prwatch.clock())
-            front = False
+            front, rank = False, next((entry["placed"] for entry in old if placed(entry)), None)   # your order:
+            if asked or retried:                          # kept across its newer events; a Review now pressed
+                rank = None                               # now: to the very front
             if pressed and not retried:                   # Review now: still first, in press order, no wait
                 asked, at, counts, front = True, pressed.get("at") or at, None, bool(pressed.get("front"))
             entry = dict({"repo": repo["name"], "pr": number, "lines": lines, "why": why, "at": at,
                           "since": since if since and not retried else at},
                          **({"retried": True} if retried else {}), **({"asked": True} if asked else {}),
                          **({"front": True} if front else {}),
+                         **({"placed": rank} if rank is not None else {}),
                          **({"private": True} if private else {}))
             if pushed and not asked and not retried and prwatch.quiet_minutes(config):   # you push: one pass once
                 entry["wait"] = {"since": (waited or {}).get("since") or at, "pushes": True}  # you stop, at the latest
@@ -1116,11 +1125,13 @@ def take_next(config, needs, now, pick=True, skip=(), said=None):
 def in_order(entries, config=None, now=None):
     """The line's order: every pass on someone else's PR before any private review of your own (My PRs: yours never
     makes theirs wait); in each, the ones asked for with Review now first, in the order they were asked for (a tie:
-    the one put in line first; a retry only when Go first sent it there), then the ones that waited auto_review.max_wait or longer (prwatch.overdue), oldest
+    the one put in line first; a retry only when Go first sent it there), then the ones you placed (the dashboard's
+    drag: reorder()) in your order, then the ones that waited auto_review.max_wait or longer (prwatch.overdue), oldest
     first, so smaller ones cannot keep a big one waiting, then smallest first, a retry after its time limit last.
     Without config: no wait counts."""
     def line(group):
         asked = sorted((e for e in group if ahead(e)), key=lambda e: e.get("at") or "")
+        asked += sorted((e for e in group if placed(e)), key=lambda e: e["placed"])
         late = {id(e): prwatch.overdue(config, e, now or prwatch.clock()) for e in group} if config else {}
         old = sorted((e for e in group if e not in asked and late.get(id(e))),   # a tie (the hours began): smallest
                      key=lambda e: (late[id(e)], e.get("lines") or 0, e.get("at") or ""))
@@ -1591,8 +1602,46 @@ def pushed_mine(config, repo, number, head, lines):
 
 def ahead(entry):
     """True for a line entry asked for (Review now, Go first) that goes ahead of the ones that only came in: a retry
-    after its time limit only when Go first sent it to the front (else it waits last, and Go first can move it)."""
-    return bool(entry) and bool(entry.get("asked")) and bool(entry.get("front") or not entry.get("retried"))
+    after its time limit only when Go first sent it to the front (else it waits last, and Go first can move it); not
+    one you placed in your own order since (reorder(): yours wins, and Go first can send it to the front again)."""
+    return bool(entry) and bool(entry.get("asked")) and bool(entry.get("front") or not entry.get("retried")) \
+        and "placed" not in entry
+
+
+def placed(entry):
+    """True for a line entry you put in your own order (reorder()): its "placed" is its rank there."""
+    return isinstance(entry.get("placed"), int) and not isinstance(entry.get("placed"), bool)
+
+
+def reorder(config, keys, by="you"):
+    """Your own order of the queue (the dashboard's drag, Move up / down): keys, "web#78" each, in the order you want
+    them. Each one queued gets its rank ("placed"), each group apart (the others' PRs, your private reviews: one never
+    goes into the other); a queued PR not named loses its rank and goes after the placed ones, as a PR that comes in
+    later does. A Review now or Go first on a placed PR takes it out of your order, to the very front (hurry()).
+    keys None: back to the automatic order. Returns (ok, message); actions.log gets one line."""
+    path = home(config, "queue.json")
+    with locked(path):
+        entries = load(path, [])
+        queued = {f"{entry.get('repo')}#{entry.get('pr')}": entry for entry in entries}
+        if keys is None:
+            changed = [entry for entry in entries if "placed" in entry]
+            for entry in changed:
+                entry.pop("placed")
+            if changed:
+                prwatch.write_json(path, entries)
+            said = "queue back to the automatic order"
+        else:
+            wanted = [key for key in dict.fromkeys(keys) if key in queued]
+            if not wanted:
+                return False, "Nothing of that is queued now."
+            for entry in entries:
+                entry.pop("placed", None)
+            for rank, key in enumerate(wanted):
+                queued[key]["placed"] = rank
+            prwatch.write_json(path, entries)
+            said = "queue reordered by you: " + ", ".join(key.replace("#", " #") for key in wanted)
+    prwatch.log_action(config["state_dir"], f"{said} (from {by})")
+    return True, said[0].upper() + said[1:]
 
 
 def in_line(entry, hours):
@@ -1656,6 +1705,7 @@ def hurry(config, repo, number, front=False):
         mine = [entry for entry in entries if (entry.get("repo"), entry.get("pr")) == (repo["name"], number)]
         for entry in mine:                                # to the end: asked in the same second, press order holds
             entry.update(asked=True, at=stamp(prwatch.clock()), **({"front": True} if front else {}))
+            entry.pop("placed", None)                     # out of your order: to the very front
         prwatch.write_json(path, [entry for entry in entries if entry not in mine] + mine)
 
 
@@ -1755,7 +1805,9 @@ def listing(config):
     "sessions": {"web#77": {name, phase "reviewing"|"open", startedAt, endedAt (its pass's end, or None), endsAt,
     closesAt, asking (since when it may wait for an answer, or None), attach, progress (a running pass's
     progress())}}, "queue": {"web#78": {why "auto"|"hours", at, retried (its one more try after its time limit: only
-    then), asked (Review now: only then), front (Go first sent it to the front from its place in line: only then), place
+    then), asked (Review now: only then), front (Go first sent it to the front from its place in line: only then),
+    placed (you put it in your own order: only then), order (its index in the queue's order, waiting ones too: only
+    while you placed any), place
     (1 = next to start, among the ones that may start now: only for those), others (a private review's: the passes
     on other people's PRs that start before it; only when some do), quietUntil, unanswered, open (while it waits
     for its author: when it starts at the latest, and the reviewer's comments unanswered and open; only then),
@@ -1776,7 +1828,9 @@ def listing(config):
     waiting, place, others = {}, 0, 0
     hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]   # outside them only asks start
     by_name, claims = {repo["name"]: repo for repo in config["repos"]}, prwatch.live_claims(config)
-    for entry in in_order(load(home(config, "queue.json"), []), config):
+    entries = in_order(load(home(config, "queue.json"), []), config)
+    ordered = any(placed(entry) for entry in entries)     # your order: each one's index in it, for the page
+    for index, entry in enumerate(entries):
         quiet = prwatch.quiet_until(config, entry)
         quiet = quiet if quiet and quiet > prwatch.clock() else None
         repo = by_name.get(entry.get("repo")) or {}
@@ -1791,6 +1845,7 @@ def listing(config):
             {"why": entry.get("why"), "at": entry.get("at")}, **({"retried": True} if entry.get("retried") else {}),
             **({"asked": True} if entry.get("asked") else {}), **({"front": True} if entry.get("front") else {}),
             **({"place": place} if ready else {}),
+            **({"placed": True} if placed(entry) else {}), **({"order": index} if ordered else {}),
             **({"private": True} if entry.get("private") else {}),
             **({"waitingSince": stamp(late)} if late else {}),
             **({"others": others} if ready and entry.get("private") and others else {}),
@@ -1810,7 +1865,7 @@ def hhmm(text):
 def main():
     args = sys.argv[1:]
     if not args or args[0] not in ("active", "list", "stop", "close", "review-now", "review-mine", "end-all", "timer",
-                                   "why"):
+                                   "why", "order"):
         sys.exit(__doc__)
     if args[0] == "why":                                  # Claude Code's hook: exit 2 refuses, stderr says why
         try:
@@ -1846,6 +1901,17 @@ def main():
                       f"{hhmm(entry['quietUntil'])} at the latest") if entry.get("quietUntil") else "")
                   + (", its one more try after its time limit" if entry.get("retried") else ""))
         return
+    if args[0] == "order":
+        pairs = args[1:]
+        if pairs == ["reset"]:
+            ok, message = reorder(config, None, by="the terminal")
+        elif pairs and len(pairs) % 2 == 0 and all(re.fullmatch(r"\d+", n) for n in pairs[1::2]):
+            ok, message = reorder(config, [f"{prwatch.find_repo(config, name)['name']}#{n}"
+                                           for name, n in zip(pairs[::2], pairs[1::2])], by="the terminal")
+        else:
+            sys.exit("usage: background.py order <repo> <pr> [<repo> <pr> ...] | order reset")
+        print(message, file=sys.stdout if ok else sys.stderr)
+        sys.exit(0 if ok else 1)
     if args[0] == "end-all":
         for record in sorted(load(home(config, "sessions.json"), {}).values(), key=lambda r: r.get("name") or ""):
             print(end(config, record["repo"], record["pr"], by=args[2] if args[1:2] == ["--by"] and args[2:] else

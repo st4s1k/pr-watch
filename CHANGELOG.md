@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### "Queue", never "line"
+- **Changed** What waits for a review is the queue everywhere: a card says "Queued · 2nd" (or "starts next",
+  "starts at 08:00", "waits until you stop pushing"), its button "Queued"; the panel is "Review queue", empty it says
+  "Nothing queued"; Review now answers "first in the queue"; the tour, the docs and the README say the same.
+
 ## v1.47.2 · 2026-10-02
 
 ### The support bundle has the app's dashboard log; the app says why it could not start

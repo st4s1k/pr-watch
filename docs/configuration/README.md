@@ -97,7 +97,7 @@ More on each:
   - `quiet_minutes`: while the author is working through your unanswered comments, how long a PR must have no new
     event before its pass starts, at most 3 times this long (5). A private review of your own PR (My PRs) after a push
     waits the same way until your pushes stop.
-  - `max_wait`: seconds after which a PR in line goes ahead of smaller ones, oldest first, so they cannot keep a big
+  - `max_wait`: seconds after which a queued PR goes ahead of smaller ones, oldest first, so they cannot keep a big
     one waiting (900, 15 min; 0: always smallest first). Its wait counts only while it could start.
   - `model` (`sonnet`, `opus`) and `effort` (`low` to `max`): what the background session runs with. Default: Claude
     Code's own.

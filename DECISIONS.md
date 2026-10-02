@@ -223,6 +223,11 @@ shipped is in `CHANGELOG.md`.
   front"). A retry after its time limit still waits last, unless Go first sends it.
   Why: the maintainer, on a PR waiting 28 min in line: "do you see a button there saying review now?" (none, and the
   command answered "in line already").
+- **What waits for a review is the queue: "Queued", "Review queue"; never "line".** A card says "Queued · 2nd",
+  its button "Queued"; the panel and the dashboard say "Review queue" and "Nothing queued"; answers say "first in
+  the queue". "Line" stays only for a line of text. The decisions above keep the words as they were said.
+  Why: the maintainer: "in line should be queued", then "gotta replace line with queue i think everywhere for
+  consistency".
 - **A pass starts only if its switches say so at that moment; Review now starts also with its repo's Auto review
   off.** The start step reads config.json again just before a pass starts, the watcher when it writes an event
   line; switching Auto review off (a repo's, or all) takes those PRs off the line at once, never a running pass.

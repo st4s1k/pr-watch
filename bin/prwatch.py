@@ -2783,7 +2783,7 @@ def drop_from_line(config, name, why):
             write_json(path, [entry for entry in entries if entry not in gone])
     for entry in gone:
         log_action(config["state_dir"], f"{entry.get('repo')} PR {entry.get('pr')}: background review dropped from "
-                                        f"the line: {why}")
+                                        f"the queue: {why}")
 
 
 def read_raw():

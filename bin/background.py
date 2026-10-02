@@ -13,18 +13,18 @@ Usage:
                                          On a finished pass it is Close: the window closes now, not 30 min later
                                          (a recheck you asked for there that holds a claim is ended as by Stop).
     background.py close <repo> <pr>      the same
-    background.py review-now <repo> <pr> Review now: puts that PR in line for a pass, ahead of the PRs that only
+    background.py review-now <repo> <pr> Review now: puts that PR in the queue for a pass, ahead of the PRs that only
                                          came in (several asks in press order), decided as its event would be
                                          (nothing new since its last pass, size, daily limit: each says at once
                                          why it does not start; the working hours and its repo's Auto review
                                          switch do not count: you asked), and starts it now when
-                                         no pass runs or starts and the watcher is not paused (in Manual a PR in
-                                         line waits for Check now). On a PR in line already it sends it to the
+                                         no pass runs or starts and the watcher is not paused (in Manual a queued
+                                         PR waits for Check now). On a PR queued already it sends it to the
                                          front ("moved to the front"): its card's Go first. The dashboard's card
                                          has the same button.
     background.py review-mine <repo> <pr> the same for a private review of your own PR (My PRs, bin/selfreview.py:
                                          nothing goes to GitHub): a head not reviewed in private yet, the size and
-                                         daily limits (one in line already: sent to the front of yours, as Go
+                                         daily limits (one queued already: sent to the front of yours, as Go
                                          first); the dashboard's My PRs page has the same button. With
                                          automatic review on, every PR of yours gets one by itself (a draft too),
                                          and again after each push (the watcher's check, decided as an event:
@@ -56,7 +56,7 @@ At the end of each cycle, tick():
     session that ended before its pass did (Claude exited, or someone closed it) is "failed": either way its claim
     is released and its lock dismissed and folded away, so the PR is not left blocked (the lock stays when another
     session has claimed the PR since: that session's lock is the one on it). A pass stopped at its limit is put back
-    in line once, behind the PRs that wait; stopped there a second time, it only notifies: Review now on its card,
+    in the queue once, behind the PRs that wait; stopped there a second time, it only notifies: Review now on its card,
     or its next event, starts another. A Stop you pressed, and a session that failed, are not tried again;
   - a pass with no claim 3 min after its start may be waiting for an answer (a question Claude Code asks before it
     works in a new folder): its card and a notification say so, once;
@@ -66,7 +66,7 @@ At the end of each cycle, tick():
     below is seen;
   - before a queued PR starts, its line is checked again (`watch-prs.py check <repo> <pr>`): a PR marked meanwhile
     at the same head with nothing new since (a pass that ended just after a check read the marks) does not start
-    ("already reviewed at 7a39580", once in actions.log) and leaves the line;
+    ("already reviewed at 7a39580", once in actions.log) and leaves the queue;
   - queued PRs that no longer need a pass (marked, merged, closed) are dropped, and so is the whole queue while
     background sessions are off (automatic review off, auto_review.background false, tmux, claude or the skill
     missing);
@@ -75,7 +75,7 @@ At the end of each cycle, tick():
     someone else's PR may start), in its working hours, with automatic review and its repo on
     (a PR that waited for the hours is decided again then: size and daily limit, and counted). Those switches are
     read again from config.json at that moment, and once more just before the session starts (after the clone,
-    the fetch and the check): one turned off meanwhile starts no pass, and the PR leaves the line with one line
+    the fetch and the check): one turned off meanwhile starts no pass, and the PR leaves the queue with one line
     ("not started: Auto review is off for web since 17:43"). A PR asked for with Review now starts with its repo's
     Auto review off (you asked for it); automatic review off stops it too. The session:
         tmux new-session -d -s pr-watch-<repo>-<pr> -c <folder> -e ... claude "<prompt>" --session-id <uuid>
@@ -93,7 +93,7 @@ At the end of each cycle, tick():
     its own, one per pass (own_copy()), removed when its session closes. Before each start `git fetch origin` there, so the pass compares with today's main; the first
     clone and the fetch run outside the lock, so a release or a Stop does not wait for them. A Claude Code that is
     not logged in (`claude auth status`) is "not started", not left at its login screen.
-    A PR that could not start stays in line and is tried again at the next cycle; each reason is said once
+    A PR that could not start stays queued and is tried again at the next cycle; each reason is said once
     (failing.json). A folder, clone or fetch that fails holds back only that repo's PRs: another repo's PR starts;
     a start that fails for every PR (not logged in, tmux) waits for the next cycle. One start at a time (start.lock):
     a cycle's, or Review now's, which does not wait for the next cycle.
@@ -1222,7 +1222,7 @@ def settle_one(config, sessions, name, now):
         failed(config, record, "warning", over, f"tmux {name}{note}",
                OVER_HINT.format(off=POSTED_NOTHING if private else CAME_OFF, then=then))
         return [(f"{over} (tmux {name}){note}"
-                 + ("; in line again, once" if again else "; stopped there twice, not tried again"),
+                 + ("; queued again, once" if again else "; stopped there twice, not tried again"),
                  f"{short}: review stopped after {record['limit']} min{more}")]
     if record.get("begun") or claims_of(config, record["session"]):   # a private pass holds no claim
         record.pop("asking", None)
@@ -1452,7 +1452,7 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
         return False, f"{short}: its review runs already", False
     hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]
     if ahead(found["queue"].get(key)):
-        return True, f"{short} is in line already", False
+        return True, f"{short} is queued already", False
     claim = prwatch.live_claims(config).get((repo["name"], number))
     if claim:
         return False, f"{short}: session {str(claim.get('session'))[:8]} reviews it now", False
@@ -1471,7 +1471,7 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
         with turn:
             waiting = listing(config)["queue"].get(key)   # pressed twice: the first press moved it already
             if ahead(waiting):
-                return True, f"{short} is in line already", False
+                return True, f"{short} is queued already", False
             if waiting and waiting.get("why") == "auto":
                 return hurried(waiting)
     pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "state,isDraft,author",
@@ -1490,7 +1490,7 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
     with turn:                                            # the daily limit, and the line, one press at a time
         waiting = listing(config)["queue"].get(key)       # put in line meanwhile: the same card on two pages, a push
         if ahead(waiting):
-            return True, f"{short} is in line already", False
+            return True, f"{short} is queued already", False
         if waiting and waiting.get("why") == "auto":
             return hurried(waiting)
         auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines, hours=False)   # you asked:
@@ -1525,12 +1525,12 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
         return False, f"{short}: its review runs already", False
     hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]
     if ahead(found["queue"].get(key)):
-        return True, f"{short} is in line already", False
+        return True, f"{short} is queued already", False
     if in_line(found["queue"].get(key), hours):           # Go first: in line already, sent to the front
         with turn:
             waiting = listing(config)["queue"].get(key)
             if ahead(waiting):
-                return True, f"{short} is in line already", False
+                return True, f"{short} is queued already", False
             if in_line(waiting, hours):
                 hurry(config, repo, number, front=True)
                 prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review sent to the "
@@ -1582,7 +1582,7 @@ def pushed_mine(config, repo, number, head, lines):
     if auto:
         prwatch.count_auto(config)
         said = queue(config, repo, number, lines, "auto", private=True, pushed=True)
-        return [(f"{tag}: {event}: private review in line", None)] + said
+        return [(f"{tag}: {event}: private review queued", None)] + said
     if text.startswith(prwatch.OUTSIDE):
         queue(config, repo, number, lines, "hours", private=True, pushed=True)   # a push at 07:58 and one at 08:02:
         return [(f"{tag}: {event}: private review when the working hours start", None)]   # one pass
@@ -1613,9 +1613,9 @@ def next_start(config, key, short, first):
     """Review now's (message, start) for a PR just put in line: its place there, in press order behind the PRs
     asked for before it (Review now on several cards)."""
     if prwatch.off_state(config):
-        return f"{short} is in line: its review starts at {first} after you power the watcher on", False
+        return f"{short} is queued: its review starts at {first} after you power the watcher on", False
     if prwatch.pause_state(config):
-        return f"{short} is in line: its review starts at {first} after you resume", False
+        return f"{short} is queued: its review starts at {first} after you resume", False
     found = listing(config)
     place = (found["queue"].get(key) or {}).get("place") or 1
     ahead = [other.replace("#", " #") for other, entry in found["queue"].items() if entry.get("place") == place - 1]
@@ -1623,13 +1623,13 @@ def next_start(config, key, short, first):
     start = not runs and not starting(config)             # starting: another PR's clone or fetch runs
     others = (found["queue"].get(key) or {}).get("others")
     if others:                                            # your own PR: the others' reviews go first
-        return f"{short} is in line: after the others' reviews ({others})", start
+        return f"{short} is queued: after the others' reviews ({others})", start
     if place > 1 and ahead:
-        return f"{short} is {ordinal(place)} in line: it starts at {first} after {ahead[0]}", start
+        return f"{short} is {ordinal(place)} in the queue: it starts at {first} after {ahead[0]}", start
     if runs:
-        return f"{short} is first in line: it starts at {first} after the review that runs now", False
+        return f"{short} is first in the queue: it starts at {first} after the review that runs now", False
     if not start:
-        return f"{short} is first in line: it starts at {first} after the review starting now", False
+        return f"{short} is first in the queue: it starts at {first} after the review starting now", False
     return f"{short}: review starting in the background", True
 
 
@@ -1639,10 +1639,10 @@ def ordinal(number):
 
 def fronted(said, short):
     """next_start()'s (message, start) for a PR Go first sent to the front: "web #78 moved to the front; it is 2nd
-    in line: it starts at the first check after web #77"."""
+    in the queue: it starts at the first check after web #77"."""
     message, start = said
     rest = message[len(short):]
-    if rest.startswith(" is "):                           # "web #78 is 2nd in line: it starts ..."
+    if rest.startswith(" is "):                           # "web #78 is 2nd in the queue: it starts ..."
         return f"{short} moved to the front; it{rest}", start
     return f"{short} moved to the front: {rest.lstrip(': ')}", start
 

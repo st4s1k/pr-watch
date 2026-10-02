@@ -8,7 +8,7 @@ Back to the [README](../../README.md).
 **Take the tour.** After the first setup the dashboard walks you through itself: the page dims, one part stays lit,
 and a small card says what it is. The essentials first, then Settings: it opens by itself and stops at each section,
 its key field lit, then Search and the Save bar; it closes again and saves nothing. Then an optional **More**. **Next** / **Back** or the arrow
-keys; **Skip tour** or Escape ends it. A stop with nothing to show yet (no PR in Your turn, nothing in line, nothing
+keys; **Skip tour** or Escape ends it. A stop with nothing to show yet (no PR in Your turn, nothing queued, nothing
 lately) shows an example tagged **Example**, for that stop only. Again any time from ⚙ Settings → **Take the tour**, or the app's menu.
 
 ## Everyday actions
@@ -80,18 +80,18 @@ stopped or failed.
 
 - It goes ahead of the PRs that only came in (several cards: in the order you press them), and starts at once when no
   other review runs. Each card says its place.
-- It starts at any hour: the working hours pace only what runs by itself. The button reads **In line** until it starts.
-- A card already in line has **Go first** instead: it sends that PR to the front, as Review now would, and its card
+- It starts at any hour: the working hours pace only what runs by itself. The button reads **Queued** until it starts.
+- A card already queued has **Go first** instead: it sends that PR to the front, as Review now would, and its card
   says **you sent it to the front**. The review that runs goes on. On **My PRs** it moves yours ahead of your others.
 - With nothing new since its last pass (main that moved after your approval is not new), or over the size or the daily
   limit, it does not start, and the card says why at once.
 
-**See what reviews next.** The **Review line** panel, above Repos. Reviews run one at a time.
+**See what reviews next.** The **Review queue** panel, above Repos. Reviews run one at a time.
 
 - First the pass running now: its step and since when. Then the PRs in the order they start, numbered, each with why
   it is there or what it waits for ("Review now", "waits for its author until 15:40", "starts at 08:00", "private").
 - A click on a row goes to its card, on its repo's tab or My PRs when the tab you are on does not show it.
-- Under it, with a daily limit set: "4 of 10 passes today". With nothing running or waiting: "Nothing in line".
+- Under it, with a daily limit set: "4 of 10 passes today". With nothing running or waiting: "Nothing queued".
 
 **Review your own PR, in private.** The **My PRs** tab, after the repo tabs: your open PRs in the watched repos.
 
@@ -101,7 +101,7 @@ stopped or failed.
   opens or folds it; the page keeps that until the card's word changes. The line under **My PRs** counts them:
   *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - **Review now** on one runs the same review as for others' PRs, but nothing goes to GitHub: no lock, no comment, no
-  approval, no status. It starts after the others' reviews waiting in line (the card says so), never before
+  approval, no status. It starts after the others' reviews in the queue (the card says so), never before
   them. Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings.
 - The findings show per file: what is wrong, a small fix, a link to the line on GitHub; a long fix folds, **Show
   all** opens it. Mark each **Done** or **Not relevant**; the tab's count is the PRs with findings still open.
@@ -118,7 +118,7 @@ stopped or failed.
 - With automatic review on, every PR of yours gets a private review by itself (a draft too), and again after each
   push, in the working hours, within the size and daily limits. The card then says what the push fixed and what is
   new. **Review now** is there for a PR you want sooner.
-- It counts toward the daily limit, and runs one at a time with the other reviews, after the ones waiting in line.
+- It counts toward the daily limit, and runs one at a time with the other reviews, after the ones waiting in the queue.
 
 **Change the look.** The theme button next to ⚙ Settings, or ⚙ Settings → **Theme**, in two groups:
 
@@ -313,7 +313,7 @@ reviewed now.
   after hours); **Check now**, the pause / play icon, and the two switches.
 - **Your turn**, **Ready for your approval** and **Reviewing now** (its step and progress): 5 rows each, with
   **Review**, **Approve** or **Terminal**.
-- The **Review line**, compact: the pass running, then the PRs in line; a row opens its card on the dashboard.
+- The **Review queue**, compact: the pass running, then the queued PRs; a row opens its card on the dashboard.
 - A new release, with **Update**.
 - At the foot: **Dashboard**, **Logs**, **Errors**, **Settings** and a red **Quit**.
 

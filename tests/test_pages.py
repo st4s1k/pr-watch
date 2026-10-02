@@ -3014,11 +3014,11 @@ class Pages(unittest.TestCase):
                 " state.repos.forEach(r => r.prs = []); state.myPrs = []; state.timeline = [];"
                 " state.background = Object.assign({}, state.background, {running: []}); render(); 0")
         self.assertEqual(page.js("[document.querySelectorAll('#prs .card').length, $('lineList').textContent, $('timeline').textContent.trim()]"),
-                         [0, "Nothing in line", "Nothing yet"], "the page has nothing to show")
+                         [0, "Nothing queued", "Nothing yet"], "the page has nothing to show")
         page.js("startTour()")
         self.assertEqual(page.js("tourSteps.filter(s => !s.settings).length"), 10, "every stop is shown, also A PR.")
         examples = {"A PR.": "An example: your turn is empty right now.",
-                    "The review line.": "An example: nothing is in line right now.",
+                    "The review queue.": "An example: nothing is queued right now.",
                     "Recent.": "An example: nothing happened lately."}
         seen = []
         for part in (0, 1):
@@ -3049,11 +3049,11 @@ class Pages(unittest.TestCase):
                                                 "(document.querySelector('.tourex .extag'))")
                         with self.subTest(theme=theme):
                             self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
-        self.assertEqual(seen, ["A PR.", "The review line.", "Recent."])
+        self.assertEqual(seen, ["A PR.", "The review queue.", "Recent."])
         page.key("Escape", 27)
         self.assertEqual(page.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden, $('lineList').textContent,"
                                  " getComputedStyle(document.querySelector('.band.me .clear')).display, sent]"),
-                         [0, True, "Nothing in line", "block", []], "gone after the tour; nothing sent")
+                         [0, True, "Nothing queued", "block", []], "gone after the tour; nothing sent")
         self.assertEqual(self.box.mutations(), [])
         self.assertEqual(page.errors(), [])
 
@@ -4068,11 +4068,11 @@ class Pages(unittest.TestCase):
         page.click("#pr-api-215 [data-revnow]")           # at once: not held back by the first card's request
         self.assertEqual(page.wait("Object.keys(took).length === 2 && took"),
                          {"209": "api #209: review starting in the background",
-                          "215": "api #215 is 2nd in line: it starts at the first check after api #209"},
+                          "215": "api #215 is 2nd in the queue: it starts at the first check after api #209"},
                          "both answered while the start's fetch still waits, in press order")
         self.assertEqual(page.wait(f"{line(215)}.includes('2nd') && {line(215)}"),
-                         "Review queued · 2nd in line · starts after api #209")
-        self.assertEqual([page.js(button(209)), page.js(button(215))], ["In line", "In line"])
+                         "Review queued · 2nd · starts after api #209")
+        self.assertEqual([page.js(button(209)), page.js(button(215))], ["Queued", "Queued"])
         open(go, "w").close()
         self.assertTrue(box.wait_for(lambda: "pr-watch-api-209" in box.state_file("background/sessions.json")),
                         "the first pressed starts first")
@@ -4104,14 +4104,14 @@ class Pages(unittest.TestCase):
         buttons = "[...document.querySelectorAll('#prs .acts .revnow')].map(b => [b.closest('.card').id, b.textContent, b.disabled])"
         self.assertEqual(page.js(buttons), [["pr-api-215", "Go first", False]], "none on the card being reviewed")
         self.assertEqual(page.js("document.querySelector('#pr-api-215 .acts .revnow').title"),
-                         "Review this one next, ahead of the others in line")
+                         "Review this one next, ahead of the others in the queue")
         page.click("#pr-api-215 [data-revnow]")
         self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
-                         "api #215 moved to the front; it is first in line: it starts at the first check after the "
+                         "api #215 moved to the front; it is first in the queue: it starts at the first check after the "
                          "review that runs now")
         page.wait("(document.querySelector('#pr-api-215 .bgline.queued') || {}).textContent === "
                   "'Review queued · you sent it to the front · starts after api #209'")
-        self.assertEqual(page.js(buttons), [["pr-api-215", "In line", True]])
+        self.assertEqual(page.js(buttons), [["pr-api-215", "Queued", True]])
         self.assertNotIn("passEndedAt", json.loads(box.state_file("background/sessions.json"))["pr-watch-api-209"])
         page.js("location.hash = '#my-prs'")
         page.wait("!!document.querySelector('.minecard [data-revmine]')")
@@ -4157,14 +4157,14 @@ class Pages(unittest.TestCase):
         page.js("post = realPost")
         page.click("#pr-api-215 [data-revnow]")
         self.assertEqual(page.wait(f"{line} && {line}"), "Review queued · starts after api #209")
-        self.assertEqual(page.js(button), ["In line", True])
+        self.assertEqual(page.js(button), ["Queued", True])
         self.assertIsNone(page.js(refused), "a press that works says no more why not")
         entry = json.loads(box.state_file("background/queue.json"))
         self.assertEqual([(e["pr"], e.get("asked")) for e in entry], [(215, True)])
         page.js("window.before = true; location.reload()")   # the queue entry is on the server; the new page, not this one
         self.assertEqual(page.wait(f"!window.before && document.getElementById('pr-api-215') && {line}"),
                          "Review queued · starts after api #209")
-        self.assertEqual(page.js(button), ["In line", True])
+        self.assertEqual(page.js(button), ["Queued", True])
         notes = "[...document.querySelectorAll('#pr-api-215 .pills .note')].map(n => n.textContent)"
         outside = ("state.autoReview.hours = {active: false, from: '08:00'}; allPrs().find(p => p.number === 215)"
                    ".review = {auto: false, text: 'notify only (outside 08:00–23:00)'}")
@@ -4177,7 +4177,7 @@ class Pages(unittest.TestCase):
         with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # web #81 asked for first: 215 is 2nd
             json.dump(entry + [dict(entry[0], repo="web", pr=81, at="2000-01-01T00:00:00Z")], out)
         page.js("load()")
-        self.assertEqual(page.wait(f"{line}.includes('2nd') && {line}"), "Review queued · 2nd in line · starts after web #81")
+        self.assertEqual(page.wait(f"{line}.includes('2nd') && {line}"), "Review queued · 2nd · starts after web #81")
         with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:   # nothing runs: it starts
             json.dump({}, out)
         with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
@@ -5276,7 +5276,7 @@ class Pages(unittest.TestCase):
         page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
         page.js("load = () => Promise.resolve(); 0")      # what the test sets stays
         side = "[...document.querySelectorAll('.side > section > h2')].map(h => h.textContent)"
-        self.assertEqual(page.js(side)[:2], ["Review line", "Repos"], "above Repos")
+        self.assertEqual(page.js(side)[:2], ["Review queue", "Repos"], "above Repos")
         page.js(self.LINE + "; render(); 0")
         rows = "[...document.querySelectorAll('#lineList .item')].map(r => [r.querySelector('.pos').textContent, r.querySelector('.what').textContent, r.querySelector('.lwhy').textContent])"
         found = page.js(rows)
@@ -5349,7 +5349,7 @@ class Pages(unittest.TestCase):
                     self.assertGreaterEqual(contrast(hexed(colour), hexed(panel)), 4.5, (sel, colour, panel))
         page.js("state.repos.forEach(r => r.prs.forEach(p => { delete p.queued; delete p.background; }));"
                 " state.myPrs.forEach(p => { delete p.queued; }); state.background.running = []; state.autoReview.maxPerDay = null; renderLine(); 0")
-        self.assertEqual(page.js("document.getElementById('lineList').textContent"), "Nothing in line", "never hidden")
+        self.assertEqual(page.js("document.getElementById('lineList').textContent"), "Nothing queued", "never hidden")
         self.assertEqual(page.errors(), [])
         mine = self.page(f"{self.url}#my-prs/api/199", ready="!!document.querySelector('.minecard')")
         self.assertEqual(mine.wait("document.querySelector('#mine-api-199.flash') && tab"), ":mine", "the panel's link to a private one")
@@ -5377,7 +5377,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([row[:2] for row in found], [["", "api #209"], ["1", "web #81"], ["2", "api #215"], ["3", "api #199"],
                                                       ["4", "web #80"]])
         self.assertEqual([row[2] for row in found], ["#api/209", "#web/81", "#api/215", "#my-prs/api/199", "#web/80"])
-        self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pband > h2')].pop().textContent"), "Review line",
+        self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pband > h2')].pop().textContent"), "Review queue",
                          "under the PR list")
         self.assertIn("4 of 10 passes today", page.js("document.querySelector('.pline').textContent"))
         for theme in THEMES:
@@ -5391,8 +5391,48 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[...document.querySelectorAll('.pline *')].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5).length"), 0)
         page.js("state.repos.forEach(r => r.prs.forEach(p => { delete p.queued; delete p.background; }));"
                 " state.myPrs.forEach(p => { delete p.queued; }); state.background.running = []; state.autoReview.maxPerDay = null; renderPanel(); 0")
-        self.assertEqual(page.js("document.querySelector('.pline').textContent"), "Nothing in line")
+        self.assertEqual(page.js("document.querySelector('.pline').textContent"), "Nothing queued")
         self.assertEqual(page.errors(), [])
+
+    # "line" for a PR waiting for a review; a line of text ("the line under it", "the line on GitHub") stays
+    OLD_WORD = re.compile(r"\bin line\b|\breview line\b|\bthe line\b(?! (under|on GitHub|on the setup|on top|goes at))", re.I)
+
+    def test_what_waits_for_a_review_is_the_queue_never_the_line(self):
+        """The maintainer: "in line should be queued", then "gotta replace line with queue i think everywhere for
+        consistency". The cards say Queued (its button too), the panel and the dashboard say Review queue and
+        Nothing queued; no "in line", "Review line", "the line" or "first in line" on the pages, the tour or the docs."""
+        read = ("[document.body.innerText, ...[...document.querySelectorAll('[title]')].map(e => e.title),"
+                " ...TOUR.flat().map(s => s.title + ' ' + s.text + ' ' + ((s.example || {}).say || ''))].join('\\n')")
+        page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
+        page.js("load = () => Promise.resolve(); 0")      # what the test sets stays
+        page.js(self.LINE + "; (() => { const pr = (r, n) => state.repos.find(x => x.name === r).prs.find(p => p.number === n);"
+                " pr('web', 81).turn = 'me'; })(); render(); 0")
+        self.assertEqual(page.js("document.querySelector('#lineBox > h2').textContent"), "Review queue")
+        self.assertEqual(page.js("document.querySelector('#pr-web-81 .revnow').textContent"), "Queued", "Review now's answer")
+        self.assertIn("Queued for a background review", page.js("document.querySelector('#pr-web-81 .revnow').title"))
+        self.assertEqual(page.js("[mineLineText({place: 2}, () => '08:00'), mineLineText({}, () => '08:00'),"
+                                 " mineLineText({why: 'hours'}, () => '08:00'), mineLineText({others: 2}, () => '08:00'),"
+                                 " mineQuietText(new Date(Date.now() + 600000).toISOString()).split(' · ').slice(0, 2).join(' · ')]"),
+                         ["Queued · 2nd", "Queued · starts next", "Queued · starts at 08:00",
+                          "Queued · after the others' reviews (2)", "Queued · waits until you stop pushing"])
+        page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.queued) p.queued.place = 2; })); renderPrs(); 0")
+        self.assertIn("Review queued · 2nd · starts after", page.js("document.querySelector('#pr-web-81 .bgline.queued').textContent"))
+        texts = [page.js(read)]
+        page.js("chooseTab(MINE_TAB); 0")
+        texts.append(page.wait("document.querySelector('.minecard') && " + read))
+        self.assertEqual(page.errors(), [])
+        panel = self.panel()
+        panel.js(self.LINE + "; renderPanel(); 0")
+        texts.append(panel.js(read))
+        self.assertEqual(panel.js("[...document.querySelectorAll('#panelBody .pband > h2')].pop().textContent"), "Review queue")
+        for text in texts:
+            self.assertEqual([m.group(0) for m in self.OLD_WORD.finditer(text)], [], "the pages")
+        docs = [os.path.join(REPO, "README.md")] + [os.path.join(folder, name) for folder, _, names in
+                                                    os.walk(os.path.join(REPO, "docs")) for name in names if name.endswith(".md")]
+        for path in docs:
+            with open(path) as source:
+                found = [m.group(0) for m in self.OLD_WORD.finditer(source.read())]
+            self.assertEqual(found, [], os.path.relpath(path, REPO))
 
     def test_the_panel_shows_the_chip_the_controls_and_the_bands(self):
         """The head (title, open the dashboard, the chip), Check now, Pause and the interval, the two switches; then
@@ -5414,7 +5454,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("$('panelOpen').getAttribute('href')"), f"/?t={self.token}")
         self.assertEqual(page.js("[...document.querySelectorAll('.pband')].map(b => [b.querySelector('h2').textContent,"
                                  " [...b.querySelectorAll('.prow')].map(r => r.querySelector('.tag').textContent + r.querySelector('.num').textContent)])"),
-                         [["Your turn 2", ["api#215", "api#209"]], ["Reviewing now 1", ["api#214"]], ["Review line", []]])
+                         [["Your turn 2", ["api#215", "api#209"]], ["Reviewing now 1", ["api#214"]], ["Review queue", []]])
         row = "(n => [...document.querySelectorAll('.prow')].find(r => r.querySelector('.num').textContent === '#' + n))"
         [href, target, why, age] = page.js(f"""(() => {{ renderPanel(); const r = {row}(209);   // drawn and read in one go: a minute may turn meanwhile
             return [r.querySelector('.num').href, r.querySelector('.num').target, r.querySelector('.why').textContent,

@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The working hours move into the check menu
+- **Changed** The working hours' switch and times left the controls row for the chip's **every 1m ▾** menu, at its
+  top. With them on, the menu has two lists, **inside: check every** and **outside: check every**, each with its
+  own in force lit; off, it says **off: the same at any hour** and has one **check every** list.
+- **Changed** The pill says the hours too: **every 1m · 08–19** (**08:30–19:00** when not whole hours; all day:
+  none). Outside them, as before, the moon and the after-hours interval.
+- **Changed** The controls row keeps two named switches, Notifications and Automatic review, with a line between
+  them. Outside the hours the line under Automatic review says **waits until 08:00**; "paused" is only Pause's.
+- **Changed** The tour's Working hours stop opens the check menu and lights the hours there. The menu-bar panel's
+  chip has the same menu.
+
 ## v1.46.0 · 2026-10-02
 
 ### open-channel ships with pr-watch

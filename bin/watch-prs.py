@@ -376,7 +376,7 @@ def check_with_count(config, repo, only=None):
 
 
 WAITING = "PRs waiting for a review pass (one at a time, smallest first, in that repo's folder):"
-PAUSED = ("PRs waiting for a review pass, for reference only: automatic review is {text} (outside {window}), so "
+PAUSED = ("PRs waiting for a review pass, for reference only: automatic review {text} (outside {window}), so "
           "review one only when the person asks:")
 
 

@@ -26,33 +26,31 @@
   font-size: 12.5px; font-weight: 650; white-space: nowrap; cursor: pointer; }
 #everyBtn:hover { background: var(--line); }
 #everyBtn .caret { margin-left: 4px; font-size: 11px; color: var(--muted); }
-#everyMenu { width: max-content; padding: 4px; border-radius: 10px; }
-#everyMenu button { padding: 5px 14px; font-size: 13px; font-weight: 550; color: var(--text); }
+/* the check menu: the working hours on top (switch, from / to), then the interval lists ("inside" and "outside" with
+   the hours on, one with them off) as compact rows, the one in force highlighted */
+#everyMenu { width: 250px; padding: 6px 4px; border-radius: 12px; }
+#everyMenu .msec { padding: 6px 12px 3px; font-size: 11.5px; font-weight: 650; color: var(--muted); }
+#everyMenu .hours { display: flex; gap: 10px; padding: 2px 12px 8px; border-bottom: 1px solid var(--line); }
+#everyMenu .ilist { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 8px 6px; }
+#everyMenu .ilist button { width: auto; padding: 4px 8px; border-radius: 7px; font-size: 12.5px; font-weight: 550; color: var(--text); }
+#everyMenu .ilist button.sel { background: var(--hl-bg); color: var(--hl); }
 /* outside the working hours the pill says the after-hours interval, with a moon, in a muted night tint */
 #everyBtn.night { background: color-mix(in srgb, var(--blue) 16%, var(--grey-bg)); }
 #everyBtn.night:hover { background: color-mix(in srgb, var(--blue) 24%, var(--grey-bg)); }
 #everyBtn .moon { width: 11px; height: 11px; margin-right: 4px; vertical-align: -1px; color: var(--muted); }
-#everyMenu .msec { padding: 4px 14px 2px; font-size: 11.5px; font-weight: 650; color: var(--muted); }
-#everyMenu .msec + button { margin-top: 0; } #everyMenu button + .msec { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 6px; }
 .every.busy { opacity: .5; pointer-events: none; }
 .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 14px;
   padding: 10px 12px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); }
 .sep { width: 1px; height: 24px; background: var(--line); }
-.controls .auto { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }   /* the switch and its hours move to a new line together */
+.controls .auto { display: inline-flex; align-items: center; }   /* the panel hides it: its own rows have the switch */
 /* today's count sits under the switch's name, so it takes no room in the row */
 .autocount { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .autocount.full { color: var(--amber); }
 .hours { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
-.hours input { width: 46px; padding: 3px 0; border-radius: 7px; border: 1px solid var(--line); background: var(--bg);
+.hours input { width: 50px; padding: 3px 0; border-radius: 7px; border: 1px solid var(--line); background: var(--bg);
   color: var(--text); font: inherit; font-variant-numeric: tabular-nums; text-align: center; }
 .hours.busy { opacity: .5; pointer-events: none; }
-.hours .state { margin-left: 4px; font-variant-numeric: tabular-nums; }
 .hours .times { display: inline-flex; align-items: center; gap: 4px; } .hours .times[hidden] { display: none; }
-.hours.off .state { margin-left: 0; white-space: nowrap; }   /* off: "always" in place of the two times */
-.hours .state.on { color: var(--green); }
-/* narrower than the page's full width a "paused until" state takes two short lines ("paused until", "tomorrow 08:00"),
-   so the row keeps to one */
-@media (max-width: 1099px) { .hours .state { max-width: 8.5em; line-height: 1.2; } }
 #runBtn svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; }
 .strip { display: none; margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; background: var(--amber-bg); color: var(--amber);
   font-weight: 600; align-items: center; gap: 10px; }
@@ -65,10 +63,9 @@ button.power.on { color: var(--green); border-color: var(--green); }
    narrow and the separators go; the strip's Power on keeps its words */
 .controls.tight #powerBtn { padding-left: 7px; padding-right: 7px; } .controls.tight #powerBtn span { display: none; }
 .controls.tight #powerBtn + .sep { display: none; }
-.controls.tighter { gap: 7px; } .controls.tighter > .sep { display: none; }
-/* still too wide (the hours' switch, a "paused until" state, Resume): the Automatic review group closes up */
-.controls.tightest { gap: 5px; } .controls.tightest .auto { gap: 6px; }
-.controls.tightest .hours { gap: 2px; } .controls.tightest .hours input { width: 40px; }
+.controls.tighter { gap: 7px; } .controls.tighter > .sep:not(.swsep) { display: none; }   /* the switches keep theirs */
+/* still too wide (Resume): the gaps close up */
+.controls.tightest { gap: 5px; }
 /* Shut down: every other control waits for Power on */
 .controls.off > :not(#powerBtn):not(.sep), .every.off { opacity: .45; pointer-events: none; }
 .dialog .pick { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
@@ -713,8 +710,18 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
         <circle class="fg" id="ringFg" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"/></svg>
       <span class="hand" aria-hidden="true"></span><span class="text" id="chipText">…</span><span class="next" id="chipNext"></span>
       <div class="every" id="everyPick">
-        <button id="everyBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="everyMenu"></button>
-        <div class="menu" id="everyMenu" role="menu" aria-label="Check PRs every" title="" hidden></div>
+        <button id="everyBtn" aria-haspopup="true" aria-expanded="false" aria-controls="everyMenu"></button>
+        <div class="menu" id="everyMenu" role="group" aria-label="Checking: working hours and how often" title="" hidden>
+          <div class="msec" id="hoursHead">Working hours</div>
+          <div class="hours" id="autoHours" role="group" aria-labelledby="hoursHead">
+            <label class="switch small" id="hoursSw"><input type="checkbox" id="hoursOn" aria-label="Working hours"><span class="track"></span></label>
+            <span class="times" id="hoursTimes"><input id="hoursFrom" aria-label="Working hours from (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
+            <span aria-hidden="true">–</span>
+            <input id="hoursTo" aria-label="Working hours to (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false"></span>
+            <span class="state" id="hoursState"></span>
+          </div>
+          <div id="everyLists"></div>
+        </div>
       </div>
     </div>
     <div class="hright">
@@ -738,17 +745,11 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
     <label class="switch" id="notifySw" title="A macOS notification for each new PR event and each error (a critical error always notifies)">
       <input type="checkbox" id="notify"><span class="track"></span><span>Notifications</span>
     </label>
+    <span class="sep swsep"></span>
     <span class="auto">
       <label class="switch" id="autoSw">
         <input type="checkbox" id="autoReview"><span class="track"></span><span>Automatic review<span class="autocount" id="autoCount"></span></span>
       </label>
-      <span class="hours" id="autoHours" role="group" aria-label="Working hours">
-        <label class="switch small" id="hoursSw"><input type="checkbox" id="hoursOn" aria-label="Working hours"><span class="track"></span></label>
-        <span class="times" id="hoursTimes"><input id="hoursFrom" aria-label="Working hours from (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">
-        <span aria-hidden="true">–</span>
-        <input id="hoursTo" aria-label="Working hours to (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false"></span>
-        <span class="state" id="hoursState"></span>
-      </span>
     </span>
   </div>
 
@@ -1175,7 +1176,7 @@ function renderHeader() {
     + ((state.background || {}).active ? "; a pass already running finishes (Stop on its card ends it)." : ".");
   showHours(false);
   const count = $("autoCount");
-  count.textContent = ar.enabled && ar.maxPerDay ? `${ar.today} / ${ar.maxPerDay} today` : "";
+  count.textContent = ar.enabled ? [ar.maxPerDay ? `${ar.today} / ${ar.maxPerDay} today` : "", hoursWait() && "waits " + hoursWait()].filter(Boolean).join(" · ") : "";
   count.className = "autocount" + (ar.enabled && ar.maxPerDay && ar.today >= ar.maxPerDay ? " full" : "");
   const strip = $("pausedStrip");                     // while paused: how long
   if (paused && !off) {
@@ -1199,7 +1200,7 @@ function renderPower(off) {                           // Shut down / Power on, f
   $("powerBtn").title = off ? "Start the watcher again: PR checks, reviews and updates" + (Number(w.interval) === 0 || w.paused ? "" : ", and a check at once")
     : "Stop everything: PR checks, reviews and updates, also after a restart, until you power it on";
   $("controls").classList.toggle("off", off); $("everyPick").classList.toggle("off", off);
-  if (off) closeEveryMenu(false);
+  if (off && !tourShown()) closeEveryMenu(false);         // the tour's hours stop keeps it open
   document.querySelectorAll("#controls > :not(#powerBtn):not(.sep), #everyPick").forEach(el => {
     el.inert = off;
     if (off) el.setAttribute("aria-disabled", "true"); else el.removeAttribute("aria-disabled");
@@ -1218,7 +1219,7 @@ function fitPower() {                                 // the row keeps to one li
 }
 addEventListener("resize", () => { if (state) fitPower(); });
 
-function showHours(force) {                           // the from / to fields keep what is typed in them until it is saved
+function showHours(force) {                           // in the check menu; the from / to fields keep what is typed in them until it is saved
   const h = (state.autoReview || {}).hours;
   if (!h) return;
   const on = h.on !== false;                             // off: always working; the times are kept for when it goes on
@@ -1226,16 +1227,19 @@ function showHours(force) {                           // the from / to fields ke
   $("hoursOn").checked = on;
   $("hoursTimes").hidden = !on;
   $("autoHours").classList.toggle("off", !on);
-  $("hoursState").textContent = on ? h.text : "always";
-  $("hoursState").className = "state" + (on && h.active ? " on" : "");
+  $("hoursState").textContent = on ? "" : "off: the same at any hour";   // on: the pill and Automatic review's line say where it stands
   const slow = Number(h.afterEvery ?? 3600);
   $("hoursSw").title = on ? "Working hours on: checks slow down and reviews wait outside these hours. Switch off to work always"
     : "Working hours off: always working, at any hour. Switch on to slow down and wait outside set hours";
   $("autoHours").title = !on ? "Always working: checks at the interval, notifications and automatic review at any hour."
     : `Working hours: ${h.window === "all day" ? "all day" : "from " + h.from + " to " + h.to} (local time, 24 h; `
     + "the same time twice: all day). Inside: checks, notifications and automatic review as set. Outside: "
-    + (slow ? `a check every ${timeText(slow)}, no notifications; set it to Manual for none by itself (the countdown's button or ⚙ Settings).` : "no checks by itself, only Check now (Manual; the countdown's button or ⚙ Settings).");
+    + (slow ? `a check every ${timeText(slow)}, no notifications; Manual below for none by itself.` : "no checks by itself, only Check now (Manual).");
 }
+const hoursWait = () => {                              // outside the hours: "until tomorrow 08:00" (its text: "waits until …"), else ""
+  const h = (state.autoReview || {}).hours || {};
+  return h.on !== false && h.active === false ? String(h.text || "").replace(/^waits /, "") : "";
+};
 async function saveHours(e) {                          // on change (Enter or leaving the field, or the switch); a wrong time is refused
   const on = $("hoursOn").checked;
   const early = e && e.target === $("hoursOn") ? () => {  // the switch: shown at once, the server's answer follows
@@ -1254,25 +1258,33 @@ function everyText(seconds) {                           // the chip's pill: "man
 }
 const EVERY = [[0, "manual", "Only when you press Check now"], [60, "1 min"], [300, "5 min"], [900, "15 min"], [1800, "30 min"], [3600, "1 hour"]];
 const MOON = '<svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M13.6 10.4A6 6 0 0 1 5.6 2.4a6 6 0 1 0 8 8z"/></svg>';
-function everyMenuHtml(hours, night) {                 // Working hours on: "hours" and "after hours", the one in force first
-  const items = (after, value) => EVERY.map(([s, name, title]) => `<button role="menuitem" tabindex="-1" data-every="${s}"`
-    + `${after ? ' data-after="1"' : ""}${title ? ` title="${esc(title)}"` : ""}>${esc(name)}</button>`).join("");
-  if (!hours.on || hours.window === "all day") return items(false);   // never after hours: one plain picker
-  const part = after => `<div class="msec" role="presentation">${after ? "after hours" : "hours"}</div>${items(after)}`;
-  return night ? part(true) + part(false) : part(false) + part(true);
+function hoursShort(h) {                               // the pill's hours: "08–19", "08:30–19:00"; all day: none
+  if (h.on === false || !h.from || h.from === h.to) return "";
+  return /:00$/.test(h.from) && /:00$/.test(h.to) ? `${h.from.slice(0, 2)}–${h.to.slice(0, 2)}` : `${h.from}–${h.to}`;
 }
-function renderPresets() {                             // the chip's pill says the interval (the panel's chip too)
+function everyListsHtml(hours, every, after) {          // Working hours on: "inside" and "outside" lists, else one; each its own in force lit
+  const items = (isAfter, value) => EVERY.map(([s, name, title]) => `<button role="menuitem" tabindex="${s === value ? 0 : -1}" data-every="${s}"`   // Tab: each list's own
+    + `${isAfter ? ' data-after="1"' : ""}${s === value ? ' class="sel" aria-current="true"' : ""}${title ? ` title="${esc(title)}"` : ""}>${esc(name)}</button>`).join("");
+  const list = (id, head, isAfter, value) => `<div class="msec" id="${id}">${head}</div>`
+    + `<div class="ilist" role="menu" aria-labelledby="${id}">${items(isAfter, value)}</div>`;
+  if (!hoursShort(hours)) return list("everyOne", "check every", false, every);   // never outside the hours: one list
+  return list("everyIn", "inside: check every", false, every) + list("everyOut", "outside: check every", true, after);
+}
+function renderPresets() {                             // the chip's pill says the interval and the hours (the panel's chip too)
   const w = state.watcher, hours = (state.autoReview || {}).hours || {}, every = Number(w.interval);
   const night = !!w.afterHours;                          // outside the working hours: the after-hours interval is in force
-  const after = Number(hours.afterEvery ?? 3600), shown = night ? Number(w.afterHours.every) : every;
-  $("everyBtn").innerHTML = `${night ? MOON : ""}${esc((night ? "after hours · " : "") + everyText(shown))}<span class="caret" aria-hidden="true">▾</span>`;
+  const after = Number(hours.afterEvery ?? 3600), shown = night ? Number(w.afterHours.every) : every, short = hoursShort(hours);
+  $("everyBtn").innerHTML = `${night ? MOON : ""}${esc((night ? "after hours · " : "") + everyText(shown) + (short && !night ? " · " + short : ""))}<span class="caret" aria-hidden="true">▾</span>`;
   $("everyBtn").classList.toggle("night", night);
-  const both = hours.on && hours.window !== "all day" ? `\nWorking hours ${hours.window}: ${every ? "every " + timeText(every) : "manual"} · after hours: ${after ? "every " + timeText(after) : "manual"}` : "";
-  $("everyBtn").title = (night ? (shown ? `After hours: checks PRs ${everyText(shown)}; click to change` : "After hours: checks only when you press Check now; click to change")
-    : every ? `Checks PRs ${everyText(every)}; click to change` : "Manual: checks only when you press Check now; click to change") + both;
-  $("everyBtn").setAttribute("aria-label", (night ? "After hours: " : "") + (shown ? `Check PRs ${everyText(shown)}, change` : "Manual checking, change"));
-  const menu = everyMenuHtml(hours, night);
-  if ($("everyMenu").dataset.drawn !== menu) { $("everyMenu").innerHTML = menu; $("everyMenu").dataset.drawn = menu; }
+  const both = short ? `\nWorking hours ${hours.window}: ${every ? "every " + timeText(every) : "manual"} · after hours: ${after ? "every " + timeText(after) : "manual"}` : "";
+  const until = night && hoursWait() ? ` ${hoursWait()}` : "";
+  $("everyBtn").title = (night ? (shown ? `After hours${until}: checks PRs ${everyText(shown)}; click to change` : `After hours${until}: checks only when you press Check now; click to change`)
+    : every ? `Checks PRs ${everyText(every)}; click to change` : "Manual: checks only when you press Check now; click to change") + both
+    + "\nThe menu sets the working hours too";
+  $("everyBtn").setAttribute("aria-label", (night ? `After hours${until}: ` : "") + (shown ? `Check PRs ${everyText(shown)}` : "Manual checking")
+    + (short && !night ? `, working hours ${hours.window}` : "") + ", change");
+  const lists = everyListsHtml(hours, every, after);
+  if ($("everyLists").dataset.drawn !== lists) { $("everyLists").innerHTML = lists; $("everyLists").dataset.drawn = lists; }
 }
 function renderCoffee() {                              // hidden when support.json is missing or empty
   const s = state.support, b = $("coffeeBtn");
@@ -2087,7 +2099,10 @@ $("dialog").addEventListener("click", e => { if (e.target.id === "dialog") close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape" || $("termScreen").contains(e.target)) return;   // in the terminal Esc is the session's
   if (!$("themeMenu").hidden) closeThemeMenu(true);
-  else if (!$("everyMenu").hidden) closeEveryMenu(true);
+  else if (!$("everyMenu").hidden) {                     // a time typed and not saved goes back first
+    if (["hoursFrom", "hoursTo"].includes(document.activeElement.id)) showHours(true);
+    closeEveryMenu(true);
+  }
   else if ($("dialog").classList.contains("open")) closeDialog();
   else if (termShown()) closeTerminal();
   else if (presetsOpen()) tryClosePresets();
@@ -2360,7 +2375,7 @@ document.querySelector("#chip .hand").innerHTML = ICON.hand;
 $("coffeeBtn").onclick = showCoffee;
 
 // ---------- the interval: the chip's pill and its menu (manual, 1 min … 1 hour); a pick does what a preset does ----------
-function openEveryMenu() {
+function openEveryMenu(noFocus) {                       // noFocus: the tour shows it
   const menu = $("everyMenu");
   menu.hidden = false; $("everyBtn").setAttribute("aria-expanded", "true");
   menu.style.right = menu.style.top = menu.style.bottom = "";   // right-aligned under the pill, then kept on screen
@@ -2372,7 +2387,7 @@ function openEveryMenu() {
   }
   const items = [...menu.querySelectorAll("[role=menuitem]")], w = state && state.watcher;   // the one in force: first part
   const now = w && (w.afterHours ? Number(w.afterHours.every) : Number(w.interval));
-  (items.find(b => Number(b.dataset.every) === now && !!b.dataset.after === !!(w && w.afterHours)) || items[0]).focus();
+  if (!noFocus) (items.find(b => Number(b.dataset.every) === now && !!b.dataset.after === !!(w && w.afterHours)) || items[0]).focus();
   panelSize();                                           // the panel grows to hold it, never cuts it
 }
 function closeEveryMenu(focusButton) {
@@ -2393,14 +2408,16 @@ $("everyMenu").addEventListener("click", e => {         // the one in force: not
   const now = after ? Number(hours.afterEvery ?? 3600) : state && Number(state.watcher.interval);
   if (!state || Number(b.dataset.every) !== now) setEvery(Number(b.dataset.every), after);
 });
-$("everyMenu").addEventListener("keydown", e => {        // arrows move, Enter picks (the button's own click), Tab leaves, Escape closes
+$("everyMenu").addEventListener("keydown", e => {        // on the intervals the arrows move, Enter picks (the button's own click); Escape closes
   const items = [...$("everyMenu").querySelectorAll("[role=menuitem]")], at = items.indexOf(document.activeElement);
-  const go = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1}[e.key];
+  const go = at < 0 ? undefined : {ArrowDown: at + 1, ArrowUp: at - 1, ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: items.length - 1}[e.key];
   if (go !== undefined) { e.preventDefault(); items[(go + items.length) % items.length].focus(); }
-  else if (e.key === "Tab") closeEveryMenu(false);
+});
+$("everyPick").addEventListener("focusout", e => {     // Tab goes through the hours and the lists; leaving the menu closes it
+  if (e.relatedTarget && !$("everyPick").contains(e.relatedTarget)) closeEveryMenu(false);
 });
 ["pointerdown", "click"].forEach(kind => document.addEventListener(kind, e => {   // a tap on a phone may send no click
-  if (!$("everyPick").contains(e.target)) closeEveryMenu(false);
+  if (!$("everyPick").contains(e.target) && !tourShown()) closeEveryMenu(false);   // the tour opens and closes it itself
 }));
 
 // ---------- theme: the header menu and the rows in Settings (common.js keeps the choice) ----------
@@ -2848,10 +2865,10 @@ const FIELDS = [
   ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host.", "general"],
   ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post reviews under another name.", "general"],
   ["check_interval", "Check PRs every", "time", "How often the watcher looks at your PRs on GitHub (new events, your turn). It counts from the end of one check, so checks never overlap. Manual: only when you press Check now. The same buttons sit next to the countdown. A new value applies from the next check; only Manual on or off reloads the watcher.", "checking"],
-  ["working_hours.on", "Working hours", "checkbox", "On: checks slow down and reviews wait outside these hours. Off: always working, at any hour. The switch next to Automatic review does the same.", "checking"],
-  ["working_hours.from", "Working hours from", "text", "When pr-watch works for you: checks every interval above, notifications, automatic review. Local time, 24 h (HH:MM). The fields next to the Automatic review switch set them too.", "checking"],
+  ["working_hours.on", "Working hours", "checkbox", "On: checks slow down and reviews wait outside these hours. Off: always working, at any hour. The check menu on the status chip does the same.", "checking"],
+  ["working_hours.from", "Working hours from", "text", "When pr-watch works for you: checks every interval above, notifications, automatic review. Local time, 24 h (HH:MM). The check menu on the status chip sets them too.", "checking"],
   ["working_hours.to", "Working hours to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day.", "checking"],
-  ["after_hours_interval", "Outside the hours, check every", "time", "Outside: a check at this interval, no notifications; Manual: none by itself, only Check now. PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night. The countdown's button sets it too, outside the hours.", "checking"],
+  ["after_hours_interval", "Outside the hours, check every", "time", "Outside: a check at this interval, no notifications; Manual: none by itself, only Check now. PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night. The check menu on the status chip sets it too.", "checking"],
   ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off; Pause stops them all.", "checking"],
   ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again.", "checking"],
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials.", "jira"],
@@ -3984,7 +4001,7 @@ $("checkUpd").onclick = checkForUpdates;
 // More part; a step whose element is not shown (no update) is skipped; one with nothing of its own shows an example.
 const TOUR = [[
   {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check."},
-  {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or Manual: then it checks only when you ask. Outside your working hours it checks slower, and the same menu sets how often."},
+  {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or Manual: then it checks only when you ask. With working hours on it says them too (\"every 1m · 08–19\"); outside them a moon, and it checks slower. Its menu sets both."},
   {at: "#powerBtn", title: "Shut down and Power on.", text: "Shut down stops everything: checks, reviews and updates, also after a restart, until you press Power on. Quitting the app stops everything too, and opening it again powers it on. Pause, next to it, keeps the updates going."},
   {at: ["#pauseBtn", "#runBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away. Pause stops the checks and the notifications until you resume; updates still come."},
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
@@ -3999,7 +4016,7 @@ const TOUR = [[
   {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, team presets, reviews, Jira, updates, your phone. This tour is there too, under Take the tour."},
 ], [
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},
-  {at: "#autoHours", title: "Working hours.", text: "Off: it works at any hour. On: inside the hours it checks at your pace, notifies and reviews; outside them it checks slower, keeps reviews for the morning and notifies only of critical errors. What you press runs at any hour."},
+  {at: "#autoHours", menu: true, title: "Working hours.", text: "In the check menu of the status chip. Off: it works at any hour. On: inside the hours it checks at your pace, notifies and reviews; outside them it checks slower, keeps reviews for the morning and notifies only of critical errors. What you press runs at any hour."},
   {at: "#tabs", title: "One tab per repo.", text: "All shows every repo you watch; a repo's tab shows only its PRs."},
   {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switch for automatic review. A whole team's repos come in at once with a team preset, in Settings under Repos & rules."},
   {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first.",
@@ -4017,6 +4034,12 @@ const TOUR = [[
 let tourPart = 0, tourSteps = [], tourAt = 0, tourReturn = null, tourTimer = null, tourMissed = 0;
 function tourShown() { return !$("tour").hidden; }
 function litOnPage(el) { return !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"; }
+const tourHas = step => tourTargets(step).length || tourExampleNeeded(step)   // menu: in the check menu, opened at its stop
+  || (step.menu && litOnPage($("everyBtn")) && [].concat(step.at).every(sel => getComputedStyle(document.querySelector(sel)).display !== "none"));
+function tourMenu(step) {                               // the check menu is open at its stop only
+  if (step && step.menu && $("everyMenu").hidden) openEveryMenu(true);
+  else if (!(step && step.menu) && !$("everyMenu").hidden) closeEveryMenu(false);
+}
 function tourTargets(step, real) {                      // the step's elements on the page: each selector's first shown one
   for (const group of [step.at, step.or]) {             // (real: never its example)
     const found = [].concat(group || []).map(sel => [...document.querySelectorAll(sel)]
@@ -4075,13 +4098,13 @@ function startTour() {
   tourBegin(0);
 }
 function tourBegin(part, atEnd) {
-  tourPart = part; tourSteps = TOUR[part].filter(step => tourTargets(step).length || tourExampleNeeded(step));
+  tourPart = part; tourSteps = TOUR[part].filter(tourHas);
   if (!tourSteps.length) { endTour(); return; }
   tourAt = atEnd ? tourSteps.length - 1 : 0; tourMissed = 0;
   showTourStep();
 }
 function showTourStep() {
-  tourExample();
+  tourExample(); tourMenu(tourSteps[tourAt]);
   const step = tourSteps[tourAt], first = tourTargets(step)[0], last = tourAt === tourSteps.length - 1;
   if (first) {
     const r = first.getBoundingClientRect();
@@ -4090,14 +4113,14 @@ function showTourStep() {
   $("tourCount").textContent = `${tourPart ? "More · " : ""}${tourAt + 1} of ${tourSteps.length}`;
   $("tourTitle").textContent = step.title; $("tourText").textContent = step.text;
   $("tourBack").disabled = !tourAt && !tourPart;
-  $("tourMore").hidden = !(last && !tourPart && TOUR[1].some(more => tourTargets(more).length || tourExampleNeeded(more)));
+  $("tourMore").hidden = !(last && !tourPart && TOUR[1].some(tourHas));
   $("tourNext").textContent = last ? "Done" : "Next";
   placeTour();
   $("tourNext").focus();
 }
 function placeTour() {
   if (!tourShown()) return;
-  tourExample();                                        // the page was drawn again: its example back
+  tourExample(); tourMenu(tourSteps[tourAt]);           // the page was drawn again: its example back; a tap closed the menu
   const lit = tourTargets(tourSteps[tourAt]).map(el => el.getBoundingClientRect());
   if (!lit.length) {                                    // gone for good (merged, released): the step goes too
     if (++tourMissed < 2) return;
@@ -4125,7 +4148,7 @@ function tourBack() {
 function endTour() {
   if (!tourShown()) return;
   $("tour").hidden = true; clearInterval(tourTimer); tourTimer = null;
-  tourExample();
+  tourExample(); tourMenu(null);
   removeEventListener("resize", placeTour); removeEventListener("scroll", placeTour, true);
   syncLayers(); giveBack(tourReturn); tourReturn = null;
   afterLayer();

@@ -1009,9 +1009,9 @@ class WatchOwner(unittest.TestCase):
         self.assertIn("Automatic review: on · 08:00–19:00 (active now) · PRs up to 400 lines\n", day)
         self.assertIn("\nPRs waiting for a review pass (one at a time, smallest first, in that repo's folder):\napi PR ", day)
         late = self.start("session-a", dict(at(minutes=9 * 60), TZ="UTC"))       # 19:00
-        self.assertIn("Automatic review: on · 08:00–19:00 (paused until tomorrow 08:00) · PRs up to 400 lines\n", late)
+        self.assertIn("Automatic review: on · 08:00–19:00 (waits until tomorrow 08:00) · PRs up to 400 lines\n", late)
         self.assertIn("arm a Monitor", late, "it still follows the events: outside the hours they say notify only")
-        self.assertIn("\nPRs waiting for a review pass, for reference only: automatic review is paused until tomorrow "
+        self.assertIn("\nPRs waiting for a review pass, for reference only: automatic review waits until tomorrow "
                       "08:00 (outside 08:00–19:00), so review one only when the person asks:\napi PR ", late,
                       "the list starts no pass by itself (the Monitor prints the same list when it takes the watch)")
         done = self.box.run([CTL, "auto-review-hours", "off"], env=clock)

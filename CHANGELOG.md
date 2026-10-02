@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.50.0 · 2026-10-02
 
 ### Docs: every Settings section explained, with its picture
 - **Added** One page per section of ⚙ Settings in `docs/configuration/` (General, Checking, Reviews, Repos & rules,

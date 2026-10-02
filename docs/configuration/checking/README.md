@@ -1,0 +1,64 @@
+# Settings → Checking
+
+How often pr-watch looks at GitHub, when it works for you, and when it tells you. Back to
+[Configuration](../README.md) or the [README](../../../README.md).
+
+Open it with ⚙, or the link `#settings/checking`. The check menu on the status chip ("every 1m ▾") sets the
+interval and the working hours too.
+
+![Settings, Checking](settings-checking.png)
+
+### Check PRs every
+
+How often the watcher looks at your PRs: new events, whose turn it is. Shorter: you hear sooner. **Manual**: it
+checks only when you press **Check now** (none at login, at install or on Resume), for when you want it quiet
+until you ask. The next check starts this long after the last one ended, so checks never overlap. A new value
+applies from the next check.
+
+Key `check_interval`, default `60` (1 min), in seconds; `0` is Manual. Pick a preset (Manual, 1 min to 1 h) or
+type a number in min or h. Rule: at least 30 seconds, or Manual.
+
+### Working hours
+
+Turn it on when you do not need checks every minute at night. Inside the hours: checks every interval,
+notifications and automatic review. Outside: a slower check (below), no notifications but critical ones, and
+reviews wait for the morning. Off: always working. Whatever you press (Review now, Check now, Approve) runs at
+any hour.
+
+Key `working_hours.on`, default `false`. A config with hours saved before this switch keeps them on.
+
+### Working hours from
+
+When your working day starts, local time, 24 h. A PR that came in at night gets its review when the hours start,
+smallest first.
+
+Key `working_hours.from`, default `08:00`. Rule: a time of day, 24 h (HH:MM, e.g. 08:00).
+
+### Working hours to
+
+When it ends. A window across midnight works (22:00 to 06:00); the same time twice means all day.
+
+Key `working_hours.to`, default `19:00`. Rule: a time of day, 24 h (HH:MM, e.g. 08:00).
+
+### Outside the hours, check every
+
+How often it still checks outside the hours, quietly: PRs that came in are queued for the morning, only a critical
+error notifies. **Manual**: no check by itself outside the hours, only Check now. The first check of the working
+hours comes at once.
+
+Key `after_hours_interval`, default `3600` (1 h), in seconds. Rule: at least 1 min, or Manual.
+
+### Notifications
+
+A macOS notification for each new PR event, and for an error: the first time, again while it goes on (below),
+and once it has worked again for 10 min. Turn it off if you only want to look at the dashboard. A critical error
+(nothing is checked or posted) notifies also when this is off; only Pause silences it.
+
+Key `notifications`, default `true`.
+
+### Still failing after (min)
+
+How often an error that goes on reminds you, until you acknowledge it in Errors. `0`: only the first time and
+when it works again.
+
+Key `errors.still_failing_minutes`, default `30`. Rule: a whole number of minutes, 0 or more.

@@ -51,18 +51,21 @@ The README and docs pictures are taken in headless Chrome, from the fixtures, an
 
 - `docs/development/make-theme-preview.sh` builds `docs/using/themes.png`: one shot per theme, cut into diagonal
   slices by an HTML page.
-- `docs/development/make-screenshots.sh` takes the other six, in the Spring Night theme: the dashboard, one repo's
-  tab, Settings, the update dialog, the setup page and the menu-bar panel.
+- `docs/development/make-screenshots.sh` takes the others, in the Spring Night theme: the dashboard, one repo's
+  tab, the update dialog, the setup page, the menu-bar panel, and each section of Settings (every one in the page's
+  `SECTIONS`, as tall as it is, as `settings-<section>.png`) with a rule being made.
 - Both show the version given in the header (default: the last release tag). For the same version, they give the
   same pictures again when nothing on the pages changed.
-- Each picture lives in the folder of the doc that shows it (the README links to it there); a new one goes to
-  `docs/using/` until it is moved to its doc. Both scripts and `bin/release.sh` put them there by that rule.
+- Each picture lives in the folder of the doc that shows it (`docs/<doc>/` or `docs/<doc>/<part>/`; the README
+  links to it there). A new `settings-<section>.png` goes to `docs/configuration/<section>/` once that folder is
+  there; another new one to `docs/using/` until it is moved to its doc. Both scripts and `bin/release.sh` put them
+  there by that rule. A new section of Settings needs its folder and page: `tests/test_docs.py` says so.
 
 By hand, after a change to the pages:
 
 ```bash
 docs/development/make-theme-preview.sh --version v1.2.0   # docs/using/themes.png
-docs/development/make-screenshots.sh --version v1.2.0     # the other six, each into its doc's folder
+docs/development/make-screenshots.sh --version v1.2.0     # the others, each into its doc's folder
 ```
 
 ## Building the app
@@ -98,7 +101,7 @@ before releases (`## <date> · <title>`) stay as they are.
    header), into a temp folder. Without Google Chrome they stay as they are. A picture script that fails stops the
    release like a failing test, with its log.
 3. It checks that the upstream branch did not move meanwhile.
-4. It turns the heading into `## v1.2.0 · <date>` and commits it with the pictures that changed (the five with the
+4. It turns the heading into `## v1.2.0 · <date>` and commits it with the pictures that changed (the ones with the
    header every time: it shows the new version) as "Release v1.2.0", and tags that commit `v1.2.0`.
 5. It builds the desktop app from it, and pushes both.
 6. It creates the GitHub release (`gh release create`) with that section as its notes, as a draft until the DMG and

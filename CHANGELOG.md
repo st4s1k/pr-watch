@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Docs: every Settings section explained, with its picture
+- **Added** One page per section of ⚙ Settings in `docs/configuration/` (General, Checking, Reviews, Repos & rules,
+  Jira & references, Updates, Claude Code, Phone, Advanced): its picture, then every field in the order it shows,
+  what it gives first, then its key, default and rule. Repos & rules also shows a rule being made, and team presets.
+- **Changed** `docs/configuration/README.md` is the overview: what Settings is, how it saves and checks, the phone
+  layout, and a link to each section.
+- **Changed** The Settings pictures are retaken at every release, one per section; a test fails when a field, a
+  default or a rule is missing from its page.
+
 ## v1.49.0 · 2026-10-02
 
 ### Drag the review queue into any order

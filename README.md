@@ -70,7 +70,7 @@ All of them in [docs](docs/README.md):
 
 - [Install](docs/install/README.md): the setup step by step, what it needs, the unsigned app, updating, uninstall.
 - [Using the dashboard](docs/using/README.md): every action, the chip, Errors, Activity, the logs, the menu-bar panel.
-- [Configuration](docs/configuration/README.md): every key of `config.json`, Settings, team presets.
+- [Configuration](docs/configuration/README.md): ⚙ Settings, one page per section with its picture, team presets.
 - [Reviews with Claude Code](docs/reviews/README.md): automatic reviews, background sessions, limits, permissions.
 - [How it works](docs/how-it-works/README.md): the watcher, the dashboard, and where each file lives.
 - [Troubleshooting](docs/troubleshooting/README.md): not logged in, no notifications, no update, a stuck lock.

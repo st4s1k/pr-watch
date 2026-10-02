@@ -1468,6 +1468,25 @@ class Release(Copies):
                          "taken with the version it releases")
         self.assertEqual(self.git(self.src, "status", "--porcelain"), "")
 
+    def test_a_settings_picture_goes_to_its_section_folder(self):
+        """One already in docs/<doc>/<part>/ stays there; a new settings-<section>.png goes to
+        docs/configuration/<section>/ when that folder is there, else to docs/using/."""
+        for page, text in (("configuration/reviews/settings-reviews.png", "old reviews"),
+                           ("configuration/phone/README.md", "# Phone\n")):
+            os.makedirs(os.path.dirname(os.path.join(self.src, "docs", page)), exist_ok=True)
+            with open(os.path.join(self.src, "docs", page), "w") as out:
+                out.write(text)
+        self.commit("pictures", self.CHANGES, V100, push=True)
+        taken = (self.PICTURES + ' && printf reviews > "$PICTURES/settings-reviews.png"'
+                 ' && printf phone > "$PICTURES/settings-phone.png" && printf odd > "$PICTURES/settings-odd.png"')
+        result = self.release("v1.1.0", RELEASE_PICTURES=taken)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(sorted(self.released_files()),
+                         ["CHANGELOG.md", "docs/configuration/phone/settings-phone.png",
+                          "docs/configuration/reviews/settings-reviews.png", "docs/using/dashboard-all.png",
+                          "docs/using/settings-odd.png", "docs/using/themes.png"])
+        self.assertEqual(self.git(self.remote, "show", "main:docs/configuration/reviews/settings-reviews.png"), "reviews")
+
     def test_the_picture_scripts_get_the_version_and_a_temp_folder(self):
         """The command a release runs with no RELEASE_PICTURES: both picture scripts (stubs here, that say how they
         were called), with the version it releases, into a temp folder, never into docs/."""

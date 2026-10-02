@@ -483,7 +483,8 @@ shipped is in `CHANGELOG.md`.
 - **README pictures are retaken at every release, by `bin/release.sh`** (`docs/development/make-theme-preview.sh`
   and `docs/development/make-screenshots.sh`, from the test fixtures, with the version being released in the
   header); the ones that changed go into the release commit, each in the folder of the doc that shows it. Not per
-  commit. The five with the header change every release (about 1 MB).
+  commit. The four with the header change every release (about 1 MB); the Settings sections hide the page behind
+  the sheet, so they change only with Settings.
   Why: the maintainer: "every release should have updates, no need to do it every commit"; the pictures taken by
   hand fell behind the UI (old controls row, "Settings" as a word, a commit hash in the header).
 - **Every failure goes through one error model: `prwatch.report()`.** One record per distinct error in

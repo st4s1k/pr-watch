@@ -61,7 +61,7 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
 1. **Check**: what your Mac needs, each with a **Fix** button, e.g. `brew install gh` or its download page, or a GitHub
    login with a one-time code.
 2. **You & repos**: your GitHub host and login, then the list of your repos to tick.
-   - **Your team (optional)** is there only with [team presets](../configuration/README.md#team-presets). Pick
+   - **Your team (optional)** is there only with [team presets](../configuration/repos-and-rules/README.md#team-presets). Pick
      your team and **Use it**: it ticks its repos with their switches and fills its hours and interval. **Undo**
      takes it back.
 3. **Options**: notifications, automatic review and its hours, and how often to check

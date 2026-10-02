@@ -2,14 +2,18 @@
 the folder opens; docs/README.md lists them): the README stays short, and every link between them (a page, a
 picture, a heading) lands somewhere that exists, as GitHub shows them."""
 import glob
+import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = sorted(os.path.relpath(path, REPO) for path in glob.glob(os.path.join(REPO, "docs", "*", "README.md")))
-PAGES = ["README.md", "docs/README.md"] + DOCS
+PARTS = sorted(os.path.relpath(path, REPO) for path in glob.glob(os.path.join(REPO, "docs", "*", "*", "README.md")))
+PAGES = ["README.md", "docs/README.md"] + DOCS + PARTS
 LINK = re.compile(r"\]\(([^)\s]+)\)|<img [^>]*src=\"([^\"]+)\"")
 
 
@@ -36,6 +40,44 @@ def links(page):
         if not re.match(r"[a-z]+:", target):
             path = target.partition("#")[0]
             yield target, os.path.normpath(os.path.join(os.path.dirname(page), path)) if path else page
+
+
+def settings():
+    """Settings as the page draws it: its sections [(id, name, folder)] (SECTIONS, in the sidebar's order; the folder
+    is the name: "Repos & rules" is repos-and-rules) and its fields {key: section} (FIELDS, and the parts drawn
+    apart: the repos, rules and groups, the phone switch)."""
+    text = read("dashboard/index.html")
+    listed, fields = (text.split(f"const {name} = [", 1)[1].split("];", 1)[0] for name in ("SECTIONS", "FIELDS"))
+    sections = [(id_, name, re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-"))
+                for id_, name in re.findall(r'^  \["(\w+)", "([^"]+)", "', listed, flags=re.M)]
+    keys = dict(re.findall(r'^  \["([\w.]+)", "[^"]*", "\w+", ".*", "(\w+)"\],$', fields, flags=re.M))
+    assert len(keys) == fields.count('\n  ["'), "a row of FIELDS the pattern does not read"
+    keys.update(repos="repos", rules="repos", groups="repos", phone_access="phone")
+    return sections, keys
+
+
+def config_rules():
+    """bin/setup.py's RULES (what Save and the page check) and prwatch's defaults, read in a throwaway HOME."""
+    home = tempfile.mkdtemp(prefix="pr-watch-docs-")
+    try:
+        code = ("import json, sys; sys.path.insert(0, 'bin'); import prwatch, setup; "
+                "print(json.dumps({'rules': setup.RULES, 'defaults': prwatch.DEFAULTS, 'auto': prwatch.AUTO_DEFAULTS,"
+                " 'errors': prwatch.ERRORS_DEFAULTS}))")
+        done = subprocess.run(["/usr/bin/python3", "-c", code], cwd=REPO, capture_output=True, text=True, timeout=30,
+                              env={"HOME": home, "PATH": "/usr/bin:/bin", "PR_WATCH_CONFIG": os.path.join(home, "none")})
+        assert done.returncode == 0, done.stderr
+        found = json.loads(done.stdout)
+    finally:
+        shutil.rmtree(home, True)
+    defaults = dict(found["defaults"], auto_review=found["auto"], errors=found["errors"])
+    return found["rules"], defaults
+
+
+def default_of(defaults, key):
+    value = defaults
+    for part in key.split("."):
+        value = value[part]
+    return value
 
 
 class Docs(unittest.TestCase):
@@ -92,6 +134,58 @@ class Docs(unittest.TestCase):
                                "--themes", "dark"], env=dict(os.environ, CHROME="/usr/bin/true"), cwd="/",
                               capture_output=True, text=True, timeout=30)
         self.assertEqual((done.returncode, done.stdout), (2, "--themes needs an out-dir\n"))
+
+    def test_every_settings_section_has_its_page_and_its_picture(self):
+        """docs/configuration/<section>/README.md per section of Settings, in the sidebar's order, nothing else
+        there; each shows settings-<section>.png beside it; the overview and docs/README.md link to each, in order;
+        the picture script takes one per section from the page's own SECTIONS."""
+        sections, _ = settings()
+        self.assertEqual([id_ for id_, _, _ in sections],
+                         ["general", "checking", "reviews", "repos", "jira", "updates", "claude", "phone", "advanced"])
+        folders = [folder for _, _, folder in sections]
+        self.assertEqual(sorted(folders), sorted(os.path.basename(os.path.dirname(page)) for page in PARTS
+                                                 if page.startswith("docs/configuration/")))
+        overview, listed = read("docs/configuration/README.md"), read("docs/README.md")
+        for id_, name, folder in sections:
+            with self.subTest(section=name):
+                page = f"docs/configuration/{folder}/README.md"
+                self.assertTrue(read(page).startswith(f"# Settings → {name}\n"))
+                self.assertIn(f"`#settings/{id_}`", read(page))
+                picture = f"docs/configuration/{folder}/settings-{folder}.png"
+                self.assertIn(picture, {linked for _, linked in links(page)})
+                self.assertTrue(os.path.exists(os.path.join(REPO, picture)), picture)
+                self.assertIn(f"[{name}]({folder}/README.md)", overview)
+                self.assertIn(f"[{name}](configuration/{folder}/README.md)", listed)
+        for text, prefix in ((overview, ""), (listed, "configuration/")):
+            at = [text.index(f"]({prefix}{folder}/README.md)") for folder in folders]
+            self.assertEqual(at, sorted(at), "in the sidebar's order")
+        script = read("docs/development/make-screenshots.sh")
+        self.assertIn('page.js("SECTIONS.map(([id, name]) => [id, name])")', script)
+        self.assertIn('shot(f"settings-{folder}"', script)
+
+    def test_every_settings_field_is_on_its_sections_page_once_with_its_default_and_rule(self):
+        """Each field of Settings has one line "Key `<key>`, default `<value>`" in all the section pages, on its own
+        section's page, its default prwatch's (a string bare, an empty one ""), and each key in RULES quotes its rule
+        word for word: change a default or a rule, and its page must say so too."""
+        sections, keys = settings()
+        rules, defaults = config_rules()
+        self.assertGreaterEqual(len(keys), 35)
+        self.assertLessEqual(set(rules), set(keys), "every key in RULES is a field")
+        pages = {id_: read(f"docs/configuration/{folder}/README.md") for id_, _, folder in sections}
+        for key, section in keys.items():
+            with self.subTest(key=key):
+                line = re.compile(r"^Key `" + re.escape(key) + r"`, default `([^`]*)`", flags=re.M)
+                self.assertEqual({id_: len(line.findall(text)) for id_, text in pages.items() if line.search(text)},
+                                 {section: 1}, f"{key}: once, on the {section} page")
+                value = default_of(defaults, key)
+                said = line.search(pages[section]).group(1)
+                if key == "state_dir":                   # the checkout's; the page names the app's after it
+                    self.assertEqual(said, "~/.pr-watch")
+                    continue
+                self.assertEqual(said, value if isinstance(value, str) and value else json.dumps(value), key)
+                if key in rules:
+                    self.assertIn(f"Rule: {rules[key]['rule']}.", pages[section].split(f"Key `{key}`", 1)[1]
+                                  .split("\n\n", 1)[0].replace("\n", " "))
 
     def test_each_page_says_what_it_covers_and_links_back_to_the_readme(self):
         for page in PAGES[1:]:

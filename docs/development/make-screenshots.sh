@@ -4,12 +4,18 @@
 # bin/release.sh runs it before each release commit, with the version it releases, and make-theme-preview.sh, which
 # cuts docs/using/themes.png from the shots this takes with --themes.
 #   docs/development/make-screenshots.sh [--version vX.Y.Z] [out-dir]
-#                             default: each picture into the folder of the doc that shows it (docs/<doc>/, where it
-#                             is already; a new one in docs/using/), and the newest release tag here
+#                             default: each picture into the folder of the doc that shows it (docs/<doc>/ or
+#                             docs/<doc>/<part>/, where it is already; a new settings-<section>.png in
+#                             docs/configuration/<section>/, another new one in docs/using/), and the newest release
+#                             tag here
 #     dashboard-all.png       1240 wide, as tall as the page (about 1080): All, with Your turn, Reviewing now
 #                                        (its step and what it waits for), Author's turn, Quiet, Repos and Recent
 #     dashboard-tab.png       1240x760   one repo's tab (api)
-#     dashboard-settings.png  1240x1000  ⚙ Settings, at its top
+#     settings-<section>.png  1240 wide, as tall as the section: each section of ⚙ Settings (SECTIONS on the page,
+#                                        opened with #settings/<id>; <section> is its name: repos-and-rules), with a
+#                                        group and a rule in Repos & rules, into docs/configuration/<section>/;
+#                                        nothing of the page behind the sheet, so they change only with Settings
+#     settings-new-rule.png   1240 wide: Repos & rules with a rule being made, before Save
 #     dashboard-update.png    1240x1000  the update dialog: the next release (a fixture), what changed, Update now
 #     setup-wizard.png        1100x760   a first setup's step 2, You & repos, with acme/api and acme/web ticked
 #     menubar-panel.png       300 wide, as tall as the panel: the desktop app's menu-bar panel (/panel), its tiles
@@ -18,7 +24,7 @@
 #                             instead: the dashboard's top, 1240x900, in each of these themes (<id>.png)
 # The header shows the version, as a release shows it (v1.2.0): never a commit; each picture written is printed with
 # the version its header shows ("wrote .../dashboard-all.png (header v1.2.0)"). A run gives the same files again
-# when nothing on the pages changed (a new version changes all but the setup page's), so a release commits only the
+# when nothing on the pages changed (a new version changes only the ones with the header), so a release commits only the
 # pictures that did: the fixtures count back from the minute the run starts (AT), what the run writes is dated at
 # AT, the page's clock stays 20 s after it (as the watcher and the dashboard see it: PR_WATCH_NOW), in a time zone
 # where AT is 14:30, the next release is dated the same day every time, and Chrome draws without the GPU (with it,
@@ -57,8 +63,10 @@ if [ -z "$OUT" ]; then                                 # into the docs: taken in
   trap 'rm -rf "$work"' EXIT
   CHROME=$chrome docs/development/make-screenshots.sh --version "$VERSION" "$work"
   for png in "$work"/*.png; do
-    home=$(ls docs/*/"${png##*/}" 2>/dev/null | head -1 || true)   # bin/release.sh puts them by the same rule
-    home=${home:-docs/using/${png##*/}}
+    name=${png##*/}; section=${name#settings-}; section=docs/configuration/${section%.png}
+    home=$(ls docs/*/"$name" docs/*/*/"$name" 2>/dev/null | head -1 || true)   # bin/release.sh puts them by the same rule
+    [ -n "$home" ] || { [[ $name == settings-* ]] && [ -d "$section" ] && home=$section/$name; } || true
+    home=${home:-docs/using/$name}
     cp "$png" "$home"; echo "put $home"
   done
   exit 0
@@ -224,14 +232,39 @@ try:
     if not themes:
         page.open(f"{url}&theme={THEME}")
         shot("dashboard-all", 1240, None, cards)
-        page.click("#gearBtn")
-        shot("dashboard-settings", 1240, 1000, "document.getElementById('settings').classList.contains('open')"
-                                               " && document.querySelectorAll('#cfgForm .field').length")
-        page.click("#cfgClose")
         page.click('[data-tab="api"]')
-        shot("dashboard-tab", 1240, 760, "document.querySelector('[data-tab=\"api\"]').classList.contains('on')"
-                                         " && !document.getElementById('settings').classList.contains('open')")
+        shot("dashboard-tab", 1240, 760, "document.querySelector('[data-tab=\"api\"]').classList.contains('on')")
         page.click('[data-tab="all"]')
+
+        # each section of Settings, as tall as it is; Repos & rules with a group and a rule (no fixture PR is theirs)
+        config["groups"] = {"design": ["pixel-dana", "pixel-lee"]}
+        config["rules"] = [{"group": "design", "review_level": "comments"}]
+        with open(os.path.join(support, "config.json"), "w") as file:
+            json.dump(config, file, indent=2)
+        whole = ("(() => { const sheet = document.querySelector('#settings .sheet'), main = document.getElementById('cfgMain');"
+                 " document.activeElement.blur();"
+                 " [...document.body.children].forEach(el => { if (el.id !== 'settings') el.style.visibility = 'hidden'; });"
+                 " sheet.style.height = '';"
+                 " sheet.style.height = (sheet.offsetHeight + main.scrollHeight - main.clientHeight) + 'px';"
+                 " return sheet.offsetHeight + 80; })()")      # the sheet grown to hold the whole section, no focus ring,
+        # nothing of the page behind it (so they change only with Settings); a new #settings/<id> only changes the hash
+        opened = ("document.getElementById('settings').classList.contains('open')"
+                  " && document.getElementById('sec_%s').classList.contains('on')"
+                  " && !!document.getElementById('teamBox') && !document.getElementById('cfgActions').classList.contains('pinned')"
+                  " && !!phoneNow")                      # the phone's state read: no "Looking at the network…"
+        for section, name in page.js("SECTIONS.map(([id, name]) => [id, name])"):
+            folder = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-")
+            page.open(f"{url}&theme={THEME}#settings/{section}")
+            shot(f"settings-{folder}", 1240, None, opened % section, header=False, tall=whole)
+        page.open(f"{url}&theme={THEME}#settings/repos")
+        page.wait(opened % "repos")
+        page.click("#addRule")
+        page.js("(() => { const line = document.querySelector('#ruleRows .ruleline:last-child'),"
+                " set = (q, value) => { const el = line.querySelector(`[data-q=\"${q}\"]`); el.value = value;"
+                " el.dispatchEvent(new Event('change', {bubbles: true})); el.dispatchEvent(new Event('input', {bubbles: true})); };"
+                " set('repo', 'web'); set('who', 'pixel-lee'); set('review_level', 'none'); return true; })()")
+        shot("settings-new-rule", 1240, None, "document.getElementById('cfgActions').classList.contains('pinned')",
+             header=False, tall=whole)
 
         # the menu-bar panel, at the popover's width, as tall as it is; the app's "closed", so no refresh redraws it
         page.open(f"{base}/panel?t={token}&theme={THEME}")

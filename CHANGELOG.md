@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.47.0 · 2026-10-02
 
 ### The tour walks through Settings too
 - **Added** From the ⚙ stop, Next opens Settings and stops at each section in the sidebar's order, its key field lit

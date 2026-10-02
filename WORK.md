@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: docs for every part of the dashboard, with its picture.
+Next: reviews at once, choose how many run side by side, per queue.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,16 +43,12 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Docs: every part of the dashboard explained, with its picture.** *(M · docs)* The maintainer: "everything needs to be
-   documented and explained with screenshots, well structured docs ... walkthrough is one thing, good documentation is
-   another". docs/using/<part>/README.md per part (header, cards, My PRs, review line, Errors, logs, panel, phone,
-   themes, updates, tour), each with its pictures, retaken at each release. Spec: `~/Workspace/pr-watch-tools/specs/usingdocs.md`.
-2. **Reviews at once: choose how many run side by side, per queue.** *(L · feature)* The maintainer: "I want to manage
+1. **Reviews at once: choose how many run side by side, per queue.** *(L · feature)* The maintainer: "I want to manage
    queues as well, just like horizontal scaling with pods, I want to choose how many agents work at the same time for
    given jobs, like PR reviews and My PRs". Two queues, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
    set on the Review queue panel and in Settings; each pass in its own worktree. A higher number asks first (more usage), then stays quiet for a while that grows: 1 day, 1 week, 4 weeks. Spec:
    `~/Workspace/pr-watch-tools/specs/pools.md`.
-3. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (from another session): "need a job that will
+2. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (from another session): "need a job that will
    monitor main changes, fetch periodically, and if main moved, rebase open PRs", "I think it should be a part of that
    app instead". A switch in the controls row and the panel, and per repo, off by default, and Rebase now per PR or for all behind: a PR of mine behind main is rebased in its own worktree, checked, pushed with
    lease and commented; conflicts, a failed check, foreign or unpushed commits skip in red with the prompt. Changes the

@@ -1,0 +1,52 @@
+# Errors
+
+Every problem pr-watch ran into, once each, with what to do, and a health check of every part. Open it when the
+chip is not green. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
+
+![Errors: the health check on top, then an error and a warning, each with its fix](errors.png)
+
+**Errors**, at the end of the tabs row. It shows a count while some are open, red when one is an error or critical.
+
+## The list
+
+- Newest first: how bad (**Critical**, **Error**, **Warning**, **Info**), where from, how often and when, the fix,
+  and a link. **Details** opens what it said.
+- Filter by **Severity** and **Source**.
+- **Copy details** puts the whole record on the clipboard.
+- **Acknowledge** (one, **Acknowledge all**, or the ones a filter shows) takes it off the count.
+- An acknowledged error comes back when it happens again after it stopped: a check step, a reference repo, an update
+  check or a background review that worked in between; any other error after an hour without it.
+- **Logs folder** opens the folder in Finder; **Support bundle** makes a file to send when asking for help.
+
+What goes there: a check that failed, GitHub down, `gh` logged in as someone else; an update, an update check or a
+reference-repo fetch that failed; a Settings save or a watcher that would not load; a background review that did not
+start, was stopped at its time limit, or whose session died; a step a background review was refused; tmux, Claude
+Code or the review skill missing while background reviews are on. All in `<state_dir>/errors.log`, once per
+distinct error; the same error again only counts up. Tokens and passwords are blanked out first.
+
+## Notifications
+
+An Error or a Critical one is also a macOS notification:
+
+- The first time; then **Still failing since 14:02** every 30 minutes until you acknowledge it (⚙ Settings →
+  **Still failing after (min)**; `0`: only the first time).
+- Once it has worked again for 10 minutes: **web watch works again**, or **Fixed: …**.
+- A warning or an info shows only here.
+- A critical error always notifies, also with **Notifications** off. **Pause** stops them all.
+- Errors with one cause at once (`gh` logged out fails every repo) are one notification.
+
+## Health
+
+On top: one line per part, green, amber or red, with the fix under a problem. **Check again** runs it now; the
+dashboard runs it every 5 minutes.
+
+- **Watcher**: loaded, and its last check recent enough (or paused, or Manual, which it says).
+- **Each repo**: its last good check; amber once older than three intervals.
+- **gh on each host**: logged in as you; amber **cannot reach github.com** while the network is out.
+- **Background reviews**, while on: whether one can start, and which one runs.
+- **State folder**: can it be written, also on a full disk.
+- **The installed skills**: the files you edited, kept on updates.
+- **Config**: `config.json` checked as ⚙ Settings checks it.
+- **Updates**: the last look for a new release.
+
+The menu-bar panel shows the open errors too, inside it: see [The menu-bar panel](../menu-bar-panel/README.md).

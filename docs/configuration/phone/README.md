@@ -1,7 +1,7 @@
 # Settings → Phone
 
 Your PRs and their buttons on your phone. Back to [Configuration](../README.md) or the [README](../../../README.md).
-Using it: [Using → Open on your phone](../../using/README.md#open-on-your-phone).
+Using it: [Using → On your phone](../../using/phone/README.md).
 
 Open it with ⚙, or the link `#settings/phone`.
 

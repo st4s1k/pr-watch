@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Docs: every part of the dashboard explained, with its picture
+- **Added** One page per part of the dashboard in `docs/using/`, each with its picture: the header and controls,
+  cards (every pill and button), My PRs, the review queue, Repos, Recent, Errors, Activity, the Logs window, the
+  menu-bar panel, the phone, themes, updates and the tour. `docs/using/README.md` is now the overview: what you see
+  first, and a line per part.
+- **Added** The menu-bar panel's page shows every state of the panel on one sheet, numbered, each with its caption:
+  empty, each tile picked, Errors inside it, the Shut down question, paused, shut down.
+- **Changed** `docs/development/make-screenshots.sh` takes every one of these pictures from the fixtures, and each
+  release retakes them; a new `<part>.png` or `<part>-<what>.png` goes to `docs/using/<part>/`. The tests check that
+  every control of the header and every button and pill of a card is named on its page.
+
 ## v1.50.0 · 2026-10-02
 
 ### Docs: every Settings section explained, with its picture

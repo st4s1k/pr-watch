@@ -56,6 +56,20 @@ def settings():
     return sections, keys
 
 
+USING = ["header", "cards", "my-prs", "review-queue", "repos", "recent", "errors", "activity", "logs",
+         "menu-bar-panel", "phone", "themes", "updates", "tour"]   # the dashboard's parts, in the overview's order
+HEADER = {"everyBtn": "every 1m ▾", "updBtn": "Update", "versionBtn": "The version", "coffeeBtn": "Buy me a coffee",
+          "themeBtn": "The theme button", "gearBtn": "⚙ Settings", "powerBtn": "Power", "pauseBtn": "Pause",
+          "runBtn": "Check now", "notifySw": "Notifications", "autoSw": "Automatic review",
+          "hoursSw": "Working hours"}                  # each control of the header and the controls row: its words
+
+
+def function(text, name):
+    """The source of one function of the page, up to the next one."""
+    body = text.split(f"\nfunction {name}(", 1)[1]
+    return re.split(r"\n(?:async )?function |\nconst ", body, maxsplit=1)[0]
+
+
 def config_rules():
     """bin/setup.py's RULES (what Save and the page check) and prwatch's defaults, read in a throwaway HOME."""
     home = tempfile.mkdtemp(prefix="pr-watch-docs-")
@@ -88,7 +102,7 @@ class Docs(unittest.TestCase):
         for page in ["docs/README.md"] + DOCS:
             with self.subTest(page=page):
                 self.assertIn(f"]({page})", readme)
-        self.assertIn("docs/using/menubar-panel.png", readme)
+        self.assertIn("docs/using/menu-bar-panel/menu-bar-panel.png", readme)
 
     def test_one_folder_per_doc_listed_in_docs_readme(self):
         """docs/ holds README.md (the list) and one folder per doc; each folder has its README.md, and the list
@@ -186,6 +200,72 @@ class Docs(unittest.TestCase):
                 if key in rules:
                     self.assertIn(f"Rule: {rules[key]['rule']}.", pages[section].split(f"Key `{key}`", 1)[1]
                                   .split("\n\n", 1)[0].replace("\n", " "))
+
+    def test_every_part_of_the_dashboard_has_its_page_and_its_picture(self):
+        """docs/using/<part>/README.md per part of the dashboard, nothing else there; each shows at least one picture
+        of its own folder, which is there; the overview and docs/README.md link to each, in the same order."""
+        self.assertEqual(sorted(os.path.basename(os.path.dirname(page)) for page in PARTS
+                                if page.startswith("docs/using/")), sorted(USING))
+        overview, listed = read("docs/using/README.md"), read("docs/README.md")
+        for part in USING:
+            with self.subTest(part=part):
+                page = f"docs/using/{part}/README.md"
+                self.assertTrue(read(page).startswith("# "))
+                self.assertIn("](../README.md)", "\n".join(read(page).splitlines()[:4]), "back to the overview")
+                own = [linked for _, linked in links(page) if linked.startswith(f"docs/using/{part}/")
+                       and linked.endswith(".png")]
+                self.assertTrue(own, f"{page} shows a picture of its own folder")
+                for picture in own:
+                    self.assertTrue(os.path.exists(os.path.join(REPO, picture)), picture)
+        for text, prefix in ((overview, ""), (listed, "using/")):
+            at = [text.index(f"]({prefix}{part}/README.md)") for part in USING]
+            self.assertEqual(at, sorted(at), "in the overview's order")
+
+    def test_every_control_of_the_header_is_named_on_its_page(self):
+        """Each button and switch of the header and the controls row (index.html, from <header> to the end of the
+        controls row) is named in bold on docs/using/header/README.md: a new control needs its words there."""
+        page = read("dashboard/index.html")
+        top = page.split("<header>", 1)[1].split('<div class="strip off"', 1)[0]
+        found = re.findall(r'<(?:button|label)\b[^>]*\bid="(\w+)"', top)
+        self.assertEqual(sorted(found), sorted(HEADER), "a control with no words in HEADER, or one gone")
+        text = read("docs/using/header/README.md")
+        for control, words in HEADER.items():
+            with self.subTest(control=control):
+                self.assertIn(f"**{words}**", text)
+
+    def test_every_button_and_pill_of_a_card_is_named_on_its_page(self):
+        """The buttons a card draws (cardOf, reviewNowHtml, approveHtml, bgHtml) and its pills (cardOf's own, the
+        level's words) are each named in bold on docs/using/cards/README.md, with a failing check's +N more."""
+        page = read("dashboard/index.html")
+        code = "".join(function(page, name) for name in ("cardOf", "reviewNowHtml", "approveHtml", "bgHtml"))
+        buttons = set(re.findall(r">([A-Z][\w ]*)</button>", code))
+        buttons |= set(re.findall(r'\? "([A-Z][\w ]*)" : "([A-Z][\w ]*)"\}</button>', code)[0])
+        buttons |= set(re.findall(r'reviewNowHtml\(pr, asked, "([^"]+)"\)', code))
+        self.assertLessEqual({"Review now", "Go first", "Queued", "Approve", "Open terminal", "Stop", "Close"}, buttons)
+        pills = {label.strip() for _, label in re.findall(r'pill\("(\w*)", "([^"]+)"', function(page, "cardOf"))}
+        pills |= set(re.findall(r'"([^"]+)"', page.split("const LEVEL_TEXT = {", 1)[1].split("}", 1)[0]))
+        self.assertLessEqual({"Stale main", "Changes requested", "Conflicts", "Checks running", "→", "Comments only",
+                              "Not reviewed"}, pills)
+        text = read("docs/using/cards/README.md")
+        for words in sorted(buttons | pills | {"+2 more"}):
+            with self.subTest(words=words):
+                self.assertIn(f"**{words}", text)
+
+    def test_the_picture_script_takes_every_picture_of_the_parts(self):
+        """Each picture in docs/using/ is taken by make-screenshots.sh (shot("<name>"), and named in its --help) or,
+        themes.png, by make-theme-preview.sh: retaken at each release, none taken by hand."""
+        script = read("docs/development/make-screenshots.sh")
+        helped = script.split("\nset -euo pipefail", 1)[0]
+        pictures = glob.glob(os.path.join(REPO, "docs", "using", "**", "*.png"), recursive=True)
+        self.assertGreaterEqual(len(pictures), 18)
+        for picture in pictures:
+            name = os.path.basename(picture)
+            with self.subTest(picture=name):
+                if name == "themes.png":
+                    self.assertIn("docs/using/themes/themes.png", read("docs/development/make-theme-preview.sh"))
+                    continue
+                self.assertIn(f'shot("{name[:-4]}"', script)
+                self.assertIn(name, helped.replace("repos.png, recent.png", "repos.png recent.png"))
 
     def test_each_page_says_what_it_covers_and_links_back_to_the_readme(self):
         for page in PAGES[1:]:

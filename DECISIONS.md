@@ -477,14 +477,20 @@ shipped is in `CHANGELOG.md`.
   Sections from before releases stay as they are.
   Why: installs update per release, so people read what changed per release, not per commit.
 - **One folder per doc: `docs/<doc>/README.md`, with its pictures beside it; `docs/README.md` lists them.** The
-  picture scripts live in `docs/development/`.
+  picture scripts live in `docs/development/`. Settings has a folder per section (`docs/configuration/<section>/`),
+  the dashboard one per part (`docs/using/<part>/`: what it is for first, then each control); an item that adds or
+  changes a part or a control updates its page and picture in the same commit, as with the tour.
   Why: the maintainer: "organize docs better a dir with a readme and required images if any, so that it's displayed
   already when opened"; GitHub shows a folder's README.md as soon as it opens.
+  Then: "everything needs to be documented and explained with screenshots, well structured docs ... walkthrough is
+  one thing, good documentation is another".
 - **README pictures are retaken at every release, by `bin/release.sh`** (`docs/development/make-theme-preview.sh`
   and `docs/development/make-screenshots.sh`, from the test fixtures, with the version being released in the
   header); the ones that changed go into the release commit, each in the folder of the doc that shows it. Not per
-  commit. The four with the header change every release (about 1 MB); the Settings sections hide the page behind
-  the sheet, so they change only with Settings.
+  commit. The nine with the header (the whole dashboard, a repo's tab, the header and its check menu, the tour, the
+  phone, the update dialog, What's new, the themes) change every release (about 2 MB); the Settings sections, Errors
+  and Activity hide the page behind their sheet, and the other parts are taken alone, so they change only with their
+  part.
   Why: the maintainer: "every release should have updates, no need to do it every commit"; the pictures taken by
   hand fell behind the UI (old controls row, "Settings" as a word, a commit hash in the header).
 - **Every failure goes through one error model: `prwatch.report()`.** One record per distinct error in

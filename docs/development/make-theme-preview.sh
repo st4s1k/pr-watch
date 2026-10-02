@@ -1,10 +1,10 @@
 #!/bin/bash
-# Builds docs/using/themes.png, the README's first picture: the same fixture dashboard in every theme (THEMES below,
-# without Auto), cut into labelled diagonal slices that meet edge to edge: no lines on the seams, only a slight
+# Builds docs/using/themes/themes.png, the README's first picture: the same fixture dashboard in every theme (THEMES
+# below, without Auto), cut into labelled diagonal slices that meet edge to edge: no lines on the seams, only a slight
 # shadow to the right of each, as if each slice lay on the next.
 #   docs/development/make-theme-preview.sh [--version vX.Y.Z] [out.png [dir]]
-#                             default: docs/using/themes.png, and the newest release tag here; dir also gets the single
-#                             shots. The header shows that version, as a release shows it (v1.2.0): never a commit.
+#                             default: docs/using/themes/themes.png, and the newest release tag here; dir also gets
+#                             the single shots. The header shows that version, as a release shows it (v1.2.0): never a commit.
 # How: docs/development/make-screenshots.sh --themes takes one shot per theme (its sandbox, fixtures and fixed moment,
 # so a run gives the same picture again when nothing on the page changed: see there); an HTML page lays them over each
 # other (the last whole at the back, each one to its left cut with a CSS clip-path polygon and laid on top, so each
@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-out=${args[0]:-docs/using/themes.png}
+out=${args[0]:-docs/using/themes/themes.png}
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
 keep=${args[1]:-}
 chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}

@@ -176,7 +176,7 @@ class Source(unittest.TestCase):
                      "go(alert.runModal() == .alertFirstButtonReturn)"):
             self.assertIn(line, ask)
         stop = self.method("stopEverything")
-        for line in ("quitting = true", "window.orderOut(nil)", "status.isVisible = false",
+        for line in ("quitting = true", "window.orderOut(nil)", "NSStatusBar.system.removeStatusItem(status)",
                      'task.arguments = [home + "/bin/pr-watch-ctl.sh", "quit"]', 'env["PR_WATCH_ANY_CONFIG"] = "1"',
                      "if server?.isRunning == true { server?.terminate() }", "asyncAfter(deadline: .now() + 120) { finish() }"):
             self.assertIn(line, stop)
@@ -189,6 +189,15 @@ class Source(unittest.TestCase):
         self.assertEqual(self.swift.count('"Quit \\(bundleName) (stops watching)"'), 2, "both menus say what it does")
         self.assertNotIn('"Quit \\(bundleName)",', self.swift)
         self.assertIn('if message.body as? String == "quit" { NSApp.terminate(nil); return }', self.swift)
+
+    def test_the_menu_bar_icon_comes_back_after_quit(self):
+        """Item: "I restarted and I don't see the menu button". isVisible = false is kept by macOS in the app's
+        defaults and restored at the next launch; Quit removes the icon instead, and every launch shows it again (an
+        install an older Quit hid heals by itself)."""
+        self.assertNotRegex(self.swift, r"status\??\.isVisible\s*=\s*false", "never hidden: removed")
+        launch = self.method("applicationDidFinishLaunching")
+        self.assertIn("status.isVisible = true", launch)
+        self.assertLess(launch.index("status.isVisible = true"), launch.index("status.button?.image = menuBarIcon()"))
 
     def test_an_update_relaunches_within_seconds_of_the_swap(self):
         """Item: the app restarts by itself within seconds of an update's swap: a stat of its binary every 2 s (no

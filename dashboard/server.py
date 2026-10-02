@@ -54,7 +54,7 @@ while someone looks at it.
                            {"action": "review-now", "repo": "<short name>", "pr": <number>}: Review now, that PR in
                            line for a background pass, decided as its event would be, at any hour (the working hours
                            never hold it; with nothing new since its last pass, over the size or the daily limit
-                           it does not start: the message says so), and started at once when no pass runs or starts
+                           it does not start: the message says so), and started at once when its queue has a free slot
                            and the watcher is not paused; a PR in line already is sent to the front (Go first), or
                            {"action": "review-mine", "repo": "<short name>", "pr": <number>}: the My PRs page's Review
                            now: a private review of your own PR (bin/selfreview.py, nothing goes to GitHub), put in
@@ -62,6 +62,11 @@ while someone looks at it.
                            {"action": "queue-order", "order": ["web#78", "api#12", ...]}: your own order of the
                            review queue (the Review queue's drag, Move up / down: bin/background.py reorder()), or
                            {"action": "queue-order", "reset": true}: back to the automatic order, or
+                           {"action": "at-once", "queue": "prs"|"mine", "n": 1-4, "ack": true}: how many passes of
+                           that queue (PR reviews, My PRs) run side by side (auto_review.at_once); a higher number
+                           answers {"ask": {title, sub, most, quietUntil}} and saves nothing until it comes again
+                           with "ack" (the page's warning, OK), unless an OK before keeps it quiet (1 d, 1 w, then
+                           4 w); a Settings save that raises one asks the same way, or
                            {"action": "mark-finding", "repo": "<short name>", "pr": <number>, "id": "f2",
                             "mark": "done"|"not relevant"|""}: one finding of a private review marked on that page
                            ("": open again), or
@@ -184,12 +189,14 @@ browser's history), and the server keeps it in a cookie of that address (HttpOnl
 the page: GET / without the token answers with a redirect to the address with it. On another network than the one
 it was turned on in, the listener stops; back there it starts again.
 
-/api/status also carries "background" ({"active", "why", "failing", "wanted", "running"}: whether the watcher starts
-the review sessions itself, {why, since} while no PR can start (not logged in), and the passes that run ["web#77"];
+/api/status also carries "background" ({"active", "why", "failing", "wanted", "running", "runs", "atOnce",
+"raiseQuiet"}: whether the watcher starts the review sessions itself, {why, since} while no PR can start (not logged
+in), the passes that run ["web#77"] (and per queue: {"prs": [...], "mine": [...]}), how many of each queue run at
+once, and until when a higher number saves without the usage warning;
 each PR has its "background" session {name, phase reviewing|open, startedAt, endsAt, closesAt, asking, attach}
 (asking: since when a pass with no claim may wait for an answer; progress: what its status file says, which the
 card's lock shows ahead of GitHub's copy: the lock then has "actions" and "local") and its "queued" entry {why auto|hours, at, asked,
-place, others (a private review: the others' passes before it), waitingSince (it waited auto_review.max_wait or
+place (in its own queue: PR reviews or My PRs), waitingSince (it waited auto_review.max_wait or
 longer, since then: it goes first)}: Review now's answer carries it, so its card says at
 once where it stands),
 "version" and "update" (see bin/update.py), "errors"
@@ -1318,8 +1325,10 @@ def status(fresh=False):
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
                           "hours": dict(prwatch.working_hours(config), afterEvery=prwatch.after_hours_every(config))}
+    quiet = prwatch.raise_quiet(config)                  # a higher number saves without the warning until then
     data["background"] = {"active": sessions["active"], "why": sessions["why"], "failing": sessions["failing"],
-                          "running": sessions["running"],
+                          "running": sessions["running"], "runs": sessions["runs"], "atOnce": sessions["atOnce"],
+                          "raiseQuiet": stamp(quiet) if quiet else None,
                           "wanted": bool(settings.get("enabled", True) and settings.get("background", True))}
     urls = {repo["name"]: f"https://{repo['host']}/{repo['repo']}" for repo in config["repos"]}
     hosts = {repo["name"]: repo["host"] for repo in config["repos"]}
@@ -1902,10 +1911,61 @@ def reload_agent(old_label, config, move=False):
     return [f"watcher reloaded ({config['label']}, {f'every {every} s' if every else 'manual'})"]
 
 
+def raise_ask(config, raised):
+    """The usage warning a higher number of reviews at once asks first (raised: prwatch.at_once_raised()), or None
+    while an OK given before keeps it quiet (1 day, then 1 week, then 4 weeks: prwatch.raise_ok())."""
+    if not raised or prwatch.raise_quiet(config):
+        return None
+    most = sum(dict({queue: prwatch.at_once(config, queue) for queue in prwatch.AT_ONCE_QUEUES},
+                    **{queue: new for queue, (_, new) in raised.items()}).values())
+    again = prwatch.clock() + prwatch.raise_next_quiet(config)
+    return {"title": "More reviews at once?",
+            "sub": f"More reviews at once use more of your Claude usage: up to {most} sessions run at the same time.",
+            "most": most, "quietUntil": stamp(again)}
+
+
+def set_at_once(request, by):
+    """The Review queue's dropdowns: auto_review.at_once[queue] in config.json, 1 to 4. A higher number asks first
+    (raise_ask(): the answer has "ask" and nothing is saved) unless the request says OK ("ack"); a lower one never
+    asks. It applies at the next start: a pass that runs is never stopped. Returns the answer."""
+    queue, number = request.get("queue"), request.get("n")
+    if queue not in prwatch.AT_ONCE_QUEUES or isinstance(number, bool) or not isinstance(number, int) \
+            or not 1 <= number <= prwatch.AT_ONCE_MOST:
+        return {"ok": False, "message": f"which queue and number (1 to {prwatch.AT_ONCE_MOST})?"}
+    if not config_exists():
+        return {"ok": False, "message": "no config.json yet: run the setup first"}
+    if prwatch.config_broken():
+        return {"ok": False, "message": f"{prwatch.config_broken()}: Undo last save, or fix it by hand first"}
+    config, name = settings_now(), prwatch.AT_ONCE_QUEUES[queue]
+    said = f"{name}: {number} at once"
+    if prwatch.at_once(config, queue) == number:
+        return {"ok": True, "message": said}
+    raw = prwatch.read_raw()
+    review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
+    at_once = dict(review.get("at_once") if isinstance(review.get("at_once"), dict) else {}, **{queue: number})
+    raised = prwatch.at_once_raised(config, {"at_once": at_once})
+    ask = raise_ask(config, raised)
+    if ask and request.get("ack") is not True:
+        return {"ok": False, "ask": ask, "message": "asks first: more reviews at once use more usage"}
+    if DRY_RUN:
+        return {"ok": True, "message": f"would be {said} (dry run)"}
+    raw["auto_review"] = dict(review, at_once=at_once)
+    prwatch.save_config(raw, by=by)
+    use_settings(prwatch.load())
+    if ask:                                               # OK on the warning: quiet for a while that grows
+        prwatch.raise_ok(config)
+    cache["at"] = 0.0
+    return {"ok": True, "message": said + ("; a review that runs goes on" if not raised else "")}
+
+
 def apply_config(raw, check_only, request=None, remote=False, by=None):
     broken = prwatch.config_broken()
     if broken and by != "dashboard: Undo last save":     # Settings showed no form of it: a Save would write defaults
         return {"ok": False, "errors": {"_": f"{broken}: Undo last save, or fix it by hand first"}, "config": raw}
+    before = None if check_only or by == "dashboard: Undo last save" or not config_exists() else settings_now()
+    ask = before and raise_ask(before, prwatch.at_once_raised(before, raw))   # more reviews at once: asks first
+    if ask and not (request or {}).get("ack"):
+        return {"ok": False, "ask": ask, "errors": {}, "config": raw}
     errors, clean = setup.validate(raw)
     if remote and not errors and config_exists():      # from the phone: what points at other places stays
         now = setup.validate(prwatch.read_raw())[1]
@@ -1921,6 +1981,8 @@ def apply_config(raw, check_only, request=None, remote=False, by=None):
         return {"ok": True, "errors": {}, "config": clean, "applied": ["dry run: nothing written"]}
     existed = config_exists()
     prwatch.save_config(clean, backup=True, by=by or ("phone: Settings" if remote else "dashboard: Settings"))
+    if ask:                                               # OK on the warning: quiet for a while that grows
+        prwatch.raise_ok(before)
     use_settings(prwatch.load())
     applied = ["config.json saved" + (" (previous version: config.json.bak)" if existed else "")]
     if existed and os.path.exists(os.path.join(HOME, "Library", "LaunchAgents", old["label"] + ".plist")) \
@@ -3415,6 +3477,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             if start:                                     # after the answer: the page never waits for a start
                 threading.Thread(target=start_review, args=(start,), daemon=True).start()
+            return
+        if action == "at-once":
+            page = "panel" if request.get("panel") else "phone" if self.remote else "dashboard"
+            try:
+                result = set_at_once(request, f"{page}: Review queue")
+            except Exception as failure:
+                result = {"ok": False, "message": f"not saved: {str(failure)[:200]}"}
+                report("settings", "error", f"Reviews at once not set: {failure}", traceback.format_exc())
+            self.send(200 if result["ok"] or result.get("ask") else 400, dict(result, status=status()))
             return
         if action == "queue-order":
             keys, by = request.get("order"), "the panel" if request.get("panel") else "the dashboard"

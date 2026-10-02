@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Reviews at once: choose how many run side by side, per queue
+- **Added** Two review queues, PR reviews and My PRs, each with its own number of reviews at once, 1 to 4
+  (default 1): the dropdown on each queue's head in the Review queue ("PR reviews · 2 at once"), and the same two
+  fields in Settings → Reviews. A change applies at the next start; a lower number stops nothing that runs.
+- **Added** A higher number asks first: more reviews at once use more of your Claude usage. After an OK it asks
+  again only after 1 day, then 1 week, then 4 weeks; a lower number never asks.
+- **Changed** A private review of your PR no longer waits for other people's PRs, nor the other way round: each
+  queue has its own slots. A card says its place in its own queue ("Queued · 2nd · 2 at once, both busy").
+- **Changed** Each review pass works in a folder of its own (a worktree of pr-watch's copy of the repo), so two at
+  once never share one. A repo with its own local folder takes one pass at a time there, and says so.
+
 ## v1.51.1 · 2026-10-02
 
 ### The panel's top line fits in one line

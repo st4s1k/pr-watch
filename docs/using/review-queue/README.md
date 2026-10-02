@@ -1,17 +1,25 @@
 # Review queue
 
-What reviews next, and in which order. Reviews run one at a time; look here to know when yours starts.
+What reviews next, and in which order, and how many run at once; look here to know when yours starts.
 Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![The review queue: a PR sent by Review now first, then a new PR, then your own in private](review-queue.png)
 
-The **Review queue** panel, above Repos.
+The **Review queue** panel, above Repos. Two queues: **PR reviews** (other people's PRs) and **My PRs** (private
+reviews of yours). Each has its own number of reviews at once.
 
-- First the pass running now: its step and since when.
+- **How many at once**: the dropdown on each queue's head ("PR reviews · 2 at once ▾"), 1 to 4, default 1. More
+  at once: more reviews done in the same time, and more usage at the same time (one Claude session per review). A
+  higher number asks first; after an OK it asks again only after 1 day, then 1 week, then 4 weeks. A lower number
+  stops nothing that runs. The same in ⚙ Settings → Reviews.
+- In each queue, first the passes running now: their step and since when.
 - Then the queued PRs in the order they start, numbered, each with why it is there or what it waits for ("Review
   now", "New PR by Lena Kim", "waits for its author until 15:40", "starts at 08:00", "private").
 - A click on a row goes to its card, on its repo's tab or My PRs when the tab you are on does not show it.
-- With a daily limit set: "4 of 10 passes today". With nothing running or waiting: "Nothing queued".
+- With a daily limit set: "4 of 10 passes today" (both queues count). A queue with nothing running or waiting:
+  "Nothing queued".
+- Each pass works in a folder of its own (a worktree of pr-watch's copy of the repo). A repo with its own local
+  folder (Repos & rules) takes one pass at a time there; its other PRs wait, other repos go on.
 
 ## The automatic order
 
@@ -19,7 +27,8 @@ The **Review queue** panel, above Repos.
 - Then a PR that waited `auto_review.max_wait` (15 min) goes ahead of smaller ones, oldest first; its card says
   *"waited 18 min, goes first"*.
 - Then smallest first. A retry after its time limit goes last.
-- Your own PRs (private reviews) always after the others' PRs.
+- Each queue in its own order: a private review never waits for someone else's PR, nor the other way round. A
+  card says its place in its own queue: *"Queued · 2nd · 2 at once, both busy"*.
 
 ## Your own order
 

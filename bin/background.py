@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Background review sessions: while automatic review is on, the watcher starts Claude Code by itself for each PR
-that needs a review pass, one at a time, inside tmux (it survives a dashboard restart, and `tmux -L pr-watch attach`
+that needs a review pass, inside tmux (it survives a dashboard restart, and `tmux -L pr-watch attach`
 works: pr-watch's own tmux server, never yours).
 
 Usage:
@@ -18,8 +18,8 @@ Usage:
                                          (nothing new since its last pass, size, daily limit: each says at once
                                          why it does not start; the working hours and its repo's Auto review
                                          switch do not count: you asked), and starts it now when
-                                         no pass runs or starts and the watcher is not paused (in Manual a queued
-                                         PR waits for Check now). On a PR queued already it sends it to the
+                                         its queue has a free slot, no start runs and the watcher is not
+                                         paused (in Manual a queued PR waits for Check now). On a PR queued already it sends it to the
                                          front ("moved to the front"): its card's Go first. The dashboard's card
                                          has the same button.
     background.py review-mine <repo> <pr> the same for a private review of your own PR (My PRs, bin/selfreview.py:
@@ -76,9 +76,12 @@ At the end of each cycle, tick():
   - queued PRs that no longer need a pass (marked, merged, closed) are dropped, and so is the whole queue while
     background sessions are off (automatic review off, auto_review.background false, tmux, claude or the skill
     missing);
-  - when no pass runs, the smallest queued PR starts, unless one waited auto_review.max_wait (15 min) or longer
-    (counted while it could start): those go first, oldest first (a private review of your own PR only when no pass on
-    someone else's PR may start), in its working hours, with automatic review and its repo on
+  - two queues, PR reviews (other people's PRs) and My PRs (private reviews of yours), each run up to
+    auto_review.at_once[prs|mine] passes side by side (1 to 4, default 1; a lower number stops none that runs): while
+    a queue has a free slot, its smallest queued PR starts, unless one waited auto_review.max_wait (15 min) or longer
+    (counted while it could start): those go first, oldest first; one queue never waits for the other. A repo with
+    its own folder (repos[].folder) takes one pass at a time there (its other PRs wait for it; another repo's start),
+    in its working hours, with automatic review and its repo on
     (a PR that waited for the hours is decided again then: size and daily limit, and counted). Those switches are
     read again from config.json at that moment, and once more just before the session starts (after the clone,
     the fetch and the check): one turned off meanwhile starts no pass, and the PR leaves the queue with one line
@@ -95,8 +98,9 @@ At the end of each cycle, tick():
     helpers need none. Passed for this session only, never written into ~/.claude/settings.json>, in repos[].folder, else in
     <state_dir>/checkouts/<repo>, a clone pr-watch keeps (gh repo clone the first time; marked trusted for Claude
     Code in ~/.claude.json, so the first review there does not stop at "Is this a project you trust?"), never a
-    folder of yours it was not given. A private review (My PRs) in pr-watch's own clone runs in a worktree of it of
-    its own, one per pass (own_copy()), removed when its session closes. Before each start `git fetch origin` there, so the pass compares with today's main; the first
+    folder of yours it was not given. A pass in pr-watch's own clone runs in a worktree of it of its own
+    (checkouts/.passes/<repo>-<PR>, own_copy()), so passes side by side never share a folder; removed when its
+    session closes. Before each start `git fetch origin` there, so the pass compares with today's main; the first
     clone and the fetch run outside the lock, so a release or a Stop does not wait for them. A Claude Code that is
     not logged in (`claude auth status`) is "not started", not left at its login screen.
     A PR that could not start stays queued and is tried again at the next cycle; each reason is said once
@@ -188,7 +192,8 @@ OVER = "{tag}: {what} stopped: over its {limit} min limit"
 OVER_HINT = "{off} {then} If reviews need longer: ⚙ Settings → Time limit per pass."
 CAME_OFF = "Its claim and lock came off."                   # a private review has neither: it posts nothing
 POSTED_NOTHING = "Nothing was posted on GitHub."
-PRIVATE = ".private"                                       # checkouts/.private/: the private reviews' own folders
+COPIES = ".passes"                                         # checkouts/.passes/: each pass's own folder (own_copy())
+PRIVATE = ".private"                                       # where a version before COPIES put the private reviews' ones
 SCREEN_LINES = 40                                          # what a session that died keeps of its screen
 DENIED = re.compile(r"Permission to use \w+\b[^\n]*?has been denied")   # Claude Code's whole answer to a refused step
 REFUSED_HINT = ("The session went on without it, or found another way. pr-watch's list of what a background review "
@@ -547,14 +552,15 @@ def checkout(config, repo):
 
 
 def own_copy(config, repo, entry, where):
-    """A private review's own folder: a worktree of pr-watch's clone `where`, at the clone's commit, one per PR
-    (<state_dir>/checkouts/.private/<repo>-<PR>, made again for each pass), so private reviews of several PRs of one
-    repo never share a folder while their windows stay open for questions; drop_copy() removes it when its session
-    closes. None: the session runs in `where` (a folder of yours, repos[].folder: pr-watch adds nothing to your
-    repos; a clone with no commit yet, or a git that fails)."""
+    """A pass's own folder: a worktree of pr-watch's clone `where`, at the clone's commit, one per PR
+    (<state_dir>/checkouts/.passes/<repo>-<PR>, made again for each pass), so passes on several PRs of one repo
+    (side by side: auto_review.at_once) never share a folder, also while their windows stay open for questions;
+    drop_copy() removes it when its session closes. None: the session runs in `where` (a folder of yours,
+    repos[].folder: pr-watch adds nothing to your repos, so it takes one pass at a time; a clone with no commit yet,
+    or a git that fails: one pass at a time there too)."""
     if repo.get("folder"):
         return None
-    path = os.path.join(config["state_dir"], "checkouts", PRIVATE, f"{repo['name']}-{int(entry['pr'])}")
+    path = os.path.join(config["state_dir"], "checkouts", COPIES, f"{repo['name']}-{int(entry['pr'])}")
     drop_copy(config, {"repo": repo["name"], "copy": path})   # its last pass's, if left: start() closes that window
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -570,19 +576,22 @@ def own_copy(config, repo, entry, where):
 
 
 def sweep_copies(config, sessions):
-    """Removes the private reviews' folders no session record names (one left when its record was lost)."""
-    folder = os.path.join(config["state_dir"], "checkouts", PRIVATE)
+    """Removes the passes' own folders no session record names (one left when its record was lost; an older
+    version's in checkouts/.private)."""
     named = {record.get("copy") for record in sessions.values() if isinstance(record, dict)}
-    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
-        path = os.path.join(folder, name)
-        if path not in named:
-            drop_copy(config, {"repo": name.rsplit("-", 1)[0], "copy": path})
+    for kept in (COPIES, PRIVATE):
+        folder = os.path.join(config["state_dir"], "checkouts", kept)
+        for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            path = os.path.join(folder, name)
+            if path not in named:
+                drop_copy(config, {"repo": name.rsplit("-", 1)[0], "copy": path})
 
 
 def drop_copy(config, record):
-    """Removes a private review's own folder (own_copy(), record["copy"]) once its session is closed."""
+    """Removes a pass's own folder (own_copy(), record["copy"]) once its session is closed."""
     path = (record or {}).get("copy")
-    if not path or os.path.dirname(path) != os.path.join(config["state_dir"], "checkouts", PRIVATE):
+    if not path or os.path.dirname(path) not in [os.path.join(config["state_dir"], "checkouts", kept)
+                                                 for kept in (COPIES, PRIVATE)]:
         return                                            # only a folder own_copy() made
     clone = os.path.join(config["state_dir"], "checkouts", record["repo"])
     try:
@@ -740,7 +749,7 @@ def start(config, repo, entry, where, now):
     if done.returncode != 0:
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     return dict({"name": name, "repo": repo["name"], "pr": number, "session": session, "startedAt": stamp(now),
-                 "limit": limit, "stay": stay, "lines": entry.get("lines")},
+                 "limit": limit, "stay": stay, "lines": entry.get("lines"), "where": where},
                 **({"retried": True} if entry.get("retried") else {}),   # its second try, after its time limit
                 **({"asked": True} if entry.get("asked") else {}),       # Review now: its retry too, repo off or not
                 **({"private": True} if private else {}))                # My PRs: no claim, no lock
@@ -901,14 +910,44 @@ def tick(config, needs, now=None, fresh=None):
         return said + start_next(prwatch.reread(config), needs, now)   # switches as they are now, not at the check's start
 
 
+def queue_of(entry):
+    """The queue a pass or a queued PR is in: "mine" (a private review of your own PR), else "prs"."""
+    return "mine" if entry.get("private") else "prs"
+
+
+def folder_of(config, record):
+    """The folder a running pass works in: its own (own_copy()), else the one it started in (a record from before
+    "where": its repo's folder, or pr-watch's clone)."""
+    if record.get("copy") or record.get("where"):
+        return record.get("copy") or record["where"]
+    repo = next((repo for repo in config["repos"] if repo["name"] == record.get("repo")), {})
+    return repo.get("folder") or os.path.join(config["state_dir"], "checkouts", str(record.get("repo")))
+
+
+def slots(config, sessions):
+    """The passes that run now: ({queue: how many}, {the folder each works in: "web#77"}, {"web#77", ...}). A queue
+    starts another while it has fewer than prwatch.at_once() (each queue apart: a private review never waits for
+    someone else's PR, nor the other way round); a folder in use (your repos[].folder, or pr-watch's clone when no
+    worktree of it could be made) takes no second pass, and a PR whose pass runs no second one."""
+    busy, folders, runs = dict.fromkeys(prwatch.AT_ONCE_QUEUES, 0), {}, set()
+    for record in sessions.values():
+        if isinstance(record, dict) and not record.get("passEndedAt"):
+            busy[queue_of(record)] += 1
+            folders[folder_of(config, record)] = f"{record.get('repo')}#{record.get('pr')}"
+            runs.add(folders[folder_of(config, record)])
+    return busy, folders, runs
+
+
 def start_next(config, needs, now):
-    """tick()'s start: the next queued PR, when no pass runs. Returns what to log."""
+    """tick()'s start: the next queued PRs, as many as each queue has free slots. Returns what to log."""
     path, said = home(config, "sessions.json"), []
-    running = any(not record.get("passEndedAt") for record in load(path, {}).values())
     failing = load(home(config, "failing.json"), {})
     known, skip = dict(failing), set()
     while True:
-        picked = take_next(config, needs, now, pick=not running, skip=skip, said=said)
+        busy, folders, runs = slots(config, load(path, {}))   # again after each start: config too (reread below)
+        full = {queue for queue, count in busy.items() if count >= prwatch.at_once(config, queue)}
+        picked = take_next(config, needs, now, pick=len(full) < len(busy), skip=skip, said=said, full=full,
+                           folders=folders, runs=runs)
         if picked is None:
             break
         repo, entry = picked
@@ -943,9 +982,11 @@ def start_next(config, needs, now):
             said.append((f"{tag}: {noun(entry)} not started: {why}", None))
             continue
         repo = now_repo
-        if entry.get("private"):
-            sweep_copies(config, load(path, {}))         # starts take turns (start.lock): none is made meanwhile
-        copy = own_copy(config, repo, entry, where) if entry.get("private") else None
+        sweep_copies(config, load(path, {}))             # starts take turns (start.lock): none is made meanwhile
+        copy = own_copy(config, repo, entry, where)
+        if copy is None and where in slots(config, load(path, {}))[1]:   # no worktree: the clone is in use
+            skip.add(repo["name"])                        # its PRs wait for it; another repo's start
+            continue
         try:
             with locked(path):
                 sessions = load(path, {})
@@ -967,7 +1008,6 @@ def start_next(config, needs, now):
         if entry.get("why") == "hours":                   # decided now, so counted now
             prwatch.count_auto(config)
         said.append((f"{tag}: {noun(entry)} started (tmux {record['name']})", None))
-        break
     if not load(home(config, "queue.json"), []):
         failing = {}                                      # nothing waits: a failure that comes back is said again
     if failing != known:
@@ -1078,10 +1118,12 @@ def mended(config, message, repo=None):
         prwatch.recovered(SOURCE, message, state_dir=config["state_dir"], repo=repo)
 
 
-def take_next(config, needs, now, pick=True, skip=(), said=None):
+def take_next(config, needs, now, pick=True, skip=(), said=None, full=(), folders=(), runs=()):
     """The queue's turn: the PRs that no longer need a pass dropped (all of them while background sessions are off),
-    and with `pick` the next one to start, in_order(): the others' PRs before your own (private reviews); not of a
-    repo in `skip`. Returns (repo, entry), or None. It
+    and with `pick` the next one to start, in_order(); not of a queue in `full` (its slots all busy: slots()), not
+    of a repo in `skip`, nor of a repo whose own folder (repos[].folder) is in `folders` (a pass works there), nor
+    one in `runs` ("web#77": its pass runs; it starts again after it).
+    Returns (repo, entry), or None. It
     stays on the queue until it has started. said: gets an actions.log line for each PR dropped because a switch is
     off (automatic review, background sessions, its repo's Auto review)."""
     path = home(config, "queue.json")
@@ -1100,7 +1142,8 @@ def take_next(config, needs, now, pick=True, skip=(), said=None):
         if pick and on:
             claims = prwatch.live_claims(config, now)
             for entry in in_order(entries, config, now):
-                if entry["repo"] in skip:
+                if entry["repo"] in skip or queue_of(entry) in full or f"{entry['repo']}#{entry['pr']}" in runs \
+                        or by_name[entry["repo"]].get("folder") in folders:
                     continue
                 quiet = prwatch.quiet_until(config, entry)
                 if quiet and quiet > now:                 # it waits for its author: a burst of events, one pass
@@ -1123,8 +1166,8 @@ def take_next(config, needs, now, pick=True, skip=(), said=None):
 
 
 def in_order(entries, config=None, now=None):
-    """The line's order: every pass on someone else's PR before any private review of your own (My PRs: yours never
-    makes theirs wait); in each, the ones asked for with Review now first, in the order they were asked for (a tie:
+    """The queue's order: the passes on other people's PRs, then your private reviews (My PRs), each queue in its
+    own order (each has its own slots: slots()): the ones asked for with Review now first, in the order they were asked for (a tie:
     the one put in line first; a retry only when Go first sent it there), then the ones you placed (the dashboard's
     drag: reorder()) in your order, then the ones that waited auto_review.max_wait or longer (prwatch.overdue), oldest
     first, so smaller ones cannot keep a big one waiting, then smallest first, a retry after its time limit last.
@@ -1448,8 +1491,8 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
     nothing new: it answers at once and queues nothing), then within the size and daily limits (counted then). The
     working hours never hold it: you pressed it, so it starts now; one of its events that waits for them is taken
     into the ask. Returns (ok, message,
-    start): start is True when no pass runs or starts and the watcher is not paused, so the caller runs start_now()
-    instead of leaving the start to the next check. turn: the dashboard's, entered to put the PR in line: presses
+    start): start is True when its queue has a free slot, no start runs and the watcher is not paused, so the
+    caller runs start_now() instead of leaving the start to the next check. turn: the dashboard's, entered to put the PR in line: presses
     read GitHub side by side, then go in line in the order they came in. A PR in line already and not asked for (Go
     first on its card) is sent to the front: asked for from now, as a press, and said "moved to the front"."""
     turn = turn or contextlib.nullcontext()
@@ -1522,7 +1565,7 @@ def reviewed_at(config, repo, number, head):
 def review_mine(config, repo, number, by="the dashboard", turn=None):
     """Review now on the My PRs page (`pr-watch-ctl.sh review-mine`): a private review of your own PR put in line
     (bin/selfreview.py: nothing goes to GitHub), as Review now puts another's: ahead of your PRs that only came
-    in, behind every pass on someone else's PR (in_order()), a head not reviewed in private yet, within the size and
+    in, in the My PRs queue (its own slots: slots()), a head not reviewed in private yet, within the size and
     daily limits (counted then); the working hours never hold it. One in line already and not asked for (Go first on
     its card) is sent to the front of your private reviews. Returns (ok, message, start), as review_now()."""
     turn = turn or contextlib.nullcontext()
@@ -1666,20 +1709,24 @@ def next_start(config, key, short, first):
     if prwatch.pause_state(config):
         return f"{short} is queued: its review starts at {first} after you resume", False
     found = listing(config)
-    place = (found["queue"].get(key) or {}).get("place") or 1
-    ahead = [other.replace("#", " #") for other, entry in found["queue"].items() if entry.get("place") == place - 1]
-    runs = any(entry["phase"] == "reviewing" for entry in found["sessions"].values())
-    start = not runs and not starting(config)             # starting: another PR's clone or fetch runs
-    others = (found["queue"].get(key) or {}).get("others")
-    if others:                                            # your own PR: the others' reviews go first
-        return f"{short} is queued: after the others' reviews ({others})", start
+    mine = found["queue"].get(key) or {}
+    place, queue = mine.get("place") or 1, queue_of(mine)   # its place counts in its own queue
+    ahead = [other.replace("#", " #") for other, entry in found["queue"].items()
+             if entry.get("place") == place - 1 and queue_of(entry) == queue]
+    if mine.get("folderBusy"):                            # your folder takes one pass at a time
+        return (f"{short} is queued: it starts at {first} after {mine['folderBusy'].replace('#', ' #')}, which works "
+                f"in {key.split('#')[0]}'s own folder"), False
+    free = found["atOnce"][queue] - len(found["runs"][queue])   # its queue's slots that no pass takes
+    start = free > 0 and not starting(config)             # starting: another PR's clone or fetch runs
+    if place <= free and start:
+        return f"{short}: review starting in the background", True
     if place > 1 and ahead:
         return f"{short} is {ordinal(place)} in the queue: it starts at {first} after {ahead[0]}", start
-    if runs:
-        return f"{short} is first in the queue: it starts at {first} after the review that runs now", False
-    if not start:
-        return f"{short} is first in the queue: it starts at {first} after the review starting now", False
-    return f"{short}: review starting in the background", True
+    if free <= 0:
+        runs = "the review that runs now" if found["atOnce"][queue] == 1 else \
+            f"one of the {found['atOnce'][queue]} reviews that run now"
+        return f"{short} is first in the queue: it starts at {first} after {runs}", False
+    return f"{short} is first in the queue: it starts at {first} after the review starting now", False
 
 
 def ordinal(number):
@@ -1808,10 +1855,13 @@ def listing(config):
     then), asked (Review now: only then), front (Go first sent it to the front from its place in line: only then),
     placed (you put it in your own order: only then), order (its index in the queue's order, waiting ones too: only
     while you placed any), place
-    (1 = next to start, among the ones that may start now: only for those), others (a private review's: the passes
-    on other people's PRs that start before it; only when some do), quietUntil, unanswered, open (while it waits
+    (1 = next to start in its own queue, PR reviews or My PRs, among the ones that may start now: only for those),
+    quietUntil, unanswered, open (while it waits
     for its author: when it starts at the latest, and the reviewer's comments unanswered and open; only then),
-    pushes (a private review that waits until your pushes stop: only then)}}, "running": ["web#77"] (the passes that run)}: the files as the last turn (a cycle, the time keeper) left them."""
+    pushes (a private review that waits until your pushes stop: only then), folderBusy ("web#77": the pass that works
+    in its repo's own folder, repos[].folder, which takes one at a time: only then)}}, "running": ["web#77"] (the passes that
+    run), "runs": {"prs": [...], "mine": [...]} (the same per queue), "atOnce": {"prs": 2, "mine": 1} (how many of
+    each run side by side)}: the files as the last turn (a cycle, the time keeper) left them."""
     sessions = {}
     for name, record in load(home(config, "sessions.json"), {}).items():
         try:
@@ -1825,37 +1875,41 @@ def listing(config):
                 **({"private": True} if record.get("private") else {})}
         except (KeyError, TypeError, ValueError):         # a record written by hand: the watcher's next turn drops it
             continue
-    waiting, place, others = {}, 0, 0
+    waiting, places = {}, dict.fromkeys(prwatch.AT_ONCE_QUEUES, 0)
     hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]   # outside them only asks start
     by_name, claims = {repo["name"]: repo for repo in config["repos"]}, prwatch.live_claims(config)
+    folders = slots(config, load(home(config, "sessions.json"), {}))[1]   # a folder of yours: one pass at a time
+    running = sorted(key for key, entry in sessions.items() if entry["phase"] == "reviewing")   # again only after it
     entries = in_order(load(home(config, "queue.json"), []), config)
     ordered = any(placed(entry) for entry in entries)     # your order: each one's index in it, for the page
     for index, entry in enumerate(entries):
         quiet = prwatch.quiet_until(config, entry)
         quiet = quiet if quiet and quiet > prwatch.clock() else None
         repo = by_name.get(entry.get("repo")) or {}
+        key = f"{entry['repo']}#{entry['pr']}"
+        folder = folders.get(repo.get("folder")) if repo.get("folder") else None   # the pass in your folder
         ready = (entry.get("why") == "auto" and hours or entry.get("asked")) and not quiet and (repo.get("auto_review", True) or entry.get("asked")) \
-            and bool(repo) \
+            and bool(repo) and not folder and key not in running \
             and (entry["repo"], entry.get("pr")) not in claims   # may start at the next free turn
         if ready:
-            place += 1
-            others += not entry.get("private")
+            places[queue_of(entry)] += 1
         late = ready and prwatch.overdue(config, entry, prwatch.clock())   # goes first: waited max_wait or longer
-        waiting[f"{entry['repo']}#{entry['pr']}"] = dict(
+        waiting[key] = dict(
             {"why": entry.get("why"), "at": entry.get("at")}, **({"retried": True} if entry.get("retried") else {}),
             **({"asked": True} if entry.get("asked") else {}), **({"front": True} if entry.get("front") else {}),
-            **({"place": place} if ready else {}),
+            **({"place": places[queue_of(entry)]} if ready else {}),
             **({"placed": True} if placed(entry) else {}), **({"order": index} if ordered else {}),
             **({"private": True} if entry.get("private") else {}),
             **({"waitingSince": stamp(late)} if late else {}),
-            **({"others": others} if ready and entry.get("private") and others else {}),
             **({"quietUntil": stamp(quiet), "unanswered": entry["wait"].get("unanswered"),
                 "open": entry["wait"].get("open")} if quiet else {}),
-            **({"pushes": True} if quiet and entry["wait"].get("pushes") else {}))
+            **({"pushes": True} if quiet and entry["wait"].get("pushes") else {}),
+            **({"folderBusy": folder} if folder and not quiet else {}))
     on, why = active(config)
     failing = load(home(config, "failing.json"), {}).get("") if on else None
-    running = sorted(key for key, entry in sessions.items() if entry["phase"] == "reviewing")
-    return {"active": on, "why": why, "failing": failing, "sessions": sessions, "queue": waiting, "running": running}
+    runs = {queue: [key for key in running if queue_of(sessions[key]) == queue] for queue in prwatch.AT_ONCE_QUEUES}
+    return {"active": on, "why": why, "failing": failing, "sessions": sessions, "queue": waiting, "running": running,
+            "runs": runs, "atOnce": {queue: prwatch.at_once(config, queue) for queue in prwatch.AT_ONCE_QUEUES}}
 
 
 def hhmm(text):

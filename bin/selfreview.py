@@ -1,6 +1,6 @@
 """My PRs: a private review of your own PRs. Nothing goes to GitHub: no claim, no lock, no comment, no approval, no
-status. The pass runs as a background review session does (bin/background.py: one pass at a time, in tmux, the same
-line), with a prompt and an allowed list of its own: read-only GitHub commands (gh pr view/diff/checks), git,
+status. The pass runs as a background review session does (bin/background.py: in tmux, in the My PRs queue, its
+own number side by side: auto_review.at_once.mine), with a prompt and an allowed list of its own: read-only GitHub commands (gh pr view/diff/checks), git,
 reading files, and writing only its findings into <state_dir>/self-review/<repo>/.
 
 Files, per PR, in <state_dir>/self-review/<repo>/:

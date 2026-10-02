@@ -68,7 +68,12 @@ SessionStart hook to `~/.claude/settings.json`.
 With automatic review on, the watcher starts the review itself: one Claude Code session per PR that needs a pass,
 inside tmux, so it survives a dashboard restart and you can open it.
 
-- One pass at a time, smallest PR first, in the working hours; the next starts when the pass ends.
+- Two queues, **PR reviews** (other people's PRs) and **My PRs** (your private reviews), each with its own number
+  of passes at once (`auto_review.at_once.prs` and `.mine`, 1 to 4, default 1; the Review queue's head or Settings →
+  Reviews). While a queue has a free slot, its smallest PR starts, in the working hours; the next starts when a pass
+  ends. A higher number asks first, as more at once uses more usage; a lower one stops nothing that runs.
+- Each pass works in a worktree of its own of pr-watch's copy (`<state_dir>/checkouts/.passes/<repo>-<PR>`). A repo
+  with its own local folder takes one pass at a time there; its other PRs wait for it, other repos go on.
 - No PR waits forever behind smaller ones: one queued for 15 min or more (`max_wait`; Settings → Reviews, **Goes
   first after waiting**) goes first, oldest first. Its card says **next in the background · waited 18 min, goes
   first**. Its wait counts only while it could start (not outside the working hours, not while it waits for its
@@ -180,13 +185,13 @@ When a pass cannot start:
 ### Private reviews of your own PRs
 
 The **My PRs** tab runs a background pass on a PR of yours in private mode (the pr-review skill's "Private mode";
-`bin/selfreview.py`). It takes the same limits as the other passes, one at a time, and counts toward the daily limit.
-It goes in the queue after every pass on someone else's PR: yours never makes theirs wait.
+`bin/selfreview.py`). It takes the same limits as the other passes and counts toward the daily limit. It goes in a
+queue of its own, **My PRs**, with its own number at once (`auto_review.at_once.mine`, 1 to 4, default 1): yours never
+makes theirs wait, and theirs never make yours wait.
 
-- It starts only when no pass on someone else's PR may start; among yours, Review now (or Go first) first, then the ones in the queue
-  for 15 min or more (oldest first), then smallest first.
-  One that runs is never stopped: a PR that comes in meanwhile starts right after it.
-- Review now on yours while others wait: the card says **Queued · after the others' reviews (2)** at once.
+- Among yours, Review now (or Go first) first, then the ones in the queue for 15 min or more (oldest first), then
+  smallest first. One that runs is never stopped.
+- With every slot of yours busy, the card says its place: **Queued · 2nd · 2 at once, both busy**.
 
 - Its session gets a list of its own: the skill, reading files, `gh pr view`, `gh pr diff`, `gh pr checks`, git's
   reading commands, `watch-prs.py self-start` and `self-end`, and writing only in `<state_dir>/self-review/<repo>/`.
@@ -195,7 +200,8 @@ It goes in the queue after every pass on someone else's PR: yours never makes th
   `<pr>.json`, the record the page shows (findings, what the last push fixed, your marks).
 - With automatic review on, the watcher puts every PR of yours in the queue once per head: one never reviewed there (a
   new PR, a draft, one open before this rule came), and one reviewed before after each push, decided as an event:
-  working hours, size and daily limits, the repo's Auto review switch. Several go one at a time, smallest first.
+  working hours, size and daily limits, the repo's Auto review switch. Several go as many at once as the My PRs
+  queue allows, smallest first.
 - That pass waits until you stop pushing: it starts once `quiet_minutes` (5) pass with no new push, or at
   3 × `quiet_minutes` after the first push at most. The card says **Queued · waits until you stop pushing · starts
   16:07**. One that runs goes on; a push meanwhile gets one more, after the same wait. **Review now** does not wait.

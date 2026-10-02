@@ -284,6 +284,11 @@ svg.spin { width: 1em; height: 1em; flex: none; vertical-align: -0.15em; margin-
 .rline .lines { color: var(--muted); font-size: 12px; font-weight: 400; }
 .rline .now .pos, .rline .now .lwhy { color: var(--blue); }
 .rline .now .pos svg { width: 13px; height: 13px; vertical-align: -2px; }
+.rline .lhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 14px 2px; color: var(--muted); font-size: 12px; font-weight: 650; }
+.rline .lgroup + .lgroup { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.rline .lhead .lnone { flex: 1; font-weight: 400; }
+.lgroup:has(.tourex) .lnone { display: none; }           /* the tour's example stands in for it */
+.rline .lhead select { font: inherit; font-size: 12px; padding: 1px 4px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
 .rline .lfoot { padding: 6px 14px 4px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .rline .lfoot .linkbtn, .pnote .linkbtn { padding: 0 2px; font-size: 12px; }
 .grip { flex: none; width: 10px; margin-right: -6px; color: var(--muted); cursor: grab; touch-action: none; user-select: none;
@@ -1596,15 +1601,17 @@ function byline(pr) {                                  // "#215 by Lena Kim" und
   return `<div class="byline"${pr.author ? ` title="${esc(pr.author)}"` : ""}>#${pr.number}${pr.author ? " by " + esc(pr.authorName || pr.author) : ""}</div>`;
 }
 function queuedHtml(pr) {                               // Review now's answer, on its card at once: when its pass starts
-  const bg = state.background || {}, q = pr.queued, running = (bg.running || []).map(k => k.replace("#", " #"));
-  const manual = Number((state.watcher || {}).interval) === 0;
+  const bg = state.background || {}, q = pr.queued, queue = q.private ? "mine" : "prs";   // its own queue's passes
+  const running = ((bg.runs || {})[queue] || bg.running || []).map(k => k.replace("#", " #"));
+  const manual = Number((state.watcher || {}).interval) === 0, free = atOnceOf(queue) - running.length;
   const place = (q.front ? "you sent it to the front · " : "") + (q.place > 1 ? `${ordinal(q.place)} · ` : "");
-  const ahead = q.place > 1 ? allPrs().filter(p => p.queued && p.queued.place === q.place - 1)
+  const ahead = (q.place || 1) <= free ? [] : q.place > 1 ? allPrs().filter(p => p.queued && !p.queued.private && p.queued.place === q.place - 1)
     .map(p => `${p.repo} #${p.number}`) : running;      // the one it starts after: the PR before it in line, or the pass
   const text = (state.watcher || {}).paused ? `Review queued · starts when you resume`
+    : q.folderBusy ? `Review queued · starts after ${q.folderBusy.replace("#", " #")}: one review at a time in ${pr.repo}'s own folder`
     : bg.failing && !running.length ? `Review queued · can't start yet: ${bg.failing.why}`
-    : ahead.length ? `Review queued · ${place}starts ${manual ? "at the first Check now " : ""}after ${ahead.join(", ")}`
-    : q.place > 1 ? `Review queued · ${place}starts after the one before it` : "";
+    : ahead.length ? `Review queued · ${place}starts ${manual ? "at the first Check now " : ""}after ${ahead.join(", ")}${atOnceNote(queue)}`
+    : q.place > free ? `Review queued · ${place}starts after the one before it${atOnceNote(queue)}` : "";
   return `<div class="bgline queued"><span class="meta">${text ? esc(text) : ICON.spinner + "Review starting…"}</span></div>`;
 }
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
@@ -1699,9 +1706,10 @@ function mineLineText(q, hoursFrom) {                   // "Queued · 2nd": wher
   const pushing = q.pushes && q.quietUntil;
   if (pushing && (q.why === "hours" || (state.watcher || {}).afterHours)) return `Queued · starts at ${hoursFrom()}`;
   if (pushing) return mineQuietText(q.quietUntil);
+  const free = atOnceOf("mine") - (((state.background || {}).runs || {}).mine || []).length;   // slots of yours no pass takes
   return (q.why === "hours" ? `Queued · starts at ${hoursFrom()}`
-    : q.others ? `Queued · after the others' reviews (${q.others})`   // yours never makes theirs wait
-    : q.place > 1 ? `Queued · ${ordinal(q.place)}` : "Queued · starts next") + (q.front ? " · you sent it to the front" : "");
+    : q.folderBusy ? `Queued · after ${q.folderBusy.replace("#", " #")} (one at a time in its own folder)`
+    : q.place > Math.max(free, 1) ? `Queued · ${ordinal(q.place)}${atOnceNote("mine")}` : "Queued · starts next") + (q.front ? " · you sent it to the front" : "");
 }
 const mineFold = {};                                    // "api#199": {kind, open}: your click, kept until its state changes
 function mineOpen(pr, s) {                              // what needs you is open, the rest folded, unless you clicked
@@ -1791,7 +1799,7 @@ function mineButton(pr, s, open) {                     // its card's button: Rev
   const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, bg = state.background || {};
   const running = b && b.phase === "reviewing", inLine = q && !running, pushing = inLine && q.pushes && q.quietUntil;
   return reviewMinePending.has(key) && !running ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
-    : inLine && !pushing && !sentAhead(q) && bg.active && q.why === "auto" && hoursOn() ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this one next, ahead of your others in the queue (the others' reviews still go first)">Go first</button>`
+    : inLine && !pushing && !sentAhead(q) && bg.active && q.why === "auto" && hoursOn() ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this one next, ahead of your others in the queue">Go first</button>`
     : running ? (open ? "" : `<button class="linkbtn stop" data-bg="${esc(key)}" data-bg-act="review-stop" title="End this review now: its session closes (it stops by itself at ${esc(when(b.endsAt))})">Stop</button>`)
     : inLine && !pushing && (sentAhead(q) || q.why === "auto" && hoursOn()) ? ""   // in line outside the hours: Review now starts it
     : bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this PR in private now, in the background: the findings show here, nothing goes to GitHub">Review now</button>`
@@ -1907,7 +1915,7 @@ function renderRepos() {
     act(e.target.checked ? "repo-auto-review-on" : "repo-auto-review-off", e.target.closest(".switch"), {repo: box.dataset.autoRepo}));
 }
 
-// ---------- The review line: passes run one at a time (bin/background.py); the one running, then the PRs in line ----------
+// ---------- The review queue: PR reviews and My PRs, each its number at once (bin/background.py); running, then queued ----------
 function lineEntries() {                               // [{pr, running, n}] in the order the passes start; no GitHub read
   const prs = allPrs().concat((state.myPrs || []).map(p => Object.assign({}, p, {mine: true})));
   const runs = p => (p.background || {}).phase === "reviewing", key = p => `${p.repo}#${p.number}`;
@@ -1916,18 +1924,19 @@ function lineEntries() {                               // [{pr, running, n}] in 
     || Object.assign({}, prs.find(p => key(p) === k) || {repo: k.split("#")[0], number: Number(k.split("#")[1]), stub: true},
       {background: {phase: "reviewing"}}))             // no card yet (a new PR, a repo not read): no link
     .sort((a, b) => (Date.parse(a.background.startedAt) || 8.64e15) - (Date.parse(b.background.startedAt) || 8.64e15));   // unknown: last
-  const rank = p => {                                   // as bin/background.py in_order(): the ones that may start now by
-    const q = p.queued, last = p.mine || q.private ? 1 : 0;   // their place; then the ones that wait for their author
-    return q.place ? [0, q.place, 0, 0] : q.quietUntil ? [1, Date.parse(q.quietUntil) || 0, 0, 0]   // (the soonest
-      : [2, last, q.retried ? 1 : 0, p.lines || 0];    // first); then the hours': theirs before yours, a retry last, smallest first
+  const rank = p => {                                   // as bin/background.py in_order(), PR reviews then My PRs: in
+    const q = p.queued, last = p.mine || q.private ? 1 : 0;   // each, the ones that may start now by their place; then the
+    return q.place ? [last, 0, q.place, 0, 0] : q.quietUntil ? [last, 1, Date.parse(q.quietUntil) || 0, 0, 0]   // ones
+      : [last, 2, q.retried ? 1 : 0, p.lines || 0];    // that wait for their author (soonest first); the hours': a retry last
   };
   const cmp = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
   const ordered = prs.some(p => p.queued && typeof p.queued.order === "number");   // your order: the server's, all of it
   const waiting = ordered ? prs.filter(p => p.queued).sort((a, b) => (a.queued.order ?? 1e9) - (b.queued.order ?? 1e9))
     : prs.filter(p => p.queued).map(p => [rank(p), p]).sort(([a], [b]) => cmp(a, b)).map(([, p]) => p);
-  let n = Math.max(0, ...waiting.map(p => p.queued.place || 0));   // the server's place, as on the cards; the rest after
+  const n = {};                                         // the server's place in its queue, as on the cards; the rest after
+  waiting.forEach(p => { n[queueGroup(p)] = Math.max(n[queueGroup(p)] || 0, p.queued.place || 0); });
   return running.map(pr => ({pr, running: true}))     // (in your order, one that cannot start yet: "–" in its place)
-    .concat(waiting.map(pr => ({pr, running: false, again: runs(pr), n: pr.queued.place || (ordered ? "–" : ++n)})));
+    .concat(waiting.map(pr => ({pr, running: false, again: runs(pr), n: pr.queued.place || (ordered ? "–" : ++n[queueGroup(pr)])})));
 }
 function lineWhy(pr, running, again) {                  // in the words the card uses
   const parts = [];
@@ -1938,6 +1947,7 @@ function lineWhy(pr, running, again) {                  // in the words the card
   } else {
     const q = pr.queued, from = ((state.autoReview || {}).hours || {}).from || "the start of the hours";
     if (again) parts.push("again after the pass that runs now");
+    if (q.folderBusy) parts.push(`after ${q.folderBusy.replace("#", " #")}: one at a time in its own folder`);
     if (q.quietUntil) parts.push(q.pushes ? `waits until you stop pushing, until ${when(q.quietUntil)}` : `waits for its author until ${when(q.quietUntil)}`);
     else if (!q.place && !q.asked && (q.why === "hours" || !hoursOn())) parts.push(`starts at ${from}`);
     if (q.placed) { /* your order since: no longer "to the front" */ }
@@ -1963,15 +1973,53 @@ function lineToday() {                                  // "4 of 10 passes today
   const a = state.autoReview || {};
   return a.maxPerDay ? `${a.today || 0} of ${a.maxPerDay} passes today` : "";
 }
+const QUEUES = [["theirs", "prs", "PR reviews"], ["mine", "mine", "My PRs"]];   // each with its own number at once
+const atOnceOf = queue => ((state.background || {}).atOnce || {})[queue] || 1;
+function atOnceNote(queue) {                            // " · 2 at once, both busy": its queue's sessions side by side
+  const n = atOnceOf(queue), busy = (((state.background || {}).runs || {})[queue] || []).length;
+  return n < 2 || !busy ? "" : ` · ${n} at once, ` + (busy >= n ? (n === 2 ? "both busy" : "all busy") : `${busy} busy`);
+}
+function atOnceHtml(queue, name, empty) {               // a queue's head: "PR reviews · 2 at once ▾"; empty: one line
+  const n = atOnceOf(queue);
+  return `<div class="lhead"><span>${name}</span>${empty ? '<span class="when lnone">Nothing queued</span>' : ""}<select data-atonce="${queue}" aria-label="${name}: reviews at once" title="How many ${name === "My PRs" ? "private reviews of your PRs" : "reviews of other people's PRs"} run side by side; each one uses usage at the same time">`
+    + [1, 2, 3, 4].map(k => `<option value="${k}"${k === n ? " selected" : ""}>${k} at once</option>`).join("") + "</select></div>";
+}
+async function askRaise(answer) {                       // the usage warning before more reviews at once: true on OK
+  const a = answer.ask;
+  return await ask({title: a.title, sub: esc(a.sub), body: `<div class="meta">OK keeps this quiet until ${esc(when(a.quietUntil))}; a higher number asks again after that.</div>`,
+    buttons: [{label: "Cancel", value: "cancel"}, {label: "OK", value: "go", primary: true}], focus: "cancel"}) === "go";
+}
+async function setAtOnce(select) {                      // the Review queue's dropdown: saved at once, a raise asks first
+  const queue = select.dataset.atonce, n = Number(select.value), before = atOnceOf(queue);
+  if (n === before) return;
+  const send = extra => post("/api/action", Object.assign({action: "at-once", queue, n}, extra));
+  select.disabled = true;
+  try {
+    let answer = await send({});
+    if (answer.ask) {
+      if (!(await askRaise(answer))) { select.value = String(before); toast(`Not changed: still ${before} at once`); return; }
+      answer = await send({ack: true});
+    }
+    if (answer.status) { state = answer.status; render(); }
+    toast(answer.message || "Not saved", !answer.ok);
+    if (!answer.ok) select.value = String(atOnceOf(queue));
+  } catch (failure) {
+    select.value = String(before); toast("Not saved: the dashboard did not answer", true);
+  } finally { select.disabled = false; }
+}
 function renderLine() {
   if (PANEL || !state || queueDragging) return;         // a drag in progress: drawn again at its drop
   const entries = lineEntries(), note = lineNote(), today = lineToday(), saved = remember();
   const ends = queueEnds();
-  $("lineList").innerHTML = (entries.length ? entries.map((e, i) => lineRow(e, i, ends)).join("")
-    : '<div class="item"><span class="when">Nothing queued</span></div>')
+  $("lineList").innerHTML = QUEUES.map(([group, queue, name]) => {
+    const rows = entries.map((e, i) => [e, i]).filter(([e]) => queueGroup(e.pr) === group);
+    return `<div class="lgroup" data-group="${group}">${atOnceHtml(queue, name, !rows.length)}`
+      + rows.map(([e, i]) => lineRow(e, i, ends)).join("") + "</div>";
+  }).join("")
     + (note && entries.length ? `<div class="lfoot">${esc(note)}</div>` : "") + (today ? `<div class="lfoot">${esc(today)}</div>` : "")
     + (queuePlaced() ? `<div class="lfoot"><button class="linkbtn" id="lineReset" title="Forget your order: the queue goes by its own rules again (Review now first, then a long wait, then smallest first)">Reset to automatic order</button></div>` : "");
   wireQueue($("lineList"));
+  $("lineList").querySelectorAll("[data-atonce]").forEach(select => select.onchange = () => setAtOnce(select));
   if ($("lineReset")) $("lineReset").onclick = () => resetQueue($("lineReset"));
   keepFocus(saved);
   $("lineList").querySelectorAll("[data-line]").forEach(row => row.onclick = e => {
@@ -2019,9 +2067,9 @@ function placeQueue(moved, before) {                    // moved goes before `be
 }
 function showOrder(order) {                             // at once on the page, as the server will say it
   const prs = allPrs().concat(state.myPrs || []);
-  let n = 0;
+  const n = {theirs: 0, mine: 0};                       // places count in each queue
   order.forEach((k, i) => { const p = prs.find(x => `${x.repo}#${x.number}` === k && x.queued);
-    if (p) Object.assign(p.queued, {placed: true, order: i}, p.queued.place ? {place: ++n} : {}); });
+    if (p) Object.assign(p.queued, {placed: true, order: i}, p.queued.place ? {place: ++n[queueGroup(p)]} : {}); });
 }
 let orderSending = false, orderNext = null;             // one request at a time; presses meanwhile: the last one goes next
 async function sendOrder(extra) {
@@ -3003,7 +3051,7 @@ function panelLists() {                                 // the four tiles' lists
   const queuedRow = ({pr, n}) => {
     const q = pr.queued || {}, place = typeof n !== "number" ? "waits" : n === 1 ? "next" : ordinal(n);
     const go = pr.mine ? (!(q.pushes && q.quietUntil) && !sentAhead(q) && bg.active && q.why === "auto" && hoursOn()
-      ? `<button class="revnow" data-revmine="${esc(key(pr))}" title="Review this one next, ahead of your others in the queue (the others' reviews still go first)">Go first</button>` : "")
+      ? `<button class="revnow" data-revmine="${esc(key(pr))}" title="Review this one next, ahead of your others in the queue">Go first</button>` : "")
       : reviewNowHtml(pr, false, "Review now").includes(">Go first<") ? reviewNowHtml(pr, false, "Review now") : "";
     const k = `${pr.repo}#${pr.number}`, group = queueGroup(pr);
     return panelPr(pr, {html: esc(place)}, (pr.stub ? "" : moveButtons(k, ends[group] || [])) + go, pr.stub ? "" : group);
@@ -3194,7 +3242,9 @@ const FIELDS = [
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit.", "reviews"],
   ["auto_review.quiet_minutes", "Wait while the author answers (min)", "number", "A background review waits only while the author is working through your comments: some are still unanswered and they keep pushing or replying, so their changes get one review, not three. It starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a push with none of your comments open, starts at once; so does Review now. Your own PRs' private reviews wait the same way until you stop pushing. 0: never wait.", "reviews"],
   ["auto_review.max_wait", "Goes first after waiting", "time", "A big PR goes first once it has waited this long, so smaller ones cannot keep it waiting. Those that waited go oldest first; the others smallest first. Its wait counts only while it could start (not outside the working hours, not while it waits for its author). Off: always smallest first.", "reviews"],
-  ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, one at a time, in the repo's local folder (a repo's ⋯ in Repos & rules; without one, in a copy it keeps). Needs tmux, Claude Code and the review skills. Off: a session you open follows the events.", "reviews"],
+  ["auto_review.at_once.prs", "PR reviews at once", "number", "More reviews done in the same time: this many of other people's PRs are reviewed side by side, 1 to 4. Each one uses usage at the same time; the Mac runs one Claude session per review. Each runs in a folder of its own (a repo with its own local folder takes one at a time there). A change applies at the next start; a review that runs is never stopped. A higher number asks first. Also on the Review queue's head.", "reviews"],
+  ["auto_review.at_once.mine", "My PRs at once", "number", "More private reviews of your own PRs done in the same time, 1 to 4, in a queue of their own: they never wait for other people's PRs, nor the other way round. Each one uses usage at the same time; the Mac runs one Claude session per review. A higher number asks first. Also on the Review queue's head.", "reviews"],
+  ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, as many at once as set above, in the repo's local folder (a repo's ⋯ in Repos & rules; without one, in a copy it keeps). Needs tmux, Claude Code and the review skills. Off: a session you open follows the events.", "reviews"],
   ["auto_review.session_minutes", "Time limit per pass (min)", "number", "A background review still running after this is stopped: its claim and its lock come off.", "reviews"],
   ["auto_review.stay_open_minutes", "Open for questions (min)", "number", "After its pass a background session stays open this long for your questions (e.g. tmux -L pr-watch attach -t pr-watch-web-77), then closes. 0: it closes at once.", "reviews"],
   ["auto_review.model", "Review with", "select", "The Claude model background reviews run with. Sonnet: cheaper and faster, fine for most PRs. Opus: uses more of your plan, for large or tricky ones. Default: the model Claude Code uses when you open it.", "reviews"],
@@ -3633,7 +3683,8 @@ function broken(el) {                                   // the rule the field's 
   if (rule.match) return new RegExp(rule.match).test(text) ? "" : rule.rule;
   if (rule.least === undefined) return "";
   const number = Number(text);
-  return Number.isInteger(number) && (number >= rule.least || (rule.off && number === 0)) ? "" : rule.rule;
+  return Number.isInteger(number) && (number >= rule.least || (rule.off && number === 0))
+    && (rule.most === undefined || number <= rule.most) ? "" : rule.rule;
 }
 function markField(el, text) {                          // its rule or what the server said, right under the field; "": fixed
   const box = el.closest(".field"), err = box.querySelector(".err");
@@ -4113,7 +4164,14 @@ async function sendConfig(check) {
   setSaving(true);
   $("cfgNote").textContent = check ? "Checking… (each repo and your login are read from GitHub)" : "Saving… (checking with GitHub first)";
   try {
-    const data = await post("/api/config", {config: cfg, check});
+    let data = await post("/api/config", {config: cfg, check});
+    if (data.ask) {                                     // more reviews at once: the usage warning first
+      if (!(await askRaise(data))) {
+        QUEUES.forEach(([, queue]) => { const el = $("f_auto_review_at_once_" + queue); if (el) el.value = String(getKey(cfgLoaded || {}, `auto_review.at_once.${queue}`) ?? ""); });
+        $("cfgNote").textContent = "Not saved: the reviews at once are as they were."; return;
+      }
+      data = await post("/api/config", {config: cfg, check, ack: true});
+    }
     if (!data.ok) {                                     // what the server refused lands the same way, on its field
       drawConfig(cfg, data.errors || {});
       $("cfgNote").textContent = (data.errors || {})._ || (showProblems() ? "" : "Not saved.");
@@ -4321,9 +4379,9 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each (a click opens or folds one). With automatic review on they are reviewed by themselves, after the others' reviews and once you stop pushing; Review now does not wait, Go first moves one ahead. Prompts fix, commit and push; a branch behind main says so in red, with a prompt to rebase."},
-  {at: "#lineBox", title: "The review queue.", text: "One pass at a time, in this order: the one running now, then the queued PRs, each with why it is there or what it waits for. A click goes to its card. Drag a row by its handle (or Move up / down) to put them in your own order; Reset to automatic order goes back.",
-    example: {say: "nothing is queued right now.", in: "#lineList", empty: () => !lineEntries().length,
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each (a click opens or folds one). With automatic review on they are reviewed by themselves, in a queue of their own and once you stop pushing; Review now does not wait, Go first moves one ahead. Prompts fix, commit and push; a branch behind main says so in red, with a prompt to rebase."},
+  {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its number at once on its head: more done, more usage. Then what runs and what is queued, and why; a click goes to its card. Drag a row's handle (or Move up / down) for your own order.",
+    example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},
         background: {phase: "reviewing", startedAt: new Date(Date.now() - 180e3).toISOString()}}), running: true})}},
   {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, team presets, reviews, Jira, updates, your phone. Next opens it and walks through its sections; the tour changes nothing there. This tour is there too, under Take the tour."},

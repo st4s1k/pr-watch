@@ -151,7 +151,11 @@ DEFAULTS = {
 }
 AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,
                  "stay_open_minutes": 30, "quiet_minutes": 5, "max_wait": 900, "model": "",
-                 "effort": ""}   # model, effort: "": Claude Code's
+                 "effort": "", "at_once": {"prs": 1, "mine": 1}}   # model, effort: "": Claude Code's
+AT_ONCE_MOST = 4                                       # auto_review.at_once: passes at once per queue, 1 to this
+AT_ONCE_QUEUES = {"prs": "PR reviews", "mine": "My PRs"}   # prs: other people's PRs; mine: your private reviews
+AT_ONCE_FILE = "at-once.json"                          # in the state folder: when a raise asks again (raise_quiet)
+AT_ONCE_QUIET = (1, 7, 28)                             # days a raise asks nothing after the 1st, 2nd, 3rd+ OK
 ERRORS_DEFAULTS = {"still_failing_minutes": 30}        # an error that goes on notifies again this often (0: never)
 HHMM = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])$")
 HOURS_RULE = "a time of day, 24 h (HH:MM, e.g. 08:00)"
@@ -743,6 +747,62 @@ def max_wait(config):
         return max(0, int(config["auto_review"].get("max_wait")))
     except (TypeError, ValueError):
         return AUTO_DEFAULTS["max_wait"]
+
+
+def at_once(config, queue):
+    """How many passes of `queue` ("prs": other people's PRs, "mine": your private reviews) run side by side:
+    auto_review.at_once[queue], 1 to AT_ONCE_MOST; missing or not a number: 1."""
+    value = ((config.get("auto_review") or {}).get("at_once") or {})
+    value = value.get(queue) if isinstance(value, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return 1
+    try:
+        return min(max(int(value), 1), AT_ONCE_MOST)
+    except ValueError:
+        return 1
+
+
+def at_once_raised(config, raw):
+    """The queues whose number `raw` (an auto_review dict, or config.json's whole dict) sets higher than `config`
+    has now: {queue: (old, new)}."""
+    review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else raw
+    new = {"auto_review": review if isinstance(review, dict) else {}}
+    return {queue: (at_once(config, queue), at_once(new, queue)) for queue in AT_ONCE_QUEUES
+            if at_once(new, queue) > at_once(config, queue)}
+
+
+def raise_quiet(config, now=None):
+    """Until when a higher number saves without the usage warning (an OK given before), or None: it asks."""
+    try:
+        with open(os.path.join(config["state_dir"], AT_ONCE_FILE)) as source:
+            until = parse_stamp(json.load(source)["quietUntil"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return until if until > (now or clock()) else None
+
+
+def raise_next_quiet(config):
+    """How long the next OK keeps the warning quiet: 1 day after the first, 1 week after the second, then 4 weeks."""
+    try:
+        with open(os.path.join(config["state_dir"], AT_ONCE_FILE)) as source:
+            oks = max(0, int(json.load(source).get("oks") or 0))
+    except (OSError, ValueError, TypeError, AttributeError):
+        oks = 0
+    return timedelta(days=AT_ONCE_QUIET[min(oks, len(AT_ONCE_QUIET) - 1)])
+
+
+def raise_ok(config, now=None):
+    """The warning was answered OK: it stays quiet for raise_next_quiet(), and the next quiet time grows. Returns
+    until when."""
+    path, now = os.path.join(config["state_dir"], AT_ONCE_FILE), now or clock()
+    until = now + raise_next_quiet(config)
+    try:
+        with open(path) as source:
+            oks = max(0, int(json.load(source).get("oks") or 0))
+    except (OSError, ValueError, TypeError, AttributeError):
+        oks = 0
+    write_json(path, {"oks": oks + 1, "quietUntil": until.strftime(STAMP), "at": now.strftime(STAMP)})
+    return until
 
 
 def hours_began(config, now):

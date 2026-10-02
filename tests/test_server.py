@@ -257,7 +257,8 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(answer["config"]["auto_review"], {"enabled": True, "max_lines": None, "max_per_day": None,
                                                            "background": True,
                                                            "session_minutes": 30, "stay_open_minutes": 30,
-                                                           "quiet_minutes": 5, "max_wait": 900, "model": "", "effort": ""})
+                                                           "quiet_minutes": 5, "max_wait": 900, "model": "", "effort": "",
+                                                           "at_once": {"prs": 1, "mine": 1}})
         self.assertEqual((answer["config"]["working_hours"], answer["config"]["after_hours_interval"]),
                          ({"on": False, "from": "08:00", "to": "19:00"}, 3600), "empty hours: the defaults, off")
         spelled = dict(saved["config"], check_interval="600", update_check_interval=3600.0,
@@ -311,7 +312,8 @@ class Dashboard(unittest.TestCase):
                  "after_hours_interval": 59, "auto_review.max_wait": 59,
                  "auto_review.session_minutes": 0, "auto_review.stay_open_minutes": -1, "update_check_interval": 299,
                  "update_branch": "no branch", "auto_review.quiet_minutes": -1, "auto_review.model": "Opus",
-                 "auto_review.effort": "extreme", "review_level": "maybe"}
+                 "auto_review.effort": "extreme", "review_level": "maybe", "auto_review.at_once.prs": 5,
+                 "auto_review.at_once.mine": 0}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         code, answer = self.api.call("/api/config", {"config": config(wrong), "check": True})
         self.assertEqual((code, answer["errors"]), (400, {key: rule["rule"] for key, rule in rules.items()}))
@@ -319,7 +321,8 @@ class Dashboard(unittest.TestCase):
                       "auto_review.max_lines": 1, "auto_review.max_per_day": 0, "working_hours.from": "7:30",
                       "working_hours.to": "23:59", "after_hours_interval": 60, "auto_review.session_minutes": 1, "auto_review.stay_open_minutes": 0,
                       "jira_site": "https://acme.atlassian.net", "label": "my.label-2", "update_branch": "",
-                      "auto_review.quiet_minutes": 0, "auto_review.model": "sonnet", "auto_review.effort": "max"},
+                      "auto_review.quiet_minutes": 0, "auto_review.model": "sonnet", "auto_review.effort": "max",
+                      "auto_review.at_once.prs": 4, "auto_review.at_once.mine": 1},
                      {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0, "after_hours_interval": 0}):
             code, answer = self.api.call("/api/config", {"config": config(edge), "check": True})
             self.assertEqual((code, answer["errors"]), (200, {}), edge)
@@ -2301,7 +2304,8 @@ class BackgroundSessions(unittest.TestCase):
     def test_the_cards_show_each_session_and_what_waits(self):
         data = self.api.status()
         self.assertEqual(data["background"], {"active": True, "why": None, "failing": None, "wanted": True,
-                                              "running": ["api#209"]})
+                                              "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
+                                              "atOnce": {"prs": 1, "mine": 1}, "raiseQuiet": None})
         running = pr(data, "api", 209)
         self.assertEqual((running["turn"], running["reason"], running["since"]),
                          ("reviewing", "Starting in the background", self.started), "no lock posted yet")
@@ -2328,11 +2332,13 @@ class BackgroundSessions(unittest.TestCase):
         os.remove(os.path.join(self.box.home, ".claude", "skills", "pr-review", "SKILL.md"))
         self.assertEqual(self.api.call("/api/status")[1]["background"],
                          {"active": False, "why": "the pr-review skill is not installed", "failing": None, "wanted": True,
-                          "running": ["api#209"]})
+                          "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
+                          "atOnce": {"prs": 1, "mine": 1}, "raiseQuiet": None})
         self.box.edit_config(lambda c: c["auto_review"].update(enabled=False))
         self.assertEqual(self.api.call("/api/status")[1]["background"],
                          {"active": False, "why": "automatic review is off", "failing": None, "wanted": False,
-                          "running": ["api#209"]})
+                          "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
+                          "atOnce": {"prs": 1, "mine": 1}, "raiseQuiet": None})
 
     def test_a_pass_that_ended_after_the_read_leaves_reviewing_now(self):
         """Seen live: the pass ran steps 3 to 6 in under 2 minutes; the cards, read at its step 2, still said
@@ -2517,7 +2523,7 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (400, "web #80 is not yours: no private review"))
         code, answer = self.api.call("/api/action", {"action": "review-mine", "repo": "api", "pr": 199})
         self.assertEqual((code, answer["message"]),
-                         (200, "api #199 is first in the queue: it starts at the first check after the review that runs now"))
+                         (200, "api #199: review starting in the background"), "its own queue: free")
         self.assertEqual({key: mine(answer["status"])["queued"].get(key) for key in ("asked", "private", "place")},
                          {"asked": True, "private": True, "place": 1})
         self.assertIn("api PR 199: private review asked for from the dashboard", self.box.state_file("actions.log"))
@@ -2594,10 +2600,98 @@ class BackgroundSessions(unittest.TestCase):
                           ("optional", "brew install --cask claude-code", "brew-claude")])
         self.assertEqual(api.call("/api/status")[1]["background"],
                          {"active": False, "why": "tmux is not installed", "failing": None, "wanted": True,
-                          "running": ["api#209"]})
+                          "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
+                          "atOnce": {"prs": 1, "mine": 1}, "raiseQuiet": None})
         code, answer = api.call("/api/setup/fix", {"action": "brew-tmux"})
         self.assertEqual(code, 200, answer)
         self.assertEqual(self.box.lines("brew.log"), [["install", "tmux"]])
+
+
+class AtOnceWarning(unittest.TestCase):
+    """The maintainer: "need a pop-up warning as well, that increasing the number may increase session usage, after
+    the number is set and user acknowledged, need a backoff timer that won't show this warning again, but only for
+    increasing". The Review queue's dropdowns (action at-once) and a Settings save ask before a higher number; an OK
+    keeps it quiet 1 day, then 1 week, then 4 weeks (the state folder: the app, the browser and the phone agree)."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.clock = os.path.join(self.box.tmp, "now")
+        self.moment = datetime(2026, 10, 2, 10, 0, tzinfo=timezone.utc)
+        self.move(0)
+        self.proc, base, token = self.box.start_server(env={"PR_WATCH_NOW": self.clock})
+        self.api = Client(base, token)
+
+    def move(self, days):
+        self.moment += timedelta(days=days)
+        with open(self.clock, "w") as out:
+            out.write(stamp(self.moment))
+
+    def numbers(self):
+        with open(self.box.config) as source:
+            return json.load(source)["auto_review"].get("at_once")
+
+    def quiet_until(self):
+        return json.loads(self.box.state_file("at-once.json") or "{}").get("quietUntil")
+
+    def set(self, queue, n, **extra):
+        return self.api.call("/api/action", dict({"action": "at-once", "queue": queue, "n": n}, **extra))
+
+    def test_a_raise_asks_ok_saves_and_the_quiet_time_grows(self):
+        code, answer = self.set("prs", 2)
+        self.assertEqual((code, answer["ok"]), (200, False))
+        self.assertEqual(answer["ask"]["sub"], "More reviews at once use more of your Claude usage: up to 3 sessions "
+                                               "run at the same time.", "2 PR reviews and 1 of yours")
+        self.assertEqual(answer["ask"]["quietUntil"], stamp(self.moment + timedelta(days=1)), "said in its small line")
+        self.assertEqual((self.numbers(), self.quiet_until()), (None, None), "Cancel: nothing saved")
+        code, answer = self.set("prs", 2, ack=True)
+        self.assertEqual((code, answer["message"]), (200, "PR reviews: 2 at once"), answer)
+        self.assertEqual(answer["status"]["background"]["atOnce"], {"prs": 2, "mine": 1}, "the panel shows it at once")
+        self.assertEqual(answer["status"]["background"]["raiseQuiet"], stamp(self.moment + timedelta(days=1)))
+        self.assertEqual((self.numbers(), self.quiet_until()), ({"prs": 2}, stamp(self.moment + timedelta(days=1))))
+        self.assertIn("auto_review.at_once", self.box.state_file("settings.log"))
+        code, answer = self.set("mine", 3)                # quiet: saved at once
+        self.assertEqual((code, answer["message"], self.numbers()), (200, "My PRs: 3 at once", {"prs": 2, "mine": 3}))
+        for days, quiet in ((2, 7), (8, 28), (29, 28)):   # past the quiet time it asks again; each OK keeps it longer
+            self.set("mine", 1)
+            self.move(days)
+            code, answer = self.set("mine", 2)
+            self.assertIn("ask", answer, days)
+            self.set("mine", 2, ack=True)
+            self.assertEqual(self.quiet_until(), stamp(self.moment + timedelta(days=quiet)), days)
+
+    def test_a_lower_number_never_asks(self):
+        self.box.edit_config(lambda config: config["auto_review"].update(at_once={"prs": 4, "mine": 2}))
+        for queue, n, said in (("prs", 1, "PR reviews: 1 at once; a review that runs goes on"),
+                               ("mine", 1, "My PRs: 1 at once; a review that runs goes on")):
+            code, answer = self.set(queue, n)
+            self.assertEqual((code, answer["message"]), (200, said), answer)
+        self.assertEqual((self.numbers(), self.quiet_until()), ({"prs": 1, "mine": 1}, None))
+        for bad in ({"queue": "all", "n": 2}, {"queue": "prs", "n": 5}, {"queue": "prs", "n": 0},
+                    {"queue": "prs", "n": "2"}, {"queue": "prs", "n": True}):
+            with self.subTest(bad=bad):
+                code, answer = self.api.call("/api/action", dict(bad, action="at-once"))
+                self.assertEqual((code, answer["message"]), (400, "which queue and number (1 to 4)?"))
+
+    def test_a_settings_save_that_raises_asks_first_and_checks_1_to_4(self):
+        _, saved = self.api.call("/api/config")
+        self.assertEqual(saved["defaults"]["auto_review"]["at_once"], {"prs": 1, "mine": 1}, "missing: 1 each")
+        self.assertEqual(saved["rules"]["auto_review.at_once.prs"]["most"], 4)
+        raised = dict(saved["config"], auto_review=dict(saved["config"]["auto_review"], at_once={"prs": 1, "mine": 2}))
+        code, answer = self.api.call("/api/config", {"config": raised})
+        self.assertEqual((code, answer["ok"], bool(answer.get("ask"))), (400, False, True))
+        self.assertIsNone(self.numbers(), "nothing saved")
+        code, answer = self.api.call("/api/config", {"config": raised, "ack": True})
+        self.assertEqual((code, answer["ok"]), (200, True), answer)
+        self.assertEqual((self.numbers(), self.quiet_until()),
+                         ({"prs": 1, "mine": 2}, stamp(self.moment + timedelta(days=1))))
+        for value, error in ((5, "a whole number from 1 to 4"), (0, "a whole number from 1 to 4"), ("", None)):
+            wrong = dict(saved["config"], auto_review=dict(saved["config"]["auto_review"], at_once={"prs": value}))
+            code, answer = self.api.call("/api/config", {"config": wrong, "check": True})
+            self.assertEqual(answer["errors"].get("auto_review.at_once.prs"), error, value)
+        empty = dict(saved["config"], auto_review=dict(saved["config"]["auto_review"], at_once={"prs": ""}))
+        self.assertEqual(self.api.call("/api/config", {"config": empty, "check": True})[1]["config"]["auto_review"]
+                         ["at_once"], {"prs": 1, "mine": 1}, "empty: its default")
 
 
 class Terminal(unittest.TestCase):

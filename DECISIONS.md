@@ -458,13 +458,16 @@ shipped is in `CHANGELOG.md`.
   "is it possible to avoid all that and use local network access only?", then "undo tailscale integration".
 - **Settings resolve per repo and author; the first is what a review may do.** Rules on a repo, an author (a login
   or a named group) or both set a PR's settings; the most specific wins (repo and author, author, repo, global), and
-  of two at the same level the later. The review level: Full review, Comments only (comments and a closing comment;
-  never a lock, an approval or a change request; end-pass refuses them), Not reviewed (no pass, no card in Your
-  turn, shown folded, never hidden). Team presets carry the groups and rules.
+  of two at the same level the later. The review level: Full review, Comments only (the short "reviewing" lock
+  while the pass runs, then comments and a closing comment; never an approval or a change request: end-pass refuses
+  them), Not reviewed (no pass, no card in Your turn, shown folded, never hidden). Team presets carry the groups and
+  rules.
   Why: the maintainer: "I can't approve their PRs cause I'm a java dev, pr watch can still review them, so we need
   to be able to configure what actions are possible per person, or list of people" (a pass approved another team's
   PR in a shared repo), then "this should be a situation of configs per repo & author, to generalize"; it replaces
-  the queued Allow/Deny list ("white/black lists per repo", "and global"): Not reviewed covers both.
+  the queued Allow/Deny list ("white/black lists per repo", "and global"): Not reviewed covers both. Comments only
+  locks too (2026-10-02): "it still should lock because it is in the process of review, I don't want it merged
+  until I finish" (a Comments-only pass showed no progress on GitHub).
 - **A review approves by itself only when Approve by itself is on; off by default.** Off: a pass with nothing
   outstanding posts "Reviewed: nothing outstanding, ready for approval", end-pass refuses an approval, and the card
   waits under Ready for your approval with Approve, which posts yours only at the reviewed head. Global, per repo

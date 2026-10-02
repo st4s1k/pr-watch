@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Comments only still locks while it reviews
+
+- **Changed** A Comments-only review now holds the merge while it runs: it takes the short "reviewing" lock with
+  its progress, like a full review, and always takes it off at the end, also when a step fails. It still never
+  approves and never leaves a change request.
+
 ## v1.52.2 · 2026-10-02
 
 ### The theme survives a restart

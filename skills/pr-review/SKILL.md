@@ -337,14 +337,16 @@ in pr-watch's Settings, per repo and author, most specific wins). Keep to them:
 - **Full review**, Approve by itself off (the default): never `--verdict approve`. Nothing outstanding:
   `--verdict comment` posts "Reviewed: nothing outstanding, ready for approval" and the person approves from the
   dashboard; findings stand: `--verdict request`.
-- **Comments only**: `start-pass` posts no lock (`lock: none`) and the status stays on this Mac. Findings go up as
-  COMMENT reviews as always, then the triage note; never REQUEST_CHANGES, never APPROVE; end with
-  `--verdict comment` ("Reviewed: 2 comments, nothing blocking from me" or "Reviewed: nothing to add").
+- **Comments only**: `start-pass` posts the lock as for a full review, with its progress, and `end-pass` takes it
+  off: the PR is not merged while the review runs. Findings go up as COMMENT reviews as always, then the triage
+  note; never a REQUEST_CHANGES of your own, never APPROVE; end with `--verdict comment` ("Reviewed: 2 comments,
+  nothing blocking from me" or "Reviewed: nothing to add").
 - **Not reviewed**: `start-pass` refuses (exit 3): no pass.
 `end-pass` refuses a verdict the level forbids (exit 4, nothing done): run it again with `--verdict comment`.
 Why: the maintainer, after a pass approved a PR of another team's developer in a shared repo: "I can't approve
 their PRs ... pr watch can still review them, so we need to be able to configure what actions are possible per
-person, or list of people"; then "I want automatic approval to be togglable, off by default".
+person, or list of people"; then "I want automatic approval to be togglable, off by default"; and on Comments
+only: "it still should lock because it is in the process of review, I don't want it merged until I finish".
 <!-- one plain command per Bash call -->
 ```bash
 <watch-prs.py> end-pass <repo> <pr> <session> <head> --verdict approve --note <note-file>

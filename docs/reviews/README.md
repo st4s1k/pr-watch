@@ -298,7 +298,7 @@ rules on its repo and its author, set in ⚙ Settings → Rules:
 | Setting | Effect |
 |---|---|
 | **Full review** (default) | Comments, the short "reviewing" lock, and its verdict |
-| **Comments only** | Comments and a closing comment ("Reviewed: 2 comments, nothing blocking from me"); never a lock, an approval or a change request |
+| **Comments only** | The review holds the merge while it runs (its lock, with its progress), then leaves only comments and a closing comment ("Reviewed: 2 comments, nothing blocking from me"): never an approval or a change request |
 | **Not reviewed** | No pass, no Your turn card, no notification; the PR shows folded under **Not reviewed** |
 | **Auto approve** / **manual approve** (manual by default) | Auto: a review that finds nothing outstanding approves. Manual: it says "Reviewed: nothing outstanding, ready for approval", and the card waits under **Ready for your approval** with **Approve** |
 
@@ -311,8 +311,9 @@ rules on its repo and its author, set in ⚙ Settings → Rules:
   Comments only and Not reviewed never approve, so a value there is dropped on Save.
 - **Approve** posts your approval only at the head the review found nothing outstanding in; a new push takes it
   away, and the PR gets its own review.
-- `start-pass` prints the PR's level and the verdicts it allows, and does not lock a Comments-only PR; `end-pass`
-  refuses an approval or a change request the settings forbid, so a slip of the model posts nothing.
+- `start-pass` prints the PR's level and the verdicts it allows, and locks a Comments-only PR like any other;
+  `end-pass` takes the lock off and refuses an approval or a change request the settings forbid, so a slip of the
+  model posts nothing.
 - A card's pill (**Comments only**) says which rule decided it on hover ("api · Other team → Comments only").
 - Team presets carry groups and rules; applying one adds them and never removes yours.
 

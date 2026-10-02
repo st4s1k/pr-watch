@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.47.1 · 2026-10-02
 
 ### Power and Pause are icon buttons; Quit is red
 - **Changed** The power button is an icon alone: red while PR Watch runs (a click shuts it down), green while it is

@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The panel: a line under the status; its questions in the panel's own style
+- **Changed** The menu-bar panel has a thin line under the status too: buttons, a line, the status, a line, the
+  counts.
+- **Changed** A question in the panel (Pause, Shut down, Stop, Update, more workers) opens under the first line in
+  place of the status and the counts, as menu rows: the question, one short line, the answers, Cancel last. ↵ picks
+  the one marked ↵ (only a safe default, such as Until I resume); Stop, Shut down and Quit keep Cancel focused and
+  are red. Esc or a click outside cancels; ↑ ↓ move between the rows. The dashboard keeps its dialogs.
+- **Changed** Shut down in the panel while a review runs offers "Shut down, let it finish" and "Shut down and stop
+  it" as rows.
+- **Changed** Quit in the panel while a review runs asks inside the panel; the app then quits without asking again.
+- **Fixed** The play icon of a paused watcher sits in the middle of its button, in the panel and on the dashboard.
+
 ## v1.55.3 · 2026-10-02
 
 ### The menu-bar icon changes at once with Pause, Resume, Shut down and Power on

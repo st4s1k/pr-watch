@@ -6021,7 +6021,7 @@ class Pages(unittest.TestCase):
             page.click("#pauseBtn")
             page.wait("$('dialog').classList.contains('open')")
             self.assertEqual(page.js("[$('dlgTitle').textContent, [...document.querySelectorAll('#dialog .foot button')].map(b => b.textContent)]"),
-                             ["Pause the watcher?", ["Cancel", "1 hour", "Until I resume"]])
+                             ["Pause the watcher?", ["1 hour", "Until I resume↵", "Cancelesc"]])
             self.assertGreaterEqual(page.js("innerWidth - document.querySelector('#dialog .box').getBoundingClientRect().right"), 0, "inside the panel")
             page.click(button)
             if sent:
@@ -6049,6 +6049,108 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("asked.pop().action"), "resume")
         self.assertEqual(page.js("[$('panelPause'), $('panelPauseSw')]"), [None, None], "no Pause checks switch")
         self.assertEqual(page.errors(), [])
+
+    SHOWN = "(e => !!(e && e.getClientRects().length))"
+
+    def test_the_panel_s_questions_are_menu_rows_under_line_one(self):
+        """The maintainer: "put a delimiter line under the state line as well, and the confirmation dialog in the menu
+        panel is too bulky, doesn't follow the style of the menu panel". A second line under the state. A question
+        opens under line 1, in place of the state and the tiles: the question in bold, a muted line, then menu rows
+        (Cancel last, ↵ on the default, esc on Cancel, a destructive one in red); no dialog box, no scrim. ↵ picks
+        the default, esc or a click outside answers Cancel, ↑ ↓ move between the rows."""
+        page = self.panel()
+        page.js("window.asked = []; post = async (path, body) => { asked.push(body); return {ok: true, message: 'ok'}; }; 0")
+        shown = self.SHOWN
+        self.assertEqual(page.js("(s => [getComputedStyle(s).borderBottomStyle, getComputedStyle(s).borderBottomWidth,"
+                                 " document.querySelector('.ptiles').getBoundingClientRect().top >= s.getBoundingClientRect().bottom])($('panelStatus'))"),
+                         ["solid", "1px", True], "a line under the state, over the tiles")
+        page.click("#pauseBtn")
+        page.wait("$('dialog').classList.contains('open')")
+        self.assertEqual(page.js("[$('dialog').className, document.querySelectorAll('.dialog').length, $('page').contains($('dialog')),"
+                                 " getComputedStyle($('dialog')).position, getComputedStyle($('dialog').querySelector('.box')).boxShadow]"),
+                         ["pask open", 0, True, "static", "none"], "in the page, not the dashboard's dialog")
+        self.assertEqual(page.js(f"[{shown}($('panelTool')), {shown}($('panelStatus')), {shown}($('panelBody')), {shown}($('panelFoot'))]"),
+                         [True, False, False, True], "in place of the state and the tiles")
+        self.assertEqual(page.js("[$('dlgTitle').textContent, getComputedStyle($('dlgTitle')).fontSize, $('dlgSub').textContent,"
+                                 " [...$('dlgFoot').children].map(b => [b.className, b.firstChild.textContent, (b.querySelector('kbd') || {}).textContent || ''])]"),
+                         ["Pause the watcher?", "12px", "No PR checks, no PR notifications while paused.",
+                          [["mi", "1 hour", ""], ["mi", "Until I resume", "↵"], ["mi", "Cancel", "esc"]]])
+        self.assertGreaterEqual(page.js("$('dialog').getBoundingClientRect().top"), page.js("$('panelTool').getBoundingClientRect().bottom") - 1)
+        self.assertLessEqual(page.js("$('dialog').getBoundingClientRect().right"), 300)
+        self.assertEqual(page.js("document.activeElement.textContent"), "Until I resume↵", "the default has the focus")
+        page.key("ArrowDown", 40)
+        self.assertEqual(page.js("document.activeElement.textContent"), "Cancelesc")
+        page.key("ArrowUp", 38)
+        page.key("Enter", 13)
+        page.wait("asked.length === 1")
+        self.assertEqual([page.js("asked.pop()"), page.js("$('dialog').classList.contains('open')")], [{"action": "pause", "panel": True}, False],
+                         "↵: Until I resume")
+        self.assertEqual(page.js(f"[{shown}($('panelStatus')), {shown}($('panelBody'))]"), [True, True], "back after the answer")
+        for close in ("esc", "outside"):
+            page.js("state.watcher.paused = null; state.health = {level: 'green', kind: 'ok', text: 'OK'}; render(); 0")
+            page.click("#pauseBtn")
+            page.wait("$('dialog').classList.contains('open')")
+            if close == "esc":
+                page.key("Escape", 27)
+            else:
+                page.js("window.opened = 0; $('panelErrors').onclick = () => opened++; 0")
+                page.click("#panelErrors")
+                self.assertEqual(page.js("opened"), 0, "a click outside only answers Cancel")
+            self.assertEqual(page.js("[$('dialog').classList.contains('open'), asked.length, !!state.watcher.paused]"), [False, 0, False], close)
+        page.js("state.background = Object.assign(state.background || {}, {running: ['api#215']}); render(); 0")
+        page.click("#powerBtn")
+        page.wait("$('dialog').classList.contains('open')")
+        self.assertEqual(page.js("[$('dlgTitle').textContent, $('dlgSub').textContent,"
+                                 " [...$('dlgFoot').children].map(b => [b.textContent, getComputedStyle(b).color === getComputedStyle($('panelQuit')).color])]"),
+                         ["Shut down PR Watch?", "api #215 is being reviewed.",
+                          [["Shut down, let it finish", True], ["Shut down and stop it", True], ["Cancelesc", False]]], "red rows, no radio buttons")
+        self.assertEqual(page.js("document.activeElement.textContent"), "Cancelesc", "no primary: ↵ cancels, never shuts down")
+        page.click("#dlgB2")
+        page.wait("asked.length === 1")
+        self.assertEqual(page.js("[asked[0].action, asked[0].review]"), ["shutdown", "stop"])
+        page.js("asked.length = 0; state.watcher.off = null; state.watcher.running = true; render(); window.told = [];"
+                " bridge = m => { if (typeof m === 'string') told.push(m); return true; }; $('panelQuitRow').hidden = false; $('panelQuit').onclick = panelQuit; 0")
+        page.click("#panelQuit")
+        page.wait("$('dialog').classList.contains('open')")
+        self.assertEqual(page.js("[$('dlgTitle').textContent, $('dlgSub').textContent, [...$('dlgFoot').children].map(b => b.className)]"),
+                         ["Quit PR Watch?", "api #215 is being reviewed: it stops now.", ["mi danger", "mi"]], "Quit with a running review: its red row")
+        page.key("Enter", 13)
+        self.assertEqual(page.js("[told, $('dialog').classList.contains('open')]"), [[], False], "↵ on Cancel")
+        page.click("#panelQuit")
+        page.wait("$('dialog').classList.contains('open')")
+        page.click("#dlgB1")
+        page.wait("told.includes('quit-asked')")
+        page.click("#pauseBtn")
+        page.wait("$('dialog').classList.contains('open')")
+        page.js("panelShown(false); 0")
+        self.assertFalse(page.js("$('dialog').classList.contains('open')"), "the panel closed: the question is not left for its next open")
+        page.js("state.background.running = []; told.length = 0; 0")
+        page.click("#panelQuit")
+        self.assertEqual(page.js("[told, $('dialog').classList.contains('open')]"), [["quit"], False], "none running: the app's Quit as before")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_play_triangle_sits_in_the_middle_of_its_button(self):
+        """The maintainer: "and paused triangle icon isn't centered". A triangle centred on its centroid looks pushed
+        right (its box sits about 1 px right at 11 px), one centred on its box looks pushed left: the play icon's
+        optical middle, halfway between its centroid and its box's centre, is within 0.35 px of its button's centre,
+        and its centroid within 0.5 px, in the panel and on the dashboard."""
+        offsets = """(() => { const b = $('pauseBtn'), path = b.querySelector('path'), m = path.getScreenCTM(), n = path.getTotalLength();
+            const pts = [...Array(400)].map((_, i) => path.getPointAtLength(n * i / 400)).map(p => new DOMPoint(p.x, p.y).matrixTransform(m));
+            let a = 0, x = 0, y = 0;
+            pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], c = p.x * q.y - q.x * p.y; a += c; x += (p.x + q.x) * c; y += (p.y + q.y) * c; });
+            const r = b.getBoundingClientRect(), box = path.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            return [x / (3 * a) - cx, y / (3 * a) - cy, box.left + box.width / 2 - cx]; })()"""
+        paused = ("state.watcher.paused = {since: new Date().toISOString()}; state.health = {level: 'grey', kind: 'paused', text: 'Paused',"
+                  " since: state.watcher.paused.since}; render(); 0")
+        for where, page in (("panel", self.panel()), ("dashboard", self.page())):
+            page.js("load = async () => {}; " + paused)
+            self.assertEqual(page.js("$('pauseBtn').getAttribute('aria-label')"), "Resume")
+            dx, dy, bx = page.js(offsets)
+            with self.subTest(where=where):
+                self.assertLess(abs((dx + bx) / 2), 0.35, f"its optical middle: centroid {dx:.2f} px, box {bx:.2f} px")
+                self.assertLess(abs(dx), 0.5, f"its centroid across: {dx:.2f} px")
+                self.assertLess(abs(dy), 0.5, f"up and down: {dy:.2f} px")
+            self.assertEqual(page.errors(), [])
 
     def test_a_press_the_icon_shows_tells_the_app_after_the_answer(self):
         """The maintainer: "the menu button still shows paused after unpause". In the app's panel or window, Resume,
@@ -6117,6 +6219,7 @@ class Pages(unittest.TestCase):
         page.click("#powerBtn")
         page.wait("$('dialog').classList.contains('open')")
         self.assertEqual(page.js("$('dlgTitle').textContent"), "Shut down PR Watch?")
+        page.wait("sized.length && sized[sized.length - 1].height >= $('page').offsetHeight")   # the question is part of the page
         self.assertGreaterEqual(page.js("sized[sized.length - 1].height"), page.js("document.querySelector('#dialog .box').getBoundingClientRect().height"))
         page.click("#dlgB0")                                # Cancel
         self.assertFalse(page.js("$('dialog').classList.contains('open') || !!state.watcher.off"), "Cancel changes nothing")

@@ -441,7 +441,7 @@ try:
                   ("My PRs: yours and their private review", panel("mine")),
                   ("Errors, inside the panel", panel(then="panelErrors(true); setTimeout(() => document.activeElement.blur(), 300)",
                                                      ready="document.querySelectorAll('#panelErrList .perr1').length > 0")),
-                  ("Power: the question first", panel(then="document.getElementById('powerBtn').click()",
+                  ("Power: the question first, as menu rows", panel(then="document.getElementById('powerBtn').click()",
                                                       ready="document.getElementById('dialog').classList.contains('open')"))]
         ctl("pause")
         states.append(("Paused: no checks until you resume", panel()))

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.55.2 · 2026-10-02
 
 ### No second queue entry for the code a running review already reads
 - **Fixed** A push the watcher sees after a review started at that same head no longer shows as a second job in the

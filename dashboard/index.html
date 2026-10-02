@@ -871,7 +871,7 @@ body.panel.perr .perrview { display: block; }
         <div class="warnbox bad" id="cfgProblems" role="alert" hidden></div>
         <div class="field" id="themeField"><span class="name" id="themeLabel">Theme</span>
           <div id="themeRadios" role="radiogroup" aria-labelledby="themeLabel"></div>
-          <div class="help">Auto follows macOS between Light and Dark. <span class="hmore" hidden>Kept in this browser, not in config.json.</span><button class="linkbtn more" aria-expanded="false">More</button></div></div>
+          <div class="help">Auto follows macOS between Light and Dark. <span class="hmore" hidden>Kept by pr-watch for every page (the app, the panel, the phone), also after a restart; not in config.json.</span><button class="linkbtn more" aria-expanded="false">More</button></div></div>
         <div id="cfgForm"></div>
         <div class="cfgnone" id="cfgNone" hidden>No setting matches.</div>
         <div class="path" id="cfgPath"></div>
@@ -2179,10 +2179,12 @@ function render() {
 async function load() {
   if (uninstalling) return;                            // the uninstall stops the server: nothing to read
   const seen = acted;                                  // a control pressed meanwhile: its answer is newer than this one
+  const asked = Date.now();
   try {
     const answer = await fetch("/api/status" + Q, {cache: "no-store"});
     if (!answer.ok) throw new Error("HTTP " + answer.status);
     const data = await answer.json(); serverDown = false; lastOk = Date.now();
+    if (themeFollow(data.ui, asked)) renderThemePickers();      // chosen in another page (the panel, the phone)
     if (seen !== acted || busy) return;
     state = data;
     // the panel just opened: an answer from the server's old cache keeps "Updating…" (its read of GitHub runs), asked again
@@ -2702,10 +2704,14 @@ function renderThemePickers() {                         // both in groups: a hea
     const again = $("themeRadios").querySelector(`input[value="${r.value}"]`); if (again) again.focus();
   });
 }
-function pickTheme(id) {
+function pickTheme(id) {                                // shown at once; kept by pr-watch for every page, also after a restart
   const kept = setTheme(id);
   renderThemePickers();
-  if (!kept) toast(`${themeName(id)} for now: this browser does not keep it (storage is off)`, true);
+  if (kept) kept.then(ok => {                           // not kept: this page stays on it, the others keep theirs
+    if (ok || themeKept !== id) return;
+    themePickedAt = Infinity;
+    toast(`${themeName(id)} on this page only: pr-watch could not keep it`, true);
+  });
 }
 function openThemeMenu() {
   $("themeMenu").hidden = false; $("themeBtn").setAttribute("aria-expanded", "true");
@@ -2727,6 +2733,7 @@ document.addEventListener("click", e => {             // the path the click took
   if (!e.composedPath().some(n => n.classList && n.classList.contains("themepick"))) closeThemeMenu(false);
 });
 window.addEventListener("storage", e => { if (e.key === THEME_KEY) renderThemePickers(); });   // another tab chose
+themeStart(id => post("/api/ui", {theme: id}));
 renderThemePickers();
 
 // ---------- Errors: one row per distinct error (errors.log), newest first: filter, acknowledge, copy ----------
@@ -3365,7 +3372,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   $("cfgForm").innerHTML = SECTIONS.map(([id, name, sub]) => `<section class="cfgsec" id="sec_${id}" data-sec="${id}" aria-labelledby="sh_${id}">`
     + `<h3 id="sh_${id}" tabindex="-1">${esc(name)}</h3><div class="secsub">${esc(sub)}</div>`
     + FIELDS.filter(f => f[4] === id).map(field).join("") + (extra[id] || "") + `</section>`).join("");
-  $("f_title").closest(".field").after(THEME_FIELD);   // General: the title, the theme (kept in this browser), the GitHub account
+  $("f_title").closest(".field").after(THEME_FIELD);   // General: the title, the theme (kept in ui.json), the GitHub account
   $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
   drawNav();
   showSection(cfgSection);
@@ -4412,7 +4419,7 @@ const TOUR = [[
   {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name: review passes, updates, settings changes."},
   {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on. The app then restarts by itself within seconds: the page says so first, and what came after."},
   {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what each release changed; after an update it opens by itself."},
-  {at: "#themeBtn", title: "Themes.", text: "Light, Dark, Auto (follows your Mac) and the colour themes. Your pick is kept."},
+  {at: "#themeBtn", title: "Themes.", text: "Light, Dark, Auto (follows your Mac) and the colour themes. Your pick is kept: the app, the panel and the phone show it, also after a restart."},
   {at: "#coffeeBtn", title: "Support.", text: "How to thank the person who builds PR Watch; a click shows the details."},
 ]];
 let tourPart = 0, tourSteps = [], tourAt = 0, tourReturn = null, tourTimer = null, tourMissed = 0;

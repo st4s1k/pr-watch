@@ -2,8 +2,11 @@
    (index.html, setup.html). The page's own script comes after it, so the names here are the page's too. */
 
 // ---------- theme: set here, before the page paints ----------
-// Browser storage can be off or throw (private windows, blocked site data): every read and write is wrapped, and
-// the page works without it.
+// pr-watch keeps the theme (<state_dir>/ui.json): the server puts it into UI_SAVED in every page it serves, so a page
+// on a new port (after a restart), the panel, a tab and the phone agree. The browser's storage belongs to the port:
+// it is only the copy for a page served without one. It can be off or throw (private windows, blocked site data):
+// every read and write is wrapped, and the page works without it.
+const UI_SAVED = /*{{UI}}*/null;                        // {"theme": "cosmic"} from the server, or {} / null
 const THEMES = [                                        // picker order; a new theme names its group
   {id: "auto", name: "Auto", hint: "Light or Dark, as macOS is set", group: "default"},
   {id: "light", name: "Light", hint: "Light grey and white", group: "default"},
@@ -35,28 +38,54 @@ function themeFromUrl() {                               // ?theme=cosmic shows t
   try { const id = new URLSearchParams(location.search).get("theme"); return themeKnown(id) ? id : null; }
   catch (e) { return null; }
 }
-function themeSaved() {
-  try { const id = localStorage.getItem(THEME_KEY); return themeKnown(id) ? id : "auto"; }
-  catch (e) { return "auto"; }                          // storage off: Auto
+let themeKept = UI_SAVED && themeKnown(UI_SAVED.theme) ? UI_SAVED.theme : null;   // pr-watch's, as last read
+let themeSend = null;                                   // the page's way to keep a choice with pr-watch: id => promise
+let themePickedAt = 0;                                  // a choice seen here: an answer asked before it does not undo it
+function themeLocal() {
+  try { const id = localStorage.getItem(THEME_KEY); return themeKnown(id) ? id : null; }
+  catch (e) { return null; }                            // storage off
 }
+function themeSaved() { return themeKept || themeLocal() || "auto"; }
 function themeChoice() { return themeFromUrl() || themeSaved(); }
 function applyTheme(id) {
   try { document.documentElement.setAttribute("data-theme", themeKnown(id) ? id : "auto"); } catch (e) { /* no DOM */ }
 }
-function setTheme(id) {                                 // the picker's choice: shown now, kept in this browser if it can
+function setTheme(id) {                                 // the picker's choice: shown now, kept by pr-watch and this browser
   if (!themeKnown(id)) return false;
   applyTheme(id);
+  themeKept = id; themePickedAt = Date.now();
+  const sent = themeSend ? Promise.resolve().then(() => themeSend(id)).then(a => !!(a && a.ok), () => false)
+    : Promise.resolve(false);
   try {
     if (themeFromUrl()) {                               // the link's ?theme= no longer wins
       const url = new URL(location.href); url.searchParams.delete("theme");
       history.replaceState(history.state, "", url.pathname + url.search + url.hash);
     }
   } catch (e) { /* keep the URL */ }
-  try { localStorage.setItem(THEME_KEY, id); return true; } catch (e) { return false; }
+  try { localStorage.setItem(THEME_KEY, id); } catch (e) { /* pr-watch keeps it */ }
+  return sent;                                          // true once pr-watch kept it
+}
+function themeFollow(ui, asked) {                       // an answer of the server asked at `asked`: a theme chosen in another page
+  const id = ui && themeKnown(ui.theme) ? ui.theme : null;
+  if (!id || id === themeKept || !(asked > themePickedAt)) return false;
+  themeKept = id;
+  try { localStorage.setItem(THEME_KEY, id); } catch (e) { /* the copy only */ }
+  if (!themeFromUrl()) applyTheme(id);
+  return true;
+}
+function themeStart(send) {                             // the page can post now: a theme kept only in this browser
+  themeSend = send;                                     // (from before pr-watch kept it) moves to pr-watch, once
+  const local = themeLocal();
+  if (UI_SAVED && !themeKept && local) { themeKept = local; Promise.resolve().then(() => send(local)).catch(() => {}); }
+  else if (themeKept) { try { localStorage.setItem(THEME_KEY, themeKept); } catch (e) { /* the copy only */ } }
 }
 applyTheme(themeChoice());
 try {                                                   // another tab picked a theme: follow it
-  window.addEventListener("storage", e => { if (e.key === THEME_KEY && !themeFromUrl()) applyTheme(themeSaved()); });
+  window.addEventListener("storage", e => {
+    if (e.key !== THEME_KEY || !themeKnown(e.newValue)) return;
+    themeKept = e.newValue; themePickedAt = Date.now();
+    if (!themeFromUrl()) applyTheme(e.newValue);
+  });
 } catch (e) { /* no window events */ }
 
 // ---------- pages of a list (Recent) ----------

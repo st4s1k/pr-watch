@@ -123,9 +123,11 @@ function foot() {
   $("foot").classList.toggle("bad", failed);
 }
 async function ask(query) {
-  const r = await fetch(`/api/logs${Q}&name=${log}${query}`, {cache: "no-store"});
+  const asked = Date.now(), r = await fetch(`/api/logs${Q}&name=${log}${query}`, {cache: "no-store"});
   if (!r.ok) throw new Error(r.status);
-  return r.json();
+  const data = await r.json();
+  themeFollow(data.ui, asked);                          // a theme chosen in another page (the panel, the phone)
+  return data;
 }
 async function openLog(name) {                           // a tab: its last 1000 lines
   if (name !== "events" && name !== "actions") name = "events";

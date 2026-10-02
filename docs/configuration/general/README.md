@@ -20,7 +20,9 @@ How the dashboard, the menu-bar panel and the setup look. **Auto** follows macOS
 colour themes are Ocean Breeze, Cosmic, Steampunk, Spring and Spring Night. The menu-bar icon follows the menu bar,
 never the theme.
 
-Not in `config.json`: kept in this browser. `?theme=<id>` in the address picks one for that page.
+Kept by pr-watch, so the app, the menu-bar panel, a browser tab and the phone show the same theme, also after a
+restart. Not in `config.json`: in `<state_dir>/ui.json`. `?theme=<id>` in the address shows one on that page without
+keeping it.
 
 ### GitHub host
 

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.54.2 · 2026-10-02
 
 ### A rebase that changes no patch keeps its review
 - **Fixed** Auto-rebase's own push of a PR of yours with its patches unchanged (`git range-diff`) no longer starts a

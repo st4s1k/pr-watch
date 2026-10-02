@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.56.0 · 2026-10-03
 
 ### Open terminal reopens a closed review session, with its memory
 - **Added** Reopen terminal on a card whose review window has closed: pr-watch starts the PR's latest review session

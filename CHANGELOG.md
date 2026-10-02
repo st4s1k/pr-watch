@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.52.6 · 2026-10-02
 
 ### Main moving after your approval is no longer news
 - **Fixed** Main moving on after you approved a PR no longer makes an event: no notification, no Your turn, no

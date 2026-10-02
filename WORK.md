@@ -57,7 +57,23 @@ item says its size and kind after its title; a new item goes in by the same rule
    rebase themselves when main moves": Rebase now on a card behind main (and for all behind, and as a hover action in the
    panel), the per-repo switches in Repos, the panel's "Auto-rebase my PRs" row, and moving your local branch to the new
    head when its checkout is clean on it. Spec: `~/Workspace/pr-watch-tools/specs/autorebase.md` (part 2).
-4. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+4. **The status pill: Check now, the interval and the state in one piece.** *(M · feature)* The maintainer: "move check
+   now button into the status of the check, button hidden while checking", "how about a complete redesign from scratch?",
+   then a long round of picks. Built from scratch to `~/Workspace/pr-watch-tools/specs/statuspill-accepted.png` and the
+   open menu `specs/statuspill-menu-accepted.png` (variant 1): one pill of fixed width, Check now / Checking… in the same
+   place, the interval picker, the state with its countdown; the menu on one grid with time fields. Spec:
+   `~/Workspace/pr-watch-tools/specs/statuspill.md`.
+5. **The panel's picker menu gets the dashboard's pieces.** *(S · polish)* The maintainer: "seems like the menu panel is
+   missing some stuff we added to the picker popup", then picked the second example. Working hours with its switch and
+   time fields on one row, "During hours" / "After hours", the choices on one line each with the duration field after
+   them. Look: `~/Workspace/pr-watch-tools/specs/panel-menu2-accepted.png` (right). Spec:
+   `~/Workspace/pr-watch-tools/specs/panelmenu2.md`.
+6. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
+   overhaul btw, it shouldn't be a separate window, inconsistent with other logs", then "I like the log events view for
+   now". The Logs window goes; one sheet like Errors with tabs Events and Activity (the Actions tab was the same log as
+   Activity); Errors stays apart; no focus ring on sheet titles. Look: `~/Workspace/pr-watch-tools/specs/logs-accepted-events.png`.
+   Spec: `~/Workspace/pr-watch-tools/specs/logsheet.md`.
+7. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
    be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
    confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
    sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it

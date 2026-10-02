@@ -24,7 +24,7 @@ after:
 One try per (main head, PR head) pair: a skip is tried again only when either moves. Each push and each skip is one
 line in actions.log; a skip is also one warning in errors.log. The result per PR is in <state_dir>/rebase/<repo>.json
 ({"<pr>": {"state": "rebased"|"skipped"|"current", "why", "text", "detail", "main", "head", "newHead", "patches",
-"check", "at"}}): the My PRs card shows it.
+"check", "at", "files": the files in conflict}}): the My PRs card shows it.
 """
 import json
 import os
@@ -257,7 +257,7 @@ def rebase_one(config, repo, where, pr, base, main):
             if not files:                             # not a conflict: signing, a hook, a fetch that failed
                 return skip("rebase", f"the rebase failed: {prwatch.one_line(err or out, 200)}",
                             detail=prwatch.one_line(err or out, 600))
-            return skip("conflicts", f"conflicts with {base} in {', '.join(files[:5])}")
+            return dict(skip("conflicts", f"conflicts with {base} in {', '.join(files[:5])}"), files=files[:20])
         new = must(copy, "rev-parse", "HEAD")
         check = check_command(repo)
         if check:
@@ -365,8 +365,8 @@ def run_repo(config, repo, mine, busy=(), stop=lambda: False, forget=True):
         else:
             line = f"{tag}: {result['text']}"
             prwatch.report(SOURCE, "warning", f"{repo['name']} #{number}: {result['text']}", detail=result.get("detail"),
-                           fix_hint="Nothing was pushed. Copy as prompt on its My PRs card gives a prompt that "
-                                    "updates the branch; it is tried again by itself once main or the branch moves.",
+                           fix_hint="Nothing was pushed. Copy as prompt on its My PRs card gives the branch's state as "
+                                    "text; it is tried again by itself once main or the branch moves.",
                            link=prwatch.pr_url(repo, number), state_dir=config["state_dir"], repo=repo["name"])
         prwatch.log_action(config["state_dir"], line)
         said.append(line)

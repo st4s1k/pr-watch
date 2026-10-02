@@ -285,11 +285,14 @@ shipped is in `CHANGELOG.md`.
   runs a command or writes a file) and writes only its findings into `<state_dir>/self-review/`. It takes the same
   limits, in a queue of its own (My PRs, below); with automatic review on, every PR of yours
   is reviewed in private (a draft too, and the ones open before this rule, once), and again after each push. Copy
-  as prompt gives a prompt for a session already open in that repo: no repo, PR or branch line. Its prompts end with
-  commit and push: a fix only on the Mac is one the next review cannot see.
+  as prompt gives the findings as text for a session already open in that repo: no repo, PR or branch line, and no
+  step before or after them (no fix, test, commit or push line); the card says, as a fact, that the next review
+  starts after a push.
   Why: the maintainer: "a separate review page for the user itself, that won't display comments or status in the
   GitHub PR ... otherwise it would look like the user is leaving themselves comments"; then "I've already pasted the
-  prompts into the session and fixed them, still shows old fixes" (the prompts said "do not push"). The line:
+  prompts into the session and fixed them, still shows old fixes" (the prompts said "do not push"); then "copy as
+  prompt shouldn't instruct to do anything dangerous, it's up to the individual user's session", "should be neutral
+  not commanding" (the prompts ended with commit and push). The line:
   "I don't want my PR to block PR reviews by making them wait their turn". Every PR, not only one reviewed once:
   "why are my PRs not being reviewed?" (three never had a private review).
 - **Each review queue (PR reviews, My PRs) has its own number of workers (sessions at once), 1 to 4, default 1.**
@@ -321,10 +324,11 @@ shipped is in `CHANGELOG.md`.
 - **A My PRs card that needs work on the branch gives a line and a prompt; it changes nothing on GitHub unless
   Auto-rebase is on: then My PRs rebases and pushes a PR of yours that fell behind main.** A branch behind main (its
   Stale main check red, or main's head not in it) or in conflict with main says so in red, with Copy as prompt; that
-  prompt rebases and pushes with --force-with-lease, as a rebase only on the Mac changes nothing.
+  text states the branch's state only (main's sha, the branch's base, the files in conflict), no rebase or push step.
   Why: the maintainer chose "only prompts ... or at least a message visible in UI red" over an Update branch button;
   then "need a job that will monitor main changes, fetch periodically, and if main moved, rebase open PRs", "I think
-  it should be a part of that app instead", "try to ship auto rebase my prs until I arrive, I want them rebased".
+  it should be a part of that app instead", "try to ship auto rebase my prs until I arrive, I want them rebased"; the
+  prompt's text: "copy as prompt shouldn't instruct to do anything dangerous".
 - **Auto-rebase is off by default, one switch next to the My PRs title, and never overwrites or guesses.** On, each
   check rebases every PR of yours behind main (base main, not a fork, no private review running, inside the working
   hours) in a worktree of pr-watch's own clone, runs the repo's Auto-rebase check, pushes with

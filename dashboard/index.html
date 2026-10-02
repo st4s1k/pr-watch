@@ -162,14 +162,14 @@ button.power:hover { filter: brightness(1.08); }
 .minecard > .bgline { margin-top: 10px; }
 .minecard > .foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 4px; }
 .minecard > .foot .linkbtn { margin-left: auto; font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
-.card .pushhint { font-size: 12.5px; color: var(--muted); }   /* My PRs: Fixed it? Commit and push */
+.card .pushhint { font-size: 12.5px; color: var(--muted); }   /* My PRs: what starts the next private review */
 @media (max-width: 700px) {                             /* a phone: the state and its time go under the title */
   .minecard > .top { flex-wrap: wrap; row-gap: 4px; } .minecard > .top .head { flex: 1 1 calc(100% - 90px); }
   .minecard > .top .state { margin-left: 21px; } .minecard > .top .mwhen { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .minecard.open > :not(.top), .card.minecard > .behind { margin-left: 0; } .finding { padding: 8px 8px 10px 10px; }   /* the width for the text */
 }
 .card .behind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: -4px 0 8px; color: var(--red);
-  font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }   /* My PRs: behind main, rebase; Copy as prompt after it */
+  font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }   /* My PRs: behind main, conflicts; Copy as prompt after it */
 .card .behind a { color: inherit; }
 .card .behind .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
 .card .behind details { flex-basis: 100%; font-weight: 400; color: var(--muted); }   /* Auto-rebase: the check's last lines */
@@ -1776,7 +1776,7 @@ function renderMine() {
   document.querySelectorAll("[data-copy]").forEach(button => button.onclick = () => copyPrompt(button));
   document.querySelectorAll("[data-rebase]").forEach(button => button.onclick = () => {
     const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.rebase);
-    if (pr && pr.behindMain) copyText(rebasePrompt(pr.behindMain), "the prompt");
+    if (pr && pr.behindMain) copyText(rebasePrompt(pr), "the prompt");
   });
   document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
     d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
@@ -1814,7 +1814,7 @@ function mineCard(pr, s = mineState(pr)) {
     }
     if (r.carried) byline += ` · carried over from ${short(r.carried.from)} after a rebase on ${esc(r.carried.base || "main")} ${short(r.carried.main)}`;   // Auto-rebase, patches unchanged: no new review
     const onGitHub = all.filter(f => !f.mark).every(f => f.where);   // only the PR's description or title: an edit there, no push
-    if (left) hint = `<span class="pushhint">Fixed ${left === 1 ? "it" : "them"}? ${onGitHub ? "Edit the PR on GitHub" : "Commit and push"}${pushNext(pr)}</span>`;   // the review reads GitHub, not the Mac
+    if (left) hint = `<span class="pushhint">${pushNext(pr, onGitHub ? "an edit of the PR" : "a push")}</span>`;   // the review reads GitHub, not the Mac
   } else if (r) byline += (pr.edited ? ` · title or description edited since the review of ${short(r.head)}` : ` · pushed since the review of ${short(r.head)}`)
     + (s.kind === "unreviewed" ? `: <b>Review now</b> reviews ${pr.edited ? "it again" : short(pr.head)}` : "");
   const said = reviewMineSaid[key] ? `<div class="bgline refused"><span class="meta">${esc(reviewMineSaid[key])}</span></div>` : "";
@@ -1822,7 +1822,7 @@ function mineCard(pr, s = mineState(pr)) {
   const whenText = pushing && !(q.why === "hours" || (state.watcher || {}).afterHours)   // the wait's end ticks on (tick())
     ? `#${pr.number} · <span data-minequiet="${esc(q.quietUntil)}" data-short>${esc(s.when.replace(/^#\d+ · /, ""))}</span>` : esc(s.when);
   const findings = r && !running ? findingsHtml(pr) : "", copyAll = r && !running && (r.findings || []).some(f => !f.mark)
-    ? `<button class="linkbtn" data-copy="${esc(key)}" title="The open findings as one prompt, to paste into a coding assistant session open in this repo">Copy all as prompt${ICON.robot}</button>` : "";
+    ? `<button class="linkbtn" data-copy="${esc(key)}" title="The open findings as text, to paste into a session open in this repo">Copy all as prompt${ICON.robot}</button>` : "";
   return `<div class="card minecard s-${s.colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">
     <div class="top"><button class="caret" aria-expanded="${open}" title="${open ? "Fold" : "Open"} this card">${ICON.chevron}</button><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>
@@ -1844,18 +1844,19 @@ function mineQuietText(until) {                       // "Queued · waits until 
   if (Number((state.watcher || {}).interval) === 0) return `Queued · waits until you stop pushing · starts at a Check now from ${when(until)}`;
   return `Queued · waits until you stop pushing · starts ${when(until)}`;
 }
-function pushNext(pr) {                                // what a push starts: a pass by itself, Review now, or neither (its button says why)
+function pushNext(pr, what) {                          // what a push (or an edit) starts: a pass by itself, Review now, or neither; a fact, never a step
   const ar = state.autoReview || {}, repo = (state.repos || []).find(x => x.name === pr.repo) || {};
-  if (!(state.background || {}).active || ar.maxLines && pr.lines > ar.maxLines || ar.maxPerDay && ar.today >= ar.maxPerDay) return ".";
-  return repo.autoReview === false ? ", then <b>Review now</b>." : ": the next review starts by itself.";
+  if (!(state.background || {}).active || ar.maxLines && pr.lines > ar.maxLines || ar.maxPerDay && ar.today >= ar.maxPerDay)
+    return "The next private review reads what is on GitHub.";
+  return repo.autoReview === false ? `After ${what}, <b>Review now</b> starts the next private review.` : `The next private review starts after ${what}.`;
 }
 function behindHtml(pr) {                               // the branch lacks its base's head: a red line and a prompt; nothing goes to GitHub
   const m = pr.behindMain;
   if (!m) return "";
-  const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : `Behind ${b}`;
+  const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : `Behind ${b}`, files = conflictFiles(pr);
   return `<div class="behind"><span>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="The repo's Stale main check on GitHub">${what}</a>` : what}${m.conflicts
-    ? `: rebase on ${b}, fix them and force-push.` : `${m.main ? ` (${esc(m.main)})` : ""}: rebase on ${b} and force-push, so the checks run on it.`}</span>`
-    + `<button class="linkbtn" data-rebase="${esc(pr.repo)}#${pr.number}" title="A prompt that rebases this branch on ${b} and pushes it, to paste into a coding assistant session open in this repo">Copy as prompt${ICON.robot}</button>${rebaseNote(pr)}</div>`;
+    ? files.length ? ` in ${esc(files.join(", "))}.` : "." : `${m.main ? ` (${esc(m.main)})` : ""}: the checks do not run on ${b} as it is now.`}</span>`
+    + `<button class="linkbtn" data-rebase="${esc(pr.repo)}#${pr.number}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${rebaseNote(pr)}</div>`;
 }
 function rebaseNote(pr) {                               // Auto-rebase on this head: why it skipped (red), or that it comes
   const x = pr.rebase, m = pr.behindMain;
@@ -1871,10 +1872,14 @@ function rebasedHtml(pr) {                              // Auto-rebase made this
   const x = pr.rebase;
   return x && x.state === "rebased" ? `<div class="rebased">${esc(x.text.replace(/^rebased/, "Rebased"))} · ${esc(when(x.at))}${x.detail ? ` · ${esc(x.detail)}` : ""}</div>` : "";
 }
-function rebasePrompt(m) {                              // it pushes, as the findings' prompts do: a rebase only on the Mac changes nothing on GitHub
-  const b = m.branch || "main";
-  return `This branch is behind ${b}${m.main ? ` (${b} is at ${m.main})` : ""}. Fetch, rebase it on origin/${b}, fix any conflicts, `
-    + "run the tests, then push with git push --force-with-lease. Check that the PR on GitHub shows the new head.";
+const conflictFiles = pr => {                           // Auto-rebase's try at this head and this main: an older main's files may differ
+  const m = pr.behindMain, x = pr.rebase;
+  return m && m.conflicts && m.main && x && x.why === "conflicts" && String(x.main || "").startsWith(m.main) ? x.files || [] : [];
+};
+function rebasePrompt(pr) {                             // the branch's state only: what to do is the session's (and its person's) call
+  const m = pr.behindMain, b = m.branch || "main", files = conflictFiles(pr);
+  return `Branch behind ${b}${m.main ? `: ${b} is at ${m.main}${m.forked ? `; the branch's base is ${m.forked}` : ""}` : ""}.`
+    + (m.conflicts ? `\nConflicts with ${b}${files.length ? ` in: ${files.join(", ")}` : ""}.` : "");
 }
 const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
 function findingsHtml(pr) {                             // per file: what is wrong, the fix, its line on GitHub, your mark
@@ -1894,7 +1899,7 @@ function findingsHtml(pr) {                             // per file: what is wro
     html += fileHead(file, items[0])
       + items.map(f => `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><div class="frow">
         <div class="ftext">${f.line ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the head reviewed">L${f.line}</a>` : ""}${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${esc(f.problem)}</span></div>
-        <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="This finding as a prompt, to paste into a coding assistant session open in this repo">Copy as prompt${ICON.robot}</button>
+        <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>
           <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${[["", "Open"], ["done", "Done"], ["not relevant", "Not relevant"]]
             .map(([v, t]) => `<option value="${v}"${(f.mark || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div></div>${f.fix
           ? `<pre${codeShown.has(`${key} ${r.head} ${f.id}`) ? "" : ' class="fold"'}>${esc(f.fix)}</pre><button class="linkbtn fmore" data-code="${esc(key)} ${esc(r.head)} ${esc(f.id)}" aria-expanded="false" hidden>Show all</button>` : ""}</div>`).join("");
@@ -1912,17 +1917,13 @@ function findingsHtml(pr) {                             // per file: what is wro
   }
   return html + "</div>";
 }
-function promptOf(findings) {                           // ready for a coding assistant session already open in the repo;
-  // it pushes: the next private review reads GitHub, so a fix only on the Mac is one it cannot see
-  // one about the PR's description or title is named so, with no steps: there is no code to change
-  const one = f => (f.where ? `The PR ${f.where}` : `${f.file || "the PR"}${f.line ? ":" + f.line : ""}`) + `\n${f.problem}`
-    + (f.fix ? `\n\n${f.where ? "Suggested text" : "The fix"}:\n${f.fix}` : "");
-  const code = findings.some(f => !f.where);
-  if (findings.length === 1)
-    return `${code ? "Fix this review finding" : "Review finding"}:\n${one(findings[0])}`
-      + (code ? "\n\nChange only what this needs, add or fix the test, run the tests, then commit and push." : "");
-  return `${code ? "Fix these review findings" : "Review findings"}:\n\n` + findings.map((f, i) => `${i + 1}. ${one(f)}`).join("\n\n")
-    + (code ? "\n\nChange only what these need, add or fix the tests, run the tests, then commit and push." : "");
+function promptOf(findings) {                           // the findings as text, for a session already open in the repo: no repo,
+  // PR or branch line, and no step before or after them: what to do is that session's (and its person's) call
+  const one = f => (f.where ? `The PR ${f.where}` : `${f.file || "The PR"}${f.line ? ":" + f.line : ""}`) + `\n${String(f.problem || "").trimEnd()}`
+    + (f.fix && f.fix.trim() ? `\n\nSuggested fix:\n${f.fix.trimEnd()}` : "");
+  if (findings.length === 1) return `Review finding\n\n${one(findings[0])}`;
+  const indent = text => text.replace(/\n(?!\n)/g, "\n   ");   // under the number; a blank line stays blank
+  return `Review findings (${findings.length})\n\n` + findings.map((f, i) => `${i + 1}. ${indent(one(f))}`).join("\n\n");
 }
 function copyPrompt(button) {
   const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.copy);
@@ -3148,8 +3149,8 @@ function panelLists() {                                 // the four tiles' lists
   };
   const mineRow = ({pr, s}) => {
     const r = pr.review, open = r && pr.current && (r.findings || []).some(f => !f.mark);
-    const copy = open ? `<button data-copy="${esc(key(pr))}" title="The open findings as one prompt, to paste into a coding assistant session open in this repo">Copy prompt</button>`
-      : pr.behindMain ? `<button data-rebase="${esc(key(pr))}" title="A prompt that updates the branch and pushes it, to paste into a session open in this repo">Copy prompt</button>` : "";
+    const copy = open ? `<button data-copy="${esc(key(pr))}" title="The open findings as text, to paste into a session open in this repo">Copy prompt</button>`
+      : pr.behindMain ? `<button data-rebase="${esc(key(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy prompt</button>` : "";
     return panelPr(pr, {html: s.word.replace(/^(<svg[\s\S]*?<\/svg>)?(.)/, (m, svg, c) => (svg || "") + c.toLowerCase()), colour: s.colour},
       copy + mineButton(pr, s, false).replace(/class="linkbtn /g, 'class="').replace("data-bg-act=", "data-mine data-bg-act="));
   };
@@ -3214,7 +3215,7 @@ function renderPanel() {
     body.querySelectorAll("[data-copy]").forEach(button => button.onclick = () => copyPrompt(button));
     body.querySelectorAll("[data-rebase]").forEach(button => button.onclick = () => {
       const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.rebase);
-      if (pr && pr.behindMain) copyText(rebasePrompt(pr.behindMain), "the prompt");
+      if (pr && pr.behindMain) copyText(rebasePrompt(pr), "the prompt");
     });
     if ($("panelUpd")) $("panelUpd").onclick = showUpdate;
   }
@@ -4472,7 +4473,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each (a click opens or folds one). With automatic review on they are reviewed in their own queue, once you stop pushing or editing; Review now does not wait, Go first moves one ahead. Prompts fix, commit and push; a branch behind main says so in red, with a prompt; Auto-rebase, next to the title, rebases and pushes it by itself."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each (a click opens or folds one). With automatic review on they are reviewed in their own queue, once you stop pushing or editing; Review now does not wait, Go first moves one ahead. Copy as prompt copies the findings as text; a branch behind main says so in red; Auto-rebase, next to the title, rebases and pushes it by itself."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why. Drag a row's handle (or Move up / down) for your own order.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},

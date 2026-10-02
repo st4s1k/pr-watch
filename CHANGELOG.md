@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Copy as prompt states the findings; it tells no one what to do
+- **Changed** My PRs: Copy as prompt copies "Review finding", the place, the problem and "Suggested fix:" (several:
+  "Review findings (N)", numbered, each line under its number); a finding about the PR description names "The PR
+  description" in place of a file. No fix, test, commit or push line: what to do is your session's call.
+- **Changed** A branch behind main: its Copy as prompt states the branch's state only ("Branch behind main: main is
+  at <sha>; the branch's base is <sha>.", and "Conflicts with main in: <files>" once Auto-rebase met them at that
+  main); no fetch, rebase or push step. Its red line says the checks do not run on main as it is now.
+- **Changed** The hovers of Copy as prompt (on the card and in the menu-bar panel) say what is copied; the card's
+  "Fixed them? Commit and push" is now a fact: "The next private review starts after a push."
+
 ## v1.55.0 · 2026-10-02
 
 ### My PRs: a changed description counts as new

@@ -154,7 +154,8 @@ class Rebase(unittest.TestCase):
         self.head = head
         main = self.box.push_to("acme/api", {"app.txt": "one\ntheirs\nthree\n"})
         self.cycle()
-        self.skipped("conflicts", "conflicts with main in app.txt")
+        self.assertEqual(self.skipped("conflicts", "conflicts with main in app.txt")["files"], ["app.txt"],
+                         "the files, for the card's line and its Copy as prompt")
         tried = len(self.actions())
         self.cycle()
         self.assertEqual(len(self.actions()), tried, "the same main and head: not tried again")

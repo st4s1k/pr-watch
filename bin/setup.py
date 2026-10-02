@@ -310,7 +310,7 @@ def config_checks(raw, gh):
         else:
             items.append(item("required", "missing", f"read access to {repo['host']}/{repo['repo']}",
                               "check the repo name (owner/name), or ask for access", key=f"repo:{repo['name']}"))
-    held, away = prwatch.pause_state(config), prwatch.watcher_elsewhere(config)
+    away = prwatch.watcher_elsewhere(config)
     if away:                                              # installed from another copy: Install moves it here
         items.append(item("required", "missing", f"watcher runs {away['where']}, not this copy ({config['label']})",
                           "the Install step of the setup" if prwatch.APP else "./install.sh", "install",
@@ -318,12 +318,9 @@ def config_checks(raw, gh):
     elif prwatch.off_state(config):                      # shut down by you: a choice, not a missing piece
         items.append(item("required", "ok", f"watcher off ({config['label']}): Power on on the dashboard",
                           key="watcher"))
-    elif not prwatch.agent_loaded(config["label"]):      # paused too: a pause of an older version took it out
-        items.append(item("required", "missing", f"watcher not loaded ({config['label']})" + (", paused" if held else ""),
+    elif not prwatch.agent_loaded(config["label"]):
+        items.append(item("required", "missing", f"watcher not loaded ({config['label']})",
                           "./install.sh", "install", key="watcher"))
-    elif held:
-        items.append(item("required", "ok", f"watcher paused ({config['label']}): Resume on the dashboard",
-                          key="watcher"))
     else:
         items.append(item("required", "ok", f"watcher loaded ({config['label']})", key="watcher"))
     return items
@@ -754,7 +751,7 @@ span = prwatch.span                                     # 30 s, 12 min, 3 h, 2 d
 
 def health_line(part, name, level, text, fix=None, problem=None):
     """One line of the health check. problem: (severity, message) for errors.log; None when there is nothing to
-    report: all fine, a state you chose (paused), or a failure its own part reports already (a repo's check, a
+    report: all fine, a state you chose (shut down), or a failure its own part reports already (a repo's check, a
     look for updates)."""
     return {"id": part, "name": name, "level": level, "text": text, "fix": fix,
             "problem": {"severity": problem[0], "message": problem[1]} if problem else None}
@@ -773,19 +770,17 @@ def health(config, fresh=False, now=None):
 
 
 def watcher_line(config, now):
-    """Installed, loaded, and its last finished check (health.json) no older than 3 intervals, or than the end of a
-    timed pause (unchecked_for); a check that runs now (it holds .pr-watchd.lock) is no stop, however long a slow
+    """Installed, loaded, and its last finished check (health.json) no older than 3 intervals, or than the start of
+    the working hours (unchecked_for); a check that runs now (it holds .pr-watchd.lock) is no stop, however long a slow
     GitHub makes it. A config.json it cannot read stops each check at its start: the Config line reports that. In
     the desktop app the LaunchAgent runs the app's own scripts; one that runs another copy (the checkout next to the
     app, or the app next to this checkout) checks with that copy's settings: amber, and the dashboard's banner has
-    Run it from here, which moves it. Paused, it stays loaded and looks for updates (only a pause of an older
-    version took it out of launchd: Resume loads it). In Manual it starts every 5 min for the update step alone,
+    Run it from here, which moves it. Not loaded: Power on loads it. In Manual it starts every 5 min for the update step alone,
     which checks nothing (its mark, .pr-watchd.update-step, is only for the update step): only a Check now that
     started no check makes it late (manual_line)."""
     every = prwatch.interval_of(config)
     slow = every and prwatch.after_hours(config, now)      # outside the working hours: the slow check, or none
     every = prwatch.check_every(config, now) if slow else every
-    held = prwatch.pause_state(config)
     finished = age_of(prwatch.read_health(config).get("finishedAt"), now)
     since = f"last check {span(finished)} ago" if finished is not None else "no check yet"
     if not os.path.exists(os.path.join(prwatch.agents_dir(), config["label"] + ".plist")):
@@ -801,18 +796,9 @@ def watcher_line(config, now):
         return health_line("watcher", "Watcher", "amber",
                            f"off since {prwatch.when(off['since'], now)}: no PR checks, no reviews, no updates",
                            "Press Power on.")
-    if held:
-        until = f"until {prwatch.when(held['until'], now)}" if held["until"] else "until you resume"
-        paused = f"paused since {prwatch.when(held['since'], now)}, {until}"
-        if not loaded:                                  # a pause of an older version took it out of launchd
-            return health_line("watcher", "Watcher", "amber", f"{paused}; not loaded, so no update runs either",
-                               "Press Resume.")
-        looks = int(config.get("update_check_interval") or 0) > 0
-        return health_line("watcher", "Watcher", "amber", paused + (": updates go on" if looks else ""),
-                           "Press Resume.")
     if not loaded:
         return health_line("watcher", "Watcher", "red", "not loaded: nothing is checked",
-                           "Press Resume. If it stays so: ⚙ Settings → Re-run setup → Install.",
+                           "Press Power on. If it stays so: ⚙ Settings → Re-run setup → Install.",
                            ("critical", "Watcher: not loaded"))
     if slow and not every:
         start = prwatch.working_hours(config, now.astimezone())["from"]
@@ -829,8 +815,8 @@ def watcher_line(config, now):
     if check_running(config["state_dir"]):
         if late:
             return health_line("watcher", "Watcher", "amber", f"checking now, slowly: {since}",
-                               "A slow GitHub makes a check long: it ends by itself. If it stays so: press Pause, "
-                               "then Resume.")
+                               "A slow GitHub makes a check long: it ends by itself. If it stays so: press Shut "
+                               "down, then Power on.")
         return health_line("watcher", "Watcher", "green", f"checking now · {since} (every {span(every)})")
     stops = late and stops_at_start(config)
     if stops:
@@ -838,7 +824,8 @@ def watcher_line(config, now):
                            "Fix config.json: the Config line says how.")
     if late:
         return health_line("watcher", "Watcher", "red", f"{since}, but it checks every {span(every)}",
-                           "Press Pause, then Resume. If no check follows: ⚙ Settings → Re-run setup → Install.",
+                           "Press Shut down, then Power on. If no check follows: ⚙ Settings → Re-run setup → "
+                           "Install.",
                            ("critical", "Watcher: no check for 3 intervals"))
     if finished is None:
         return health_line("watcher", "Watcher", "amber", "loaded, no check yet", "The first check starts by itself.")
@@ -865,8 +852,8 @@ def manual_line(config, now, since):
         return health_line("watcher", "Watcher", "red", f"Check now {span(asked)} ago started no check, as "
                            "config.json cannot be read", "Fix config.json: the Config line says how.")
     return health_line("watcher", "Watcher", "red", f"Check now {span(asked)} ago started no check ({since})",
-                       "Press Pause, then Resume, then Check now. If no check follows: ⚙ Settings → Re-run setup → "
-                       "Install.", ("critical", "Watcher: Check now started no check"))
+                       "Press Shut down, then Power on, then Check now. If no check follows: ⚙ Settings → Re-run "
+                       "setup → Install.", ("critical", "Watcher: Check now started no check"))
 
 
 def background_lines(config):
@@ -903,16 +890,13 @@ def age_of(stamp, now):
 
 
 def unchecked_for(age, config, now):
-    """How long checks have been due: `age` (seconds since the last one), or since a timed pause ran out or the
-    working hours began, when that is later. Its file stays until the watcher's next tick, up to an interval
-    later, which ends it and checks."""
-    held = prwatch.pause_state(config, raw=True)
+    """How long checks have been due: `age` (seconds since the last one), or since the working hours began, when
+    that is later. None: no check yet."""
     began = prwatch.hours_edge(config, now)             # the first check of the morning follows a long night
-    ended = age_of(held["until"], now) if held and held["until"] else None
-    if age is None:                                     # no check yet: only a pause that ran out makes it late
-        return ended
+    if age is None:
+        return None
     began = age_of(began.strftime(prwatch.STAMP), now) if began else None
-    return min(seconds for seconds in (age, ended, began) if seconds is not None)
+    return min(seconds for seconds in (age, began) if seconds is not None)
 
 
 def check_running(state_dir):
@@ -929,12 +913,12 @@ def check_running(state_dir):
 
 
 def repo_lines(config, now):
-    """Each repo's last good check (health.json): amber once it is older than 3 intervals and the end of a timed
-    pause (the watcher line says why; not in Manual or while paused), red or amber while the repo fails, by how bad
+    """Each repo's last good check (health.json): amber once it is older than 3 intervals (the watcher line says
+    why; not in Manual or while shut down), red or amber while the repo fails, by how bad
     (failure_advice)."""
     saved = prwatch.read_health(config)
     every = prwatch.check_every(config, now)
-    old = 3 * every if every and not (prwatch.pause_state(config) or prwatch.off_state(config)) else None
+    old = 3 * every if every and not prwatch.off_state(config) else None
     lines = []
     for repo in config["repos"]:
         entry = (saved.get("repos") or {}).get(repo["name"])

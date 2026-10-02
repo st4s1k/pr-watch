@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### One way to stop the automatic checks: Manual
+- **Changed** Pause is gone: Manual, the interval picker's "manual", is the one way to stop the automatic checks.
+  Only Check now checks; what it finds notifies and reviews as usual, a critical error still notifies, and updates
+  go on. The chip says "Manual · press Check now · last check 14:41". Picking an interval again checks at once.
+- **Changed** The Pause button, its 1 hour / until I resume question, the "Paused" strip and chip, the panel's paused
+  dot, the menu-bar icon's pause badge (Manual only dims the icon) and the Pause / Resume menu item are gone, as are
+  `pr-watch-ctl.sh pause` and `resume`.
+- **Changed** A pause from an older version is Manual after this update, said once on the dashboard with a button
+  back to its interval.
+- **Changed** The panel's first line: Power at the left; at the right one joined shape, the picker then Check now.
+  Its picker menu is small: each interval list on one line ("manual 1m 5m 15m 30m 1h").
+- **Changed** Power on also loads a watcher that is not loaded: the chip's "Stopped" says to press it, and the power
+  button turns green then.
+- **Fixed** In the panel, a long state that wraps keeps its dot on the first line, the words under the first word.
+
 ## v1.56.0 · 2026-10-03
 
 ### Open terminal reopens a closed review session, with its memory

@@ -43,9 +43,10 @@ Each cycle, for every repo, for every open PR into the default branch that is no
    `update.py auto` installs it and sends the one notification; otherwise, or while that waits for a review to end
    (it tries again each cycle), one notification ("Update available: v1.2.0") and one line in events.log. A
    failing fetch is recorded in update.json and errors.log (the Errors panel, as is a refused automatic update),
-   is tried again after 30 min at most, and never stops the PR checks. Pause and Manual stop the PR checks, never
-   this step: while paused (every 5 min, prwatch.UPDATE_TICK), and in Manual (check_interval 0) on each start Check now did not ask for (the LaunchAgent starts one every 5 min), the
-   watcher runs step 3 alone. An update posts nothing on GitHub. The pause stays through an update and its reload.
+   is tried again after 30 min at most, and never stops the PR checks. Manual stops the PR checks, never this
+   step: in Manual (check_interval 0) on each start Check now did not ask for (the LaunchAgent starts one every
+   5 min), the watcher runs step 3 alone. An update posts nothing on GitHub. A pause an older version left counts
+   as Manual (prwatch.check_interval_now) until the dashboard, an update or Install makes it Manual for good.
 
 Working hours ("working_hours", local time): outside them a start checks only after_hours_interval after the end
 of the last check (Off: none until the hours start, whose first check comes at once), and runs step 3 alone between
@@ -61,9 +62,9 @@ the hours.
    each), in its working hours,
    at once, or, while its author is working through the reviewer's unanswered comments, when they are answered, after
    auto_review.quiet_minutes with no new event, or at 3 x quiet_minutes (a wait whose time ends between two checks:
-   the next tick starts it alone, prwatch.quiet_due; not in Manual or paused).
+   the next tick starts it alone, prwatch.quiet_due; not in Manual).
    A pass over its time limit is stopped (and put back in line once), and a finished one's window closes after its
-   time open for questions; between two cycles (Manual, a pause) the time keeper in tmux session pr-watch-timer does
+   time open for questions; between two cycles (Manual, after hours) the time keeper in tmux session pr-watch-timer does
    that. Review now on a card puts a PR in line (asks in press order) and starts it at once when its queue has a free slot. Lines
    in actions.log: "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...".
    Your own PRs (My PRs): one never reviewed in private (bin/selfreview.py), or reviewed before and pushed (or its
@@ -74,9 +75,8 @@ the hours.
 Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for
 the same PR replaces the older), else osascript. Text: "api #209: reply from james".
 
-Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-notify (no notifications; events are still logged), .pr-watchd.paused ({"since", "until"}:
-only step 3 runs while it stands; a timed pause that has run out is removed and the cycle runs; set while a cycle
-runs, it skips the sweep and the start of a background pass),
+Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-notify (no notifications; events are still logged),
+.pr-watchd.off (Shut down; set while a cycle runs, it skips the sweep and the start of a background pass),
 .pr-watchd.check-now (Check now asked for a check; the start that checks takes it once it holds the lock. One
 pressed during a start, a check or the update step alone, has that start check again right after: launchd starts
 no second copy of a job that runs; in Manual only such a start checks PRs).
@@ -90,7 +90,7 @@ check's end kept): the page knows a check runs and what it met.
 A check gives up on a host at once: its first call to each host (who gh is logged in as) waits 10 s at most, and
 once a call cannot reach a host (a timeout, a refused connection, DNS), every later call to it in the same check,
 the update step's too, fails at once with that error (prwatch.OUT_OF_REACH). The next check tries again.
-A start that runs step 3 alone writes .pr-watchd.update-step: paused, the next one comes 5 min later.
+A start that runs step 3 alone writes .pr-watchd.update-step: after hours, the next one comes 5 min later.
 actions.log gets each failure once per (repo, step, message): "api watch failed: <message>". While the
 same failure goes on, one "api watch still failing since 14:02 UTC: <message>" at most every 30 min; when
 that step works again, one "api watch recovered (failing since 14:02 UTC)". Each failure also goes to
@@ -438,27 +438,10 @@ def write_json(path, data):
     prwatch.write_json(path, data)
 
 
-def pause_check():
-    """True while paused. A timed pause that has run out is removed here, with one line in events.log."""
-    flag = prwatch.pause_state(CONFIG, raw=True)
-    if not flag:
-        return False
-    if prwatch.pause_state(CONFIG):
-        if dry_run:
-            print(f"SKIP paused since {flag['since']}" + (f" until {flag['until']}" if flag["until"] else ""))
-        return True
-    if dry_run:
-        print(f"RESUME the pause until {flag['until']} has run out")
-    else:
-        prwatch.clear_paused(CONFIG)
-        append("events.log", f"pr-watch resumed: the pause until {flag['until']} ran out")
-    return False
-
-
-def paused_meanwhile():
-    """True when Pause was pressed while this cycle runs. A pause leaves the watcher loaded (updates go on), so it
-    no longer ends a check that runs: the sweep and the start of a background pass are skipped instead (what waits stays queued until you resume)."""
-    return bool(prwatch.pause_state(CONFIG) or prwatch.off_state(CONFIG))
+def off_meanwhile():
+    """True when Shut down was pressed while this cycle runs: the sweep and the start of a background pass are
+    skipped (what waits stays queued until Power on)."""
+    return bool(prwatch.off_state(CONFIG))
 
 
 def check_now():
@@ -486,12 +469,12 @@ def main():
         prwatch.recovered("background job", "The watcher is not loaded", state_dir=STATE, prefix=True)
         prwatch.scripts_back(STATE)                    # and its scripts are there (again)
     asked = not dry_run and check_now()                # a dry run is by hand: it leaves Check now's flag alone
-    if pause_check() or not (int(CONFIG["check_interval"]) or asked or dry_run) or slow_idle(asked):
-        # Paused, a start in Manual that Check now did not ask for, or one outside the working hours between two
-        # slow checks: step 3 alone. An update posts nothing on GitHub, and a copy left paused or in Manual would
-        # stay on an old version for good.
+    if not (prwatch.check_interval_now(CONFIG) or asked or dry_run) or slow_idle(asked):
+        # A start in Manual that Check now did not ask for, or one outside the working hours between two slow
+        # checks: step 3 alone. An update posts nothing on GitHub, and a copy left in Manual would stay on an old
+        # version for good.
         if not dry_run:
-            mark(prwatch.ALONE_FILE, prwatch.clock().strftime(prwatch.STAMP))   # paused: again 5 min later
+            mark(prwatch.ALONE_FILE, prwatch.clock().strftime(prwatch.STAMP))   # after hours: again 5 min later
         check_for_update()
     elif quiet_only(asked):                            # no check due: a quiet wait ended, or the quick look is due
         if prwatch.quiet_due(CONFIG, prwatch.clock()):
@@ -514,7 +497,7 @@ def main():
                 if not dry_run:                        # after this end, not at the next tick
                     mark(prwatch.DONE_FILE, prwatch.clock().strftime(prwatch.STAMP))
             check_for_update()
-    if not dry_run and check_now() and not prwatch.pause_state(CONFIG):
+    if not dry_run and check_now():
         # Check now pressed during this start: launchd starts no second copy of a job that runs (in Manual the next
         # start is 5 min away), so it checks right after, as a new start (this one's per-check state is spent)
         sys.stdout.flush()
@@ -589,7 +572,7 @@ def check_prs():
         except Exception as failure:
             failed(repo, "login", failure)
         write_health(started, running=True)
-    if not dry_run and not paused_meanwhile():
+    if not dry_run and not off_meanwhile():
         tidy_once()
         prwatch.sweep_temp(STATE)                      # what a read stopped mid-write left
     run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})
@@ -623,7 +606,7 @@ def run_background(current):
             if now_repo:
                 said += background.pushed_mine(settings, now_repo, number, head, lines, text)
         background.tell(CONFIG, said)                  # a wait for the author that starts or ends
-        if paused_meanwhile():                         # no pass starts; the time keeper watches the running ones
+        if off_meanwhile():                         # no pass starts; the time keeper watches the running ones
             return
         said = background.tick(CONFIG, needs, fresh={(repo["name"], number) for repo, number, *_ in WAITS})
         RAN_OK.add("background")
@@ -642,10 +625,10 @@ def run_background(current):
 def run_rebases():
     """Step 5: Auto-rebase (bin/rebase.py), after the check's reads and the review starts: each PR of yours behind
     main is rebased and pushed, one at a time, never one a private review runs on now. Only while Auto-rebase is on
-    (as config.json says now), inside the working hours (automatic work), not paused (also checked before each PR),
+    (as config.json says now), inside the working hours (automatic work), not shut down (also checked before each PR),
     and where gh posts as you. Never stops the cycle: a
     failure is one error record."""
-    if dry_run or paused_meanwhile():
+    if dry_run or off_meanwhile():
         return
     settings = prwatch.reread(CONFIG)
     import rebase                                      # loaded only by this step
@@ -657,7 +640,7 @@ def run_rebases():
         if f"{name} watch" not in RAN_OK or f"{name} login" not in RAN_OK:   # gh posts as someone else: no push
             continue
         try:
-            rebase.run_repo(settings, repo, mine, rebase.busy(sessions, name), stop=paused_meanwhile,
+            rebase.run_repo(settings, repo, mine, rebase.busy(sessions, name), stop=off_meanwhile,
                             forget=name not in FULL_LIST)
         except Exception as failure:
             prwatch.report(rebase.SOURCE, "error", f"{name}: auto-rebase failed: {prwatch.one_line(failure)}",

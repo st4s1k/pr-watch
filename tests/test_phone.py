@@ -195,9 +195,9 @@ class Phone(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("<title>", page)
         # a POST from the phone: only from the page itself
-        self.assertEqual(self.lan("/api/action", {"action": "pause"}, origin="http://evil.example")[1]["message"],
+        self.assertEqual(self.lan("/api/action", {"action": "notify-off"}, origin="http://evil.example")[1]["message"],
                          "This opens only from PR Watch's own page.")
-        self.assertEqual(self.lan("/api/action", {"action": "pause"}, origin=False)[0], 403)
+        self.assertEqual(self.lan("/api/action", {"action": "notify-off"}, origin=False)[0], 403)
         self.assertEqual(self.lan("/api/errors/acknowledge", {"all": True})[0], 200)
         for path, body in (("/setup", None), ("/api/setup/state", None), ("/api/setup/uninstall", {"preview": True}),
                            ("/api/update", {}), ("/api/terminal/open", {"repo": "api", "pr": 1}),
@@ -490,7 +490,7 @@ class Cookie(unittest.TestCase):
         self.assertEqual(lan(port, "/logs", "", cookie=cookie), (302, f"/logs?t={token}"))
         self.assertEqual(lan(port, "/", "", cookie="pr-watch-token=old")[0], 403)
         self.assertEqual(lan(port, "/api/status", "", cookie=cookie)[0], 403)
-        self.assertEqual(lan(port, "/api/action", "", cookie=cookie, body={"action": "pause"})[0], 403)
+        self.assertEqual(lan(port, "/api/action", "", cookie=cookie, body={"action": "notify-off"})[0], 403)
 
 
 if __name__ == "__main__":

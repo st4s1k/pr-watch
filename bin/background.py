@@ -19,7 +19,7 @@ Usage:
                                          why it does not start; the working hours and its repo's Auto review
                                          switch do not count: you asked), and starts it now when
                                          its queue has a free slot, no start runs and the watcher is not
-                                         paused (in Manual a queued PR waits for Check now). On a PR queued already it sends it to the
+                                         shut down (in Manual a queued PR waits for Check now). On a PR queued already it sends it to the
                                          front ("moved to the front"): its card's Go first. The dashboard's card
                                          has the same button.
     background.py review-mine <repo> <pr> the same for a private review of your own PR (My PRs, bin/selfreview.py:
@@ -112,7 +112,7 @@ At the end of each cycle, tick():
     (failing.json). A folder, clone or fetch that fails holds back only that repo's PRs: another repo's PR starts;
     a start that fails for every PR (not logged in, tmux) waits for the next cycle. One start at a time (start.lock):
     a cycle's, or Review now's, which does not wait for the next cycle.
-Between two cycles (Manual: a cycle only on Check now; a pause) the time keeper, `background.py timer` in tmux
+Between two cycles (Manual: a cycle only on Check now; after hours) the time keeper, `background.py timer` in tmux
 session pr-watch-timer, does the same every minute (PR_WATCH_BEAT: other seconds) to the sessions: the time limit,
 the close after the time open for questions, a session that ended. It ends when no session is left. A turn that
 fails (a tmux call that hangs) is reported and the next one runs; the dashboard's health check starts a keeper that is
@@ -1061,8 +1061,8 @@ def start_next(config, needs, now):
             skip.add(repo["name"])
             said += not_started(config, failing, repo, entry, failure, now)
             continue
-        if prwatch.off_state(config) or prwatch.pause_state(config):   # Shut down or Pause during the clone or
-            break                                                      # fetch: it stays in line, nothing starts
+        if prwatch.off_state(config):                     # Shut down during the clone or fetch: it stays in
+            break                                         # line, nothing starts
         try:                                              # marked while it waited (a pass that ended just
             line = private_line(config, repo, entry["pr"]) if entry.get("private") \
                 else waiting_line(repo, entry["pr"])      # after a check read the marks): no second pass
@@ -1077,7 +1077,7 @@ def start_next(config, needs, now):
             continue
         config, now_repo = prwatch.reread(config, repo)   # the clone, the fetch and the check took a while
         why = switched_off(config, now_repo, entry, prwatch.clock())
-        if why is None:                                   # outside the hours, paused or shut down now: it waits
+        if why is None:                                   # outside the hours or shut down now: it waits
             break
         if why:
             queue(config, repo, entry["pr"], None, None)
@@ -1122,7 +1122,7 @@ def switched_off(config, repo, entry, now):
     """The switches read again just before a pass starts (config: config.json as it is now; repo: its entry there,
     or None): "" when it starts; a reason when it leaves the line (automatic review off, its repo's Auto review off
     unless you asked for it with Review now, the repo no longer watched); None when it stays in line (outside the
-    working hours unless you asked for it with Review now, Pause, Shut down)."""
+    working hours unless you asked for it with Review now, Shut down)."""
     if repo is None:
         return "its repo is no longer watched"
     on, why = active(config)
@@ -1130,7 +1130,7 @@ def switched_off(config, repo, entry, now):
         return why + (off_since(config, "auto_review.enabled") if why == "automatic review is off" else "")
     if not repo.get("auto_review", True) and not entry.get("asked"):
         return f"Auto review is off for {repo['name']}" + off_since(config, f"repos.{repo['name']}.auto_review")
-    if prwatch.off_state(config) or prwatch.pause_state(config) or (
+    if prwatch.off_state(config) or (
             not entry.get("asked") and not prwatch.working_hours(config, now.astimezone())["active"]):
         return None
     return ""
@@ -1481,7 +1481,7 @@ def keep_time():
     """`background.py timer`, in tmux session pr-watch-timer: every minute what the end of a cycle does to the
     sessions (settle), also while no cycle runs. When no session is left it closes its own tmux session, under the
     lock, and so ends. A turn that fails is reported with its step and the next turn runs (a session whose turn
-    fails, a tmux call that hangs past its 30 s, is kept by settle() for the next): in Manual, a pause or after hours
+    fails, a tmux call that hangs past its 30 s, is kept by settle() for the next): in Manual or after hours
     no check would start the keeper again. A config.json that does not read: its last good settings."""
     beat = float(os.environ.get("PR_WATCH_BEAT") or 60)
     failed_before = True                                  # a keeper before this one may have left its record open
@@ -1950,7 +1950,7 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
     nothing), then within the size and daily limits (counted then). The
     working hours never hold it: you pressed it, so it starts now; one of its events that waits for them is taken
     into the ask. Returns (ok, message,
-    start): start is True when its queue has a free slot, no start runs and the watcher is not paused, so the
+    start): start is True when its queue has a free slot, no start runs and the watcher is not shut down, so the
     caller runs start_now() instead of leaving the start to the next check. turn: the dashboard's, entered to put the PR in line: presses
     read GitHub side by side, then go in line in the order they came in. A PR in line already and not asked for (Go
     first on its card) is sent to the front: asked for from now, as a press, and said "moved to the front"."""
@@ -2163,8 +2163,6 @@ def next_start(config, key, short, first):
     asked for before it (Review now on several cards)."""
     if prwatch.off_state(config):
         return f"{short} is queued: its review starts at {first} after you power the watcher on", False
-    if prwatch.pause_state(config):
-        return f"{short} is queued: its review starts at {first} after you resume", False
     found = listing(config)
     mine = found["queue"].get(key) or {}
     place, queue = mine.get("place") or 1, queue_of(mine)   # its place counts in its own queue

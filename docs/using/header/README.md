@@ -11,13 +11,13 @@ The chip next to the title says whether the watcher works. Look at it first when
 
 - Green **OK · 30 s ago**: counted from the end of the last check, as is the ring and **next in 40 s**. **checking
   now** while a check runs.
-- In Manual: **manual · last check Sat 14:41**, with a still hand instead of the countdown. Outside the working
+- In Manual: **Manual · press Check now · last check Sat 14:41**, with a still hand instead of the countdown. Outside the working
   hours: **after hours**, with a moon.
 - Amber: **Can't reach GitHub · VPN?** (no network, or the VPN is off), **GitHub down since 14:02** (GitHub answers
   502–504), **Checking… slow** (a check that runs long), **GitHub error in api, web**, **api: repo not found or no
   access** (renamed, deleted, or not visible to this login) or **api: watch failed**.
-- Red: **Stopped**, **gh not logged in** or **Not installed**. Grey: **Paused since Sat 03:11**, or **Off since Sat
-  03:11** after Shut down.
+- Red: **Stopped** (press **Power on**), **gh not logged in** or **Not installed**. Grey: **Off since Sat 03:11**
+  after Shut down.
 - With old data on the page it adds **data from 12:04**, or **page not updated since 12:04** when the dashboard
   server stopped.
 
@@ -30,8 +30,10 @@ When something fails, the actions log gets it once, a "still failing" line at mo
 
 The small **every 1m ▾** at the end of the chip. Use it to check more or less often, or only when you ask.
 
-- **manual**: no PR check by itself, not even at login. Only **Check now** checks; **Pause** turns that off too.
-  Updates still run on their own schedule.
+- **manual**: the one way to stop the checks for a while. No PR check by itself, not even at login; only **Check
+  now** checks. What it finds notifies as usual, and updates still run on their own schedule. To go back, pick an
+  interval: a check starts at once. A pause from an older version is Manual after the update: a strip says so
+  once, with a button back to its interval.
 - **1 min** to **1 hour**. It shows the interval in force, also one set in ⚙ Settings ("every 2m").
 - The next check counts from the end of the last one, with no reload. It saves `check_interval`, like Settings.
 
@@ -46,15 +48,12 @@ The small **every 1m ▾** at the end of the chip. Use it to check more or less 
 
 ## The controls row
 
-In order: **Check now**, **Pause**, the two switches, then **Power** alone at the right end. On a narrow window the
+In order: **Check now**, the two switches, then **Power** alone at the right end. On a narrow window the
 row wraps; Power stays last.
 
 - **Check now**: looks at GitHub right away and says what it found ("api #209: reply from james", "nothing new").
   From the press until that answer the chip says **checking now** and its countdown stops (the panel: **Checking**).
   Pressed while a check runs, it checks again right after that one (**checking now · again right after**).
-- **Pause** (the pause icon, right of Check now): *1 hour* or *until I resume*. No PR checks and no PR
-  notifications; updates still run. It stays paused after a restart and after an update. While paused it is a play
-  icon: a click resumes, and a check starts at once.
 - **Notifications**: a macOS notification for each new PR event (see below). A critical error still notifies with
   it off.
 - **Automatic review**: Claude reviews new PRs and pushes in the background. With a daily limit, the line under it

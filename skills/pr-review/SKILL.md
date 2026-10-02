@@ -408,7 +408,7 @@ lock; pr-watch lists every refused step in its Errors panel.
 - State dir `<state_dir>`: `review/<repo>.json` (marks), `events.log`, `actions.log`, `.reported.json`,
   `.pr-watchd.last` (start of the last check), `.pr-watchd.lock` (held while a check
   runs), `health.json` (what the last check found: last good check, failures per repo), flags
-  `.pr-watchd.no-notify` and `.pr-watchd.paused` ({since, until}),
+  `.pr-watchd.no-notify` and `.pr-watchd.off` (Shut down: {since, by}),
   `pr-watchd.out`, `claims/` (one file per claimed pass), `watch-owner.json` ({session, pid, heartbeat}),
   `background/` (the background sessions and the PRs waiting for one) and `checkouts/` (the clones they run in).
 - A coding agent in auto mode may refuse to install the LaunchAgent ("Unauthorized Persistence")
@@ -427,9 +427,9 @@ and the "your turn" count in the menu bar:
 
 - Top: one health chip: a ring counting down to the next check and "OK · 30 s ago" (green), amber
   "GitHub down since 14:02" / "api: watch failed 3 times", red "Stopped" / "gh not logged in", grey
-  "Paused since 14:02". Old data (server gone, or fetched over 2 min ago) greys the cards: "data from 12:04".
-- Controls: Pause (1 h, or until resumed; survives a restart) / Resume, Check now (says what the check did),
-  switches Automatic review and Notifications, logs.
+  "Manual · press Check now · last check 14:41" (check_interval 0: only Check now checks). Old data (server gone, or fetched over 2 min ago) greys the cards: "data from 12:04".
+- Controls: Check now (says what the check did), switches Automatic review and Notifications, Power (Shut down /
+  Power on), logs; the chip's interval picker sets every 1m to 1h, or manual.
 - Tabs: All, then one per repo; badge = your turn; a red "!" when GitHub fails for that repo. `#api`
   links to a tab, `#api/209` to a card (it flashes).
 - Cards in bands, one colour per card by whose turn it is: Your turn (smallest first), Reviewing now (step,
@@ -447,8 +447,8 @@ GitHub data cached 20 s, stops after 15 min idle, pid, URL, port and token in `<
 so a reopened app keeps the address, `DRY_RUN=1` makes Approve only say what it would post),
 `index.html`, `setup.html` (the wizard), `common.css`. The desktop app around them is `app/PRWatch.swift` in the
 git repo (`bin/build-app.sh` builds it; the DMG's app holds `$PRW` itself).
-The buttons run `$PRW/bin/pr-watch-ctl.sh`, which does the same from a terminal: `status | pause [seconds] |
-resume | run | notify-on | notify-off | notify-test | events | log`.
+The buttons run `$PRW/bin/pr-watch-ctl.sh`, which does the same from a terminal: `status | run | shutdown |
+power-on | notify-on | notify-off | notify-test | events | log`.
 
 ## 3. Read the ticket, then the whole files
 

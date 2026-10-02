@@ -47,7 +47,7 @@ if [ -e "$STATE/.pr-watchd.off" ]; then                    # Shut down disabled 
 fi
 if [ -e "$STATE/.pr-watchd.paused" ]; then
   run "$LAUNCHCTL" enable "$DOMAIN/$LABEL"                # a pause of an older version disabled the job
-  run rm -f "$STATE/.pr-watchd.paused"
+  run rm -f "$STATE/.pr-watchd.paused" "$STATE/.pr-watchd.pause-note"
 fi
 run rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
 [ $APP = 1 ] || run rm -rf "$HOME/Desktop/$TITLE.app"

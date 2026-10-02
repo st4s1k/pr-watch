@@ -1510,22 +1510,21 @@ class Background(unittest.TestCase):
         self.assertEqual(json.loads(self.box.state_file("review/api.json"))["215"]["head"], HEAD)
         self.assertFalse(os.path.exists(os.path.join(self.box.state, "background", "pr-watch-api-215", "status")))
 
-    def test_pause_during_a_check_starts_no_pass_and_posts_nothing(self):
-        """A pause leaves the watcher loaded (updates go on), so it no longer ends a check that runs: the pause file
-        is read again before the sweep and before a pass starts. Here Pause comes at the check's first gh call. What
-        waits stays in line and starts once you resume."""
-        pause = os.path.join(self.box.state, ".pr-watchd.paused")
-        pausing = os.path.join(self.box.tmp, "pausing")
-        os.makedirs(pausing)
-        with open(os.path.join(pausing, "gh"), "w") as out:
-            out.write(f"#!/bin/sh\n[ -e '{pause}' ] || echo '{{\"since\": \"2030-01-01T10:00:00Z\", \"until\": null}}'"
-                      f" > '{pause}'\nexec '{os.path.join(TESTS, 'fake-gh', 'gh')}' \"$@\"\n")
-        os.chmod(os.path.join(pausing, "gh"), 0o755)
-        self.cycle(PATH=pausing + ":" + self.box.env["PATH"])
-        self.assertTrue(os.path.exists(pause))
+    def test_shut_down_during_a_check_starts_no_pass_and_posts_nothing(self):
+        """Shut down's marker is read again before the sweep and before a pass starts. Here Shut down comes at the
+        check's first gh call. What waits stays in line and starts once you power it on."""
+        off = os.path.join(self.box.state, ".pr-watchd.off")
+        stopping = os.path.join(self.box.tmp, "stopping")
+        os.makedirs(stopping)
+        with open(os.path.join(stopping, "gh"), "w") as out:
+            out.write(f"#!/bin/sh\n[ -e '{off}' ] || echo '{{\"since\": \"2030-01-01T10:00:00Z\", \"by\": \"shut down\"}}'"
+                      f" > '{off}'\nexec '{os.path.join(TESTS, 'fake-gh', 'gh')}' \"$@\"\n")
+        os.chmod(os.path.join(stopping, "gh"), 0o755)
+        self.cycle(PATH=stopping + ":" + self.box.env["PATH"])
+        self.assertTrue(os.path.exists(off))
         self.assertEqual((self.started(), self.queued(), self.box.mutations()), ([], [215], []))
         self.assertNotEqual(self.box.state_file("health.json"), "", "the check itself finishes")
-        os.remove(pause)                                                         # Resume
+        os.remove(off)                                                           # Power on
         self.cycle()
         self.assertEqual(self.started(), ["pr-watch-api-215"])
         self.assertTrue(self.pass_over("pr-watch-api-215"))
@@ -1966,7 +1965,7 @@ class Background(unittest.TestCase):
 
     def test_the_time_keeper_stops_a_pass_over_its_limit_between_checks(self):
         self.box.edit_config(lambda c: c["auto_review"].update(session_minutes=10))
-        self.cycle(FAKE_CLAUDE="hang", PR_WATCH_BEAT="0.2")                 # Manual or a pause: no cycle after this one
+        self.cycle(FAKE_CLAUDE="hang", PR_WATCH_BEAT="0.2")                 # Manual or after hours: no cycle after this one
         self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
         self.assertEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + TIMER]).returncode, 0)
         self.set_clock(minutes=10)
@@ -1998,8 +1997,8 @@ class Background(unittest.TestCase):
         self.assertFalse(self.timer_runs(), "no session left: it ends")
 
     def test_a_session_whose_turn_fails_is_reported_and_its_next_turn_runs(self):
-        """Error audit: one hung tmux call (it raises after 30 s) killed the keeper, and in Manual, a pause or after
-        hours nothing started it again: a hung pass ran past its limit. Here its first tmux call raises."""
+        """Error audit: one hung tmux call (it raises after 30 s) killed the keeper, and in Manual or after hours
+        nothing started it again: a hung pass ran past its limit. Here its first tmux call raises."""
         self.keep_time_failing_once("tmux")
         record = self.errors()["A turn failed for background session pr-watch-api-215; it is tried again at the next "
                                "turn"]
@@ -2376,23 +2375,19 @@ class Background(unittest.TestCase):
                       "pr-watch-api-215)", self.said())
         self.assertEqual(self.refused(), ["rm /state/died", "rm /state/limit", "rm /state/stop"])
 
-    def test_review_now_while_paused_in_manual_or_while_another_start_runs(self):
-        """Pause keeps its word: Review now puts the PR in line and starts nothing, no lock. In Manual only Check now
-        starts what waits; a start under way (its clone or fetch) goes first."""
-        pause = os.path.join(self.box.state, ".pr-watchd.paused")
-        with open(pause, "w") as out:
-            json.dump({"since": "2026-09-25T09:00:00Z", "until": None}, out)
-        paused = self.review_now(215)
-        self.assertEqual((paused.returncode, paused.stdout),
-                         (0, "api #215 is queued: its review starts at the first check after you resume\n"), paused.stderr)
+    def test_review_now_in_manual_while_another_start_runs(self):
+        """In Manual only Check now starts what waits; a start under way (its clone or fetch) goes first."""
         self.box.edit_config(lambda c: c.update(check_interval=0))           # Manual
-        self.assertEqual(self.review_now(209).stdout,
-                         "api #209 is queued: its review starts at the first Check now after you resume\n")
-        self.assertEqual((self.box.tmux(), self.box.mutations(), self.queued()), ([], [], [209, 215]))
-        os.remove(pause)
         self.new_pr(220, 5)
+        os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)
         with open(os.path.join(self.box.state, "background", "start.lock"), "w") as held:
             fcntl.flock(held, fcntl.LOCK_EX)                                # another PR's start: its fetch runs
+            first = self.review_now(215)
+            self.assertEqual((first.returncode, first.stdout), (0, "api #215 is first in the queue: it starts at the "
+                                                                   "first Check now after the review starting now\n"),
+                             first.stderr)
+            self.review_now(209)
+            self.assertEqual((self.box.tmux(), self.box.mutations(), self.queued()), ([], [], [209, 215]))
             starting = self.review_now(220)
         self.assertEqual(starting.stdout, "api #220 is 3rd in the queue: it starts at the first Check now after api "
                                           "#209\n", starting.stderr)   # in press order, behind 215 and 209
@@ -2568,7 +2563,7 @@ class Background(unittest.TestCase):
 
     def test_a_wait_that_ends_between_checks_starts_at_the_next_tick_not_the_next_check(self):
         """With an hour between checks the pass must not wait an hour: the tick (every 10 s) starts it alone when
-        its wait ends, once. In Manual only Check now starts what waits; paused, nothing."""
+        its wait ends, once. In Manual only Check now starts what waits."""
         self.quiet(5)
         self.box.edit_config(lambda c: c.update(check_interval=3600))
         self.working()
@@ -2585,7 +2580,7 @@ class Background(unittest.TestCase):
                          "no check ran: the start step alone")
         self.assertEqual(self.box.state_file(".pr-watchd.quiet-step").strip(), at(minutes=5, seconds=10)["PR_WATCH_NOW"])
 
-    def test_in_manual_or_paused_the_end_of_the_wait_starts_nothing_by_itself(self):
+    def test_in_manual_the_end_of_the_wait_starts_nothing_by_itself(self):
         self.quiet(5)
         self.working()
         self.cycle()
@@ -2593,11 +2588,6 @@ class Background(unittest.TestCase):
         self.set_clock(minutes=6)
         self.cycle(PR_WATCH_TICK="1")
         self.assertEqual((self.started(), self.queued()), ([], [215]), "Manual: it waits for Check now")
-        self.box.edit_config(lambda c: c.update(check_interval=60))
-        with open(os.path.join(self.box.state, ".pr-watchd.paused"), "w") as out:
-            json.dump({"since": "2026-09-25T10:01:00Z", "until": None}, out)
-        self.cycle(PR_WATCH_TICK="1")
-        self.assertEqual((self.started(), self.queued()), ([], [215]), "paused: nothing starts")
 
     def test_a_check_that_read_the_marks_before_a_pass_marked_its_pr_reports_no_event(self):
         """Seen live: a check read the marks, a pass marked its PR, and the check still reported the push it had

@@ -59,7 +59,7 @@ def settings():
 USING = ["header", "cards", "my-prs", "review-queue", "repos", "recent", "errors", "activity", "logs",
          "menu-bar-panel", "phone", "themes", "updates", "tour"]   # the dashboard's parts, in the overview's order
 HEADER = {"everyBtn": "every 1m ▾", "updBtn": "Update", "versionBtn": "The version", "coffeeBtn": "Buy me a coffee",
-          "themeBtn": "The theme button", "gearBtn": "⚙ Settings", "powerBtn": "Power", "pauseBtn": "Pause",
+          "themeBtn": "The theme button", "gearBtn": "⚙ Settings", "powerBtn": "Power",
           "runBtn": "Check now", "notifySw": "Notifications", "autoSw": "Automatic review",
           "hoursSw": "Working hours"}                  # each control of the header and the controls row: its words
 

@@ -325,7 +325,7 @@ def forget_closed(config, repo_name, open_numbers):
 def run_repo(config, repo, mine, busy=(), stop=lambda: False, forget=True):
     """The rebases of one repo: mine: [{number, head, base, branch, cross}] (the watcher's "# mine" lines: all your
     open PRs there); busy: the PR numbers a private review runs on now (tried at a later check); stop(): True once
-    the watcher is paused meanwhile (no further PR starts); forget: drop the results of PRs not in `mine` (not when
+    the watcher is shut down meanwhile (no further PR starts); forget: drop the results of PRs not in `mine` (not when
     the PR list came back full). Returns the actions.log lines it wrote."""
     import background                                  # its clone (checkout()); loaded only when there is work
     if forget:

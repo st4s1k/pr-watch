@@ -10,7 +10,7 @@ Back to the [README](../../README.md).
 From the top:
 
 1. **The header**: the title, the health chip with how often it checks, and on the right Update, the version, the
-   theme and ⚙ Settings. Under it the controls row: **Check now**, pause, **Notifications**, **Automatic review**,
+   theme and ⚙ Settings. Under it the controls row: **Check now**, **Notifications**, **Automatic review**,
    and power at its right end.
 2. **The tabs**: **All**, one tab per repo, then **My PRs**. Each counts the PRs that wait for you. On the right:
    **Events log**, **Actions log**, **Check for updates**, **Activity** and **Errors**.
@@ -23,7 +23,7 @@ A notification link like `#api/209` opens that card; `#my-prs/api/199` opens you
 
 Each has its own page, with its picture:
 
-- [The header and controls](header/README.md): the health chip, the check menu and working hours, power, pause,
+- [The header and controls](header/README.md): the health chip, the check menu, Manual and working hours, power,
   Check now, the switches, notifications.
 - [Cards](cards/README.md): the bands, a PR's card, its pills (failing checks, Stale main, conflicts) and its
   buttons (Review now, Go first, Approve, Stop).
@@ -68,7 +68,7 @@ Every time on the pages reads the same way: **14:41** today, **yesterday 14:41**
 | See the status, the version and any update | `bin/pr-watch-ctl.sh status` |
 | Shut down / power on | `pr-watch-ctl.sh shutdown` / `power-on` |
 | Stop everything, as the app's Quit | `pr-watch-ctl.sh quit` (`reopen` powers it on again) |
-| Pause / resume | `pr-watch-ctl.sh pause [seconds]` / `resume` |
+| Shut down / power on | `pr-watch-ctl.sh shutdown` / `power-on` |
 | Silence notifications | `pr-watch-ctl.sh notify-off` |
 | Send a test notification | `bin/pr-watch-ctl.sh notify-test` |
 | Turn automatic review off | `pr-watch-ctl.sh auto-review-off [repo]` |

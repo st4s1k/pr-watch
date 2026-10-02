@@ -24,7 +24,7 @@ Usage:
                                      the NEW code
     update.py reapply <old> <new>    re-apply what install.sh would change between two commits:
                                      Desktop app (rebuilt when it changed), LaunchAgent (only if its plist
-                                     changed, or a pause from before took it out of launchd), the installed
+                                     changed, or a pause from before is Manual now), the installed
                                      skills merged with the new release (bin/skillsync.py)
     update.py reapply-app <old app>  the same after the desktop app was swapped (run by the new app's code;
                                      <old app> is the one it replaced): LaunchAgent, the installed skills (ones
@@ -978,7 +978,7 @@ def changed_files(*paths):
 def keep_skill_edits(config, folder, files, revert=False):
     """Keeps the edited skill files `files` (paths under <folder>, "skills/<name>/...") that an update is about to
     replace in <state_dir>/skill-edits/<time>/<name>/..., says so in the Errors panel and in one notification
-    (unless paused or with Notifications off), and with revert=True undoes them in this checkout, so the
+    (unless shut down or with Notifications off), and with revert=True undoes them in this checkout, so the
     fast-forward can go on. Returns the steps: one line, or none when nothing was edited. Raises OSError when a
     copy fails; then nothing was reverted."""
     if not files:
@@ -1006,7 +1006,7 @@ def keep_skill_edits(config, folder, files, revert=False):
                    fix_hint="Copy back what you still need. These were edits to the checkout's own files; the skills "
                             "Claude uses are the copies in the state folder (skills/), and edits there stay across "
                             "updates.")
-    if not prwatch.pause_state(config) and prwatch.notifications_on(config) and not prwatch.after_hours(config):
+    if not prwatch.off_state(config) and prwatch.notifications_on(config) and not prwatch.after_hours(config):
         prwatch.notify(config, f"The update replaced your edits to the {which}; {where}.", group="pr-watch-skill-edits")
     return [f"your edits to the {which} {where}"]
 
@@ -1020,7 +1020,7 @@ def finished(span, steps, ok):
         return f"updated {span}"
     why = unfinished(steps)
     return f"updated {span}, but it did not finish: " + (
-        f"the watcher could not be loaded again ({why}). Press Resume; if it fails again: ⚙ Settings → Re-run "
+        f"the watcher could not be loaded again ({why}). Press Power on; if it fails again: ⚙ Settings → Re-run "
         "setup → Install" if why else "re-applying it failed. ⚙ Settings → Re-run setup → Install applies it again")
 
 
@@ -1047,12 +1047,17 @@ def reapply(config, before, after, commits=None, sources=()):
     elif away:
         steps.append(prwatch.left_there(away))
     else:
+        # Pause is gone: one an older version left is Manual from here on (check_interval 0, so the plist changes).
+        # A pause until Resume of a much older version took the watcher out of launchd (and disabled it), so no
+        # update came while it stood: it is loaded again.
+        moved = os.path.exists(os.path.join(config["state_dir"], prwatch.PAUSE_FILE)) and not dry
+        moved = moved and prwatch.pause_to_manual(config) is not None
+        if moved:
+            config = dict(config, check_interval=0)
         rendered = prwatch.render_plist(config)
         with open(plist) as current:
             same = current.read() == rendered
-        # A pause until Resume from before took the watcher out of launchd (and disabled it), so no update came
-        # while it stood: it is loaded again, and the pause file, which stays, keeps it to the update step.
-        unloaded = bool(prwatch.pause_state(config)) and not prwatch.agent_loaded(config["label"])
+        unloaded = moved and not prwatch.agent_loaded(config["label"])
         if same and not unloaded:
             steps.append("watcher unchanged")
         elif dry:
@@ -1080,7 +1085,7 @@ def reapply(config, before, after, commits=None, sources=()):
                 prwatch.report("background job", "critical", f"The watcher is not loaded: {problem}",
                                detail=f"After the update: {loaded.stderr or loaded.stdout}",
                                state_dir=config["state_dir"],
-                               fix_hint="Press Resume. If it fails again: ⚙ Settings → Re-run setup → Install.")
+                               fix_hint="Press Power on. If it fails again: ⚙ Settings → Re-run setup → Install.")
 
     # Desktop app of a checkout: rebuilt where one is installed (install.sh --no-app leaves none) when its code
     # changed, or when it is still the older AppleScript app.

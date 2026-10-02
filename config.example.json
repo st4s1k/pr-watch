@@ -13,7 +13,7 @@
     "auto_review": "Whether a coding-agent session reviews new events by itself. enabled: on/off (it runs in the working hours); max_lines: bigger PRs only notify; max_per_day: after that many, only notify until tomorrow. null = no limit. background: the watcher starts a Claude Code session in tmux for each PR, one at a time (needs tmux and Claude Code; false: a session you open follows the events); session_minutes: the time limit of one pass; stay_open_minutes: how long a session stays open for questions after its pass.",
     "auto_update": "Installs a new release by itself when it is safe; you get a notification with what changed. Off by default.",
     "update_show_whats_new": "Opens What's new by itself once after each update, with every release since the last one you saw. false: a short note instead.",
-    "update_check_interval": "Seconds between looks for a new release of this tool, also while paused and in Manual; the dashboard also looks once when it starts. 0 turns both off. Default 21600 (6 h).",
+    "update_check_interval": "Seconds between looks for a new release of this tool, also in Manual; the dashboard also looks once when it starts. 0 turns both off. Default 21600 (6 h).",
     "update_branch": "The branch whose releases (tags like v1.2.0) this copy installs, e.g. main or origin/main. Empty: the branch this copy tracks.",
     "jira_site": "Your Jira site, for the jira-ticket skill, e.g. https://acme.atlassian.net. Email and token go in ~/.config/jira/credentials (./install.sh --jira).",
     "jira_team": "Your team's value in the Jira \"Team\" field; the jira-ticket skill files other teams' tickets under _external/.",

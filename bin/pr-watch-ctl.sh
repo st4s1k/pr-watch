@@ -1,13 +1,9 @@
 #!/bin/bash
 # Controls the PR watcher (the LaunchAgent named by "label" in config.json).
 #   pr-watch-ctl.sh status | run | events | log | notify-test
-#                   pause [seconds]      no seconds: until you resume (also after a restart); seconds: a timed
-#                                        pause, the watcher starts again by itself when it ends. Either way it
-#                                        stays loaded: a pause stops the PR checks, never updates
-#                   resume               and a check at once, as Check now (Manual: none)
 #                   shutdown             stops everything (PR checks, reviews, updates): the job is disabled and
 #                                        booted out, and stays off after a login or a restart until power-on
-#                   power-on             loads it again and checks at once, as resume (Manual or paused: none)
+#                   power-on             loads it again (also one not loaded) and checks at once (Manual: none)
 #                   quit                 the app's Quit: shutdown (it stays off: the app's next start powers it on,
 #                                        unless you had shut it down), every review session and the timer ended,
 #                                        every dashboard of this install stopped
@@ -18,7 +14,7 @@
 #                                                        or their switch (off: always working)
 #                   auto-rebase-on | auto-rebase-off     Auto-rebase (bin/rebase.py): your PRs behind main rebased
 #                                        and pushed by the watcher's check; on starts a check at once (not while
-#                                        paused or off, nor in Manual)
+#                                        off, nor in Manual)
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
 #                                        pass now (claim released, lock dismissed), or closes its finished window
 #                   review-now <repo> <pr>               puts that PR in the queue for a background review pass,
@@ -43,26 +39,20 @@ PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 
 loaded() { "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; }
 on_off() { [ -e "$STATE/$1" ] && echo off || echo on; }
-paused() { "$PY" "$HERE/prwatch.py" pause-state; }
 off() { "$PY" "$HERE/prwatch.py" off-state; }                   # "since <iso> by <shut down|quit>" while off
-manual() { [ "$(cfg check_interval)" = 0 ]; }                   # check_interval 0: only Check now checks
+manual() { [ "$(cfg check_interval)" = 0 ] || [ -e "$STATE/.pr-watchd.paused" ]; }   # only Check now checks
+                                                                # (a pause from before counts as Manual)
 hhmm() { date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$1" +%s 2>/dev/null | xargs -I{} date -r {} "+%H:%M"; }
 looks() { [ "$(cfg update_check_interval)" != 0 ]; }            # update_check_interval 0: no update look by itself
 
 status() {
-  held=$(paused); down=$(off)
+  down=$(off)
   if [ -n "$down" ]; then
     set -- $down
     echo "Watcher: off since $(hhmm "$2"): no PR checks, no reviews, no updates ($0 power-on)"
-  elif [ -n "$held" ]; then
-    set -- $held
-    if [ "$4" = resume ]; then end="until you resume"; else end="until $(hhmm "$4")"; fi
-    if ! loaded; then end="$end (not loaded, so no update runs either: $0 resume)"   # a pause of an older version
-    elif looks; then end="$end (updates still run)"; fi
-    echo "Watcher: paused since $(hhmm "$2"), $end"
   elif loaded && manual; then echo "Watcher: on, manual (checks only when you press Check now, or: $0 run$(looks && echo "; updates still run"))"
   elif loaded; then echo "Watcher: running (checks $(cfg check_interval) s after the end of the last check)"
-  else echo "Watcher: stopped (./install.sh or: $0 resume)"; fi
+  else echo "Watcher: stopped (./install.sh or: $0 power-on)"; fi
   last=$("$PY" "$HERE/prwatch.py" last-end)
   if [ -n "$last" ]; then
     ago=$(( $(date -u +%s) - $(date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "$last" +%s) ))
@@ -116,8 +106,7 @@ power_on() {
   # a Power on that fails leaves it off, as it was (the marker put back, the job disabled again)
   since=$(off); by=${since#* by }; since=${since#since }; since=${since%% by *}
   "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
-  if [ -n "$(paused)" ]; then check=; running="Watcher on, still paused: Resume to check PRs"
-  elif manual; then check=; running="Watcher on, manual: checks only when you press Check now"
+  if manual; then check=; running="Watcher on, manual: checks only when you press Check now"
   else
     check=1; running="Watcher on, checking now"
     mkdir -p "$STATE" && : > "$STATE/.pr-watchd.check-now"
@@ -160,44 +149,9 @@ reopen() {
   esac
 }
 
-pause() {
-  off_first
-  # the pause file stops the PR checks, also after a restart; the watcher stays loaded, so updates go on
-  # (pr-watchd.py runs only its update step while paused), and a timed pause ends by itself
-  if [ -n "${1:-}" ] && [ "$1" -gt 0 ] 2>/dev/null; then
-    until=$("$PY" "$HERE/prwatch.py" pause-write "$1") || exit 1
-  else
-    "$PY" "$HERE/prwatch.py" pause-write 0 > /dev/null || exit 1
-  fi
-  "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
-  if ! loaded && [ -f "$PLIST" ]; then "$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST" > /dev/null 2>&1; fi
-  if [ -n "${until:-}" ]; then echo "Watcher paused until $(hhmm "$until")"; else echo "Watcher paused until you resume"; fi
-}
-
-resume() {
-  off_first
-  # a check at once, as Check now asks for one (the flag): the last one may have ended a minute ago, and the next
-  # would come only an interval after it. Manual: no check by itself
-  "$PY" "$HERE/prwatch.py" pause-clear
-  "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
-  if manual; then
-    check=; running="Watcher on, manual: checks only when you press Check now"
-  else
-    check=1; running="Watcher running, checking now"
-    mkdir -p "$STATE" && : > "$STATE/.pr-watchd.check-now"
-  fi
-  if loaded; then
-    [ -n "$check" ] && "$LAUNCHCTL" kickstart "$DOMAIN/$LABEL" > /dev/null 2>&1
-    echo "$running"; return
-  fi
-  [ -f "$PLIST" ] || { rm -f "$STATE/.pr-watchd.check-now"; echo "Watcher not installed: run ./install.sh"; exit 1; }
-  out=$("$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST" 2>&1) && echo "$running" \
-    || { rm -f "$STATE/.pr-watchd.check-now"; echo "Could not start the watcher: $out"; exit 1; }
-}
-
 run_now() {
   off_first
-  if [ -n "$(paused)" ] || ! loaded; then echo "Resume first"; exit 1; fi
+  if ! loaded; then echo "The watcher is not running: Power on first"; exit 1; fi
   mkdir -p "$STATE" && : > "$STATE/.pr-watchd.check-now"       # this start checks PRs (Manual: the others do not)
   # no -k: a start that runs goes on (launchd starts no second copy of it), and checks again at its end for the flag
   out=$("$LAUNCHCTL" kickstart "$DOMAIN/$LABEL" 2>&1) && echo "Check started" \
@@ -205,15 +159,13 @@ run_now() {
 }
 
 rebase_soon() {                                                 # Auto-rebase on: a check now, quietly
-  [ -z "$(off)" ] && [ -z "$(paused)" ] && ! manual && loaded || return 0   # Manual: only Check now checks
+  [ -z "$(off)" ] && ! manual && loaded || return 0   # Manual: only Check now checks
   mkdir -p "$STATE" && : > "$STATE/.pr-watchd.check-now"
   "$LAUNCHCTL" kickstart "$DOMAIN/$LABEL" > /dev/null 2>&1 || rm -f "$STATE/.pr-watchd.check-now"
 }
 
 case "$1" in
   status)      status ;;
-  pause)       pause "${2:-}" ;;
-  resume)      resume ;;
   shutdown)    shutdown ;;
   power-on)    power_on ;;
   quit)        quit_all ;;
@@ -235,7 +187,6 @@ case "$1" in
   log)         open_log actions.log ;;
   *)           me=$(basename "$0")
                echo "usage: $me status | run | events | log | notify-test"
-               echo "       $me pause [seconds] | resume"
                echo "       $me shutdown | power-on    off: no checks, reviews or updates, also after a restart"
                echo "       $me notify-on | notify-off"
                echo "       $me auto-review-on [repo] | auto-review-off [repo] | auto-review-hours <from> <to>|on|off"

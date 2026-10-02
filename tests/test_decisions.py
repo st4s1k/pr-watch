@@ -994,15 +994,14 @@ class ResolvedThreads(unittest.TestCase):
 
 
 class Health(unittest.TestCase):
-    W = {"running": True, "installed": True, "paused": None, "secondsAgo": 20, "interval": 60, "lastCheck": stamp()}
+    W = {"running": True, "installed": True, "secondsAgo": 20, "interval": 60, "lastCheck": stamp()}
 
     def test_levels(self):
         ok = server.health_of(self.W, {"lastGoodAt": stamp(), "repos": {"api": {"ok": True}}})
         self.assertEqual((ok["level"], ok["kind"]), ("green", "ok"))
-        paused = server.health_of(dict(self.W, paused={"since": stamp(40), "until": None}), {})
-        self.assertEqual((paused["level"], paused["kind"]), ("grey", "paused"))
         stopped = server.health_of(dict(self.W, running=False), {})
-        self.assertEqual((stopped["level"], stopped["text"]), ("red", "Stopped"))
+        self.assertEqual((stopped["level"], stopped["text"], stopped["detail"]),
+                         ("red", "Stopped", "The watcher is not loaded. Press Power on."), "Pause and Resume are gone")
         late = server.health_of(dict(self.W, secondsAgo=900), {})
         self.assertEqual((late["level"], late["text"]), ("red", "Stopped"))
 
@@ -1025,17 +1024,6 @@ class Health(unittest.TestCase):
         self.assertEqual(server.health_of(dict(running, checking=False), {})["text"], "Stopped", "no check started")
         self.assertEqual(server.health_of(dict(running, secondsAgo=100), {"repos": {"api": {"ok": True}}})["kind"],
                          "ok", "a check within its interval")
-
-    def test_paused_says_whether_updates_go_on(self):
-        """Pause stops the PR checks, never updates: only when the watcher looks by itself (update_check_interval > 0)
-        and is loaded (a pause of an older version took it out of launchd)."""
-        stops = "No PR checks, no PR notifications until you resume."
-        paused = dict(self.W, paused={"since": stamp(40), "until": None})
-        said = [(chip["level"], chip["detail"]) for chip in (server.health_of(paused, {}, looks=True),
-                                                            server.health_of(paused, {}, looks=False),
-                                                            server.health_of(dict(paused, running=False), {}, looks=True))]
-        self.assertEqual(said, [("grey", stops + " Updates go on."), ("grey", stops),
-                                ("amber", stops + " The watcher is not loaded, so no update runs either: press Resume.")])
 
     def test_manual_is_never_late(self):
         """Manual (interval 0): only Check now checks, so the last check may be hours old and still be fine."""
@@ -1520,16 +1508,35 @@ class Config(unittest.TestCase):
             self.assertIn(key, example, key)
             self.assertIn(key, example["_help"], key)
 
-    def test_timed_pause_runs_out(self):
+    def test_a_pause_from_before_is_manual_once(self):
+        """The maintainer: "I like manual cause it implies something, that the user should press the button, but pause
+        doesn't do this". Pause is gone: a pause file an older version left turns into Manual (check_interval 0),
+        the interval it had kept for the page's one note, the file gone; one that already ran out, or a pause in
+        Manual, is only removed."""
         folder = temp_folder(self)
         config = {"state_dir": folder}
-        prwatch.set_paused(config, 3600)
-        self.assertIsNotNone(prwatch.pause_state(config)["until"])
-        prwatch.write_json(prwatch.pause_path(config), {"since": stamp(120), "until": stamp(60)})
-        self.assertIsNone(prwatch.pause_state(config))
-        self.assertIsNotNone(prwatch.pause_state(config, raw=True))
-        prwatch.set_paused(config)
-        self.assertIsNone(prwatch.pause_state(config)["until"])
+        with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
+            json.dump({"check_interval": 300, "me": "octo"}, out)
+        self.addCleanup(os.remove, os.environ["PR_WATCH_CONFIG"])
+        pause = os.path.join(folder, prwatch.PAUSE_FILE)
+        self.assertIsNone(prwatch.pause_to_manual(config), "nothing to move")
+        prwatch.write_json(pause, {"since": stamp(120), "until": stamp(60)})
+        self.assertIsNone(prwatch.pause_to_manual(config), "ran out: no Manual")
+        self.assertEqual((os.path.exists(pause), prwatch.read_raw()["check_interval"]), (False, 300))
+        prwatch.write_json(pause, {"since": stamp(120), "until": None})
+        self.assertEqual(prwatch.pause_to_manual(config), 300)
+        self.assertEqual((os.path.exists(pause), prwatch.read_raw()["check_interval"]), (False, 0))
+        self.assertEqual(prwatch.pause_note(config)["interval"], 300)
+        prwatch.clear_pause_note(config)
+        self.assertIsNone(prwatch.pause_note(config))
+        prwatch.write_json(pause, {"since": stamp(120), "until": None})
+        self.assertEqual((prwatch.pause_to_manual(config), prwatch.pause_note(config)), (0, None), "Manual already")
+        prwatch.write_json(pause, {"since": stamp(120), "until": None})
+        with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
+            out.write("{ broken")
+        self.assertIsNone(prwatch.pause_to_manual(config))
+        self.assertTrue(os.path.exists(pause), "config.json does not read: the pause stays, never automatic checks")
+        self.assertEqual(prwatch.check_interval_now(dict(config, check_interval=60)), 0, "the watcher: Manual")
 
 
 class WorkingHours(unittest.TestCase):

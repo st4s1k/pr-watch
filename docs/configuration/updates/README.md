@@ -24,7 +24,7 @@ Key `update_show_whats_new`, default `true`.
 
 ### Look for updates every
 
-How often the watcher looks for a new release, also while paused and in Manual; the dashboard also looks once when
+How often the watcher looks for a new release, also in Manual; the dashboard also looks once when
 it starts, and a tiny look every 5 min asks whether the release list changed. **Off** turns all of them off;
 **Check for updates** still works.
 

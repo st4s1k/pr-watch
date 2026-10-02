@@ -38,7 +38,7 @@ Usage:
                                               else it claims the head, posts the lock, writes the status file
                                               ("2 reading the ticket") and starts review-status.py on it, detached,
                                               and prints the lock id, the review level and the verdicts it allows
-                                              (Comments only: no lock; prwatch.pr_settings), the status file, the
+                                              (Comments only locks too; prwatch.pr_settings), the status file, the
                                               settings a pass needs
                                               (me, tickets_dir, repo_dir, reference_repos, ...), the PR's head and
                                               base, its reviews and its threads. The status file is
@@ -676,13 +676,10 @@ def start_pass(config, repo, number, session):
             print(f"refused: your reviewing lock {live[-1]['id']} is on {what} at {head[:7]}: another pass holds it; "
                   "claim released, nothing posted")
             return REFUSED
-        if level == "comments":                           # never a lock: the pass may not block the merge
-            marker = NO_LOCK
-        else:
-            posting = True
-            marker = prwatch.gh(host, "api", f"repos/{full}/pulls/{number}/reviews", "-f", "event=REQUEST_CHANGES",
-                                "-f", f"commit_id={head}", "-f", "body=reviewing: starting.", "--jq", "{id: .id}",
-                                timeout=60)["id"]
+        posting = True                                    # Comments only too: the pass holds the merge while it runs
+        marker = prwatch.gh(host, "api", f"repos/{full}/pulls/{number}/reviews", "-f", "event=REQUEST_CHANGES",
+                            "-f", f"commit_id={head}", "-f", "body=reviewing: starting.", "--jq", "{id: .id}",
+                            timeout=60)["id"]
     except Exception as failure:                          # nothing may leave the claim behind
         left = withdraw_lock(repo, number, head) if "posting" in locals() else ""
         release(config, repo, number, session)
@@ -707,7 +704,7 @@ def start_pass(config, repo, number, session):
         running, pid = f"not started: {prwatch.one_line(failure)}", None
     prwatch.write_json(status + ".pass.json", {"session": session, "repo": repo["name"], "pr": number, "head": head,
                                                "marker": marker, "pid": pid, "sessionDir": folder})
-    print(f"lock: {marker}" if marker != NO_LOCK else "lock: none (Comments only: this pass never blocks the merge)")
+    print(f"lock: {marker}")
     print(f"review level: {prwatch.LEVEL_NAMES[level]} (set by {settings['why']['review_level']})")
     print("verdict: " + verdict_line(settings))
     print(f"status file: {status} (line 1 \"<step> <what is happening>\", rewritten at every change)")
@@ -735,14 +732,14 @@ def start_pass(config, repo, number, session):
     return 0
 
 
-NO_LOCK = "-"                                         # a Comments-only pass's lock: none (review-status.py knows it)
+NO_LOCK = "-"                                         # no lock: a Comments-only pass an older version started
 
 
 def verdict_line(settings):
     """What a pass of this level may end with, for start-pass's output (the skill follows it)."""
     if settings["review_level"] == "comments":
-        return ("Comments only: post findings in COMMENT reviews, never REQUEST_CHANGES or APPROVE; end with "
-                "end-pass --verdict comment")
+        return ("Comments only: post findings in COMMENT reviews, never a REQUEST_CHANGES of your own (the lock is "
+                "pr-watch's) or APPROVE; end with end-pass --verdict comment")
     if settings["auto_approve"]:
         return "nothing outstanding: end-pass --verdict approve; findings stand: --verdict request"
     return (f"Approve by itself is off (set by {settings['why']['auto_approve']}): the approval is the person's. "
@@ -980,7 +977,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
     try:
         marker = saved.get("marker")
         if marker == NO_LOCK:
-            print("comments only: no lock to take off")
+            print("no lock to take off (a pass an older version started)")
             marker = None
         elif not marker:
             try:

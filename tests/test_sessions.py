@@ -682,38 +682,76 @@ class ReviewLevels(unittest.TestCase):
                          {"review_level": "web", "auto_approve": "global"}, "a repo's own key is its repo layer")
         self.assertEqual(settings({}, web, "james")["review_level"], "full", "a config without the keys: as before")
 
-    def test_comments_only_never_locks_approves_or_requests_changes(self):
+    def comments_only_pass(self):
+        """A Comments-only pass started; returns its lock's path on GitHub, once the loop has pushed it."""
         self.rules(auto_approve=True)
         started = self.watch("start-pass", "api", "215", "session-a")
         self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
-        for said in ("lock: none (Comments only", "review level: Comments only (set by api · dotnet)",
-                     "verdict: Comments only"):
-            self.assertIn(said, started.stdout)
         with open(self.status + ".pass.json") as source:
-            self.assertEqual(json.load(source)["marker"], "-")
-        def counted():
-            try:
-                with open(self.status + ".log") as log:
-                    return "counted" in log.read()
-            except OSError:
-                return False
-        self.assertTrue(self.box.wait_for(counted, timeout=10), "its status loop runs, for the card")
-        self.assertEqual(self.posted(), [], "no lock, and the loop posts nothing")
+            marker = json.load(source)["marker"]
+        for said in (f"lock: {marker}", "review level: Comments only (set by api · dotnet)", "verdict: Comments only"):
+            self.assertIn(said, started.stdout)
+        lock_path = f"repos/acme/api/pulls/215/reviews/{marker}"
+        self.assertTrue(self.box.wait_for(lambda: [m for m in self.posted() if m["method"] == "PUT"
+                                                   and m["path"] == lock_path], timeout=10),
+                        "its status loop refreshes the lock with the progress")
+        return lock_path
+
+    def test_comments_only_locks_while_it_reviews_and_never_approves_or_requests_changes(self):
+        """The maintainer: "it still should lock because it is in the process of review, I don't want it merged
+        until I finish"."""
+        lock_path = self.comments_only_pass()
+        [lock] = [m for m in self.posted() if m["method"] == "POST"]
+        self.assertEqual((lock["path"], lock["fields"]["event"], lock["fields"]["body"], lock["fields"]["commit_id"]),
+                         ("repos/acme/api/pulls/215/reviews", "REQUEST_CHANGES", "reviewing: starting.", HEAD))
+        [refresh] = [m for m in self.posted() if m["method"] == "PUT" and m["path"] == lock_path][:1]
+        self.assertIn("reviewing: step 2 of 6", refresh["fields"]["body"])
+        before = len(self.posted())
         for verdict in ("approve", "request"):
             refused = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", verdict)
             self.assertEqual(refused.returncode, 4, refused.stdout + refused.stderr)
             self.assertIn(f"refused: --verdict {verdict} on api PR 215: it is Comments only (set by api · dotnet)",
                           refused.stdout)
-        self.assertEqual(self.posted(), [], "a refused verdict posts nothing")
-        self.assertTrue(os.path.exists(self.status), "and ends nothing: the pass goes on")
+        self.assertEqual(len(self.posted()), before, "a refused verdict posts nothing")
+        self.assertTrue(os.path.exists(self.status), "and ends nothing: the pass goes on, its lock on")
         ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment")
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
-        [verdict] = self.posted()
-        self.assertEqual((verdict["path"], verdict["fields"]["event"], verdict["fields"]["body"],
-                          verdict["fields"]["commit_id"]),
-                         ("repos/acme/api/pulls/215/reviews", "COMMENT", "Reviewed: nothing to add.", HEAD))
-        self.assertIn("comments only: no lock to take off", ended.stdout)
+        [dismissal] = [m for m in self.posted() if m["path"] == lock_path + "/dismissals"]
+        self.assertTrue(dismissal["fields"]["message"].startswith("Lock off: this review no longer holds the merge."))
+        [verdict] = [m for m in self.posted() if m["method"] == "POST" and m["fields"].get("event") == "COMMENT"]
+        self.assertEqual((verdict["path"], verdict["fields"]["body"], verdict["fields"]["commit_id"]),
+                         ("repos/acme/api/pulls/215/reviews", "Reviewed: nothing to add.", HEAD))
+        self.assertFalse([m for m in self.posted() if m["fields"].get("event") == "APPROVE"], "never an approval")
+        self.assertEqual(len([m for m in self.posted() if m["fields"].get("event") == "REQUEST_CHANGES"]), 1,
+                         "no change request but the lock")
         self.assertNotIn("ready", json.loads(self.box.state_file("review/api.json"))["215"])
+
+    def test_comments_only_takes_its_lock_off_also_when_a_step_fails(self):
+        lock_path = self.comments_only_pass()
+        with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "flaky.json"), "w") as out:
+            json.dump([{"match": "event=COMMENT", "times": 9, "error": "gh: Internal Server Error (HTTP 500)"}], out)
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment")
+        self.assertEqual(ended.returncode, 1, ended.stdout + ended.stderr)
+        self.assertTrue([m for m in self.posted() if m["path"] == lock_path + "/dismissals"], ended.stdout)
+        self.assertFalse([m for m in self.posted() if m["fields"].get("event") == "COMMENT"])
+        self.assertIn("released api PR 215", ended.stdout)
+
+    def test_a_pass_an_older_version_started_without_a_lock_still_ends(self):
+        """Before Comments only locked, its pass kept "-" for its lock: end-pass then has nothing to take off."""
+        self.rules()
+        self.watch("start-pass", "api", "215", "session-a")
+        with open(self.status + ".pass.json") as source:
+            kept = dict(json.load(source), marker="-")
+        with open(self.status + ".pass.json", "w") as out:
+            json.dump(kept, out)
+        before = len(self.posted())
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertIn("no lock to take off (a pass an older version started)", ended.stdout)
+        self.assertEqual([(m["fields"].get("event"), m["fields"].get("body")) for m in self.posted()[before:]
+                          if m["method"] == "POST"], [("COMMENT", "Reviewed: nothing to add.")])
+        self.assertFalse([m for m in self.posted() if m["path"].endswith("/dismissals")])
+        self.assertIn("released api PR 215", ended.stdout)
 
     def test_approve_by_itself_is_off_by_default_the_pass_leaves_the_approval_to_you(self):
         started = self.watch("start-pass", "api", "215", "session-a")
@@ -748,7 +786,7 @@ class ReviewLevels(unittest.TestCase):
         refused = self.watch("start-pass", "api", "215", "session-a")
         self.assertEqual(refused.returncode, 3, refused.stdout + refused.stderr)
         self.assertIn("whose PRs are not reviewed here (lena: Not reviewed)", refused.stdout)
-        self.assertEqual(self.posted(), [])
+        self.assertEqual(self.posted(), [], "no lock")
 
 
 class WatchOwner(unittest.TestCase):

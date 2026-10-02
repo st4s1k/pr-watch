@@ -28,8 +28,8 @@ Key `auto_approve`, default `false`.
 ### What a review may do
 
 For PRs you may not approve, or do not want reviewed. **Full review**: comments, the short lock while it reviews,
-and its verdict. **Comments only**: comments and a closing comment; never a lock, an approval or a change request.
-**Not reviewed**: no review and no Your turn card; the PR shows folded under Not reviewed.
+and its verdict. **Comments only**: the review holds the merge while it runs (its lock), then leaves only
+comments: never an approval or a change request. **Not reviewed**: no review and no Your turn card; the PR shows folded under Not reviewed.
 
 Key `review_level`, default `full` (`full`, `comments` or `none`). Rule: Full review, Comments only or Not reviewed.
 

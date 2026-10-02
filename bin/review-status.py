@@ -5,8 +5,9 @@ Usage (run in the background, keep the task id):
     review-status.py <repo> <pr> <marker-review-id> <status-file> [session-dir]
     review-status.py --final <repo> <pr> <marker-review-id> <status-file> [session-dir]
 
-<marker-review-id>      the lock's review id; "-" for a Comments-only pass (no lock): the loop only keeps the card's
-                        counts (steps.json) and posts nothing, --final posts nothing.
+<marker-review-id>      the lock's review id; "-" for a pass without a lock (a Comments-only pass an older version
+                        started): the loop only keeps the card's counts (steps.json) and posts nothing, --final
+                        posts nothing.
 
 <repo>                  owner/repo, host/owner/repo, or a short name from config.json.
 
@@ -63,7 +64,7 @@ from datetime import datetime, timezone
 args = [arg for arg in sys.argv[1:] if arg != "--final"]
 final = "--final" in sys.argv[1:] or os.environ.get("FINAL") == "1"
 repo, pr, marker, status = args[0:4]
-no_lock = marker == "-"                                 # a Comments-only pass: no lock on the PR; the card's counts only
+no_lock = marker == "-"                                 # a pass without a lock on the PR: the card's counts only
 # <owner/repo> may also be a short name from config.json, or host/owner/repo; the host goes to gh via GH_HOST.
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -745,7 +746,7 @@ if final:
     if dry_run:
         print(body)
     elif no_lock:
-        print(f"no lock to update (comments only); finished {moment:%Y-%m-%dT%H:%M:%SZ}")
+        print(f"no lock to update (a pass an older version started); finished {moment:%Y-%m-%dT%H:%M:%SZ}")
     elif pr_state() not in ENDED:                       # no answer: try the push all the same
         prwatch.outside(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f", f"body={body}"],
                         timeout=120)

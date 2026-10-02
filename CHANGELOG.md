@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A rebase that changes no patch keeps its review
+- **Fixed** Auto-rebase's own push of a PR of yours with its patches unchanged (`git range-diff`) no longer starts a
+  full private review of the same code: the review moves to the new head, findings and marks kept, each line moved
+  with main's changes, and the card says "carried over from <old head> after a rebase on main <sha>".
+- **Changed** When the rebase changed the patches, the private review it gets reads only what changed: its start
+  gives the `git range-diff` to read and keeps the earlier findings the rebase did not touch.
+- **Changed** On others' PRs, after a pass that found nothing outstanding, a rebase by the author gets the short pass:
+  `start-pass` says "after the rebase" and the pass checks only the rebase when the patches are unchanged.
+
 ## v1.54.1 · 2026-10-02
 
 ### Check now: the status says "checking now" at once

@@ -12,7 +12,11 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     "summary", "findings": [{"id", "file", "line", "problem", "fix", "link" (the line on GitHub at
                     that head), "since": "new"|"earlier", "mark": ""|"done"|"not relevant"}], "fixed": [the earlier
                     findings this head fixed: id, file, line, problem, link (at the last head that named it)],
-                    "previousHead", "pushSeen" (the newest head the watcher put in line for a pass: once per head)}
+                    "previousHead", "pushSeen" (the newest head the watcher put in line for a pass: once per head),
+                    "carried" ({"from", "main", "base", "at"}: pr-watch's Auto-rebase moved the PR with its patches
+                    unchanged, and the record with it: carry()), "rebase" ({"from", "to", "main", "base", "oldBase",
+                    "patches"}: its rebase changed the patches, or could not compare them: the next pass reads only
+                    what changed: rebased())}
     <pr>.seen.json  {"head"}: the newest head the watcher saw on a PR of yours never reviewed here (once per head)
 An earlier finding the pass does not name again (neither "earlier" of a finding nor in "fixed") counts as fixed: the
 review did not find it at this head. A finding that is still there keeps its id and your mark.
@@ -53,7 +57,7 @@ The pass has {limit} minutes; then pr-watch stops this session.
 When it is done, say so in one line and wait: the person may attach (tmux -L pr-watch attach -t {name}) and ask \
 questions. \
 This window closes {stay} minutes after the end."""
-GIT_READS = ("diff", "log", "show", "status", "blame", "rev-parse", "merge-base", "ls-files", "cat-file")
+GIT_READS = ("diff", "log", "show", "status", "blame", "rev-parse", "merge-base", "ls-files", "cat-file", "range-diff")
 # git options that run a command or write a file: refused even after an allowed start (`git diff --output=~/x`)
 GIT_DENIED = ("--output", "--upload-pack", "--open-files-in-pager", "--ext-diff", "--textconv")
 
@@ -162,6 +166,63 @@ def merge(repo, number, old, draft, now):
             "previousHead": old.get("head"), "pushSeen": old.get("pushSeen")}
 
 
+def carry(config, repo, number, old, new, main, base, moved):
+    """pr-watch's Auto-rebase pushed `new` for `old` with the PR's patches unchanged (git range-diff): the review of
+    `old` holds for `new`. The record moves there: same findings and marks, each line where main's changes put it
+    (moved(path, line)), its link at the new head; the watcher sees the head it expects and queues nothing. Only a
+    record of `old` moves (one of an older head still has its pass to come). Returns True when it moved."""
+    path = record_path(config, repo["name"], number)
+    with locked(path):
+        record = read(config, repo["name"], number)
+        if not record or not record.get("head") or not old.startswith(record["head"]):
+            return False
+        for item in record.get("findings") or []:
+            if not isinstance(item, dict) or not item.get("file"):
+                continue
+            if item.get("line"):
+                try:
+                    item["line"] = moved(item["file"], int(item["line"])) or item["line"]
+                except Exception:                     # its old line stays: a link a little off beats none
+                    pass
+            item["link"] = line_link(repo, new, item["file"], item.get("line") or 0)
+        record.pop("rebase", None)
+        record.update(head=new, carried={"from": old, "main": main, "base": base,
+                                         "at": prwatch.clock().strftime(prwatch.STAMP)})
+        prwatch.write_json(path, record)
+    prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review of {old[:7]} carried over "
+                       f"to {new[:7]} (rebased on {base} {main[:7]}, patches unchanged): no new review")
+    return True
+
+
+def rebased(config, repo, number, result):
+    """pr-watch's Auto-rebase pushed result["newHead"] for result["head"] with the patches changed (or not compared):
+    the record of that head keeps what the rebase did, so the private review the push gets reads only what changed
+    (start_info()). Returns True when it was kept."""
+    path = record_path(config, repo["name"], number)
+    with locked(path):
+        record = read(config, repo["name"], number)
+        if not record or not record.get("head") or not result["head"].startswith(record["head"]):
+            return False
+        record["rebase"] = {"from": result["head"], "to": result["newHead"], "main": result["main"],
+                            "base": result["base"], "oldBase": result.get("oldBase"), "patches": result["patches"]}
+        prwatch.write_json(path, record)
+    return True
+
+
+def after_rebase(old, head):
+    """self-start's line for a pass after pr-watch's own rebase changed the patches: what to read, or None."""
+    done = old.get("rebase") or {}
+    if not (done.get("to") == head and done.get("from") and str(done["from"]).startswith(str(old.get("head")))):
+        return None
+    moved = (f"after the rebase: pr-watch's Auto-rebase moved the PR from {done['from'][:7]} onto {done['base']} "
+             f"{str(done['main'])[:7]}, reviewed at {done['from'][:7]}")
+    if done.get("patches") is False and done.get("oldBase"):
+        return (f"{moved}; git range-diff finds its patches changed. Read only what changed: git range-diff "
+                f"{done['oldBase']}..{done['from']} {done['main']}..{head} (a bad revision: git fetch origin first); the "
+                "rest is as reviewed, so keep each earlier finding the rebase did not touch")
+    return f"{moved}; git range-diff could not compare them: a full review"
+
+
 def mark(config, repo_name, number, finding, value):
     """A finding marked done or not relevant on the page ("" takes the mark off). Returns (ok, message)."""
     if value not in MARKS:
@@ -208,6 +269,9 @@ def start_info(config, repo, number):
     print("reference_repos: " + (", ".join(config.get("reference_repos") or []) or "none"))
     print(f"findings file: {draft}")
     old = read(config, repo["name"], number) or {}
+    rebase = after_rebase(old, pr["headRefOid"])
+    if rebase:
+        print(rebase)
     findings = old.get("findings") or []
     if not findings:
         print("earlier findings: none" + (f" (reviewed at {old['head'][:7]})" if old.get("head") else ""))

@@ -244,7 +244,8 @@ While a session runs, it follows the watcher live with a background monitor on `
   triage note says "Nothing outstanding in the code. Approval after the branch is updated (conflicts with main /
   Stale main red)", and the card stays under Author must fix. Never a change request for it. The pass after the
   author's push: `start-pass` compares the PR's own patches with `git range-diff`; unchanged (and no merge commit),
-  the pass checks only the rebase and the conflict's resolution, then approves as usual.
+  the pass checks only the rebase and the conflict's resolution, then approves as usual. The same short pass after a
+  rebase the author made on their own, when the last pass found nothing outstanding.
 - A step of `end-pass` that fails is one record in the Errors panel, with the PR's link and what to do. A lock it
   could not take off is critical: a check 2 minutes later or more tries once more. A failed approval leaves the card
   under Ready for your approval, with Approve.

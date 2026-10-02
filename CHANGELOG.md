@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.47.3 · 2026-10-02
 
 ### "Queue", never "line"
 - **Changed** What waits for a review is the queue everywhere: a card says "Queued · 2nd" (or "starts next",

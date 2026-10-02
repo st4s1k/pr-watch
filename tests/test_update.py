@@ -1368,7 +1368,8 @@ class QuickLook(Copies):
 class Release(Copies):
     """bin/release.sh in src, with two changes under "## Unreleased": its checks, a dry run, a release. The README
     pictures come from a stub (RELEASE_PICTURES, or stubs of the picture scripts): themes.png with the version in it,
-    and dashboard-all.png. Each goes to the folder of the doc that has it, a new one to docs/using/."""
+    and dashboard-all.png. Each goes to the folder of the doc that has it, a part's to docs/using/<part>/, another new
+    one to docs/using/."""
 
     CHANGES = section(None, None, ("Two things", "The first of them."), ("And more", "The second of them."))
     PICTURES = 'printf "themes $VERSION" > "$PICTURES/themes.png" && printf all > "$PICTURES/dashboard-all.png"'
@@ -1415,7 +1416,7 @@ class Release(Copies):
         self.assertEqual(self.git(self.remote, "log", "-2", "--format=%s", "main").splitlines(),
                          ["Release v1.1.0", "two changes"])
         self.assertEqual(self.released_files(),
-                         ["CHANGELOG.md", "docs/using/dashboard-all.png", "docs/using/themes.png"])
+                         ["CHANGELOG.md", "docs/using/dashboard-all.png", "docs/using/themes/themes.png"])
         text = self.git(self.remote, "show", "main:CHANGELOG.md")
         self.assertEqual(text, (HEADER + self.CHANGES + V100 + OLD).replace(
             "## Unreleased", f"## v1.1.0 · {date.today().isoformat()}").rstrip("\n"), "only the heading changed")
@@ -1443,7 +1444,7 @@ class Release(Copies):
         self.assertTrue(os.path.exists(self.ran), "the tests ran")
         self.assertIn("run gh release create v1.1.0 as a draft with these notes:\n    ### Two things\n", result.stdout)
         self.assertIn("the desktop app builds: PR-Watch-v1.1.0.dmg", result.stdout)
-        self.assertIn("  put in the README pictures that changed: docs/using/dashboard-all.png docs/using/themes.png\n",
+        self.assertIn("  put in the README pictures that changed: docs/using/dashboard-all.png docs/using/themes/themes.png\n",
                       result.stdout)
         self.assertEqual((self.git(self.src, "rev-parse", "HEAD"), self.git(self.src, "status", "--porcelain")),
                          (self.head, ""))
@@ -1460,11 +1461,11 @@ class Release(Copies):
         taken = self.PICTURES + ' && printf setup > "$PICTURES/setup-wizard.png"'
         result = self.release("v1.1.0", RELEASE_PICTURES=taken)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("README pictures: 2 changed (docs/install/setup-wizard.png docs/using/themes.png)", result.stdout)
+        self.assertIn("README pictures: 2 changed (docs/install/setup-wizard.png docs/using/themes/themes.png)", result.stdout)
         self.assertEqual(self.released_files(),
-                         ["CHANGELOG.md", "docs/install/setup-wizard.png", "docs/using/themes.png"])
+                         ["CHANGELOG.md", "docs/install/setup-wizard.png", "docs/using/themes/themes.png"])
         self.assertEqual(self.git(self.remote, "show", "main:docs/install/setup-wizard.png"), "setup")
-        self.assertEqual(self.git(self.remote, "show", "main:docs/using/themes.png"), "themes v1.1.0",
+        self.assertEqual(self.git(self.remote, "show", "main:docs/using/themes/themes.png"), "themes v1.1.0",
                          "taken with the version it releases")
         self.assertEqual(self.git(self.src, "status", "--porcelain"), "")
 
@@ -1484,8 +1485,20 @@ class Release(Copies):
         self.assertEqual(sorted(self.released_files()),
                          ["CHANGELOG.md", "docs/configuration/phone/settings-phone.png",
                           "docs/configuration/reviews/settings-reviews.png", "docs/using/dashboard-all.png",
-                          "docs/using/settings-odd.png", "docs/using/themes.png"])
+                          "docs/using/settings-odd.png", "docs/using/themes/themes.png"])
         self.assertEqual(self.git(self.remote, "show", "main:docs/configuration/reviews/settings-reviews.png"), "reviews")
+
+    def test_a_part_picture_goes_to_its_part_folder(self):
+        """A new <part>.png or <part>-<what>.png goes to docs/using/<part>/ (the longest part that fits); a name that
+        only starts like a part goes to docs/using/."""
+        taken = (self.PICTURES + ' && printf menu > "$PICTURES/header-new-menu.png"'
+                 ' && printf states > "$PICTURES/menu-bar-panel-states.png" && printf odd > "$PICTURES/tourist.png"')
+        result = self.release("v1.1.0", RELEASE_PICTURES=taken)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(sorted(self.released_files()),
+                         ["CHANGELOG.md", "docs/using/dashboard-all.png", "docs/using/header/header-new-menu.png",
+                          "docs/using/menu-bar-panel/menu-bar-panel-states.png", "docs/using/themes/themes.png",
+                          "docs/using/tourist.png"])
 
     def test_the_picture_scripts_get_the_version_and_a_temp_folder(self):
         """The command a release runs with no RELEASE_PICTURES: both picture scripts (stubs here, that say how they
@@ -1504,7 +1517,7 @@ class Release(Copies):
         self.assertEqual((theme, shots), (f"make-theme-preview.sh --version v1.1.0 {folder}/themes.png",
                                           f"make-screenshots.sh --version v1.1.0 {folder}"))
         self.assertTrue(folder.startswith(self.box.tmp + "/"), folder)
-        self.assertIn("  put in the README pictures that changed: docs/using/dashboard-all.png docs/using/themes.png\n",
+        self.assertIn("  put in the README pictures that changed: docs/using/dashboard-all.png docs/using/themes/themes.png\n",
                       result.stdout)
         self.assertEqual((self.git(self.src, "rev-parse", "HEAD"), self.git(self.src, "status", "--porcelain")),
                          (head, ""))
@@ -1512,8 +1525,8 @@ class Release(Copies):
         result = self.release("v1.1.0", "--no-dmg", RELEASE_PICTURES="")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.released_files(),
-                         ["CHANGELOG.md", "docs/using/dashboard-all.png", "docs/using/themes.png"])
-        self.assertEqual(self.git(self.remote, "show", "main:docs/using/themes.png"), "themes v1.1.0")
+                         ["CHANGELOG.md", "docs/using/dashboard-all.png", "docs/using/themes/themes.png"])
+        self.assertEqual(self.git(self.remote, "show", "main:docs/using/themes/themes.png"), "themes v1.1.0")
         self.assertEqual(self.git(self.src, "status", "--porcelain"), "")
 
     def test_the_pictures_stay_with_no_pictures_or_without_chrome(self):

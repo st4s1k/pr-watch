@@ -14,7 +14,8 @@
 # fails stops the release, with its log); the upstream branch did not move meanwhile. Then that heading becomes
 # "## vX.Y.Z · <today>" (its ### changes stay) in a commit "Release vX.Y.Z", with the pictures that changed (each in
 # the folder of the doc that shows it, docs/<doc>/ or docs/<doc>/<part>/: where it is already, a new
-# settings-<section>.png in docs/configuration/<section>/, another new one in docs/using/), the tag
+# settings-<section>.png in docs/configuration/<section>/, a new <part>.png or <part>-<what>.png in docs/using/<part>/,
+# another new one in docs/using/), the tag
 # vX.Y.Z goes on that commit, the desktop app is built from it (bin/build-app.sh: the DMG and its .sha256), the commit
 # and the tag are pushed together, `gh release create` makes the release with that section as its notes, a draft until
 # `gh release upload` has attached the DMG and its .sha256 (no app sees a release without them), and then publishes
@@ -96,10 +97,17 @@ say "running the tests: $tests"
 bash -c "$tests" || fail "the tests failed: no release"
 PICTURES="$DIST/pictures"; changed=()       # the README pictures this release changes: docs/<doc>/<name>.png
 home() {                                    # where a picture lives: the doc folder that has it (docs/<doc>/ or
-  local found section                       # docs/<doc>/<part>/); a new settings-<section>.png in its section's
-  found=$(ls docs/*/"$1" docs/*/*/"$1" 2>/dev/null | head -1 || true)   # folder of docs/configuration/; another in using/
-  section=${1#settings-}; section=docs/configuration/${section%.png}
-  [ -n "$found" ] || { [[ $1 == settings-* ]] && [ -d "$section" ] && found=$section/$1; } || true
+  local found section folder part best=""   # docs/<doc>/<part>/); a new settings-<section>.png in its section's
+  found=$(ls docs/*/"$1" docs/*/*/"$1" 2>/dev/null | head -1 || true)   # folder of docs/configuration/; a new
+  section=${1#settings-}; section=docs/configuration/${section%.png}    # <part>.png or <part>-<what>.png in
+  [ -n "$found" ] || { [[ $1 == settings-* ]] && [ -d "$section" ] && found=$section/$1; } || true   # docs/using/<part>/
+  if [ -z "$found" ]; then                  # (the longest part that fits); another in using/
+    for folder in docs/using/*/; do
+      part=${folder%/}; part=${part##*/}
+      [[ $1 == "$part.png" || $1 == "$part"-* ]] && [ ${#part} -gt ${#best} ] && best=$part
+    done
+    [ -z "$best" ] || found=docs/using/$best/$1
+  fi
   echo "${found:-docs/using/$1}"
 }
 chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}

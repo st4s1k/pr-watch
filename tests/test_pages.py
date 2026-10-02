@@ -5847,14 +5847,15 @@ class Pictures(unittest.TestCase):
     def test_the_readme_pictures_are_taken_each_at_its_size(self):
         """docs/development/make-screenshots.sh and docs/development/make-theme-preview.sh, as bin/release.sh runs
         them: the dashboard's pictures (the whole dashboard, the menu-bar panel and each section of Settings as tall
-        as they are, the others as the README had them; the script stops on a page not in Spring Night), and
+        as they are, each part of the dashboard alone, the panel's states on one sheet, the others at their size; the
+        script stops on a page not in Spring Night), and
         themes.png with its shots, each with
         v9.8.7 in its header (the setup page, the panel and the Settings sections have none: those change only with the
         page). A second run gives the same picture again."""
         out = tempfile.mkdtemp(prefix="pictures-")
         self.addCleanup(shutil.rmtree, out, True)
         shots, again = os.path.join(out, "shots"), os.path.join(out, "again")
-        for script, args, headers in (("make-screenshots.sh", [out], 3),
+        for script, args, headers in (("make-screenshots.sh", [out], 8),
                                       ("make-theme-preview.sh", [os.path.join(out, "themes.png"), shots], 7),
                                       ("make-screenshots.sh", ["--themes", "dark", again], 1)):
             taken = subprocess.run([os.path.join(REPO, "docs", "development", script), "--version", "v9.8.7", *args],
@@ -5874,8 +5875,15 @@ class Pictures(unittest.TestCase):
         taken = sizes(out)
         width, height = taken.pop("dashboard-all.png")
         self.assertEqual((width, height >= 1000), (1240, True), height)
-        width, height = taken.pop("menubar-panel.png")   # the panel as tall as its rows, not the window's 1000
+        width, height = taken.pop("menu-bar-panel.png")  # the panel as tall as its rows, not the window's 1000
         self.assertEqual((width, 250 <= height <= 800), (300, True), height)
+        width, height = taken.pop("menu-bar-panel-states.png")   # eight panels, three to a row
+        self.assertEqual((width, height >= 1000), (1100, True), height)
+        header, menu = taken.pop("header.png"), taken.pop("header-check-menu.png")
+        self.assertEqual((header[0], menu[0], 100 <= header[1] < menu[1] <= 400), (1240, 1240, True), (header, menu))
+        for name in ("cards", "my-prs", "review-queue", "repos", "recent"):   # the part alone, as the page draws it
+            width, height = taken.pop(f"{name}.png")
+            self.assertEqual((300 <= width < 1240, height >= 80), (True, True), (name, width, height))
         with open(os.path.join(REPO, "dashboard", "index.html")) as source:
             listed = source.read().split("const SECTIONS = [", 1)[1].split("];", 1)[0]
         sections = re.findall(r'^  \["\w+", "([^"]+)", "', listed, flags=re.M)
@@ -5886,7 +5894,9 @@ class Pictures(unittest.TestCase):
             self.assertEqual((width, height >= (1300 if folder == "reviews" else 900)), (1240, True), (folder, height))
         self.assertEqual(taken, {"dashboard-tab.png": (1240, 760),
                                  "dashboard-update.png": (1240, 1000), "setup-wizard.png": (1100, 760),
-                                 "themes.png": (1240, 900)})
+                                 "themes.png": (1240, 900), "tour.png": (1240, 900), "errors.png": (1240, 900),
+                                 "activity.png": (1240, 900), "logs.png": (1240, 480), "phone.png": (390, 844),
+                                 "updates-whats-new.png": (1240, 1000)})
         self.assertEqual(sizes(shots), {f"{theme}.png": (1240, 900)
                                         for theme in ("light", "ocean", "spring", "springnight", "steampunk", "dark",
                                                       "cosmic")})

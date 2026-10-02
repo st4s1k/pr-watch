@@ -2,7 +2,7 @@
 
 **Your team's pull requests, watched from your Mac — so reviews start on time and nothing merges on stale checks.**
 
-![The dashboard in each theme: Light, Ocean Breeze, Spring, Spring Night, Steampunk, Dark and Cosmic](docs/using/themes.png)
+![The dashboard in each theme: Light, Ocean Breeze, Spring, Spring Night, Steampunk, Dark and Cosmic](docs/using/themes/themes.png)
 
 - **Watches** every repo you list, every minute (or only when you press **Check now**), even with no app open.
 - **Tells you** with a macOS notification when a PR is opened, pushed or answered; a click opens it.
@@ -43,7 +43,7 @@ The setup in full, what it needs and how to uninstall: [docs/install](docs/insta
 
 <p>
   <img src="docs/using/dashboard-all.png" alt="The dashboard: your turn first, then reviews running, then the author's turn" width="520">
-  <img src="docs/using/menubar-panel.png" alt="The menu-bar panel: the watcher, four count tiles, your turn, the switches and the menu" width="260">
+  <img src="docs/using/menu-bar-panel/menu-bar-panel.png" alt="The menu-bar panel: the watcher, four count tiles, your turn, the switches and the menu" width="260">
 </p>
 
 The app is the dashboard in a window, and a menu-bar icon with the number of PRs waiting for you. A click on the icon
@@ -62,14 +62,15 @@ opens a small panel: the controls, four counts and their PRs, each with its butt
 | Watch a review that runs | **Open terminal** on its card: the Claude session, in the page. |
 | Change a setting | ⚙ **Settings**: every setting, checked as you type. |
 
-Every action, the health chip, Errors, Activity and the menu-bar panel: [docs/using](docs/using/README.md).
+Every part of the dashboard, each with its picture: [docs/using](docs/using/README.md).
 
 ## More
 
 All of them in [docs](docs/README.md):
 
 - [Install](docs/install/README.md): the setup step by step, what it needs, the unsigned app, updating, uninstall.
-- [Using the dashboard](docs/using/README.md): every action, the chip, Errors, Activity, the logs, the menu-bar panel.
+- [Using the dashboard](docs/using/README.md): one page per part with its picture: the header, cards, My PRs, the
+  queue, Errors, the logs, the menu-bar panel, the phone, themes, updates, the tour.
 - [Configuration](docs/configuration/README.md): ⚙ Settings, one page per section with its picture, team presets.
 - [Reviews with Claude Code](docs/reviews/README.md): automatic reviews, background sessions, limits, permissions.
 - [How it works](docs/how-it-works/README.md): the watcher, the dashboard, and where each file lives.

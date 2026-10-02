@@ -20,7 +20,7 @@ The setup checks what a DMG cannot hold, each with a **Fix** button:
 - Claude Code (optional, for automatic reviews).
 
 The menu bar, the panel and the app's notifications:
-[Using → The menu-bar panel](../using/README.md#the-menu-bar-panel).
+[Using → The menu-bar panel](../using/menu-bar-panel/README.md).
 Where the app keeps its files: [How it works → Where things live](../how-it-works/README.md#where-things-live).
 
 ### The app is not signed

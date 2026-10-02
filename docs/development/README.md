@@ -49,22 +49,27 @@ tests/sandbox.py --keep --no-config -- /usr/bin/python3 dashboard/server.py --se
 The README and docs pictures are taken in headless Chrome, from the fixtures, and again at each release
 (`bin/release.sh`).
 
-- `docs/development/make-theme-preview.sh` builds `docs/using/themes.png`: one shot per theme, cut into diagonal
-  slices by an HTML page.
+- `docs/development/make-theme-preview.sh` builds `docs/using/themes/themes.png`: one shot per theme, cut into
+  diagonal slices by an HTML page.
 - `docs/development/make-screenshots.sh` takes the others, in the Spring Night theme: the dashboard, one repo's
-  tab, the update dialog, the setup page, the menu-bar panel, and each section of Settings (every one in the page's
-  `SECTIONS`, as tall as it is, as `settings-<section>.png`) with a rule being made.
+  tab, each part of the dashboard (`<part>.png` or `<part>-<what>.png`: the header and its check menu, the cards,
+  My PRs, the review queue, Repos, Recent, Errors, Activity, the Logs window, the phone, the tour, What's new), the
+  menu-bar panel and a sheet of its states, the update dialog, the setup page, and each section of Settings (every
+  one in the page's `SECTIONS`, as tall as it is, as `settings-<section>.png`) with a rule being made. It seeds what
+  the fixtures lack (two errors, a private review, a review queue) in its own sandbox. `--help` lists each picture.
 - Both show the version given in the header (default: the last release tag). For the same version, they give the
   same pictures again when nothing on the pages changed.
 - Each picture lives in the folder of the doc that shows it (`docs/<doc>/` or `docs/<doc>/<part>/`; the README
   links to it there). A new `settings-<section>.png` goes to `docs/configuration/<section>/` once that folder is
-  there; another new one to `docs/using/` until it is moved to its doc. Both scripts and `bin/release.sh` put them
-  there by that rule. A new section of Settings needs its folder and page: `tests/test_docs.py` says so.
+  there; a new `<part>.png` or `<part>-<what>.png` to `docs/using/<part>/` (the longest part that fits); another
+  new one to `docs/using/` until it is moved to its doc. Both scripts and `bin/release.sh` put them there by that
+  rule. A new section of Settings needs its folder and page, a new part of the dashboard its folder, page and
+  picture, a new control in the header or on a card its words on its part's page: `tests/test_docs.py` says so.
 
 By hand, after a change to the pages:
 
 ```bash
-docs/development/make-theme-preview.sh --version v1.2.0   # docs/using/themes.png
+docs/development/make-theme-preview.sh --version v1.2.0   # docs/using/themes/themes.png
 docs/development/make-screenshots.sh --version v1.2.0     # the others, each into its doc's folder
 ```
 

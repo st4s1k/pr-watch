@@ -3,7 +3,12 @@
 One folder per doc: its text and its pictures. Back to the [README](../README.md).
 
 - [Install](install/README.md): the setup step by step, what it needs, the unsigned app, updating, uninstall.
-- [Using the dashboard](using/README.md): every action, the chip, Errors, Activity, the logs, the menu-bar panel.
+- [Using the dashboard](using/README.md): what you see first; one page per part, with its picture:
+  - [The header](using/header/README.md) · [Cards](using/cards/README.md) · [My PRs](using/my-prs/README.md) ·
+    [Review queue](using/review-queue/README.md) · [Repos](using/repos/README.md) · [Recent](using/recent/README.md) ·
+    [Errors](using/errors/README.md) · [Activity](using/activity/README.md) · [Logs](using/logs/README.md) ·
+    [The menu-bar panel](using/menu-bar-panel/README.md) · [On your phone](using/phone/README.md) ·
+    [Themes](using/themes/README.md) · [Updates](using/updates/README.md) · [The tour](using/tour/README.md)
 - [Configuration](configuration/README.md): ⚙ Settings and how it saves; one page per section, with its picture:
   - [General](configuration/general/README.md) · [Checking](configuration/checking/README.md) ·
     [Reviews](configuration/reviews/README.md) · [Repos & rules](configuration/repos-and-rules/README.md) ·

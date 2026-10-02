@@ -1,0 +1,22 @@
+# Activity
+
+Everything pr-watch did under your name, newest first: check what it posted, approved or changed for you.
+Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
+
+![Activity: review passes, holds and releases, newest first](activity.png)
+
+**Activity**, next to **Errors** in the tabs row. 20 a page.
+
+- **Review passes**: the last one marked on each PR, the ones running now, and each background review session
+  started, finished, stopped or closed.
+- **Updates** installed (the app's too, and those installed while paused or in Manual).
+- **Settings changes**, with the keys they changed.
+- **Old Stale-main guard**: what the guard did before it left pr-watch, and the release of its holds.
+
+Filter by **Kind** and **Repo**. A row opens what it is about: the review or comment on GitHub, the PR, ⚙ Settings
+or **What's new**.
+
+It is read from `actions.log` (each change on GitHub there ends with its link), `settings.log` and the review marks.
+Each change to `config.json` adds one line to `settings.log`, e.g. `config changed: check_interval,
+repos.web.auto_review`, with who wrote it and the old → new value: ⚙ Settings, the switches, the check menu, the setup
+page, `pr-watch-ctl.sh`, a team preset saved or deleted, **Import its settings** and **Run it from here**.

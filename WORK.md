@@ -53,9 +53,10 @@ item says its size and kind after its title; a new item goes in by the same rule
 3. **The support bundle has the app's dashboard log; the app says why it could not start.** *(S · polish)* From the error
    audit: the bundle missed the app's dashboard log, a crashing page request died in its thread, Open at Login and the
    release step failed silently. Spec: `~/Workspace/pr-watch-tools/specs/bundle.md`.
-4. **"Queued", not "in line".** *(S · polish)* The maintainer: "in line should be queued". Every user-facing "in line" for a
-   waiting review says "queued" ("Queued · 2nd", "Nothing queued", the panel tile), and the Review line panel becomes
-   "Review queue". Spec: `~/Workspace/pr-watch-tools/specs/queuedword.md`.
+4. **"Queue", never "line".** *(S · polish)* The maintainer: "in line should be queued", then "gotta replace line with
+   queue i think everywhere for consistency". Every user-facing "in line" says "queued", "Review line" becomes "Review
+   queue", "the line" becomes "the queue": cards, panel, hovers, notifications, settings help, docs, tour. A line of text
+   stays a line. Spec: `~/Workspace/pr-watch-tools/specs/queueword.md`.
 5. **The menu-bar panel, compact.** *(M · feature)* The maintainer: "this is too big for a tray app and layout is not smartly
    utilized", then picked a mockup: "we like the status cards from C I want them in A", "I also like native menu stuff".
    300 px, 12 px text: power at the left and a green "Check now" at the right,
@@ -75,12 +76,11 @@ item says its size and kind after its title; a new item goes in by the same rule
    documented and explained with screenshots, well structured docs ... walkthrough is one thing, good documentation is
    another". docs/using/<part>/README.md per part (header, cards, My PRs, review line, Errors, logs, panel, phone,
    themes, updates, tour), each with its pictures, retaken at each release. Spec: `~/Workspace/pr-watch-tools/specs/usingdocs.md`.
-9. **Reviews at once: choose how many run side by side, per line.** *(L · feature)* The maintainer: "I want to manage
+9. **Reviews at once: choose how many run side by side, per queue.** *(L · feature)* The maintainer: "I want to manage
    queues as well, just like horizontal scaling with pods, I want to choose how many agents work at the same time for
-   given jobs, like PR reviews and My PRs". Two lines, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
-   set on the Review line panel and in Settings; each pass in its own worktree. Spec:
+   given jobs, like PR reviews and My PRs". Two queues, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
+   set on the Review queue panel and in Settings; each pass in its own worktree. A higher number asks first (more usage), then stays quiet for a while that grows: 1 day, 1 week, 4 weeks. Spec:
    `~/Workspace/pr-watch-tools/specs/pools.md`.
-
 10. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (from another session): "need a job that will
     monitor main changes, fetch periodically, and if main moved, rebase open PRs", "I think it should be a part of that
     app instead". A switch in the controls row and the panel, and per repo, off by default, and Rebase now per PR or for all behind: a PR of mine behind main is rebased in its own worktree, checked, pushed with

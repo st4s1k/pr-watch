@@ -6050,6 +6050,33 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[$('panelPause'), $('panelPauseSw')]"), [None, None], "no Pause checks switch")
         self.assertEqual(page.errors(), [])
 
+    def test_a_press_the_icon_shows_tells_the_app_after_the_answer(self):
+        """The maintainer: "the menu button still shows paused after unpause". In the app's panel or window, Resume,
+        Pause, Shut down, Power on, Check now, the interval and the hours post "state-changed" once the server
+        answered, so the app reads the icon's state at once; a switch the icon does not show posts nothing."""
+        fake = ("window.told = []; window.answered = false;"
+                " post = async (path, body) => { await new Promise(r => setTimeout(r, 50)); answered = true;"
+                " return {ok: true, message: 'ok'}; }; 0")
+        for url, handler in ((f"{self.base}/panel?t={self.token}", "panel"), (None, "app")):
+            page = self.panel() if url else self.page()
+            page.js(fake + f"; window.webkit = {{messageHandlers: {{{handler}: {{postMessage: m =>"
+                    " typeof m === 'string' && told.push([m, answered])}}}; 0")
+            page.js("state.watcher.paused = {since: new Date().toISOString()}; render(); 0")
+            page.js("resume(); 0")
+            page.wait("told.length === 1")
+            self.assertEqual(page.js("told.pop()"), ["state-changed", True], f"{handler}: after the answer")
+            for action in ("pause", "shutdown", "power-on", "interval", "hours"):
+                page.js(f"act('{action}'); 0")
+                page.wait("told.length === 1")
+                self.assertEqual(page.js("told.pop()"), ["state-changed", True], action)
+            page.js("runBusy = false; $('runBtn').removeAttribute('aria-disabled'); checkNow(); 0")
+            page.wait("told.length === 1")
+            self.assertEqual(page.js("told.pop()"), ["state-changed", True], "Check now")
+            page.js("act('notify-off').then(() => window.done = true); 0")
+            page.wait("window.done === true")
+            self.assertEqual(page.js("told"), [], "Notifications: not on the icon")
+            self.assertEqual(page.errors(), [])
+
     def test_errors_open_inside_the_panel_and_back_returns(self):
         """The maintainer: "I want to avoid redirecting to the main app when possible". Errors opens a view inside the
         panel: Back, the open errors with their fix, Acknowledge and Copy details, and a link to all of them on the

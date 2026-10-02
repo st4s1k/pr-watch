@@ -425,6 +425,9 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "when it is powered off or paused I want an appropriate icon in the menu bar, with an
   indicator in the corner of the main icon", and "the icon shouldn't follow the theme, but the os theme, cause if the
   menu bar is white, I want the icon to be black independent of what theme I've chosen".
+  It changes at once with a press that changes what it shows (Pause, Resume, Shut down, Power on, Check now, the
+  interval, the hours), from any page on this Mac; the 30 s read stays as the fallback. Why: the maintainer: "the menu
+  button still shows paused after unpause".
 - **Uninstall leaves nothing of PR Watch running, and keeps your settings unless you untick Keep my settings.** It
   stops the watcher, the review sessions, every dashboard of this install and the app, removes the login item, and
   ends by checking that nothing still runs (or says what does, and why). Only the app's own dialog moves the app to

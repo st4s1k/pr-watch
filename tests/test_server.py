@@ -711,6 +711,27 @@ class Changes(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.check-now")))
         self.assertTrue(answer["status"]["watcher"]["paused"], "the pause stays")
 
+    def test_each_press_the_icon_shows_touches_the_apps_file(self):
+        """The maintainer: "the menu button still shows paused after unpause". /api/summary names a file the server
+        touches after Pause, Resume, Shut down, Power on, Check now, the hours and the interval (from any page: a
+        browser tab cannot tell the app itself); the app stats it every 2 s and reads the summary again. A switch the
+        icon does not show leaves it alone."""
+        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        poke = self.api.call("/api/summary")[1]["poke"]
+        self.assertEqual(poke, os.path.join(self.box.state, ".icon-poke"))
+        self.assertFalse(os.path.exists(poke), "no press yet")
+        read = lambda: open(poke).read() if os.path.exists(poke) else None
+        for request in ({"action": "notify-off"}, {"action": "auto-review-off"}):
+            self.assertEqual(self.api.call("/api/action", request)[0], 200, request)
+            self.assertIsNone(read(), request)
+        for request in ({"action": "pause"}, {"action": "resume"}, {"action": "interval", "seconds": 300},
+                        {"action": "hours", "from": "08:00", "to": "19:00", "on": True}, {"action": "run"},
+                        {"action": "shutdown"}, {"action": "power-on"}):
+            before = read()
+            time.sleep(0.002)                             # the file holds the time to the ms
+            code, answer = self.api.call("/api/action", request)
+            self.assertNotEqual(read(), before, (request, code, answer))
+
     def test_shut_down_posts_nothing_on_github(self):
         """The Stale-main guard left pr-watch: Shut down has no holds to ask about; an old page's "release" does nothing."""
         self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
@@ -796,7 +817,7 @@ class Changes(unittest.TestCase):
         summary.pop("critical")                           # other tests of this sandbox report errors
         self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "manual": False,
                                                  "since": None, "checking": False, "yourTurn": len(me), "running": [],
-                                                 "update": offered}))
+                                                 "update": offered, "poke": os.path.join(self.box.state, ".icon-poke")}))
         self.assertEqual(len(self.box.calls()), calls, "no gh call")
         claims = os.path.join(self.box.state, "claims")
         for name in os.listdir(claims):                   # a pass that runs elsewhere: only its lock on GitHub

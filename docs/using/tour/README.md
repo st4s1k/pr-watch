@@ -7,7 +7,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 - It starts by itself after the first setup. Again any time: ⚙ Settings → **Take the tour**, or the app's menu.
 - The page dims, one part stays lit, and a small card says what it is and counts the stops ("7 of 10").
-- The essentials first: the chip, the check menu, power, Check now and Pause, Automatic review, the bands, a card,
+- The essentials first: the chip, the check menu, Check now and Pause, Automatic review, power, the bands, a card,
   My PRs, the review queue, ⚙ Settings.
 - Then Settings: it opens by itself and stops at each section, its key field lit, then Search and the Save bar. It
   closes again and saves nothing.

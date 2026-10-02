@@ -18,10 +18,13 @@ dashboard. Back to [Using the dashboard](../README.md) · the [README](../../../
 A click on the icon opens it, in your theme, on the Space you are on (also over a full-screen app). It is small
 (300 px) and does its work in place.
 
-- **The first line**, always one line: the red power button (it asks first, inside the panel), the state ("2 min
-  ago", "Checking", "Paused since 21:50"; cut with … when long, all of it in its hover) with the check menu (**every
-  1m ▾**, a moon after hours; the working hours are in its menu), and **Check now**. Paused: Check now is grey. As
-  the panel opens it says "Updating…" until fresh data comes (3 s at most), never an old "data from".
+- **The first line**, buttons only, always one line: the red power button (it asks first, inside the panel), the
+  check menu (**every 1m ▾**, a moon after hours; the working hours are in its menu), then **Check now** and the
+  pause icon. Pause asks as on the dashboard (*1 hour* or *until I resume*), inside the panel; paused, it is an amber
+  play icon and a click resumes. Paused: Check now is grey.
+- **The state**, under a thin line: "2 min ago", "Checking", "Paused since 21:50 · until 22:50", "Can't reach …",
+  in full, on a second line when long. As the panel opens it says "Updating…" until fresh data comes (3 s at most),
+  never an old "data from".
 - **Four counts**: **your turn**, **reviewing**, **queued**, **my PRs** (blue while some have open findings). A click
   on one shows its PRs under it; it opens nothing.
 - **One line a PR**: repo, title, and its number, failing check, step ("step 3/6"), place ("next", "2nd") or the
@@ -29,11 +32,10 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
   first**, **Approve**, **Stop**, **Copy prompt**, and **GitHub ↗**. A click on the row opens the PR on GitHub. Past
   5, "+3 more" opens the dashboard. The queued list can be dragged, as on the dashboard.
 - A new release, with **Update**.
-- **Switches**: **Pause checks** (on: paused until you switch it off; a pause for an hour is on the dashboard),
-  **Automatic review**, **Notifications**. A click anywhere on the row flips it.
+- **Switches**: **Automatic review**, **Notifications**. A click anywhere on the row flips it.
 - **Menu**: **Open the dashboard** (⌘D), **Logs**, **Errors** (the open ones, inside the panel: **Acknowledge**,
   **Copy details**, **‹ Back**), **Settings…** (⌘,), and, in the app, a red **Quit** (⌘Q).
-- Shut down: only the state, the green power button and the menu.
+- Shut down: only the green power button, the state and the menu.
 
 Only Open the dashboard, Settings and Logs open a window.
 

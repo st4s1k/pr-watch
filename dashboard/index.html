@@ -64,8 +64,11 @@ button.power { color: var(--red); background: var(--red-bg); border-color: var(-
 button.power.on { color: var(--green); background: var(--green-bg); border-color: var(--green); }
 button.power:hover { filter: brightness(1.08); }
 #stripPower { display: inline-flex; align-items: center; gap: 7px; } #stripPower svg { width: 14px; height: 14px; flex: none; }   /* keeps its words */
-/* a row that would take two lines (fitPower): the separator after Power goes, then the gaps narrow */
-.controls.tight #powerBtn + .sep { display: none; }
+/* Power alone at the far right of the row, its separator before it */
+.controls .powsep { margin-left: auto; }
+/* a row that would take two lines (fitPower): Power's separator goes (Power stays last, at the right), then the gaps
+   narrow */
+.controls.tight .powsep { display: none; } .controls.tight #powerBtn { margin-left: auto; }
 .controls.tighter { gap: 7px; } .controls.tighter > .sep:not(.swsep) { display: none; }   /* the switches keep theirs */
 /* still too wide (Resume): the gaps close up */
 .controls.tightest { gap: 5px; }
@@ -644,37 +647,41 @@ a.item:hover { background: var(--grey-bg); }
 #actList .item .what { overflow-wrap: anywhere; }
 #actList .item .when { font-variant-numeric: tabular-nums; }
 #activityPanel .pager { padding: 8px 0; border-bottom: 0; }
-/* /panel: this page in the menu-bar icon's panel, 300 px, small system type, like a native menu. Line 1: Power,
-   the state and its interval pill, Check now; four count tiles that pick the list under them (one line a row, its
-   actions on hover); then native-menu rows: the switches, the windows, Quit. Errors opens inside it */
-.ptool, .pbody, .pmenu, .perrview, .poffline { display: none; }
+/* /panel: this page in the menu-bar icon's panel, 300 px, small system type, like a native menu. Line 1, buttons
+   only: Power, the interval pill, Check now and Pause; a line, then the state in full; four count tiles that pick the
+   list under them (one line a row, its actions on hover); then native-menu rows: the switches, the windows, Quit.
+   Errors opens inside it */
+.ptool, .pstatus, .pbody, .pmenu, .perrview, .poffline { display: none; }
 body.panel { font: 12px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 body.panel .wrap { max-width: none; padding: 0 0 4px; }
 body.panel header, body.panel .controls, body.panel .tabrow, body.panel .grid, body.panel #pausedStrip, body.panel #offStrip { display: none; }
 body.panel .ptool { display: flex; align-items: center; gap: 6px; padding: 8px 10px 6px; }
-body.panel #powerBtn { flex: none; width: 26px; height: 22px; padding: 0; border-radius: 6px; }
-body.panel #powerBtn svg { width: 12px; height: 12px; }
-body.panel .chip { flex: 1; min-width: 0; gap: 5px; padding: 0; background: none; box-shadow: none; border-radius: 0; font-weight: 600; }
+body.panel #powerBtn, body.panel #pauseBtn { flex: none; width: 26px; height: 22px; padding: 0; border-radius: 6px; }
+body.panel #powerBtn svg { width: 12px; height: 12px; } body.panel #pauseBtn svg { width: 11px; height: 11px; }
+body.panel #pauseBtn.paused { color: var(--amber); border-color: var(--amber); }
+/* line 2: the state in full under a line, on two lines when long, never cut */
+body.panel .pstatus { display: block; padding: 5px 10px 7px; border-top: 1px solid var(--line); }
+body.panel .chip { align-items: flex-start; flex-wrap: wrap; row-gap: 0; min-width: 0; gap: 5px; padding: 0; background: none; box-shadow: none; border-radius: 0; font-weight: 600; }
 body.panel .chip.red { background: none; }
-body.panel .chip .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+body.panel .chip .text { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 body.panel .chip .ring:not(.checking), body.panel .chip.manual .hand { display: none; }
-body.panel .chip .ring { width: 12px; height: 12px; }
-body.panel .chip .pdot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+body.panel .chip .ring { flex: none; width: 12px; height: 12px; margin-top: 2px; }
+body.panel .chip .pdot { flex: none; width: 7px; height: 7px; margin-top: 4.5px; border-radius: 50%; background: currentColor; }
 body.panel .chip:has(.ring.checking) .pdot { display: none; }
-body.panel .chip .pdot.pause { width: 8px; height: 9px; border-radius: 0; background: none; color: var(--amber);
+body.panel .chip .pdot.pause { width: 8px; height: 9px; margin-top: 3.5px; border-radius: 0; background: none; color: var(--amber);
   border-left: 3px solid; border-right: 3px solid; }
 body.panel .chip .pdot.off { background: var(--red); }
-body.panel .chip .ssince { color: var(--muted); font-weight: 450; white-space: nowrap; }
+body.panel .chip .ssince { color: var(--muted); font-weight: 450; }
 body.panel .chip:not(.stale) .next { display: none; }
-body.panel .chip .next { font-size: 11px; flex: 0 4 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-body.panel .chip .every, body.panel #everyBtn { flex: none; white-space: nowrap; }   /* line 1 never wraps: only the words give way */
+body.panel .chip .next { font-size: 11px; line-height: 16px; flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+body.panel .every, body.panel #everyBtn { flex: none; white-space: nowrap; }   /* line 1 never wraps: buttons only */
 body.panel #everyBtn { padding: 1px 6px; font-size: 11px; font-weight: 550; color: var(--muted); }
 body.panel .ptool { position: relative; } body.panel .every { position: static; }   /* the menu: under the line, inside 300 px */
 body.panel #everyMenu { left: 10px; right: auto; top: calc(100% - 2px); }
-body.panel #runBtn { flex: none; height: 22px; padding: 0 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+body.panel #runBtn { flex: none; margin-left: auto; height: 22px; padding: 0 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 body.panel #runBtn svg { width: 11px; height: 11px; margin-right: 4px; }
 body.panel #runBtn[aria-disabled="true"] { background: var(--grey-bg); border-color: var(--grey-bg); color: var(--muted); cursor: default; filter: none; }
-body.panel.poff #everyPick, body.panel.poff #runBtn, body.panel.poff .pbody, body.panel.poff #panelSwitches { display: none; }
+body.panel.poff #everyPick, body.panel.poff #runBtn, body.panel.poff #pauseBtn, body.panel.poff .pbody, body.panel.poff #panelSwitches { display: none; }
 body.panel .poffline { padding: 2px 10px 8px; color: var(--muted); font-size: 11.5px; }
 body.panel.poff .poffline { display: block; }
 body.panel .strip, body.panel .banner { margin: 0 10px 6px; padding: 5px 8px; font-size: 11.5px; border-radius: 6px; }
@@ -739,9 +746,8 @@ body.panel #panelSwitches .track { width: 24px; height: 14px; }
 body.panel #panelSwitches .track::after { top: 1px; left: 1px; width: 10px; height: 10px; }
 body.panel #panelSwitches .switch input:checked + .track::after { transform: translateX(10px); }
 body.panel #panelSwitches .autocount { display: none; }
-#panelPauseSw input:checked + .track { background: var(--amber); border-color: var(--amber); }
 /* Errors, inside the panel: Back, the open ones with their fix, Acknowledge and Copy details */
-body.panel.perr .ptool, body.panel.perr .poffline, body.panel.perr .pbody, body.panel.perr .pmenu,
+body.panel.perr .ptool, body.panel.perr .pstatus, body.panel.perr .poffline, body.panel.perr .pbody, body.panel.perr .pmenu,
 body.panel.perr .strip, body.panel.perr .banner { display: none; }
 body.panel.perr .perrview { display: block; }
 .perrhead { display: flex; align-items: baseline; gap: 8px; padding: 7px 10px 5px; border-bottom: 1px solid var(--line); }
@@ -801,10 +807,8 @@ body.panel.perr .perrview { display: block; }
   </header>
 
   <div class="controls" id="controls">
-    <button id="powerBtn" class="power" aria-label="Shut down"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg></button>
-    <span class="sep"></span>
-    <button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg></button>
     <button id="runBtn" class="primary">Check now</button>
+    <button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg></button>
     <span class="sep"></span>
     <label class="switch" id="notifySw" title="A macOS notification for each new PR event and each error (a critical error always notifies)">
       <input type="checkbox" id="notify"><span class="track"></span><span>Notifications</span>
@@ -815,12 +819,15 @@ body.panel.perr .perrview { display: block; }
         <input type="checkbox" id="autoReview"><span class="track"></span><span>Automatic review<span class="autocount" id="autoCount"></span></span>
       </label>
     </span>
+    <span class="sep powsep"></span>
+    <button id="powerBtn" class="power" aria-label="Shut down"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg></button>
   </div>
 
   <div class="strip off" id="offStrip"><span id="offText"></span><span class="spacer"></span><button id="stripPower" class="power on"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg><span>Power on</span></button></div>
   <div class="strip" id="pausedStrip"><span id="pausedText"></span><span class="spacer"></span><button id="stripResume">Resume</button></div>
   <div class="banner" id="banner"></div>
   <div class="ptool" id="panelTool"></div>
+  <div class="pstatus" id="panelStatus"></div>
   <div class="poffline">Nothing is checked, reviewed or updated until you power it on.</div>
   <div class="pbody" id="panelBody" aria-live="polite"></div>
   <div class="perrview" id="panelErrView" aria-label="Errors">
@@ -848,7 +855,6 @@ body.panel.perr .perrview { display: block; }
   </div>
   <div class="pmenu" id="panelFoot" role="group" aria-label="More">
     <div class="pgroup" id="panelSwitches">
-      <label class="switch mi" id="panelPauseSw" title="No PR checks or notifications until you switch it off (a pause for a set time: on the dashboard)"><input type="checkbox" id="panelPause"><span class="track"></span><span>Pause checks</span></label>
     </div>
     <div class="pgroup">
       <a class="mi" id="panelDash">Open the dashboard<kbd>⌘D</kbd></a>
@@ -1232,7 +1238,7 @@ function panelChip(h, w, checking, manual, updating) {   // the panel's state, s
     : esc($("chipText").textContent);
   if ($("chipText").innerHTML !== html) $("chipText").innerHTML = html;
   const said = $("chipText").textContent + ($("chipNext").textContent ? " · " + $("chipNext").textContent : "");
-  $("chip").title = said + ($("chip").title ? "\n" + $("chip").title : "");   // cut with … on the line: all of it in the hover
+  $("chip").title = said + ($("chip").title ? "\n" + $("chip").title : "");   // all of it in the hover too
   $("panelDot").className = "pdot" + (w.off ? " off" : h.kind === "paused" ? " pause" : "");
   $("everyPick").hidden = !!(w.off || w.paused);          // paused or shut down: no interval
 }
@@ -1259,6 +1265,7 @@ function renderHeader() {
   const paused = !!w.paused, off = !!w.off, stopped = !w.running && !off;
   renderPower(off);
   renderPause(paused || stopped);
+  $("pauseBtn").classList.toggle("paused", paused && !off);   // the panel's: amber while paused
   if (!runBusy) {
     $("runBtn").disabled = paused || !w.running;
     $("runBtn").title = off ? "Power on first" : paused || !w.running ? "Resume first" : "Check GitHub now and say what changed";
@@ -1303,7 +1310,7 @@ function renderPause(resume) {                        // a pause icon while chec
   b.setAttribute("aria-label", label);
   b.title = resume ? "Resume: checks start again now" : "Pause: no PR checks or notifications until you resume";
 }
-function renderPower(off) {                           // the power icon, first in the row: red Shut down, green Power on; off: the rest greyed
+function renderPower(off) {                           // the power icon, last in the row: red Shut down, green Power on; off: the rest greyed
   const w = state.watcher;
   $("powerBtn").classList.toggle("on", off);
   $("powerBtn").setAttribute("aria-label", off ? "Power on" : "Shut down");
@@ -1320,8 +1327,8 @@ function renderPower(off) {                           // the power icon, first i
 }
 
 function fitPower() {                                 // the row keeps to one line where it can: see .controls.tight
-  if (PANEL) return;                                   // the panel's rows are its own (no Shut down there)
-  const row = $("controls"), wraps = () => row.lastElementChild.getBoundingClientRect().top >= $("powerBtn").getBoundingClientRect().bottom;
+  if (PANEL) return;                                   // the panel lays out its own line 1
+  const row = $("controls"), wraps = () => $("powerBtn").getBoundingClientRect().top >= $("runBtn").getBoundingClientRect().bottom;
   row.classList.remove("tight", "tighter", "tightest");
   if (wraps()) row.classList.add("tight");
   if (wraps()) row.classList.add("tighter");
@@ -3140,7 +3147,6 @@ function renderPanel() {
   if ($("panelErrors").innerHTML !== errors) $("panelErrors").innerHTML = errors;
   $("panelErrors").setAttribute("aria-label", $("errorsBtn").getAttribute("aria-label"));
   const w = state.watcher || {};
-  $("panelPause").checked = !!w.paused || (!w.running && !w.off);   // stopped: on, and switching it off resumes
   document.body.classList.toggle("poff", !!w.off);
   if (panelErrOpen && Date.now() - panelErrRead > 9000) { panelErrRead = Date.now(); loadErrors(); }   // the 10 s refresh
   keepFocus(saved);
@@ -3185,12 +3191,12 @@ function panelSize() {                                  // the app's panel takes
 }
 if (PANEL) {
   document.body.classList.add("panel");
-  $("panelTool").append($("powerBtn"), $("chip"), $("runBtn"));   // Power at the far left, Check now at the far right
+  $("panelTool").append($("powerBtn"), $("everyPick"), $("runBtn"), $("pauseBtn"));   // line 1, buttons only: Power at the far left, Pause at the far right
+  $("panelStatus").append($("chip"));                   // line 2: the state in full
   const dot = document.createElement("span");
   dot.className = "pdot"; dot.id = "panelDot"; dot.setAttribute("aria-hidden", "true");
   $("chip").insertBefore(dot, $("chipText"));
   [$("autoSw"), $("notifySw")].forEach(sw => { sw.classList.add("mi"); $("panelSwitches").append(sw); });
-  $("panelPause").onchange = e => e.target.checked ? act("pause", $("panelPauseSw"), {}, pausing(0)) : resume($("panelPauseSw"));
   $("panelDash").href = panelAt();
   $("panelErrAll").href = panelAt("errors");
   $("panelSettings").href = panelAt("settings");
@@ -4380,9 +4386,9 @@ $("checkUpd").onclick = checkForUpdates;
 const TOUR = [[
   {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check."},
   {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or Manual: then it checks only when you ask. With working hours on it says them too (\"every 1m · 08–19\"); outside them a moon, and it checks slower. Its menu sets both."},
-  {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on. Quitting the app stops everything too, and opening it again powers it on. Pause, next to it, keeps the updates going."},
-  {at: ["#pauseBtn", "#runBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away. The pause icon stops the checks and the notifications until you resume; updates still come. While paused it shows a play icon: a click resumes."},
+  {at: ["#runBtn", "#pauseBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away. The pause icon next to it stops the checks and the notifications until you resume; updates still come. While paused it shows a play icon: a click resumes."},
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
+  {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the row, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on. Quitting the app stops everything too, and opening it again powers it on. Pause, next to Check now, keeps the updates going."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},

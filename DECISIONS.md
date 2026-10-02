@@ -138,12 +138,14 @@ shipped is in `CHANGELOG.md`.
   (disabled, so it stays off after a login or a restart) until Power on: no checks, no reviews, no updates. It
   always asks first (with a review running: let it finish, or stop it). The dashboard stays up, so Power on is always
   there. The power button is an icon alone: red while it runs (a click shuts down), green while shut down (a click
-  powers on, without asking); Pause is a pause icon, a play icon while paused.
+  powers on, without asking); Pause is a pause icon, a play icon while paused. The controls row reads Check now,
+  Pause, the switches, then Power alone at its right end (last also when the row wraps).
   An update or a Settings change keeps it off; Install turns it on. Off by choice is never an error.
   Why: the maintainer: "I want a power up / shut down button for the watcher"; Pause keeps updates going on
   purpose, so "off" needed its own control.
   The look: "red to shut down, green to power on, and it should be a button not just an icon", "no need for the
   text on the shutdown button", "need a confirmation dialog on shut down", "you can use play/pause icons".
+  The places: "put the power button to the right, and the pause button to the right of check now".
 - **Quit stops everything; opening the app starts it again.** The app's Quit (⌘Q, the menus, the panel, a logout) is
   Shut down marked "quit", every review session and the timer ended and the dashboard stopped, then the app quits; a
   running review is named first (Quit / Cancel). Opening the app (by hand or at login) powers it on, unless you had
@@ -356,17 +358,22 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer asked for "a tray app with a view and some controls" that "should follow the theme I picked";
   one page keeps the panel and the dashboard from drifting apart. Activating the app took you to the desktop Space
   of its window ("it opens the tray on desktop instead of on top of that fullscreen app").
-- **The menu-bar panel is compact and does its work in place.** 300 px, small system type; Power at the far left,
-  Check now at the far right; four count tiles (your turn, reviewing, queued, my PRs) that pick the list; rows act in
-  place (hover actions, a click opens GitHub); errors and the Shut down question show inside it; native-menu rows
-  below (Pause checks, Automatic review, Notifications; Open the dashboard, Logs, Errors, Settings…; Quit in red).
-  Only Open the dashboard, Settings and Logs open a window.
+- **The menu-bar panel is compact and does its work in place.** 300 px, small system type; line 1 buttons only
+  (Power at the far left, the interval, Check now and Pause at the right), a thin line, then the state; four count
+  tiles (your turn, reviewing, queued, my PRs) that pick the list; rows act in place (hover actions, a click opens
+  GitHub); errors and the Shut down and Pause questions show inside it; native-menu rows below (Automatic review,
+  Notifications; Open the dashboard, Logs, Errors, Settings…; Quit in red). Only Open the dashboard, Settings and
+  Logs open a window.
   Why: the maintainer: "this is too big for a tray app", "avoid redirecting to the main app when possible", "I like
-  native menu stuff"; the picture is frozen at `~/Workspace/pr-watch-tools/specs/panel-accepted.png`.
-- **The panel's first line is always one line.** The state is cut with … (all of it in its hover); the interval
-  button says only the interval, the hours stay in its menu; opening the panel says "Updating…" until fresh data
-  comes, 3 s at most, never an old "data from".
-  Why: the maintainer sent the panel with "data from 07:01" over three lines and the pill cut ("every 1m · 08:00–2…").
+  native menu stuff"; the picture is frozen at `~/Workspace/pr-watch-tools/specs/panel-accepted.png`, with Pause
+  since then a button: "add a button to the right of check now with the pause symbol and remove pause toggle".
+- **The panel's first line holds only its buttons, one line; the state has a line of its own under a thin line,
+  in full.** It wraps to a second line when long, never cut with …; the interval button says only the interval, the
+  hours stay in its menu; opening the panel says "Updating…" until fresh data comes, 3 s at most, never an old "data
+  from".
+  Why: the maintainer sent the panel with "data from 07:01" over three lines and the pill cut ("every 1m · 08:00–2…");
+  then the state was cut in 8 of 13 states, and on the sheet: "I like the separate line for the text, but needs a
+  delimiter line under the top row with buttons".
 - **The menu-bar icon follows the menu bar, never the theme; paused and shut down show a corner badge (amber pause,
   red power), a critical error its red dot.** Manual only dims it; the number of your-turn PRs stays after it.
   Why: the maintainer: "when it is powered off or paused I want an appropriate icon in the menu bar, with an

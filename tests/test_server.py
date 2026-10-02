@@ -2385,6 +2385,25 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (400, "web #77: no background session"))
         self.assertEqual(self.api.call("/api/action", {"action": "review-stop", "repo": "web"})[1]["message"], "which PR?")
 
+    def test_queue_order_saves_your_order_and_answers_with_the_state_after_it(self):
+        """The Review queue's drag and Move up / down: POST queue-order with the keys in order; Reset: reset true."""
+        with open(os.path.join(self.box.state, "background", "queue.json"), "w") as out:
+            json.dump([{"repo": "api", "pr": 215, "lines": 2, "why": "hours", "at": self.started},
+                       {"repo": "web", "pr": 81, "lines": 9, "why": "hours", "at": self.started}], out)
+        code, answer = self.api.call("/api/action", {"action": "queue-order", "order": ["web#81", "api#215"]})
+        self.assertEqual((code, answer["message"]), (200, "Queue reordered by you: web #81, api #215"))
+        self.assertEqual([pr(self.api.status(), repo, number)["queued"].get("placed") for repo, number in
+                          (("web", 81), ("api", 215))], [True, True])
+        self.assertIn("queue reordered by you: web #81, api #215 (from the dashboard)", self.box.state_file("actions.log"))
+        for bad in ({}, {"order": []}, {"order": ["web 81"]}, {"order": "web#81"}, {"reset": "yes"}):
+            with self.subTest(bad=bad):
+                code, answer = self.api.call("/api/action", dict(bad, action="queue-order"))
+                self.assertEqual((code, answer["message"]), (400, "which order?"))
+        code, answer = self.api.call("/api/action", {"action": "queue-order", "reset": True, "panel": True})
+        self.assertEqual((code, answer["message"]), (200, "Queue back to the automatic order"))
+        self.assertNotIn("placed", pr(self.api.status(), "web", 81)["queued"])
+        self.assertIn("queue back to the automatic order (from the panel)", self.box.state_file("actions.log"))
+
     def test_shut_down_lets_the_running_review_finish_or_stops_it(self):
         """The Shut down dialog: Let it finish leaves api #209's session running; Stop it ends it as Stop does (claim
         released, lock dismissed); a finished pass's open window (web #77) is left alone. Review now waits for Power on."""

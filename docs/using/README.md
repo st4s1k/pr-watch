@@ -91,6 +91,12 @@ stopped or failed.
 - First the pass running now: its step and since when. Then the PRs in the order they start, numbered, each with why
   it is there or what it waits for ("Review now", "waits for its author until 15:40", "starts at 08:00", "private").
 - A click on a row goes to its card, on its repo's tab or My PRs when the tab you are on does not show it.
+- **Your own order.** Drag a queued row by its handle (⋮⋮, on hover), or use its **Move up** / **Move down** (Tab
+  reaches them; on a phone they always show). The running pass does not move, and a private review stays among yours.
+  The next pass is the first of your order. A PR that comes in later goes after the ones you placed; **Review now**
+  and **Go first** still go to the very front. A row that cannot start yet (it waits for its author) shows "–" in
+  place of its number. **Reset to automatic order**, under the queue, goes back. The menu-bar panel's queued list
+  has the same handle and buttons. In a terminal: `pr-watch-ctl.sh queue-order <repo> <pr> ... | reset`.
 - Under it, with a daily limit set: "4 of 10 passes today". With nothing running or waiting: "Nothing queued".
 
 **Review your own PR, in private.** The **My PRs** tab, after the repo tabs: your open PRs in the watched repos.

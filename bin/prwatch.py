@@ -760,9 +760,10 @@ def overdue(config, entry, now):
     """When a queued PR's wait counts from, if it has waited max_wait or longer at `now` (it then goes ahead of the
     smaller ones, oldest first); else None. Its wait counts only while it could start: from its first time in line
     (its "since", kept across its newer events; else its "at"), its author's quiet wait (quiet_until) and the start
-    of the working hours. None for Review now (first anyway), a retry after its time limit, and max_wait 0."""
+    of the working hours. None for Review now (first anyway), a retry after its time limit, one you placed in your own
+    order (background.reorder(): yours wins), and max_wait 0."""
     limit = max_wait(config)
-    if not limit or entry.get("asked") or entry.get("retried"):
+    if not limit or entry.get("asked") or entry.get("retried") or "placed" in entry:
         return None
     try:
         since = parse_stamp(entry.get("since") or entry["at"])

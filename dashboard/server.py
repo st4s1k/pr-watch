@@ -59,6 +59,9 @@ while someone looks at it.
                            {"action": "review-mine", "repo": "<short name>", "pr": <number>}: the My PRs page's Review
                            now: a private review of your own PR (bin/selfreview.py, nothing goes to GitHub), put in
                            line as Review now puts another's, or
+                           {"action": "queue-order", "order": ["web#78", "api#12", ...]}: your own order of the
+                           review queue (the Review queue's drag, Move up / down: bin/background.py reorder()), or
+                           {"action": "queue-order", "reset": true}: back to the automatic order, or
                            {"action": "mark-finding", "repo": "<short name>", "pr": <number>, "id": "f2",
                             "mark": "done"|"not relevant"|""}: one finding of a private review marked on that page
                            ("": open again), or
@@ -3412,6 +3415,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             if start:                                     # after the answer: the page never waits for a start
                 threading.Thread(target=start_review, args=(start,), daemon=True).start()
+            return
+        if action == "queue-order":
+            keys, by = request.get("order"), "the panel" if request.get("panel") else "the dashboard"
+            if request.get("reset") is True:
+                ok, message = background.reorder(settings_now(), None, by=by)
+            elif isinstance(keys, list) and keys and all(isinstance(key, str) and re.fullmatch(r"[^#\s]+#\d+", key)
+                                                         for key in keys):
+                ok, message = background.reorder(settings_now(), keys, by=by)
+            else:
+                ok, message = False, "which order?"
+            cache["at"] = 0.0
+            self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action in ("review-stop", "review-close"):
             try:

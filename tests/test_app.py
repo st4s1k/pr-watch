@@ -168,7 +168,7 @@ class Source(unittest.TestCase):
         for line in ("guard yes else { answer(false); return }", "self.stopEverything { answer(true) }"):
             self.assertIn(line, quit)
         ask = self.method("askQuit")
-        for line in ("if loggingOut { go(true); return }", 'api("/api/summary", timeout: 5)',
+        for line in ("if loggingOut || asked { go(true); return }", 'api("/api/summary", timeout: 5)',
                      "let running = (fresh ?? self.summary)?.running ?? []", "if running.isEmpty { go(true); return }",
                      '"A review of \\(names) is running: it stops now."',
                      '" Checks, reviews and updates stop until you open \\(bundleName) again."',
@@ -181,7 +181,10 @@ class Source(unittest.TestCase):
                      "if server?.isRunning == true { server?.terminate() }", "asyncAfter(deadline: .now() + 120) { finish() }"):
             self.assertIn(line, stop)
         self.assertIn("forKeyword: AEKeyword(kAEQuitReason)", quit)
-        self.assertIn("self.askQuit(loggingOut: loggingOut)", quit)
+        self.assertIn("self.askQuit(loggingOut: loggingOut, asked: asked)", quit)
+        # the panel asked about the running review itself: the app quits without a second question, once
+        self.assertLess(quit.index("let asked = quitAsked"), quit.index("quitAsked = false"))
+        self.assertIn('if message.body as? String == "quit-asked" { quitAsked = true; NSApp.terminate(nil); return }', self.swift)
         self.assertIn("if quitting { return false }", self.method("applicationShouldHandleReopen"))
         self.assertIn("if first && !self.quitting { self.serverFailed() }", self.method("startServer"))
         self.assertIn("if relaunched == nil { reopenWatcher() }", self.method("applicationDidFinishLaunching"))

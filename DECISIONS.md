@@ -413,6 +413,14 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "this is too big for a tray app", "avoid redirecting to the main app when possible", "I like
   native menu stuff"; the picture is frozen at `~/Workspace/pr-watch-tools/specs/panel-accepted.png`, with Pause
   since then a button: "add a button to the right of check now with the pause symbol and remove pause toggle".
+- **The panel asks its questions in its own style: under line 1, in place of the state and the tiles, as menu rows.**
+  The question in bold, one short muted line, the answers as native-menu rows, Cancel last (esc); ↵ only on a safe
+  default (Until I resume, OK, Update now), else Cancel keeps the focus; Shut down, Stop and Quit are red rows. Esc or
+  a click outside cancels. The dashboard keeps its dialogs. Quit with a running review asks there, and the app does
+  not ask again. The state has a thin line under it too.
+  Why: the maintainer: "put a delimiter line under the state line as well, and the confirmation dialog in the menu
+  panel is too bulky, doesn't follow the style of the menu panel". ↵ on a destructive row would stop a review on a
+  reflex key; the dashboard focuses Cancel for those.
 - **The panel's first line holds only its buttons, one line; the state has a line of its own under a thin line,
   in full.** It wraps to a second line when long, never cut with …; the interval button says only the interval, the
   hours stay in its menu; opening the panel says "Updating…" until fresh data comes, 3 s at most, never an old "data

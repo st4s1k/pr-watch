@@ -677,7 +677,8 @@ body.panel #powerBtn, body.panel #pauseBtn { flex: none; width: 26px; height: 22
 body.panel #powerBtn svg { width: 12px; height: 12px; } body.panel #pauseBtn svg { width: 11px; height: 11px; }
 body.panel #pauseBtn.paused { color: var(--amber); border-color: var(--amber); }
 /* line 2: the state in full under a line, on two lines when long, never cut */
-body.panel .pstatus { display: block; padding: 5px 10px 7px; border-top: 1px solid var(--line); }
+body.panel .pstatus { display: block; padding: 5px 10px 7px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+body.panel .pbody { padding-top: 6px; }
 body.panel .chip { align-items: flex-start; flex-wrap: wrap; row-gap: 0; min-width: 0; gap: 5px; padding: 0; background: none; box-shadow: none; border-radius: 0; font-weight: 600; }
 body.panel .chip.red { background: none; }
 body.panel .chip .text { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
@@ -703,6 +704,20 @@ body.panel .poffline { padding: 2px 10px 8px; color: var(--muted); font-size: 11
 body.panel.poff .poffline { display: block; }
 body.panel .strip, body.panel .banner { margin: 0 10px 6px; padding: 5px 8px; font-size: 11.5px; border-radius: 6px; }
 body.panel .pbody { display: block; }
+/* a question, inside the panel: under line 1, in place of the state and the tiles; its choices are menu rows */
+body.panel .pask { display: none; border-top: 1px solid var(--line); }
+body.panel .pask.open { display: block; }
+body.panel:has(.pask.open) .pstatus, body.panel:has(.pask.open) .poffline, body.panel:has(.pask.open) .pbody,
+body.panel:has(.pask.open) .strip, body.panel:has(.pask.open) .banner, body.panel:has(.pask.open) .perrview { display: none; }
+.pask .head { padding: 6px 10px 2px; }
+.pask .head h2 { margin: 0; font-size: 12px; font-weight: 650; text-transform: none; letter-spacing: 0; color: var(--text); }
+.pask .head .sub, .pask .body { color: var(--muted); font-size: 11.5px; }
+.pask .head .sub:empty, .pask .body:empty { display: none; }
+.pask .body { max-height: 220px; overflow-y: auto; padding: 0 10px; }
+.pask .foot { padding: 4px 0; }
+.pask .foot .left { display: block; padding: 2px 10px; color: var(--muted); font-size: 11.5px; }
+.pask .mi.danger { color: var(--red); }
+.pask .mi.danger:hover, .pask .mi.danger:focus-visible { background: var(--red-bg); color: var(--red); }
 .ptiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 0 10px 6px; }
 .ptile { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 3px 7px 4px; border-radius: 6px;
   border: 1px solid var(--line); background: var(--panel); color: var(--text); font-weight: 450; text-align: left; line-height: 1.25; }
@@ -1322,7 +1337,7 @@ function renderHeader() {
 }
 
 const PAUSE_ICON = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg>',
-  PLAY_ICON = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.5 2.6v10.8a.8.8 0 0 0 1.2.7l8.6-5.4a.8.8 0 0 0 0-1.4L5.7 1.9a.8.8 0 0 0-1.2.7z"/></svg>';
+  PLAY_ICON = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.9 2.6v10.8a.8.8 0 0 0 1.2.7l8.6-5.4a.8.8 0 0 0 0-1.4L5.1 1.9a.8.8 0 0 0-1.2.7z"/></svg>';   // its optical middle: between its centroid and its box's centre
 function renderPause(resume) {                        // a pause icon while checks run, a play icon while paused (or stopped)
   const b = $("pauseBtn"), label = resume ? "Resume" : "Pause";
   if (b.getAttribute("aria-label") !== label || !b.firstElementChild) b.innerHTML = resume ? PLAY_ICON : PAUSE_ICON;
@@ -2375,7 +2390,8 @@ function topLayer() {                                  // Team presets… opens 
 }
 function syncLayers() {                                 // what is behind the top layer takes no focus and no clicks
   const top = topLayer();
-  $("page").inert = !!top; $("toast").inert = !!top;
+  const inline = PANEL && top === $("dialog");          // the panel's question sits in the page: the rest answers a click with Cancel
+  $("page").inert = !!top && !inline; $("toast").inert = !!top;
   $("settings").inert = top === $("dialog") || top === $("presetsPanel");
   ["errorsPanel", "activityPanel", "presetsPanel", "termPanel"].forEach(id => $(id).inert = top === $("dialog"));
 }
@@ -2420,11 +2436,16 @@ function ask({title, sub = "", body = "", buttons, focus}) {
     if (whatsNewOpen) whatsNewOpen();                   // What's new replaced: seen, and its box counts
     dialogDone = resolve;
     $("dlgTitle").textContent = title; $("dlgSub").innerHTML = sub; $("dlgBody").innerHTML = body;
-    $("dlgFoot").innerHTML = buttons.map((b, i) => b.html ? b.html
+    // the panel: menu rows, the default (↵, only a primary one) focused, else Cancel (esc), last; a destructive one in red
+    const pick = PANEL && buttons.find(b => !b.html && b.primary);
+    $("dlgFoot").innerHTML = PANEL ? buttons.map((b, i) => [b, i]).sort(([a], [b]) => (a.value === "cancel") - (b.value === "cancel"))
+      .map(([b, i]) => b.html ? b.html : `<button id="dlgB${i}" class="mi${b.danger ? " danger" : ""}">${esc(b.label)}`
+        + (b === pick ? "<kbd>↵</kbd>" : b.value === "cancel" ? "<kbd>esc</kbd>" : "") + "</button>").join("")
+      : buttons.map((b, i) => b.html ? b.html
       : `<button id="dlgB${i}" class="${b.primary ? "primary" : ""} ${b.danger ? "danger" : ""}">${esc(b.label)}</button>`).join("");
     buttons.forEach((b, i) => { if (!b.html) $("dlgB" + i).onclick = () => { if (b.onclick) b.onclick(); else finish(b.value); }; });
     $("dialog").classList.add("open"); syncLayers();
-    const index = buttons.findIndex(b => !b.html && b.value === (focus ?? "cancel"));
+    const index = buttons.findIndex(b => !b.html && (PANEL && pick ? b === pick : b.value === (focus ?? "cancel")));
     const target = index >= 0 ? $("dlgB" + index) : $("dlgFoot").querySelector("button");
     if (target) target.focus();
   });
@@ -2438,6 +2459,20 @@ function finish(value) {
 }
 function closeDialog() { if (!dialogBusy) finish("cancel"); }
 $("dialog").addEventListener("click", e => { if (e.target.id === "dialog") closeDialog(); });
+if (PANEL) {                                            // the panel's question: a click outside it answers Cancel, ↑ ↓ move between its rows
+  addEventListener("click", e => {
+    if (!$("dialog").classList.contains("open") || $("dialog").contains(e.target)) return;
+    e.preventDefault(); e.stopPropagation();
+    closeDialog();
+  }, true);
+  $("dialog").addEventListener("keydown", e => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const rows = [...$("dlgFoot").querySelectorAll(".mi")], at = rows.indexOf(document.activeElement);
+    if (!rows.length) return;
+    e.preventDefault();
+    rows[(at + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length].focus();
+  });
+}
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape" || $("termScreen").contains(e.target)) return;   // in the terminal Esc is the session's
   if (!$("themeMenu").hidden) closeThemeMenu(true);
@@ -2630,6 +2665,18 @@ function powerOn() {                                  // the page shows it on at
 }
 async function shutDown() {                            // always asks first; a running review: finish or stop it
   const running = (state.background || {}).running || [], prs = allPrs();
+  if (PANEL) {                                          // the panel: the choice is in its rows, no radio buttons
+    const them = running.length === 1 ? "it" : "them";
+    const choice = await ask({title: "Shut down PR Watch?", sub: running.length
+      ? esc(running.map(key => key.replace("#", " #")).join(", ")) + (running.length === 1 ? " is" : " are") + " being reviewed."
+      : "Nothing runs until you power it on.",
+      buttons: [{label: "Cancel", value: "cancel"}].concat(running.length
+        ? [{label: `Shut down, let ${them} finish`, value: "finish", danger: true}, {label: `Shut down and stop ${them}`, value: "stop", danger: true}]
+        : [{label: "Shut down", value: "off", danger: true}])});
+    if (choice === "cancel" || !choice) return;
+    goOff(running.length ? {review: choice} : {});
+    return;
+  }
   const name = key => { const [repo, n] = key.split("#"), p = prs.find(x => x.repo === repo && x.number === Number(n));
     return `<span class="tag">${esc(repo)}</span><b>#${esc(n)}</b>` + (p ? ` <span class="meta">${esc(p.title)}</span>` : ""); };
   let body = "";
@@ -2640,8 +2687,9 @@ async function shutDown() {                            // always asks first; a r
     sub: "No checks, reviews or updates until you power it on, also after a restart. The dashboard stays open.",
     body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Shut down", value: "off", danger: true}], focus: "cancel"});
   if (choice !== "off") return;
-  const extra = {};
-  if (running.length) extra.review = (document.querySelector('input[name="dlgReview"]:checked') || {}).value || "finish";
+  goOff(running.length ? {review: (document.querySelector('input[name="dlgReview"]:checked') || {}).value || "finish"} : {});
+}
+function goOff(extra) {
   act("shutdown", $("powerBtn"), extra, w => {
     const since = new Date().toISOString();
     Object.assign(w, {off: {since}, running: false, asked: false, checking: false});
@@ -3111,6 +3159,7 @@ function bridge(message) {                              // the desktop app's pan
 }
 window.panelShown = on => {                             // the app, as it opens or closes the panel
   panelHidden = !on;
+  if (!on && !dialogBusy && $("dialog").classList.contains("open")) closeDialog();   // a question is not left for the next open
   if (!on || busy || dialogBusy || runBusy) { panelOpened = 0; return; }
   panelOpened = Date.now();                            // never an old "data from" while its read runs
   if (state) renderChip();
@@ -3267,18 +3316,27 @@ function panelErrors(open) {                            // Errors inside the pan
   else $("panelErrors").focus();
   panelSize();
 }
-function panelSize() {                                  // the app's panel takes the page's height (a dialog, the pill's menu: room for it)
+async function panelQuit() {                            // a review running: asked here, and the app asks no more
+  const running = (state && state.background || {}).running || [];
+  if (!running.length) { bridge("quit"); return; }
+  const one = running.length === 1;
+  const choice = await ask({title: "Quit PR Watch?",
+    sub: esc(running.map(key => key.replace("#", " #")).join(", ")) + (one ? " is being reviewed: it stops now." : " are being reviewed: they stop now."),
+    buttons: [{label: "Cancel", value: "cancel"}, {label: "Quit", value: "quit", danger: true}]});
+  if (choice === "quit") bridge("quit-asked");
+}
+function panelSize() {                                  // the app's panel takes the page's height (the pill's menu: room for it)
   if (!PANEL) return;
-  const part = name => document.querySelector(`#dialog .${name}`);   // what the dialog needs, not its height capped to the panel
-  const box = $("dialog").classList.contains("open")
-    ? part("head").offsetHeight + part("body").scrollHeight + part("foot").offsetHeight + 60 : 0;
   const menu = $("everyMenu").hidden ? 0 : Math.ceil($("everyMenu").getBoundingClientRect().bottom + scrollY) + 8;
-  bridge({height: Math.max($("page").offsetHeight, box, menu)});
+  bridge({height: Math.max($("page").offsetHeight, menu)});
 }
 if (PANEL) {
   document.body.classList.add("panel");
   $("panelTool").append($("powerBtn"), $("everyPick"), $("runBtn"), $("pauseBtn"));   // line 1, buttons only: Power at the far left, Pause at the far right
   $("panelStatus").append($("chip"));                   // line 2: the state in full
+  $("dialog").className = "pask";                       // a question: inline under line 1, not the dashboard's dialog
+  $("dialog").removeAttribute("aria-modal");
+  $("panelTool").after($("dialog"));
   const dot = document.createElement("span");
   dot.className = "pdot"; dot.id = "panelDot"; dot.setAttribute("aria-hidden", "true");
   $("chip").insertBefore(dot, $("chipText"));
@@ -3290,7 +3348,7 @@ if (PANEL) {
   $("panelErrBack").onclick = () => panelErrors(false);
   if (bridge({height: 480})) {                            // the app's panel: Quit is the app's
     $("panelQuitRow").hidden = false;
-    $("panelQuit").onclick = () => bridge("quit");
+    $("panelQuit").onclick = panelQuit;
   }
   addEventListener("keydown", e => {                    // the menu's shortcuts, while the panel is open
     if (!e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -3300,7 +3358,6 @@ if (PANEL) {
     $(to).click();
   });
   new ResizeObserver(panelSize).observe($("page"));
-  new MutationObserver(panelSize).observe($("dialog"), {attributes: true, attributeFilter: ["class"]});
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !panelHidden) window.panelShown(true); });
 }
 load();
@@ -4408,7 +4465,7 @@ async function runUpdate() {
     result = {ok: false, message: u.app ? `The dashboard did not answer. Try again, or download ${release} from ${u.releaseUrl || "its release page"}`
                                         : `The dashboard did not answer. Try again, or by hand: git fetch --tags && git merge --ff-only ${release} && ./install.sh`};
   }
-  const closeButton = () => { $("dlgFoot").innerHTML = '<button id="dlgClose" class="primary">Close</button>'; $("dlgClose").onclick = () => finish("close"); $("dlgClose").focus(); };
+  const closeButton = () => { $("dlgFoot").innerHTML = PANEL ? '<button id="dlgClose" class="mi">Close<kbd>↵</kbd></button>' : '<button id="dlgClose" class="primary">Close</button>'; $("dlgClose").onclick = () => finish("close"); $("dlgClose").focus(); };
   if (!result.ok || !result.updated) {
     dialogBusy = false;
     $("dlgTitle").textContent = "Update available";       // not "Installing …" any more

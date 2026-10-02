@@ -221,6 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var uninstalled = false                               // it ran: any quit (or closing the window) ends the app
     var trashOnQuit = false                               // it ran from this app's page: the quit moves the app to the Trash
     var quitting = false                                  // Quit stops everything first (pr-watch-ctl.sh quit), then quits
+    var quitAsked = false                                 // the panel already asked about the running review: no second question
     var stopped = false                                   // that stop is done: the quit goes now
     var serverTask: Process?                              // the dashboard it started: Quit stops it, also with no config
     var uninstallSignals: [DispatchSourceSignal] = []     // an uninstall run elsewhere (a browser, uninstall.sh) tells it so
@@ -558,6 +559,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if relaunching || uninstalled || uninstalling || stopped || window == nil { return .terminateNow }   // nil: it
         // never started (moved out of the disk image first, no Command Line Tools)
         if quitting { return .terminateLater }            // its stop runs: that one answers
+        let asked = quitAsked
+        quitAsked = false
         let answer: @MainActor (Bool) -> Void = { quit in sender.reply(toApplicationShouldTerminate: quit) }
         let reason = NSAppleEventManager.shared().currentAppleEvent?
             .attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason))?.typeCodeValue
@@ -565,7 +568,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                                        kAERestart, kAEShutDown].map { OSType($0) }.contains($0) } ?? false
         leaveSetup { go in
             guard go else { answer(false); return }
-            self.askQuit(loggingOut: loggingOut) { yes in
+            self.askQuit(loggingOut: loggingOut, asked: asked) { yes in
                 guard yes else { answer(false); return }
                 self.stopEverything { answer(true) }
             }
@@ -573,9 +576,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         return .terminateLater
     }
 
-    /// A review running on this Mac: Quit / Cancel, as Shut down asks. None, or a logout or restart: yes at once.
-    func askQuit(loggingOut: Bool, then go: @escaping @MainActor (Bool) -> Void) {
-        if loggingOut { go(true); return }
+    /// A review running on this Mac: Quit / Cancel, as Shut down asks. None, a logout or restart, or the panel's own
+    /// question already answered: yes at once.
+    func askQuit(loggingOut: Bool, asked: Bool, then go: @escaping @MainActor (Bool) -> Void) {
+        if loggingOut || asked { go(true); return }
         api("/api/summary", timeout: 5) { data in
             let fresh = data.flatMap { try? JSONDecoder().decode(Summary.self, from: $0) }
             let running = (fresh ?? self.summary)?.running ?? []
@@ -846,6 +850,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             return
         }
         if message.body as? String == "quit" { NSApp.terminate(nil); return }
+        if message.body as? String == "quit-asked" { quitAsked = true; NSApp.terminate(nil); return }   // the panel asked first
         if message.body as? String == "state-changed" { poll(); return }   // a press in the panel: the icon at once
         guard let asked = (message.body as? [String: Any])?["height"] as? Double else { return }
         let room = ((panelScreen ?? NSScreen.main)?.visibleFrame.height ?? 800) - 60

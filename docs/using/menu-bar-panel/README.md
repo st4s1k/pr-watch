@@ -25,7 +25,10 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
   check menu (**every 1m ▾**, a moon after hours; the working hours are in its menu), then **Check now** and the
   pause icon. Pause asks as on the dashboard (*1 hour* or *until I resume*), inside the panel; paused, it is an amber
   play icon and a click resumes. Paused: Check now is grey. Pressed, the state says "Checking" until it answers.
-- **The state**, under a thin line: "2 min ago", "Checking", "Paused since 21:50 · until 22:50", "Can't reach …",
+- **A question** (Pause, Shut down, Stop, Quit while a review runs) opens under the first line, in place of the
+  state and the counts: the question, one short line, then its answers as menu rows, Cancel last. ↵ picks the one
+  marked ↵, esc or a click outside cancels, ↑ ↓ move between them; Shut down and Quit are red.
+- **The state**, between two thin lines: "2 min ago", "Checking", "Paused since 21:50 · until 22:50", "Can't reach …",
   in full, on a second line when long. As the panel opens it says "Updating…" until fresh data comes (3 s at most),
   never an old "data from".
 - **Four counts**: **your turn**, **reviewing**, **queued**, **my PRs** (blue while some have open findings). A click
@@ -52,7 +55,7 @@ Only Open the dashboard, Settings and Logs open a window.
 4. **Queued** picked: what reviews next, in order.
 5. **My PRs** picked: yours and their private review.
 6. **Errors**, inside the panel.
-7. **Power**: the question first.
+7. **Power**: the question first, as menu rows.
 8. **Paused**: no checks until you resume.
 9. **Shut down**: nothing runs until Power on.
 

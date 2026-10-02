@@ -44,19 +44,20 @@ Off: **off: the same at any hour** and one **check every** list.
 - **Manual**: no PR check by itself, not even at login. Only **Check now** checks, and **Pause** turns that off too.
   Updates still run on their own schedule.
 
-**Turn the watcher off.** **Shut down**, first in the controls row: no PR checks, no reviews, no updates, also after a
-restart, until **Power on**.
+**Turn the watcher off.** The power button, first in the controls row, is red while PR Watch runs: a click asks
+first, then shuts it down: no PR checks, no reviews, no updates, also after a restart. Shut down, the button is
+green: a click powers it on, without asking.
 
 **Quit the app.** Quit (⌘Q, the menus, the panel) stops everything as Shut down does, then quits: the watcher, the
 review sessions and the dashboard. A running review is named first (Quit / Cancel). Opening the app again, by hand
 or at login, powers the watcher on, unless you had pressed Shut down before you quit: then it stays off until
 **Power on**.
 
-- It asks first about a review that runs (let it finish, or stop it).
+- It always asks first; with a review running, whether to let it finish or stop it.
 - The dashboard stays open.
 
-**Stop the PR checks for a while.** **Pause** → *1 hour* or *until I resume*: no PR checks or PR
-notifications.
+**Stop the PR checks for a while.** The pause icon → *1 hour* or *until I resume*: no PR checks or PR
+notifications. While paused it shows a play icon: a click resumes.
 
 - It stays paused after a restart and after an update. Updates still run.
 
@@ -309,12 +310,12 @@ reviewed now.
 **A click** opens its panel, in your theme:
 
 - The watcher's state and time, ending with the dashboard's interval pill (**every 1m ▾**, its menu, the moon
-  after hours); **Check now**, **Pause** / **Resume**, and the two switches.
+  after hours); **Check now**, the pause / play icon, and the two switches.
 - **Your turn**, **Ready for your approval** and **Reviewing now** (its step and progress): 5 rows each, with
   **Review**, **Approve** or **Terminal**.
 - The **Review line**, compact: the pass running, then the PRs in line; a row opens its card on the dashboard.
 - A new release, with **Update**.
-- At the foot: **Dashboard**, **Logs**, **Errors**, **Settings** and **Quit**.
+- At the foot: **Dashboard**, **Logs**, **Errors**, **Settings** and a red **Quit**.
 
 **A right click** (or Control-click) opens the plain menu: **Open Dashboard**, **Check Now**, **Pause** / **Resume**,
 **Settings…** and **Open at Login** (on from the first launch).

@@ -336,8 +336,8 @@ class Pages(unittest.TestCase):
         box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}", box=box)
-        self.assertEqual(page.js("[$('controls').firstElementChild.id, $('powerBtn').textContent, $('powerBtn').querySelector('span').offsetWidth > 0]"),
-                         ["powerBtn", "Shut down", True], "with its words where the row has room")
+        self.assertEqual(page.js("[$('controls').firstElementChild.id, $('powerBtn').getAttribute('aria-label')]"),
+                         ["powerBtn", "Shut down"])
         page.js("state.background = Object.assign({}, state.background, {running: ['api#214']}); 0")
         page.click("#powerBtn")
         page.wait("document.getElementById('dialog').classList.contains('open')")
@@ -355,16 +355,87 @@ class Pages(unittest.TestCase):
         self.assertEqual(box.mutations(), [], "nothing posted")
         self.assertRegex(page.js("$('offText').textContent"),
                          r"^The watcher is off since \d\d:\d\d: no PR checks, no reviews, no updates\.$")
-        self.assertEqual(page.js("[$('powerBtn').textContent, $('offStrip').classList.contains('show'), "
+        self.assertEqual(page.js("[$('powerBtn').getAttribute('aria-label'), $('offStrip').classList.contains('show'), "
                                  "$('pausedStrip').classList.contains('show'), $('chip').classList.contains('manual')]"),
                          ["Power on", True, False, True])
+        self.assertEqual(page.js("(b => [b.querySelector('svg').getBoundingClientRect().width, b.getBoundingClientRect().height <= 34,"
+                                 " b.textContent])($('stripPower'))"), [14, True, "Power on"], "the strip's button keeps its words, a small icon")
         greyed = "[...document.querySelectorAll('#controls > :not(#powerBtn):not(.sep), #everyPick')].map(e => e.inert && getComputedStyle(e).opacity)"
         self.assertEqual(set(page.js(greyed)), {"0.45"})
         page.click("#stripPower")
         page.wait("document.getElementById('toastText').textContent === 'Watcher on, checking now'")
-        self.assertEqual(page.js("[$('powerBtn').textContent, $('offStrip').classList.contains('show')]"), ["Shut down", False])
+        self.assertEqual(page.js("[$('powerBtn').getAttribute('aria-label'), $('offStrip').classList.contains('show')]"), ["Shut down", False])
         self.assertEqual(set(page.js(greyed)), {False})
         self.assertEqual(page.errors(), [])
+
+    def test_power_and_pause_are_icon_buttons_and_quit_is_red(self):
+        """Power and Pause show an icon, no words; their names are in the aria-label and the title. Power is red while
+        PR Watch runs (a click shuts it down, and always asks first, also with nothing running: Cancel changes
+        nothing), green while shut down (a click powers it on, without asking); readable in every theme. Pause shows
+        a pause icon while checks run, a play icon while paused. The panel's Quit is red."""
+        page = self.page()
+        page.js("window.asked = []; window.realPost = post; post = (path, body) => (asked.push(body.action),"
+                " Promise.resolve({ok: true, message: body.action})); 0")
+        look = ("(b => [b.textContent.trim(), b.getAttribute('aria-label'), b.title, b.classList.contains('on'),"
+                " b.querySelectorAll('svg').length, Math.round(b.getBoundingClientRect().height)])")
+        height = page.js("Math.round($('runBtn').getBoundingClientRect().height)")
+        self.assertEqual(page.js(f"{look}($('powerBtn'))"),
+                         ["", "Shut down", "Shut down: no checks, reviews or updates until you power it on", False, 1, height])
+        self.assertEqual(page.js(f"{look}($('pauseBtn'))"),
+                         ["", "Pause", "Pause: no PR checks or notifications until you resume", False, 1, height])
+        self.assertEqual(page.js("$('pauseBtn').querySelectorAll('svg rect').length"), 2, "the pause icon: two bars")
+        self.assertEqual(page.js("getComputedStyle($('pauseBtn')).color === getComputedStyle($('gearBtn')).color"
+                                 " || getComputedStyle($('pauseBtn')).color === getComputedStyle(document.body).color"), True,
+                         "in the header's normal colour")
+        page.click("#powerBtn")                            # nothing running: it still asks
+        page.wait("$('dialog').classList.contains('open')")
+        self.assertEqual(page.js("[$('dlgTitle').textContent, document.activeElement.textContent, $('dlgB1').textContent,"
+                                 " $('dlgB1').classList.contains('danger'), !!document.querySelector('input[name=dlgReview]')]"),
+                         ["Shut down PR Watch?", "Cancel", "Shut down", True, False])
+        self.assertIn("No checks, reviews or updates until you power it on", page.js("$('dlgSub').textContent"))
+        page.click("#dlgB0")                               # Cancel
+        page.wait("!$('dialog').classList.contains('open')")
+        self.assertEqual(page.js("[asked, !!state.watcher.off, $('powerBtn').getAttribute('aria-label')]"), [[], False, "Shut down"],
+                         "Cancel changes nothing")
+        page.js("state.watcher.off = {since: new Date().toISOString()}; state.watcher.paused = null; render(); 0")
+        self.assertEqual(page.js(f"{look}($('powerBtn'))")[:4],
+                         ["", "Power on", page.js("$('powerBtn').title"), True])
+        self.assertTrue(page.js("$('powerBtn').title.startsWith('Power on: checks, reviews and updates start again')"))
+        colours = ("(b => { const c = getComputedStyle(b), probe = n => { const e = document.createElement('i');"
+                   " e.style.color = `var(${n})`; document.body.append(e); const v = getComputedStyle(e).color; e.remove(); return v; };"
+                   " return [c.color, c.backgroundColor, c.borderTopColor, probe('--red'), probe('--red-bg'), probe('--green'),"
+                   " probe('--green-bg'), probe('--panel')]; })($('powerBtn'))")
+        for theme in THEMES:
+            for off in (False, True):
+                with self.subTest(theme=theme, off=off):
+                    page.js(f"applyTheme('{theme}'); state.watcher.off = {'{since: new Date().toISOString()}' if off else 'null'}; render(); 0")
+                    page.js("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")   # the transition
+                    ink, fill, edge, red, red_bg, green, green_bg, panel = page.js(colours)
+                    self.assertEqual([ink, fill, edge], [green, green_bg, green] if off else [red, red_bg, red])
+                    self.assertGreaterEqual(contrast(hexed(ink), hexed(fill)), 4.5)
+                    self.assertGreaterEqual(contrast(hexed(edge), hexed(panel)), 3, "the button's edge shows on the row")
+        page.js("applyTheme('auto'); state.watcher.off = null; render(); 0")
+        page.click("#powerBtn")
+        page.wait("$('dialog').classList.contains('open')")
+        page.click("#dlgB1")                               # Shut down
+        page.wait("asked.length === 1")
+        page.wait("$('powerBtn').classList.contains('on')")
+        page.click("#powerBtn")                            # Power on: no question
+        page.wait("asked.length === 2")
+        self.assertEqual(page.js("[asked, $('dialog').classList.contains('open')]"), [["shutdown", "power-on"], False])
+        page.js("state.watcher.off = null; state.watcher.running = true; state.watcher.paused = {since: new Date().toISOString(), until: null};"
+                " render(); 0")
+        self.assertEqual(page.js(f"{look}($('pauseBtn'))")[:5], ["", "Resume", "Resume: checks start again now", False, 1])
+        self.assertEqual(page.js("[$('pauseBtn').querySelectorAll('svg rect').length, $('pauseBtn').querySelectorAll('svg path').length,"
+                                 " $('pauseBtn').classList.contains('primary')]"), [0, 1, False], "the play icon")
+        page.js("state.watcher.paused = null; render(); 0")
+        self.assertEqual(page.js("[$('pauseBtn').getAttribute('aria-label'), $('pauseBtn').querySelectorAll('svg rect').length]"), ["Pause", 2])
+        self.assertEqual(page.errors(), [])
+        panel = self.panel()
+        self.assertEqual(panel.js("$('panelQuit').hidden = false, (e => { const i = document.createElement('i'); i.style.color = 'var(--red)';"
+                                  " document.body.append(i); const red = getComputedStyle(i).color; i.remove();"
+                                  " return getComputedStyle(e).color === red; })($('panelQuit'))"), True, "Quit stops everything: red")
+        self.assertEqual(panel.js("[$('pauseBtn').textContent.trim(), $('pauseBtn').getAttribute('aria-label')]"), ["", "Pause"])
 
     def test_my_prs_shows_the_findings_per_file_copies_them_as_prompts_and_keeps_the_marks(self):
         """My PRs (#my-prs): your own PRs with their private review. Findings per file (the problem, the fix, the line
@@ -871,7 +942,7 @@ class Pages(unittest.TestCase):
         flag = os.path.join(self.box.state, ".pr-watchd.check-now")
         self.addCleanup(lambda: os.path.exists(flag) and os.remove(flag))   # nothing takes it here (no job runs)
         page.js("window.slow = post; post = (path, body) => new Promise(go => setTimeout(go, 3000)).then(() => slow(path, body)); 0")
-        seen = "[$('pauseBtn').textContent, $('chipText').textContent]"
+        seen = "[$('pauseBtn').getAttribute('aria-label'), $('chipText').textContent]"
         page.click("#pauseBtn")
         page.wait("document.getElementById('dialog').classList.contains('open')")
         page.click("#dlgB2")                               # Until I resume
@@ -887,7 +958,7 @@ class Pages(unittest.TestCase):
         page.wait("window.landed")
         self.assertEqual(page.js(seen), ["Pause", "resumed · checking now"], "the older status (paused) is dropped")
         page.wait("document.getElementById('toastText').textContent === 'Watcher running, checking now'")
-        self.assertEqual(page.js("[$('pauseBtn').textContent, state.watcher.paused, state.watcher.asked]"), ["Pause", None, True])
+        self.assertEqual(page.js("[$('pauseBtn').getAttribute('aria-label'), state.watcher.paused, state.watcher.asked]"), ["Pause", None, True])
         self.assertTrue(os.path.exists(flag), "Resume asked for a check")
         self.pick(page, 900)
         self.assertEqual(page.js("$('everyBtn').textContent"), "every 15m▾")
@@ -899,10 +970,10 @@ class Pages(unittest.TestCase):
         page.wait("document.getElementById('dialog').classList.contains('open')")
         page.click("#dlgB2")
         page.wait("document.getElementById('toastText').textContent === 'refused'")
-        page.wait("document.getElementById('pauseBtn').textContent === 'Pause'")
+        page.wait("document.getElementById('pauseBtn').getAttribute('aria-label') === 'Pause'")
         page.js("post = () => new Promise(() => {}); Object.assign(state.watcher, {interval: 0, paused: {since: new Date().toISOString(),"
                 " until: null}}); state.health = {level: 'grey', kind: 'paused', text: 'Paused', since: state.watcher.paused.since}; resume()")
-        self.assertEqual(page.js("[state.watcher.asked, $('pauseBtn').textContent]"), [False, "Pause"], "Manual: no check asked")
+        self.assertEqual(page.js("[state.watcher.asked, $('pauseBtn').getAttribute('aria-label')]"), [False, "Pause"], "Manual: no check asked")
         self.assertRegex(page.js("$('chipText').textContent"), r"^manual · ")
         self.assertEqual(page.errors(), [])
 
@@ -3985,7 +4056,7 @@ class Pages(unittest.TestCase):
         page.wait("document.getElementById('dialog').classList.contains('open')")
         page.click("#dlgB2")                               # Until I resume
         self.assertEqual(page.wait("document.getElementById('toastText').textContent === "
-                                   "'Watcher paused until you resume' && $('pauseBtn').textContent"), "Resume")
+                                   "'Watcher paused until you resume' && $('pauseBtn').getAttribute('aria-label')"), "Resume")
         self.assertEqual(page.js(button(215)), "Queuing…", "the card's own request is still on its way")
         page.wait("(document.querySelector('#pr-api-215 .bgline.refused') || {}).textContent")
         page.click("#pauseBtn")                            # Resume
@@ -4883,7 +4954,7 @@ class Pages(unittest.TestCase):
                         page.js(f"look = [{auto}, {str(paused).lower()}, {json.dumps(per_day)}]; renderHeader()")
                         rows, right = self.rows_at(page, width)
                         with self.subTest(width=width, auto=name, paused=paused, per_day=per_day):
-                            self.assertEqual(page.js("$('pauseBtn').textContent"), "Resume" if paused else "Pause")
+                            self.assertEqual(page.js("$('pauseBtn').getAttribute('aria-label')"), "Resume" if paused else "Pause")
                             self.assertEqual(len(rows["controls"]), 1, f"one line: {rows['controls']}")
                             self.assertEqual([list(line) for line in rows["tabs"]], [["tabs"] + self.LINKS])
                             self.assertEqual(rows["tabs"][0]["errorsBtn"][1], right, "Errors at the right end")

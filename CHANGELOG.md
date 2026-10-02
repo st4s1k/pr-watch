@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.55.0 · 2026-10-02
 
 ### My PRs: a changed description counts as new
 - **Fixed** A PR of yours whose title or description changed since its private review gets a new one, after the

@@ -53,23 +53,28 @@ item says its size and kind after its title; a new item goes in by the same rule
    for the text, but needs a delimiter line under the top row with buttons". Dashboard row: Check now, Pause | switches,
    Power at the far right. Panel: line 1 buttons only (Power, interval, Check now, Pause), a delimiter, then the status in
    full on its own line; the Pause checks switch goes. Spec: `~/Workspace/pr-watch-tools/specs/rowpower.md`.
-3. **Open terminal reopens a closed review session, with its memory.** *(M · feature)* The maintainer: "I want to be able
+3. **Workers: a ring with the number and ▲▼, next to each queue's title.** *(S · polish)* The maintainer: "a big number
+   and arrows up/down like OpenShift pod number configuration near the title of the queue (up/down) N workers", picked A.
+   Each queue's head shows a ring with the number (one arc per worker, blue busy, grey free), "workers · N busy" and ▲▼;
+   ▲ asks first (usage), ▼ never. Look: `~/Workspace/pr-watch-tools/specs/workers-accepted.png` (A). Spec:
+   `~/Workspace/pr-watch-tools/specs/workerring.md`.
+4. **Open terminal reopens a closed review session, with its memory.** *(M · feature)* The maintainer: "I want to be able
    to resume any session (under the hood) that had a terminal just by clicking open terminal, and if it was closed, resume
    it", then "the new session is priority". Closed sessions reopen with `claude --resume` in their folder; a newer session
    always wins: pr-watch's hook refuses any change from an older one and says to close and reopen; Export saves any
    session's history as Markdown. Spec: `~/Workspace/pr-watch-tools/specs/resumeterm.md`.
-4. **Open channel: the review that found the problems talks to the session that fixes them.** *(M · feature)* The
+5. **Open channel: the review that found the problems talks to the session that fixes them.** *(M · feature)* The
    maintainer: "press open channel and get a line to copy ... the opened channel should contain the problems", "what's the
    point in opening a channel if nobody joins?". On a My PRs card with findings, Open channel writes the channel with the
    findings, copies `/open-channel join <name>` at once, and the review's own session joins (reopened with its memory when
    it had closed) and stays open while the channel is. Spec: `~/Workspace/pr-watch-tools/specs/minechannel.md`.
-5. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+6. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
    be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
    confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
    sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it
    does; Undo last save lists only what it changes (old → new) and asks with a red button. Spec:
    `~/Workspace/pr-watch-tools/specs/settingsfoot.md`.
-6. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (from another session): "need a job that will
+7. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (from another session): "need a job that will
    monitor main changes, fetch periodically, and if main moved, rebase open PRs", "I think it should be a part of that
    app instead". A switch in the controls row and the panel, and per repo, off by default, and Rebase now per PR or for all behind: a PR of mine behind main is rebased in its own worktree, checked, pushed with
    lease and commented; conflicts, a failed check, foreign or unpushed commits skip in red with the prompt. Changes the

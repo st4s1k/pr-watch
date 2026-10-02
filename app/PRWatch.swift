@@ -255,6 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         listenForUninstall()
         buildMainMenu()
         buildWindow()
+        status.isVisible = true                           // an icon hidden by an older version's Quit comes back
         status.button?.image = menuBarIcon()
         status.button?.imagePosition = .imageLeft
         status.button?.target = self                      // a click: the panel; a right click: the menu
@@ -577,7 +578,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         closePanel()
         logsWindow?.orderOut(nil)
         window.orderOut(nil)
-        status.isVisible = false
+        // removed, never isVisible = false: macOS keeps that in the app's defaults and the next launch had no icon
+        NSStatusBar.system.removeStatusItem(status)
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/bash")
         task.arguments = [home + "/bin/pr-watch-ctl.sh", "quit"]

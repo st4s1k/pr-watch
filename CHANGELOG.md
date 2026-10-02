@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The menu-bar icon comes back after Quit
+- **Fixed** After Quit and reopening the app, the menu-bar icon was missing, so its panel could not be opened. Quit now
+  takes the icon away without macOS remembering it as hidden, and every launch shows it; an install where it went
+  missing gets it back at its next launch.
+
 ## v1.52.0 · 2026-10-02
 
 ### Reviews at once: choose how many run side by side, per queue

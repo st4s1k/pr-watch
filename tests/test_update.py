@@ -1084,8 +1084,8 @@ class SkillEdits(Copies):
             self.assertTrue(source.read().endswith("\nmy edit\n"))
 
 
-class PausedOrManual(Copies):
-    """Pause and Manual stop the PR checks, never updates: the watcher's starts then run the update step alone, on its
+class InManual(Copies):
+    """Manual stops the PR checks, never updates: the watcher's starts then run the update step alone, on its
     schedule (update_check_interval 6 h, on the clock the test moves: PR_WATCH_NOW), and read or post nothing on
     GitHub. The remote has v1.1.0; the installed copy runs v1.0.0."""
 
@@ -1096,10 +1096,13 @@ class PausedOrManual(Copies):
         self.label = f"gui/{os.getuid()}/test.pr-watch.{self.box.id}"
         self.launchctl = self.box.env["PR_WATCH_LAUNCHCTL"]         # the fake one
 
-    def pause(self):
-        """Paused until Resume. Returns the pause file."""
-        self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "prwatch.py"), "pause-write", "0"])
-        return self.box.state_file(".pr-watchd.paused")
+    def manual(self):
+        """Manual: only Check now checks PRs."""
+        self.box.edit_config(lambda c: c.update(check_interval=0))
+
+    def every(self):
+        with open(self.box.config) as source:
+            return json.load(source)["check_interval"]
 
     def at(self, hours):
         """The clock `hours` from now (PR_WATCH_NOW)."""
@@ -1126,21 +1129,21 @@ class PausedOrManual(Copies):
         """Waits until the jobs the fake launchctl started have ended."""
         self.assertTrue(self.box.wait_for(lambda: not any(alive(pid) for pid in self.box.jobs()), timeout=150))
 
-    def test_paused_it_installs_posts_nothing_and_stays_paused(self):
+    def test_in_manual_it_installs_posts_nothing_and_stays_manual(self):
         self.box.edit_config(lambda c: c.update(auto_update=True))
-        paused = self.pause()
+        self.manual()
         result = self.cycle()
         self.assertEqual(self.head(), self.v11, result.stdout + result.stderr)
         self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])
         self.no_pr_check()
-        self.assertEqual(self.box.state_file(".pr-watchd.paused"), paused, "still paused, since the same time")
+        self.assertEqual(self.every(), 0, "still Manual")
         done = [prwatch.activity(line.split(" ", 1)[1]) for line in self.box.state_file("actions.log").splitlines()]
         self.assertEqual([said["short"] for said in done if said and said["kind"] == "update"],
                          ["Updated by itself v1.0.0 → v1.1.0"], "in the Activity panel")
 
-    def test_paused_without_auto_update_it_only_looks(self):
+    def test_in_manual_without_auto_update_it_only_looks(self):
         """auto_update off: a look and one notification, nothing installed; the next look after 6 h."""
-        self.pause()
+        self.manual()
         self.cycle()
         self.assertEqual((self.head(), self.texts()), (self.v1, ["Update available: v1.1.0"]))
         self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
@@ -1150,7 +1153,6 @@ class PausedOrManual(Copies):
         self.assertEqual(self.saved()["newVersion"], "v1.2.0")
         self.assertEqual((self.head(), self.texts()), (self.v1, ["Update available: v1.1.0", "Update available: v1.2.0"]))
         self.no_pr_check()
-        self.assertNotEqual(self.box.state_file(".pr-watchd.paused"), "")
 
     def test_manual_updates_on_their_schedule_without_a_pr_check(self):
         """Manual: the LaunchAgent starts the watcher every 5 min (here: a kickstart that Check now did not ask for,
@@ -1178,7 +1180,7 @@ class PausedOrManual(Copies):
         """While Update on the dashboard installs (it holds the update lock), the watcher's automatic update leaves it
         to that one: no second install, no notification, nothing recorded. The next start installs what is left."""
         self.box.edit_config(lambda c: c.update(auto_update=True))
-        self.pause()
+        self.manual()
         with open(os.path.join(self.box.state, ".update.lock"), "w") as held:
             fcntl.flock(held, fcntl.LOCK_EX)
             self.cycle()
@@ -1189,42 +1191,34 @@ class PausedOrManual(Copies):
         self.assertEqual(self.head(), self.v11)
         self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])
 
-    def test_an_update_keeps_the_pause_and_the_watcher_loaded(self):
-        """Pause keeps the watcher loaded, and the pause stays through an update that reloads it (its plist changed).
-        A pause from before this, which took the watcher out of launchd and disabled it, is loaded again by the next
-        update, still paused. A watcher stopped with no pause stays stopped."""
+    def test_an_update_moves_a_pause_from_before_to_manual_and_loads_it(self):
+        """Pause is gone. A pause an older version left (which took the watcher out of launchd and disabled it) is
+        Manual after the next update: check_interval 0, the Manual plist (every 5 min, no check at load), loaded
+        again, the page's one note kept. A watcher stopped with no pause stays stopped."""
         quiet = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
         self.install()
-        paused = self.box.run([os.path.join(self.installed, "bin", "pr-watch-ctl.sh"), "pause"], env=quiet)
-        self.assertEqual(paused.stdout.strip(), "Watcher paused until you resume")
-        paused = self.box.state_file(".pr-watchd.paused")
-        self.assertTrue(self.loaded(), "a pause keeps the watcher loaded")
-        self.assertNotIn("disable", [call[0] for call in self.box.launchctl()])
+        with open(os.path.join(self.box.state, ".pr-watchd.paused"), "w") as out:
+            json.dump({"since": "2030-01-01T10:00:00Z", "until": None}, out)
+        self.box.run([self.launchctl, "bootout", self.label])   # a pause from before
+        self.box.run([self.launchctl, "disable", self.label])
 
         def apply():
             done = self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "apply"], env=quiet,
                                 cwd=self.installed)
             return json.loads(done.stdout)["steps"]
-        with open(os.path.join(self.src, "launchd", "pr-watch.plist.template"), "a") as out:
-            out.write("<!-- v1.2.0 -->\n")                # the release changes the LaunchAgent
         self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
-        before = len(self.box.launchctl())
         self.assertIn("watcher reloaded", apply())
-        self.assertEqual([call[0] for call in self.box.launchctl()[before:] if call[0] != "print"], ["bootout", "bootstrap"])
-        self.assertEqual((self.loaded(), self.box.state_file(".pr-watchd.paused")), (True, paused))
-        self.box.run([self.launchctl, "bootout", self.label])   # a pause from before
-        self.box.run([self.launchctl, "disable", self.label])
+        self.assertEqual((self.loaded(), self.box.state_file(".pr-watchd.paused"), self.every()), (True, "", 0))
+        with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"),
+                  "rb") as source:
+            job = plistlib.load(source)
+        self.assertEqual((job["StartInterval"], job["RunAtLoad"]), (300, False), "Manual's own plist")
+        self.assertIn('"interval": 60', self.box.state_file(".pr-watchd.pause-note"))
+        self.box.run([self.launchctl, "bootout", self.label])   # stopped by hand, no pause
         v130 = section("v1.3.0", "2030-01-04", ("A fourth change", "Even more."))
         self.commit("v4", v130, V120, V110, V100, tag="v1.3.0", push=True)
-        self.assertIn("watcher reloaded", apply())
-        self.assertEqual((self.loaded(), self.box.state_file(".pr-watchd.paused")), (True, paused))
-        self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "prwatch.py"), "pause-clear"])
-        self.box.run([self.launchctl, "bootout", self.label])   # stopped by hand, not paused
-        self.commit("v5", section("v1.4.0", "2030-01-05", ("A fifth change", "Still more.")), v130, V120, V110, V100,
-                    tag="v1.4.0", push=True)
         self.assertIn("watcher unchanged", apply())
         self.assertFalse(self.loaded(), "an update does not start a watcher someone stopped")
-
 
     def test_an_update_keeps_a_watcher_you_shut_down_off(self):
         """Shut down stops updates too, but an update by hand (Update, or the app's own) must not power it on: the new
@@ -1264,7 +1258,7 @@ class PausedOrManual(Copies):
         self.assertEqual((done.returncode, result["ok"], result["updated"], self.head() != self.v11), (1, False, True, True))
         self.assertIn(f"watcher reload FAILED: {failure}", result["steps"])
         self.assertEqual(result["message"], f"updated v1.0.0 -> v1.2.0, but it did not finish: the watcher could not be "
-                                            f"loaded again ({failure}). Press Resume; if it fails again: ⚙ Settings → "
+                                            f"loaded again ({failure}). Press Power on; if it fails again: ⚙ Settings → "
                                             "Re-run setup → Install")
         self.assertEqual([(r["source"], r["severity"], r["message"]) for r in prwatch.read_errors(self.box.state)],
                          [("background job", "critical", f"The watcher is not loaded: {failure}")],
@@ -1295,17 +1289,16 @@ class QuickLook(Copies):
     """A new release arrives within 5 minutes: between two full looks (6 h), the watcher asks GitHub for the release
     list every 5 min with the last answer's ETag (If-None-Match). Unchanged is a 304 and nothing more; a changed list
     runs the full look at once, and a new release is announced as any. The installed copy's remote reads as
-    github.com/acme/pr-watch (git reaches it as the local remote.git, through url.insteadOf); paused, so no start
-    checks PRs. On the clock the test moves (PR_WATCH_NOW)."""
+    github.com/acme/pr-watch (git reaches it as the local remote.git, through url.insteadOf); in Manual, so no
+    start checks PRs. On the clock the test moves (PR_WATCH_NOW)."""
 
     def setUp(self):
         super().setUp()
         address = "https://github.com/acme/pr-watch.git"
         self.git(self.installed, "remote", "set-url", "origin", address)
         self.git(self.installed, "config", f"url.{self.remote}.insteadOf", address)
-        self.box.edit_config(lambda c: c.update(update_check_interval=21600,
+        self.box.edit_config(lambda c: c.update(update_check_interval=21600, check_interval=0,
                                                 working_hours={"from": "00:00", "to": "00:00"}))
-        self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "prwatch.py"), "pause-write", "0"])
         self.listed("v1.0.0")
 
     def listed(self, *tags):
@@ -1347,8 +1340,7 @@ class QuickLook(Copies):
         self.assertEqual(self.start(200), [], "updates off: no quick look either")
 
     def test_a_start_between_two_checks_looks_when_the_look_is_due(self):
-        """Not paused, a check every hour: the 10 s tick starts the update step alone when the quick look is due."""
-        os.remove(os.path.join(self.box.state, ".pr-watchd.paused"))
+        """Not in Manual, a check every hour: the 10 s tick starts the update step alone when the quick look is due."""
         self.box.edit_config(lambda c: c.update(check_interval=3600))
 
         def tick(minutes):

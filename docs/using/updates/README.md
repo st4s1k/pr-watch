@@ -14,13 +14,13 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
   once, when that is safe; when not (a review or another update runs), it says why and the Update button stays.
 - **The version** in the header (`v1.50.0`): a click shows **What's new** in it. A dot after it: auto-update is on.
 - **Auto-update**: ⚙ Settings → [Updates](../../configuration/updates/README.md) → **Install updates
-  automatically**. Off by default. On, a new release installs by itself, also while paused or in Manual, never while
+  automatically**. Off by default. On, a new release installs by itself, also in Manual, never while
   a review runs.
 
 ## When it looks
 
 When the dashboard starts, then every 6 hours, and a quick look every 5 minutes and right after the Mac wakes. A new
-release shows within 5 minutes. Pause and Manual stop the PR checks, never updates.
+release shows within 5 minutes. Manual stops the PR checks, never updates.
 
 ## The restart
 

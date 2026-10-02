@@ -23,8 +23,8 @@ while someone looks at it.
     GET  /api/summary      what the desktop app's menu bar shows, with no GitHub call: {configured, yourTurn (the
                            PRs waiting for your review pass at the watcher's last good check of each repo, less
                            those under review, "Reviewing now": claimed here, or with a live lock on the
-                           dashboard's last cards), paused, off (the icon's amber pause and red power badges), since
-                           (paused or shut down since "21:50", for its tooltip, or null), manual (check_interval 0:
+                           dashboard's last cards), off (the icon's red power badge), since
+                           (shut down since "21:50", for its tooltip, or null), manual (check_interval 0:
                            the icon greys), checking, critical (an open critical error: a red dot on the icon),
                            update (a newer release, or null)}
     GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age,
@@ -37,9 +37,11 @@ while someone looks at it.
     POST /api/action       {"action": "shutdown" [, "review": "finish"|"stop"] | "power-on"}:
                            Shut down stops everything (PR checks, reviews, updates; the job disabled and booted
                            out, off after a restart too, <state_dir>/.pr-watchd.off); "stop" ends the running
-                           background passes as Stop does. Power on loads it again and checks at once (Manual or paused: none), or
-                           {"action": "pause" [, "seconds": 3600] | "resume" | "run" | notify-on|notify-off|
-                                      auto-review-on|auto-review-off}, or
+                           background passes as Stop does. Power on loads it again (also one not loaded) and checks at once
+                           (Manual: none), or
+                           {"action": "run" | notify-on|notify-off|auto-review-on|auto-review-off}, or
+                           {"action": "pause-note-seen"}: the one note that a pause from before is Manual now is
+                           closed, or
                            {"action": "reveal-log", "name": "events"|"actions"}: shows that log in Finder (open -R;
                            a log not written yet: the state folder), the Logs window's second way, or
                            {"action": "reveal-logs"}: the state folder, where the logs are, in Finder (the Errors
@@ -56,7 +58,7 @@ while someone looks at it.
                            line for a background pass, decided as its event would be, at any hour (the working hours
                            never hold it; with nothing new since its last pass, over the size or the daily limit
                            it does not start: the message says so), and started at once when its queue has a free slot
-                           and the watcher is not paused; a PR in line already is sent to the front (Go first), or
+                           and the watcher is not shut down; a PR in line already is sent to the front (Go first), or
                            {"action": "review-mine", "repo": "<short name>", "pr": <number>}: the My PRs page's Review
                            now: a private review of your own PR (bin/selfreview.py, nothing goes to GitHub), put in
                            line as Review now puts another's, or
@@ -85,7 +87,7 @@ while someone looks at it.
                            (only this and Install move the watcher between copies).
                            "run" waits for the check to finish and says what it did ("api #209: reply from james",
                            "nothing new"); pressed while a check runs, it waits for the one right after that; it is
-                           refused while paused.
+                           refused while shut down.
     GET  /api/config       config.json as saved (paths not expanded), the defaults of the keys it leaves out, the
                            rules Settings checks as you type (the ones Save applies), and what is wrong in it now
                            ("errors", as Save would say it, GitHub not asked)
@@ -147,8 +149,8 @@ while someone looks at it.
                            it). With auto_update on and a newer release: "install": true (the page then
                            installs it through POST /api/update), or "notNow": why not now (a review or an update
                            runs, local changes, diverged), and the Update button stays. The server also looks once when it starts, unless update_check_interval is 0 (in
-                           Manual too); the watcher announces what that finds, at its next start (also while
-                           paused, and in Manual).
+                           Manual too); the watcher announces what that finds, at its next start (also in
+                           Manual).
     POST /api/update       fast-forwards this repo to the newest release (bin/update.py apply; the desktop app:
                            swaps in the release's app), then restarts on the same port and token
     GET  /api/setup/state  what the wizard needs: checks, gh hosts, current config, paths,
@@ -215,7 +217,7 @@ method, phone, note}; null when the file is missing or empty, and the button is 
 "support" too. Nothing is sent anywhere.
 
 What fails here goes to errors.log too (prwatch.report): a repo GitHub does not answer, a Settings save, launchctl
-(Pause, Resume, Check now, a reloaded watcher), the setup's install, uninstall and permission rules, updates, and a
+(Shut down, Power on, Check now, a reloaded watcher), the setup's install, uninstall and permission rules, updates, and a
 setup request that breaks.
 """
 import fcntl
@@ -269,7 +271,7 @@ CACHE_SECONDS = 20
 STALE_SECONDS = 120                                  # the page greys out data older than this
 LOCK_SLOW, LOCK_STUCK = 300, 600                     # a "reviewing" lock with no update for this long
 AGE_OLD = 3 * 3600                                   # a card's age turns amber after this
-ACTIONS = {"pause": "pause", "resume": "resume", "run": "run", "shutdown": "shutdown", "power-on": "power-on",
+ACTIONS = {"run": "run", "shutdown": "shutdown", "power-on": "power-on",
            "notify-on": "notify-on", "notify-off": "notify-off",
            "auto-review-on": "auto-review-on", "auto-review-off": "auto-review-off",
            "auto-rebase-on": "auto-rebase-on", "auto-rebase-off": "auto-rebase-off"}
@@ -291,7 +293,7 @@ os.environ["PATH"] = os.environ.get("PATH", "/usr/bin:/bin:/usr/sbin:/sbin") + "
 os.environ["PR_WATCH_CONFIG"] = prwatch.config_path()     # the helper scripts read the same config
 
 SETTINGS = LABEL = WATCH_DIR = PLIST = RUNFILE = ICON_POKE = None
-ICON_ACTIONS = ("pause", "resume", "shutdown", "power-on", "run", "hours", "interval")   # what the menu-bar icon shows
+ICON_ACTIONS = ("shutdown", "power-on", "run", "hours", "interval")   # what the menu-bar icon shows
 
 
 def use_settings(config):
@@ -443,7 +445,7 @@ def watcher(config=None):
     return {"running": running, "installed": os.path.exists(PLIST), "elsewhere": prwatch.watcher_elsewhere(config),
             "lastCheck": last, "lastFinished": prwatch.read_health(config).get("finishedAt"), "lastEnd": end,
             "secondsAgo": ago, "interval": prwatch.interval_of(config), "checking": checking, "afterHours": slow,
-            "paused": prwatch.pause_state(config), "off": prwatch.off_state(config),
+            "off": prwatch.off_state(config), "pauseNote": prwatch.pause_note(config),
             "asked": os.path.exists(os.path.join(WATCH_DIR, prwatch.CHECK_NOW_FILE)),
             "notify": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-notify"))}
 
@@ -468,31 +470,23 @@ def failing_text(names, kinds, every=False):
 
 
 def health_of(w, health, now=None, fetch=None, looks=False, hosts=None):
-    """One chip for the header: {"level": green|amber|red|grey, "kind": ok|down|paused|plain, "text",
+    """One chip for the header: {"level": green|amber|red|grey, "kind": ok|down|off|plain, "text",
     "since", "detail"}. The page adds the times: "GitHub down since 14:02", and "OK · 30 s ago" from the
     watcher's last finished check (lastFinished), or "checking now" alone while a check runs. Late: no check
     started an interval after the last one ended (secondsAgo, watcher()).
     `fetch` is the dashboard's own GitHub error ({"repos", "kind", "detail"}, the banner): the chip is
     never green while a repo failed, in the watcher's last check or in the dashboard's own read.
-    `looks`: the watcher looks for updates by itself (update_check_interval > 0), also while paused.
+    `looks`: the watcher looks for updates by itself (update_check_interval > 0), also in Manual.
     `hosts`: each repo's host, named in the tooltip of a chip that cannot reach it. A check that runs long is never
     "Stopped": "Checking… slow", with the hosts it gave up on (health.json "unreachable")."""
     now = now or datetime.now(timezone.utc)
     if w.get("off"):                                      # shut down by you: a choice, never an error
         return {"level": "grey", "kind": "off", "text": "Off", "since": w["off"]["since"],
                 "detail": "Shut down: no PR checks, no reviews, no updates until you press Power on."}
-    if w.get("paused"):
-        stops = "No PR checks, no PR notifications until you resume."
-        if not w.get("running"):                          # a pause of an older version took it out of launchd
-            return {"level": "amber", "kind": "paused", "text": "Paused", "since": w["paused"]["since"],
-                    "until": w["paused"]["until"],
-                    "detail": stops + " The watcher is not loaded, so no update runs either: press Resume."}
-        return {"level": "grey", "kind": "paused", "text": "Paused", "since": w["paused"]["since"],
-                "until": w["paused"]["until"], "detail": stops + (" Updates go on." if looks else "")}
     if not w.get("installed"):
         return {"level": "red", "kind": "plain", "text": "Not installed", "detail": "Run the setup to install the watcher."}
     if not w.get("running"):
-        return {"level": "red", "kind": "plain", "text": "Stopped", "detail": "The watcher is not loaded. Press Resume."}
+        return {"level": "red", "kind": "plain", "text": "Stopped", "detail": "The watcher is not loaded. Press Power on."}
     repos = health.get("repos") or {}
     failing = {name: entry for name, entry in repos.items() if not entry.get("ok")}
     for entry in failing.values():
@@ -1497,8 +1491,8 @@ def menu_summary():
     info = new_code_check(update_info())
     waiting = [(repo["name"], number) for repo in config["repos"]
                for number in (health.get(repo["name"]) or {}).get("waiting") or []]
-    since = (w["off"] or w["paused"] or {}).get("since")    # the icon's tooltip: "paused since 21:50"
-    return {"configured": config_exists(), "paused": bool(w["paused"]), "off": bool(w["off"]),
+    since = (w["off"] or {}).get("since")                # the icon's tooltip: "shut down since 21:50"
+    return {"configured": config_exists(), "off": bool(w["off"]), "paused": False,   # an app from before needs it
             "since": prwatch.when(since) if since else None, "manual": not w["interval"], "checking": w["checking"],
             "critical": prwatch.errors_summary(WATCH_DIR)["worst"] == "critical",
             "yourTurn": sum(1 for key in waiting if key not in reviewing),
@@ -1552,7 +1546,7 @@ def set_whats_new(on):
 
 def look_for_update():
     """One look for a new release when the server starts, as apps do at launch (the watcher looks every
-    update_check_interval, also while paused and in Manual; 0 turns both off). The watcher announces what it finds,
+    update_check_interval, also in Manual; 0 turns both off). The watcher announces what it finds,
     at its next start. A look that breaks goes to the Errors panel (a failed fetch is recorded there by the check
     itself)."""
     try:
@@ -1760,10 +1754,8 @@ def run_check(timeout=150):
     config = prwatch.load()
     if prwatch.off_state(config):
         return False, "The watcher is off: Power on first"
-    if prwatch.pause_state(config):
-        return False, "Resume first"
     if not prwatch.agent_loaded(LABEL):
-        return False, "The watcher is not running: Resume first"
+        return False, "The watcher is not running: Power on first"
     if not check_running.acquire(blocking=False):
         return False, "A check is already running"
     try:
@@ -1772,7 +1764,8 @@ def run_check(timeout=150):
         if result.returncode != 0:
             why = (result.stdout.strip() or result.stderr.strip() or "could not start a check").splitlines()[-1]
             report("background job", "error", f"Check now failed: {why}", result.stderr,
-                   "Press Resume, then Check now again. If it fails again: ⚙ Settings → Re-run setup → Install.")
+                   "Press Shut down, then Power on, then Check now again. If it fails again: ⚙ Settings → Re-run "
+                   "setup → Install.")
             return False, why
         end = time.time() + timeout
         while time.time() < end:
@@ -1876,9 +1869,9 @@ def set_after_interval(seconds):
 
 def set_interval(seconds):
     """A header preset: check_interval in config.json, which the watcher reads at its next start; Manual or back
-    rewrites and reloads the LaunchAgent the way a Settings save does it (follow_config; paused: it checks at the new
-    interval once you resume; not installed: only the config; running another copy: left there). 0 is Manual.
-    Returns (ok, message)."""
+    rewrites and reloads the LaunchAgent the way a Settings save does it (follow_config; not installed: only the
+    config; running another copy: left there). 0 is Manual; an interval picked in Manual also checks at once (Check
+    now's flag), unless shut down. Returns (ok, message)."""
     if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in INTERVAL_PRESETS:
         return False, "not a preset: " + ", ".join(every_text(s) for s in INTERVAL_PRESETS)
     if not config_exists():
@@ -1896,13 +1889,17 @@ def set_interval(seconds):
     use_settings(prwatch.load())
     if not installed:
         return True, every + " once the watcher is installed"
+    off, away = prwatch.off_state(SETTINGS), prwatch.watcher_elsewhere(SETTINGS)
+    back = seconds and not prwatch.interval_of(old) and not off and not away   # out of Manual: a check at once
+    if back:
+        with open(os.path.join(WATCH_DIR, prwatch.CHECK_NOW_FILE), "a"):
+            pass
     done = follow_config(old, SETTINGS)
     if any("left there" in line for line in done):
         return True, f"{every} saved here; {done[0]}"
-    held = prwatch.pause_state(SETTINGS)
-    if prwatch.off_state(SETTINGS):
+    if off:
         return True, every + " once you power the watcher on"
-    return True, every + (" once you resume" if held and held["until"] is None else "")
+    return True, every + (", checking now" if back else "")
 
 
 def set_hours(start, end, on=None):
@@ -1926,8 +1923,7 @@ def follow_config(old, config):
     """The LaunchAgent after a save that changed a setting its plist is made of (PLIST_KEYS), from config `old` to
     `config`. The watcher reads check_interval at each start, so a new interval alone needs no reload. A plist on
     disk that is not the one `config` renders (the label, the state folder, Manual or not changed; or an older
-    version wrote it, as update.reapply finds it), or a watcher that is not loaded (a pause of an older version took
-    it out of launchd), is rewritten and reloaded (reload_agent; one that runs another copy is left there). Returns
+    version wrote it, as update.reapply finds it), or a watcher that is not loaded, is rewritten and reloaded (reload_agent; one that runs another copy is left there). Returns
     what it did."""
     off = prwatch.off_state(old)
     if off and not prwatch.off_state(config):             # a new state folder: the watcher stays off there too
@@ -1969,11 +1965,11 @@ def reload_agent(old_label, config, move=False):
             prwatch.launchctl("enable", f"{domain}/{old_label}")         # no disabled record left for the old one
         return [f"plist rewritten ({config['label']}); the watcher stays off until you power it on"]
     prwatch.launchctl("enable", f"{domain}/{config['label']}")          # a pause of an older version disabled it
-    loaded = prwatch.launchctl("bootstrap", domain, plist)             # also while paused: updates go on
+    loaded = prwatch.launchctl("bootstrap", domain, plist)
     if loaded.returncode != 0:
         problem = "launchctl bootstrap failed: " + loaded.stderr.strip()[:160]
         report("background job", "critical", f"The watcher is not loaded: {problem}", loaded.stderr,
-               "Press Resume. If it fails again: ⚙ Settings → Re-run setup → Install.")
+               "Press Power on. If it fails again: ⚙ Settings → Re-run setup → Install.")
         raise AgentNotLoaded(problem)
     every = int(config["check_interval"])
     return [f"watcher reloaded ({config['label']}, {f'every {every} s' if every else 'manual'})"]
@@ -3716,15 +3712,14 @@ class Handler(BaseHTTPRequestHandler):
                     report("settings", "error", f"Check interval not set: {failure}", traceback.format_exc())
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
-        if action in ("pause", "resume") and prwatch.off_state(SETTINGS):   # the page greys them: a stale menu
-            self.send(409, {"ok": False, "message": "The watcher is off: Power on first", "status": status()})
+        if action == "pause-note-seen":                   # the one note that a pause from before is Manual now
+            prwatch.clear_pause_note(SETTINGS)
+            self.send(200, {"ok": True, "message": "ok", "status": status()})
             return
         if action in REPO_ACTIONS and repo in {config["name"] for config in repos_config()}:
             command = [CTL, REPO_ACTIONS[action], repo]
         elif action in ACTIONS:
             command = [CTL, ACTIONS[action]]
-            if action == "pause" and str(request.get("seconds") or "").isdigit() and int(request["seconds"]) > 0:
-                command.append(str(int(request["seconds"])))
         else:
             self.send(400, {"error": "unknown action"})
             return
@@ -3736,9 +3731,9 @@ class Handler(BaseHTTPRequestHandler):
                                 env=dict(os.environ, PR_WATCH_BY=by))
         message = (result.stdout.strip() or result.stderr.strip() or action).splitlines()[-1]
         ok = result.returncode == 0
-        if not ok:                                        # Pause and Resume are launchctl; the others write files
+        if not ok:                                        # Shut down and Power on are launchctl; the others write files
             what = action.replace("-", " ").capitalize() + (f" ({repo})" if action in REPO_ACTIONS else "")
-            report("background job" if action in ("pause", "resume", "shutdown", "power-on") else "dashboard", "error",
+            report("background job" if action in ("shutdown", "power-on") else "dashboard", "error",
                    f"{what}: {message}",
                    result.stdout + result.stderr)
         if ok and action == "shutdown":
@@ -3885,6 +3880,26 @@ def idle_stop(server, turn=15):
     server.shutdown()
 
 
+def pause_moved():
+    """A pause an older version left is Manual from now on (prwatch.pause_to_manual), and the watcher follows: Manual
+    has its own plist (follow_config). The page says it once (pauseNote). Never stops the start; a config.json that
+    does not read keeps the pause until it reads (its own record says what is wrong)."""
+    if not os.path.exists(os.path.join(WATCH_DIR, prwatch.PAUSE_FILE)):
+        return
+    try:
+        old = prwatch.load()
+    except (Exception, SystemExit):
+        return
+    try:
+        if prwatch.pause_to_manual(old) is None:
+            return
+        use_settings(prwatch.load())
+        if os.path.exists(PLIST) and not DRY_RUN:
+            follow_config(old, SETTINGS)
+    except Exception as failure:
+        report("settings", "error", f"Pause from before not moved to Manual: {failure}", traceback.format_exc())
+
+
 def main():
     global SERVER, START_HEAD
     opening = "--open" in sys.argv and not HANDOVER_PORT
@@ -3912,6 +3927,7 @@ def main():
     url = f"http://127.0.0.1:{server.server_address[1]}/{'setup' if wizard else ''}?t={TOKEN}"
     threading.Thread(target=idle_stop, args=(server,), daemon=True).start()
     if config_exists():
+        pause_moved()
         threading.Thread(target=refresh, daemon=True).start()   # warm the cache while the browser opens
         threading.Thread(target=look_for_update, daemon=True).start()
         skills_repoint()

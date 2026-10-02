@@ -32,7 +32,7 @@ An Error or a Critical one is also a macOS notification:
   **Still failing after (min)**; `0`: only the first time).
 - Once it has worked again for 10 minutes: **web watch works again**, or **Fixed: …**.
 - A warning or an info shows only here.
-- A critical error always notifies, also with **Notifications** off. **Pause** stops them all.
+- A critical error always notifies, also with **Notifications** off and in Manual. **Shut down** stops them all.
 - Errors with one cause at once (`gh` logged out fails every repo) are one notification.
 
 ## Health
@@ -40,7 +40,7 @@ An Error or a Critical one is also a macOS notification:
 On top: one line per part, green, amber or red, with the fix under a problem. **Check again** runs it now; the
 dashboard runs it every 5 minutes.
 
-- **Watcher**: loaded, and its last check recent enough (or paused, or Manual, which it says).
+- **Watcher**: loaded, and its last check recent enough (or Manual, or shut down, which it says).
 - **Each repo**: its last good check; amber once older than three intervals.
 - **gh on each host**: logged in as you; amber **cannot reach github.com** while the network is out.
 - **Background reviews**, while on: whether one can start, and which one runs.

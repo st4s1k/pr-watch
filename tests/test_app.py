@@ -298,26 +298,27 @@ class Source(unittest.TestCase):
         for line in ("|| summary?.manual == true", "menuBarIcon(badge: badge, dot: summary?.critical == true, grey: grey)"):
             self.assertIn(line, menu)
 
-    def test_the_menu_bar_icon_says_paused_and_shut_down_in_its_corner(self):
+    def test_the_menu_bar_icon_says_shut_down_in_its_corner_and_greys_in_manual(self):
         """The maintainer: "when it is powered off or paused I want an appropriate icon in the menu bar, with an
-        indicator in the corner of the main icon". Paused: an amber pause badge; shut down: a red power one (shut down
-        wins); a critical error keeps its red dot top right, also with a badge. Their colours stay in both menu bars
+        indicator in the corner of the main icon". Shut down: a red power badge; Pause is gone, and Manual only greys
+        the icon (no badge: the plainer of the two); a critical error keeps its red dot top right, also with a badge. Their colours stay in both menu bars
         (not a template), the glyph follows the menu bar's text colour, never the theme; the tooltip says the state."""
         menu = self.method("rebuildMenu")
-        for line in ('let badge: MenuBadge? = off ? .off : summary?.paused == true ? .paused : nil',
-                     "let grey = summary == nil || summary?.paused == true || off || summary?.manual == true",
+        for line in ('let badge: MenuBadge? = off ? .off : nil',
+                     "let grey = summary == nil || off || summary?.manual == true",
                      "status.button?.appearsDisabled = grey && icon.isTemplate",
                      '.foregroundColor: NSColor.secondaryLabelColor', "status.button?.title = number",
-                     'let state = off ? "shut down" : summary?.paused == true ? "paused" : nil',
+                     'let state = off ? "shut down" : nil',
                      'summary?.since.map { " since \\($0)" }'):
             self.assertIn(line, menu)
         start = self.swift.index("func menuBarIcon(")
         icon = self.swift[start:self.swift.index("\n}\n", start)]
-        for line in ("if badge == .paused {", "} else if badge == .off {", "if dot { mark(86, 12, 12",
+        for line in ("if badge == .off {", "if dot { mark(86, 12, 12",
                      "image.isTemplate = badge == nil && !dot", "NSGraphicsContext.current?.compositingOperation = .clear",
                      "NSColor.labelColor.withAlphaComponent(grey ? 0.45 : 1)"):
             self.assertIn(line, icon)
         self.assertNotIn("NSApp.appearance", self.swift, "the icon follows the menu bar, never the dashboard's theme")
+        self.assertNotIn("paused", self.swift, "Pause is gone: no paused badge, no Pause menu item")
         self.assertIn("let since: String?", self.swift)
 
     def test_the_icon_reads_the_state_again_at_once_after_a_press(self):
@@ -578,7 +579,7 @@ class Built(unittest.TestCase, App):
         _, base, token = self.box.start_server(env=self.env, repo=os.path.dirname(server))
         client = Client(base, token)
         code, summary = client.call("/api/summary")
-        self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "manual": False,
+        self.assertEqual((code, summary), (200, {"configured": True, "off": False, "paused": False, "manual": False,
                                                  "since": None, "checking": False, "critical": False, "yourTurn": waiting,
                                                  "running": [], "update": None,
                                                  "poke": os.path.join(self.support, "state", ".icon-poke")}))
@@ -936,7 +937,7 @@ class Unbuilt(unittest.TestCase, App):
                      "/api/activity", "/api/phone", "/api/setup/state"):
             said.append(f"{page}: {client.call(page)[0]}")
         for body in ({"action": "review-mine", "repo": "api", "pr": 199}, {"action": "support-bundle"},
-                     {"action": "pause"}, {"action": "resume"}, {"action": "run"}):
+                     {"action": "run"}):
             said.append(f"{body}: {client.call('/api/action', body)}")
         said.append(f"update check: {client.call('/api/update/check', {})}")
         self.assertEqual(py("pr-watchd.py").returncode, 0, said[-1])   # the private review starts at this check

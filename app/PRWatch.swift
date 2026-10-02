@@ -64,10 +64,10 @@ func appIcon(size: CGFloat) -> NSImage {
     }
 }
 
-/// What the menu-bar icon says in its bottom right corner: paused (an amber pause badge) or shut down (a red power one).
-enum MenuBadge { case paused, off }
+/// What the menu-bar icon says in its bottom right corner: shut down (a red power badge). Manual only greys it.
+enum MenuBadge { case off }
 
-/// The menu-bar glyph, a template the menu bar tints and greys. A badge (paused, shut down) or a critical error's red
+/// The menu-bar glyph, a template the menu bar tints and greys. A badge (shut down) or a critical error's red
 /// dot top right keep their colours in both menu-bar appearances, so the image draws its own: the glyph in the menu
 /// bar's text colour at draw time (never the dashboard's theme), faded when greyed, and each mark with a ring cut out
 /// of the glyph so it reads on it. Drawn on the 100 x 100 grid of the accepted mockup, the badge moved in to fit.
@@ -88,14 +88,7 @@ func menuBarIcon(badge: MenuBadge? = nil, dot: Bool = false, grey: Bool = false)
         let plain = badge == nil && !dot
         let ink: NSColor = plain ? .black : NSColor.labelColor.withAlphaComponent(grey ? 0.45 : 1)
         drawGlyph(in: bounds.insetBy(dx: 1.5, dy: 1.5), color: ink, weight: 10)
-        if badge == .paused {
-            mark(80, 80, 20, ring: 3, NSColor(red: 0.89, green: 0.65, blue: 0.18, alpha: 1))
-            NSColor(white: 0.11, alpha: 1).setFill()
-            for x: CGFloat in [72, 82.5] {
-                NSBezierPath(roundedRect: NSRect(x: p(x, 70).x, y: p(x, 70).y, width: 5.5 * unit, height: 20 * unit),
-                             xRadius: 2 * unit, yRadius: 2 * unit).fill()
-            }
-        } else if badge == .off {
+        if badge == .off {
             mark(80, 80, 20, ring: 3, NSColor(red: 0.90, green: 0.33, blue: 0.29, alpha: 1))
             let power = NSBezierPath()
             power.lineWidth = 4.5 * unit
@@ -169,12 +162,11 @@ func notifyOnce(_ args: [String]) -> Int32 {
 struct Summary: Decodable {
     let configured: Bool
     let yourTurn: Int
-    let paused: Bool
     let off: Bool?                         // Shut down on the dashboard (an older server leaves it out)
     let running: [String]?                 // the review passes this Mac runs ("api #209"): Quit names them first
     let manual: Bool?                      // Manual: only Check now checks (the icon greys)
     let critical: Bool?                    // an open critical error (a red dot on the icon)
-    let since: String?                     // paused or shut down since ("21:50"), for the icon's tooltip
+    let since: String?                     // shut down since ("21:50"), for the icon's tooltip
     let checking: Bool
     let update: String?
     let poke: String?                      // a file the server touches at each press (an older server leaves it out)
@@ -446,7 +438,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
     }
 
-    /// A press in a browser tab (Pause, Resume, Shut down, Power on, Check now, the hours, the interval): the server
+    /// A press in a browser tab (Shut down, Power on, Check now, the hours, the interval): the server
     /// touched its file, so the icon reads the state again now, not at the next 30 s read.
     func pokedSince() {
         guard let file = pokeFile else { return }
@@ -1062,8 +1054,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func rebuildMenu() {
         let count = summary?.yourTurn ?? 0
         let off = summary?.off == true
-        let grey = summary == nil || summary?.paused == true || off || summary?.manual == true
-        let badge: MenuBadge? = off ? .off : summary?.paused == true ? .paused : nil
+        let grey = summary == nil || off || summary?.manual == true
+        let badge: MenuBadge? = off ? .off : nil
         let icon = menuBarIcon(badge: badge, dot: summary?.critical == true, grey: grey)
         status.button?.image = icon
         // a coloured icon greys its own glyph, never its badge or dot: the button itself stays bright, its number greyed
@@ -1080,13 +1072,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if let found = summary {
             line = !found.configured ? "Not set up yet"
                 : off ? "Watcher off"
-                : found.paused ? "Paused"
                 : count == 0 ? "Nothing waits for you"
                 : count == 1 ? "1 PR: your turn" : "\(count) PRs: your turn"
         } else {
             line = failure != nil ? "Dashboard did not start" : dashboard == nil ? "Starting…" : "Dashboard not answering"
         }
-        let state = off ? "shut down" : summary?.paused == true ? "paused" : nil
+        let state = off ? "shut down" : nil
         let said = state.map { $0 + (summary?.since.map { " since \($0)" } ?? "") } ?? line
         status.button?.toolTip = "\(bundleName): \(said)" + (summary?.manual == true && state == nil ? " · Manual" : "")
             + (summary?.critical == true ? " · a critical error: see Errors" : "")
@@ -1103,8 +1094,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let items: [(String, Selector, String)] = [
             ("Open Dashboard", #selector(showDashboard(_:)), "0"),
             (summary?.checking == true ? "Checking…" : "Check Now", #selector(checkNow(_:)), ""),
-            off ? ("Power On", #selector(powerOn(_:)), "")
-                : (summary?.paused == true ? "Resume" : "Pause", #selector(pauseOrResume(_:)), ""),
+        ] + (off ? [("Power On", #selector(powerOn(_:)), "")] : []) + [
             ("Settings…", #selector(showSettings(_:)), ","),
             ("Take the Tour", #selector(showTour(_:)), ""),
         ]
@@ -1137,10 +1127,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             if let message = answer?["message"] as? String { self.status.button?.toolTip = "\(bundleName): \(message)" }
         }
         poll()
-    }
-
-    @objc func pauseOrResume(_ sender: Any?) {
-        api("/api/action", post: ["action": summary?.paused == true ? "resume" : "pause"]) { _ in self.poll() }
     }
 
     @objc func powerOn(_ sender: Any?) {

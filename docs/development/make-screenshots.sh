@@ -32,7 +32,7 @@
 #     menu-bar-panel.png      300 wide, as tall as the panel: the desktop app's menu-bar panel (/panel), its tiles
 #                                        and the Your turn rows
 #     menu-bar-panel-states.png  1100 wide: every state of the panel on one sheet, numbered, with a caption each:
-#                                        empty, each tile picked, Errors inside it, the Shut down question, paused,
+#                                        empty, each tile picked, Errors inside it, the Shut down question, Manual,
 #                                        shut down
 #     dashboard-update.png    1240x1000  the update dialog: the next release (a fixture), what changed, Update now
 #     updates-whats-new.png   1240x1000  What's new as it opens after an update: the newest release in CHANGELOG.md
@@ -443,14 +443,19 @@ try:
                                                      ready="document.querySelectorAll('#panelErrList .perr1').length > 0")),
                   ("Power: the question first, as menu rows", panel(then="document.getElementById('powerBtn').click()",
                                                       ready="document.getElementById('dialog').classList.contains('open')"))]
-        ctl("pause")
-        states.append(("Paused: no checks until you resume", panel()))
-        ctl("resume")
+        every = config.get("check_interval", 60)
+        config["check_interval"] = 0                    # Manual: the picker's "manual", only Check now checks
+        with open(os.path.join(support, "config.json"), "w") as file:
+            json.dump(config, file, indent=2)
+        states.append(("Manual: only Check now checks", panel()))
+        config["check_interval"] = every
+        with open(os.path.join(support, "config.json"), "w") as file:
+            json.dump(config, file, indent=2)
         ctl("shutdown")
         off = "document.body.classList.contains('poff')"
         states.append(("Shut down: nothing runs until Power on", panel(ready=off, first=off)))
         ctl("power-on")
-        for flag in (".pr-watchd.check-now",):           # Resume and Power on ask for a check the fake launchctl never runs
+        for flag in (".pr-watchd.check-now",):           # Power on asks for a check the fake launchctl never runs
             if os.path.exists(os.path.join(support, "state", flag)):
                 os.remove(os.path.join(support, "state", flag))
         sheet = os.path.join(box.home, "panel-states.html")

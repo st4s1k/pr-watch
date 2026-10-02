@@ -8,28 +8,28 @@ dashboard. Back to [Using the dashboard](../README.md) · the [README](../../../
 ## The icon
 
 - The number is your turn: the PRs waiting for your review pass, less the ones being reviewed now.
-- Paused: dimmed, with an amber pause badge in its bottom right corner. Shut down: dimmed, with a red power badge.
+- Shut down: dimmed, with a red power badge.
 - Manual: dimmed, no badge. A red dot top right means a critical error, also next to a badge.
-- It changes at once when you press Pause, Resume, Shut down, Power on, Check now, the interval or the hours: in the
+- It changes at once when you press Shut down, Power on, Check now, the interval or the hours: in the
   panel, the app's window or a browser tab on this Mac. Otherwise it reads the state every 30 s and when the panel
   opens.
 - It follows your menu bar (dark on a light bar), never the dashboard's theme. Its tooltip says the state:
-  "PR Watch: paused since 21:50".
+  "PR Watch: shut down since 21:50".
 
 ## The panel
 
 A click on the icon opens it, in your theme, on the Space you are on (also over a full-screen app). It is small
 (300 px) and does its work in place.
 
-- **The first line**, buttons only, always one line: the red power button (it asks first, inside the panel), the
-  check menu (**every 1m ▾**, a moon after hours; the working hours are in its menu), then **Check now** and the
-  pause icon. Pause asks as on the dashboard (*1 hour* or *until I resume*), inside the panel; paused, it is an amber
-  play icon and a click resumes. Paused: Check now is grey. Pressed, the state says "Checking" until it answers.
-- **A question** (Pause, Shut down, Stop, Quit while a review runs) opens under the first line, in place of the
+- **The first line**, buttons only, always one line: the red power button at the left (it asks first, inside the
+  panel); at the right one joined shape: the check menu (**every 1m ▾**, **manual ▾**, a moon after hours), then
+  **Check now** at the right edge. Its menu is small: the working hours on one line, each interval list on one line
+  (**manual 1m 5m 15m 30m 1h**). Pressed, Check now makes the state say "Checking" until it answers.
+- **A question** (Shut down, Stop, Update, more workers, Quit while a review runs) opens under the first line, in place of the
   state and the counts: the question, one short line, then its answers as menu rows, Cancel last. ↵ picks the one
   marked ↵, esc or a click outside cancels, ↑ ↓ move between them; Shut down and Quit are red.
-- **The state**, between two thin lines: "2 min ago", "Checking", "Paused since 21:50 · until 22:50", "Can't reach …",
-  in full, on a second line when long. As the panel opens it says "Updating…" until fresh data comes (3 s at most),
+- **The state**, between two thin lines: "2 min ago", "Checking", "Manual · press Check now · last check 14:41",
+  "Can't reach …", in full, on a second line when long (the dot stays on the first line). As the panel opens it says "Updating…" until fresh data comes (3 s at most),
   never an old "data from".
 - **Four counts**: **your turn**, **reviewing**, **queued**, **my PRs** (blue while some have open findings). A click
   on one shows its PRs under it; it opens nothing.
@@ -47,7 +47,7 @@ Only Open the dashboard, Settings and Logs open a window.
 
 ## Every state
 
-![Every state of the panel: empty, each tile picked, Errors inside it, the Shut down question, paused, shut down](menu-bar-panel-states.png)
+![Every state of the panel: empty, each tile picked, Errors inside it, the Shut down question, Manual, shut down](menu-bar-panel-states.png)
 
 1. **Empty**: nothing waits for you.
 2. **Your turn** picked: the PRs waiting for you.
@@ -56,15 +56,15 @@ Only Open the dashboard, Settings and Logs open a window.
 5. **My PRs** picked: yours and their private review.
 6. **Errors**, inside the panel.
 7. **Power**: the question first, as menu rows.
-8. **Paused**: no checks until you resume.
+8. **Manual**: only Check now checks.
 9. **Shut down**: nothing runs until Power on.
 
 Taken from the page the panel shows; in the app the menu ends with the red **Quit**.
 
 ## The plain menu
 
-A right click (or Control-click) on the icon opens the plain menu: **Open Dashboard**, **Check Now**, **Pause** /
-**Resume** (**Power On** while shut down), **Settings…**, **Take the Tour**, **Open at Login** (on from the first
+A right click (or Control-click) on the icon opens the plain menu: **Open Dashboard**, **Check Now**, **Power On**
+(while shut down), **Settings…**, **Take the Tour**, **Open at Login** (on from the first
 launch), **Uninstall PR Watch…** and **Quit PR Watch (stops watching)**.
 
 Closing the window keeps the app in the menu bar. Quitting it stops everything; opening it again powers the watcher

@@ -92,10 +92,10 @@ shipped is in `CHANGELOG.md`.
   window go back to the dashboard, and ask first only when something changed. Only Install saves.
   Why: the maintainer wants to look through the setup and back out without changing anything; a first setup has no
   dashboard to go back to.
-- **A critical error always notifies, also with the Notifications switch off.** Only Pause silences it. Warnings and
-  infos never notify; they stay in the Errors panel.
+- **A critical error always notifies, also with the Notifications switch off and in Manual.** Only Shut down silences
+  it. Warnings and infos never notify; they stay in the Errors panel.
   Why: a critical error means nothing is checked or posted (the watcher stopped, gh logged out or as someone else);
-  switching off the noise must not hide that. Pause says "no notifications until you resume", and keeps its word.
+  switching off the noise must not hide that. Only their own switch turns notifications off (critical always on).
 - **A GitHub call that fails on the network is tried again after about 2, 4 and 8 s; a change on GitHub only when
   it never reached GitHub.** A 4xx or a GraphQL error is never tried again.
   Why: the maintainer: "the internet is spotty ... retry with exponential backoff"; a change that timed out after it
@@ -125,34 +125,46 @@ shipped is in `CHANGELOG.md`.
   on a queued security scan. A required check that goes red blocks the merge by itself. The approval: "the bot
   approved changes even with conflicts which is stupid, cause after rebase the approval will be dismissed".
 - **Manual means no PR check by itself.** With Manual (`check_interval: 0`) only Check now checks PRs: none at
-  login, at install or on Resume. Pause turns Check now off too. Updates still run on their own schedule.
-  Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Resume would send
+  login, at install or on Power on. What it finds is handled as usual (notifications, automatic review). Updates
+  still run on their own schedule.
+  Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Power on would send
   notifications nobody asked for.
-- **Every control shows its change on the page at once; Resume starts a check at once, as Check now does** (also
-  outside the working hours). Manual: Resume starts none. The server's answer carries the state after the change.
-  Why: the maintainer: "I press resume, nothing happens ... and then it's resumed"; the next check would have come
-  an interval after the last one.
+- **One way to stop the automatic checks: Manual. Pause is gone.** Manual is the picker's "manual", no button of its
+  own; going back is picking an interval, which checks at once. Its texts say what to do: "Manual · press Check now ·
+  last check 14:41". A pause an older version left is Manual after the update (the dashboard, an update or Install
+  move it; until then the watcher counts it as Manual), said once on the page with its old interval one click away.
+  The menu-bar icon shows Manual only dimmed, no badge (the plainer of the two).
+  Why: the maintainer, on Pause turning Check now off and silencing critical notifications: "seems like pause was
+  just a way to stop autocheck, extra stuff that it does, I don't remember asking", "I wonder if we need pause and
+  manual together", "I don't remember asking for pause having a timer", then "I like manual cause it implies
+  something, that the user should press the button, but pause doesn't do this, it's vague, unclear what can I do as
+  a user when I paused and what is happening when I pause"; and "what if we make manual part of the picker".
+- **Every control shows its change on the page at once; Power on and an interval picked in Manual start a check at
+  once, as Check now does** (also outside the working hours). Manual: Power on starts none. The server's answer
+  carries the state after the change.
+  Why: the maintainer: "I press resume, nothing happens ... and then it's resumed" (said of Resume, which is gone);
+  the next check would have come an interval after the last one.
 - **The interval counts from the end of the last check; checks never overlap.** The next check starts
   check_interval seconds after the last one ended. Check now pressed while a check runs waits for it, then checks
   right after; it never stops the running check.
   Why: the maintainer: "make sure the new countdown starts after the check is finished, to avoid parallel checks
   overlapping because a check took more than a minute".
-- **Pause and Manual stop the PR checks, never updates.** While paused or in Manual the watcher still looks for a
-  new release every `update_check_interval` (a failed look again after 30 min) and, with auto-update on, installs
-  it. The pause stays through the update.
+- **Manual stops the PR checks, never updates.** In Manual the watcher still looks for a new release every
+  `update_check_interval` (a failed look again after 30 min) and, with auto-update on, installs it. Manual stays
+  through the update.
   Why: an update posts nothing on GitHub; an install paused with auto-update on stayed 17 commits behind.
-- **Shut down stops everything; Pause stops only the PR checks.** Shut down takes the watcher out of launchd
+- **Shut down stops everything; Manual stops only the PR checks.** Shut down takes the watcher out of launchd
   (disabled, so it stays off after a login or a restart) until Power on: no checks, no reviews, no updates. It
   always asks first (with a review running: let it finish, or stop it). The dashboard stays up, so Power on is always
   there. The power button is an icon alone: red while it runs (a click shuts down), green while shut down (a click
-  powers on, without asking); Pause is a pause icon, a play icon while paused. The controls row reads Check now,
-  Pause, the switches, then Power alone at its right end (last also when the row wraps).
+  powers on, without asking; also green when the watcher is not loaded: Power on loads it). The controls row reads
+  Check now, the switches, then Power alone at its right end (last also when the row wraps).
   An update or a Settings change keeps it off; Install turns it on. Off by choice is never an error.
-  Why: the maintainer: "I want a power up / shut down button for the watcher"; Pause keeps updates going on
+  Why: the maintainer: "I want a power up / shut down button for the watcher"; Manual keeps updates going on
   purpose, so "off" needed its own control.
   The look: "red to shut down, green to power on, and it should be a button not just an icon", "no need for the
-  text on the shutdown button", "need a confirmation dialog on shut down", "you can use play/pause icons".
-  The places: "put the power button to the right, and the pause button to the right of check now".
+  text on the shutdown button", "need a confirmation dialog on shut down".
+  The place: "put the power button to the right".
 - **Quit stops everything; opening the app starts it again.** The app's Quit (⌘Q, the menus, the panel, a logout) is
   Shut down marked "quit", every review session and the timer ended and the dashboard stopped, then the app quits; a
   running review is named first (Quit / Cancel). Opening the app (by hand or at login) powers it on, unless you had
@@ -176,8 +188,8 @@ shipped is in `CHANGELOG.md`.
   `prwatch.span()` (the setup page, the Health lines, the reference repos) keep the same rule.
   Why: the maintainer, on "CI red · 126 d": "more than 24h 1d, 7d - 1w, max in weeks, months are variable, don't want
   to mess with calendars".
-- **The chip never hides its state.** Manual and Paused always say it with its real time ("manual · last check Sat
-  14:41", "Paused since Sat 03:11"); a page with old data adds "data from …" next to it, one that lost its server
+- **The chip never hides its state.** Manual and Off always say it with its real time ("Manual · press Check now ·
+  last check Sat 14:41", "Off since Sat 03:11"); a page with old data adds "data from …" next to it, one that lost its server
   "page not updated since …".
   Why: in Manual the chip said "data from 09:53" (the page's own last read) while the last check was two days old.
 - **The working hours are the whole checker's, and optional: off (a new install's default) means always working.**
@@ -188,8 +200,8 @@ shipped is in `CHANGELOG.md`.
   the hours start) that queues reviews for the morning, with
   no notifications but critical ones. The switch and the times live in the chip's check menu ("every 1m ▾"), not
   the controls row: on, it has an "inside" and an "outside" list and the pill says "every 1m · 08–19"; outside the
-  hours "after hours · every 1h" with a moon, and Automatic review's line "waits until 08:00" ("paused" is only
-  Pause's). Manual, Pause, Check now and updates keep their own rules.
+  hours "after hours · every 1h" with a moon, and Automatic review's line "waits until 08:00". Manual, Check
+  now and updates keep their own rules.
   Why: the maintainer: "the time interval we set should be for the whole checker, I don't need checks every minute
   after hours", and chose a slow check over none.
   Then: "working hours is quite limiting, I want it to be optional, if off then always working", and "setting a
@@ -212,7 +224,7 @@ shipped is in `CHANGELOG.md`.
   Why: a stopped pass left its PR with no way back but a new event; a pass that hits the limit twice will likely hit
   it again, and each try uses usage.
 - **What you press runs now; the working hours only pace what runs on its own.** Review now, Check now, Approve,
-  Resume, Power on, Stop, Close and Update are never held or put off by the working hours; the hours pace
+  Power on, Stop, Close and Update are never held or put off by the working hours; the hours pace
   only automatic work (passes from events, notifications, the slow after-hours check). A limit that does apply to a
   press says so at once on the card, with its reason; never a silent "starts at 08:00".
   Why: the maintainer: "so I'm a hostage of working hours", then "do you see the problem with working hours having
@@ -272,7 +284,7 @@ shipped is in `CHANGELOG.md`.
   progress"; the GitHub data is read every 20 s or slower, the local files at no cost.
 - **A pass of this Mac that ended after its card's GitHub data was read wins over that data**: no Reviewing now, no
   step. Its end asks for a fresh look at once: the dashboard reads GitHub again, the watcher checks at its next tick
-  (not in Manual, while paused or outside the working hours: those keep their own rules).
+  (not in Manual, while shut down or outside the working hours: those keep their own rules).
   Why: the maintainer: "review done, 2/6"; a pass that ran its last steps in under 2 minutes kept the step its lock
   had at the last read, next to "review done".
 - **A pass never starts for a head already reviewed with nothing new since.** The watcher reads the PR's mark
@@ -415,17 +427,20 @@ shipped is in `CHANGELOG.md`.
   one page keeps the panel and the dashboard from drifting apart. Activating the app took you to the desktop Space
   of its window ("it opens the tray on desktop instead of on top of that fullscreen app").
 - **The menu-bar panel is compact and does its work in place.** 300 px, small system type; line 1 buttons only
-  (Power at the far left, the interval, Check now and Pause at the right), a thin line, then the state; four count
+  (Power at the far left; at the right one joined shape: the interval picker, then Check now at the right edge), a
+  thin line, then the state; four count
   tiles (your turn, reviewing, queued, my PRs) that pick the list; rows act in place (hover actions, a click opens
-  GitHub); errors and the Shut down and Pause questions show inside it; native-menu rows below (Automatic review,
+  GitHub); errors and the questions show inside it; native-menu rows below (Automatic review,
   Notifications; Open the dashboard, Logs, Errors, Settings…; Quit in red). Only Open the dashboard, Settings and
   Logs open a window.
   Why: the maintainer: "this is too big for a tray app", "avoid redirecting to the main app when possible", "I like
-  native menu stuff"; the picture is frozen at `~/Workspace/pr-watch-tools/specs/panel-accepted.png`, with Pause
-  since then a button: "add a button to the right of check now with the pause symbol and remove pause toggle".
+  native menu stuff"; the picture is frozen at `~/Workspace/pr-watch-tools/specs/panel-accepted.png`; line 1 since
+  then at `specs/panel-combined-accepted.png` ("I am positive on the combined button", "let's swap back check and
+  picker"; Check now in words: "press Check now" in the state must match the button), its picker menu at
+  `specs/panel-picker-accepted.png` P2, one line per list ("the picker popup is too bulky for the panel").
 - **The panel asks its questions in its own style: under line 1, in place of the state and the tiles, as menu rows.**
   The question in bold, one short muted line, the answers as native-menu rows, Cancel last (esc); ↵ only on a safe
-  default (Until I resume, OK, Update now), else Cancel keeps the focus; Shut down, Stop and Quit are red rows. Esc or
+  default (OK, Update now), else Cancel keeps the focus; Shut down, Stop and Quit are red rows. Esc or
   a click outside cancels. The dashboard keeps its dialogs. Quit with a running review asks there, and the app does
   not ask again. The state has a thin line under it too.
   Why: the maintainer: "put a delimiter line under the state line as well, and the confirmation dialog in the menu
@@ -437,13 +452,14 @@ shipped is in `CHANGELOG.md`.
   from".
   Why: the maintainer sent the panel with "data from 07:01" over three lines and the pill cut ("every 1m · 08:00–2…");
   then the state was cut in 8 of 13 states, and on the sheet: "I like the separate line for the text, but needs a
-  delimiter line under the top row with buttons".
-- **The menu-bar icon follows the menu bar, never the theme; paused and shut down show a corner badge (amber pause,
-  red power), a critical error its red dot.** Manual only dims it; the number of your-turn PRs stays after it.
+  delimiter line under the top row with buttons". The dot stays on the first line of a wrapped state, the words
+  under the first word: "the red dot is going places".
+- **The menu-bar icon follows the menu bar, never the theme; shut down shows a corner badge (red power), a critical
+  error its red dot.** Manual only dims it; the number of your-turn PRs stays after it.
   Why: the maintainer: "when it is powered off or paused I want an appropriate icon in the menu bar, with an
   indicator in the corner of the main icon", and "the icon shouldn't follow the theme, but the os theme, cause if the
   menu bar is white, I want the icon to be black independent of what theme I've chosen".
-  It changes at once with a press that changes what it shows (Pause, Resume, Shut down, Power on, Check now, the
+  It changes at once with a press that changes what it shows (Shut down, Power on, Check now, the
   interval, the hours), from any page on this Mac; the 30 s read stays as the fallback. Why: the maintainer: "the menu
   button still shows paused after unpause".
 - **Uninstall leaves nothing of PR Watch running, and keeps your settings unless you untick Keep my settings.** It

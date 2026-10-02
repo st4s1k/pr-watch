@@ -155,7 +155,7 @@ that PR, with the claim and release steps and the session's id.
 - A pass still running after `session_minutes` (30) is stopped, and put back in the queue once, behind the PRs that wait.
   Stopped there a second time, it only notifies, and **Review now** on its card starts another.
 - After its pass, a session stays open `stay_open_minutes` (30) for your questions, then closes.
-- Between two checks (Manual, a pause) a small time keeper, tmux session `pr-watch-timer`, does this. It ends when no
+- Between two checks (Manual, after hours) a small time keeper, tmux session `pr-watch-timer`, does this. It ends when no
   session is left. A turn that fails (a tmux call that hangs) is a warning in Errors, and the next turn runs; a time
   keeper that is gone while sessions are open is started again by the health check, within 5 min, and said in Errors.
 

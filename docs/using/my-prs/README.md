@@ -56,7 +56,7 @@ yours that is behind main and pushes it, by itself, at each check: when main mov
 already. The cost first: every push reruns CI, and where the repo dismisses approvals on push, it drops them.
 
 - Only your own PRs whose base is main, from a branch of the repo (not a fork); never while its private review runs;
-  inside the working hours, not while paused.
+  inside the working hours, not while shut down.
 - It works in a copy pr-watch keeps, never your checkout. It runs the repo's **Auto-rebase check** (its **⋯** in
   Settings → Repos & rules) before it pushes, then pushes with `--force-with-lease`: a push made meanwhile is never
   overwritten.

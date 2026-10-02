@@ -164,7 +164,7 @@ release yet is never installed.
 - Between two, the watcher asks GitHub every 5 minutes, and right after the Mac wakes, whether the release list
   changed. It is a conditional request: an unchanged answer is tiny and, with a gh login, does not count against the
   API limit. A changed list runs the full look at once, so a new release shows within 5 minutes.
-- This goes on while the watcher is paused and in Manual: they stop the PR checks, never updates (an update posts
+- This goes on in Manual: it stops the PR checks, never updates (an update posts
   nothing on GitHub).
 
 **When there is one:**
@@ -189,7 +189,7 @@ release yet is never installed.
 
 **Or let it install itself:** ⚙ Settings → **Install updates automatically** (`auto_update`, off by default).
 
-- Once a look finds a new release, the watcher runs the same safe update by itself: also while paused or in Manual,
+- Once a look finds a new release, the watcher runs the same safe update by itself: also in Manual,
   never while a review runs on this Mac, once per release.
 - It sends one notification: *"PR watch updated to v1.2.0: …"*.
 - When it is not safe (see below), it leaves the **Update** button and tells you why, once.

@@ -29,9 +29,8 @@ As a command (used by the shell scripts):
                                          click opens <url>; else osascript)
     prwatch.py notify-test               one test notification
     prwatch.py examples                  the config keys that still hold the made-up example values
-    prwatch.py pause-write <seconds>     write the pause file (0 = until resumed); prints when it ends
-    prwatch.py pause-clear               remove the pause file
-    prwatch.py pause-state               "since <iso> until <iso|resume>" while paused, else nothing
+    prwatch.py pause-to-manual           a pause an older version left turns into Manual; prints the interval it
+                                         had (seconds), else nothing
     prwatch.py off-write [<since>] [--by quit] | off-clear | off-state   the Shut down marker: write it, remove
                                          it, or print its "since <iso> by <shut down|quit>" while the watcher is
                                          off (nothing when on)
@@ -167,12 +166,13 @@ GUARD = "Stale-main guard"                             # the source of the old g
 STALE_MAIN = "stale main"                              # the repos' own check (a workflow's commit status), any case
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 LAUNCHCTL = os.environ.get("PR_WATCH_LAUNCHCTL") or "launchctl"
-PAUSE_FILE = ".pr-watchd.paused"
+PAUSE_FILE = ".pr-watchd.paused"                      # Pause of an older version: moved to Manual (pause_to_manual)
+PAUSE_NOTE = ".pr-watchd.pause-note"                   # the page's one note that it did so
 OFF_FILE = ".pr-watchd.off"                            # Shut down: the watcher is out of launchd until Power on
 CHECK_NOW_FILE = ".pr-watchd.check-now"                # Check now asked for a check: the start that checks takes it
                                                        # (in Manual only such a start checks)
 DONE_FILE = ".pr-watchd.done"                          # when the last check ended: the next is due check_interval later
-ALONE_FILE = ".pr-watchd.update-step"                  # when the update step last ran alone (paused, Manual)
+ALONE_FILE = ".pr-watchd.update-step"                  # when the update step last ran alone (after hours)
 LOOK_FILE = ".pr-watchd.release-look"                  # when the watcher last looked for a new release
                                                        # (release_look_due)
 QUIET_FILE = ".pr-watchd.quiet-step"                   # when a background pass last started alone, at the end of
@@ -184,9 +184,9 @@ TICK = 10                                              # the LaunchAgent starts 
 RELEASE_LOOK = 300                                     # the quick look for a new release (update.quick_check) this
                                                        # often, at the first start after the Mac wakes too
 UPDATE_TICK = 300                                      # the update step alone runs this often, in Manual (the
-                                                       # LaunchAgent starts the watcher this often) and paused (the
-                                                       # shortest update_check_interval: no look, and no retry 30 min
-                                                       # after a failed one, comes more than 5 min late)
+                                                       # LaunchAgent starts the watcher this often) and after hours
+                                                       # (the shortest update_check_interval: no look, and no retry
+                                                       # 30 min after a failed one, comes more than 5 min late)
 HEALTH_FILE = "health.json"
 PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
 # The old Stale-main guard's own requests, word for word up to the first full stop: the sweep after an update
@@ -731,15 +731,15 @@ def tick_due():
     anything to do. It runs every 10 s, so it reads config.json and one small file, nothing more. A PR check is due
     check_interval after the end of the last one (DONE_FILE; none yet, or one in the future: due), and at once when
     Check now asked for one (CHECK_NOW_FILE). Outside the working hours after_hours_interval after it (Off: none),
-    and between two the update step alone, every UPDATE_TICK (ALONE_FILE). Paused, the start runs the update step
-    alone, every UPDATE_TICK (ALONE_FILE). In Manual every start runs: pr-watchd.py decides (only Check now checks).
+    and between two the update step alone, every UPDATE_TICK (ALONE_FILE). In Manual every start runs: pr-watchd.py
+    decides (only Check now checks); so does a pause an older version left (check_interval_now).
     In the hours between two checks, the update step alone when the quick look for a new release is due
     (release_look_due). Shut down (off_state): nothing, also no update step.
     A config.json it cannot read, or a check_interval that is not a number: nothing, quietly (the Health panel's
     Config line says what is wrong)."""
     try:
         config = load()
-        every = int(config["check_interval"])
+        every = check_interval_now(config)
     except (Exception, SystemExit):                     # SystemExit: no config.json
         return False
     if off_state(config):                               # Shut down: nothing at all until Power on
@@ -748,8 +748,6 @@ def tick_due():
     if not every:
         return True
     state = config["state_dir"]
-    if pause_state(config):
-        return not recent(state, ALONE_FILE, UPDATE_TICK, now)
     if os.path.exists(os.path.join(state, CHECK_NOW_FILE)):
         return True
     if after_hours(config, now):                        # the slow check, and the update step alone between two
@@ -888,8 +886,8 @@ def release_look_due(config, now=None):
 
 def quiet_due(config, now):
     """True when a queued PR's quiet wait ended since the last check and since the last start step alone: the tick
-    then starts it (pr-watchd.py), not the next check, which may be an hour away. Not in Manual or paused (only
-    Check now, or Resume and a check, starts it then)."""
+    then starts it (pr-watchd.py), not the next check, which may be an hour away. Not in Manual (only Check now,
+    or picking an interval and its check, starts it then)."""
     state = config["state_dir"]
     try:
         with open(os.path.join(state, "background", "queue.json")) as source:
@@ -916,11 +914,10 @@ def interval_of(config):
 
 def ask_check(config):
     """Asks the watcher for a PR check at its next tick (10 s), as Check now does (CHECK_NOW_FILE), e.g. when a review
-    pass ended, so the watcher's facts follow it at once. Only while it checks by itself: never paused, shut down, in
+    pass ended, so the watcher's facts follow it at once. Only while it checks by itself: never shut down, in
     Manual (only Check now checks then) or outside the working hours (the slow check, or none, is theirs), unless a
     PR asked for with Review now waits in line: what you press runs now. True when asked."""
-    if off_state(config) or pause_state(config) or not interval_of(config) or (after_hours(config)
-                                                                               and not asked_in_line(config)):
+    if off_state(config) or not interval_of(config) or (after_hours(config) and not asked_in_line(config)):
         return False
     try:
         with open(os.path.join(config["state_dir"], CHECK_NOW_FILE), "a"):
@@ -1033,49 +1030,80 @@ def recent(state_dir, name, seconds, now):
     return bool(stamp) and 0 <= (now - parse_stamp(stamp)).total_seconds() < seconds
 
 
-# ---------- pause ----------
+# ---------- Pause, from before: it is Manual now ----------
 
-def pause_path(config):
-    return os.path.join(config["state_dir"], PAUSE_FILE)
-
-
-def pause_state(config, raw=False):
-    """{"since", "until"} while paused (until None = until resumed), else None. A timed pause that has run
-    out is None (raw=True returns it anyway, so the watcher can clear it)."""
+def pause_to_manual(config):
+    """A pause file an older version left (Pause is gone: Manual is the one way to stop the automatic checks) turns
+    into Manual, once: check_interval 0 in config.json, the interval it had kept in PAUSE_NOTE for the page's one
+    note ("Pause is now Manual"), the file removed. A timed pause that has run out is only removed. Returns the
+    interval it had (seconds), or None when there was nothing to move."""
+    path = os.path.join(config["state_dir"], PAUSE_FILE)
     try:
-        with open(pause_path(config)) as held:
+        with open(path) as held:
             info = json.load(held)
+    except OSError:
+        return None
+    except ValueError:
+        info = {}
+    until = info.get("until") if isinstance(info, dict) else None
+    try:
+        ran_out = bool(until) and parse_stamp(until) <= clock()
+    except (TypeError, ValueError):
+        ran_out = False
+    every = None
+    if not ran_out:
+        try:
+            raw = read_raw()
+            every = int(raw.get("check_interval", DEFAULTS["check_interval"]))
+        except (OSError, ValueError, TypeError, AttributeError):
+            return None                                # config.json does not read: the pause stays (paused_by_file)
+        if every:
+            raw["check_interval"] = 0
+            save_config(raw, by="update: Pause is now Manual")
+            write_json(os.path.join(config["state_dir"], PAUSE_NOTE), {"interval": every, "at": now()})
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+    return every
+
+
+def check_interval_now(config):
+    """check_interval as the watcher follows it: 0 (Manual) while a pause an older version left waits to be moved
+    to Manual by the dashboard, an update or Install (pause_to_manual: they also rewrite the plist), else the
+    config's value. One whose time ran out does not count."""
+    try:
+        with open(os.path.join(config["state_dir"], PAUSE_FILE)) as held:
+            info = json.load(held)
+    except OSError:
+        return int(config["check_interval"])
+    except ValueError:
+        return 0
+    try:
+        until = info.get("until") if isinstance(info, dict) else None
+        if until and parse_stamp(until) <= clock():
+            return int(config["check_interval"])
+    except (TypeError, ValueError):
+        pass
+    return 0
+
+
+def pause_note(config):
+    """{"interval": seconds, "at"} while the page has not shown its one note that a pause from before is Manual now,
+    else None."""
+    try:
+        with open(os.path.join(config["state_dir"], PAUSE_NOTE)) as source:
+            note = json.load(source)
     except (OSError, ValueError):
         return None
-    info = {"since": info.get("since"), "until": info.get("until")}
-    if not raw and info["until"]:
-        try:
-            if parse_stamp(info["until"]) <= clock():
-                return None
-        except ValueError:
-            return None
-    return info
+    return note if isinstance(note, dict) and note.get("interval") else None
 
 
-paused = pause_state
-
-
-def set_paused(config, seconds=0):
-    """Writes the pause file; seconds > 0 is a timed pause. Returns its end, or None (until resumed)."""
-    os.makedirs(config["state_dir"], exist_ok=True)
-    until = None
-    if seconds and int(seconds) > 0:
-        until = (datetime.now(timezone.utc) + timedelta(seconds=int(seconds))).strftime(STAMP)
-    write_json(pause_path(config), {"since": now(), "until": until})
-    return until
-
-
-def clear_paused(config):
+def clear_pause_note(config):
     try:
-        os.remove(pause_path(config))
-        return True
+        os.remove(os.path.join(config["state_dir"], PAUSE_NOTE))
     except OSError:
-        return False
+        pass
 
 
 # ---------- shut down (off until Power on) ----------
@@ -1087,7 +1115,7 @@ def off_path(config):
 def off_state(config):
     """{"since", "by"} while the watcher is shut down (out of launchd, disabled, also after a restart), else None.
     "by": "shut down" (Shut down on the dashboard: off until Power on) or "quit" (the app's Quit: opening the app
-    powers it on again). Pause stops only the PR checks; off stops everything, updates too."""
+    powers it on again). Manual stops only the PR checks by themselves; off stops everything, updates too."""
     try:
         with open(off_path(config)) as off:
             info = json.load(off)
@@ -1104,7 +1132,7 @@ def set_off(config, since=None, by="shut down"):
 
 def wait_idle(config, seconds):
     """Waits up to `seconds` for a running check (and an update step) to end: each holds its lock file for its whole
-    run. Shut down writes its marker first, so a check that runs skips what is left of it (paused_meanwhile) and ends
+    run. Shut down writes its marker first, so a check that runs skips what is left of it (off_meanwhile) and ends
     soon; stopping it in the middle could leave a review started with no record, or an update half applied.
     Returns True when none runs."""
     end = time.time() + seconds
@@ -1716,11 +1744,11 @@ def notifications_on(config, state_dir=None):
 
 def announce(record, state_dir, config):
     """One notification for a record's announcement, while the Notifications switch is on and in the working hours
-    (at the announcement's time); a critical error also with it off, and at night. None while paused (Pause: no
-    notifications until you resume). A newer one about the same error replaces the older (terminal-notifier's
+    (at the announcement's time); a critical error also with it off, and at night (Manual too). None while shut
+    down. A newer one about the same error replaces the older (terminal-notifier's
     group); a click opens its link."""
     here = dict(config, state_dir=state_dir or config["state_dir"])
-    if pause_state(here) or off_state(here):           # off: as Pause, no notification at all
+    if off_state(here):                                # shut down: no notification at all
         return
     when = parse_stamp(record["noticeAt"]) if record.get("noticeAt") else None
     if record.get("severity") != "critical" and (not notifications_on(config, state_dir)
@@ -3030,11 +3058,10 @@ def main():
                         group="pr-watch-test")
         print(f"no test notification: {APP_OFF}" if sender == "off" else "test notification sent" + (
             " (allow Script Editor in System Settings → Notifications)" if sender == "osascript" else f" ({sender})"))
-    elif action == "pause-write":
-        until = set_paused(config, int(sys.argv[2]) if len(sys.argv) > 2 else 0)
-        print(until or "resume")
-    elif action == "pause-clear":
-        clear_paused(config)
+    elif action == "pause-to-manual":
+        every = pause_to_manual(config)
+        if every:
+            print(every)
     elif action == "off-write":
         by = sys.argv[sys.argv.index("--by") + 1] if "--by" in sys.argv[:-1] else "shut down"
         since = [arg for arg in sys.argv[2:] if arg not in ("--by", by)][:1]
@@ -3047,10 +3074,6 @@ def main():
         off = off_state(config)
         if off:
             print(f"since {off['since']} by {off['by']}")
-    elif action == "pause-state":
-        held = pause_state(config)
-        if held:
-            print(f"since {held['since']} until {held['until'] or 'resume'}")
     elif action == "last-end":
         end = last_end(config)
         if end:

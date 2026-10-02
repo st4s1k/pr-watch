@@ -56,10 +56,10 @@
   font-weight: 600; align-items: center; gap: 10px; }
 .strip.show { display: flex; }
 .strip.off { background: var(--grey-bg); color: var(--text); font-weight: 450; } .strip.off b { font-weight: 700; }
-/* Power and Pause: an icon, no words (their names in the tooltip). Power's colour says what a click does: red shuts
-   down, green powers on */
-#powerBtn, #pauseBtn { display: inline-grid; place-items: center; width: 36px; padding-left: 0; padding-right: 0; flex: none; }
-#powerBtn svg, #pauseBtn svg { width: 14px; height: 1lh; }   /* a line high: as tall as the buttons with words */
+/* Power: an icon, no words (its name in the tooltip). Its colour says what a click does: red shuts down, green powers
+   on */
+#powerBtn { display: inline-grid; place-items: center; width: 36px; padding-left: 0; padding-right: 0; flex: none; }
+#powerBtn svg { width: 14px; height: 1lh; }   /* a line high: as tall as the buttons with words */
 button.power { color: var(--red); background: var(--red-bg); border-color: var(--red); }
 button.power.on { color: var(--green); background: var(--green-bg); border-color: var(--green); }
 button.power:hover { filter: brightness(1.08); }
@@ -70,7 +70,7 @@ button.power:hover { filter: brightness(1.08); }
    narrow */
 .controls.tight .powsep { display: none; } .controls.tight #powerBtn { margin-left: auto; }
 .controls.tighter { gap: 7px; } .controls.tighter > .sep:not(.swsep) { display: none; }   /* the switches keep theirs */
-/* still too wide (Resume): the gaps close up */
+/* still too wide: the gaps close up */
 .controls.tightest { gap: 5px; }
 /* Shut down: every other control waits for Power on */
 .controls.off > :not(#powerBtn):not(.sep), .every.off { opacity: .45; pointer-events: none; }
@@ -669,41 +669,57 @@ a.item:hover { background: var(--grey-bg); }
 #actList .item .when { font-variant-numeric: tabular-nums; }
 #activityPanel .pager { padding: 8px 0; border-bottom: 0; }
 /* /panel: this page in the menu-bar icon's panel, 300 px, small system type, like a native menu. Line 1, buttons
-   only: Power, the interval pill, Check now and Pause; a line, then the state in full; four count tiles that pick the
+   only: Power at the far left, at the right one joined shape, the interval then Check now; a line, then the state
+   in full; four count tiles that pick the
    list under them (one line a row, its actions on hover); then native-menu rows: the switches, the windows, Quit.
    Errors opens inside it */
 .ptool, .pstatus, .pbody, .pmenu, .perrview, .poffline { display: none; }
 body.panel { font: 12px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 body.panel .wrap { max-width: none; padding: 0 0 4px; }
-body.panel header, body.panel .controls, body.panel .tabrow, body.panel .grid, body.panel #pausedStrip, body.panel #offStrip { display: none; }
+body.panel header, body.panel .controls, body.panel .tabrow, body.panel .grid, body.panel #offStrip { display: none; }
 body.panel .ptool { display: flex; align-items: center; gap: 6px; padding: 8px 10px 6px; }
-body.panel #powerBtn, body.panel #pauseBtn { flex: none; width: 26px; height: 22px; padding: 0; border-radius: 6px; }
-body.panel #powerBtn svg { width: 12px; height: 12px; } body.panel #pauseBtn svg { width: 11px; height: 11px; }
-body.panel #pauseBtn.paused { color: var(--amber); border-color: var(--amber); }
+body.panel #powerBtn { flex: none; width: 26px; height: 22px; padding: 0; border-radius: 6px; }
+body.panel #powerBtn svg { width: 12px; height: 12px; }
+/* the picker and Check now: one rounded outline, a thin seam between, at the right end; Shut down: hidden */
+body.panel .seg { margin-left: auto; display: inline-flex; align-items: stretch; height: 24px; border-radius: 7px;
+  overflow: hidden; box-shadow: 0 0 0 1px var(--line); flex: none; }
+body.panel .seg > * { border-radius: 0 !important; margin: 0 !important; border: 0 !important; height: 24px !important; }
+body.panel .seg > * + * { box-shadow: -1px 0 0 rgba(0,0,0,.35); }
+body.panel .seg .every { display: inline-flex; align-items: center; }
+body.panel .seg #everyBtn { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 0;
+  background: var(--grey-bg); color: var(--text); font-size: 11.5px; }
+body.panel .seg #runBtn { padding: 0 11px; display: inline-flex; align-items: center; }
+body.panel .seg [hidden] { display: none !important; } body.panel.poff .seg { display: none !important; }
 /* line 2: the state in full under a line, on two lines when long, never cut */
 body.panel .pstatus { display: block; padding: 5px 10px 7px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 body.panel .pbody { padding-top: 6px; }
-body.panel .chip { align-items: flex-start; flex-wrap: wrap; row-gap: 0; min-width: 0; gap: 5px; padding: 0; background: none; box-shadow: none; border-radius: 0; font-weight: 600; }
+/* the dot (or the spinner) stays on the first line; wrapped words line up under the first word */
+body.panel .chip { display: block; position: relative; min-width: 0; padding: 0 0 0 12px; background: none; box-shadow: none; border-radius: 0; font-weight: 600; }
 body.panel .chip.red { background: none; }
-body.panel .chip .text { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+body.panel .chip .text { display: inline; overflow-wrap: anywhere; }
 body.panel .chip .ring:not(.checking), body.panel .chip.manual .hand { display: none; }
-body.panel .chip .ring { flex: none; width: 12px; height: 12px; margin-top: 2px; }
-body.panel .chip .pdot { flex: none; width: 7px; height: 7px; margin-top: 4.5px; border-radius: 50%; background: currentColor; }
+body.panel .chip .ring { position: absolute; left: 0; top: 2px; width: 12px; height: 12px; }
+body.panel .chip .pdot { position: absolute; left: 1px; top: 4.5px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 body.panel .chip:has(.ring.checking) .pdot { display: none; }
-body.panel .chip .pdot.pause { width: 8px; height: 9px; margin-top: 3.5px; border-radius: 0; background: none; color: var(--amber);
-  border-left: 3px solid; border-right: 3px solid; }
 body.panel .chip .pdot.off { background: var(--red); }
 body.panel .chip .ssince { color: var(--muted); font-weight: 450; }
 body.panel .chip:not(.stale) .next { display: none; }
-body.panel .chip .next { font-size: 11px; line-height: 16px; flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+body.panel .chip .next { display: inline-block; max-width: 100%; margin-left: 5px; font-size: 11px; overflow-wrap: anywhere; }
 body.panel .every, body.panel #everyBtn { flex: none; white-space: nowrap; }   /* line 1 never wraps: buttons only */
-body.panel #everyBtn { padding: 1px 6px; font-size: 11px; font-weight: 550; color: var(--muted); }
+body.panel #everyBtn { font-weight: 550; }
 body.panel .ptool { position: relative; } body.panel .every { position: static; }   /* the menu: under the line, inside 300 px */
-body.panel #everyMenu { left: 10px; right: auto; top: calc(100% - 2px); }
-body.panel #runBtn { flex: none; margin-left: auto; height: 22px; padding: 0 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+/* the panel's menu: narrow, right-aligned under the joined shape, each interval list on one line ("manual 1m 5m …") */
+body.panel #everyMenu { left: auto; right: 10px; top: calc(100% - 2px); width: 236px; padding: 6px 8px 8px; border-radius: 8px; }
+body.panel #everyMenu .msec { padding: 4px 2px 2px; font-size: 10.5px; }
+body.panel #everyMenu .hours { gap: 6px; padding: 2px 2px 6px; align-items: center; }
+body.panel #everyMenu .ilist { display: flex; flex-wrap: nowrap; gap: 1px; padding: 0; }
+body.panel #everyMenu .ilist button { padding: 2px 6px; font-size: 11.5px; font-weight: 500; border-radius: 5px; }
+body.panel #everyMenu input { width: 40px !important; font-size: 11px !important; padding: 1px 0 !important; }
+body.panel #everyMenu .switch .track { transform: scale(.8); }
+body.panel #runBtn { flex: none; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 body.panel #runBtn svg { width: 11px; height: 11px; margin-right: 4px; }
 body.panel #runBtn[aria-disabled="true"] { background: var(--grey-bg); border-color: var(--grey-bg); color: var(--muted); cursor: default; filter: none; }
-body.panel.poff #everyPick, body.panel.poff #runBtn, body.panel.poff #pauseBtn, body.panel.poff .pbody, body.panel.poff #panelSwitches { display: none; }
+body.panel.poff #everyPick, body.panel.poff #runBtn, body.panel.poff .pbody, body.panel.poff #panelSwitches { display: none; }
 body.panel .poffline { padding: 2px 10px 8px; color: var(--muted); font-size: 11.5px; }
 body.panel.poff .poffline { display: block; }
 body.panel .strip, body.panel .banner { margin: 0 10px 6px; padding: 5px 8px; font-size: 11.5px; border-radius: 6px; }
@@ -844,7 +860,6 @@ body.panel.perr .perrview { display: block; }
 
   <div class="controls" id="controls">
     <button id="runBtn" class="primary">Check now</button>
-    <button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg></button>
     <span class="sep"></span>
     <label class="switch" id="notifySw" title="A macOS notification for each new PR event and each error (a critical error always notifies)">
       <input type="checkbox" id="notify"><span class="track"></span><span>Notifications</span>
@@ -860,7 +875,7 @@ body.panel.perr .perrview { display: block; }
   </div>
 
   <div class="strip off" id="offStrip"><span id="offText"></span><span class="spacer"></span><button id="stripPower" class="power on"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg><span>Power on</span></button></div>
-  <div class="strip" id="pausedStrip"><span id="pausedText"></span><span class="spacer"></span><button id="stripResume">Resume</button></div>
+  <div class="strip" id="pauseNote"><span id="pauseNoteText"></span><span class="spacer"></span><button id="pauseNoteBack"></button><button id="pauseNoteOk">OK</button></div>
   <div class="banner" id="banner"></div>
   <div class="ptool" id="panelTool"></div>
   <div class="pstatus" id="panelStatus"></div>
@@ -1046,7 +1061,7 @@ const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"],
   released: ["green", "unlock"], failed: ["red", "error"],
   recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
-let state = null, busy = 0, acted = 0, resumedAt = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
+let state = null, busy = 0, acted = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
 let uninstalling = false;                               // Uninstall PR Watch… runs, or ran: the page reads nothing more (its server stops)
 const OPEN_SETTINGS = /^#settings(\/|$)/.test(location.hash);   // #settings, or #settings/<section or field key>
 let tab = "all";
@@ -1202,7 +1217,7 @@ $("coverRetry").onclick = async () => {                // a read now, not at the
 };
 $("coverLog").onclick = () => { const h = appHandler(); if (h) h.postMessage("dashboard-log"); };
 
-function updatesGoOn() {                               // Pause and Manual stop the PR checks, never updates
+function updatesGoOn() {                               // Manual stops the PR checks, never updates
   const u = (state && state.update) || {};
   if (!(u.checkInterval > 0)) return "";               // 0: the watcher never looks by itself
   if (!(state.watcher || {}).running) return "";       // not loaded: nothing runs (the chip says so)
@@ -1219,23 +1234,22 @@ function renderChip() {
   const manual = Number(w.interval) === 0;               // Manual: only Check now starts a check
   const slow = !manual && w.afterHours;                  // outside the working hours: a slow check, or none (Off)
   let level = h.level, text = h.text, next = "";
-  if (h.kind === "ok" && manual) text = "manual · " + (w.lastFinished ? "last check " + when(w.lastFinished) : "no check yet");
+  if (h.kind === "ok" && manual) text = "Manual · press Check now · " + (w.lastFinished ? "last check " + when(w.lastFinished) : "no check yet");
   else if (h.kind === "ok") text = w.lastFinished ? "OK · " + ago(w.lastFinished) : "OK";   // from the last finished check
   if (h.kind === "down") text = "GitHub down since " + when(h.since);
   if (h.kind === "off") text = "Off since " + when(h.since);
-  if (h.kind === "paused") text = "Paused since " + when(h.since) + (h.until ? " · until " + when(h.until) : "");
   let ringClass = "ring", offset = full, checking = false, old = "";
   // Check now pressed, until its answer: checking now, also across reads in between that do not say so yet (or any more)
-  const pressed = runBusy && w.running && !w.paused && !w.off;
+  const pressed = runBusy && w.running && !w.off;
   const updating = panelUpdating();
   if (updating) { ringClass = "ring checking"; offset = full * 0.75; }   // the panel just opened: its read, not old data
   else if (dataStale()) {                                     // stop the countdown; the state stays, how old the page is next to it
     level = "stale";
     old = serverDown ? "page not updated since " + when(lastOk) : "data from " + when(state.fetchedAt || state.now);
-  } else if (w.running && !w.paused && manual) {
+  } else if (w.running && manual) {
     checking = w.checking || pressed;                    // nothing counts down: the ring gives way to a still hand
     if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
-  } else if (w.running && !w.paused && slow) {
+  } else if (w.running && slow) {
     checking = w.checking || pressed || h.kind === "ok" && w.asked;
     if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
     else {
@@ -1243,7 +1257,7 @@ function renderChip() {
       if (slow.every && left > 0) offset = full * (1 - Math.min(1, left / slow.every));
       next = slow.next ? "next check " + clockTime(slow.next) : "";
     }
-  } else if (w.running && !w.paused) {
+  } else if (w.running) {
     const period = w.interval || 60;                   // from the end of the last check, as the watcher counts
     const left = w.lastEnd ? Math.round((Date.parse(w.lastEnd) + period * 1000 - Date.now()) / 1000) : 0;   // 0: due
     // a check runs, or it is due (or Check now asked) and about to start: only an OK watcher is sure to start it (not
@@ -1255,9 +1269,7 @@ function renderChip() {
       offset = full * (1 - Math.min(1, shown / period)); next = "next in " + countdown(left);
     }
   }
-  if (w.checking || !w.asked) resumedAt = 0;             // Resume's check started (or none was asked)
-  const running = (w.asked && Date.now() - resumedAt < 60000 ? "resumed · " : "")   // Resume just pressed
-    + "checking now" + (w.checking && (w.asked || pressed && againAfter === (w.lastEnd || "")) ? " · again right after" : "");   // Check now pressed during it (until it ends)
+  const running = "checking now" + (w.checking && (w.asked || pressed && againAfter === (w.lastEnd || "")) ? " · again right after" : "");   // Check now pressed during it (until it ends)
   if (checking && h.kind === "ok") text = running;       // alone: an "OK · 2 min ago" next to it reads as stuck
   else if (checking) next = "checking now";              // next to "GitHub down since …": the tooltip says the rest
   chip.className = "chip " + level + ((manual || w.off) && !checking && !updating ? " manual" : "");   // off: the still hand too
@@ -1266,23 +1278,23 @@ function renderChip() {
   $("chipText").textContent = text; $("chipNext").textContent = (long ? "" : next) || old;
   chip.title = (h.detail || "") + (h.kind === "offline" && h.since ? "\nSince " + when(h.since) : "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next ? `\nNext check: ${next.replace(/^next check /, "")}` : "")
     + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "manual, only Check now checks until they start") : "")
-    + (manual ? "\nManual: checks only when you press Check now" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
+    + (manual ? "\nManual: PRs are checked only when you press Check now" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
   if (PANEL) panelChip(h, w, checking, manual, updating);
 }
-function panelChip(h, w, checking, manual, updating) {   // the panel's state, short: "Checking", "2 min ago", "Paused since 21:50"
+function panelChip(h, w, checking, manual, updating) {   // the panel's state, short: "Checking", "2 min ago", "Manual · press Check now"
   const since = (word, iso) => `<b>${word}</b> <span class="ssince">since ${esc(when(iso))}</span>`;
   const html = updating ? "Updating…"
     : w.off ? since("Shut down", w.off.since)
-    : h.kind === "paused" ? since("Paused", h.since) + (h.until ? ` <span class="ssince">· until ${esc(when(h.until))}</span>` : "")
     : checking && h.kind === "ok" ? "Checking"
-    : h.kind === "ok" ? esc(!w.lastFinished ? "no check yet" : manual ? "last check " + when(w.lastFinished) : ago(w.lastFinished) || "just now")
+    : h.kind === "ok" && manual ? `<b>Manual</b> <span class="ssince">· press Check now · ${esc(w.lastFinished ? "last check " + when(w.lastFinished) : "no check yet")}</span>`
+    : h.kind === "ok" ? esc(!w.lastFinished ? "no check yet" : ago(w.lastFinished) || "just now")
     : esc($("chipText").textContent);
   if ($("chipText").innerHTML !== html) $("chipText").innerHTML = html;
   const said = $("chipText").textContent + ($("chipNext").textContent ? " · " + $("chipNext").textContent : "");
   $("chip").title = said + ($("chip").title ? "\n" + $("chip").title : "");   // all of it in the hover too
-  $("panelDot").className = "pdot" + (w.off ? " off" : h.kind === "paused" ? " pause" : "");
-  $("everyPick").hidden = !!(w.off || w.paused);          // paused or shut down: no interval
+  $("panelDot").className = "pdot" + (w.off ? " off" : "");
+  $("everyPick").hidden = !!w.off;                        // shut down: no interval
 }
 
 function renderHeader() {
@@ -1304,19 +1316,16 @@ function renderHeader() {
       : o ? `Nobody is watching\n(last seen ${when(o.heartbeat)})` : "Nobody is watching";   // two lines: the header keeps one row
     $("owner").title = o ? `Session ${o.session}, pid ${o.pid}, last heartbeat ${when(o.heartbeat)}` : "No coding-agent session follows the events";
   }
-  const paused = !!w.paused, off = !!w.off, stopped = !w.running && !off;
-  renderPower(off);
-  renderPause(paused || stopped);
-  $("pauseBtn").classList.toggle("paused", paused && !off);   // the panel's: amber while paused
+  const off = !!w.off, stopped = !w.running && !off && w.installed !== false;   // not installed: the setup's Install
+  renderPower(off, stopped);
   if (!runBusy) {
-    $("runBtn").disabled = paused || !w.running;
-    $("runBtn").title = off ? "Power on first" : paused || !w.running ? "Resume first" : "Check GitHub now and say what changed";
-    $("runBtn").className = (paused || !w.running) && !off ? "" : "primary";   // off: the whole row is greyed
-    if (PANEL) {                                         // the panel: grey and quiet while paused, its hover says why
+    $("runBtn").disabled = !w.running;
+    $("runBtn").title = off || stopped ? "Power on first" : !w.running ? "Run the setup first" : "Check GitHub now and say what changed";
+    $("runBtn").className = stopped ? "" : "primary";   // off: the whole row is greyed
+    if (PANEL) {                                         // the panel: grey and quiet while not loaded, its hover says why
       $("runBtn").disabled = false;
       $("runBtn").className = "primary";
-      if (paused || !w.running) $("runBtn").setAttribute("aria-disabled", "true"); else $("runBtn").removeAttribute("aria-disabled");
-      if (paused) $("runBtn").title = "Paused: resume to check";
+      if (!w.running) $("runBtn").setAttribute("aria-disabled", "true"); else $("runBtn").removeAttribute("aria-disabled");
     }
   }
   $("notify").checked = w.notify;
@@ -1330,12 +1339,13 @@ function renderHeader() {
   const count = $("autoCount");
   count.textContent = ar.enabled ? [ar.maxPerDay ? `${ar.today} / ${ar.maxPerDay} today` : "", hoursWait() && "waits " + hoursWait()].filter(Boolean).join(" · ") : "";
   count.className = "autocount" + (ar.enabled && ar.maxPerDay && ar.today >= ar.maxPerDay ? " full" : "");
-  const strip = $("pausedStrip");                     // while paused: how long
-  if (paused && !off) {
-    $("pausedText").textContent = `Paused ${span(secondsSince(w.paused.since) || 0)}` + (w.paused.until ? ` (until ${when(w.paused.until)})` : "")
-      + (updatesGoOn() ? `; ${updatesGoOn()}` : "");
-    strip.classList.add("show");
-  } else strip.classList.remove("show");
+  const note = w.pauseNote;                           // once: a pause from before is Manual now
+  if (note && !PANEL) {
+    $("pauseNoteText").textContent = "Pause is now Manual: press Check now, or pick " + everyText(note.interval) + " to check by itself again.";
+    $("pauseNoteBack").textContent = "Check " + everyText(note.interval);
+    $("pauseNoteBack").hidden = Number(w.interval) !== 0 || !EVERY.some(([s]) => s === Number(note.interval));   // a preset only
+  }
+  $("pauseNote").classList.toggle("show", !!note && !PANEL);
   renderPresets();
   fitPower();
   renderCoffee();
@@ -1344,19 +1354,11 @@ function renderHeader() {
   renderErrorsBtn();
 }
 
-const PAUSE_ICON = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg>',
-  PLAY_ICON = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.9 2.6v10.8a.8.8 0 0 0 1.2.7l8.6-5.4a.8.8 0 0 0 0-1.4L5.1 1.9a.8.8 0 0 0-1.2.7z"/></svg>';   // its optical middle: between its centroid and its box's centre
-function renderPause(resume) {                        // a pause icon while checks run, a play icon while paused (or stopped)
-  const b = $("pauseBtn"), label = resume ? "Resume" : "Pause";
-  if (b.getAttribute("aria-label") !== label || !b.firstElementChild) b.innerHTML = resume ? PLAY_ICON : PAUSE_ICON;
-  b.setAttribute("aria-label", label);
-  b.title = resume ? "Resume: checks start again now" : "Pause: no PR checks or notifications until you resume";
-}
-function renderPower(off) {                           // the power icon, last in the row: red Shut down, green Power on; off: the rest greyed
-  const w = state.watcher;
-  $("powerBtn").classList.toggle("on", off);
-  $("powerBtn").setAttribute("aria-label", off ? "Power on" : "Shut down");
-  $("powerBtn").title = off ? "Power on: checks, reviews and updates start again" + (Number(w.interval) === 0 || w.paused ? "" : ", a check at once")
+function renderPower(off, stopped) {                  // the power icon, last in the row: red Shut down, green Power on; off: the rest greyed
+  const w = state.watcher, on = off || stopped;           // not loaded (stopped): Power on loads it
+  $("powerBtn").classList.toggle("on", on);
+  $("powerBtn").setAttribute("aria-label", on ? "Power on" : "Shut down");
+  $("powerBtn").title = on ? "Power on: checks, reviews and updates start again" + (Number(w.interval) === 0 ? "" : ", a check at once")
     : "Shut down: no checks, reviews or updates until you power it on";
   $("controls").classList.toggle("off", off); $("everyPick").classList.toggle("off", off);
   if (off && !tourShown()) closeEveryMenu(false);         // the tour's hours stop keeps it open
@@ -1422,8 +1424,9 @@ function hoursShort(h) {                               // the pill's hours: "08�
   return /:00$/.test(h.from) && /:00$/.test(h.to) ? `${h.from.slice(0, 2)}–${h.to.slice(0, 2)}` : `${h.from}–${h.to}`;
 }
 function everyListsHtml(hours, every, after) {          // Working hours on: "inside" and "outside" lists, else one; each its own in force lit
+  const short = (s, name) => PANEL && s ? everyText(s).replace("every ", "") : name;   // the panel: "1m", one line a list
   const items = (isAfter, value) => EVERY.map(([s, name, title]) => `<button role="menuitem" tabindex="${s === value ? 0 : -1}" data-every="${s}"`   // Tab: each list's own
-    + `${isAfter ? ' data-after="1"' : ""}${s === value ? ' class="sel" aria-current="true"' : ""}${title ? ` title="${esc(title)}"` : ""}>${esc(name)}</button>`).join("");
+    + `${isAfter ? ' data-after="1"' : ""}${s === value ? ' class="sel" aria-current="true"' : ""}${title ? ` title="${esc(title)}"` : ""}>${esc(short(s, name))}</button>`).join("");
   const list = (id, head, isAfter, value) => `<div class="msec" id="${id}">${head}</div>`
     + `<div class="ilist" role="menu" aria-labelledby="${id}">${items(isAfter, value)}</div>`;
   if (!hoursShort(hours)) return list("everyOne", "check every", false, every);   // never outside the hours: one list
@@ -1669,8 +1672,7 @@ function queuedHtml(pr) {                               // Review now's answer, 
   const place = (q.front ? "you sent it to the front · " : "") + (q.place > 1 ? `${ordinal(q.place)} · ` : "");
   const ahead = (q.place || 1) <= free ? [] : q.place > 1 ? allPrs().filter(p => p.queued && !p.queued.private && p.queued.place === q.place - 1)
     .map(p => `${p.repo} #${p.number}`) : running;      // the one it starts after: the PR before it in line, or the pass
-  const text = (state.watcher || {}).paused ? `Review queued · starts when you resume`
-    : q.folderBusy ? `Review queued · starts after ${q.folderBusy.replace("#", " #")}: one review at a time in ${pr.repo}'s own folder`
+  const text = q.folderBusy ? `Review queued · starts after ${q.folderBusy.replace("#", " #")}: one review at a time in ${pr.repo}'s own folder`
     : bg.failing && !running.length ? `Review queued · can't start yet: ${bg.failing.why}`
     : ahead.length ? `Review queued · ${place}starts ${manual ? "at the first Check now " : ""}after ${ahead.join(", ")}${atOnceNote(queue)}`
     : q.place > free ? `Review queued · ${place}starts after the one before it${atOnceNote(queue)}` : "";
@@ -1902,7 +1904,7 @@ function rebaseNote(pr) {                               // Auto-rebase on this h
     ? `<details><summary>details</summary><pre>${esc(x.detail)}</pre></details>` : ""}`;
   if (!(state.autoRebase || {}).on || !m.main || pr.fork) return "";   // another base, a fork: never by itself
   const w = state.watcher || {}, hours = (state.autoReview || {}).hours || {};
-  const when_ = w.off ? "once you power on" : w.paused ? "once you resume" : hours.active === false ? `when the working hours start${hours.from ? ` (${hours.from})` : ""}`
+  const when_ = w.off ? "once you power on" : hours.active === false ? `when the working hours start${hours.from ? ` (${hours.from})` : ""}`
     : Number(w.interval) === 0 ? "at the next Check now" : "at the next check";
   return `<span class="rbnote">Auto-rebase is on: rebased ${esc(when_)}.</span>`;
 }
@@ -2058,7 +2060,6 @@ const lineHash = pr => pr.mine ? `my-prs/${encodeURIComponent(pr.repo)}/${pr.num
 function lineNote() {                                   // why nothing starts now, when nothing does
   const bg = state.background || {}, w = state.watcher || {};
   return w.off ? "The watcher is off: nothing starts until Power on"
-    : w.paused ? "Paused: nothing starts until you resume"
     : bg.failing ? `Can't start yet: ${bg.failing.why}`
     : bg.active === false ? `Nothing starts by itself: ${bg.why || "automatic review is off"}`
     : Number(w.interval) === 0 ? "Manual: the next one starts at a Check now" : "";
@@ -2634,14 +2635,14 @@ async function post(path, body) {
   try { data = await answer.json(); } catch (e) { data = {ok: false, message: "HTTP " + answer.status}; }
   return data;
 }
-// early: the change as the page shows it at once (Pause, Resume, an interval preset); the server's answer, with the
+// early: the change as the page shows it at once (Shut down, Power on, an interval preset); the server's answer, with the
 // state after the change, then replaces it, and an answer without one puts back what the server says
-// Each control is busy only for its own request (the pause button, a switch, one card's Review now): the others stay
+// Each control is busy only for its own request (the power button, a switch, one card's Review now): the others stay
 // usable meanwhile. busy counts the requests on their way: an answer's state replaces the page's only when no other
 // is out (it may predate that one's change); else the page reads the status once the last one is back
 const locks = new Set();
 let behind = false;
-const ICON_ACTIONS = ["pause", "resume", "shutdown", "power-on", "run", "hours", "interval"];   // what the menu-bar icon shows
+const ICON_ACTIONS = ["shutdown", "power-on", "run", "hours", "interval"];   // what the menu-bar icon shows
 function tellApp(action) {                             // the app's window or panel: its icon reads the state again at once
   const handlers = window.webkit && window.webkit.messageHandlers || {};   // (a browser tab: the server tells it)
   const handler = handlers.app || handlers.panel;
@@ -2673,7 +2674,7 @@ async function act(action, control, extra = {}, early = null) {
 
 let runBusy = false, againAfter = null;               // againAfter: the last end when Check now was pressed during a check
 async function checkNow() {                            // spinner at once; the toast says what the check did
-  if (runBusy || $("runBtn").getAttribute("aria-disabled") === "true") return;   // the panel's grey Check now: paused
+  if (runBusy || $("runBtn").getAttribute("aria-disabled") === "true") return;   // the panel's grey Check now: not loaded
   runBusy = true;
   const b = $("runBtn");
   b.disabled = true; b.innerHTML = ICON.spinner + "Checking…";
@@ -2691,23 +2692,12 @@ async function checkNow() {                            // spinner at once; the t
   }
 }
 
-function resume(control = $("pauseBtn")) {            // the button and the chip change at once; a check starts (not in Manual)
-  act("resume", control, {}, w => {
-    const manual = Number(w.interval) === 0;
-    Object.assign(w, {paused: null, running: true, asked: !manual});
-    if (state.health && state.health.kind === "paused")   // how GitHub was is not known here: grey until the answer
-      state.health = {level: "grey", kind: "ok", text: "OK", detail: ""};
-    resumedAt = Date.now();
-  });
-}
-function powerOn() {                                  // the page shows it on at once; a check starts (not in Manual or paused)
+function powerOn() {                                  // the page shows it on at once; a check starts (not in Manual)
   act("power-on", $("powerBtn"), {}, w => {
-    const quiet = Number(w.interval) === 0 || !!w.paused;
+    const quiet = Number(w.interval) === 0;
     Object.assign(w, {off: null, running: true, asked: !quiet});
-    if (state.health && state.health.kind === "off")      // how GitHub is is not known here: grey until the answer
-      state.health = w.paused ? {level: "grey", kind: "paused", text: "Paused", since: w.paused.since, until: w.paused.until, detail: ""}
-        : {level: "grey", kind: "ok", text: "OK", detail: ""};
-    resumedAt = quiet ? 0 : Date.now();
+    if (state.health && (state.health.kind === "off" || state.health.text === "Stopped"))
+      state.health = {level: "grey", kind: "ok", text: "OK", detail: ""};   // how GitHub is is not known here: grey until the answer
   });
 }
 async function shutDown() {                            // always asks first; a running review: finish or stop it
@@ -2743,24 +2733,9 @@ function goOff(extra) {
     state.health = {level: "grey", kind: "off", text: "Off", since, detail: ""};
   });
 }
-function powerOrShutDown() { if (state && state.watcher) (state.watcher.off ? powerOn : shutDown)(); }
-function pausing(seconds) {                            // the pause as the page shows it at once
-  return w => {
-    const since = new Date().toISOString(), until = seconds ? new Date(Date.now() + seconds * 1000).toISOString() : null;
-    w.paused = {since, until};
-    state.health = {level: "grey", kind: "paused", text: "Paused", since, until, detail: ""};
-  };
-}
-async function pauseOrResume() {
+function powerOrShutDown() {                           // not loaded (stopped): Power on loads it
   const w = state && state.watcher;
-  if (!w) return;
-  if (w.paused || !w.running) { resume(); return; }
-  const choice = await ask({title: "Pause the watcher?", sub: Number(w.interval) === 0
-    ? "Manual: Check now stays off while paused. No PR notifications." : "No PR checks, no PR notifications while paused.",
-    buttons: [{label: "Cancel", value: "cancel"}, {label: "1 hour", value: "hour"}, {label: "Until I resume", value: "until", primary: true}],
-    focus: "cancel"});
-  if (choice === "hour") act("pause", $("pauseBtn"), {seconds: 3600}, pausing(3600));
-  else if (choice === "until") act("pause", $("pauseBtn"), {}, pausing(0));
+  if (w) (w.off || !w.running && w.installed !== false ? powerOn : shutDown)();
 }
 
 async function setEvery(seconds, after) {              // a preset: rewrites and reloads the LaunchAgent; after: after hours
@@ -2772,7 +2747,11 @@ async function setEvery(seconds, after) {              // a preset: rewrites and
     });
     return;
   }
-  act("interval", $("everyPick"), {seconds}, w => { w.interval = seconds; });
+  return act("interval", $("everyPick"), {seconds}, w => {   // out of Manual: a check at once (not while off)
+    const back = seconds && Number(w.interval) === 0 && w.running && !w.off;
+    w.interval = seconds;
+    if (back) w.asked = true;
+  });
 }
 
 async function endSession(button) {                     // Stop asks first: the pass is lost; Close does not
@@ -2801,8 +2780,11 @@ async function reviewNow(button) {                      // in line for a backgro
 }
 $("powerBtn").onclick = powerOrShutDown;
 $("stripPower").onclick = powerOn;
-$("pauseBtn").onclick = pauseOrResume;
-$("stripResume").onclick = () => resume();
+$("pauseNoteOk").onclick = () => act("pause-note-seen", $("pauseNote"), {}, w => { w.pauseNote = null; });
+$("pauseNoteBack").onclick = async () => {              // the note goes only once the interval is back
+  const note = state && state.watcher.pauseNote, body = note && await setEvery(Number(note.interval));
+  if (body && body.ok) act("pause-note-seen", $("pauseNote"), {}, w => { w.pauseNote = null; });
+};
 $("runBtn").onclick = checkNow;
 $("notify").onchange = e => act(e.target.checked ? "notify-on" : "notify-off", $("notifySw"));
 $("autoReview").onchange = e => act(e.target.checked ? "auto-review-on" : "auto-review-off", $("autoSw"));
@@ -3156,14 +3138,13 @@ setInterval(() => {                                   // keep the ages and the c
     const text = mineQuietText(el.dataset.minequiet);
     el.textContent = el.hasAttribute("data-short") ? text.replace(/^Queued · /, "") : text;
   });
-  if (state.watcher.paused) renderHeader();
 }, 1000);
 setInterval(() => { if (!busy && !dialogBusy && !runBusy && !panelAsleep()) load(); }, 10000);
 function refreshDue(w) {                              // a check runs or just landed: refresh at once, not in 10 s
   const every = w.afterHours ? w.afterHours.every : w.interval;   // after hours: the slow check (Off: none lands)
   const landed = Number(every) !== 0 && !!w.lastEnd   // Manual: no check lands by itself
     && Date.now() - Date.parse(w.lastEnd) > (every || 60) * 1000 + 3000;
-  return !!w.running && (!!w.checking || !w.paused && !!w.asked || landed);   // asked: Resume or Check now, about to start
+  return !!w.running && (!!w.checking || !!w.asked || landed);   // asked: Power on, an interval out of Manual or Check now, about to start
 }
 // also while Check now waits for its answer: the chip follows the check that runs, then the one right after it
 setInterval(() => { if (!busy && !dialogBusy && state && !panelAsleep() && (runBusy || refreshDue(state.watcher))) load(); }, 5000);
@@ -3379,7 +3360,10 @@ function panelSize() {                                  // the app's panel takes
 }
 if (PANEL) {
   document.body.classList.add("panel");
-  $("panelTool").append($("powerBtn"), $("everyPick"), $("runBtn"), $("pauseBtn"));   // line 1, buttons only: Power at the far left, Pause at the far right
+  const seg = document.createElement("span");          // line 1, buttons only: Power at the far left, at the right one
+  seg.className = "seg";                                // joined shape: the picker, then Check now at the far right edge
+  seg.append($("everyPick"), $("runBtn"));
+  $("panelTool").append($("powerBtn"), seg);
   $("panelStatus").append($("chip"));                   // line 2: the state in full
   $("dialog").className = "pask";                       // a question: inline under line 1, not the dashboard's dialog
   $("dialog").removeAttribute("aria-modal");
@@ -3432,7 +3416,7 @@ const FIELDS = [
   ["working_hours.from", "Working hours from", "text", "When pr-watch works for you: checks every interval above, notifications, automatic review. Local time, 24 h (HH:MM). The check menu on the status chip sets them too.", "checking"],
   ["working_hours.to", "Working hours to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day.", "checking"],
   ["after_hours_interval", "Outside the hours, check every", "time", "Outside: a check at this interval, no notifications; Manual: none by itself, only Check now. PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night. The check menu on the status chip sets it too.", "checking"],
-  ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off; Pause stops them all.", "checking"],
+  ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off, and in Manual; only Shut down stops them all.", "checking"],
   ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again.", "checking"],
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials.", "jira"],
   ["jira_team", "Jira team", "text", "Your team's value in the ticket's Team field, so Claude can tell your team's tickets from others'. Optional.", "jira"],
@@ -3456,7 +3440,7 @@ const FIELDS = [
   ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address.", "claude"],
   ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe; you get a notification with what changed.", "updates"],
   ["update_show_whats_new", "Show What's new after an update", "checkbox", "Opens the list of changes once after each update. Off: a short note instead.", "updates"],
-  ["update_check_interval", "Look for updates every", "time", "How often the watcher looks for a new release of this tool (also while paused and in Manual); the dashboard also looks once when it starts. Off turns both off (Check for updates still works). Default 6 h; a value saved in config.json stays until you change it.", "updates"],
+  ["update_check_interval", "Look for updates every", "time", "How often the watcher looks for a new release of this tool (also in Manual); the dashboard also looks once when it starts. Off turns both off (Check for updates still works). Default 6 h; a value saved in config.json stays until you change it.", "updates"],
   ["state_dir", "State folder", "text", "Change it only to keep pr-watch's logs and review state somewhere else. A new folder starts empty; the watcher reloads.", "advanced"],
   ["label", "LaunchAgent name", "text", "Change it only to run a second copy of pr-watch next to this one: macOS runs the watcher under this name. The watcher reloads.", "advanced"],
   ["update_branch", "Update from branch", "text", "Change it only to install releases (tags like v1.2.0) from another branch, e.g. main or origin/main. Empty: the branch this copy tracks.", "advanced"],
@@ -4579,10 +4563,10 @@ $("checkUpd").onclick = checkForUpdates;
 // More part; a step whose element is not shown (no update) is skipped; one with nothing of its own shows an example.
 const TOUR = [[
   {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check."},
-  {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or Manual: then it checks only when you ask. With working hours on it says them too (\"every 1m · 08–19\"); outside them a moon, and it checks slower. Its menu sets both."},
-  {at: ["#runBtn", "#pauseBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away: the chip says \"checking now\" until it answers. The pause icon next to it stops the checks and the notifications until you resume; updates still come. While paused it shows a play icon: a click resumes."},
+  {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or manual: then PRs are checked only when you press Check now; picking an interval checks at once. With working hours on it says them too (\"every 1m · 08–19\"); outside them a moon, and it checks slower. Its menu sets both."},
+  {at: "#runBtn", title: "Check now.", text: "Check now looks at GitHub right away: the chip says \"checking now\" until it answers. In Manual it is the only thing that checks: the chip says \"Manual · press Check now\". Notifications and updates go on as usual."},
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
-  {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the row, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on. Quitting the app stops everything too, and opening it again powers it on. Pause, next to Check now, keeps the updates going."},
+  {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the row, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on. Quitting the app stops everything too, and opening it again powers it on. To stop only the checks, pick manual in the interval's menu."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},

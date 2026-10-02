@@ -121,14 +121,23 @@ class Watcher(unittest.TestCase):
             dry = box.run(CYCLE, env={"DRY_RUN": "1"})
             self.assertIn("BACKGROUND on: 0 session(s), 0 queued, 0 new; a dry run starts and stops none", dry.stdout)
 
-    def test_a_paused_cycle_checks_no_pr(self):
-        """Only its update step runs (test_update.PausedOrManual)."""
+    def test_a_pause_from_before_counts_as_manual(self):
+        """Pause is gone (Manual is the one way to stop the automatic checks): a pause an older version left counts
+        as Manual at the watcher's starts, which then check no PR; Check now still checks. The dashboard, an update
+        or Install make it Manual for good (they rewrite the plist too)."""
         with Sandbox() as box:
-            box.run([os.path.join(REPO, "bin", "prwatch.py"), "pause-write", "0"])
+            pause = os.path.join(box.state, ".pr-watchd.paused")
+            with open(pause, "w") as out:
+                json.dump({"since": "2026-01-01T10:00:00Z", "until": None}, out)
             calls = len(box.calls())
             box.run(CYCLE)
-            self.assertEqual(len(box.calls()), calls)
-            self.assertEqual(box.state_file(".pr-watchd.last"), "")
+            with open(box.config) as source:
+                every = json.load(source)["check_interval"]
+            self.assertEqual((len(box.calls()), box.state_file(".pr-watchd.last"), every, os.path.exists(pause)),
+                             (calls, "", 60, True))
+            open(os.path.join(box.state, ".pr-watchd.check-now"), "w").close()
+            box.run(CYCLE)
+            self.assertNotEqual(box.state_file(".pr-watchd.last"), "", "Check now checks in Manual")
 
     def test_a_cycle_while_off_does_nothing_at_all(self):
         """Shut down: no PR check, not even the update step a pause keeps; the tick has nothing to do either."""
@@ -166,14 +175,12 @@ class Watcher(unittest.TestCase):
             self.assertNotEqual(box.state_file(".pr-watchd.last"), "")
             self.assertFalse(os.path.exists(flag), "taken")
 
-    def test_timed_pause_ends_by_itself(self):
+    def test_a_timed_pause_from_before_that_ran_out_does_not_count(self):
         with Sandbox() as box:
             with open(os.path.join(box.state, ".pr-watchd.paused"), "w") as out:
                 json.dump({"since": "2026-01-01T10:00:00Z", "until": "2026-01-01T11:00:00Z"}, out)
             box.run(CYCLE)
-            self.assertFalse(os.path.exists(os.path.join(box.state, ".pr-watchd.paused")))
-            self.assertIn("pr-watch resumed", box.state_file("events.log"))
-            self.assertNotEqual(box.state_file(".pr-watchd.last"), "")
+            self.assertNotEqual(box.state_file(".pr-watchd.last"), "", "not Manual: it checks")
 
     def test_github_down_keeps_the_last_good_time(self):
         """... and each repo's last good list of the PRs waiting for a pass (the desktop app's count)."""
@@ -988,10 +995,9 @@ class Schedule(unittest.TestCase):
         self.assertEqual(self.tick(**tokyo), 0, "Manual: only Check now, day and night")
         self.assertEqual(self.since(".pr-watchd.update-step"), 3600 * 20)
 
-    def test_manual_and_pause_keep_their_rules(self):
-        """Manual: a start (launchd's every 5 min) runs the update step alone; one Check now asked for checks. Paused:
-        the update step alone, every 5 min; a timed pause that ran out ends at the next start, which checks when due.
-        A config.json that cannot be read, or whose check_interval is not a number: nothing, quietly (it would say so
+    def test_manual_keeps_its_rules_and_a_pause_from_before_is_manual(self):
+        """Manual: a start (launchd's every 5 min) runs the update step alone; one Check now asked for checks. A pause
+        an older version left counts as Manual at each tick. A config.json that cannot be read, or whose check_interval is not a number: nothing, quietly (it would say so
         every 10 s)."""
         self.box.edit_config(lambda c: c.update(check_interval=0))
         self.assertEqual(self.tick(), 0)
@@ -1003,18 +1009,8 @@ class Schedule(unittest.TestCase):
         with open(os.path.join(self.box.state, ".pr-watchd.paused"), "w") as out:
             json.dump({"since": "2026-01-01T10:00:00Z", "until": until}, out)
         self.at(600)
-        self.assertEqual(self.tick(), 0)
+        self.assertEqual(self.tick(), 0, "a pause from before: Manual, no PR check")
         self.assertEqual(self.since(".pr-watchd.update-step"), 600)
-        self.at(899)
-        self.tick()
-        self.assertEqual(self.since(".pr-watchd.update-step"), 600, "not again within 5 min")
-        self.at(900)
-        self.tick()
-        self.assertEqual(self.since(".pr-watchd.update-step"), 900)
-        with open(os.path.join(self.box.state, ".pr-watchd.paused"), "w") as out:
-            json.dump({"since": "2026-01-01T10:00:00Z", "until": "2026-01-01T11:00:00Z"}, out)
-        self.assertGreater(self.tick(), 0, "the pause ran out: checks again")
-        self.assertIn("pr-watch resumed", self.box.state_file("events.log"))
         self.box.edit_config(lambda c: c.update(check_interval="1m"))   # written by hand
         quiet = self.box.run(CYCLE, env={"PR_WATCH_TICK": "1"})
         self.assertEqual((quiet.returncode, quiet.stdout, quiet.stderr), (0, "", ""))

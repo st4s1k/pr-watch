@@ -92,6 +92,14 @@ if [ $RULES = 1 ] && [ $SKILLS = 0 ]; then
   setup_py rules; exit 0
 fi
 
+# a pause an older version left is Manual now (the plist below follows); the page says it once too
+WAS=; [ $DRY = 1 ] || WAS=$("$PY" "$REPO_DIR/bin/prwatch.py" pause-to-manual)
+if [ -n "$WAS" ]; then
+  INTERVAL=0
+  if [ $((WAS % 3600)) = 0 ]; then BACK="$((WAS / 3600))h"; else BACK="$((WAS / 60))m"; fi
+  say "Pause is now Manual: press Check now, or pick every $BACK to check by itself again"
+fi
+
 # 3. GitHub: logged in on every host, as "me", and every repo readable (before the watcher is loaded)
 for host in $("$PY" "$REPO_DIR/bin/prwatch.py" hosts); do
   if gh auth status --hostname "$host" > /dev/null 2>&1; then
@@ -140,20 +148,12 @@ DOMAIN=gui/$(id -u)
 START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 # Install turns a watcher you shut down on again
 [ -z "$("$PY" "$REPO_DIR/bin/prwatch.py" off-state)" ] || run "$PY" "$REPO_DIR/bin/prwatch.py" off-clear
-PAUSED=$("$PY" "$REPO_DIR/bin/prwatch.py" pause-state)           # "since <iso> until <iso|resume>"
 # the first check runs at load, as Check now's does, also when the last one ended less than an interval ago
-if [ "$INTERVAL" != 0 ] && [ -z "$PAUSED" ]; then run touch "$STATE/.pr-watchd.check-now"; fi
+if [ "$INTERVAL" != 0 ]; then run touch "$STATE/.pr-watchd.check-now"; fi
 if "$LAUNCHCTL" print "$DOMAIN/$LABEL" > /dev/null 2>&1; then run "$LAUNCHCTL" bootout "$DOMAIN/$LABEL"; fi
 run "$LAUNCHCTL" enable "$DOMAIN/$LABEL"
 run "$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST"
-if [ -n "$PAUSED" ]; then                                         # the pause stays: it stops the PR checks only
-  END=${PAUSED##* until }
-  if [ "$END" = resume ]; then END="until you press Resume on the dashboard"
-  else END="until $(date -r "$(date -j -u -f %Y-%m-%dT%H:%M:%SZ "$END" +%s)" +%H:%M), or Resume on the dashboard"; fi
-  [ "$(cfg update_check_interval)" = 0 ] || END="$END; updates still run"
-  say "watcher paused: no PR checks $END"
-  WAIT=0
-elif [ "$INTERVAL" = 0 ]; then say "manual checking: no check until you press Check now on the dashboard"; fi
+if [ "$INTERVAL" = 0 ]; then say "manual checking: no check until you press Check now on the dashboard"; fi
 
 # 6. Desktop app: the dashboard in a window, the "your turn" count in the menu bar (this checkout's files and config)
 if [ $APP = 1 ]; then

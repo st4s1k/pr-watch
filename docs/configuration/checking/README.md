@@ -11,7 +11,7 @@ interval and the working hours too.
 ### Check PRs every
 
 How often the watcher looks at your PRs: new events, whose turn it is. Shorter: you hear sooner. **Manual**: it
-checks only when you press **Check now** (none at login, at install or on Resume), for when you want it quiet
+checks only when you press **Check now** (none at login, at install or on Power on), for when you want it quiet
 until you ask. The next check starts this long after the last one ended, so checks never overlap. A new value
 applies from the next check.
 
@@ -52,7 +52,7 @@ Key `after_hours_interval`, default `3600` (1 h), in seconds. Rule: at least 1 m
 
 A macOS notification for each new PR event, and for an error: the first time, again while it goes on (below),
 and once it has worked again for 10 min. Turn it off if you only want to look at the dashboard. A critical error
-(nothing is checked or posted) notifies also when this is off; only Pause silences it.
+(nothing is checked or posted) notifies also when this is off, and in Manual; only Shut down silences it.
 
 Key `notifications`, default `true`.
 

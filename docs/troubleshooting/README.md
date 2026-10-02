@@ -10,8 +10,8 @@ Press **Log in** on the setup page (it shows a one-time code and the GitHub page
 `me` must be the account `gh` posts as. Fix `me` in ⚙ Settings, or log `gh` in as that account. Until then nothing is
 posted on that host.
 
-**The chip says "Stopped" or "Paused".**
-Press **Resume**. Still stuck? `launchctl print gui/$(id -u)/<label>` shows the job, and errors are in
+**The chip says "Stopped".**
+Press **Power on**. Still stuck? `launchctl print gui/$(id -u)/<label>` shows the job, and errors are in
 `<state_dir>/pr-watchd.out`.
 
 **A card says "Lock stuck".**

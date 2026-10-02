@@ -326,14 +326,18 @@ class Notices(unittest.TestCase):
         prwatch.announce_recovered(self.state, at=at(210))
         self.assertEqual(self.sent()[-1]["text"], "web block works again", "critical: also with the switch off")
 
-    def test_nothing_is_announced_while_paused(self):
-        """Finding: Pause says "no notifications until you resume", but a critical one still came."""
-        with open(os.path.join(self.state, prwatch.PAUSE_FILE), "w") as out:
-            json.dump({"since": at(0), "until": None}, out)
+    def test_nothing_is_announced_while_shut_down_and_a_critical_one_is_in_manual(self):
+        """Shut down: no notification at all. Manual (Pause is gone) stops only the checks: a critical one notifies."""
+        self.config(check_interval=0)                     # Manual
+        self.report(0, "The watcher is not loaded", "critical")
+        self.assertEqual([n["text"] for n in self.sent()], ["The watcher is not loaded"], "Manual: a critical one notifies")
+        open(NOTIFIED, "w").close()
+        with open(os.path.join(self.state, prwatch.OFF_FILE), "w") as out:
+            json.dump({"since": at(0), "by": "shut down"}, out)
         self.report(0, "gh on github.com: not logged in", "critical")
         self.assertEqual(self.sent(), [])
-        self.assertEqual([n["text"] for n in prwatch.notices(self.state, at(-1))], ["gh on github.com: not logged in"],
-                         "the dashboard still shows it")
+        self.assertIn("gh on github.com: not logged in", [n["text"] for n in prwatch.notices(self.state, at(-1))],
+                      "the dashboard still shows it")
 
     def test_a_critical_error_of_the_health_check_errors_log_cannot_take_is_announced_all_the_same(self):
         """Finding: a state folder that cannot be written never reached Errors or a notification: report() writes

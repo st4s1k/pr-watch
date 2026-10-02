@@ -9,7 +9,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 - **Review passes**: the last one marked on each PR, the ones running now, and each background review session
   started, finished, stopped or closed.
-- **Updates** installed (the app's too, and those installed while paused or in Manual).
+- **Updates** installed (the app's too, and those installed in Manual).
 - **Settings changes**, with the keys they changed.
 - **Old Stale-main guard**: what the guard did before it left pr-watch, and the release of its holds.
 

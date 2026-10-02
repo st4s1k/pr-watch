@@ -626,7 +626,6 @@ class Turns(unittest.TestCase):
         said = lambda **kw: server.reason_of(self.pr(**kw), server.turn_of(self.pr(**kw)))
         self.assertEqual(said(waitingForReview="new replies or reviews from james"), "james replied")
         self.assertEqual(said(waitingForReview="pushed abc -> def"), "james pushed new commits")
-        self.assertEqual(said(waitingForReview="main moved to abc1234 after the approval"), "main moved after your approval")
         self.assertEqual(said(waitingForReview="lena resolved your comment on src/app.py"),
                          "lena resolved your comment on src/app.py")
         self.assertEqual(said(waitingForReview="lena, mia resolved 3 of your comments"),
@@ -1121,6 +1120,12 @@ class Words(unittest.TestCase):
             self.assertEqual((said["short"], said["kind"], said["number"]), (f"web #77: {why}", "resolved", 77))
         title = prwatch.describe("web PR 77 (320 lines): new PR by lena: Show who resolved your comment on a file")
         self.assertEqual(title["kind"], "new", "a PR title is not a resolved comment")
+
+    def test_an_old_main_moved_line_still_reads_in_recent(self):
+        """main moving on after an approval is no event any more; the lines an older version wrote keep their words."""
+        said = prwatch.describe("api PR 203 (8 lines): main moved to 7777777 after the approval · review: auto")
+        self.assertEqual((said["short"], said["kind"], said["number"]), ("api #203: main moved after your approval",
+                                                                         "main", 203))
 
     def test_timeline_wording_of_the_old_guards_lines(self):
         """The Stale-main guard left pr-watch: its old lines still read short, and so does the release after the

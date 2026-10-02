@@ -433,8 +433,7 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
 
 
 def by_author(event):
-    """True for an event line of the author's making: a push, a reply, a resolve (not a new PR, not main moving on
-    after an approval)."""
+    """True for an event line of the author's making: a push, a reply, a resolve (not a new PR)."""
     reason = event.split("): ", 1)[-1]
     return reason.startswith(("pushed ", "new replies or reviews from ")) or " resolved " in reason
 
@@ -1487,8 +1486,8 @@ def end(config, repo_name, number, by="the dashboard"):
 def review_now(config, repo, number, by="the dashboard", turn=None):
     """Review now (a card's button, `pr-watch-ctl.sh review-now`): one PR put in line for a background pass, ahead of
     the PRs that only came in (several asks in press order), decided as its event would be but at any hour: one
-    with something new since its last pass (`watch-prs.py check` on that PR; main that moved after the approval is
-    nothing new: it answers at once and queues nothing), then within the size and daily limits (counted then). The
+    with something new since its last pass (`watch-prs.py check` on that PR; none: it answers at once and queues
+    nothing), then within the size and daily limits (counted then). The
     working hours never hold it: you pressed it, so it starts now; one of its events that waits for them is taken
     into the ask. Returns (ok, message,
     start): start is True when its queue has a free slot, no start runs and the watcher is not paused, so the
@@ -1537,7 +1536,7 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
     if settings["review_level"] == "none":
         return False, f"{short} is Not reviewed ({settings['why']['review_level']}, ⚙ Settings → Rules): no review", False
     line = waiting_line(repo, number)                     # e.g. a card still in Your turn after its pass
-    if line is None or moved_only(line):
+    if line is None:
         head = (load(prwatch.review_state_file(config, repo), {}).get(str(number)) or {}).get("head")
         return False, f"{short}: nothing new since the last pass" + (f" at {head[:7]}" if head else ""), False
     lines = prwatch.lines_in(line)
@@ -1694,13 +1693,6 @@ def in_line(entry, hours):
                                                             or entry.get("why") == "auto" and hours)
 
 
-def moved_only(line):
-    """True for a `watch-prs.py check` line that says only that main moved after the approval: nothing new in the
-    PR since its last pass, so Review now has nothing to review."""
-    reason = line.split("): ", 1)[-1]
-    return " moved to " in reason and reason.endswith(" after the approval")
-
-
 def next_start(config, key, short, first):
     """Review now's (message, start) for a PR just put in line: its place there, in press order behind the PRs
     asked for before it (Review now on several cards)."""
@@ -1758,7 +1750,7 @@ def hurry(config, repo, number, front=False):
 
 def waiting_line(repo, number):
     """The PR's line in `watch-prs.py check` ("PR 215 (2 lines): new PR by lena: ..."): it needs a pass (new, a
-    push, a reply or review, a resolved comment, main moved after an approval), or None. Raises RuntimeError when
+    push, a reply or review, a resolved comment), or None. Raises RuntimeError when
     the check fails."""
     run = subprocess.run([sys.executable, WATCH, "check", repo["name"], str(number)], capture_output=True, text=True,
                          timeout=120)

@@ -375,8 +375,9 @@ lock; pr-watch lists every refused step in its Errors panel.
   maintainer, of the Stale-main guard pr-watch had: "it's unrelated to this app". A `blocker` key, its old
   switch, is ignored and dropped on the next Save.
 - `"$PRW/bin/watch-prs.py" check [<repo>]` lists PRs that need a pass: new (not
-  the reviewer's, not a draft), pushed, answered by someone else, a thread of ours resolved by someone
-  else, or the default branch moved after our approval. After every pass:
+  the reviewer's, not a draft), pushed, answered by someone else, or a thread of ours resolved by someone
+  else (main moving on is not news: the repo's Stale main check makes the author update the branch). After
+  every pass:
   `"$PRW/bin/watch-prs.py" mark <repo> <pr> <head the pass read>`
   (`<repo>` = short name like `api`, or owner/repo) — the head that was read,
   not the current one (a push mid-pass must still show). `check` and `mark` share a file lock (without

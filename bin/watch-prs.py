@@ -107,16 +107,17 @@ A PR needs a pass when, compared with the last mark:
   - its head moved (a push);
   - someone other than the reviewer commented, replied or reviewed since the mark;
   - someone other than the reviewer resolved one of the reviewer's review threads since the mark
-    ("lena resolved your comment on src/app.py"): the author overrules that finding;
-  - the default branch moved while the reviewer's latest review on it is an approval (the checks
-    behind the approval no longer ran on the latest default branch).
+    ("lena resolved your comment on src/app.py"): the author overrules that finding.
+The default branch moving is not news: the repo's Stale main check makes the author update the branch, and that
+push is the event.
 Prints nothing when nothing changed. Closed and merged PRs are dropped from the state file.
 With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>": the open PRs that are not the
 reviewer's own (the watcher reads it for its health file), then "# mine <pr> <head> <lines>" for each of the
 reviewer's own open PRs (each reviewed in private, again after a push), and "# listed <pr> ..." when the PR list came
 back full (prwatch.PR_LIST_LIMIT: older open PRs may be missing from it); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
 "# unreachable <host> <error>" for a host a call could not reach (prwatch.OUT_OF_REACH).
-State: <state_dir>/review/<name>.json: per PR the head, the default branch and the time of the mark, and
+State: <state_dir>/review/<name>.json: per PR the head and the time of the mark (an older mark may also hold
+"main", read by nothing), and
 "threads" {open: n, resolved: [thread ids]}, the reviewer's threads at the mark.
 PR_WATCH_NOW=<ISO stamp, or a file holding one> fixes the clock of claim, heartbeat and owner (the tests).
 """
@@ -170,16 +171,6 @@ def save(path, state):
     os.replace(path + ".tmp", path)
 
 
-def default_branch(repo):
-    return prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}", "--jq", "{branch: .default_branch}")["branch"]
-
-
-def branch_sha(repo, branch=None):
-    branch = branch or default_branch(repo)
-    return prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/branches/{branch}",
-                      "--jq", "{sha: .commit.sha}")["sha"]
-
-
 def pr_reviews(repo, number):
     return prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
 
@@ -196,11 +187,6 @@ def others_since(repo, number, since, reviews):
         if review["user"]["login"] != repo["me"] and (review.get("submitted_at") or "") > since:
             who.add(review["user"]["login"])
     return sorted(who)
-
-
-def my_latest_review(repo, reviews):
-    mine = [r for r in reviews if r["user"]["login"] == repo["me"] and r["state"] != "DISMISSED"]
-    return mine[-1]["state"] if mine else None
 
 
 THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
@@ -318,8 +304,6 @@ def check_with_count(config, repo, only=None):
                 del fresh[number]
             if gone:
                 save(path, fresh)
-    branch = default_branch(repo)
-    latest = branch_sha(repo, branch)
     baselines = {}
 
     def reason_of(pr, seen):
@@ -335,9 +319,7 @@ def check_with_count(config, repo, only=None):
             return f"new replies or reviews from {', '.join(who)}"
         if resolved:
             return resolved_reason(resolved)
-        if latest != seen.get("main") and my_latest_review(repo, reviews) == "APPROVED":
-            return f"{branch} moved to {latest[:7]} after the approval"
-        return None
+        return None                                   # main moving on is not news: Stale main asks the author
 
     found = {}
     for pr in prs:
@@ -402,8 +384,7 @@ def mark(config, repo, number, head, ready=False):
         threads_not_read(repo, number, failure)
     with locked(path):
         state = load(path)
-        state[str(number)] = {"head": head, "main": branch_sha(repo),
-                              "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        state[str(number)] = {"head": head, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
         if threads is not None:
             state[str(number)]["threads"] = threads
         if ready:

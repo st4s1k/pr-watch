@@ -457,6 +457,25 @@ class Watcher(unittest.TestCase):
             self.assertFalse([call for call in box.calls() if "number=81" in call["args"]], "no review of yours on #81")
             self.assertEqual(box.unhandled(), [])
 
+    def test_main_moving_after_your_approval_is_no_news_and_a_push_after_it_is(self):
+        """Item: an approved PR sat in Your turn with "main moved after your approval" and a Review now that refused.
+        The repo's Stale main check makes the author update the branch; that push is the event."""
+        with Sandbox() as box:
+            events = lambda: [line for line in box.state_file("events.log").splitlines() if " api PR 203 " in line]
+            box.run(CYCLE)
+            before, noted = events(), len(box.notifications())
+            box.repo("acme/api", lambda r: r.update(main_sha="7" * 40))     # #203 is approved by you at its head
+            box.run(CYCLE)
+            self.assertEqual((events(), len(box.notifications())), (before, noted), "no event, no notification")
+            self.assertNotIn("PR 203 ", box.run(WATCH + ["check", "api"]).stdout, "the card's Your turn reads this")
+            self.assertFalse([call for call in box.calls() if "repos/acme/api/branches/main" in " ".join(call["args"])],
+                             "main is not even read")
+            box.repo("acme/api", lambda r: next(pr for pr in r["prs"] if pr["number"] == 203).update(
+                headRefOid="3" * 40))                                       # the author updates the branch
+            box.run(CYCLE)
+            self.assertTrue(events()[-1].endswith(" api PR 203 (8 lines): pushed 2030000 -> 3333333 · review: auto"),
+                            events())
+
     def test_a_failing_thread_query_hides_nothing_else(self):
         """Item: GraphQL has its own rate limit. When only it fails, the other PRs still report and the pass is
         still marked; the threads are read again at the next check."""

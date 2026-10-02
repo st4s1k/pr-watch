@@ -1063,9 +1063,6 @@ def reason_of(pr, turn):
             who = [author if login == pr.get("author") else login
                    for login in why[len('new replies or reviews from '):].split(", ")]
             return f"{', '.join(who)} replied"
-        moved = re.match(r"(\S+) moved to \S+ after the approval", why)
-        if moved:
-            return f"{moved.group(1)} moved after your approval"
         return why or "Needs your review"
     if turn == "skipped":
         return f"Not reviewed ({pr.get('levelWhy') or 'global'})"

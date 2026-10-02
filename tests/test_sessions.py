@@ -2331,7 +2331,7 @@ class Background(unittest.TestCase):
             "pushed 2150000 -> 3333333", "new replies or reviews from mia", "mia resolved your comment on src/app.py",
             "mia, lena resolved 3 of your comments")))
         self.assertFalse(any(background.by_author(f"PR 215 (2 lines): {reason}") for reason in (
-            "new PR by mia: Change 215", "main moved to 4444444 after the approval")))
+            "new PR by mia: Change 215",)))
         self.quiet(5)
         self.threads(215, ["octo-reviewer", "resolved"])
         self.mark(215, HEAD)                                                # its last pass: none open

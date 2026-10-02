@@ -14,7 +14,7 @@ Each cycle, for every repo, for every open PR into the default branch that is no
 ("me") and not a draft:
 
 1. Watch. `watch-prs.py check <repo>` lists the PRs that need a review pass (new, pushed, answered, a
-   comment of the reviewer's resolved by someone else, the default branch moved after an approval). A
+   comment of the reviewer's resolved by someone else; main moving on is not news). A
    line not reported before goes to events.log, prefixed with the repo's short name and ending with the
    automatic-review decision ("api PR 47 (215 lines): pushed ... · review: auto", or "· review: notify
    only (over 400 lines)"), and to a macOS notification with the same decision. A resolved-comments line

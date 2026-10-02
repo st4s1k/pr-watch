@@ -64,9 +64,26 @@ waits for its author). Off: always smallest first.
 
 Key `auto_review.max_wait`, default `900` (15 min), in seconds; `0` is Off. Rule: at least 1 min, or Off.
 
+### PR reviews at once · My PRs at once
+
+More reviews done in the same time: this many of each queue run side by side, 1 to 4. **PR reviews** are other
+people's PRs, **My PRs** the private reviews of yours; each queue has its own, so neither waits for the other. Each
+one uses usage at the same time; the Mac runs one Claude session per review. A higher number asks first ("More
+reviews at once use more of your Claude usage"); after an OK it stays quiet for 1 day, then 1 week, then 4 weeks
+(kept in the state folder, `at-once.json`). A change applies at the next start: a review that runs is never stopped.
+Also on the Review queue's head.
+
+Each pass works in a worktree of its own of pr-watch's copy (`<state_dir>/checkouts/.passes/<repo>-<PR>`), removed
+when its window closes. A repo with its own local folder takes one pass at a time there: pr-watch adds nothing to
+your repos.
+
+Key `auto_review.at_once.prs`, default `1` (empty: 1). Rule: a whole number from 1 to 4.
+
+Key `auto_review.at_once.mine`, default `1` (empty: 1). Rule: a whole number from 1 to 4.
+
 ### Review in the background
 
-The watcher starts the Claude Code session itself, in tmux, one PR at a time, in the repo's local folder (a repo's
+The watcher starts the Claude Code session itself, in tmux, as many at once as set above, in the repo's local folder (a repo's
 ⋯ in Repos & rules) or in a copy it keeps. The dashboard has a terminal for it. Needs tmux, Claude Code and the
 review skills. Off: a session you open yourself follows the events.
 

@@ -494,10 +494,14 @@ class Pages(unittest.TestCase):
                                         "{queued: {place: 1}}")], [None, None], "no hint while it runs or waits in line")
         line = ("(q => { const d = document.createElement('div'); d.innerHTML = mineCard(Object.assign({},"
                 " state.myPrs[0], {queued: q})); return d.querySelector('.state').textContent + ' ' + d.querySelector('.mwhen').textContent; })")
-        self.assertEqual([page.js(f"{line}({q})") for q in ("{why: 'auto', place: 3, others: 2}",
-                                                            "{why: 'auto', place: 2}", "{why: 'auto', place: 1}")],
-                         ["Queued #199 · after the others' reviews (2)", "Queued #199 · 2nd", "Queued #199 · starts next"],
-                         "yours waits behind the others' reviews, and says so")
+        self.assertEqual([page.js(f"{line}({q})") for q in ("{why: 'auto', place: 2}", "{why: 'auto', place: 1}")],
+                         ["Queued #199 · 2nd", "Queued #199 · starts next"], "its place in its own queue")
+        page.js("state.background = Object.assign({}, state.background, {atOnce: {prs: 1, mine: 2},"
+                " runs: {prs: [], mine: ['api#198', 'api#197']}}); 0")
+        self.assertEqual(page.js(f"{line}({{why: 'auto', place: 2}})"), "Queued #199 · 2nd · 2 at once, both busy")
+        page.js("state.background.runs.mine = ['api#198']; 0")
+        self.assertEqual(page.js(f"{line}({{why: 'auto', place: 2}})"), "Queued #199 · 2nd · 2 at once, 1 busy")
+        page.js("state.background.atOnce = {prs: 1, mine: 1}; 0")
         waits = "{why: 'auto', place: 1, pushes: true, quietUntil: new Date(Date.now() + 300000).toISOString()}"
         self.assertRegex(page.js(f"{line}({waits})"), r"^Queued #199 · waits until you stop pushing · starts \d\d:\d\d$",
                          "a push waits until your pushes stop, and says when it starts")
@@ -1825,6 +1829,40 @@ class Pages(unittest.TestCase):
                 page.close(); setup.close()
                 box.stop(proc)
 
+    def test_a_settings_save_that_raises_reviews_at_once_asks_first(self):
+        """Settings → Reviews has the two numbers too: a Save that raises one asks first, in the page's dialog;
+        Cancel puts the old number back and saves nothing; OK saves, and the warning stays quiet for a day."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        field = "document.getElementById('f_auto_review_at_once_mine')"
+        raise_it = f"(f => {{ f.value = '2'; f.dispatchEvent(new Event('input', {{bubbles: true}})); }})({field}); 0"
+        dialog = "document.getElementById('dialog').classList.contains('open')"
+
+        def numbers():
+            with open(box.config) as source:
+                return json.load(source)["auto_review"].get("at_once")
+        page.click("#gearBtn")
+        page.wait(f"cfgLoaded && !!{field}")
+        self.assertEqual(page.js(f"[{field}.value, {field}.placeholder]"), ["1", "1"], "missing: 1")
+        page.js(raise_it)
+        page.click("#cfgSave")
+        page.wait(dialog)
+        self.assertEqual(page.js("$('dlgSub').textContent"), "More reviews at once use more of your Claude usage: up to 3 "
+                                                              "sessions run at the same time.")
+        page.click("#dlgB0")                              # Cancel
+        page.wait("$('cfgNote').textContent === 'Not saved: the reviews at once are as they were.'")
+        self.assertEqual((page.js(f"{field}.value"), numbers()), ("", None), "the old number back, nothing saved")
+        page.js(raise_it)
+        page.click("#cfgSave")
+        page.wait(dialog)
+        page.click("#dlgB1")                              # OK
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.assertEqual(numbers(), {"prs": 1, "mine": 2})
+        self.assertTrue(box.state_file("at-once.json"), "quiet for a while")
+        self.assertEqual(page.errors(), [])
+
     def test_settings_show_a_missing_key_as_its_default_and_save(self):
         box = Sandbox()                                   # its own config: an older version wrote it
         self.addCleanup(box.close)
@@ -2134,7 +2172,8 @@ class Pages(unittest.TestCase):
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
                          "notifications", "errors.still_failing_minutes"],
             "reviews": ["auto_review.enabled", "auto_approve", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
-                        "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.background",
+                        "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
+                        "auto_review.at_once.mine", "auto_review.background",
                         "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.model", "auto_review.effort"],
             "repos": ["repoField", "rulesField"],
@@ -2144,7 +2183,7 @@ class Pages(unittest.TestCase):
             "phone": ["phoneField"],
             "advanced": ["state_dir", "label", "update_branch"]})
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm [data-key]')].filter(el => !el.closest('.cfgsec > .field')).length"
-                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,33,33",
+                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,35,35",
                          "every field once, each in a section")
         shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
         current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"
@@ -2191,7 +2230,8 @@ class Pages(unittest.TestCase):
         self.assertIn("Notifications", hits["Checking"], "found under its section's name")
         self.assertNotIn("Reference repos", sum(hits.values(), []))
         self.assertEqual([search("no such setting"), page.js("document.getElementById('cfgNone').hidden")], [[], False])
-        self.assertEqual(search("more"), [["Reviews", ["Review with", "Effort"]]], "only the helps that say it, not the More buttons")
+        self.assertEqual(search("more"), [["Reviews", ["PR reviews at once", "My PRs at once", "Review with", "Effort"]]],
+                         "only the helps that say it, not the More buttons")
         page.key("Escape", 27)                            # Escape clears the search; Settings stays
         self.assertEqual(page.js(f"[{opened}, document.getElementById('cfgSearch').value, {found}.map(s => s[0])]"), [True, "", ["General"]])
 
@@ -2484,7 +2524,8 @@ class Pages(unittest.TestCase):
                  "auto_review.max_per_day": "2.5", "working_hours.from": "24:00", "working_hours.to": "7pm",
                  "auto_review.session_minutes": "0", "auto_review.stay_open_minutes": "-1", "update_check_interval": "299",
                  "update_branch": "no branch", "auto_review.quiet_minutes": "-1",
-                 "after_hours_interval": "59", "auto_review.max_wait": "59"}
+                 "after_hours_interval": "59", "auto_review.max_wait": "59", "auto_review.at_once.prs": "5",
+                 "auto_review.at_once.mine": "0"}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         edge = {"check_interval": "30", "update_check_interval": "300", "errors.still_failing_minutes": "0",
                 "auto_review.max_lines": "1", "auto_review.max_per_day": "0", "working_hours.from": "7:30",
@@ -3014,8 +3055,8 @@ class Pages(unittest.TestCase):
                 " post = async (path, body) => { sent.push(path); return {ok: true}; };"
                 " state.repos.forEach(r => r.prs = []); state.myPrs = []; state.timeline = [];"
                 " state.background = Object.assign({}, state.background, {running: []}); render(); 0")
-        self.assertEqual(page.js("[document.querySelectorAll('#prs .card').length, $('lineList').textContent, $('timeline').textContent.trim()]"),
-                         [0, "Nothing queued", "Nothing yet"], "the page has nothing to show")
+        self.assertEqual(page.js("[document.querySelectorAll('#prs .card').length, [...$('lineList').querySelectorAll('.lnone')].map(e => e.textContent).join(' / '), $('timeline').textContent.trim()]"),
+                         [0, "Nothing queued / Nothing queued", "Nothing yet"], "the page has nothing to show")
         page.js("startTour()")
         self.assertEqual(page.js("tourSteps.filter(s => !s.settings).length"), 10, "every stop is shown, also A PR.")
         examples = {"A PR.": "An example: your turn is empty right now.",
@@ -3052,9 +3093,9 @@ class Pages(unittest.TestCase):
                             self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
         self.assertEqual(seen, ["A PR.", "The review queue.", "Recent."])
         page.key("Escape", 27)
-        self.assertEqual(page.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden, $('lineList').textContent,"
+        self.assertEqual(page.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden, [...$('lineList').querySelectorAll('.lnone')].map(e => e.textContent).join(' / '),"
                                  " getComputedStyle(document.querySelector('.band.me .clear')).display, sent]"),
-                         [0, True, "Nothing queued", "block", []], "gone after the tour; nothing sent")
+                         [0, True, "Nothing queued / Nothing queued", "block", []], "gone after the tour; nothing sent")
         self.assertEqual(self.box.mutations(), [])
         self.assertEqual(page.errors(), [])
 
@@ -4096,7 +4137,10 @@ class Pages(unittest.TestCase):
         os.makedirs(os.path.join(box.state, "background"))
         with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:
             json.dump({"pr-watch-api-209": {"session": "s-209", "limit": 30, "stay": 30, "startedAt": now,
-                                            "name": "pr-watch-api-209", "repo": "api", "pr": 209}}, out)
+                                            "name": "pr-watch-api-209", "repo": "api", "pr": 209},
+                       "pr-watch-api-198": {"session": "s-198", "limit": 30, "stay": 30, "startedAt": now,
+                                            "name": "pr-watch-api-198", "repo": "api", "pr": 198, "private": True}},
+                      out)                                # each queue's one slot busy
         with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
             json.dump([{"repo": "api", "pr": 215, "lines": 2, "why": "auto", "at": now},
                        {"repo": "api", "pr": 199, "lines": 6, "why": "auto", "at": now, "private": True}], out)
@@ -4123,7 +4167,7 @@ class Pages(unittest.TestCase):
         page.click(".minecard [data-revmine]")
         page.wait("document.getElementById('toastText').textContent.startsWith('api #199 moved to the front')")
         page.wait("document.querySelector('.minecard .mwhen').textContent === "
-                  "'#199 · after the others\\' reviews (1) · you sent it to the front'")
+                  "'#199 · starts next · you sent it to the front'")
         self.assertEqual(page.js("document.querySelectorAll('.minecard .revnow').length"), 0, "in line, asked: no button")
         self.assertEqual(page.errors(), [])
 
@@ -5265,7 +5309,7 @@ class Pages(unittest.TestCase):
             " pr('api', 215).queued = {why: 'auto', at: ago(9), place: 2};"
             " pr('web', 81).queued = {why: 'auto', at: ago(2), place: 1, asked: true};"
             " pr('web', 80).queued = {why: 'auto', at: ago(1), quietUntil: new Date(Date.now() + 600000).toISOString()};"
-            " state.myPrs[0].queued = {why: 'auto', at: ago(3), place: 3, private: true, others: 2};"
+            " state.myPrs[0].queued = {why: 'auto', at: ago(3), place: 1, private: true};"
             " state.background = Object.assign({}, state.background, {active: true, running: ['api#209']});"
             " state.autoReview = Object.assign({}, state.autoReview, {maxPerDay: 10, today: 4}); })()")
 
@@ -5279,26 +5323,28 @@ class Pages(unittest.TestCase):
         side = "[...document.querySelectorAll('.side > section > h2')].map(h => h.textContent)"
         self.assertEqual(page.js(side)[:2], ["Review queue", "Repos"], "above Repos")
         page.js(self.LINE + "; render(); 0")
-        rows = "[...document.querySelectorAll('#lineList .item')].map(r => [r.querySelector('.pos').textContent, r.querySelector('.what').textContent, r.querySelector('.lwhy').textContent])"
+        rows = "[...document.querySelectorAll('#lineList .item')].filter(r => r.querySelector('.what')).map(r => [r.querySelector('.pos').textContent, r.querySelector('.what').textContent, r.querySelector('.lwhy').textContent])"
         found = page.js(rows)
-        self.assertEqual([row[1].split(" · ")[0] for row in found], ["api #209", "web #81", "api #215", "api #199", "web #80"],
-                         "the running pass, then by place, then the one that waits for its author")
-        self.assertEqual([row[0] for row in found], ["", "1", "2", "3", "4"])
+        self.assertEqual([row[1].split(" · ")[0] for row in found], ["api #209", "web #81", "api #215", "web #80", "api #199"],
+                         "PR reviews: the running pass, then by place, then the one that waits for its author; then My PRs")
+        self.assertEqual([row[0] for row in found], ["", "1", "2", "3", "1"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#lineList .lhead')].map(h => h.textContent.split('1 at once')[0])"),
+                         ["PR reviews", "My PRs"], "each queue with its number at once")
         self.assertRegex(found[0][2], r"^Reviewing now · step 3 of 6 · since \d\d:\d\d$")
         self.assertEqual(found[1][2], "Review now")
-        self.assertEqual(found[3][2], "new push · private")
-        self.assertRegex(found[4][2], r"^waits for its author until \d\d:\d\d$")
+        self.assertEqual(found[4][2], "new push · private")
+        self.assertRegex(found[3][2], r"^waits for its author until \d\d:\d\d$")
         self.assertEqual(page.js("document.querySelectorAll('#lineList .now svg').length"), 1, "the running one: a spinner")
         # the numbers are the server's places, as on the cards (one not on the page leaves its gap); a pass that runs
         # with no card yet still shows, unlinked; a PR running and in line again shows twice
         page.js("(() => { const pr = (r, n) => state.repos.find(x => x.name === r).prs.find(p => p.number === n);"
-                " pr('web', 81).queued.place = 2; pr('api', 215).queued.place = 3; state.myPrs[0].queued.place = 4;"
+                " pr('web', 81).queued.place = 2; pr('api', 215).queued.place = 3; state.myPrs[0].queued.place = 2;"
                 " pr('api', 209).queued = {why: 'auto', at: 'x'}; state.background.running = ['api#209', 'web#99']; renderLine(); })()")
         found = page.js(rows)
         self.assertEqual([[row[0], row[1].split(" · ")[0]] for row in found],
-                         [["", "api #209"], ["", "web #99"], ["2", "web #81"], ["3", "api #215"], ["4", "api #199"],
-                          ["5", "web #80"], ["6", "api #209"]])
-        self.assertEqual([found[1][2], found[6][2]], ["Reviewing now · starting", "again after the pass that runs now"])
+                         [["", "api #209"], ["", "web #99"], ["2", "web #81"], ["3", "api #215"], ["4", "web #80"],
+                          ["5", "api #209"], ["2", "api #199"]])
+        self.assertEqual([found[1][2], found[5][2]], ["Reviewing now · starting", "again after the pass that runs now"])
         self.assertEqual(page.js("[...document.querySelectorAll('#lineList .item.now')].map(r => r.tagName)"), ["A", "DIV"])
         # outside the hours, as bin/background.py in_order(): smallest first, a retry after its time limit last
         page.js("(() => { const pr = (r, n) => state.repos.find(x => x.name === r).prs.find(p => p.number === n);"
@@ -5320,7 +5366,7 @@ class Pages(unittest.TestCase):
         page.js("chooseTab('web'); 0")
         page.click('#lineList [data-line="2"]')
         self.assertEqual(page.wait("document.querySelector('#pr-api-215.flash') && tab"), "api")
-        page.click('#lineList [data-line="3"]')
+        page.click('#lineList [data-line="4"]')
         self.assertEqual(page.wait("document.querySelector('#mine-api-199.flash') && tab"), ":mine", "a private one: My PRs")
         self.assertEqual(page.js("location.hash"), "#my-prs")
         page.js("chooseTab('all'); 0")
@@ -5345,18 +5391,62 @@ class Pages(unittest.TestCase):
                 page.js(f"applyTheme('{theme}')")
                 panel = page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="
                                 " getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))")
-                for sel in ("#lineList .now .lwhy", "#lineList .item:not(.now) .lwhy", "#lineList .what", "#lineList .lines", "#lineList .lfoot"):
+                for sel in ("#lineList .now .lwhy", "#lineList .item:not(.now) .lwhy", "#lineList .what", "#lineList .lines", "#lineList .lfoot",
+                            "#lineList .lhead"):
                     colour = page.js(f"getComputedStyle(document.querySelector('{sel}')).color")
                     self.assertGreaterEqual(contrast(hexed(colour), hexed(panel)), 4.5, (sel, colour, panel))
         page.js("state.repos.forEach(r => r.prs.forEach(p => { delete p.queued; delete p.background; }));"
                 " state.myPrs.forEach(p => { delete p.queued; }); state.background.running = []; state.autoReview.maxPerDay = null; renderLine(); 0")
-        self.assertEqual(page.js("document.getElementById('lineList').textContent"), "Nothing queued", "never hidden")
+        self.assertEqual(page.js("[...$('lineList').querySelectorAll('.lnone')].map(e => e.textContent).join(' / ')"), "Nothing queued / Nothing queued", "never hidden: each queue says so")
         self.assertEqual(page.errors(), [])
         mine = self.page(f"{self.url}#my-prs/api/199", ready="!!document.querySelector('.minecard')")
         self.assertEqual(mine.wait("document.querySelector('#mine-api-199.flash') && tab"), ":mine", "the panel's link to a private one")
         self.assertFalse(mine.js("mineState(state.myPrs.find(p => p.number === 199)).needs"), "one the rule folds")
         self.assertTrue(mine.js("document.getElementById('mine-api-199').classList.contains('open')"), "the link opens it, queued or not")
         self.assertEqual(mine.errors(), [])
+
+    def test_each_queue_sets_how_many_run_at_once_and_a_raise_asks_first(self):
+        """The maintainer: "I want to choose how many agents work at the same time for given jobs, like PR reviews and
+        My PRs", then "need a pop-up warning as well, that increasing the number may increase session usage". Each
+        queue's head has its number as a dropdown; a higher one asks first (Cancel keeps the old number, nothing
+        saved), a lower one saves at once; the page shows the answer's state at once."""
+        page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
+        page.js("load = () => Promise.resolve(); window.sent = []; post = async (path, body) => { sent.push(body);"
+                " if (body.n > atOnceOf(body.queue) && !body.ack) return {ok: false, ask: {title: 'More reviews at once?',"
+                " sub: 'More reviews at once use more of your Claude usage: up to 3 sessions run at the same time.',"
+                " quietUntil: new Date(Date.now() + 86400e3).toISOString()}};"
+                " const s = JSON.parse(JSON.stringify(state)); s.background.atOnce = Object.assign({prs: 1, mine: 1},"
+                " s.background.atOnce, {[body.queue]: body.n}); return {ok: true, message: 'saved', status: s}; }; 0")
+        page.js(self.LINE + "; render(); 0")
+        heads = ("[...document.querySelectorAll('#lineList .lhead')].map(h => h.querySelector('span').textContent + ' · '"
+                 " + h.querySelector('select').selectedOptions[0].textContent)")
+        pick = "(s => {{ s.value = '{n}'; s.dispatchEvent(new Event('change')); }})(document.querySelector('[data-atonce={q}]')); 0"
+        self.assertEqual(page.js(heads), ["PR reviews · 1 at once", "My PRs · 1 at once"])
+        self.assertEqual(page.js("[...document.querySelector('[data-atonce=prs]').options].map(o => o.value)"), ["1", "2", "3", "4"])
+        page.js(pick.format(n=2, q="prs"))
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(page.js("$('dlgSub').textContent"), "More reviews at once use more of your Claude usage: up to 3 "
+                                                              "sessions run at the same time.")
+        self.assertRegex(page.js("$('dlgBody').textContent"), r"^OK keeps this quiet until tomorrow \d\d:\d\d; a higher "
+                                                             r"number asks again after that\.$")
+        page.click("#dlgB0")                              # Cancel
+        page.wait("!document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual((page.js(heads), page.js("sent.length")), (["PR reviews · 1 at once", "My PRs · 1 at once"], 1))
+        page.js(pick.format(n=2, q="prs"))
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        page.click("#dlgB1")                              # OK
+        page.wait("sent.length === 3")
+        self.assertEqual(page.js("sent[2]"), {"action": "at-once", "queue": "prs", "n": 2, "ack": True})
+        page.wait("document.querySelector('[data-atonce=prs]').value === '2'")
+        self.assertEqual(page.js(heads), ["PR reviews · 2 at once", "My PRs · 1 at once"])
+        page.js(pick.format(n=1, q="prs"))                # lower: no question
+        page.wait("sent.length === 4")
+        self.assertFalse(page.js("document.getElementById('dialog').classList.contains('open')"))
+        page.wait("document.querySelector('[data-atonce=prs]').value === '1'")
+        self.assertEqual(page.js("FIELDS.filter(f => f[0].startsWith('auto_review.at_once')).map(f => [f[0], f[1], f[2], f[4]])"),
+                         [["auto_review.at_once.prs", "PR reviews at once", "number", "reviews"],
+                          ["auto_review.at_once.mine", "My PRs at once", "number", "reviews"]], "the same in Settings → Reviews")
+        self.assertEqual(page.errors(), [])
 
     QROWS = "[...document.querySelectorAll('#lineList .item')].map(r => r.querySelector('.what').textContent.split(' · ')[0])"
     DRAG = ("((from, to, after, end) => {{ const row = k => document.querySelector(`#lineList [data-qkey='${{k}}']`);"
@@ -5375,11 +5465,11 @@ class Pages(unittest.TestCase):
         page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
         page.js("load = () => Promise.resolve(); window.sent = []; post = async (path, body) => { sent.push(body); return {ok: true, message: 'ok'}; }; 0")
         page.js(self.LINE + "; render(); 0")
-        self.assertEqual(page.js(self.QROWS), ["api #209", "web #81", "api #215", "api #199", "web #80"])
+        self.assertEqual(page.js(self.QROWS), ["api #209", "web #81", "api #215", "web #80", "api #199"])
         self.assertEqual(page.js("[...document.querySelectorAll('#lineList .item')].map(r => [!!r.querySelector('.grip'), r.querySelectorAll('.lmove button').length])"),
                          [[False, 0], [True, 2], [True, 2], [True, 2], [True, 2]], "the running pass cannot move")
         self.assertEqual(page.js("[...document.querySelectorAll('#lineList [data-qmove]:disabled')].map(b => b.dataset.qmove)"),
-                         ["web#81:-1", "api#199:-1", "api#199:1", "web#80:1"], "the ends of each group")
+                         ["web#81:-1", "web#80:1", "api#199:-1", "api#199:1"], "the ends of each group")
         self.assertEqual(page.js("getComputedStyle(document.querySelector('#lineList [data-qkey] .lmove')).opacity"), "0", "until hover")
         self.assertFalse(page.js("!!document.getElementById('lineReset')"), "nothing placed: no Reset")
         # Move down by keyboard: the order is posted, the row moves at once, the focus stays on its button
@@ -5391,8 +5481,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("sent.pop()"), {"action": "queue-order", "order": ["api#215", "web#81", "web#80", "api#199"]})
         self.assertEqual(page.js(self.QROWS), ["api #209", "api #215", "web #81", "web #80", "api #199"],
                          "your order, also the one that waits for its author")
-        self.assertEqual(page.js("[...document.querySelectorAll('#lineList .pos')].map(p => p.textContent)"), ["", "1", "2", "–", "3"],
-                         "the numbers say what starts when, as on the cards")
+        self.assertEqual(page.js("[...document.querySelectorAll('#lineList .pos')].map(p => p.textContent)"), ["", "1", "2", "–", "1"],
+                         "the numbers say what starts when in each queue, as on the cards")
         self.assertEqual(page.js("document.activeElement.dataset.qmove"), "web#81:1", "the focus stays on its button")
         self.assertEqual(page.js("document.getElementById('lineReset').textContent"), "Reset to automatic order")
         # a drag: a line where it lands, then the order; the one waiting for its author to the top of theirs
@@ -5448,14 +5538,14 @@ class Pages(unittest.TestCase):
                 + self.LINE + "; panelPick = 'queued'; renderPanel(); 0")
         self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr')].map(r => [r.dataset.qkey, !!r.querySelector('.grip'),"
                                  " [...r.querySelectorAll('[data-qmove]')].map(b => b.textContent + (b.disabled ? ' off' : ''))])"),
-                         [["web#81", True, ["↑ off", "↓"]], ["api#215", True, ["↑", "↓"]], ["api#199", True, ["↑ off", "↓ off"]],
-                          ["web#80", True, ["↑", "↓ off"]]])
+                         [["web#81", True, ["↑ off", "↓"]], ["api#215", True, ["↑", "↓"]], ["web#80", True, ["↑", "↓ off"]],
+                          ["api#199", True, ["↑ off", "↓ off"]]], "PR reviews, then My PRs")
         page.js("window.opened = []; window.open = (...a) => { opened.push(a); return null; };"
                 " document.querySelector('#panelBody [data-qmove=\"api#215:-1\"]').click(); 0")
         page.wait("sent.length === 1")
         self.assertEqual(page.js("[sent.pop(), opened.length]"),
                          [{"action": "queue-order", "panel": True, "order": ["api#215", "web#81", "web#80", "api#199"]}, 0])
-        self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr .pn')].map(n => n.textContent)"), ["next", "2nd", "waits", "3rd"],
+        self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr .pn')].map(n => n.textContent)"), ["next", "2nd", "waits", "next"],
                          "your order; one that waits for its author has no number")
         self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr')].map(r => r.dataset.qkey)").__len__(), 4)
         self.assertEqual(page.js("document.querySelector('#panelBody .pr').dataset.qkey"), "api#215")
@@ -5534,7 +5624,8 @@ class Pages(unittest.TestCase):
                          ["true", "false", "Reviewing now · 2Stop ends the pass"])
         self.assertEqual(page.js(self.PANEL_ROWS), [["api", "step 3/6"], ["api", "step 4/6"]], "this Mac's pass first, then the one by hand")
         page.click('[data-tile="queued"]')
-        self.assertEqual(page.js(self.PANEL_ROWS), [["web", "next"], ["api", "2nd"], ["api", "3rd"], ["web", "4th"]])
+        self.assertEqual(page.js(self.PANEL_ROWS), [["web", "next"], ["api", "2nd"], ["web", "3rd"], ["api", "next"]],
+                         "each queue's own places: your private review is next in its own")
         self.assertIn("4 of 10 passes today", page.js("document.querySelector('.pnote').textContent"))
         page.click('[data-tile="mine"]')
         self.assertEqual(page.js("document.querySelector('.pcap').textContent"),
@@ -5740,10 +5831,10 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('#pr-web-81 .revnow').textContent"), "Queued", "Review now's answer")
         self.assertIn("Queued for a background review", page.js("document.querySelector('#pr-web-81 .revnow').title"))
         self.assertEqual(page.js("[mineLineText({place: 2}, () => '08:00'), mineLineText({}, () => '08:00'),"
-                                 " mineLineText({why: 'hours'}, () => '08:00'), mineLineText({others: 2}, () => '08:00'),"
+                                 " mineLineText({why: 'hours'}, () => '08:00'),"
                                  " mineQuietText(new Date(Date.now() + 600000).toISOString()).split(' · ').slice(0, 2).join(' · ')]"),
                          ["Queued · 2nd", "Queued · starts next", "Queued · starts at 08:00",
-                          "Queued · after the others' reviews (2)", "Queued · waits until you stop pushing"])
+                          "Queued · waits until you stop pushing"])
         page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.queued) p.queued.place = 2; })); renderPrs(); 0")
         self.assertIn("Review queued · 2nd · starts after", page.js("document.querySelector('#pr-web-81 .bgline.queued').textContent"))
         texts = [page.js(read)]

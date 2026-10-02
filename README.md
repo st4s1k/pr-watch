@@ -57,7 +57,8 @@ opens a small panel: the controls, four counts and their PRs, each with its butt
 | Stop the PR checks for a while | **Pause**: for an hour, or until you resume. Updates still run. |
 | Turn the watcher off | The red power button (**Shut down**, it asks first): no checks, reviews or updates, also after a restart, until the green one (**Power on**). Quitting the app stops everything too; opening it again powers it on. |
 | Review one PR now | **Review now** on its card in **Your turn**: a Claude Code pass in the background. A queued card has **Go first**. |
-| See what reviews next | **Review queue**, above Repos: the pass running now, then the PRs in the order they start, and why. |
+| See what reviews next | **Review queue**, above Repos: PR reviews and My PRs, each with the passes running now, then the PRs in the order they start, and why. |
+| Run more reviews at once | The number on each queue's head ("PR reviews · 2 at once ▾"), 1 to 4: more done in the same time, more usage. A higher number asks first. |
 | Choose what reviews next | Drag a queued row by its handle (⋮⋮), or **Move up** / **Move down**: your order wins; **Reset to automatic order** goes back. |
 | Watch a review that runs | **Open terminal** on its card: the Claude session, in the page. |
 | Change a setting | ⚙ **Settings**: every setting, checked as you type. |

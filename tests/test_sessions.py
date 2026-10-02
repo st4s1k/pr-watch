@@ -2641,7 +2641,7 @@ class PrivateReview(unittest.TestCase):
                                           step=0.1), self.box.state_file("actions.log"))
         clone = os.path.join(self.box.state, "checkouts", "api")
         copies = [self.sessions()[f"pr-watch-api-{number}"]["copy"] for number in (199, 198)]
-        self.assertEqual(copies, [os.path.join(self.box.state, "checkouts", ".private", f"api-{number}")
+        self.assertEqual(copies, [os.path.join(self.box.state, "checkouts", ".passes", f"api-{number}")
                                   for number in (199, 198)])
         self.assertEqual([os.path.realpath(entry["cwd"]) for entry in self.box.lines("claude.log") if "args" in entry],
                          [os.path.realpath(copy) for copy in copies], "each session runs in its own folder")
@@ -2660,7 +2660,9 @@ class PrivateReview(unittest.TestCase):
         self.review_mine(198, FAKE_CLAUDE="hang")                           # the next start sweeps what is left
         self.assertTrue(self.box.wait_for(lambda: "pr-watch-api-198" in self.sessions(), step=0.1),
                         self.box.state_file("actions.log"))
-        self.assertEqual(os.listdir(os.path.join(self.box.state, "checkouts", ".private")), ["api-198"])
+        self.assertEqual(os.listdir(os.path.join(self.box.state, "checkouts", ".passes")), ["api-198"])
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, "checkouts", ".private", "api-197")),
+                         "an older version's folder goes too")
         self.box.run([CTL, "review-stop", "api", "198"], env={"PR_WATCH_NOW": self.clock})
         self.assertEqual(len(self.box.git(clone, "worktree", "list").splitlines()), 1, "only the clone itself")
 
@@ -2854,13 +2856,16 @@ class PrivateReview(unittest.TestCase):
         self.assertEqual(sum(json.loads(self.box.state_file("review-count.json")).values()), 1, "counted once")
 
 
-class MineLast(unittest.TestCase):
-    """The maintainer: "I don't want my PR to block PR reviews by making them wait their turn". A private review (My
-    PRs) starts only when no pass on someone else's PR may start; one that runs is never stopped for them."""
-    cycle, set_clock, sessions, started, closed, new_pr, stop = (
+class AtOnce(unittest.TestCase):
+    """The maintainer: "just like horizontal scaling with pods, I want to choose how many agents work at the same
+    time for given jobs, like PR reviews and My PRs". Two queues, each with its own number at once
+    (auto_review.at_once, 1 to 4, default 1): a private review never waits for a teammate's PR, nor the other way
+    round; a pass in pr-watch's clone works in a worktree of its own; your own folder takes one pass at a time."""
+    cycle, set_clock, sessions, started, closed, new_pr, stop, said = (
         Background.cycle, Background.set_clock, Background.sessions, Background.started, Background.closed,
-        Background.new_pr, Background.stop)
-    setUp, review_mine = PrivateReview.setUp, PrivateReview.review_mine   # api #215 out of the fixture
+        Background.new_pr, Background.stop, Background.said)
+    setUp, review_mine, record, reviewed = (PrivateReview.setUp, PrivateReview.review_mine,   # api #215 out of the
+                                            PrivateReview.record, PrivateReview.reviewed)      # fixture
 
     def line(self):
         listed = self.box.run(["/usr/bin/python3", "-c", "import json, sys; sys.path.insert(0, 'bin'); import prwatch, "
@@ -2869,60 +2874,135 @@ class MineLast(unittest.TestCase):
         self.assertEqual(listed.returncode, 0, listed.stderr)
         return json.loads(listed.stdout)
 
-    def test_a_teammate_pr_that_comes_in_after_yours_is_reviewed_first(self):
+    def at_once(self, **numbers):
+        self.box.edit_config(lambda config: config["auto_review"].update(at_once=numbers))
+
+    def cwds(self, count):
+        """The folders the sessions run in, once `count` have started (the fake claude writes its line itself)."""
+        def found():
+            cwds = [os.path.realpath(entry["cwd"]) for entry in self.box.lines("claude.log") if "args" in entry]
+            return cwds if len(cwds) >= count else None
+        return self.box.wait_for(found, timeout=20, step=0.1) or []
+
+    def with_commit(self):
+        """A clone with a commit to work from: each pass in a worktree of its own."""
+        self.box.reference_repo("acme/api", {"src/app.py": "print(1)\n"})
+
+    def test_a_private_review_and_a_teammate_pr_run_side_by_side(self):
+        self.with_commit()
         self.new_pr(220, 5)
         self.cycle(FAKE_CLAUDE="hang")
         self.assertEqual(self.started(), ["pr-watch-api-220"])
-        asked = self.review_mine()                        # Review now on yours while a pass runs: first in line
-        self.assertEqual(asked.stdout, "api #199 is first in the queue: it starts at the first check after the review "
-                                       "that runs now\n", asked.stderr)
-        self.new_pr(221, 50)                              # bigger, came later, not asked for: still before yours
-        self.cycle(FAKE_CLAUDE="hang")
-        line = self.line()
-        self.assertEqual((line["api#221"].get("place"), line["api#221"].get("others")), (1, None))
-        self.assertEqual((line["api#199"]["place"], line["api#199"]["others"]), (2, 1))
-        again = self.review_mine()
-        self.assertEqual(again.stdout, "api #199 is queued already\n", again.stderr)
-        self.stop(220)
-        self.cycle(FAKE_CLAUDE="hang")
-        self.assertEqual(self.started(), ["pr-watch-api-220", "pr-watch-api-221"])
-        self.stop(221)
-        self.cycle(FAKE_CLAUDE="hang")
-        self.assertEqual(self.started(), ["pr-watch-api-220", "pr-watch-api-221", "pr-watch-api-199"],
-                         "yours once none of theirs waits")
-
-    def test_a_new_pr_of_yours_waits_behind_a_teammate_pr_that_came_in_with_it(self):
-        self.box.mine_unseen()                                              # api #199: 11 lines
-        self.new_pr(220, 50)
-        self.cycle(FAKE_CLAUDE="hang")
-        self.assertEqual(self.started(), ["pr-watch-api-220"])
-        self.assertIn("api#199", self.line(), "yours in line, behind the teammate's")
-        self.stop(220)
+        asked = self.review_mine(FAKE_CLAUDE="hang")      # yours: its own queue, free
+        self.assertEqual(asked.stdout, "api #199: review starting in the background\n", asked.stderr)
+        self.assertTrue(self.box.wait_for(lambda: "pr-watch-api-199" in self.sessions(), step=0.1))
+        self.new_pr(221, 50)                              # PR reviews: its one slot busy
         self.cycle(FAKE_CLAUDE="hang")
         self.assertEqual(self.started(), ["pr-watch-api-220", "pr-watch-api-199"])
+        self.assertEqual(self.line()["api#221"]["place"], 1, "first in its own queue")
+        self.assertEqual((self.closed(), [s.get("passEndedAt") for s in self.sessions().values()]), ([], [None, None]))
+        self.stop(220)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-220", "pr-watch-api-199", "pr-watch-api-221"],
+                         "a slot of its queue came free; yours still runs")
 
-    def test_review_now_on_yours_with_a_teammate_pr_waiting_says_it_waits_for_the_others(self):
-        self.new_pr(220, 5)
-        self.new_pr(221, 50)
-        self.cycle(FAKE_CLAUDE="hang")                    # 220 runs, 221 waits
-        asked = self.review_mine()
-        self.assertEqual((asked.returncode, asked.stdout), (0, "api #199 is queued: after the others' reviews (1)\n"),
-                         asked.stderr)
-        self.assertEqual(self.started(), ["pr-watch-api-220"])
+    def test_two_at_once_start_two_prs_of_one_repo_each_in_its_own_worktree(self):
+        self.with_commit()
+        self.at_once(prs=2)
+        for number, lines in ((220, 5), (221, 9), (222, 50)):
+            self.new_pr(number, lines)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-220", "pr-watch-api-221"], "two at once, smallest first")
+        copies = [os.path.join(self.box.state, "checkouts", ".passes", f"api-{number}") for number in (220, 221)]
+        self.assertEqual([self.sessions()[f"pr-watch-api-{n}"]["copy"] for n in (220, 221)], copies)
+        self.assertEqual(sorted(self.cwds(2)), sorted(os.path.realpath(copy) for copy in copies),
+                         "never one folder for two passes")
+        self.assertTrue(all(os.path.isfile(os.path.join(copy, "src", "app.py")) for copy in copies))
+        self.assertEqual(self.line()["api#222"]["place"], 1)
+        self.stop(220)
+        self.assertFalse(os.path.exists(copies[0]), "its folder goes with its session")
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started()[-1], "pr-watch-api-222")
+        self.assertTrue(self.box.wait_for(lambda: "pr-watch-api-222" in self.sessions(), step=0.1))
+        for number in (221, 222):
+            self.stop(number)
+        clone = os.path.join(self.box.state, "checkouts", "api")
+        self.assertEqual(len(self.box.git(clone, "worktree", "list").splitlines()), 1, "only the clone itself")
 
-    def test_a_teammate_pr_held_by_the_working_hours_does_not_hold_yours(self):
-        """Outside the hours a teammate's PR in line waits for them; your Review now does not wait with it."""
+    def test_your_own_folder_takes_one_pass_at_a_time_another_repo_goes_on(self):
+        folder = self.box.reference_repo("acme/api", {"src/app.py": "print(1)\n"})
+        self.box.edit_config(lambda config: config["repos"][0].update(folder=folder))
+        self.at_once(prs=2)
         self.new_pr(220, 5)
-        os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)
-        with open(os.path.join(self.box.state, "background", "queue.json"), "w") as out:   # in line since the day
-            json.dump([{"repo": "api", "pr": 220, "lines": 5, "why": "auto", "at": at(minutes=-60)["PR_WATCH_NOW"]}], out)
-        hour = T0.astimezone().hour                       # T0 in this Mac's time zone, 2 h before the hours
-        self.box.edit_config(lambda config: config.update(working_hours={
-            "on": True, "from": f"{(hour + 2) % 24:02d}:00", "to": f"{(hour + 3) % 24:02d}:00"}))
-        now = self.review_mine(FAKE_CLAUDE="hang")
-        self.assertEqual(now.stdout, "api #199: review starting in the background\n", now.stderr)
+        self.new_pr(221, 9)
+        self.box.repo("acme/web", lambda data: data["prs"].append({
+            "number": 90, "title": "Change 90", "author": {"login": "lena"}, "additions": 3, "deletions": 0,
+            "headRefOid": f"{90:0>40}"}))
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(sorted(self.started()), ["pr-watch-api-220", "pr-watch-web-90"],
+                         "api #221 waits for your folder; web goes on")
+        self.assertIn(os.path.realpath(folder), self.cwds(2))
+        self.assertEqual(len(self.box.git(folder, "worktree", "list").splitlines()), 1,
+                         "pr-watch adds no worktree to your repo")
+        self.assertEqual(self.line()["api#221"].get("folderBusy"), "api#220", "it says what it waits for")
+        self.assertNotIn("place", self.line()["api#221"])
+        asked = self.box.run([CTL, "review-now", "api", "221"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(asked.stdout, "api #221 moved to the front; it is queued: it starts at the first check after "
+                                       "api #220, which works in api's own folder\n", asked.stderr)
+        self.stop(220)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started()[-1], "pr-watch-api-221")
+
+    def test_a_pr_whose_pass_runs_never_starts_a_second_one_beside_it(self):
+        """A free slot is not for the same PR: pushed while its private review runs, it waits for that pass."""
+        self.with_commit()
+        self.at_once(mine=2)
+        self.box.edit_config(lambda config: config["auto_review"].update(quiet_minutes=0))
+        self.review_mine()                                # reviewed once: a push after it is a push
+        self.assertTrue(self.reviewed(MINE))
+        push = lambda head: self.box.repo("acme/api", lambda data: [pr.update(headRefOid=head) for pr in data["prs"]
+                                                                    if pr["number"] == 199])
+        push("1991" + "0" * 36)
+        self.assertEqual(self.review_mine(FAKE_CLAUDE="hang").returncode, 0)
+        self.assertTrue(self.box.wait_for(lambda: not self.sessions()["pr-watch-api-199"].get("passEndedAt"), step=0.1))
+        copy = self.sessions()["pr-watch-api-199"]["copy"]
+        push("1992" + "0" * 36)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertIn("api#199", self.line(), "queued again for the new push")
+        self.assertNotIn("place", self.line()["api#199"], "not before its pass ends")
+        self.assertEqual((self.started(), self.closed()), (["pr-watch-api-199"] * 2, ["pr-watch-api-199"]),
+                         "its first window closed by the second pass; the pass that runs goes on")
+        self.assertTrue(os.path.isdir(copy), "in its own folder still")
+
+    def test_a_lower_number_stops_nothing_and_starts_none_until_one_ends(self):
+        self.with_commit()
+        self.at_once(prs=2)
+        for number, lines in ((220, 5), (221, 9), (222, 50)):
+            self.new_pr(number, lines)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-220", "pr-watch-api-221"])
+        self.at_once(prs=1)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((len(self.started()), self.closed()), (2, []), "both run on")
+        self.stop(220)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(len(self.started()), 2, "one still runs: the one slot is busy")
+        self.stop(221)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started()[-1], "pr-watch-api-222")
+
+    def test_the_daily_limit_counts_both_queues(self):
+        self.with_commit()
+        self.box.edit_config(lambda config: config["auto_review"].update(max_per_day=2))
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")                    # 1: a teammate's PR
+        self.assertEqual(self.review_mine(FAKE_CLAUDE="hang").returncode, 0)   # 2: yours
         self.assertTrue(self.box.wait_for(lambda: "pr-watch-api-199" in self.sessions(), step=0.1))
-        self.assertEqual(self.started(), ["pr-watch-api-199"])
+        self.stop(220)
+        self.new_pr(221, 9)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-220", "pr-watch-api-199"], "the limit is reached: no third")
+        self.assertNotIn("api#221", self.line())
 
     def test_among_yours_review_now_first_then_smallest_a_retry_last(self):
         entries = [{"repo": "api", "pr": 1, "lines": 1, "private": True, "retried": True, "at": "1"},
@@ -2934,18 +3014,12 @@ class MineLast(unittest.TestCase):
                                 f"background; print([e['pr'] for e in background.in_order({entries!r})])"])
         self.assertEqual(ordered.stdout, "[5, 4, 3, 2, 1]\n", ordered.stderr)
 
-    def test_a_private_review_that_runs_is_not_stopped_for_a_teammate_pr(self):
-        now = self.review_mine(FAKE_CLAUDE="hang")
-        self.assertEqual(now.stdout, "api #199: review starting in the background\n", now.stderr)
-        self.assertTrue(self.box.wait_for(lambda: "pr-watch-api-199" in self.sessions(), step=0.1))
-        self.new_pr(220, 5)
-        self.cycle(FAKE_CLAUDE="hang")
-        self.assertEqual((self.started(), self.closed()), (["pr-watch-api-199"], []))
-        self.assertNotIn("passEndedAt", self.sessions()["pr-watch-api-199"])
-        self.assertEqual(self.line()["api#220"]["place"], 1, "it starts right after yours")
-        self.stop(199)
-        self.cycle(FAKE_CLAUDE="hang")
-        self.assertEqual(self.started(), ["pr-watch-api-199", "pr-watch-api-220"])
+    def test_the_number_at_once_reads_1_to_4_and_anything_else_as_1(self):
+        cases = [None, {}, {"prs": 2}, {"prs": 9, "mine": 0}, {"prs": "3", "mine": True}, {"prs": "x"}, "2"]
+        read = self.box.run(["/usr/bin/python3", "-c", "import sys; sys.path.insert(0, 'bin'); import prwatch; "
+                             f"print([[prwatch.at_once({{'auto_review': {{'at_once': c}}}}, q) for q in ('prs', 'mine')]"
+                             f" for c in {cases!r}])"])
+        self.assertEqual(read.stdout, "[[1, 1], [1, 1], [2, 1], [4, 1], [3, 1], [1, 1], [1, 1]]\n", read.stderr)
 
 
 class GoFirst(unittest.TestCase):
@@ -2955,7 +3029,7 @@ class GoFirst(unittest.TestCase):
     cycle, set_clock, sessions, started, closed, new_pr, stop, queued, said, review_now = (
         Background.cycle, Background.set_clock, Background.sessions, Background.started, Background.closed,
         Background.new_pr, Background.stop, Background.queued, Background.said, Background.review_now)
-    setUp, line = Background.setUp, MineLast.line
+    setUp, line = Background.setUp, AtOnce.line
 
     def test_go_first_on_the_last_in_line_starts_it_next(self):
         self.new_pr(220, 5)
@@ -2995,9 +3069,12 @@ class GoFirst(unittest.TestCase):
                          "still its one more try")
 
     def test_a_private_review_in_line_goes_first_among_yours(self):
-        self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 215]))
+        self.box.reference_repo("acme/api", {"src/app.py": "print(1)\n"})   # each pass in a worktree of its own
+        self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 215] + [
+            dict(next(pr for pr in data["prs"] if pr["number"] == 199), number=198, headRefOid="198" + "0" * 37)]))
         self.new_pr(220, 5)
-        self.cycle(FAKE_CLAUDE="hang")                    # 220 runs
+        self.cycle(FAKE_CLAUDE="hang")                    # 220 runs, and your new #198 beside it: My PRs busy
+        self.assertTrue(self.box.wait_for(lambda: "pr-watch-api-198" in self.sessions(), step=0.1))
         os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)
         with open(os.path.join(self.box.state, "background", "queue.json"), "w") as out:   # your push, in line
             json.dump([{"repo": "api", "pr": 199, "lines": 6, "why": "auto", "at": at()["PR_WATCH_NOW"],
@@ -3028,7 +3105,7 @@ class OwnOrder(unittest.TestCase):
     cycle, set_clock, sessions, started, new_pr, push, stop, queued, review_now = (
         Background.cycle, Background.set_clock, Background.sessions, Background.started, Background.new_pr,
         Background.push, Background.stop, Background.queued, Background.review_now)
-    setUp, line = Background.setUp, MineLast.line
+    setUp, line = Background.setUp, AtOnce.line
 
     def order(self, *keys):
         return self.box.run([CTL, "queue-order", *[part for key in keys for part in key.split("#")]],
@@ -3102,7 +3179,7 @@ class NoStarve(unittest.TestCase):
     cycle, set_clock, sessions, started, new_pr, push, stop = (
         Background.cycle, Background.set_clock, Background.sessions, Background.started, Background.new_pr,
         Background.push, Background.stop)
-    setUp, line = Background.setUp, MineLast.line
+    setUp, line = Background.setUp, AtOnce.line
 
     def test_a_big_pr_goes_first_once_it_waited_15_min_and_a_push_does_not_reset_its_wait(self):
         self.new_pr(230, 300)

@@ -57,13 +57,14 @@ the hours.
    default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
    hours, queues its PR (any other decision takes it off the queue); at the end of the cycle the next one starts
    in a tmux session of its own (pr-watch-<repo>-<pr>), smallest first (one that waited auto_review.max_wait goes
-   first, oldest first), one pass at a time, in its working hours,
+   first, oldest first), as many side by side as its queue allows (auto_review.at_once: PR reviews and My PRs, 1 to 4
+   each), in its working hours,
    at once, or, while its author is working through the reviewer's unanswered comments, when they are answered, after
    auto_review.quiet_minutes with no new event, or at 3 x quiet_minutes (a wait whose time ends between two checks:
    the next tick starts it alone, prwatch.quiet_due; not in Manual or paused).
    A pass over its time limit is stopped (and put back in line once), and a finished one's window closes after its
    time open for questions; between two cycles (Manual, a pause) the time keeper in tmux session pr-watch-timer does
-   that. Review now on a card puts a PR in line (asks in press order) and starts it at once when none runs. Lines
+   that. Review now on a card puts a PR in line (asks in press order) and starts it at once when its queue has a free slot. Lines
    in actions.log: "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...".
    Your own PRs (My PRs): one never reviewed in private (bin/selfreview.py), or reviewed before and pushed since,
    goes in line for a private review, once per head, decided as an event (background.pushed_mine), once your pushes stop
@@ -529,8 +530,8 @@ def quiet_only(asked):
 
 
 def start_after_quiet():
-    """Step 4's start alone: a PR whose quiet wait just ended starts now when no pass runs, not at the next check.
-    Nothing is checked on GitHub, so nothing leaves the line. A running check does it at its end instead."""
+    """Step 4's start alone: a PR whose quiet wait just ended starts now when its queue has a free slot, not at the
+    next check. Nothing is checked on GitHub, so nothing leaves the line. A running check does it at its end instead."""
     mark(prwatch.QUIET_FILE, prwatch.clock().strftime(prwatch.STAMP))   # once per quiet end (quiet_due)
     with open(os.path.join(STATE, ".pr-watchd.lock"), "w") as lock:
         try:
@@ -593,7 +594,7 @@ def check_prs():
 def run_background(current):
     """Step 4: the background review sessions (bin/background.py): this cycle's events queued (WAITS), each running
     pass checked against its time limit, finished windows closed after their time open for questions, and the next
-    queued PR started when no pass runs. current: {repo name: its lines this cycle}, for the repos checked. Never
+    queued PRs started while their queue has free slots. current: {repo name: its lines this cycle}, for the repos checked. Never
     stops the cycle: a failure is logged like a failing step ("background failed: ..."), in errors.log too, and
     marked recovered when step 4 works again (log_recoveries). What fails in a session background.py reports
     itself."""

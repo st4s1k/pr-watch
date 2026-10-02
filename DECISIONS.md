@@ -273,7 +273,7 @@ shipped is in `CHANGELOG.md`.
 - **Your own PRs get a private review on My PRs: nothing of it goes to GitHub.** No claim, lock, comment, approval or
   status; its session may only read GitHub (gh pr view/diff/checks, git's reading commands, no option of git that
   runs a command or writes a file) and writes only its findings into `<state_dir>/self-review/`. It takes the same
-  limits, and the line only after every pass on other people's PRs; with automatic review on, every PR of yours
+  limits, in a queue of its own (My PRs, below); with automatic review on, every PR of yours
   is reviewed in private (a draft too, and the ones open before this rule, once), and again after each push. Copy
   as prompt gives a prompt for a session already open in that repo: no repo, PR or branch line. Its prompts end with
   commit and push: a fix only on the Mac is one the next review cannot see.
@@ -282,6 +282,19 @@ shipped is in `CHANGELOG.md`.
   prompts into the session and fixed them, still shows old fixes" (the prompts said "do not push"). The line:
   "I don't want my PR to block PR reviews by making them wait their turn". Every PR, not only one reviewed once:
   "why are my PRs not being reviewed?" (three never had a private review).
+- **Each review queue (PR reviews, My PRs) has its own number of sessions at once, 1 to 4, default 1.** Set on the
+  Review queue's head ("PR reviews · 2 at once ▾") and in Settings → Reviews (`auto_review.at_once.prs`, `.mine`).
+  Each queue starts its next PR while it has a free slot; neither waits for the other; within a queue the order
+  stays. A pass in pr-watch's clone works in a worktree of its own; a folder of yours (repos[].folder) takes one pass
+  at a time. A lower number stops nothing that runs. A higher number asks first, in the page's dialog ("More reviews
+  at once use more of your Claude usage: up to N sessions run at the same time", OK / Cancel); after an OK a raise
+  stays quiet for 1 day, then 1 week, then 4 weeks (each later OK 4 weeks), kept in the state folder. A lower number
+  never asks.
+  Why: the maintainer: "I want to manage queues as well, just like horizontal scaling with pods, I want to choose how
+  many agents work at the same time for given jobs, like PR reviews and My PRs"; then "need a pop-up warning as well,
+  that increasing the number may increase session usage, after the number is set and user acknowledged, need a
+  backoff timer that won't show this warning again, but only for increasing". It replaces "your PRs only after every
+  pass on other people's PRs" ("I don't want my PR to block PR reviews by making them wait their turn").
 - **A private review after a push waits until you stop pushing**: `quiet_minutes` with no new push, at most
   3 × `quiet_minutes` after the first; a running one goes on; Review now does not wait; 0: no wait.
   Why: the maintainer, on a PR waiting 28 min: "this is waiting very long time"; behind it, four private reviews of
@@ -296,10 +309,10 @@ shipped is in `CHANGELOG.md`.
   folds a card until its word changes; a `#my-prs/<repo>/<n>` link always opens it.
   Why: the maintainer: "myprs are too crammed, it's blending everything together color-wise as well", then on the
   mockup: "I want all of them to be collapsible".
-- **A session that ends early says why; a private review works in a folder of its own.** A review session's window
+- **A session that ends early says why; each pass works in a folder of its own.** A review session's window
   stays after Claude Code ends, so its error shows the exit status and the last lines of its screen; a private
-  review's error never speaks of a claim or a lock. A private review in pr-watch's own clone runs in a worktree of it,
-  one per PR, removed when its window closes; a folder of yours (repos[].folder) is used as it is.
+  review's error never speaks of a claim or a lock. A pass in pr-watch's own clone (a private review or not) runs in a
+  worktree of it, one per PR, removed when its window closes; a folder of yours (repos[].folder) is used as it is.
   Why: the maintainer: "check error log claim lock came off or something" (a private review ended 28 s after its
   start, nothing said why, and its error spoke of a claim and lock it never had); private reviews of two PRs shared
   one checkout while both windows stayed open.

@@ -19,7 +19,7 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 ## The private review
 
 - With automatic review on, every PR of yours is reviewed by itself (a draft too), and again after each push, once
-  you stop pushing. It runs after the others' reviews in the queue, within the size and daily limits.
+  you stop pushing. It runs in the My PRs queue, its own number at once, within the size and daily limits.
 - **Review now** runs one now; **Go first** moves one ahead of your others. **Stop** ends one that runs.
 - Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings. No lock, no
   comment, no approval, no status.

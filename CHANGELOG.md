@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.55.1 · 2026-10-02
 
 ### Copy as prompt states the findings; it tells no one what to do
 - **Changed** My PRs: Copy as prompt copies "Review finding", the place, the problem and "Suggested fix:" (several:

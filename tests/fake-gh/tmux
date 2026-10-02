@@ -14,6 +14,8 @@
                                  #{pane_dead_signal} (always empty here)
     capture-pane -p -t [=]NAME: [-S -N]
                                  the session's output (as its screen), then tmux's "Pane is dead (status N, …)"
+    send-keys -t [=]NAME[:] [-l] KEYS ...
+                                 keys typed into a session that runs (only logged), else "can't find session"
     list-sessions -F FORMAT      the sessions' names, one per line
     [-u] attach-session -t [=]NAME
                                  the dashboard's terminal: on a terminal, says "attached to NAME (COLSxROWS)", each
@@ -240,6 +242,10 @@ def main():
             display()
         elif command == "capture-pane":
             capture()
+        elif command == "send-keys":                   # keys typed into a session: the call's log says what
+            found = load().get(target())
+            if not there(found) or not runs(found["pid"]):
+                sys.exit(f"can't find session: {target()}")
         elif command in ("list-sessions", "ls"):
             names = [name for name, found in load().items() if there(found)]
             if not names:

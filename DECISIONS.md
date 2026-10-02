@@ -323,6 +323,14 @@ shipped is in `CHANGELOG.md`.
   not commanding" (the prompts ended with commit and push). The line:
   "I don't want my PR to block PR reviews by making them wait their turn". Every PR, not only one reviewed once:
   "why are my PRs not being reviewed?" (three never had a private review).
+- **Open channel on a My PRs card: the review that found the problems answers the session that fixes them.** A press
+  writes the channel the open-channel skill's way with the open findings as its first message (neutral, as Copy as
+  prompt) and copies the join line, its alias always in it. The review's own session joins: typed into its window,
+  else reopened with its memory, else a new session with its record; it stays open while the channel is (held by its
+  session id: a new pass is not it), may edit only `channels/CHANNEL-REVIEW-*.md`, and holds no folder. The channel
+  closes by Close, by merge or close of the PR, or after `channel_hours` (24) with no message. Only on the Mac.
+  Why: the maintainer: "press open channel and get a line to copy ... the opened channel should contain the
+  problems", "terminal sessions die too quickly", "what's the point in opening a channel if nobody joins?".
 - **Each review queue (PR reviews, My PRs) has its own number of workers (sessions at once), 1 to 4, default 1.**
   Set on the Review queue's head (a ring with the number, one arc per worker, blue busy, grey free; "workers · N
   busy"; ▲ ▼ as bare symbols, greyed at an end with a hover saying why) and in Settings → Reviews

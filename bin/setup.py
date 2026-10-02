@@ -452,6 +452,7 @@ RULES = {
     "auto_review.max_per_day": {"least": 1, "off": True, "rule": "a whole number of 1 or more, or empty for no limit"},
     "auto_review.session_minutes": {"least": 1, "rule": "a whole number of minutes, 1 or more"},
     "auto_review.stay_open_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
+    "auto_review.channel_hours": {"least": 1, "rule": "a whole number of hours, 1 or more"},
     "auto_review.quiet_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
     "auto_review.max_wait": {"least": 60, "off": True, "rule": "at least 1 min, or Off"},
     "auto_review.at_once.prs": {"least": 1, "most": prwatch.AT_ONCE_MOST,
@@ -618,7 +619,7 @@ def validate(raw, remote=True):
         errors["approval_skip_checks"] = "check names, one per line"
     review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
     cleaned_review = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background")}
-    for key in ("session_minutes", "stay_open_minutes", "quiet_minutes", "max_wait"):
+    for key in ("session_minutes", "stay_open_minutes", "quiet_minutes", "max_wait", "channel_hours"):
         cleaned_review[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS)
     at_once = review.get("at_once") if isinstance(review.get("at_once"), dict) else {}
     cleaned_review["at_once"] = {key: number(f"auto_review.at_once.{key}", at_once, prwatch.AUTO_DEFAULTS["at_once"])

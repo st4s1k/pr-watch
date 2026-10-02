@@ -635,7 +635,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("setMine(), (c => [...c.children].map(e => e.className))(document.getElementById('mine-api-1'))"),
                          ["top", "byline", "findings", "foot"], "open: the byline, the findings, the foot")
         self.assertEqual(page.js("document.querySelector('#mine-api-1 .foot').textContent"),
-                         page.js("pushNext(state.myPrs[5], 'a push')") + "Copy all as prompt")
+                         page.js("pushNext(state.myPrs[5], 'a push')") + "Copy all as promptOpen channel")
         # the first line folds and opens; the title link and the buttons do not
         click = "(sel => { setMine(); document.querySelector(sel).click(); return document.querySelector(sel).closest('.card').classList.contains('open'); })"
         self.assertTrue(page.js(f"{click}('#mine-api-6 .tag')"), "a click on the line opens a folded card")
@@ -829,6 +829,44 @@ class Pages(unittest.TestCase):
         self.assertTrue(box.wait_for(lambda: rebasing() == {"on": False}))
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors(), [])
+
+    def test_open_channel_on_a_my_prs_card_shows_its_join_line_who_joined_and_close(self):
+        """The maintainer: "press open channel and get a line to copy with copy button, and already copied when I
+        press open channel". Open channel next to Copy all as prompt; a press opens the channel, and the card shows it
+        (its name, who joined, the latest message, the join line with Copy, Close) in place of the button."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "summary": "",
+                  "findings": [{"id": "f1", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.",
+                                "fix": "", "since": "new", "mark": ""}], "fixed": []}
+        os.makedirs(os.path.join(box.state, "self-review", "api"))
+        with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
+            json.dump(record, out)
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
+                         ["Copy all as prompt", "Open channel"])
+        page.click(".minecard [data-chan-open]")
+        page.wait("!!document.querySelector('.minecard .chan')")
+        self.assertEqual(page.js("document.querySelector('.minecard .chan code').textContent"), "/open-channel join api-199 api")
+        self.assertEqual(page.js("document.querySelectorAll('.minecard [data-chan-open]').length"), 0, "open: no second one")
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .chan .linkbtn')].map(b => b.textContent)"),
+                         ["Copy", "Close"])
+        self.assertTrue(page.js("document.querySelector('.minecard .chan .clast').textContent")
+                        .startswith("review → api: the open findings of the private review of #199 · "))
+        chead = ("(c => { const d = document.createElement('div'); d.innerHTML = channelHtml(Object.assign({}, state.myPrs[0],"
+                 " {channel: Object.assign({name: 'api-199', line: '/open-channel join api-199'}, c)})); return d.querySelector('.chead').textContent; })")
+        self.assertEqual([page.js(f"{chead}({c})") for c in (
+            "{joined: 'open session', answering: true}", "{joined: 'reopened', answering: false}",
+            "{joined: 'fresh', joinWhy: 'Claude Code no longer has its session', answering: true}",
+            "{joinWhy: 'tmux or Claude Code is not installed'}", "{}", "{closing: '2026-10-03T10:00:00Z'}")],
+            ["Channel api-199 open · joined by review", "Channel api-199 open · joined by review, reopened with its memory · its session has ended",
+             "Channel api-199 open · joined by a new review session with its findings (its own: Claude Code no longer has its session)",
+             "Channel api-199 open · nobody joined: tmux or Claude Code is not installed",
+             "Channel api-199 open · the review is joining…", "Channel api-199 closing…"])
+        page.click(".minecard [data-chan-close]")
+        page.wait("(document.querySelector('.minecard .chead') || {}).textContent === 'Channel api-199 closing…'")
 
     def test_my_prs_findings_read_cleanly_at_both_widths(self):
         """The findings panel in normal flow: no finding's box runs into the next, nothing wider than its card at 1240
@@ -2337,7 +2375,7 @@ class Pages(unittest.TestCase):
                         "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
                         "auto_review.at_once.mine", "auto_review.background",
                         "auto_review.session_minutes",
-                        "auto_review.stay_open_minutes", "auto_review.model", "auto_review.effort"],
+                        "auto_review.stay_open_minutes", "auto_review.channel_hours", "auto_review.model", "auto_review.effort"],
             "repos": ["repoField", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
             "updates": ["auto_update", "update_show_whats_new", "update_check_interval"],
@@ -2345,7 +2383,7 @@ class Pages(unittest.TestCase):
             "phone": ["phoneField"],
             "advanced": ["state_dir", "label", "update_branch"]})
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm [data-key]')].filter(el => !el.closest('.cfgsec > .field')).length"
-                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,36,36",
+                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,37,37",
                          "every field once, each in a section")
         shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
         current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"
@@ -2687,7 +2725,7 @@ class Pages(unittest.TestCase):
                  "auto_review.session_minutes": "0", "auto_review.stay_open_minutes": "-1", "update_check_interval": "299",
                  "update_branch": "no branch", "auto_review.quiet_minutes": "-1",
                  "after_hours_interval": "59", "auto_review.max_wait": "59", "auto_review.at_once.prs": "5",
-                 "auto_review.at_once.mine": "0"}
+                 "auto_review.at_once.mine": "0", "auto_review.channel_hours": "0"}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         edge = {"check_interval": "30", "update_check_interval": "300", "errors.still_failing_minutes": "0",
                 "auto_review.max_lines": "1", "auto_review.max_per_day": "0", "working_hours.from": "7:30",

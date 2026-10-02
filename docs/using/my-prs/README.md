@@ -39,6 +39,27 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   review off: *"After a push, Review now starts the next private review."*). The review reads GitHub, so a fix only
   on your Mac is one it cannot see.
 
+## Open channel
+
+**Open channel**, next to **Copy all as prompt**, lets the session that fixes your PR talk to the review that found
+the problems: it asks about a finding, or says what it did, and the review answers. Only on the Mac itself; the phone
+shows the channel, without the button.
+
+- A press writes the channel (the open-channel skill's file, in pr-watch's `channels` folder), named after the PR
+  (`api-199`; taken: `api-199-2`). Its first message, from `review` to the repo, holds the PR, the head reviewed and
+  every open finding in the words of **Copy as prompt**, then *"Questions about a finding, or what was done about it,
+  can go here."* No steps.
+- The join line, `/open-channel join api-199 api`, is copied at once. Paste it in a Claude session open in that repo.
+  The card keeps it, with **Copy**, while the channel is open.
+- The review joins as the other side: typed into its session while that is still open; else its session reopened
+  with its memory; else, when there is nothing to reopen, a new session with the review's findings and the PR's diff.
+  The card says which: *"Channel api-199 open · joined by review"*, with the latest message and its time.
+- That session stays open while the channel is, and closes with it. The channel closes with **Close** on the card,
+  when the PR is merged or closed, or after **Channel closes after (h)** (Settings → Reviews, 24 h) with no new
+  message: a close message first, then its file goes.
+- The review's session may only edit that channel's file and read; it changes nothing in the repo. A push starts the
+  next private review as always, in a session of its own: the card then says the session on the channel has ended.
+
 ## Behind main, or conflicts
 
 A branch behind main says so in red: *"Behind main (a718468): the checks do not run on main as it is now."* (the

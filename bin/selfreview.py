@@ -428,8 +428,8 @@ def prompt(config, repo, number, session, name, limit, stay):
 def allowed_tools(config, repo_name, spelled):
     """What a private pass may run without asking: the skill, reading files, gh pr view/diff/checks, git's reading
     commands (git fetch only plain: an option of it runs a command), watch-prs.py self-start and self-end, refs.py
-    (the reference repos, fetched and read) and the skill's config.sh, and writing only in its repo's self-review
-    folder."""
+    (the reference repos, fetched and read) and the skill's config.sh, writing only in its repo's self-review
+    folder, and its channel's tools (channel_tools())."""
     here = os.path.dirname(os.path.abspath(__file__))
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob"]
@@ -441,7 +441,18 @@ def allowed_tools(config, repo_name, spelled):
             + [f"Bash({start} *)" for path in (os.path.join(here, "refs.py"), f"{skills}/pr-review/config.sh")
                for start in spelled(path)]
             + ["Bash(~/.claude/skills/pr-review/config.sh *)"]
-            + [f"Edit(/{folder(config, repo_name)}/**)"])
+            + [f"Edit(/{folder(config, repo_name)}/**)"]
+            + channel_tools(config, spelled))
+
+
+def channel_tools(config, spelled):
+    """What a review needs to answer on its PR's channel (Open channel on its card: bin/channel.py): editing the
+    channel files Open channel writes (CHANNEL-REVIEW-*.md) only, the watch as pr-watch's one command (channel.py
+    watch, run by Monitor), the time for a message's header."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    channels = os.path.join(config["state_dir"], "channels")
+    return (["TaskStop", "ToolSearch", "Bash(date)", "Bash(date *)", f"Edit(/{channels}/CHANNEL-REVIEW-*.md)"]
+            + [f"Bash({start} watch *)" for start in spelled(os.path.join(here, "channel.py"))])
 
 
 def denied_tools():

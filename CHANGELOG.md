@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.46.0 · 2026-10-02
 
 ### open-channel ships with pr-watch
 - **Added** The open-channel skill comes with pr-watch and installs like the others: two Claude sessions in

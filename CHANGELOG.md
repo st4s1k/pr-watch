@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.47.2 · 2026-10-02
 
 ### The support bundle has the app's dashboard log; the app says why it could not start
 - **Fixed** The support bundle now has the app's own dashboard log (as `app-dashboard.log`), where a page request

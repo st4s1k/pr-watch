@@ -56,6 +56,14 @@ Each pill is one fact about the PR. A pill with ↗ opens what GitHub opens for 
   push takes it away.
 - **Open terminal**, while its review runs in the background (on the Mac only): shows that Claude session in the page.
   Type into it, answer its questions; Esc and Tab go to the session; Close leaves it running.
+- **Reopen terminal**, once that session has closed (on the Mac only): starts the PR's latest review session again,
+  with its memory, so you can ask it about what it reviewed. The terminal's top line says when the PR moved since
+  ("Review of 1a2b3c4 · the PR is now at 5d6e7f8 (2 pushes since)"). A new head always gets a new review: while a
+  newer one runs or waits, the reopened session changes nothing, and the terminal says so with **Reopen** (opens the
+  newer one). It closes by itself as long after your last input as a review's window stays open; **Close** closes it
+  now. When it cannot be reopened, the card says why ("Nothing to reopen: Claude Code no longer has its session").
+- **Export**, on the card and in the terminal: saves the session's whole history as one Markdown file in
+  `<state_dir>/exports/` and shows it in Finder.
 - **Stop**: ends the review pass now; its claim and lock come off.
 - **Close**: closes a finished review's window, kept open for questions.
 

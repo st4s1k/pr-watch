@@ -1465,7 +1465,7 @@ class Background(unittest.TestCase):
                       "never what you found", prompt, "said where the session reads it first, not deep in the skill")
         hook = {"type": "command", "command": f"{REPO}/bin/background.py why"}
         self.assertEqual(json.loads(run["args"][run["args"].index("--settings") + 1]),
-                         {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [hook]}]}})
+                         {"hooks": {"PreToolUse": [{"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit", "hooks": [hook]}]}})
         mine = os.path.join(self.box.home, ".claude", "settings.json")
         if os.path.exists(mine):
             with open(mine) as source:
@@ -3738,6 +3738,239 @@ class SelfReviewRecord(unittest.TestCase):
         for command in ("git diff --output=/Users/me/.zshrc", "git log -p --output /tmp/x", "git show --ext-diff HEAD"):
             self.assertTrue(allowed(command) and any(fnmatch.fnmatchcase(command, rule) for rule in denied), command)
         self.assertEqual([rule for rule in rules if rule.startswith("Edit(")], [f"Edit(/{state}/self-review/api/**)"])
+
+
+class Reopen(unittest.TestCase):
+    """Open terminal on a PR whose pass's window closed: its latest session started again with `claude --resume`, in
+    its own folder made again at the reviewed head; and the newer session wins: the hook refuses any change from an
+    older one. The fake claude, tmux and gh in a sandbox; the clock from a file."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.box.background_on()
+        self.box.reference_repo("acme/api", {"src/app.py": "print(1)\n"})   # a clone: each pass in a worktree
+        self.clock = os.path.join(self.box.tmp, "now")
+        self.set_clock()
+
+    def set_clock(self, **when):
+        with open(self.clock, "w") as out:
+            out.write(at(**when)["PR_WATCH_NOW"])
+
+    def cycle(self, **env):
+        result = self.box.run(CYCLE, env=dict({"PR_WATCH_NOW": self.clock, "PR_WATCH_BEAT": "3600"}, **env))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def state(self, name, default):
+        return json.loads(self.box.state_file(f"background/{name}") or json.dumps(default))
+
+    def py(self, code, **env):
+        """Python run as pr-watch would, in the sandbox: bin/ on the path."""
+        return self.box.run(["/usr/bin/python3", "-c", f"import sys; sys.path.insert(0, {os.path.join(REPO, 'bin')!r})\n"
+                             + code], env=dict({"PR_WATCH_NOW": self.clock}, **env))
+
+    def reopen(self):
+        return self.py("import background, prwatch\ntry:\n print(background.reopen(prwatch.load(), 'api', 215))\n"
+                       "except background.Nothing as why:\n print('nothing:', why)")
+
+    def log_of(self, session):
+        path = os.path.join(self.box.home, ".claude", "projects", "-x", f"{session}.jsonl")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as out:
+            out.write(json.dumps({"type": "user", "message": {"role": "user", "content": "Review PR 215"}}) + "\n")
+
+    def hook(self, session, tool="Edit", command=None, background_name=None):
+        call = {"tool_name": tool, "session_id": session,
+                "tool_input": {"command": command, "description": "Read X — to see Y"} if command else {"file_path": "/x"}}
+        env = dict(self.box.env, PR_WATCH_NOW=self.clock, **({"PR_WATCH_BACKGROUND": background_name}
+                                                             if background_name else {}))
+        return subprocess.run([os.path.join(REPO, "bin", "background.py"), "why"], capture_output=True, text=True,
+                              input=json.dumps(call), env=env)
+
+    def test_the_session_is_kept_closed_and_reopened_with_its_memory_in_its_folder_made_again(self):
+        self.cycle()                                      # claim, lock, mark, release
+        name = "pr-watch-api-215"
+        self.assertTrue(self.box.wait_for(lambda: self.state("sessions.json", {}).get(name, {}).get("passEndedAt"),
+                                          timeout=20, step=0.1), self.box.lines("claude.log"))
+        [kept] = self.state("past.json", {})["api#215"]
+        record = self.state("sessions.json", {})[name]
+        self.assertEqual({key: kept.get(key) for key in ("session", "where", "copy", "head")},
+                         {"session": record["session"], "where": record["copy"], "copy": record["copy"], "head": HEAD})
+        args = [entry["args"] for entry in self.box.lines("claude.log") if "args" in entry][0]
+        self.assertEqual(args[args.index("--session-id") + 1], kept["session"], "the id pr-watch gave it")
+        self.assertEqual(self.reopen().stdout.strip(), "nothing: its review session runs now: Open terminal opens it")
+        self.set_clock(minutes=40)                        # its window closes; its folder goes
+        self.cycle()
+        self.assertEqual(self.state("sessions.json", {}), {})
+        self.assertFalse(os.path.exists(kept["copy"]))
+        self.assertEqual(self.reopen().stdout.strip(), "nothing: Claude Code no longer has its session")
+        self.log_of(kept["session"])
+        done = self.reopen()
+        self.assertEqual(done.stdout.strip(), "pr-watch-api-215-reopened", done.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(kept["copy"], "src", "app.py")), "made again at the same path")
+        resumed = self.box.wait_for(lambda: [entry for entry in self.box.lines("claude.log")
+                                             if "--resume" in entry.get("args", [])], timeout=20, step=0.1)
+        self.assertEqual(resumed[0]["args"][:2], ["--resume", kept["session"]])
+        self.assertEqual(os.path.realpath(resumed[0]["cwd"]), os.path.realpath(kept["copy"]))
+        self.assertIn("--allowedTools", resumed[0]["args"])
+        self.assertIn("reopened with its memory (tmux pr-watch-api-215-reopened)", self.box.state_file("actions.log"))
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid="2151" + "0" * 36) for pr in data["prs"]
+                                                if pr["number"] == 215])
+        self.set_clock(minutes=41)
+        self.cycle(FAKE_CLAUDE="hang")                    # a push: a new pass, a new session, never its folder
+        new = self.box.wait_for(lambda: (self.state("sessions.json", {}).get(name) or {}).get("copy"), timeout=20,
+                                step=0.1)
+        self.assertEqual(new, kept["copy"] + "-" + self.state("sessions.json", {})[name]["session"][:8])
+        self.assertTrue(os.path.isdir(kept["copy"]) and os.path.isdir(new))
+        self.box.run([CTL, "review-stop", "api", "215"], env={"PR_WATCH_NOW": self.clock})
+        self.assertFalse(os.path.exists(new))
+        self.assertTrue(os.path.isdir(kept["copy"]), "the reopened session's folder stays")
+        self.set_clock(minutes=69)                        # 29 min after its last input: still open
+        self.cycle()
+        self.assertIn("pr-watch-api-215-reopened", self.state("reopened.json", {}))
+        self.set_clock(minutes=71)
+        self.cycle()
+        self.assertEqual(self.state("reopened.json", {}), {}, "closed stay_open_minutes after its last input")
+        self.assertFalse(os.path.exists(kept["copy"]), "its folder goes with it")
+        self.assertIn("reopened review session closed", self.box.state_file("actions.log"))
+
+    def test_a_newer_review_wins_the_older_session_may_read_but_changes_nothing(self):
+        """The maintainer: "the new session is priority, I want the session to check before making any changes if a
+        newer session is active and inform the user, and suggest to close the terminal and reopen it"."""
+        folder = os.path.join(self.box.state, "background")
+        os.makedirs(folder, exist_ok=True)
+        old = {"session": "s-old", "name": "pr-watch-api-215", "repo": "api", "pr": 215, "head": "a" * 40,
+               "startedAt": "2026-09-25T08:00:00Z", "passEndedAt": "2026-09-25T08:10:00Z"}
+        with open(os.path.join(folder, "past.json"), "w") as out:
+            json.dump({"api#215": [old]}, out)
+        with open(os.path.join(folder, "reopened.json"), "w") as out:
+            json.dump({"pr-watch-api-215-reopened": dict(old, tmux="pr-watch-api-215-reopened")}, out)
+        for tool, command in (("Edit", None), ("Write", None), ("Bash", "gh pr review 215 --approve -R acme/api"),
+                              ("Bash", "git -C /x commit -m y"), ("Bash", "rm /x/status")):
+            with self.subTest(tool=tool, command=command):
+                self.assertEqual(self.hook("s-old", tool, command).returncode, 0, "no newer review: allowed")
+        with open(os.path.join(folder, "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-215": {"session": "s-new", "name": "pr-watch-api-215", "repo": "api", "pr": 215,
+                                            "head": HEAD, "startedAt": "2026-09-25T09:58:00Z", "limit": 30,
+                                            "stay": 30}}, out)
+        refused = self.hook("s-old", "Edit")
+        self.assertEqual(refused.returncode, 2)
+        self.assertEqual(refused.stderr.strip(),
+                         "A newer review of this PR (2150000) is running since "
+                         + prwatch.when("2026-09-25T09:58:00Z", T0) + ". This session is about aaaaaaa: nothing it "
+                         "changes now. Close this terminal and reopen it to get the new one.")
+        for tool, command in (("Write", None), ("Bash", "gh pr review 215 --approve -R acme/api"),
+                              ("Bash", "git -C /x commit -m y"), ("Bash", "rm /x/status"),
+                              ("Bash", "gh api -X DELETE repos/acme/api/pulls/comments/1"),
+                              ("Bash", "gh api --method PUT repos/acme/api/pulls/215/merge")):
+            with self.subTest(refused=command or tool):
+                self.assertEqual(self.hook("s-old", tool, command).returncode, 2)
+        self.assertEqual(self.hook("other-id", "Edit", background_name="pr-watch-api-215-reopened").returncode, 2,
+                         "found by its tmux name too (a resumed session's id may differ)")
+        for tool, command in (("Read", None), ("Bash", "git -C /x log --oneline -3"), ("Bash", "gh pr diff 215")):
+            with self.subTest(allowed=command or tool):
+                self.assertEqual(self.hook("s-old", tool, command).returncode, 0, "reading stays allowed")
+        self.assertEqual(self.hook("s-new", "Edit").returncode, 0, "the pass that runs is the newest")
+        with open(os.path.join(folder, "sessions.json"), "w") as out:
+            json.dump({}, out)
+        with open(os.path.join(folder, "queue.json"), "w") as out:
+            json.dump([{"repo": "api", "pr": 215, "head": HEAD, "at": "2026-09-25T09:59:00Z", "why": "auto"}], out)
+        queued = self.hook("s-old", "Edit")
+        self.assertEqual(queued.returncode, 2)
+        self.assertIn("A newer review of this PR (2150000) is queued since", queued.stderr)
+        with open(os.path.join(folder, "queue.json"), "w") as out:
+            json.dump([], out)
+        newer = {"session": "s-new", "repo": "api", "pr": 215, "head": HEAD, "startedAt": "2026-09-25T09:00:00Z",
+                 "passEndedAt": "2026-09-25T09:20:00Z"}
+        with open(os.path.join(folder, "past.json"), "w") as out:
+            json.dump({"api#215": [old, newer]}, out)
+        ran = self.hook("s-old", "Edit")
+        self.assertEqual(ran.returncode, 2, "a newer pass that ran and closed since counts too")
+        self.assertIn(f"(2150000) ran at {prwatch.when('2026-09-25T09:20:00Z', T0)}. This session is about aaaaaaa",
+                      ran.stderr)
+        with open(os.path.join(folder, "reopened.json"), "w") as out:
+            json.dump({}, out)
+        with open(os.path.join(folder, "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-215": dict(newer, name="pr-watch-api-215", limit=30, stay=30)}, out)
+        with open(os.path.join(folder, "queue.json"), "w") as out:
+            json.dump([{"repo": "api", "pr": 215, "head": "9" * 40, "at": "2026-09-25T09:59:00Z", "why": "auto"}], out)
+        self.assertEqual(self.hook("s-new", "Write").returncode, 0,
+                         "a pass's own window, open for questions with a push queued: its last writes go through")
+
+    def test_the_latest_pass_is_the_one_reopened_and_close_closes_it(self):
+        folder = os.path.join(self.box.state, "background")
+        os.makedirs(folder, exist_ok=True)
+        older, newer = ({"session": session, "name": "pr-watch-api-215", "repo": "api", "pr": 215,
+                         "where": self.box.home, "head": head, "startedAt": started}
+                        for session, head, started in (("s-1", "1" * 40, "2026-09-25T08:00:00Z"),
+                                                       ("s-2", HEAD, "2026-09-25T09:00:00Z")))
+        for record in (older, newer):
+            self.log_of(record["session"])
+        with open(os.path.join(folder, "past.json"), "w") as out:
+            json.dump({"api#215": [older, newer]}, out)
+        self.box.run(["tmux", "-L", "pr-watch", "new-session", "-d", "-s", "pr-watch-api-215-reopened", "-c",
+                      self.box.home, "sleep", "300"])         # s-1, reopened before s-2 ran
+        with open(os.path.join(folder, "reopened.json"), "w") as out:
+            json.dump({"pr-watch-api-215-reopened": dict(older, tmux="pr-watch-api-215-reopened",
+                                                         openedAt="2026-09-25T09:59:00Z",
+                                                         lastInput="2026-09-25T09:59:00Z")}, out)
+        done = self.reopen()
+        self.assertEqual(done.stdout.strip(), "pr-watch-api-215-reopened", done.stderr)
+        resumed = self.box.wait_for(lambda: [entry["args"][1] for entry in self.box.lines("claude.log")
+                                             if entry.get("args", [""])[0] == "--resume"], timeout=20, step=0.1)
+        self.assertEqual(resumed, ["s-2"], "the latest pass's session; the older one was closed first")
+        self.assertEqual(self.state("reopened.json", {})["pr-watch-api-215-reopened"]["session"], "s-2")
+        closed = self.box.run([CTL, "review-stop", "api", "215"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual((closed.returncode, closed.stdout.strip()), (0, "api #215: reopened session closed"))
+        self.assertEqual(self.state("reopened.json", {}), {})
+
+    def test_the_terminal_note_says_how_far_the_pr_moved(self):
+        record = {"head": "1a2b3c4" + "0" * 33}
+        self.assertEqual(background.note_of(record, "1a2b3c4", 0), "Review of 1a2b3c4")
+        self.assertEqual(background.note_of(record, "5d6e7f8" + "1" * 33, 2),
+                         "Review of 1a2b3c4 · the PR is now at 5d6e7f8 (2 pushes since)")
+        self.assertEqual(background.note_of(record, "5d6e7f8", 1), "Review of 1a2b3c4 · the PR is now at 5d6e7f8 (1 push since)")
+        self.assertEqual(background.note_of({}, "5d6e7f8", 1), "")
+
+
+class SessionExport(unittest.TestCase):
+    """Export: a review session's Claude Code log as Markdown, in code (bin/sessionlog.py). No sandbox."""
+
+    def test_a_sample_log_becomes_the_expected_markdown(self):
+        import sessionlog
+        lines = [
+            {"type": "user", "timestamp": "2026-09-25T10:00:00Z", "message": {"role": "user", "content": "Review PR 7"}},
+            {"type": "assistant", "timestamp": "2026-09-25T10:00:05Z", "message": {"role": "assistant", "content": [
+                {"type": "thinking", "thinking": "hidden"}, {"type": "text", "text": "Reading the diff."},
+                {"type": "tool_use", "id": "t1", "name": "Bash",
+                 "input": {"command": "gh pr diff 7", "description": "Read the diff — to see what changed"}}]}},
+            {"type": "user", "timestamp": "2026-09-25T10:00:06Z", "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "t1", "content": "\n".join(f"line {n}" for n in range(1, 10))}]}},
+            {"type": "assistant", "timestamp": "2026-09-25T10:00:07Z", "message": {"role": "assistant", "content": [
+                {"type": "tool_use", "id": "t2", "name": "Read", "input": {"file_path": "/x/a.py"}}]}},
+            {"type": "user", "isMeta": True, "message": {"role": "user", "content": "<local-command>"}},
+            {"type": "summary", "summary": "s"},
+            {"type": "user", "timestamp": "2026-09-25T10:05:00Z", "message": {"role": "user", "content": "Why that?"}},
+        ]
+        path = os.path.join(self.tmp(), "s.jsonl")
+        with open(path, "w") as out:
+            out.write("\n".join(json.dumps(line) for line in lines) + "\nnot json\n")
+        with mock.patch.object(sessionlog.prwatch, "when", lambda at, now=None: at[11:16]):
+            text = sessionlog.markdown(path, "Review session: api #7", [("PR", "https://x/7"), ("Reviewed head", "1a2b3c4"),
+                                                                        ("Empty", "")])
+        self.assertEqual(text, "\n".join([
+            "# Review session: api #7", "", "- **PR:** https://x/7", "- **Reviewed head:** 1a2b3c4", "",
+            "## pr-watch · 10:00", "", "Review PR 7", "",
+            "## Claude · 10:00", "", "Reading the diff.", "", "**Command**: Read the diff — to see what changed", "",
+            "```sh", "gh pr diff 7", "```", "", "**Result**", "", "```", *[f"line {n}" for n in range(1, 7)], "```", "",
+            "_… 3 more lines_", "", "**Read** `/x/a.py`", "",
+            "## You · 10:05", "", "Why that?", ""]))
+
+    def tmp(self):
+        import tempfile
+        folder = tempfile.mkdtemp(prefix="pr-watch-export-")
+        self.addCleanup(lambda: __import__("shutil").rmtree(folder, ignore_errors=True))
+        return folder
 
 
 class SessionSteps(unittest.TestCase):

@@ -2384,7 +2384,7 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual(running["background"], {"name": "pr-watch-api-209", "phase": "reviewing", "startedAt": self.started,
                                                  "endedAt": None, "endsAt": stamp(utc(self.started) + timedelta(minutes=30)),
                                                  "closesAt": None, "asking": None, "attach": "tmux -L pr-watch attach -t pr-watch-api-209",
-                                                 "progress": None})
+                                                 "session": "b1b2b3b4-0000-4000-8000-000000000209", "progress": None})
         done = pr(data, "web", 77)
         self.assertEqual((done["turn"], done["background"]["phase"], done["background"]["closesAt"]),
                          ("author", "open", stamp(utc(self.ended) + timedelta(minutes=30))))
@@ -2887,7 +2887,84 @@ class Terminal(unittest.TestCase):
         self.assertEqual(answer.read(), b"")
         conn.close()
         self.assertEqual(self.call("/api/terminal/open", {"repo": "api", "pr": 209}),
-                         (404, {"ok": False, "message": "api #209: no background session"}))
+                         (404, {"ok": False, "message": "api #209: nothing to reopen: no review session of this PR was "
+                                                        "recorded"}), "never a dead terminal")
+
+    def closed(self, transcript=True, head="a" * 40):
+        """api #209's pass over and its window closed: only its record in past.json (and its log, unless not)."""
+        self.box.run(["tmux", "-L", "pr-watch", "kill-session", "-t", "=pr-watch-api-209"])
+        folder = os.path.join(self.box.state, "background")
+        with open(os.path.join(folder, "sessions.json"), "w") as out:
+            json.dump({}, out)
+        started = stamp(datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=2))
+        with open(os.path.join(folder, "past.json"), "w") as out:
+            json.dump({"api#209": [{"session": "s-old", "name": "pr-watch-api-209", "repo": "api", "pr": 209,
+                                    "where": self.box.home, "head": head, "startedAt": started,
+                                    "passEndedAt": started}]}, out)
+        with open(os.path.join(self.box.state, "events.log"), "a") as out:
+            for minutes in (90, 30):                      # two pushes since that pass, one before it
+                out.write(f"{stamp(datetime.now(timezone.utc) - timedelta(minutes=minutes))} api PR 209 (291 lines): "
+                          f"pushed {head[:7]} -> 2090000 · review: auto\n")
+            out.write(f"{stamp(datetime.now(timezone.utc) - timedelta(hours=3))} api PR 209 (291 lines): pushed "
+                      f"1111111 -> {head[:7]} · review: auto\n")
+        if transcript:
+            log = os.path.join(self.box.home, ".claude", "projects", "-x", "s-old.jsonl")
+            os.makedirs(os.path.dirname(log), exist_ok=True)
+            with open(log, "w") as out:
+                out.write(json.dumps({"type": "user", "timestamp": started,
+                                      "message": {"role": "user", "content": "Review PR 209 of acme/api"}}) + "\n")
+                out.write(json.dumps({"type": "assistant", "timestamp": started, "message": {
+                    "role": "assistant", "content": [{"type": "text", "text": "Approved: nothing outstanding."}]}}) + "\n")
+
+    def test_a_closed_session_reopens_with_its_memory_and_says_the_pr_moved(self):
+        """The maintainer: "resume any session that had a terminal just by clicking open terminal, and if it was
+        closed, resume it". Its window closed: Open terminal starts `claude --resume <id>` in its folder."""
+        self.closed()
+        cards = self.box.wait_for(lambda: [pr for repo in json.loads(urllib.request.urlopen(
+            f"{self.base}/api/status?t={self.token}", timeout=10).read())["repos"] for pr in repo["prs"]
+            if pr["number"] == 209 and repo["name"] == "api"], timeout=20, step=0.2)
+        self.assertEqual({key: cards[0]["past"][key] for key in ("head", "open", "why", "session")},
+                         {"head": "aaaaaaa", "open": False, "why": None, "session": "s-old"})
+        conn, answer = self.request("/api/terminal/open", {"repo": "api", "pr": 209, "cols": 100, "rows": 30})
+        self.assertEqual((answer.status, answer.getheader("X-Terminal-Session"), answer.getheader("X-Terminal-Reopened"),
+                          answer.getheader("X-Terminal-Claude")), (200, "pr-watch-api-209-reopened", "1", "s-old"))
+        self.assertEqual(urllib.parse.unquote(answer.getheader("X-Terminal-Note")),
+                         "Review of aaaaaaa · the PR is now at 2090000 (2 pushes since)")
+        self.until(answer, "attached to pr-watch-api-209-reopened (100x30)", "")
+        [started] = [entry for entry in self.box.lines("tmux.log") if entry["args"][0] == "new-session"
+                     and "pr-watch-api-209-reopened" in entry["args"]]
+        args = started["args"]
+        self.assertEqual(args[args.index("-c") + 1], self.box.home, "in its own folder: Claude Code finds it there")
+        self.assertEqual(args[args.index("--resume") + 1], "s-old")
+        self.assertIn("Edit", json.loads(args[args.index("--settings") + 1])["hooks"]["PreToolUse"][0]["matcher"])
+        self.assertEqual(started["server"], "pr-watch")
+        conn.close()
+        reopened = json.loads(self.box.state_file("background/reopened.json"))
+        self.assertEqual(reopened["pr-watch-api-209-reopened"]["session"], "s-old")
+        again, answer = self.request("/api/terminal/open", {"repo": "api", "pr": 209})
+        self.until(answer, "attached to pr-watch-api-209-reopened", "")
+        again.close()
+        self.assertEqual(len([entry for entry in self.box.tmux() if entry[0] == "new-session"
+                              and "pr-watch-api-209-reopened" in entry]), 1, "one already open is used as it is")
+        code, saved = self.call("/api/terminal/export", {"repo": "api", "pr": 209, "session": "s-old"})
+        self.assertEqual(code, 200, saved)
+        self.assertTrue(saved["message"].startswith("Saved api-209-aaaaaaa-"), saved)
+        with open(saved["path"]) as source:
+            text = source.read()
+        self.assertTrue(text.startswith("# Review session: api #209\n"), text)
+        self.assertIn("Approved: nothing outstanding.", text)
+        self.assertEqual(os.path.dirname(saved["path"]), os.path.join(self.box.state, "exports"))
+
+    def test_nothing_to_reopen_says_why_and_opens_no_dead_terminal(self):
+        self.closed(transcript=False)
+        self.assertEqual(self.call("/api/terminal/open", {"repo": "api", "pr": 209}),
+                         (404, {"ok": False, "message": "api #209: nothing to reopen: Claude Code no longer has its "
+                                                        "session"}))
+        self.assertEqual(self.call("/api/terminal/export", {"repo": "api", "pr": 209}),
+                         (404, {"ok": False, "message": "api #209: nothing to export: Claude Code no longer has its "
+                                                        "session"}))
+        self.assertFalse([entry for entry in self.box.tmux() if entry[0] == "new-session"
+                          and "pr-watch-api-209-reopened" in entry])
 
     def test_only_the_page_on_this_mac_opens_it(self):
         body = {"repo": "api", "pr": 209}
@@ -2898,9 +2975,11 @@ class Terminal(unittest.TestCase):
                              (403, "The terminal opens only from PR Watch's own page on this Mac."), headers)
         self.assertEqual(self.call("/api/terminal/open", body, token="wrong")[0], 403)
         self.assertEqual(self.call("/api/terminal/open", {"repo": "web", "pr": 77}),
-                         (404, {"ok": False, "message": "web #77: no background session"}), "its tmux session is gone")
+                         (404, {"ok": False, "message": "web #77: nothing to reopen: no review session of this PR was "
+                                                        "recorded"}), "its tmux session is gone")
         self.assertEqual(self.call("/api/terminal/open", {"repo": "api", "pr": 1}),
-                         (404, {"ok": False, "message": "api #1: no background session"}), "a PR without one")
+                         (404, {"ok": False, "message": "api #1: nothing to reopen: no review session of this PR was "
+                                                        "recorded"}), "a PR without one")
         self.assertEqual(self.call("/api/terminal/open", {"repo": "api", "pr": "x"}),
                          (400, {"ok": False, "message": "which PR?"}))
         conn, answer = self.request("/api/terminal/open", body)

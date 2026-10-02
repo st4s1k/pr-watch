@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Open terminal reopens a closed review session, with its memory
+- **Added** Reopen terminal on a card whose review window has closed: pr-watch starts the PR's latest review session
+  again (`claude --resume`, in that pass's own folder, with the same list and hook), so you can ask it about what it
+  reviewed. The terminal's top line says how far the PR moved since ("Review of 1a2b3c4 · the PR is now at 5d6e7f8
+  (2 pushes since)"). It closes by itself after your last input; Close on the card closes it now. A card that cannot
+  reopen says why ("Nothing to reopen: Claude Code no longer has its session").
+- **Added** The newer review wins: while a newer pass of the PR runs, is queued or ran since, a reopened session may
+  read but changes nothing (no edit, post, git write); it says so and asks to close and reopen. The terminal shows
+  "A newer review is running" with Reopen, which opens the newer one.
+- **Added** Export, on the card and in the terminal: the session's whole history as one Markdown file in
+  `<state_dir>/exports/`, shown in Finder. Made in code: no session, no tokens.
+- **Changed** pr-watch keeps each pass's Claude Code session id, folder and reviewed head (the last 5 per PR); a new
+  pass while a reopened session works in its PR's folder gets a folder of its own.
+
 ## v1.55.4 · 2026-10-03
 
 ### The panel: a line under the status; its questions in the panel's own style

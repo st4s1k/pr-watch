@@ -566,16 +566,19 @@ def checkout(config, repo):
     return where
 
 
-def own_copy(config, repo, entry, where):
+def own_copy(config, repo, entry, where, session):
     """A pass's own folder: a worktree of pr-watch's clone `where`, at the clone's commit, one per PR
     (<state_dir>/checkouts/.passes/<repo>-<PR>, made again for each pass), so passes on several PRs of one repo
-    (side by side: auto_review.at_once) never share a folder, also while their windows stay open for questions;
-    drop_copy() removes it when its session closes. None: the session runs in `where` (a folder of yours,
+    (side by side: auto_review.at_once) never share a folder, also while their windows stay open for questions. While
+    a reopened session works in that folder (reopen(): Claude Code finds a session by its folder), the new pass gets
+    <repo>-<PR>-<first 8 of its session id>. drop_copy() removes it when its session closes. None: the session runs in `where` (a folder of yours,
     repos[].folder: pr-watch adds nothing to your repos, so it takes one pass at a time; a clone with no commit yet,
     or a git that fails: one pass at a time there too)."""
     if repo.get("folder"):
         return None
     path = os.path.join(config["state_dir"], "checkouts", COPIES, f"{repo['name']}-{int(entry['pr'])}")
+    if path in held_copies(config):
+        path += f"-{session[:8]}"
     drop_copy(config, {"repo": repo["name"], "copy": path})   # its last pass's, if left: start() closes that window
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -593,21 +596,24 @@ def own_copy(config, repo, entry, where):
 def sweep_copies(config, sessions):
     """Removes the passes' own folders no session record names (one left when its record was lost; an older
     version's in checkouts/.private)."""
-    named = {record.get("copy") for record in sessions.values() if isinstance(record, dict)}
+    named = {record.get("copy") for record in sessions.values() if isinstance(record, dict)} | held_copies(config)
     for kept in (COPIES, PRIVATE):
         folder = os.path.join(config["state_dir"], "checkouts", kept)
         for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
             path = os.path.join(folder, name)
-            if path not in named:
-                drop_copy(config, {"repo": name.rsplit("-", 1)[0], "copy": path})
+            if path not in named:                         # <repo>-<PR>-<session>, or an older version's <repo>-<PR>
+                drop_copy(config, {"repo": re.sub(r"-\d+(?:-[0-9a-f]{8})?$", "", name), "copy": path})
 
 
-def drop_copy(config, record):
-    """Removes a pass's own folder (own_copy(), record["copy"]) once its session is closed."""
+def drop_copy(config, record, reopened=False):
+    """Removes a pass's own folder (own_copy(), record["copy"]) once its session is closed; never one a reopened
+    session works in (reopen()), but by that session's own close (reopened)."""
     path = (record or {}).get("copy")
     if not path or os.path.dirname(path) not in [os.path.join(config["state_dir"], "checkouts", kept)
                                                  for kept in (COPIES, PRIVATE)]:
         return                                            # only a folder own_copy() made
+    if not reopened and path in held_copies(config):
+        return
     clone = os.path.join(config["state_dir"], "checkouts", record["repo"])
     try:
         subprocess.run(["git", "-C", clone, "worktree", "remove", "--force", path], capture_output=True, timeout=60)
@@ -719,9 +725,10 @@ def why_refusal(call):
 
 
 def hook_settings():
-    """--settings for a session: its PreToolUse hook (`background.py why`), for this session only."""
+    """--settings for a session: its PreToolUse hook (`background.py why`), for this session only: on Bash (a why
+    in each description) and on every edit (no change while a newer review of its PR runs: newer_refusal())."""
     hook = {"type": "command", "command": shlex.quote(os.path.join(HERE, "background.py")) + " why"}
-    return json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [hook]}]}})
+    return json.dumps({"hooks": {"PreToolUse": [{"matcher": "|".join(("Bash",) + EDITS), "hooks": [hook]}]}})
 
 
 def pane_path(claude):
@@ -731,15 +738,15 @@ def pane_path(claude):
     return ":".join(dict.fromkeys(folder for folder in folders if folder))
 
 
-def start(config, repo, entry, where, now):
-    """Starts the tmux session for one queued PR in `where` (checkout()). Returns its record; raises RuntimeError
-    saying why it could not."""
+def start(config, repo, entry, where, now, session=None):
+    """Starts the tmux session for one queued PR in `where` (checkout()), as Claude Code session `session` (a new id
+    when None). Returns its record; raises RuntimeError saying why it could not."""
     number, name = int(entry["pr"]), session_name(repo["name"], entry["pr"])
     own = home(config, name)
     os.makedirs(own, exist_ok=True)
     for left in glob.glob(os.path.join(own, "status*")):   # a new pass: the last pass's status and step counts go
         os.remove(left)
-    session, claude = str(uuid.uuid4()), tool("claude")
+    session, claude = session or str(uuid.uuid4()), tool("claude")
     try:
         logged_in = subprocess.run([claude, "auth", "status"], capture_output=True, timeout=30).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
@@ -869,9 +876,9 @@ def repo_of(config, record):
     return next((entry for entry in config["repos"] if entry["name"] == record["repo"]), None)
 
 
-def ended(config, session, now=None):
+def ended(config, session, now=None, head=None):
     """`watch-prs.py release` calls this: when `session` is a background session, its pass is over, and its window
-    stays open for questions."""
+    stays open for questions. head: the one its claim held (what a reopened session says it reviewed)."""
     path = home(config, "sessions.json")
     if not os.path.exists(path + ".lock"):               # no background session was ever started here
         return
@@ -880,7 +887,9 @@ def ended(config, session, now=None):
         for record in sessions.values():
             if record.get("session") == session and not record.get("passEndedAt"):
                 record["passEndedAt"] = stamp(now or prwatch.clock())
-                prwatch.write_json(path, sessions)
+                if head:
+                    record["head"] = head
+                save_sessions(config, sessions)
                 return
 
 
@@ -896,7 +905,7 @@ def begun(config, session):
                 record["begun"] = stamp(prwatch.clock())
                 read = load(selfreview.start_path(config, record["repo"], record["pr"]), {})   # self-start's, just
                 record.update({key: read[key] for key in ("head", "text") if read.get(key)})  # written: what it reads
-                prwatch.write_json(path, sessions)
+                save_sessions(config, sessions)
                 return
 
 
@@ -991,8 +1000,9 @@ def tick(config, needs, now=None, fresh=None):
         before = json.dumps(sessions, sort_keys=True)
         said += settle(config, sessions, now) if tool("tmux") else []  # without tmux nothing can be told about them
         if json.dumps(sessions, sort_keys=True) != before:
-            prwatch.write_json(path, sessions)
-        if sessions and tool("tmux"):
+            save_sessions(config, sessions)
+        said += settle_reopened(config, now) if tool("tmux") else []
+        if (sessions or load(home(config, "reopened.json"), {})) and tool("tmux"):
             keep_timer()
     with locked(home(config, "start")):                   # one start at a time: a cycle's, or Review now's; the
         return said + start_next(prwatch.reread(config), needs, now)   # switches as they are now, not at the check's start
@@ -1023,6 +1033,10 @@ def slots(config, sessions):
             busy[queue_of(record)] += 1
             folders[folder_of(config, record)] = f"{record.get('repo')}#{record.get('pr')}"
             runs.add(folders[folder_of(config, record)])
+    for record in load(home(config, "reopened.json"), {}).values():   # your folder: a reopened session holds it too
+        repo = repo_of(config, record) if isinstance(record, dict) else None
+        if repo and repo.get("folder") and record.get("where") == repo["folder"]:
+            folders.setdefault(repo["folder"], f"{record.get('repo')}#{record.get('pr')}")
     return busy, folders, runs
 
 
@@ -1071,7 +1085,8 @@ def start_next(config, needs, now):
             continue
         repo = now_repo
         sweep_copies(config, load(path, {}))             # starts take turns (start.lock): none is made meanwhile
-        copy = own_copy(config, repo, entry, where)
+        session = str(uuid.uuid4())                       # its folder is named after it
+        copy = own_copy(config, repo, entry, where, session)
         if copy is None and where in slots(config, load(path, {}))[1]:   # no worktree: the clone is in use
             skip.add(repo["name"])                        # its PRs wait for it; another repo's start
             continue
@@ -1079,11 +1094,11 @@ def start_next(config, needs, now):
             with locked(path):
                 sessions = load(path, {})
                 left = sessions.get(session_name(repo["name"], entry["pr"]))   # its older window: start() closes it
-                record = start(config, repo, entry, copy or where, now)
+                record = start(config, repo, entry, copy or where, now, session)
                 if copy:
                     record["copy"] = copy
                 sessions[record["name"]] = record
-                prwatch.write_json(path, sessions)
+                save_sessions(config, sessions)
                 keep_timer()
         except Exception as failure:                      # not logged in, tmux: no PR starts before the next cycle
             drop_copy(config, {"repo": repo["name"], "copy": copy})
@@ -1370,7 +1385,10 @@ def settle_one(config, sessions, name, now):
                  + ("; queued again, once" if again else "; stopped there twice, not tried again"),
                  f"{short}: review stopped after {record['limit']} min{more}")] \
             + ([] if again else drop_hidden(config, running, record.get("repo"), record.get("pr")))
-    if record.get("begun") or claims_of(config, record["session"]):   # a private pass holds no claim
+    held = claims_of(config, record["session"])
+    if held and load(held[0], {}).get("head"):            # the head it reviews: a reopened session says so
+        record["head"] = load(held[0], {})["head"]
+    if record.get("begun") or held:                       # a private pass holds no claim
         record.pop("asking", None)
     elif not record.get("asking") and now >= prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=ASK_MINUTES):
         record["asking"] = stamp(now)                     # e.g. Claude Code asks whether you trust a new folder
@@ -1481,17 +1499,20 @@ def keep_time():
             with locked(path):
                 step = "reading the sessions"
                 sessions = load(path, {})
-                if not sessions:
+                step = "closing the reopened sessions"
+                closed = settle_reopened(config, prwatch.clock())
+                if not sessions and not load(home(config, "reopened.json"), {}):
+                    tell(config, closed)
                     step = "ending itself"
                     prwatch.recovered(SOURCE, TIMER_FAILED, state_dir=config["state_dir"], prefix=True)
                     kill(TIMER)                           # this process ends with it
                     return
                 before = json.dumps(sessions, sort_keys=True)
                 step = "keeping the sessions' time"
-                said = settle(config, sessions, prwatch.clock())
+                said = closed + settle(config, sessions, prwatch.clock())
                 if json.dumps(sessions, sort_keys=True) != before:
                     step = "writing the sessions"
-                    prwatch.write_json(path, sessions)
+                    save_sessions(config, sessions)
             step = "saying what it did"
             tell(config, said)
             if failed_before:
@@ -1511,13 +1532,14 @@ TIMER_FAILED = "The review timer's turn failed"
 def revive_timer(config):
     """The dashboard's health check: a time keeper missing (or ended in its window) while sessions are left is
     started again, and that is said in actions.log and errors.log. Returns the line said, or None."""
-    if not os.path.isdir(home(config)) or not tool("tmux") or not load(home(config, "sessions.json"), {}):
+    left = lambda: load(home(config, "sessions.json"), {}) or load(home(config, "reopened.json"), {})   # noqa: E731
+    if not os.path.isdir(home(config)) or not tool("tmux") or not left():
         return None
     if server_of(TIMER) == SERVER and dead(TIMER) is None:  # the usual answer, without waiting for a turn's lock
         return None
     path = home(config, "sessions.json")
     with locked(path):                                    # the keeper ends under it: never seen just before it ends
-        if not load(path, {}):
+        if not left():
             return None
         where = server_of(TIMER)
         if where == SERVER and dead(TIMER) is None:
@@ -1547,6 +1569,346 @@ def tell(config, said):
                            group=f"{found.group('name')}#{found.group('number')}", subtitle="Background review")
 
 
+# ---------- a closed session, opened again (Open terminal on a card whose window closed) ----------
+# Each pass's session is kept per PR in past.json (its Claude Code session id, its folder, the head it read), the last
+# PAST_KEPT of each. Open terminal on a PR whose window has closed starts its latest one again, `claude --resume <id>`
+# in its own folder (a pass's worktree made again at the reviewed head), with the list and the hook it had, in tmux
+# pr-watch-<repo>-<PR>-reopened (reopened.json). It closes stay_open_minutes after its last input. A newer pass is
+# always a new session: the hook refuses any change from an older one (newer_refusal()).
+
+PAST_KEPT = 5
+PAST_KEYS = ("session", "name", "repo", "pr", "where", "copy", "private", "head", "startedAt", "passEndedAt")
+REOPENED = "-reopened"
+
+
+class Nothing(RuntimeError):
+    """Nothing to reopen: the message says why, for the card."""
+
+
+def save_sessions(config, sessions):
+    """sessions.json, and each record into past.json (what a reopen needs once its window has closed)."""
+    prwatch.write_json(home(config, "sessions.json"), sessions)
+    path = home(config, "past.json")
+    with locked(path):
+        past = load(path, {})
+        before = json.dumps(past, sort_keys=True)
+        for record in sessions.values():
+            if not isinstance(record, dict) or not record.get("session") or not record.get("repo"):
+                continue
+            key = f"{record['repo']}#{record['pr']}"
+            kept = [old for old in past.get(key, []) if isinstance(old, dict)]
+            old = next((old for old in kept if old.get("session") == record["session"]), {})
+            kept = [other for other in kept if other is not old] + [dict(old, **{
+                field: record[field] for field in PAST_KEYS if record.get(field) is not None})]
+            past[key] = sorted(kept, key=lambda one: one.get("startedAt") or "")[-PAST_KEPT:]
+        if json.dumps(past, sort_keys=True) != before:
+            prwatch.write_json(path, past)
+
+
+def latest(config, repo_name, number):
+    """The PR's latest pass's session (past.json), or None."""
+    kept = load(home(config, "past.json"), {}).get(f"{repo_name}#{int(number)}") or []
+    return kept[-1] if kept and isinstance(kept[-1], dict) else None
+
+
+def reopened_name(repo_name, number):
+    return session_name(repo_name, number) + REOPENED
+
+
+def held_copies(config):
+    """The pass folders reopened sessions work in: no sweep or close of their pass removes them."""
+    return {record.get("copy") for record in load(home(config, "reopened.json"), {}).values()
+            if isinstance(record, dict) and record.get("copy")}
+
+
+def reopenable(config, record):
+    """Why `record` (latest()) cannot be opened again, "" when it can."""
+    if not record or not record.get("session"):
+        return "no review session of this PR was recorded"
+    if not transcript(record["session"]):
+        return "Claude Code no longer has its session"
+    if record.get("copy"):
+        if not os.path.isdir(record["copy"]) \
+                and not os.path.isdir(os.path.join(config["state_dir"], "checkouts", record["repo"], ".git")):
+            return "its folder cannot be made again: pr-watch's copy of the repo is gone"
+    elif not record.get("where") or not os.path.isdir(record["where"]):
+        return f"its folder {record.get('where') or '(none recorded)'} is gone"
+    return ""
+
+
+def remake_copy(config, record):
+    """A pass's own folder, removed when its window closed, added again at the same path and the head it reviewed
+    (fetched when the clone lacks it; else at the clone's commit, as the pass's own began): Claude Code finds a
+    session by its folder. True when it is there."""
+    clone, path = os.path.join(config["state_dir"], "checkouts", record["repo"]), record["copy"]
+    if os.path.isdir(path):
+        return True
+
+    def git(*args):
+        try:
+            return subprocess.run(["git", "-C", clone, *args], capture_output=True, text=True, timeout=120).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+    git("worktree", "prune")
+    head = record.get("head") or "HEAD"
+    made = git("worktree", "add", "--quiet", "--detach", path, head) \
+        or (head != "HEAD" and git("fetch", "--quiet", "origin", head)
+            and git("worktree", "add", "--quiet", "--detach", path, head)) \
+        or (head != "HEAD" and git("worktree", "add", "--quiet", "--detach", path, "HEAD"))   # as its pass began
+    if not made:
+        shutil.rmtree(path, ignore_errors=True)
+        return False
+    trust(config, path)
+    return True
+
+
+def reopen(config, repo_name, number, now=None):
+    """Open terminal on a PR whose pass's window has closed: its latest session started again, `claude --resume
+    <id>` in its own folder, with the allowed list and the hook it had, in tmux reopened_name(). One already open of
+    that session is used as it is; one of an older session (a newer pass ran since) is closed once the latest can
+    start. Its record goes into reopened.json first (pending), so no start or sweep removes the folder it makes again;
+    a fetch for that folder holds no lock. Returns the tmux name; raises Nothing saying why not."""
+    now, name = now or prwatch.clock(), reopened_name(repo_name, number)
+    path = home(config, "reopened.json")
+    record = latest(config, repo_name, number)
+    live = load(home(config, "sessions.json"), {}).get(session_name(repo_name, number))
+    if isinstance(live, dict) and alive(session_name(repo_name, number)):
+        raise Nothing("its review session runs now: Open terminal opens it")
+    with locked(path):
+        records = load(path, {})
+        older = records.get(name) if isinstance(records.get(name), dict) else None
+        if older and record and older.get("session") == record.get("session") and not older.get("pending") \
+                and alive(name):
+            records[name]["lastInput"] = stamp(now)
+            prwatch.write_json(path, records)
+            return name
+        if older and older.get("pending"):
+            raise Nothing("it is being reopened already")
+    if older and record and older.get("session") == record.get("session"):
+        close_reopened(config, name)                      # its window ended: made again below
+        older = None
+    why = reopenable(config, record)
+    repo = repo_of(config, record) if record else None
+    claude = tool("claude")
+    if not why and repo is None:
+        why = "its repo is no longer watched"
+    if not why and not (claude and tool("tmux")):
+        why = "tmux or Claude Code is not installed"
+    if why:
+        raise Nothing(why)
+    fields = {field: record[field] for field in PAST_KEYS if record.get(field) is not None}
+    key = name + ".next"                                  # held while it is made: no sweep removes its folder
+    with locked(path):
+        records = load(path, {})
+        records[key] = dict(fields, pending=True, openedAt=stamp(now))
+        prwatch.write_json(path, records)
+    try:
+        if record.get("copy") and not remake_copy(config, record):
+            raise Nothing("its folder cannot be made again (git worktree add failed)")
+        if older:                                         # an older session: closed once the latest can start
+            close_reopened(config, name)
+        if server_of(name):
+            kill(name)
+        own = home(config, record.get("name") or session_name(repo_name, number))
+        os.makedirs(own, exist_ok=True)
+        private = bool(record.get("private"))
+        tools = selfreview.allowed_tools(config, repo["name"], spelled) if private else allowed_tools(config, own)
+        done = tmux("new-session", "-d", "-s", name, "-c", record["where"], "-e", f"PR_WATCH_BACKGROUND={name}",
+                    "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}",
+                    "-e", NO_BYTECODE, claude, "--resume", record["session"], "--permission-mode", "dontAsk",
+                    "--settings", hook_settings(), *chosen(config), "--allowedTools", *tools,
+                    *(["--disallowedTools", *selfreview.denied_tools()] if private else []))
+        if done.returncode != 0:
+            raise Nothing("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
+    except BaseException:
+        with locked(path):
+            records = load(path, {})
+            records.pop(key, None)
+            prwatch.write_json(path, records)
+        drop_copy(config, record)                         # made again for nothing (none holds it now)
+        raise
+    with locked(path):
+        records = load(path, {})
+        records.pop(key, None)
+        records[name] = dict(fields, tmux=name, openedAt=stamp(now), lastInput=stamp(now))
+        prwatch.write_json(path, records)
+    with locked(home(config, "sessions.json")):
+        keep_timer()                                      # it closes the reopened window in time
+    prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: review session {record['session'][:8]} "
+                       f"reopened with its memory (tmux {name})")
+    return name
+
+
+def close_reopened(config, name):
+    """Closes one reopened session now (Close on its card, or a newer session reopened in its place). True when
+    there was one."""
+    path = home(config, "reopened.json")
+    with locked(path):
+        records = load(path, {})
+        record = records.pop(name, None)
+        if record is not None:
+            prwatch.write_json(path, records)
+    if record is None:
+        return False
+    kill(name)
+    drop_copy(config, record, reopened=True)
+    return True
+
+
+def touched(config, name, now=None):
+    """Input in a reopened session's terminal: its close counts from now."""
+    path = home(config, "reopened.json")
+    if not os.path.exists(path):
+        return
+    with locked(path):
+        records = load(path, {})
+        if name in records:
+            records[name]["lastInput"] = stamp(now or prwatch.clock())
+            prwatch.write_json(path, records)
+
+
+def settle_reopened(config, now):
+    """Closes each reopened session stay_open_minutes after its last input, or once Claude Code in it ended, and
+    removes its folder. Returns what to log."""
+    path, said = home(config, "reopened.json"), []
+    if not os.path.exists(path):
+        return said
+    stay = minutes(config, "stay_open_minutes") or prwatch.AUTO_DEFAULTS["stay_open_minutes"]   # 0: you opened it
+    with locked(path):
+        records = load(path, {})
+        for name, record in sorted(records.items()):
+            if isinstance(record, dict) and record.get("pending"):   # being made (reopen()): its folder stays
+                try:
+                    if now < prwatch.parse_stamp(record["openedAt"]) + timedelta(minutes=10):
+                        continue
+                except (KeyError, TypeError, ValueError, AttributeError):
+                    pass
+                del records[name]                         # one whose reopen died halfway
+                prwatch.write_json(path, records)
+                continue
+            try:
+                last = prwatch.parse_stamp(record.get("lastInput") or record["openedAt"])
+            except (KeyError, TypeError, ValueError, AttributeError):
+                last = None
+            if last and now < last + timedelta(minutes=stay) and alive(name):
+                continue
+            if server_of(name):
+                kill(name)
+            del records[name]
+            prwatch.write_json(path, records)
+            drop_copy(config, record, reopened=True)
+            said.append((f"{record.get('repo')} PR {record.get('pr')}: reopened review session closed (tmux {name})",
+                         None))
+    return said
+
+
+def end_reopened(config):
+    """Closes every reopened session now (`end-all`: the app's Quit, the uninstall)."""
+    path = home(config, "reopened.json")
+    if not os.path.exists(path):
+        return []
+    with locked(path):
+        records = load(path, {})
+        prwatch.write_json(path, {})
+    for name, record in sorted(records.items()):
+        kill(name)
+        drop_copy(config, record, reopened=True)
+    return [f"{record.get('repo')} #{record.get('pr')}: reopened session closed" for record in records.values()]
+
+
+def reopened_of(config, repo_name, number):
+    """The reopened session of this PR that runs, or None."""
+    record = load(home(config, "reopened.json"), {}).get(reopened_name(repo_name, number))
+    return record if isinstance(record, dict) and alive(reopened_name(repo_name, number)) else None
+
+
+READ_GIT = {"log", "show", "diff", "status", "blame", "rev-parse", "ls-files", "ls-tree", "grep", "cat-file",
+            "range-diff", "merge-base", "describe", "shortlog", "rev-list", "name-rev", "reflog", "fetch", "help",
+            "version", "for-each-ref", "show-ref", "whatchanged", "diff-tree", "diff-files", "diff-index"}
+EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+GH_READS, GH_READ_VERBS = {"auth", "search", "help", "version", "browse"}, {"view", "diff", "checks", "list", "status"}
+
+
+def changes(call):
+    """True for a tool call that changes something: Edit and Write, a gh call that posts or edits (gh api with
+    fields, gh pr review, comment, edit, …), a git command other than reading, rm, and pr-watch's own write steps
+    (watch-prs.py, review-status.py). Reading stays allowed."""
+    if not isinstance(call, dict):
+        return False
+    if call.get("tool_name") in EDITS:
+        return True
+    if call.get("tool_name") != "Bash" or not isinstance(call.get("tool_input"), dict):
+        return False
+    command = str(call["tool_input"].get("command") or "")
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    if not words:
+        return False
+    first = os.path.basename(words[0])
+    if first in ("rm", "watch-prs.py", "review-status.py", "mv", "cp", "tee", "touch", "mkdir"):
+        return True
+    if first == "gh":                                     # gh api: only one that posts; gh pr review, comment, …
+        if words[1:2] == ["api"]:
+            return bool(prwatch.gh_writes(command) or re.search(r"--method[\s=]+(?:POST|PATCH|PUT|DELETE)\b", command, re.I))
+        return not (words[1:2] and words[1] in GH_READS or words[2:3] and words[2] in GH_READ_VERBS)
+    if first == "git":
+        rest = words[1:]
+        while rest and rest[0].startswith("-"):           # -C <folder>, -c <key=value>, --no-pager
+            rest = rest[2:] if rest[0] in ("-C", "-c") else rest[1:]
+        return bool(rest) and rest[0] not in READ_GIT
+    return False
+
+
+def newer_refusal(config, session, tmux_name=None):
+    """The hook's answer to a change from a reopened session (reopened.json, by its tmux name or its session id) while
+    a newer review of its PR runs, is queued or ran since: what to say, "" when none. A pass's own session, also in
+    its window open for questions, is never refused: it is the newest of its PR until it closes."""
+    reopened = [record for key, record in load(home(config, "reopened.json"), {}).items() if isinstance(record, dict)
+                and (key == tmux_name or (session and record.get("session") == session))]
+    if not reopened:
+        return ""
+    mine = reopened[0]
+    key = (mine.get("repo"), str(mine.get("pr")))
+    newer = None
+    for record in load(home(config, "sessions.json"), {}).values():
+        if isinstance(record, dict) and (record.get("repo"), str(record.get("pr"))) == key \
+                and record.get("session") != mine.get("session"):
+            newer = (record.get("head"), record.get("startedAt"), "is running since")
+    if newer is None:
+        waiting = [entry for entry in load(home(config, "queue.json"), [])
+                   if isinstance(entry, dict) and (entry.get("repo"), str(entry.get("pr"))) == key]
+        if waiting:
+            newer = (waiting[0].get("head"), waiting[0].get("at"), "is queued since")
+    if newer is None:
+        last = latest(config, mine.get("repo"), mine.get("pr")) if str(mine.get("pr")).isdigit() else None
+        if last and last.get("session") != mine.get("session"):
+            newer = (last.get("head"), last.get("passEndedAt") or last.get("startedAt"), "ran at")
+    if newer is None:
+        return ""
+    head, since, how = newer
+    try:
+        since = f" {how} {prwatch.when(since)}" if since else f" {how.rsplit(' ', 1)[0]}"
+    except (TypeError, ValueError):
+        since = f" {how.rsplit(' ', 1)[0]}"
+    old = (mine.get("head") or "")[:7] or "an older head"
+    return (f"A newer review of this PR{f' ({head[:7]})' if head else ''}{since}. This session is about {old}: "
+            "nothing it changes now. Close this terminal and reopen it to get the new one.")
+
+
+def note_of(record, head_now, pushes):
+    """The terminal's top line for a session: "Review of 1a2b3c4 · the PR is now at 5d6e7f8 (2 pushes since)" when
+    the PR moved since, "Review of 1a2b3c4" when not, "" when its head is not known."""
+    head = (record or {}).get("head") or ""
+    if not head:
+        return ""
+    if not head_now or head_now.startswith(head[:7]) or head.startswith(head_now[:7]):
+        return f"Review of {head[:7]}"
+    count = f" ({pushes} push{'es' if pushes != 1 else ''} since)" if pushes else ""
+    return f"Review of {head[:7]} · the PR is now at {head_now[:7]}{count}"
+
+
 # ---------- Stop and Close ----------
 
 def end(config, repo_name, number, by="the dashboard"):
@@ -1557,9 +1919,11 @@ def end(config, repo_name, number, by="the dashboard"):
         sessions = load(path, {})
         record = sessions.pop(name, None)
         if record is None:
+            if close_reopened(config, reopened_name(repo_name, number)):
+                return True, f"{repo_name} #{number}: reopened session closed"
             return False, f"{repo_name} #{number}: no background session"
         kill(name)
-        prwatch.write_json(path, sessions)
+        save_sessions(config, sessions)
     refused(config, record)
     drop_copy(config, record)
     if record.get("passEndedAt"):
@@ -1966,6 +2330,7 @@ def listing(config):
                 "endsAt": None if done else stamp(started + timedelta(minutes=int(record["limit"]))),
                 "closesAt": stamp(prwatch.parse_stamp(done) + timedelta(minutes=int(record["stay"]))) if done else None,
                 "asking": None if done else record.get("asking"), "attach": attach_command(name),
+                "session": record.get("session"),
                 "progress": None if done else progress(config, name),
                 **({"begun": record["begun"]} if record.get("begun") and not done else {}),
                 **({"private": True} if record.get("private") else {})}
@@ -2021,9 +2386,15 @@ def main():
         sys.exit(__doc__)
     if args[0] == "why":                                  # Claude Code's hook: exit 2 refuses, stderr says why
         try:
-            refused = why_refusal(json.load(sys.stdin))
+            call = json.load(sys.stdin)
+            refused = why_refusal(call)
         except ValueError:
-            refused = ""                                  # never block a session on a call it cannot read
+            call, refused = None, ""                      # never block a session on a call it cannot read
+        if not refused and changes(call) and os.environ.get("PR_WATCH_CONFIG"):
+            try:                                          # the newer session wins: no change from an older one
+                refused = newer_refusal(prwatch.load(), call.get("session_id"), os.environ.get("PR_WATCH_BACKGROUND"))
+            except Exception:                             # settings that do not read: never block on them
+                refused = ""
         if refused:
             print(refused, file=sys.stderr)
             sys.exit(2)
@@ -2068,6 +2439,8 @@ def main():
         for record in sorted(load(home(config, "sessions.json"), {}).values(), key=lambda r: r.get("name") or ""):
             print(end(config, record["repo"], record["pr"], by=args[2] if args[1:2] == ["--by"] and args[2:] else
                       "the uninstall")[1])
+        for line in end_reopened(config):
+            print(line)
         kill(TIMER)
         return
     if len(args) != 3 or not re.fullmatch(r"\d+", args[2]):

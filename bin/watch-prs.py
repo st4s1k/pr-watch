@@ -582,8 +582,9 @@ def claims_main(config, action, args):
 
 def release_pass(config, repo, number, session):
     """`release`, also as end-pass's last step: prints what it did; False when another session holds the claim."""
+    held = [background.load(path, {}).get("head") for path in background.claims_of(config, session)]
     done, found = release(config, repo, number, session)
-    background.ended(config, session)
+    background.ended(config, session, head=next((head for head in held if head), None))   # what it reviewed
     if not done:
         print(f"refused: {repo['name']} PR {number} is claimed by {found.get('session')}, not {session}")
         return False

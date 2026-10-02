@@ -4004,6 +4004,48 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.activeElement.dataset.term"), "api#209", "the focus back on its button")
         self.assertEqual(page.errors(), [])
 
+    def test_reopen_terminal_opens_a_closed_session_and_reopen_switches_to_a_newer_one(self):
+        """A pass's window closed: its card says Reopen terminal (and Export); the terminal opens it with its memory
+        and says the PR moved; once a newer pass runs, the bar says so and Reopen opens that one."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.background_on()
+        started = (datetime.now(timezone.utc) - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        os.makedirs(os.path.join(box.state, "background"))
+        with open(os.path.join(box.state, "background", "past.json"), "w") as out:
+            json.dump({"api#209": [{"session": "s-old", "name": "pr-watch-api-209", "repo": "api", "pr": 209,
+                                    "where": box.home, "head": "a" * 40, "startedAt": started,
+                                    "passEndedAt": started}]}, out)
+        log = os.path.join(box.home, ".claude", "projects", "-x", "s-old.jsonl")
+        os.makedirs(os.path.dirname(log))
+        with open(log, "w") as out:
+            out.write(json.dumps({"type": "user", "message": {"role": "user", "content": "Review PR 209"}}) + "\n")
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
+        self.assertEqual(page.js("[...document.querySelectorAll('#pr-api-209 .bgline button')].map(b => b.textContent)"),
+                         ["Reopen terminal", "Export"])
+        screen = "(document.querySelector('#termScreen .xterm-rows') || {}).textContent || ''"
+        page.click("#pr-api-209 [data-term]")
+        self.assertEqual(page.wait(f"({screen}).includes('attached to pr-watch-api-209-reopened') && "
+                                   "document.getElementById('termTitle').textContent"),
+                         "api #209: its review session, reopened with its memory")
+        self.assertEqual(page.js("document.getElementById('termNote').textContent"),
+                         "Review of aaaaaaa · the PR is now at 2090000")
+        self.assertTrue(page.js("document.getElementById('termNewer').hidden"))
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-209": {"session": "s-new", "limit": 30, "stay": 30, "startedAt": now,
+                                            "name": "pr-watch-api-209", "repo": "api", "pr": 209}}, out)
+        self.assertEqual(box.run(["tmux", "-L", "pr-watch", "new-session", "-d", "-s", "pr-watch-api-209", "-c", box.home,
+                                  "sleep", "300"]).returncode, 0)
+        page.js("load()")
+        page.wait("!document.getElementById('termNewer').hidden")
+        page.click("#termReopen")
+        self.assertEqual(page.wait(f"({screen}).includes('attached to pr-watch-api-209 ') && "
+                                   "document.getElementById('termTitle').textContent"), "api #209: its review session")
+        self.assertTrue(page.js("document.getElementById('termNewer').hidden"))
+        self.assertEqual(page.errors(), [])
+
     def test_a_background_session_shows_on_its_card_with_stop_and_close(self):
         box = Sandbox()                                   # its own server: api #209 in its pass, web #77 open for questions
         self.addCleanup(box.close)
@@ -4073,7 +4115,9 @@ class Pages(unittest.TestCase):
         page.wait("!document.querySelector('#pr-api-209 .bgline')")
         page.click("#pr-web-77 [data-bg]")                # Close: no question
         self.assertEqual(page.wait("document.getElementById('toastText').textContent === 'web #77: session closed' && "
-                                   "!document.querySelector('#pr-web-77 .bgline')"), True)
+                                   "!document.querySelector('#pr-web-77 [data-bg]') && "
+                                   "document.querySelector('#pr-web-77 .bgline').textContent.split('·').pop()"),
+                         "Nothing to reopen: Claude Code no longer has its session", "closed: kept in past.json, no Close")
         self.assertEqual(json.loads(box.state_file("background/sessions.json")), {})
 
         os.makedirs(os.path.join(box.home, "code", "api", ".git"))   # Settings: the repo's folder and the time limit

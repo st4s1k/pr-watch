@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Workers: a ring with the number and ▲▼, next to each queue's title
+- **Changed** Each queue's head in the Review queue (PR reviews, My PRs) shows its workers: a ring with the number,
+  one arc per worker (blue busy, grey free), "workers" and how many are busy, then ▲ and ▼ in place of the
+  "2 at once ▾" dropdown.
+- **Changed** ▲ adds a worker and asks first, as before (more usage at the same time); ▼ takes one away and never
+  asks; a running review is never stopped. At 4 or at 1 the arrow is greyed and its hover says why.
+- **Changed** "Workers" everywhere you read the number: the usage warning ("More workers?"), the answers ("PR
+  reviews: 2 workers"), Settings → Reviews ("PR review workers", "My PRs workers") and a queued card ("Queued · 2nd
+  · 2 workers, both busy").
+
 ## v1.52.4 · 2026-10-02
 
 ### Power and Pause in their places: the dashboard row and the panel

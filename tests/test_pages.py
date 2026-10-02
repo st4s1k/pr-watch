@@ -509,9 +509,9 @@ class Pages(unittest.TestCase):
                          ["Queued #199 · 2nd", "Queued #199 · starts next"], "its place in its own queue")
         page.js("state.background = Object.assign({}, state.background, {atOnce: {prs: 1, mine: 2},"
                 " runs: {prs: [], mine: ['api#198', 'api#197']}}); 0")
-        self.assertEqual(page.js(f"{line}({{why: 'auto', place: 2}})"), "Queued #199 · 2nd · 2 at once, both busy")
+        self.assertEqual(page.js(f"{line}({{why: 'auto', place: 2}})"), "Queued #199 · 2nd · 2 workers, both busy")
         page.js("state.background.runs.mine = ['api#198']; 0")
-        self.assertEqual(page.js(f"{line}({{why: 'auto', place: 2}})"), "Queued #199 · 2nd · 2 at once, 1 busy")
+        self.assertEqual(page.js(f"{line}({{why: 'auto', place: 2}})"), "Queued #199 · 2nd · 2 workers, 1 busy")
         page.js("state.background.atOnce = {prs: 1, mine: 1}; 0")
         waits = "{why: 'auto', place: 1, pushes: true, quietUntil: new Date(Date.now() + 300000).toISOString()}"
         self.assertRegex(page.js(f"{line}({waits})"), r"^Queued #199 · waits until you stop pushing · starts \d\d:\d\d$",
@@ -1860,10 +1860,10 @@ class Pages(unittest.TestCase):
         page.js(raise_it)
         page.click("#cfgSave")
         page.wait(dialog)
-        self.assertEqual(page.js("$('dlgSub').textContent"), "More reviews at once use more of your Claude usage: up to 3 "
+        self.assertEqual(page.js("$('dlgSub').textContent"), "More workers use more of your Claude usage: up to 3 "
                                                               "sessions run at the same time.")
         page.click("#dlgB0")                              # Cancel
-        page.wait("$('cfgNote').textContent === 'Not saved: the reviews at once are as they were.'")
+        page.wait("$('cfgNote').textContent === 'Not saved: the workers are as they were.'")
         self.assertEqual((page.js(f"{field}.value"), numbers()), ("", None), "the old number back, nothing saved")
         page.js(raise_it)
         page.click("#cfgSave")
@@ -2241,7 +2241,7 @@ class Pages(unittest.TestCase):
         self.assertIn("Notifications", hits["Checking"], "found under its section's name")
         self.assertNotIn("Reference repos", sum(hits.values(), []))
         self.assertEqual([search("no such setting"), page.js("document.getElementById('cfgNone').hidden")], [[], False])
-        self.assertEqual(search("more"), [["Reviews", ["PR reviews at once", "My PRs at once", "Review with", "Effort"]]],
+        self.assertEqual(search("more"), [["Reviews", ["PR review workers", "My PRs workers", "Review with", "Effort"]]],
                          "only the helps that say it, not the More buttons")
         page.key("Escape", 27)                            # Escape clears the search; Settings stays
         self.assertEqual(page.js(f"[{opened}, document.getElementById('cfgSearch').value, {found}.map(s => s[0])]"), [True, "", ["General"]])
@@ -5397,8 +5397,8 @@ class Pages(unittest.TestCase):
         self.assertEqual([row[1].split(" · ")[0] for row in found], ["api #209", "web #81", "api #215", "web #80", "api #199"],
                          "PR reviews: the running pass, then by place, then the one that waits for its author; then My PRs")
         self.assertEqual([row[0] for row in found], ["", "1", "2", "3", "1"])
-        self.assertEqual(page.js("[...document.querySelectorAll('#lineList .lhead')].map(h => h.textContent.split('1 at once')[0])"),
-                         ["PR reviews", "My PRs"], "each queue with its number at once")
+        self.assertEqual(page.js("[...document.querySelectorAll('#lineList .lhead')].map(h => h.querySelector('.wtitle').textContent)"),
+                         ["PR reviews", "My PRs"], "each queue with its workers")
         self.assertRegex(found[0][2], r"^Reviewing now · step 3 of 6 · since \d\d:\d\d$")
         self.assertEqual(found[1][2], "Review now")
         self.assertEqual(found[4][2], "new push · private")
@@ -5474,47 +5474,75 @@ class Pages(unittest.TestCase):
         self.assertTrue(mine.js("document.getElementById('mine-api-199').classList.contains('open')"), "the link opens it, queued or not")
         self.assertEqual(mine.errors(), [])
 
-    def test_each_queue_sets_how_many_run_at_once_and_a_raise_asks_first(self):
+    def test_each_queue_sets_its_workers_with_the_arrows_and_a_raise_asks_first(self):
         """The maintainer: "I want to choose how many agents work at the same time for given jobs, like PR reviews and
-        My PRs", then "need a pop-up warning as well, that increasing the number may increase session usage". Each
-        queue's head has its number as a dropdown; a higher one asks first (Cancel keeps the old number, nothing
-        saved), a lower one saves at once; the page shows the answer's state at once."""
+        My PRs", then "a big number and arrows up/down like OpenShift pod number configuration near the title of the
+        queue (up/down) N workers" (column A of specs/workers-accepted.png). Each queue's head: a ring with the
+        number, one arc per worker (busy blue, free grey), "workers" (one: "worker") and "N busy", then ▲ ▼. ▲ asks
+        first (Cancel keeps the old number, nothing saved), ▼ saves at once without asking; ▲ at 4 and ▼ at 1 are
+        greyed, their hover says why, and a press there sends nothing."""
         page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
         page.js("load = () => Promise.resolve(); window.sent = []; post = async (path, body) => { sent.push(body);"
-                " if (body.n > atOnceOf(body.queue) && !body.ack) return {ok: false, ask: {title: 'More reviews at once?',"
-                " sub: 'More reviews at once use more of your Claude usage: up to 3 sessions run at the same time.',"
+                " if (body.n > atOnceOf(body.queue) && !body.ack) return {ok: false, ask: {title: 'More workers?',"
+                " sub: 'More workers use more of your Claude usage: up to 3 sessions run at the same time.',"
                 " quietUntil: new Date(Date.now() + 86400e3).toISOString()}};"
                 " const s = JSON.parse(JSON.stringify(state)); s.background.atOnce = Object.assign({prs: 1, mine: 1},"
                 " s.background.atOnce, {[body.queue]: body.n}); return {ok: true, message: 'saved', status: s}; }; 0")
         page.js(self.LINE + "; render(); 0")
-        heads = ("[...document.querySelectorAll('#lineList .lhead')].map(h => h.querySelector('span').textContent + ' · '"
-                 " + h.querySelector('select').selectedOptions[0].textContent)")
-        pick = "(s => {{ s.value = '{n}'; s.dispatchEvent(new Event('change')); }})(document.querySelector('[data-atonce={q}]')); 0"
-        self.assertEqual(page.js(heads), ["PR reviews · 1 at once", "My PRs · 1 at once"])
-        self.assertEqual(page.js("[...document.querySelector('[data-atonce=prs]').options].map(o => o.value)"), ["1", "2", "3", "4"])
-        page.js(pick.format(n=2, q="prs"))
-        page.wait("document.getElementById('dialog').classList.contains('open')")
-        self.assertEqual(page.js("$('dlgSub').textContent"), "More reviews at once use more of your Claude usage: up to 3 "
+        heads = ("[...document.querySelectorAll('#lineList .lhead')].map(h => [h.querySelector('.wtitle').textContent,"
+                 " h.querySelector('.wring b').textContent, h.querySelector('.wlab').textContent,"
+                 " [...h.querySelectorAll('.wring circle')].map(c => c.getAttribute('class')).join(' ')])")
+        greyed = ("[...document.querySelectorAll('#lineList [data-workers]')].map(b => [b.id, b.getAttribute('aria-disabled'),"
+                  " b.getAttribute('aria-disabled') ? b.title : ''])")
+        dialog = "document.getElementById('dialog').classList.contains('open')"
+        page.js("state.background.atOnce = {prs: 1, mine: 1}; state.background.runs = {prs: ['api#209'], mine: []}; renderLine(); 0")
+        self.assertEqual(page.js(heads), [["PR reviews", "1", "worker1 busy", "busy"], ["My PRs", "1", "worker0 busy", "free"]],
+                         "one worker: the singular, its one arc blue while busy")
+        self.assertEqual(page.js(greyed), [["wk-prs-up", None, ""], ["wk-prs-down", "true", "1 at least"],
+                                           ["wk-mine-up", None, ""], ["wk-mine-down", "true", "1 at least"]])
+        page.click("#wk-prs-down")                        # greyed: nothing sent
+        self.assertEqual(page.js("sent.length"), 0)
+        page.click("#wk-prs-up")
+        page.wait(dialog)
+        self.assertEqual(page.js("$('dlgSub').textContent"), "More workers use more of your Claude usage: up to 3 "
                                                               "sessions run at the same time.")
         self.assertRegex(page.js("$('dlgBody').textContent"), r"^OK keeps this quiet until tomorrow \d\d:\d\d; a higher "
                                                              r"number asks again after that\.$")
+        self.assertEqual(page.js(heads)[0][1], "1", "not shown before the OK")
         page.click("#dlgB0")                              # Cancel
-        page.wait("!document.getElementById('dialog').classList.contains('open')")
-        self.assertEqual((page.js(heads), page.js("sent.length")), (["PR reviews · 1 at once", "My PRs · 1 at once"], 1))
-        page.js(pick.format(n=2, q="prs"))
-        page.wait("document.getElementById('dialog').classList.contains('open')")
+        page.wait(f"!{dialog}")
+        self.assertEqual((page.js(heads)[0][1], page.js("sent")), ("1", [{"action": "at-once", "queue": "prs", "n": 2}]))
+        page.click("#wk-prs-up")
+        page.wait(dialog)
         page.click("#dlgB1")                              # OK
         page.wait("sent.length === 3")
         self.assertEqual(page.js("sent[2]"), {"action": "at-once", "queue": "prs", "n": 2, "ack": True})
-        page.wait("document.querySelector('[data-atonce=prs]').value === '2'")
-        self.assertEqual(page.js(heads), ["PR reviews · 2 at once", "My PRs · 1 at once"])
-        page.js(pick.format(n=1, q="prs"))                # lower: no question
-        page.wait("sent.length === 4")
-        self.assertFalse(page.js("document.getElementById('dialog').classList.contains('open')"))
-        page.wait("document.querySelector('[data-atonce=prs]').value === '1'")
+        page.wait("document.querySelector('#lineList .lhead .wring b').textContent === '2' && !Object.keys(workersPending).length")
+        self.assertEqual(page.js(heads)[0], ["PR reviews", "2", "workers1 busy", "busy free"], "two arcs: one busy, one free")
+        page.js("state.background.atOnce = {prs: 4, mine: 1}; state.background.runs.prs = ['a#1', 'a#2', 'a#3', 'a#4']; renderLine(); 0")
+        self.assertEqual(page.js(heads)[0], ["PR reviews", "4", "workers4 busy", "busy busy busy busy"])
+        self.assertEqual(page.js(greyed)[:2], [["wk-prs-up", "true", "4 at most"], ["wk-prs-down", None, ""]])
+        page.click("#wk-prs-up")
+        self.assertEqual((page.js("sent.length"), page.js(dialog)), (3, False), "greyed at 4: nothing sent, nothing asked")
+        page.click("#wk-prs-down")                        # lower: no question, shown at once
+        self.assertEqual(page.js("document.querySelector('#lineList .lhead .wring b').textContent"), "3", "at once")
+        page.wait("sent.length === 4 && !Object.keys(workersPending).length")
+        self.assertEqual((page.js("sent[3]"), page.js(dialog)), ({"action": "at-once", "queue": "prs", "n": 3}, False))
+        self.assertEqual(page.js(heads)[0], ["PR reviews", "3", "workers4 busy", "busy busy busy"], "a review that runs goes on")
+        page.js("post = async (path, body) => { sent.push(body); return {ok: false, message: 'not saved: disk full'}; }; 0")
+        page.click("#wk-prs-down")                        # not saved: the ring goes back to what is saved
+        page.wait("sent.length === 5 && !Object.keys(workersPending).length")
+        self.assertEqual(page.js(heads)[0][1], "3", "a failed save shows the number as it was")
+        page.js("window.answer = null; post = (path, body) => { sent.push(body); return new Promise(r => answer = r); }; 0")
+        page.click("#wk-prs-down")
+        page.click("#wk-prs-down")                        # a press while the first is out does nothing
+        self.assertEqual((page.js("sent.length"), page.js(heads)[0][1]), (6, "2"))
+        page.js("answer({ok: false}); 0")
+        page.wait("!Object.keys(workersPending).length")
+        self.assertEqual(page.js("document.querySelectorAll('#lineList select').length"), 0, "the dropdown went")
         self.assertEqual(page.js("FIELDS.filter(f => f[0].startsWith('auto_review.at_once')).map(f => [f[0], f[1], f[2], f[4]])"),
-                         [["auto_review.at_once.prs", "PR reviews at once", "number", "reviews"],
-                          ["auto_review.at_once.mine", "My PRs at once", "number", "reviews"]], "the same in Settings → Reviews")
+                         [["auto_review.at_once.prs", "PR review workers", "number", "reviews"],
+                          ["auto_review.at_once.mine", "My PRs workers", "number", "reviews"]], "a number in Settings → Reviews")
         self.assertEqual(page.errors(), [])
 
     QROWS = "[...document.querySelectorAll('#lineList .item')].map(r => r.querySelector('.what').textContent.split(' · ')[0])"

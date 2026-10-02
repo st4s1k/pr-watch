@@ -1,17 +1,18 @@
 # Review queue
 
-What reviews next, and in which order, and how many run at once; look here to know when yours starts.
+What reviews next, and in which order, and how many workers review side by side; look here to know when yours starts.
 Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![The review queue: a PR sent by Review now first, then a new PR, then your own in private](review-queue.png)
 
 The **Review queue** panel, above Repos. Two queues: **PR reviews** (other people's PRs) and **My PRs** (private
-reviews of yours). Each has its own number of reviews at once.
+reviews of yours). Each has its own workers: one worker is one review running.
 
-- **How many at once**: the dropdown on each queue's head ("PR reviews · 2 at once ▾"), 1 to 4, default 1. More
-  at once: more reviews done in the same time, and more usage at the same time (one Claude session per review). A
-  higher number asks first; after an OK it asks again only after 1 day, then 1 week, then 4 weeks. A lower number
-  stops nothing that runs. The same in ⚙ Settings → Reviews.
+- **Workers**: on each queue's head, a ring with the number, one arc per worker (blue busy, grey free), then
+  "workers" and how many are busy. **▲** adds one, **▼** takes one away, 1 to 4, default 1; at an end its arrow is
+  greyed and its hover says why. More workers: more reviews done in the same time, and more usage at the same time
+  (one Claude session per worker). ▲ asks first; after an OK it asks again only after 1 day, then 1 week, then 4
+  weeks. ▼ never asks and stops nothing that runs. The same in ⚙ Settings → Reviews.
 - In each queue, first the passes running now: their step and since when.
 - Then the queued PRs in the order they start, numbered, each with why it is there or what it waits for ("Review
   now", "New PR by Lena Kim", "waits for its author until 15:40", "starts at 08:00", "private").
@@ -28,7 +29,7 @@ reviews of yours). Each has its own number of reviews at once.
   *"waited 18 min, goes first"*.
 - Then smallest first. A retry after its time limit goes last.
 - Each queue in its own order: a private review never waits for someone else's PR, nor the other way round. A
-  card says its place in its own queue: *"Queued · 2nd · 2 at once, both busy"*.
+  card says its place in its own queue: *"Queued · 2nd · 2 workers, both busy"*.
 
 ## Your own order
 

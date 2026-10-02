@@ -284,18 +284,22 @@ shipped is in `CHANGELOG.md`.
   prompts into the session and fixed them, still shows old fixes" (the prompts said "do not push"). The line:
   "I don't want my PR to block PR reviews by making them wait their turn". Every PR, not only one reviewed once:
   "why are my PRs not being reviewed?" (three never had a private review).
-- **Each review queue (PR reviews, My PRs) has its own number of sessions at once, 1 to 4, default 1.** Set on the
-  Review queue's head ("PR reviews · 2 at once ▾") and in Settings → Reviews (`auto_review.at_once.prs`, `.mine`).
+- **Each review queue (PR reviews, My PRs) has its own number of workers (sessions at once), 1 to 4, default 1.**
+  Set on the Review queue's head (a ring with the number, one arc per worker, blue busy, grey free; "workers · N
+  busy"; ▲ ▼ as bare symbols, greyed at an end with a hover saying why) and in Settings → Reviews
+  (`auto_review.at_once.prs`, `.mine`).
   Each queue starts its next PR while it has a free slot; neither waits for the other; within a queue the order
   stays. A pass in pr-watch's clone works in a worktree of its own; a folder of yours (repos[].folder) takes one pass
-  at a time. A lower number stops nothing that runs. A higher number asks first, in the page's dialog ("More reviews
-  at once use more of your Claude usage: up to N sessions run at the same time", OK / Cancel); after an OK a raise
+  at a time. A lower number stops nothing that runs. A higher number asks first, in the page's dialog ("More workers
+  use more of your Claude usage: up to N sessions run at the same time", OK / Cancel); after an OK a raise
   stays quiet for 1 day, then 1 week, then 4 weeks (each later OK 4 weeks), kept in the state folder. A lower number
   never asks.
   Why: the maintainer: "I want to manage queues as well, just like horizontal scaling with pods, I want to choose how
   many agents work at the same time for given jobs, like PR reviews and My PRs"; then "need a pop-up warning as well,
   that increasing the number may increase session usage, after the number is set and user acknowledged, need a
-  backoff timer that won't show this warning again, but only for increasing". It replaces "your PRs only after every
+  backoff timer that won't show this warning again, but only for increasing". The look: "a big number and arrows
+  up/down like OpenShift pod number configuration near the title of the queue (up/down) N workers" (picked A of
+  `specs/workers-accepted.png`), "just the symbol bigger no need for the shape in the background". It replaces "your PRs only after every
   pass on other people's PRs" ("I don't want my PR to block PR reviews by making them wait their turn").
 - **A private review after a push waits until you stop pushing**: `quiet_minutes` with no new push, at most
   3 × `quiet_minutes` after the first; a running one goes on; Review now does not wait; 0: no wait.

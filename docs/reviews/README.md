@@ -69,9 +69,9 @@ With automatic review on, the watcher starts the review itself: one Claude Code 
 inside tmux, so it survives a dashboard restart and you can open it.
 
 - Two queues, **PR reviews** (other people's PRs) and **My PRs** (your private reviews), each with its own number
-  of passes at once (`auto_review.at_once.prs` and `.mine`, 1 to 4, default 1; the Review queue's head or Settings →
-  Reviews). While a queue has a free slot, its smallest PR starts, in the working hours; the next starts when a pass
-  ends. A higher number asks first, as more at once uses more usage; a lower one stops nothing that runs.
+  of workers, passes side by side (`auto_review.at_once.prs` and `.mine`, 1 to 4, default 1; ▲ ▼ on the Review
+  queue's head, or Settings → Reviews). While a queue has a free worker, its smallest PR starts, in the working
+  hours; the next starts when a pass ends. A higher number asks first, as more workers use more usage; a lower one stops nothing that runs.
 - Each pass works in a worktree of its own of pr-watch's copy (`<state_dir>/checkouts/.passes/<repo>-<PR>`). A repo
   with its own local folder takes one pass at a time there; its other PRs wait for it, other repos go on.
 - No PR waits forever behind smaller ones: one queued for 15 min or more (`max_wait`; Settings → Reviews, **Goes
@@ -186,12 +186,12 @@ When a pass cannot start:
 
 The **My PRs** tab runs a background pass on a PR of yours in private mode (the pr-review skill's "Private mode";
 `bin/selfreview.py`). It takes the same limits as the other passes and counts toward the daily limit. It goes in a
-queue of its own, **My PRs**, with its own number at once (`auto_review.at_once.mine`, 1 to 4, default 1): yours never
+queue of its own, **My PRs**, with its own workers (`auto_review.at_once.mine`, 1 to 4, default 1): yours never
 makes theirs wait, and theirs never make yours wait.
 
 - Among yours, Review now (or Go first) first, then the ones in the queue for 15 min or more (oldest first), then
   smallest first. One that runs is never stopped.
-- With every slot of yours busy, the card says its place: **Queued · 2nd · 2 at once, both busy**.
+- With every slot of yours busy, the card says its place: **Queued · 2nd · 2 workers, both busy**.
 
 - Its session gets a list of its own: the skill, reading files, `gh pr view`, `gh pr diff`, `gh pr checks`, git's
   reading commands, `watch-prs.py self-start` and `self-end`, and writing only in `<state_dir>/self-review/<repo>/`.

@@ -1917,20 +1917,20 @@ def reload_agent(old_label, config, move=False):
 
 
 def raise_ask(config, raised):
-    """The usage warning a higher number of reviews at once asks first (raised: prwatch.at_once_raised()), or None
+    """The usage warning more workers (reviews at once) ask first (raised: prwatch.at_once_raised()), or None
     while an OK given before keeps it quiet (1 day, then 1 week, then 4 weeks: prwatch.raise_ok())."""
     if not raised or prwatch.raise_quiet(config):
         return None
     most = sum(dict({queue: prwatch.at_once(config, queue) for queue in prwatch.AT_ONCE_QUEUES},
                     **{queue: new for queue, (_, new) in raised.items()}).values())
     again = prwatch.clock() + prwatch.raise_next_quiet(config)
-    return {"title": "More reviews at once?",
-            "sub": f"More reviews at once use more of your Claude usage: up to {most} sessions run at the same time.",
+    return {"title": "More workers?",
+            "sub": f"More workers use more of your Claude usage: up to {most} sessions run at the same time.",
             "most": most, "quietUntil": stamp(again)}
 
 
 def set_at_once(request, by):
-    """The Review queue's dropdowns: auto_review.at_once[queue] in config.json, 1 to 4. A higher number asks first
+    """The Review queue's workers (▲ ▼ on each queue's head): auto_review.at_once[queue] in config.json, 1 to 4. A higher number asks first
     (raise_ask(): the answer has "ask" and nothing is saved) unless the request says OK ("ack"); a lower one never
     asks. It applies at the next start: a pass that runs is never stopped. Returns the answer."""
     queue, number = request.get("queue"), request.get("n")
@@ -1942,7 +1942,7 @@ def set_at_once(request, by):
     if prwatch.config_broken():
         return {"ok": False, "message": f"{prwatch.config_broken()}: Undo last save, or fix it by hand first"}
     config, name = settings_now(), prwatch.AT_ONCE_QUEUES[queue]
-    said = f"{name}: {number} at once"
+    said = f"{name}: {number} worker{'' if number == 1 else 's'}"
     if prwatch.at_once(config, queue) == number:
         return {"ok": True, "message": said}
     raw = prwatch.read_raw()
@@ -1951,7 +1951,7 @@ def set_at_once(request, by):
     raised = prwatch.at_once_raised(config, {"at_once": at_once})
     ask = raise_ask(config, raised)
     if ask and request.get("ack") is not True:
-        return {"ok": False, "ask": ask, "message": "asks first: more reviews at once use more usage"}
+        return {"ok": False, "ask": ask, "message": "asks first: more workers use more usage"}
     if DRY_RUN:
         return {"ok": True, "message": f"would be {said} (dry run)"}
     raw["auto_review"] = dict(review, at_once=at_once)
@@ -3539,7 +3539,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = set_at_once(request, f"{page}: Review queue")
             except Exception as failure:
                 result = {"ok": False, "message": f"not saved: {str(failure)[:200]}"}
-                report("settings", "error", f"Reviews at once not set: {failure}", traceback.format_exc())
+                report("settings", "error", f"Workers not set: {failure}", traceback.format_exc())
             self.send(200 if result["ok"] or result.get("ask") else 400, dict(result, status=status()))
             return
         if action == "queue-order":

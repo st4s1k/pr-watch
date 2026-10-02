@@ -2691,18 +2691,18 @@ class AtOnceWarning(unittest.TestCase):
     def test_a_raise_asks_ok_saves_and_the_quiet_time_grows(self):
         code, answer = self.set("prs", 2)
         self.assertEqual((code, answer["ok"]), (200, False))
-        self.assertEqual(answer["ask"]["sub"], "More reviews at once use more of your Claude usage: up to 3 sessions "
+        self.assertEqual(answer["ask"]["sub"], "More workers use more of your Claude usage: up to 3 sessions "
                                                "run at the same time.", "2 PR reviews and 1 of yours")
         self.assertEqual(answer["ask"]["quietUntil"], stamp(self.moment + timedelta(days=1)), "said in its small line")
         self.assertEqual((self.numbers(), self.quiet_until()), (None, None), "Cancel: nothing saved")
         code, answer = self.set("prs", 2, ack=True)
-        self.assertEqual((code, answer["message"]), (200, "PR reviews: 2 at once"), answer)
+        self.assertEqual((code, answer["message"]), (200, "PR reviews: 2 workers"), answer)
         self.assertEqual(answer["status"]["background"]["atOnce"], {"prs": 2, "mine": 1}, "the panel shows it at once")
         self.assertEqual(answer["status"]["background"]["raiseQuiet"], stamp(self.moment + timedelta(days=1)))
         self.assertEqual((self.numbers(), self.quiet_until()), ({"prs": 2}, stamp(self.moment + timedelta(days=1))))
         self.assertIn("auto_review.at_once", self.box.state_file("settings.log"))
         code, answer = self.set("mine", 3)                # quiet: saved at once
-        self.assertEqual((code, answer["message"], self.numbers()), (200, "My PRs: 3 at once", {"prs": 2, "mine": 3}))
+        self.assertEqual((code, answer["message"], self.numbers()), (200, "My PRs: 3 workers", {"prs": 2, "mine": 3}))
         for days, quiet in ((2, 7), (8, 28), (29, 28)):   # past the quiet time it asks again; each OK keeps it longer
             self.set("mine", 1)
             self.move(days)
@@ -2713,8 +2713,8 @@ class AtOnceWarning(unittest.TestCase):
 
     def test_a_lower_number_never_asks(self):
         self.box.edit_config(lambda config: config["auto_review"].update(at_once={"prs": 4, "mine": 2}))
-        for queue, n, said in (("prs", 1, "PR reviews: 1 at once; a review that runs goes on"),
-                               ("mine", 1, "My PRs: 1 at once; a review that runs goes on")):
+        for queue, n, said in (("prs", 1, "PR reviews: 1 worker; a review that runs goes on"),
+                               ("mine", 1, "My PRs: 1 worker; a review that runs goes on")):
             code, answer = self.set(queue, n)
             self.assertEqual((code, answer["message"]), (200, said), answer)
         self.assertEqual((self.numbers(), self.quiet_until()), ({"prs": 1, "mine": 1}, None))

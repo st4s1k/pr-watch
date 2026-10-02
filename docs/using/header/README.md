@@ -50,6 +50,7 @@ In order: **Check now**, **Pause**, the two switches, then **Power** alone at th
 row wraps; Power stays last.
 
 - **Check now**: looks at GitHub right away and says what it found ("api #209: reply from james", "nothing new").
+  From the press until that answer the chip says **checking now** and its countdown stops (the panel: **Checking**).
   Pressed while a check runs, it checks again right after that one (**checking now · again right after**).
 - **Pause** (the pause icon, right of Check now): *1 hour* or *until I resume*. No PR checks and no PR
   notifications; updates still run. It stays paused after a restart and after an update. While paused it is a play

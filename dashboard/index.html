@@ -1202,16 +1202,18 @@ function renderChip() {
   if (h.kind === "off") text = "Off since " + when(h.since);
   if (h.kind === "paused") text = "Paused since " + when(h.since) + (h.until ? " · until " + when(h.until) : "");
   let ringClass = "ring", offset = full, checking = false, old = "";
+  // Check now pressed, until its answer: checking now, also across reads in between that do not say so yet (or any more)
+  const pressed = runBusy && w.running && !w.paused && !w.off;
   const updating = panelUpdating();
   if (updating) { ringClass = "ring checking"; offset = full * 0.75; }   // the panel just opened: its read, not old data
   else if (dataStale()) {                                     // stop the countdown; the state stays, how old the page is next to it
     level = "stale";
     old = serverDown ? "page not updated since " + when(lastOk) : "data from " + when(state.fetchedAt || state.now);
   } else if (w.running && !w.paused && manual) {
-    checking = w.checking;                               // nothing counts down: the ring gives way to a still hand
+    checking = w.checking || pressed;                    // nothing counts down: the ring gives way to a still hand
     if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
   } else if (w.running && !w.paused && slow) {
-    checking = w.checking || h.kind === "ok" && w.asked;
+    checking = w.checking || pressed || h.kind === "ok" && w.asked;
     if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
     else {
       const due = slow.next ? Date.parse(slow.next) : 0, left = Math.round((due - Date.now()) / 1000);
@@ -1223,7 +1225,7 @@ function renderChip() {
     const left = w.lastEnd ? Math.round((Date.parse(w.lastEnd) + period * 1000 - Date.now()) / 1000) : 0;   // 0: due
     // a check runs, or it is due (or Check now asked) and about to start: only an OK watcher is sure to start it (not
     // a Stopped or Slow one)
-    checking = w.checking || h.kind === "ok" && (left <= 0 || w.asked);
+    checking = w.checking || pressed || h.kind === "ok" && (left <= 0 || w.asked);
     if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
     else if (left > 0) {                                // before the last minute the ring and the text step once a minute
       const shown = left < 60 ? left : Math.ceil(left / 60) * 60;
@@ -1232,7 +1234,7 @@ function renderChip() {
   }
   if (w.checking || !w.asked) resumedAt = 0;             // Resume's check started (or none was asked)
   const running = (w.asked && Date.now() - resumedAt < 60000 ? "resumed · " : "")   // Resume just pressed
-    + "checking now" + (w.checking && w.asked ? " · again right after" : "");   // Check now pressed during it
+    + "checking now" + (w.checking && (w.asked || pressed && againAfter === (w.lastEnd || "")) ? " · again right after" : "");   // Check now pressed during it (until it ends)
   if (checking && h.kind === "ok") text = running;       // alone: an "OK · 2 min ago" next to it reads as stuck
   else if (checking) next = "checking now";              // next to "GitHub down since …": the tooltip says the rest
   chip.className = "chip " + level + ((manual || w.off) && !checking && !updating ? " manual" : "");   // off: the still hand too
@@ -2569,13 +2571,14 @@ async function act(action, control, extra = {}, early = null) {
   }
 }
 
-let runBusy = false;
+let runBusy = false, againAfter = null;               // againAfter: the last end when Check now was pressed during a check
 async function checkNow() {                            // spinner at once; the toast says what the check did
   if (runBusy || $("runBtn").getAttribute("aria-disabled") === "true") return;   // the panel's grey Check now: paused
   runBusy = true;
   const b = $("runBtn");
   b.disabled = true; b.innerHTML = ICON.spinner + "Checking…";
-  if (state && state.watcher.checking) { state.watcher.asked = true; renderChip(); }   // it runs right after this one
+  againAfter = state && state.watcher.checking ? state.watcher.lastEnd || "" : null;   // pressed during a check: one more right after it
+  renderChip();                                        // the chip says "checking now" at once, the countdown stops
   try {
     const body = await post("/api/action", {action: "run"});
     if (body.status) { state = body.status; }
@@ -2583,7 +2586,7 @@ async function checkNow() {                            // spinner at once; the t
   } catch (failure) {
     toast("Check failed: the dashboard did not answer", true);
   } finally {
-    runBusy = false; b.textContent = "Check now"; render();
+    runBusy = false; againAfter = null; b.textContent = "Check now"; render();
   }
 }
 
@@ -3049,7 +3052,7 @@ function refreshDue(w) {                              // a check runs or just la
   return !!w.running && (!!w.checking || !w.paused && !!w.asked || landed);   // asked: Resume or Check now, about to start
 }
 // also while Check now waits for its answer: the chip follows the check that runs, then the one right after it
-setInterval(() => { if (!busy && !dialogBusy && state && !panelAsleep() && refreshDue(state.watcher)) load(); }, 5000);
+setInterval(() => { if (!busy && !dialogBusy && state && !panelAsleep() && (runBusy || refreshDue(state.watcher))) load(); }, 5000);
 let liveBusy = false;
 async function loadLive() {                           // the reviewing cards of this Mac's passes, from local files
   const bg = (state && state.background) || {};
@@ -4454,7 +4457,7 @@ $("checkUpd").onclick = checkForUpdates;
 const TOUR = [[
   {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check."},
   {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or Manual: then it checks only when you ask. With working hours on it says them too (\"every 1m · 08–19\"); outside them a moon, and it checks slower. Its menu sets both."},
-  {at: ["#runBtn", "#pauseBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away. The pause icon next to it stops the checks and the notifications until you resume; updates still come. While paused it shows a play icon: a click resumes."},
+  {at: ["#runBtn", "#pauseBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away: the chip says \"checking now\" until it answers. The pause icon next to it stops the checks and the notifications until you resume; updates still come. While paused it shows a play icon: a click resumes."},
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
   {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the row, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on. Quitting the app stops everything too, and opening it again powers it on. Pause, next to Check now, keeps the updates going."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},

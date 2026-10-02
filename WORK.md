@@ -43,21 +43,28 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Open channel: the review that found the problems talks to the session that fixes them.** *(M · feature)* The
+1. **One way to stop the automatic checks: Manual.** *(S · behaviour)* The maintainer: "I wonder if we need pause and
+   manual together", "I like manual cause it implies something, that the user should press the button, but pause doesn't
+   do this, it's vague". Pause goes (its extras, its timer and its question with it); no button replaces it: Manual is the
+   picker's "manual"; the panel's line 1: Power at the left, at the right one joined shape, the picker then Check now (look:
+   `~/Workspace/pr-watch-tools/specs/panel-combined-accepted.png`); the panel's picker menu compact (one line per list,
+   `specs/panel-picker-accepted.png` P2); a wrapped status keeps its dot on the first line; in Manual only Check now
+   checks, notifications work as usual. Spec: `~/Workspace/pr-watch-tools/specs/pauseonly.md`.
+2. **Open channel: the review that found the problems talks to the session that fixes them.** *(M · feature)* The
    maintainer: "press open channel and get a line to copy ... the opened channel should contain the problems", "what's the
    point in opening a channel if nobody joins?". On a My PRs card with findings, Open channel writes the channel with the
    findings, copies `/open-channel join <name>` at once, and the review's own session joins (reopened with its memory when
    it had closed) and stays open while the channel is. Spec: `~/Workspace/pr-watch-tools/specs/minechannel.md`.
-2. **A conflict with main gets a short pass that suggests the resolution.** *(M · feature)* The maintainer: "how about
+3. **A conflict with main gets a short pass that suggests the resolution.** *(M · feature)* The maintainer: "how about
    running it but only if there are conflicts, it may comment suggestions and solutions". When main moves, pr-watch
    trial-merges each open PR in code (no tokens); only a conflicting PR gets a short session that posts one comment with
    a suggested resolution per file (your own PRs: on the card, private); once per conflict, no lock. Spec:
    `~/Workspace/pr-watch-tools/specs/conflictpass.md`.
-3. **Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch.** *(M · feature)* Part 2 of "My PRs
+4. **Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch.** *(M · feature)* Part 2 of "My PRs
    rebase themselves when main moves": Rebase now on a card behind main (and for all behind, and as a hover action in the
    panel), the per-repo switches in Repos, the panel's "Auto-rebase my PRs" row, and moving your local branch to the new
    head when its checkout is clean on it. Spec: `~/Workspace/pr-watch-tools/specs/autorebase.md` (part 2).
-4. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+5. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
    be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
    confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
    sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it

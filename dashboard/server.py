@@ -1348,8 +1348,9 @@ def status(fresh=False):
 
 def my_prs(config, repos, sessions):
     """The My PRs page: your open PRs in the watched repos (read with the others, no GitHub call of its own), each
-    with its private review (bin/selfreview.py: findings, fixed, marks), whether that review is of its head
-    ("current"), and its pass running or in line. Nothing of it is on GitHub."""
+    with its private review (bin/selfreview.py: findings, fixed, marks), whether that review is of its head and of
+    the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
+    this read never reads the descriptions), and its pass running or in line. Nothing of it is on GitHub."""
     found = []
     for repo in repos:
         records = selfreview.records(config, repo["name"])
@@ -1358,7 +1359,9 @@ def my_prs(config, repos, sessions):
             key, record = f"{repo['name']}#{pr['number']}", records.get(pr["number"])
             found.append(dict(pr, repo=repo["name"], review=record, background=sessions["sessions"].get(key),
                               queued=sessions["queue"].get(key), stale=bool(repo.get("stale")),
-                              current=bool(record and record.get("head") and pr["head"].startswith(record["head"])),
+                              current=selfreview.current(record, pr["head"])
+                              and not selfreview.edited(record, pr["head"]),
+                              edited=selfreview.edited(record, pr["head"]),
                               rebase=rebase_of(rebased.get(pr["number"]), pr["head"])))
     return found
 

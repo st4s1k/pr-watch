@@ -1555,10 +1555,11 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
         return (True, *next_start(config, key, short, first))
 
 
-def reviewed_at(config, repo, number, head):
-    """The head of the last private review of this PR when it is `head`, else None."""
-    done = (selfreview.read(config, repo["name"], number) or {}).get("head")
-    return done if done and head.startswith(done) else None
+def reviewed_at(config, repo, number, pr):
+    """The head of the last private review of this PR when it is the PR's head and of its title and description as
+    they are (gh's headRefOid, title, body), else None."""
+    record = selfreview.read(config, repo["name"], number)
+    return record["head"] if selfreview.current(record, pr["headRefOid"], selfreview.text_hash(pr)) else None
 
 
 def review_mine(config, repo, number, by="the dashboard", turn=None):
@@ -1590,13 +1591,14 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
                                                         f"front from {by}")
                 return (True, *fronted(next_start(config, key, short, first), short))
     pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
-                    "state,author,headRefOid,additions,deletions", timeout=60)
+                    "state,author,headRefOid,title,body,additions,deletions", timeout=60)
     if pr["state"] != "OPEN" or (pr.get("author") or {}).get("login") != repo["me"]:
         what = pr["state"].lower() if pr["state"] != "OPEN" else "not yours"
         return False, f"{short} is {what}: no private review", False
-    done = reviewed_at(config, repo, number, pr["headRefOid"])
+    done = reviewed_at(config, repo, number, pr)
     if done:
-        return False, f"{short}: already reviewed at {done[:7]}; a new push gets a new review", False
+        return False, (f"{short}: already reviewed at {done[:7]}; a new push or an edit of its description gets a "
+                       "new review"), False
     lines = pr["additions"] + pr["deletions"]
     with turn:                                            # the daily limit, and the line, one press at a time
         waiting = listing(config)["queue"].get(key)
@@ -1612,19 +1614,20 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
         return (True, *next_start(config, key, short, first))
 
 
-def pushed_mine(config, repo, number, head, lines):
-    """The watcher saw `head` on a PR of yours: one never reviewed in private (a new PR, or one open before) or one
-    reviewed before at another head (a push) goes in line (with automatic review on), decided as an event: the
+def pushed_mine(config, repo, number, head, lines, text=None):
+    """The watcher saw `head` on a PR of yours: one never reviewed in private (a new PR, or one open before), one
+    reviewed before at another head (a push) or with another title or description (`text`, selfreview.text_hash(): an
+    edit, taken as a push) goes in line (with automatic review on), decided as an event: the
     working hours, the size and daily limits, its repo's Auto review, counted when it is decided "auto". Once per
     head; one never reviewed whose private review runs or was asked for (Review now) is left as it is, one in line
     already takes the new head as a push. Returns what to log."""
     if not active(config)[0]:
         return []
-    what = selfreview.news(config, repo, number, head)
+    what = selfreview.news(config, repo, number, head, text)
     if not what:
         return []
     key, tag = f"{repo['name']}#{number}", f"{repo['name']} PR {number}"
-    event = f"pushed {head[:7]}"
+    event = "title or description edited" if what == "edited" else f"pushed {head[:7]}"
     if what == "new":
         found = listing(config)
         waiting = found["queue"].get(key)
@@ -1779,10 +1782,10 @@ def private_line(config, repo, number):
     """A private review's check before it starts: "PR 199 (40 lines)" while it is an open PR of yours (a draft too)
     whose head was not reviewed in private yet; else None. Raises RuntimeError when gh fails."""
     pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
-                    "state,author,headRefOid,additions,deletions", timeout=60)
+                    "state,author,headRefOid,title,body,additions,deletions", timeout=60)
     if pr["state"] != "OPEN" or (pr.get("author") or {}).get("login") != repo["me"]:
         return None
-    if reviewed_at(config, repo, number, pr["headRefOid"]):
+    if reviewed_at(config, repo, number, pr):
         return None
     return f"PR {number} ({pr['additions'] + pr['deletions']} lines)"
 

@@ -4,15 +4,21 @@ own number side by side: auto_review.at_once.mine), with a prompt and an allowed
 reading files, and writing only its findings into <state_dir>/self-review/<repo>/.
 
 Files, per PR, in <state_dir>/self-review/<repo>/:
-    <pr>.start.json the head `watch-prs.py self-start` printed: self-end records that head, whole
-    <pr>.new.json   what a pass writes: {"head", "summary", "findings": [{"file", "line", "problem", "fix",
+    <pr>.start.json the head `watch-prs.py self-start` printed and the PR's title and description it read
+                    ({"head", "text"}: text_hash()): self-end records them, the head whole
+    <pr>.new.json   what a pass writes: {"head", "summary", "findings": [{"file", "line", "where" ("description" or
+                    "title": a finding about the PR's description or title, no file or line), "problem", "fix",
                     "earlier" (the id of the earlier finding it is, when one is still there)}], "fixed": [ids of the
                     earlier findings this head fixed]}; `watch-prs.py self-end` reads it into <pr>.json and removes it
-    <pr>.json       the record the My PRs page shows: {"repo", "pr", "head" (the head reviewed), "reviewedAt",
-                    "summary", "findings": [{"id", "file", "line", "problem", "fix", "link" (the line on GitHub at
-                    that head), "since": "new"|"earlier", "mark": ""|"done"|"not relevant"}], "fixed": [the earlier
-                    findings this head fixed: id, file, line, problem, link (at the last head that named it)],
+    <pr>.json       the record the My PRs page shows: {"repo", "pr", "head" (the head reviewed), "text" (the hash of
+                    the title and description it read; none in a record from before: unchanged), "reviewedAt",
+                    "summary", "findings": [{"id", "file", "line", "where", "problem", "fix", "link" (the line on
+                    GitHub at that head; the PR for one about its description), "since": "new"|"earlier", "mark":
+                    ""|"done"|"not relevant"}], "fixed": [the earlier findings this head fixed: id, file, line, where,
+                    problem, link (at the last head that named it)],
                     "previousHead", "pushSeen" (the newest head the watcher put in line for a pass: once per head),
+                    "textSeen" (the newest title and description hash it put in line for a pass, at the same head;
+                    kept by a pass of that head that read an older one),
                     "carried" ({"from", "main", "base", "at"}: pr-watch's Auto-rebase moved the PR with its patches
                     unchanged, and the record with it: carry()), "rebase" ({"from", "to", "main", "base", "oldBase",
                     "patches"}: its rebase changed the patches, or could not compare them: the next pass reads only
@@ -20,10 +26,12 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
     <pr>.seen.json  {"head"}: the newest head the watcher saw on a PR of yours never reviewed here (once per head)
 An earlier finding the pass does not name again (neither "earlier" of a finding nor in "fixed") counts as fixed: the
 review did not find it at this head. A finding that is still there keeps its id and your mark.
-With automatic review on, every PR of yours (a draft too) is reviewed here, and again after each push (news()):
+With automatic review on, every PR of yours (a draft too) is reviewed here, and again after each push or edit of its
+title or description (news()):
 decided as an event (the working hours, the size and daily limits, its repo's Auto review), and counted then.
 """
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -35,6 +43,7 @@ import prwatch  # noqa: E402
 
 FOLDER = "self-review"
 MARKS = ("", "done", "not relevant")
+WHERE = ("description", "title")                       # a finding not in a file: about the PR's own text
 PROMPT = """Review your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass, then stop. \
 pr-watch started this session in the background (tmux session {name}); its session id is {session}.
 Private mode: nothing goes to GitHub. No claim, no lock, no comment, no review, no approval, no status: the person \
@@ -50,7 +59,8 @@ findings and the file to write).
 Write the findings to {draft}, and nothing else anywhere: one JSON object, {{"head": the head self-start printed, \
 "summary": one line, "findings": [{{"file", "line", "problem" (plain words, one problem), "fix" (a small snippet), \
 "earlier" (the id of the earlier finding it is, when one is still there)}}], "fixed": [the ids of the earlier \
-findings this head fixed]}}.
+findings this head fixed]}}. A finding about the PR's description or title has "where": "description" (or "title") \
+in place of "file" and "line", and its "fix" is the text to put there.
 End it in one call: {watch} self-end {repo} {pr} {session} (it reads that file into the record). Every early stop \
 ends the pass too: {watch} self-end {repo} {pr} {session} --none. That tells pr-watch the pass is over.
 The pass has {limit} minutes; then pr-watch stops this session.
@@ -60,6 +70,28 @@ This window closes {stay} minutes after the end."""
 GIT_READS = ("diff", "log", "show", "status", "blame", "rev-parse", "merge-base", "ls-files", "cat-file", "range-diff")
 # git options that run a command or write a file: refused even after an allowed start (`git diff --output=~/x`)
 GIT_DENIED = ("--output", "--upload-pack", "--open-files-in-pager", "--ext-diff", "--textconv")
+
+
+def text_hash(pr):
+    """The PR's title and description in one short hash: an edit of either is news for a PR of yours (news())."""
+    words = f"{pr.get('title') or ''}\n{pr.get('body') or ''}".replace("\r\n", "\n").strip()
+    return hashlib.sha1(words.encode()).hexdigest()[:12]
+
+
+def current(record, head, text=None):
+    """True when the record is a review of `head` and of the title and description `text` (a record without its
+    hash, or no text to compare: unchanged)."""
+    record = record or {}
+    if not (record.get("head") and head.startswith(record["head"])):
+        return False
+    return not (text and record.get("text") and text != record["text"])
+
+
+def edited(record, head):
+    """True when the record is a review of `head` and the watcher has seen another title or description since
+    ("textSeen"): the dashboard's read never reads the descriptions of every PR."""
+    record = record or {}
+    return current(record, head) and bool(record.get("textSeen")) and record["textSeen"] != record.get("text")
 
 
 def folder(config, repo_name):
@@ -151,19 +183,25 @@ def merge(repo, number, old, draft, now):
         else:
             count += 1
             key, mark, since = f"f{count}", "", "new"
-        path = text(item.get("file"), 300).lstrip("/")
+        where = text(item.get("where"), 20).lower()
+        where = where if where in WHERE else ""
+        path = "" if where else text(item.get("file"), 300).lstrip("/")
         try:
-            line = max(0, int(item.get("line") or 0))
+            line = 0 if where else max(0, int(item.get("line") or 0))
         except (TypeError, ValueError):
             line = 0
-        findings.append({"id": key, "file": path, "line": line or None, "problem": text(item.get("problem"), 2000),
-                         "fix": text(item.get("fix"), 4000), "since": since, "mark": mark,
+        findings.append({"id": key, "file": path, "line": line or None, **({"where": where} if where else {}),
+                         "problem": text(item.get("problem"), 2000), "fix": text(item.get("fix"), 4000),
+                         "since": since, "mark": mark,
                          "link": line_link(repo, head, path, line) if path else prwatch.pr_url(repo, number)})
-    fixed = [{key: item.get(key) for key in ("id", "file", "line", "problem", "link") if key != "link" or item.get(key)}
+    fixed = [{key: item.get(key) for key in ("id", "file", "line", "where", "problem", "link")
+              if key not in ("link", "where") or item.get(key)}
              for key, item in earlier.items() if key not in kept]
     return {"repo": repo["name"], "pr": int(number), "head": head, "reviewedAt": now,
             "summary": text(draft.get("summary"), 300), "findings": findings, "fixed": fixed,
-            "previousHead": old.get("head"), "pushSeen": old.get("pushSeen")}
+            "previousHead": old.get("head"), "pushSeen": old.get("pushSeen"),
+            **({"text": draft["text"]} if draft.get("text") else {}),
+            **({"textSeen": old["textSeen"]} if old.get("textSeen") and head == old.get("head") else {})}
 
 
 def carry(config, repo, number, old, new, main, base, moved):
@@ -243,7 +281,7 @@ def start_info(config, repo, number):
     what = f"{repo['name']} PR {number}"
     try:
         pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
-                        "number,title,state,author,headRefOid,headRefName,baseRefName,additions,deletions,"
+                        "number,title,body,state,author,headRefOid,headRefName,baseRefName,additions,deletions,"
                         "changedFiles,url", timeout=60)
     except RuntimeError as failure:
         print(f"not started: {what} not read: {prwatch.one_line(failure)}")
@@ -258,7 +296,8 @@ def start_info(config, repo, number):
     draft = draft_path(config, repo["name"], number)
     if os.path.exists(draft):
         os.remove(draft)                                  # an older pass's, never read
-    prwatch.write_json(start_path(config, repo["name"], number), {"head": pr["headRefOid"]})
+    words = text_hash(pr)
+    prwatch.write_json(start_path(config, repo["name"], number), {"head": pr["headRefOid"], "text": words})
     print(f"PR {number}: {pr.get('title')} · {pr.get('url')}")
     print(f"head: {pr['headRefOid']} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files")
@@ -272,6 +311,9 @@ def start_info(config, repo, number):
     rebase = after_rebase(old, pr["headRefOid"])
     if rebase:
         print(rebase)
+    if old.get("text") and old["text"] != words:
+        print("title or description: changed since the last review (gh pr view shows them): check each earlier "
+              "finding about them against the new text")
     findings = old.get("findings") or []
     if not findings:
         print("earlier findings: none" + (f" (reviewed at {old['head'][:7]})" if old.get("head") else ""))
@@ -279,7 +321,8 @@ def start_info(config, repo, number):
         print(f"earlier findings, at {str(old.get('head'))[:7]} (id, file:line, mark, problem): name each one still "
               "there as the \"earlier\" of its finding, and each one fixed in \"fixed\"")
         for item in findings:
-            print(f"  {item.get('id')} {item.get('file')}:{item.get('line') or ''} {item.get('mark') or 'open'} "
+            place = f"the PR {item['where']}" if item.get("where") else f"{item.get('file')}:{item.get('line') or ''}"
+            print(f"  {item.get('id')} {place} {item.get('mark') or 'open'} "
                   f"{prwatch.one_line(item.get('problem') or '', 160)}")
     return 0
 
@@ -295,7 +338,8 @@ def end(config, repo, number, none=False):
         return 0, f"{repo['name']} PR {number}: private review ended, nothing recorded"
     try:
         with open(started) as source:
-            head = json.load(source)["head"]
+            begun = json.load(source)
+        head = begun["head"]
     except (OSError, ValueError, KeyError, TypeError):
         return 1, f"no self-start for {repo['name']} PR {number}: run self-start first, or end with --none"
     try:
@@ -312,7 +356,7 @@ def end(config, repo, number, none=False):
     with locked(path):
         try:
             record = merge(repo, number, read(config, repo["name"], number),   # the head self-start read, whole
-                           dict(found, head=head) if isinstance(found, dict) else found,
+                           dict(found, head=head, text=begun.get("text")) if isinstance(found, dict) else found,
                            prwatch.clock().strftime(prwatch.STAMP))
         except ValueError as failure:
             return 1, f"{draft}: {failure} (fix it and run self-end again)"
@@ -333,16 +377,31 @@ def seen_path(config, repo_name, number):
     return os.path.join(folder(config, repo_name), f"{int(number)}.seen.json")
 
 
-def news(config, repo, number, head):
-    """The watcher saw `head` on a PR of yours: "new" once per head while it was never reviewed here (a new PR, or
-    one open before this rule came: each gets its first private review), "pushed" once per head when it was reviewed
-    here before at another head (a new push is reviewed again), else None. Records the head, so the next check does
-    not ask again."""
+def news(config, repo, number, head, text=None):
+    """The watcher saw `head` (and the title and description hashed to `text`) on a PR of yours: "new" once per head
+    while it was never reviewed here (a new PR, or one open before this rule came: each gets its first private
+    review), "pushed" once per head when it was reviewed here before at another head (a new push is reviewed again),
+    "edited" once per text when it was reviewed at this head with another title or description (an edit is reviewed
+    again, as a push), else None. A record without its text takes this one, unchanged. Records what it saw, so the
+    next check does not ask again."""
     path = record_path(config, repo["name"], number)
     with locked(path):
         record = read(config, repo["name"], number)
         if record and record.get("head"):
-            if head.startswith(record["head"]) or record.get("pushSeen") == head:
+            if head.startswith(record["head"]):
+                if text and record.get("text") == text and record.get("textSeen"):
+                    record.pop("textSeen")                # edited back to the text reviewed: nothing to do
+                    prwatch.write_json(path, record)
+                if not text or record.get("text") == text or record.get("textSeen") == text:
+                    return None
+                if not record.get("text"):                # from before the hash was kept: unchanged
+                    record["text"] = text
+                    prwatch.write_json(path, record)
+                    return None
+                record["textSeen"] = text
+                prwatch.write_json(path, record)
+                return "edited"
+            if record.get("pushSeen") == head:
                 return None
             record["pushSeen"] = head
             prwatch.write_json(path, record)

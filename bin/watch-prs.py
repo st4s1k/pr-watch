@@ -114,7 +114,8 @@ push is the event.
 Prints nothing when nothing changed. Closed and merged PRs are dropped from the state file.
 With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>": the open PRs that are not the
 reviewer's own (the watcher reads it for its health file), then "# mine <pr> <head> <lines> <base> <branch>
-same|fork" for each of the reviewer's own open PRs (each reviewed in private, again after a push; Auto-rebase:
+same|fork <text>" for each of the reviewer's own open PRs (each reviewed in private, again after a push or an edit of
+its title or description, hashed to <text>; Auto-rebase:
 bin/rebase.py), and "# listed <pr> ..." when the PR list came
 back full (prwatch.PR_LIST_LIMIT: older open PRs may be missing from it); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
 "# unreachable <host> <error>" for a host a call could not reach (prwatch.OUT_OF_REACH).
@@ -291,7 +292,7 @@ def check_with_count(config, repo, only=None):
     the list came back full, else None). only: that PR's line alone, and only its reviews and threads read."""
     path = prwatch.review_state_file(config, repo)
     state = load(path)
-    fields = "number,author,headRefOid,title,additions,deletions,isDraft,baseRefName,headRefName,isCrossRepository"
+    fields = "number,author,headRefOid,title,body,additions,deletions,isDraft,baseRefName,headRefName,isCrossRepository"
     full = False
     if only is not None:                              # read on its own: also a PR past the list's first page
         pr = prwatch.gh(repo["host"], "pr", "view", str(only), "-R", repo["repo"], "--json", fields + ",state")
@@ -358,7 +359,8 @@ def check_with_count(config, repo, only=None):
             save(path, fresh)
     others = sum(1 for pr in prs if pr["author"]["login"] != repo["me"])
     mine = [(pr["number"], pr["headRefOid"], pr["additions"] + pr["deletions"], pr.get("baseRefName") or "-",
-             pr.get("headRefName") or "-", "fork" if pr.get("isCrossRepository") else "same") for pr in prs
+             pr.get("headRefName") or "-", "fork" if pr.get("isCrossRepository") else "same", selfreview.text_hash(pr))
+            for pr in prs
             if pr["author"]["login"] == repo["me"]]
     return [line for _, line in sorted(lines)], others, mine, {pr["number"] for pr in prs} if full else None
 
@@ -1303,8 +1305,9 @@ def main():
                 print(line)
             if os.environ.get("PR_WATCH_COUNT") == "1":
                 print(f"# open {count}")
-                for number, head, size, base, branch, fork in mine:   # your own PRs: a private review, again after a
-                    print(f"# mine {number} {head} {size} {base} {branch} {fork}")   # push; Auto-rebase
+                for number, head, size, base, branch, fork, text in mine:   # your own PRs: a private review, again
+                    print(f"# mine {number} {head} {size} {base} {branch} {fork} {text}")   # after a push or an
+                                                                                            # edit; Auto-rebase
                 if listed is not None:                    # a full list: the PRs it left out are not closed
                     print("# listed " + " ".join(map(str, sorted(listed))))
             for host, error in (prwatch.OUT_OF_REACH or {}).items():   # a PR's read that gave up, caught here:

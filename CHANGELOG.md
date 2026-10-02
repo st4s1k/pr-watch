@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### My PRs: a changed description counts as new
+- **Fixed** A PR of yours whose title or description changed since its private review gets a new one, after the
+  same quiet wait as a push; Review now works on it. Before, a description fixed as its findings asked kept the old
+  findings, since the head had not moved.
+- **Added** A finding about the PR's description or title shows under "The PR description" (or title), with the
+  suggested text; its Copy as prompt names it and gives no steps. The next review checks it against the new text.
+- **Changed** The card says "title or description edited since the review of …" when only the text changed. A
+  review from an older version counts as unchanged: the update starts no reviews.
+
 ## v1.54.2 · 2026-10-02
 
 ### A rebase that changes no patch keeps its review

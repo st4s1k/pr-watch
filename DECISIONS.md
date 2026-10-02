@@ -255,6 +255,16 @@ shipped is in `CHANGELOG.md`.
   Esc and Tab in the terminal are the session's. Closing it detaches: the session goes on.
   Why: typing into the session can run anything its allowed list lets it run; the queue item asked for "localhost
   only, token required, Origin checked on every terminal request". Claude Code uses Esc to interrupt.
+- **A closed review session reopens with its memory; a new head always gets a new session.** Open terminal on a PR
+  whose pass's window has closed starts its latest session again (`claude --resume`, in that pass's own folder, with
+  the same list and hook; Reopen terminal on the card); nothing is typed into it, its top line says how far the PR
+  moved. The newer session wins: while a newer pass of the PR runs, is queued or ran since, the hook refuses every
+  change from the reopened one ("close this terminal and reopen it"); reading stays allowed; Export saves any
+  session's history as Markdown, in code.
+  Why: the maintainer: "I want to be able to resume any session (under the hood) that had a terminal just by
+  clicking open terminal, and if it was closed, resume it", then "the new session is priority, I want the session
+  to check before making any changes if a newer session is active and inform the user, and suggest to close the
+  terminal and reopen it", and "if the user needs the history of that old session there should be an export button".
 - **A pass run on this Mac shows on its card from its own files, not from GitHub.** Its step, detail, action count
   and what it waits for come from the status file and steps.json the lock is made from, read every 3 s; a pass run
   by hand elsewhere shows from its lock on GitHub.

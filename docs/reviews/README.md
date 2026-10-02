@@ -110,6 +110,19 @@ that PR, with the claim and release steps and the session's id.
   and the page shows it with xterm.js (MIT, in `dashboard/vendor/`). Closing the panel detaches.
 - Only on the Mac itself (never through the phone's address), with the page's token and its own Origin on every
   request.
+- Once its window has closed, the same button reads **Reopen terminal**: pr-watch keeps each pass's Claude Code
+  session id, folder and reviewed head (`<state_dir>/background/past.json`, the last 5 per PR) and starts the latest
+  one again with `claude --resume <id>` in tmux `pr-watch-<repo>-<pr>-reopened`, in its own folder (a pass's worktree,
+  `checkouts/.passes/<repo>-<pr>`, is added again at the reviewed head; a new pass meanwhile gets
+  `<repo>-<pr>-<session>`), with the same list and hook. It
+  closes `stay_open_minutes` after your last input. Nothing is typed into it: the terminal's top line says how far the
+  PR moved since.
+- The newer session wins: the session's hook refuses any change (Edit, Write, a gh call that posts, a git command that
+  writes, `rm`, pr-watch's write steps) from a reopened session while a newer pass of the PR runs, is queued or ran
+  since, with "A newer review of this PR (…) is running since …: close this terminal and reopen it". Reading stays
+  allowed.
+- **Export** turns the session's own log (`~/.claude/projects/<folder>/<id>.jsonl`) into one Markdown file in
+  `<state_dir>/exports/`, in code: no session, no tokens.
 - `tmux -L pr-watch attach -t pr-watch-web-77` in a terminal opens it too (**Open terminal**'s hover has the command);
   detach with Ctrl-b d. The sessions run on pr-watch's own tmux server (`-L pr-watch`), never on the one your own
   tmux sessions use: macOS counts what runs on a server pr-watch started as PR Watch's, and says "PR Watch was

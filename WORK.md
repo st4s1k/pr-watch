@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Open terminal reopens a closed review session, with its memory.
+Open channel: the review that found the problems talks to the session that fixes them.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,26 +43,21 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Open terminal reopens a closed review session, with its memory.** *(M · feature)* The maintainer: "I want to be able
-   to resume any session (under the hood) that had a terminal just by clicking open terminal, and if it was closed, resume
-   it", then "the new session is priority". Closed sessions reopen with `claude --resume` in their folder; a newer session
-   always wins: pr-watch's hook refuses any change from an older one and says to close and reopen; Export saves any
-   session's history as Markdown. Spec: `~/Workspace/pr-watch-tools/specs/resumeterm.md`.
-2. **Open channel: the review that found the problems talks to the session that fixes them.** *(M · feature)* The
+1. **Open channel: the review that found the problems talks to the session that fixes them.** *(M · feature)* The
    maintainer: "press open channel and get a line to copy ... the opened channel should contain the problems", "what's the
    point in opening a channel if nobody joins?". On a My PRs card with findings, Open channel writes the channel with the
    findings, copies `/open-channel join <name>` at once, and the review's own session joins (reopened with its memory when
    it had closed) and stays open while the channel is. Spec: `~/Workspace/pr-watch-tools/specs/minechannel.md`.
-3. **A conflict with main gets a short pass that suggests the resolution.** *(M · feature)* The maintainer: "how about
+2. **A conflict with main gets a short pass that suggests the resolution.** *(M · feature)* The maintainer: "how about
    running it but only if there are conflicts, it may comment suggestions and solutions". When main moves, pr-watch
    trial-merges each open PR in code (no tokens); only a conflicting PR gets a short session that posts one comment with
    a suggested resolution per file (your own PRs: on the card, private); once per conflict, no lock. Spec:
    `~/Workspace/pr-watch-tools/specs/conflictpass.md`.
-4. **Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch.** *(M · feature)* Part 2 of "My PRs
+3. **Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch.** *(M · feature)* Part 2 of "My PRs
    rebase themselves when main moves": Rebase now on a card behind main (and for all behind, and as a hover action in the
    panel), the per-repo switches in Repos, the panel's "Auto-rebase my PRs" row, and moving your local branch to the new
    head when its checkout is clean on it. Spec: `~/Workspace/pr-watch-tools/specs/autorebase.md` (part 2).
-5. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+4. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
    be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
    confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
    sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it

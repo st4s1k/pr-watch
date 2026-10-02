@@ -167,10 +167,16 @@ while someone looks at it.
                            nothing); after it, this server stops.
     POST /api/terminal/open {"repo", "pr", "cols", "rows"}: Open terminal on a card: that PR's background review
                            session (tmux attach, bin/terminal.py) on a pseudo-terminal here, its output streamed as
-                           the answer (X-Terminal-Id names it) until the page closes it or the session ends; 404
-                           when the PR has no running session. POST /api/terminal/input {"id", "data"}: keys typed;
+                           the answer (X-Terminal-Id names it) until the page closes it or the session ends. A PR
+                           whose window has closed: its latest session started again with its memory
+                           (background.reopen(), X-Terminal-Reopened 1); 404 saying why when there is nothing to
+                           open. X-Terminal-Note: "Review of 1a2b3c4 · the PR is now at 5d6e7f8 (2 pushes since)"
+                           (URL-encoded); X-Terminal-Claude: the Claude Code session id.
+                           POST /api/terminal/input {"id", "data"}: keys typed;
                            /api/terminal/resize {"id", "cols", "rows"}; /api/terminal/close {"id"}: detaches (the
-                           session goes on). Only on the Mac itself, and every one only from the page's own Origin.
+                           session goes on). /api/terminal/export {"repo", "pr", "session"}: that session's log as
+                           Markdown in <state_dir>/exports/ (bin/sessionlog.py), shown in Finder. Only on the Mac
+                           itself, and every one only from the page's own Origin.
     GET  /vendor/<file>    xterm.js, its fit addon and its style (dashboard/vendor/, MIT), which the page loads
                            when a terminal opens
     GET  /api/phone        Settings' "Open on your phone" (bin/phone.py): {on, status (off, listening, no-network,
@@ -251,6 +257,7 @@ import refs  # noqa: E402
 import selfreview  # noqa: E402
 import setup  # noqa: E402
 import skillsync  # noqa: E402
+import sessionlog  # noqa: E402
 import terminal  # noqa: E402
 import update  # noqa: E402
 
@@ -1266,6 +1273,38 @@ def refresh():
         refreshing.release()
 
 
+def past_of(config, reopened, repo_name, number, sessions):
+    """A PR's latest review session once its window has closed (Open terminal reopens it): {at (its pass's end, or
+    its start), head, open (reopened now), why (nothing to reopen: why, else None)}; None while its pass's window is
+    open, or when it never had a session."""
+    if sessions["sessions"].get(f"{repo_name}#{number}"):
+        return None
+    record = background.latest(config, repo_name, number)
+    if not record:
+        return None
+    return {"at": record.get("passEndedAt") or record.get("startedAt"), "head": (record.get("head") or "")[:7] or None,
+            "session": record.get("session"), "open": background.reopened_name(repo_name, number) in reopened,
+            "why": background.reopenable(config, record) or None}
+
+
+def head_now(repo_name, number):
+    """The PR's head as the last read of GitHub saw it (others' PRs: its first 7), or None."""
+    with cache_lock:
+        data = cache["data"] or {"repos": []}
+    for repo in data["repos"]:
+        if repo.get("name") == repo_name:
+            for pr in (repo.get("prs") or []) + (repo.get("mine") or []):
+                if pr.get("number") == number:
+                    return pr.get("head")
+    return None
+
+
+def pushes_since(repo_name, number, since):
+    """How many pushes events.log has for the PR after `since` (a stamp)."""
+    return sum(1 for at, text in event_lines().get((repo_name, number), [])
+               if text.startswith("pushed") and since and at > since)
+
+
 def live():
     """The reviewing cards of the passes this Mac runs, from local files only (sessions.json and each pass's status
     file), never GitHub: the page asks every 3 s. {"running": ["web#77"], "cards": {"web#77": {lock, reason}}}; a
@@ -1304,6 +1343,7 @@ def status(fresh=False):
     events = event_lines()
     claims = prwatch.live_claims(config)                 # who holds each running review pass
     sessions = background.listing(config)                # the review sessions the watcher started (tmux)
+    reopened = background.load(background.home(config, "reopened.json"), {})
     repos, last_end = [], 0
     for repo in data["repos"]:
         entry = by_name.get(repo["name"], {})
@@ -1312,7 +1352,8 @@ def status(fresh=False):
         for pr in repo.get("prs", []):
             key = f"{repo['name']}#{pr['number']}"
             pr = with_level(config, entry, pr, marks.get(str(pr["number"])))
-            pr = with_progress(dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key)))
+            pr = with_progress(dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key),
+                                    past=past_of(config, reopened, repo["name"], pr["number"], sessions)))
             ended = after_pass(pr, repo.get("readFrom") or repo.get("fetchedAt"))
             if ended:
                 pr, last_end = ended, max(last_end, utc(pr["background"]["endedAt"]).timestamp())
@@ -1326,7 +1367,7 @@ def status(fresh=False):
     if last_end and cache["began"] < last_end:           # a pass ended after the last read began: its PR's GitHub
         threading.Thread(target=refresh, daemon=True).start()   # facts follow within seconds, not at the next read
     data["repos"] = repos
-    data["myPrs"] = my_prs(config, repos, sessions)
+    data["myPrs"] = my_prs(config, repos, sessions, reopened)
     settings = config["auto_review"]
     data["autoRebase"] = {"on": rebase.on(config)}
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
@@ -1364,7 +1405,7 @@ def status(fresh=False):
     return data
 
 
-def my_prs(config, repos, sessions):
+def my_prs(config, repos, sessions, reopened=None):
     """The My PRs page: your open PRs in the watched repos (read with the others, no GitHub call of its own), each
     with its private review (bin/selfreview.py: findings, fixed, marks), whether that review is of its head and of
     the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
@@ -1376,6 +1417,7 @@ def my_prs(config, repos, sessions):
         for pr in repo.get("mine") or []:
             key, record = f"{repo['name']}#{pr['number']}", records.get(pr["number"])
             found.append(dict(pr, repo=repo["name"], review=record, background=sessions["sessions"].get(key),
+                              past=past_of(config, reopened or {}, repo["name"], pr["number"], sessions),
                               queued=sessions["queue"].get(key), stale=bool(repo.get("stale")),
                               current=selfreview.current(record, pr["head"])
                               and not selfreview.edited(record, pr["head"]),
@@ -3224,6 +3266,9 @@ class Handler(BaseHTTPRequestHandler):
         if what == "open":
             self.terminal_stream(request)
             return
+        if what == "export":
+            self.terminal_export(request)
+            return
         term = terminal.find(request.get("id"))
         if what == "close":
             self.send(200, {"ok": terminal.close(request.get("id"))})
@@ -3244,7 +3289,39 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, UnicodeEncodeError) as failure:
                 self.send(410, {"ok": False, "message": f"The session no longer takes input: {failure}"})
                 return
+            if term.name.endswith(background.REOPENED) and time.time() - getattr(term, "touched", 0) > 20:
+                term.touched = time.time()               # a reopened session closes stay_open_minutes after input
+                background.touched(settings_now(), term.name)
             self.send(200, {"ok": True})
+
+    def terminal_export(self, request):
+        """Export: a review session's log as Markdown (bin/sessionlog.py), shown in Finder."""
+        repo, number = str(request.get("repo") or ""), request.get("pr")
+        try:
+            number = int(number)
+        except (TypeError, ValueError):
+            self.send(400, {"ok": False, "message": "which PR?"})
+            return
+        config = settings_now()
+        kept = background.load(background.home(config, "past.json"), {}).get(f"{repo}#{number}") or []
+        record = next((one for one in reversed(kept) if isinstance(one, dict)
+                       and (not request.get("session") or one.get("session") == request.get("session"))), None)
+        log = background.transcript(record["session"]) if record and record.get("session") else None
+        if not log:
+            self.send(404, {"ok": False, "message": f"{repo} #{number}: nothing to export: "
+                            + ("Claude Code no longer has its session" if record else "no review session was recorded")})
+            return
+        entry = next((one for one in config["repos"] if one["name"] == repo), None)
+        try:
+            path = sessionlog.export(config, record, log, url=prwatch.pr_url(entry, number) if entry else None,
+                                     head_now=head_now(repo, number))
+        except Exception as failure:
+            report("terminal", "error", f"{repo} #{number}: the export failed: {failure}", traceback.format_exc())
+            self.send(500, {"ok": False, "message": f"The export failed: {prwatch.one_line(failure, 200)}"})
+            return
+        shown = prwatch.outside(["open", "-R", path], timeout=30).returncode == 0
+        self.send(200, {"ok": True, "path": path, "message": f"Saved {os.path.basename(path)}"
+                        + (", shown in Finder" if shown else f" in {os.path.dirname(path)}")})
 
     def terminal_stream(self, request):
         global last_request
@@ -3254,10 +3331,24 @@ class Handler(BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             self.send(400, {"ok": False, "message": "which PR?"})
             return
-        session = background.listing(settings_now()).get("sessions", {}).get(f"{repo}#{number}")
-        if not session or not background.alive(session["name"]):
-            self.send(404, {"ok": False, "message": f"{repo} #{number}: no background session"})
-            return
+        config = settings_now()
+        session = background.listing(config).get("sessions", {}).get(f"{repo}#{number}")
+        reopened = not session or not background.alive(session["name"])
+        if reopened:                                     # its window closed: its latest session, with its memory
+            try:
+                session = {"name": background.reopen(config, repo, number)}
+            except background.Nothing as why:
+                self.send(404, {"ok": False, "message": f"{repo} #{number}: nothing to reopen: {why}"})
+                return
+            except Exception as failure:
+                report("terminal", "error", f"{repo} #{number}: the session did not reopen: {failure}",
+                       traceback.format_exc())
+                self.send(500, {"ok": False, "message": f"The session did not reopen: {prwatch.one_line(failure, 200)}"})
+                return
+            session["attach"] = background.attach_command(session["name"])
+        record = background.latest(config, repo, number) or {}
+        note = background.note_of(record, head_now(repo, number),
+                                  pushes_since(repo, number, record.get("startedAt")))
         try:
             term = terminal.open_terminal(session["name"], request.get("cols"), request.get("rows"))
         except terminal.TooMany as failure:
@@ -3272,7 +3363,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             for key, value in (("Content-Type", "application/octet-stream"), ("Cache-Control", "no-store"),
                                ("X-Content-Type-Options", "nosniff"), ("X-Terminal-Id", term.id),
-                               ("X-Terminal-Session", session["name"])):
+                               ("X-Terminal-Session", session["name"]), ("X-Terminal-Reopened", "1" if reopened else "0"),
+                               ("X-Terminal-Claude", record.get("session") or ""),
+                               ("X-Terminal-Note", urllib.parse.quote(note))):
                 self.send_header(key, value)
             self.end_headers()
             self.wfile.flush()

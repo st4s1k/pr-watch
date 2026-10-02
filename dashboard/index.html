@@ -240,6 +240,10 @@ header { gap: 12px; }
 .termscreen .xterm { height: 100%; }
 .termfoot { color: var(--muted); font-size: 12.5px; margin-top: 8px; min-height: 1.3em; }
 .termfoot.ended { color: var(--amber); }
+.termnote { color: var(--muted); font-size: 12.5px; margin: -4px 0 8px; }   /* "Review of 1a2b3c4 · the PR is now at …" */
+.termnewer { display: flex; gap: 10px; align-items: center; color: var(--amber); font-size: 12.5px; margin: -4px 0 8px; }
+.termnewer[hidden] { display: none; }
+#termPanel .errhead > .termacts { display: flex; gap: 8px; flex: none; }
 .owner a { color: inherit; }
 details.quiet > summary { list-style: none; cursor: pointer; }
 details.quiet > summary::-webkit-details-marker { display: none; }
@@ -972,7 +976,11 @@ body.panel.perr .perrview { display: block; }
 <div class="modal term" id="termPanel">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="termTitle">
     <div class="errhead"><div><h2 id="termTitle" tabindex="-1">Terminal</h2><div class="path" id="termPath"></div></div>
-      <button id="termClose" title="Close the terminal: the session goes on">Close</button></div>
+      <div class="termacts"><button id="termExport" title="Save this session's whole history as one Markdown file, shown in Finder">Export</button>
+      <button id="termClose" title="Close the terminal: the session goes on">Close</button></div></div>
+    <div class="termnote" id="termNote" hidden></div>
+    <div class="termnewer" id="termNewer" hidden><span>A newer review is running: this session changes nothing now.</span>
+      <button class="linkbtn" id="termReopen" title="Close this terminal and open the newer review's session">Reopen</button></div>
     <div class="termscreen" id="termScreen"></div>
     <div class="termfoot" id="termFoot" aria-live="polite"></div>
   </div>
@@ -1546,9 +1554,22 @@ function lockHtml(pr) {
 function claimHtml(pr) {                                // "by session 35fba710", the full id on hover
   return `<span class="meta" title="Session ${esc(pr.claim.session)} claimed this pass at ${esc(when(pr.claim.at))}">by session ${esc(pr.claim.session.slice(0, 8))}</span>`;
 }
+function pastHtml(pr) {                                 // its pass's window closed: Reopen terminal (with its memory), Export
+  const p = pr.past;
+  if (!p || !LOCAL_PAGE) return "";
+  const key = `${esc(pr.repo)}#${pr.number}`, of = p.head ? `review of ${esc(p.head)} · ` : "";
+  if (p.why) return `<div class="bgline"><span class="meta">${of}${esc(when(p.at))}</span><span class="dot" aria-hidden="true">·</span>`
+    + `<span class="meta" title="Open terminal starts a closed review session again only while Claude Code still has it and its folder can be made again">Nothing to reopen: ${esc(p.why)}</span></div>`;
+  const button = p.open
+    ? `<button class="linkbtn" data-term="${key}" title="The review session reopened from ${esc(when(p.at))}: type into it; Close leaves it running">Open terminal</button>`
+    : `<button class="linkbtn" data-term="${key}" title="Its session from ${esc(when(p.at))} has closed: opens it again with its memory, in its own folder. A new head always gets a new review">Reopen terminal</button>`;
+  const close = p.open ? `<span class="dot" aria-hidden="true">·</span><button class="linkbtn" data-bg="${key}" data-bg-act="review-close" title="Close the reopened session now. It also closes by itself, as long after your last input as a review's window stays open">Close</button>` : "";
+  return `<div class="bgline"><span class="meta">${of}${esc(when(p.at))}</span><span class="dot" aria-hidden="true">·</span>${button}`
+    + `<span class="dot" aria-hidden="true">·</span><button class="linkbtn" data-export="${key}" data-session="${esc(p.session || "")}" title="Save this session's whole history as one Markdown file, shown in Finder">Export</button>${close}</div>`;
+}
 function bgHtml(pr) {                                   // the tmux session the watcher started for this PR: Stop or Close
   const b = pr.background;
-  if (!b) return "";
+  if (!b) return pastHtml(pr);
   const running = b.phase === "reviewing";
   const tip = `${b.attach} in a terminal opens it` + (running ? `; stopped at ${when(b.endsAt)} if still running` : "");
   const what = running && b.asking ? (LOCAL_PAGE ? `open the terminal to answer (tmux ${b.name})` : `open it to answer: ${b.attach}`)
@@ -1699,6 +1720,7 @@ function renderPrs() {
   document.querySelectorAll("#prs [data-approve]").forEach(button => button.onclick = () => approvePr(button));
   document.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
   document.querySelectorAll("[data-term]").forEach(button => button.onclick = () => openTerminal(button));
+  document.querySelectorAll("[data-export]").forEach(button => button.onclick = () => exportSession(button.dataset.export, button.dataset.session));
   document.querySelectorAll("[data-revnow]").forEach(button => button.onclick = () => reviewNow(button));
   flashCard();
 }
@@ -1787,6 +1809,7 @@ function renderMine() {
   document.querySelectorAll("[data-revmine]").forEach(button => button.onclick = () => reviewMine(button));
   document.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
   document.querySelectorAll("[data-term]").forEach(button => button.onclick = () => openTerminal(button));
+  document.querySelectorAll("[data-export]").forEach(button => button.onclick = () => exportSession(button.dataset.export, button.dataset.session));
   document.querySelectorAll("select[data-mark]").forEach(box => box.onchange = () => markFinding(box));
   document.querySelectorAll("[data-copy]").forEach(button => button.onclick = () => copyPrompt(button));
   document.querySelectorAll("[data-rebase]").forEach(button => button.onclick = () => {
@@ -1842,7 +1865,7 @@ function mineCard(pr, s = mineState(pr)) {
     <div class="top"><button class="caret" aria-expanded="${open}" title="${open ? "Fold" : "Open"} this card">${ICON.chevron}</button><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>
       <span class="state ${s.colour}">${s.word}</span><span class="mwhen">${whenText}</span>${button ? `<span class="acts">${button}</span>` : ""}</div>${open
-    ? `<div class="byline">${byline}</div>${behindHtml(pr)}${rebasedHtml(pr)}${said}${b ? bgHtml(pr) : ""}${findings}${hint || copyAll ? `<div class="foot">${hint}${copyAll}</div>` : ""}` : ""}</div>`;
+    ? `<div class="byline">${byline}</div>${behindHtml(pr)}${rebasedHtml(pr)}${said}${bgHtml(pr)}${findings}${hint || copyAll ? `<div class="foot">${hint}${copyAll}</div>` : ""}` : ""}</div>`;
 }
 function mineButton(pr, s, open) {                     // its card's button: Review now, Go first or Stop (the panel's row too)
   const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, bg = state.background || {};
@@ -2272,6 +2295,7 @@ function render() {
   const saved = remember();                             // a re-render must not drop the keyboard focus
   document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderLine(); renderRepos(); renderTimeline();
   renderCover(); if (tourShown()) tourExample();
+  if (termNow) termNewer();
   keepFocus(saved);
 }
 
@@ -2523,14 +2547,15 @@ function termSend(now, data, binary) {                  // one request at a time
     .finally(() => { now.sending = null; termSend(now, ""); });
 }
 async function openTerminal(button) {
-  const [repo, pr] = button.dataset.term.split("#"), name = button.dataset.termName;
+  const [repo, pr] = button.dataset.term.split("#");
   if (termNow) closeTerminal();
-  termReturn = {el: button, key: `[data-term="${CSS.escape(button.dataset.term)}"]`};   // back to its button, also after a re-render
+  termReturn = {el: button instanceof Node ? button : null, key: `[data-term="${CSS.escape(button.dataset.term)}"]`};   // back to its button, also after a re-render
   $("termTitle").textContent = `${repo} #${pr}: its review session`;
-  $("termPath").textContent = `Type here to answer it; Esc and Tab go to the session. Close leaves it running. In a terminal: tmux -L pr-watch attach -t ${name}`;
-  termSay("Connecting…");
+  $("termPath").textContent = "Type here to answer it; Esc and Tab go to the session. Close leaves it running.";
+  $("termNote").hidden = $("termNewer").hidden = true;
+  termSay(/Reopen/.test(button.textContent) ? "Reopening its session with its memory…" : "Connecting…");
   $("termPanel").classList.add("open"); syncLayers(); $("termTitle").focus();
-  const now = termNow = {id: null, queue: "", sending: null, abort: new AbortController()};
+  const now = termNow = {id: null, queue: "", sending: null, abort: new AbortController(), repo, pr: Number(pr)};
   try { await loadXterm(); } catch (failure) { if (termNow === now) termSay(`The terminal did not load: ${failure.message}`, true); return; }
   if (termNow !== now) return;
   const term = now.term = new Terminal({cursorBlink: true, fontSize: 13, scrollback: 5000,
@@ -2553,7 +2578,13 @@ async function openTerminal(button) {
     return;
   }
   now.id = answer.headers.get("X-Terminal-Id");
-  termSay("Connected: what you type goes to the session.");
+  now.claude = answer.headers.get("X-Terminal-Claude") || ""; now.reopened = answer.headers.get("X-Terminal-Reopened") === "1";
+  const note = decodeURIComponent(answer.headers.get("X-Terminal-Note") || "");
+  $("termNote").textContent = note; $("termNote").hidden = !note;
+  if (now.reopened) $("termTitle").textContent = `${repo} #${pr}: its review session, reopened with its memory`;
+  $("termPath").textContent += ` In a terminal: tmux -L pr-watch attach -t ${answer.headers.get("X-Terminal-Session") || ""}`;
+  termSay(now.reopened ? "Connected: it answers about what it reviewed; a new head gets a new review." : "Connected: what you type goes to the session.");
+  termNewer();
   termSend(now, "");
   const reader = answer.body.getReader();
   try {
@@ -2563,8 +2594,24 @@ async function openTerminal(button) {
       term.write(value);
     }
   } catch (e) { /* closed here */ }
-  if (termNow === now) { now.id = null; termSay("The session closed, or its terminal did: Open terminal on its card, while it runs, attaches again.", true); load(); }
+  if (termNow === now) { now.id = null; termSay("The session closed, or its terminal did: Open terminal on its card opens it again.", true); load(); }
 }
+function termNewer() {                                  // a reopened session while a newer pass of its PR runs: Reopen
+  const now = termNow, found = now && now.reopened && state && allCards().find(p => p.repo === now.repo && p.number === now.pr);
+  $("termNewer").hidden = !(found && found.background && found.background.session && found.background.session !== now.claude);
+}
+function allCards() { return (state.repos || []).flatMap(r => (r.prs || []).map(p => Object.assign({repo: r.name}, p))).concat(state.myPrs || []); }
+async function exportSession(key, session) {            // Export: the session's history as Markdown, shown in Finder
+  const [repo, pr] = key.split("#"), data = await post("/api/terminal/export", {repo, pr: Number(pr), session: session || ""}).catch(e => ({message: e.message}));
+  toast(data.message || "Export failed", !data.ok);
+}
+$("termExport").onclick = () => { if (termNow) exportSession(`${termNow.repo}#${termNow.pr}`, termNow.claude); };
+$("termReopen").onclick = () => {                       // the newer review's session in place of this one
+  const now = termNow; if (!now) return;
+  closeTerminal();
+  const key = `${now.repo}#${now.pr}`;
+  openTerminal(document.querySelector(`[data-term="${CSS.escape(key)}"]`) || {dataset: {term: key}, textContent: "Open terminal"});
+};
 function closeTerminal() {
   const now = termNow; termNow = null;
   if (now) {
@@ -4537,7 +4584,7 @@ const TOUR = [[
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
   {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the row, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on. Quitting the app stops everything too, and opening it again powers it on. Pause, next to Check now, keeps the updates going."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
-  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front.",
+  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
   {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each (a click opens or folds one). With automatic review on they are reviewed in their own queue, once you stop pushing or editing; Review now does not wait, Go first moves one ahead. Copy as prompt copies the findings as text; a branch behind main says so in red; Auto-rebase, next to the title, rebases and pushes it by itself."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why. Drag a row's handle (or Move up / down) for your own order.",

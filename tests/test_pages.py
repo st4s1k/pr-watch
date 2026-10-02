@@ -5815,6 +5815,88 @@ class Pages(unittest.TestCase):
         self.assertLessEqual(page.js("document.documentElement.scrollWidth"), 300)
         self.assertEqual(page.errors(), [])
 
+    LINE_ONE = ("(() => { const t = $('panelTool'), r = t.getBoundingClientRect(), parts = ['powerBtn', 'chip', 'runBtn', 'everyBtn', 'chipText', 'chipNext']"
+                ".map(id => $(id)).filter(e => e.getClientRects().length);"
+                " return {high: Math.max(...parts.map(e => e.getBoundingClientRect().height)),"
+                " tops: Math.max(...['powerBtn', 'chip', 'runBtn'].map(id => $(id).getBoundingClientRect().top)) - Math.min(...['powerBtn', 'chip', 'runBtn'].map(id => $(id).getBoundingClientRect().top)),"
+                " cut: ['powerBtn', 'everyBtn', 'runBtn'].map(id => $(id)).filter(e => e.getClientRects().length && (e.scrollWidth > e.clientWidth + 0.5"
+                " || e.getBoundingClientRect().right > r.right + 0.5)).map(e => e.id),"
+                " every: $('everyPick').hidden ? null : $('everyBtn').textContent, text: $('chipText').textContent, next: $('chipNext').textContent,"
+                " title: $('chip').title, wide: document.documentElement.scrollWidth}; })()")
+
+    def test_the_panel_s_top_line_never_wraps(self):
+        """The maintainer sent the panel with "data from 07:01" over three lines and the pill cut ("every 1m ·
+        08:00–2…"). Line 1 is one line: the state cut with … (all of it in the hover), Power, the pill and Check now
+        whole; the panel's pill says only the interval, the hours stay in its menu."""
+        page = self.panel()
+        page.js("state.autoReview.hours = {on: true, window: '08:00–23:59', from: '08:00', to: '23:59', active: true, afterEvery: 3600};"
+                " Object.assign(state.watcher, {running: true, paused: null, off: null, interval: 60, checking: false, asked: false,"
+                " lastFinished: new Date().toISOString(), afterHours: null}); state.health = {level: 'green', kind: 'ok', text: 'OK'};"
+                " renderChip(); renderPresets(); showHours(true); 0")
+        line = page.js(self.LINE_ONE)
+        self.assertEqual([line["every"], line["cut"], line["wide"] <= 300], ["every 1m▾", [], True], "the pill: the interval alone")
+        self.assertLess(line["high"], 26, "one line")
+        self.assertLess(line["tops"], 4)
+        page.click("#everyBtn")
+        page.wait("!document.getElementById('everyMenu').hidden")
+        self.assertEqual(page.js("[$('hoursFrom').value, $('hoursTo').value]"), ["08:00", "23:59"], "the hours in its menu")
+        page.key("Escape", 27)
+        dashboard = self.page()
+        dashboard.js("state.autoReview.hours = {on: true, window: '08:00–19:00', from: '08:00', to: '19:00', active: true, afterEvery: 3600};"
+                     " state.watcher.afterHours = null; renderPresets(); 0")
+        self.assertEqual(dashboard.js("$('everyBtn').textContent"), "every 1m · 08–19▾", "the dashboard's chip keeps the hours")
+        old = "new Date(Date.now() - 3 * 86400000).toISOString()"
+        for case, setup in [
+            ("manual, old data", f"state.watcher.interval = 0; state.watcher.lastFinished = {old}; state.fetchedAt = {old};"),
+            ("paused, long", "state.watcher.paused = {since: new Date(Date.now() - 86400000).toISOString()}; state.health = {level: 'amber', kind: 'paused',"
+                             " text: 'Paused', since: new Date(Date.now() - 86400000).toISOString(), until: new Date(Date.now() + 86400000).toISOString()};"),
+            ("can't reach, old data", f"state.health = {{level: 'red', kind: 'offline', text: \"Can't reach github.example.com · VPN or network?\"}};"
+                                      f" state.fetchedAt = {old};"),
+        ]:
+            page.js("Object.assign(state.watcher, {interval: 60, paused: null, lastFinished: new Date().toISOString()});"
+                    " state.health = {level: 'green', kind: 'ok', text: 'OK'}; state.fetchedAt = new Date().toISOString();"
+                    + setup + " renderChip(); renderPresets(); 0")
+            line = page.js(self.LINE_ONE)
+            self.assertLess(line["high"], 26, case)
+            self.assertLess(line["tops"], 4, case)
+            self.assertEqual(line["cut"], [], case)
+            self.assertLessEqual(line["wide"], 300, case)
+            self.assertTrue(line["title"].startswith(line["text"]), f"{case}: all of it in the hover ({line['title']!r})")
+        self.assertEqual(page.js("$('chipNext').textContent.startsWith('data from')"), True)
+        self.assertIn(" · data from ", page.js("$('chip').title"))
+        self.assertEqual(page.js("$('everyBtn').textContent"), "every 1m▾")
+        self.assertEqual(page.errors(), [])
+
+    def test_opening_the_panel_says_updating_never_old_data(self):
+        """Opening the panel: "Updating…" with the spinner until the read it starts comes back, never an old "data
+        from"; then the fresh state. No answer within 3 s: the stale note as before."""
+        page = self.panel()
+        page.js(f"state.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); renderChip(); 0")
+        self.assertTrue(page.js("$('chipNext').textContent.startsWith('data from')"), "closed: its last data")
+        page.js("window.held = []; (real => { fetch = (...args) => String(args[0]).startsWith('/api/status')"
+                " ? new Promise(go => held.push(old => go(real(...args).then(r => r.json()).then(d => {"
+                " if (old) d.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); return new Response(JSON.stringify(d)); }))))"
+                " : real(...args); })(fetch); 0")
+        page.js("panelShown(true); 0")
+        self.assertEqual(page.js("[$('chipText').textContent, $('chipNext').textContent, $('ring').getAttribute('class'),"
+                                 " getComputedStyle($('ring')).display !== 'none']"), ["Updating…", "", "ring checking", True])
+        page.wait("held.length === 1")
+        page.js("held.shift()(true); 0")                    # the server's old cache first: its read of GitHub runs
+        page.wait("held.length === 1")                      # asked again
+        self.assertEqual(page.js("[$('chipText').textContent, $('chipNext').textContent]"), ["Updating…", ""], "never the old data")
+        page.js("held.shift()(false); 0")
+        page.wait("$('chipText').textContent !== 'Updating…'")
+        self.assertRegex(page.js("$('chipText').textContent"), r"^(Checking|just now|\d+ (s|min) ago)$")
+        self.assertEqual(page.js("$('chipNext').textContent"), "", "fresh: no stale note")
+        page.js("panelShown(false); state.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); panelShown(true); 0")
+        page.wait("held.length === 1")
+        self.assertEqual(page.js("$('chipText').textContent"), "Updating…")
+        page.js("panelOpened = Date.now() - 3001; renderChip(); 0")   # 3 s and no answer: the stale note, as before
+        self.assertTrue(page.js("$('chipNext').textContent.startsWith('data from')"))
+        self.assertNotEqual(page.js("$('chipText').textContent"), "Updating…")
+        page.js("held.forEach(go => go()); 0")
+        self.assertEqual(page.errors(), [])
+
     def test_the_panel_follows_the_theme_and_is_readable_in_each(self):
         """The theme picked on the dashboard (the same storage), and every text in the panel 4.5:1 on what it sits on."""
         page = self.panel(before="localStorage.setItem('prwatch.theme', 'steampunk')")

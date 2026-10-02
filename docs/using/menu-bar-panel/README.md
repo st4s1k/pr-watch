@@ -18,9 +18,10 @@ dashboard. Back to [Using the dashboard](../README.md) · the [README](../../../
 A click on the icon opens it, in your theme, on the Space you are on (also over a full-screen app). It is small
 (300 px) and does its work in place.
 
-- **The first line**: the red power button (it asks first, inside the panel), the state ("2 min ago", "Checking",
-  "Paused since 21:50") with the check menu (**every 1m ▾**, a moon after hours), and **Check now**. Paused: Check
-  now is grey.
+- **The first line**, always one line: the red power button (it asks first, inside the panel), the state ("2 min
+  ago", "Checking", "Paused since 21:50"; cut with … when long, all of it in its hover) with the check menu (**every
+  1m ▾**, a moon after hours; the working hours are in its menu), and **Check now**. Paused: Check now is grey. As
+  the panel opens it says "Updating…" until fresh data comes (3 s at most), never an old "data from".
 - **Four counts**: **your turn**, **reviewing**, **queued**, **my PRs** (blue while some have open findings). A click
   on one shows its PRs under it; it opens nothing.
 - **One line a PR**: repo, title, and its number, failing check, step ("step 3/6"), place ("next", "2nd") or the

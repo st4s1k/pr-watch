@@ -283,16 +283,28 @@ LOG_LINE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z ")   # a log entry
 os.environ["PATH"] = os.environ.get("PATH", "/usr/bin:/bin:/usr/sbin:/sbin") + ":/opt/homebrew/bin:/usr/local/bin"
 os.environ["PR_WATCH_CONFIG"] = prwatch.config_path()     # the helper scripts read the same config
 
-SETTINGS = LABEL = WATCH_DIR = PLIST = RUNFILE = None
+SETTINGS = LABEL = WATCH_DIR = PLIST = RUNFILE = ICON_POKE = None
+ICON_ACTIONS = ("pause", "resume", "shutdown", "power-on", "run", "hours", "interval")   # what the menu-bar icon shows
 
 
 def use_settings(config):
     """Everything that depends on the config's label and state folder."""
-    global SETTINGS, LABEL, WATCH_DIR, PLIST, RUNFILE
+    global SETTINGS, LABEL, WATCH_DIR, PLIST, RUNFILE, ICON_POKE
     SETTINGS = config
     LABEL, WATCH_DIR = config["label"], config["state_dir"]
     PLIST = os.path.join(HOME, "Library", "LaunchAgents", LABEL + ".plist")
     RUNFILE = os.path.join(WATCH_DIR, ".dashboard.json")
+    ICON_POKE = os.path.join(WATCH_DIR, ".icon-poke")   # touched at each press: the app reads /api/summary again
+
+
+def poke_icon():
+    """A press changed what the menu-bar icon shows: the app watches this file every 2 s and reads /api/summary again
+    at once (its own window and panel tell it directly; a browser tab on this Mac only through here)."""
+    try:
+        with open(ICON_POKE, "w") as poke:
+            poke.write(f"{time.time():.3f}\n")
+    except OSError:
+        pass                                              # the 30 s read still comes
 
 
 use_settings(prwatch.settings_or_defaults())   # config.json does not parse: the last good one (settings_now)
@@ -1449,7 +1461,8 @@ def menu_summary():
             "critical": prwatch.errors_summary(WATCH_DIR)["worst"] == "critical",
             "yourTurn": sum(1 for key in waiting if key not in reviewing),
             "running": [key.replace("#", " #") for key in running],
-            "update": info.get("newVersion") if info.get("behind") else None}
+            "update": info.get("newVersion") if info.get("behind") else None,
+            "poke": ICON_POKE}
 
 
 def new_code_check(info):
@@ -3499,6 +3512,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404, {"error": "not found"})
             return
         self.action(request)
+        if request.get("action") in ICON_ACTIONS:
+            poke_icon()
 
     def action(self, request):
         action, repo = request.get("action"), request.get("repo")

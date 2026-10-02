@@ -317,6 +317,29 @@ class Source(unittest.TestCase):
         self.assertNotIn("NSApp.appearance", self.swift, "the icon follows the menu bar, never the dashboard's theme")
         self.assertIn("let since: String?", self.swift)
 
+    def test_the_icon_reads_the_state_again_at_once_after_a_press(self):
+        """The maintainer: "the menu button still shows paused after unpause" (the icon read /api/summary every 30 s).
+        A press in the app's window or panel posts "state-changed" and the app reads it at once; a press in a browser
+        tab touches the server's file, which the app stats every 2 s; opening the panel reads it too. The 30 s read
+        stays."""
+        handler = self.method("userContentController")
+        self.assertIn('case "state-changed": poll()', handler, "the window's page (the app handler)")
+        self.assertIn('if message.body as? String == "state-changed" { poll(); return }', handler, "the panel's page")
+        self.assertIn("poll()", self.method("openPanel"))
+        launch = self.method("applicationDidFinishLaunching")
+        self.assertIn("Timer.scheduledTimer(withTimeInterval: 30, repeats: true)", launch)
+        self.assertIn("if self?.relaunchIfSwapped() == false { self?.pokedSince() }", launch)
+        self.assertIn("let poke: String?", self.swift)
+        polled = self.method("poll")
+        for line in ("if let file = found.poke, file != self.pokeFile {", "self.pokeStamp = self.poked(file)"):
+            self.assertIn(line, polled)
+        poked = self.method("pokedSince")
+        for line in ("guard let file = pokeFile else { return }", "let now = poked(file)", "if now == pokeStamp { return }",
+                     "pokeStamp = now", "if now != nil { poll() }"):
+            self.assertIn(line, poked)
+        self.assertIn("try? String(contentsOfFile: file, encoding: .utf8)", self.method("poked"),
+                      "its text, to the ms: a file's date reads to the second, two presses in it would be one")
+
     def test_the_panel_opens_over_a_full_screen_app_without_leaving_its_space(self):
         """The panel never activates the app (which took you to the dashboard window's Space, the desktop): a
         non-activating panel on every Space, also over a full-screen app, that still takes the keys. It closes on a
@@ -554,7 +577,8 @@ class Built(unittest.TestCase, App):
         code, summary = client.call("/api/summary")
         self.assertEqual((code, summary), (200, {"configured": True, "paused": False, "off": False, "manual": False,
                                                  "since": None, "checking": False, "critical": False, "yourTurn": waiting,
-                                                 "running": [], "update": None}))
+                                                 "running": [], "update": None,
+                                                 "poke": os.path.join(self.support, "state", ".icon-poke")}))
         self.assertEqual(client.call("/api/status")[1]["update"]["version"], "v1.0.0")
         self.assertEqual(files_in(self.app), before, "nothing is written into the app (no __pycache__)")
 

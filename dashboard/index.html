@@ -2559,6 +2559,12 @@ async function post(path, body) {
 // is out (it may predate that one's change); else the page reads the status once the last one is back
 const locks = new Set();
 let behind = false;
+const ICON_ACTIONS = ["pause", "resume", "shutdown", "power-on", "run", "hours", "interval"];   // what the menu-bar icon shows
+function tellApp(action) {                             // the app's window or panel: its icon reads the state again at once
+  const handlers = window.webkit && window.webkit.messageHandlers || {};   // (a browser tab: the server tells it)
+  const handler = handlers.app || handlers.panel;
+  if (handler && ICON_ACTIONS.includes(action)) handler.postMessage("state-changed");
+}
 async function act(action, control, extra = {}, early = null) {
   const lock = control && control.id || [action.replace(/-(on|off)$/, ""), extra.repo || "", extra.pr || ""].join(":");
   if (locks.has(lock)) return;
@@ -2568,6 +2574,7 @@ async function act(action, control, extra = {}, early = null) {
   let undo = !!early;
   try {
     const body = await post("/api/action", Object.assign({action}, PANEL ? {panel: true} : {}, extra));   // settings.log names the panel
+    tellApp(action);
     if (body.status && busy === 1) { state = body.status; render(); undo = false; }
     else if (body.status) { behind = true; undo = false; }
     toast(body.message || action, !body.ok);
@@ -2592,6 +2599,7 @@ async function checkNow() {                            // spinner at once; the t
   renderChip();                                        // the chip says "checking now" at once, the countdown stops
   try {
     const body = await post("/api/action", {action: "run"});
+    tellApp("run");
     if (body.status) { state = body.status; }
     toast(body.ok ? "Check done: " + body.message : body.message, !body.ok);
   } catch (failure) {

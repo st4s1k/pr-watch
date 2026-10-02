@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The menu-bar icon changes at once with Pause, Resume, Shut down and Power on
+- **Fixed** The menu-bar icon kept its paused badge for up to 30 s after Resume. Now a press of Pause, Resume, Shut
+  down, Power on, Check now, the interval or the hours shows on the icon at once: from the panel, the app's window or
+  a browser tab on this Mac. Opening the panel reads the state too; the 30 s read stays.
+
 ## v1.55.2 · 2026-10-02
 
 ### No second queue entry for the code a running review already reads

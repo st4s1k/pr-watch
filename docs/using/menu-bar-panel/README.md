@@ -10,6 +10,9 @@ dashboard. Back to [Using the dashboard](../README.md) · the [README](../../../
 - The number is your turn: the PRs waiting for your review pass, less the ones being reviewed now.
 - Paused: dimmed, with an amber pause badge in its bottom right corner. Shut down: dimmed, with a red power badge.
 - Manual: dimmed, no badge. A red dot top right means a critical error, also next to a badge.
+- It changes at once when you press Pause, Resume, Shut down, Power on, Check now, the interval or the hours: in the
+  panel, the app's window or a browser tab on this Mac. Otherwise it reads the state every 30 s and when the panel
+  opens.
 - It follows your menu bar (dark on a light bar), never the dashboard's theme. Its tooltip says the state:
   "PR Watch: paused since 21:50".
 

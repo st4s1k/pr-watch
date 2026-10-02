@@ -3,7 +3,8 @@
 //
 // The dashboard is the local Python server (dashboard/server.py): the app starts it, or finds the one already
 // running (the server prints its address either way), and shows it in a WKWebView. The watcher stays a
-// LaunchAgent; the app only reads /api/summary every 30 s and presses the same buttons as the page.
+// LaunchAgent; the app only reads /api/summary (every 30 s, at once after a press that changes the icon) and presses
+// the same buttons as the page.
 // The pr-watch files are Contents/Resources/pr-watch (a release app), or the git checkout named by PRWatchHome
 // in Info.plist (the app install.sh puts on the Desktop; PRWatchConfig is its config.json).
 //
@@ -176,6 +177,7 @@ struct Summary: Decodable {
     let since: String?                     // paused or shut down since ("21:50"), for the icon's tooltip
     let checking: Bool
     let update: String?
+    let poke: String?                      // a file the server touches at each press (an older server leaves it out)
 }
 
 /// The icon's panel. It never activates the app: that would take you to the Space of the dashboard window (the
@@ -209,6 +211,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var starting = false
     var misses = 0                                        // /api/summary calls in a row that got no answer
     var summary: Summary?
+    var pokeFile: String?                                 // the server's: touched at a press in any page, read every 2 s
+    var pokeStamp: String?
     var loginLaunch = false
     var retried = false                                   // the page did not load once: the server was started again
     var failure: String?                                  // the server printed this instead of its address
@@ -283,7 +287,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             Task { @MainActor in self?.poll() }
         }
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in   // a stat, no network
-            Task { @MainActor in self?.relaunchIfSwapped() }
+            Task { @MainActor in
+                if self?.relaunchIfSwapped() == false { self?.pokedSince() }
+            }
         }
     }
 
@@ -431,9 +437,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             }
             self.misses = 0
             self.summary = found
+            if let file = found.poke, file != self.pokeFile {   // its first answer: from now on a press shows in 2 s
+                self.pokeFile = file
+                self.pokeStamp = self.poked(file)
+            }
             self.rebuildMenu()
         }
     }
+
+    /// A press in a browser tab (Pause, Resume, Shut down, Power on, Check now, the hours, the interval): the server
+    /// touched its file, so the icon reads the state again now, not at the next 30 s read.
+    func pokedSince() {
+        guard let file = pokeFile else { return }
+        let now = poked(file)
+        if now == pokeStamp { return }
+        pokeStamp = now
+        if now != nil { poll() }
+    }
+
+    /// The press's time to the ms the server wrote: a file's date reads to the second, two presses in it would be one.
+    func poked(_ file: String) -> String? { try? String(contentsOfFile: file, encoding: .utf8) }
 
     /// An update swapped the app: it restarts within seconds of the swap, every 2 s and at each poll.
     @discardableResult
@@ -690,6 +713,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         panelSpot = spot
         panelScreen = NSScreen.screens.first { $0.frame.intersects(spot) } ?? NSScreen.main
         panelOpened = Date()
+        poll()                                            // the icon too reads the state now, as the panel does
         placePanel(height: panel.frame.height)
         panel.makeKeyAndOrderFront(nil)                   // key for its keys; the app stays inactive
         panel.makeFirstResponder(panelWeb)
@@ -816,11 +840,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             case "uninstalled-keep": uninstalledHere(keep: true, trash: true)
             case "uninstalled-all": uninstalledHere(keep: false, trash: true)
             case "uninstall-quit": NSApp.terminate(nil)
+            case "state-changed": poll()                  // a press in the window: the icon at once
             default: break
             }
             return
         }
         if message.body as? String == "quit" { NSApp.terminate(nil); return }
+        if message.body as? String == "state-changed" { poll(); return }   // a press in the panel: the icon at once
         guard let asked = (message.body as? [String: Any])?["height"] as? Double else { return }
         let room = ((panelScreen ?? NSScreen.main)?.visibleFrame.height ?? 800) - 60
         placePanel(height: min(max(CGFloat(asked), 160), room))

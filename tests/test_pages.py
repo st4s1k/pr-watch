@@ -9,6 +9,7 @@ pictures (docs/development/make-screenshots.sh, once for real). Without Google C
 this process reports itself is announced to a file in its own temp folder, never on the screen."""
 import atexit
 import base64
+import contextlib
 import json
 import os
 import plistlib
@@ -278,6 +279,16 @@ class Pages(unittest.TestCase):
         proc, base, token = cls.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         cls.base, cls.token = base, token
         cls.url = f"{base}/?t={token}"
+
+    def setUp(self):                                      # the theme a test picked is kept by pr-watch: not the next test's
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(os.path.join(self.box.state, "ui.json"))
+
+    def ui(self):
+        try:
+            return json.loads(self.box.read("state/ui.json"))
+        except FileNotFoundError:
+            return {}
 
     def page(self, url=None, before=None, ready="document.querySelectorAll('.card').length > 0", box=None):
         page = browser.Browser(box or self.box)
@@ -3476,13 +3487,15 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('#themeMenu [aria-checked=\"true\"]').dataset.themePick"), "light")
         page.dark(True)
         self.assertEqual(page.js(bg), "rgb(244, 245, 247)", "Light stays light on a dark Mac")
-        page.open(self.url)                               # kept in this browser
+        self.assertEqual(self.box.wait_for(lambda: self.ui().get("theme") == "light", timeout=10), True, "kept by pr-watch")
+        page.open(self.url)
         page.wait("document.querySelectorAll('.card').length > 0")
         self.assertEqual(page.js("document.documentElement.dataset.theme"), "light")
         page.open(self.url + "&theme=dark")               # a link can show another theme without keeping it
         page.wait("document.querySelectorAll('.card').length > 0")
         self.assertEqual(page.js("document.documentElement.dataset.theme"), "dark")
         self.assertEqual(page.js("localStorage.getItem('prwatch.theme')"), "light")
+        self.assertEqual(self.ui(), {"theme": "light"})
         self.assertEqual(page.errors(), [])
 
     def test_the_theme_picker_has_two_groups_and_the_arrows_cross_them(self):
@@ -4716,13 +4729,46 @@ class Pages(unittest.TestCase):
         page.click("#themeBtn")
         page.click('#themeMenu [data-theme-pick="dark"]')
         self.assertEqual(page.js("document.documentElement.dataset.theme"), "dark")
-        self.assertIn("does not keep it", page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"))
+        self.assertTrue(self.box.wait_for(lambda: self.ui() == {"theme": "dark"}, timeout=10), "pr-watch keeps it")
+        self.assertFalse(page.js("document.querySelector('#toast.show') !== null"))
         page.click('#pager [data-page="next"]')           # the rest of the page still works
         self.assertEqual(page.js("document.querySelector('#pager [aria-current=\"page\"]').textContent"), "2")
         setup = self.page(f"{self.base}/setup?t={self.token}", before=STORAGE_OFF,
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        self.assertEqual(setup.js("document.documentElement.dataset.theme"), "auto")
+        self.assertEqual(setup.js("document.documentElement.dataset.theme"), "dark", "the theme pr-watch keeps")
         self.assertEqual(page.errors() + setup.errors(), [])
+
+    def test_the_theme_kept_by_pr_watch_wins_and_open_pages_follow_it(self):
+        """The maintainer: "when I restarted my theme was back to dark". The page's storage belongs to its port; the
+        theme pr-watch keeps is in every page before it paints, a theme only in this browser moves to pr-watch once,
+        and a theme chosen in another page (the panel, the phone) shows at the next read."""
+        page = self.page(before="localStorage.setItem('prwatch.theme', 'ocean')")   # from before pr-watch kept it
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "ocean")
+        self.assertTrue(self.box.wait_for(lambda: self.ui() == {"theme": "ocean"}, timeout=10), "moved to pr-watch")
+        other = self.page(before="localStorage.setItem('prwatch.theme', 'steampunk')")   # another port's storage
+        self.assertEqual(other.js("[document.documentElement.dataset.theme, localStorage.getItem('prwatch.theme')]"),
+                         ["ocean", "ocean"], "pr-watch's wins; the browser's copy follows")
+        with open(os.path.join(self.box.state, "ui.json"), "w") as out:   # chosen in another page meanwhile
+            json.dump({"theme": "cosmic"}, out)
+        page.js("load(); 0")
+        page.wait("document.documentElement.dataset.theme === 'cosmic'")
+        self.assertEqual(page.js("$('themeBtn').title"), "Theme: Cosmic")
+        self.assertEqual(self.ui(), {"theme": "cosmic"})
+        page.js("pickTheme('light'); 0")                  # an answer asked before a pick does not undo it
+        self.assertEqual(page.js("[themeFollow({theme: 'cosmic'}, Date.now() - 1000), document.documentElement.dataset.theme]"),
+                         [False, "light"])
+        self.assertTrue(self.box.wait_for(lambda: self.ui() == {"theme": "light"}, timeout=10))
+        page.js("themeSend = () => Promise.resolve({ok: false}); pickTheme('spring'); 0")   # pr-watch could not keep it
+        self.assertEqual(page.wait("document.querySelector('#toast.show') && $('toastText').textContent"),
+                         "Spring on this page only: pr-watch could not keep it")
+        self.assertEqual(page.js("[themeFollow({theme: 'light'}, Date.now() + 1000), document.documentElement.dataset.theme]"),
+                         [False, "spring"], "this page stays on it, not flipped back at the next read")
+        logs = self.page(f"{self.base}/logs?t={self.token}", ready="document.querySelectorAll('[data-log]').length > 0")
+        self.assertEqual(logs.js("document.documentElement.dataset.theme"), "light")
+        with open(os.path.join(self.box.state, "ui.json"), "w") as out:   # the Logs window follows at its next read
+            json.dump({"theme": "steampunk"}, out)
+        logs.wait("document.documentElement.dataset.theme === 'steampunk'", timeout=20)
+        self.assertEqual(page.errors() + other.errors() + logs.errors(), [])
 
     def test_every_theme_shows_dialogs_and_focus_rings(self):
         colour = "(v => { const e = document.createElement('i'); e.style.color = `var(${v})`; document.body.append(e);" \

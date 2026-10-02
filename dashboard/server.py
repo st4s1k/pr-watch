@@ -8,7 +8,8 @@ Usage:
 
 Every request needs the random token that is in the URL (?t=...), so no other site can read the status or
 press a button. The port and the token are kept in <state_dir>/.dashboard.json (mode 600) and reused by the
-next start, so an open tab reconnects by itself once the app is opened again. That file names the copy of pr-watch
+next start (it waits up to 3 s for that port to free up), so an open tab reconnects by itself once the app is opened
+again. That file names the copy of pr-watch
 the server runs: a copy that shares the state folder (the desktop app next to the checkout it imported) starts its
 own server. The server stops after 15 minutes without a request (a sleeping Mac does not count: a gap of more
 than 60 s between two turns of the idle loop resets the timer); an open page refreshes every 10 s, so it stays up
@@ -135,7 +136,7 @@ while someone looks at it.
                            said that end; before: the last `limit` before entry n (Show older). With {file, path,
                            end (where the next after starts), older (entries before the first sent), total (the
                            file's entries; only without after and before), reset (the file was started again)}. A line with no time (an older log's multi-line error)
-                           is skipped, as everywhere
+                           is skipped, as everywhere. ui: as POST /api/ui keeps it (the window follows the theme)
     GET  /api/activity     what pr-watch did under your name, newest first, a page at a time (?kind=&repo=&page=):
                            actions.log (background review sessions, updates, the old Stale-main guard's lines),
                            settings.log (settings changes, team presets, an import, the watcher moved here) and the
@@ -175,6 +176,8 @@ while someone looks at it.
     GET  /api/phone        Settings' "Open on your phone" (bin/phone.py): {on, status (off, listening, no-network,
                            other-network, port-taken), url, network, lines [{text, level}], qr (an SVG of the url,
                            or "")}
+    POST /api/ui           {"theme": "cosmic"}: kept in <state_dir>/ui.json (mode 600) and put into every page served
+                           after it, before it paints; /api/status carries it as "ui", so open pages follow
     POST /api/phone        {"on": true|false}: starts or stops the listener on this Mac's local network address,
                            remembers that network (on) and sets phone_access in config.json; answers {ok, message,
                            phone} (phone: as GET). DRY_RUN=1: says what it would do.
@@ -310,6 +313,7 @@ HANDOVER_PORT = int(os.environ.pop("PR_WATCH_DASH_PORT", "0") or 0)
 # "first-last": a new port is the first free one of these, not any free one (each test sandbox has its own)
 NEW_PORTS = os.environ.get("PR_WATCH_DASH_PORTS", "")
 SAVED_PORT, SAVED_TOKEN = saved_address()
+SAVED_PORT_WAIT = float(os.environ.get("PR_WATCH_PORT_WAIT") or 3)   # s a start waits for its saved port to free up
 TOKEN = os.environ.pop("PR_WATCH_DASH_TOKEN", "") or SAVED_TOKEN or secrets.token_urlsafe(18)
 SERVER = None
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
@@ -1352,7 +1356,8 @@ def status(fresh=False):
                  if broken else None,
                  "limits": {"stale": STALE_SECONDS, "lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
                  "watchOwner": prwatch.watch_owner(config), "support": support_info(),
-                 "errors": errors_badge(), "notices": recent_notices(), "configProblem": config_problem()})
+                 "errors": errors_badge(), "notices": recent_notices(), "configProblem": config_problem(),
+                 "ui": ui_read()})
     return data
 
 
@@ -3043,6 +3048,46 @@ def host_name(value):
     return value.rsplit(":", 1)[0] if value.count(":") == 1 else value
 
 
+# ---------- the look the pages keep: <state_dir>/ui.json (not config.json: a look, not a setting) ----------
+# The page's own storage belongs to its address, http://127.0.0.1:<port>: a server on another port would start with
+# none of it. So the theme is kept here and put into every page this server serves, before it paints.
+UI_KEYS = {"theme": re.compile(r"[a-z]{1,24}")}          # the page knows the themes; here only their shape
+
+
+def ui_path():
+    return os.path.join(WATCH_DIR, "ui.json")
+
+
+def ui_read():
+    """{"theme": "cosmic"}: the known keys of ui.json whose value has their shape; {} when there is none."""
+    try:
+        with open(ui_path(), encoding="utf-8") as source:
+            saved = json.load(source)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(saved, dict):
+        return {}
+    return {key: value for key, value in saved.items()
+            if key in UI_KEYS and isinstance(value, str) and UI_KEYS[key].fullmatch(value)}
+
+
+def ui_save(request):
+    """POST /api/ui {"theme": "cosmic"}: the keys given, kept with the others in ui.json (mode 600)."""
+    given = {key: request[key] for key in UI_KEYS if key in request}
+    wrong = [key for key, value in given.items() if not isinstance(value, str) or not UI_KEYS[key].fullmatch(value)]
+    if not given or wrong:
+        return {"ok": False, "message": f"not kept: {', '.join(wrong) or 'nothing given'}"}
+    ui = dict(ui_read(), **given)
+    os.makedirs(WATCH_DIR, exist_ok=True)
+    old = os.umask(0o077)
+    try:
+        prwatch.write_json(ui_path(), ui)
+        os.chmod(ui_path(), 0o600)
+    finally:
+        os.umask(old)
+    return {"ok": True, "ui": ui}
+
+
 # ---------- HTTP ----------
 
 def page(name):
@@ -3053,6 +3098,7 @@ def page(name):
         html = html.replace("/*{{COMMON_CSS}}*/", css.read())
     with open(os.path.join(HERE, "common.js"), encoding="utf-8") as script:
         html = html.replace("/*{{COMMON_JS}}*/", script.read())
+    html = html.replace("/*{{UI}}*/null", json.dumps(ui_read()))   # the saved theme, before the page paints
     return html.replace("{{TITLE}}", escape(settings_now()["title"]))
 
 
@@ -3299,7 +3345,7 @@ class Handler(BaseHTTPRequestHandler):
             if name not in LOG_NAMES or len(where) > 1 or min(where.values(), default=0) < 0:
                 self.send(400, {"error": "which log? name=events or actions, and after or before as a number"})
             else:
-                self.send(200, log_entries(name, limit=limit, **where))
+                self.send(200, dict(log_entries(name, limit=limit, **where), ui=ui_read()))   # ui: the Logs window follows the theme
         elif path == "/api/activity":
             self.send(200, activity(*(query.get(key, [""])[0] for key in ("kind", "repo", "page"))))
         elif path == "/api/phone":
@@ -3333,6 +3379,15 @@ class Handler(BaseHTTPRequestHandler):
             request = {}
         if path.startswith("/api/terminal/"):
             self.terminal(path[len("/api/terminal/"):], request)
+            return
+        if path == "/api/ui":
+            try:
+                result = ui_save(request)
+            except OSError as failure:
+                result = {"ok": False, "message": f"not kept: {str(failure)[:200]}"}
+                report("dashboard", "warning", f"The theme could not be kept: {failure}", traceback.format_exc(),
+                       "It shows until this page closes; check that the state folder can be written.")
+            self.send(200 if result["ok"] else 400, result)
             return
         if path == "/api/errors/acknowledge":
             result = acknowledge(request)
@@ -3635,8 +3690,10 @@ def running_dashboard():
     return None
 
 
-def bind(port, retry=True):
-    """The handed-over port can take a moment to free up after the old server closes it. Port 0: a new port."""
+def bind(port, wait=10.0):
+    """The handed-over port can take a moment to free up after the old server closes it; so can the saved one, after
+    a Quit or a restart (a page's theme and storage belong to its port). Tries `port` for `wait` s. Port 0: a new
+    port."""
     if not port and NEW_PORTS:
         first, last = (int(end) for end in NEW_PORTS.split("-"))
         for candidate in range(first, last + 1):
@@ -3645,11 +3702,12 @@ def bind(port, retry=True):
             except OSError:
                 pass
         raise OSError(f"no free port in {NEW_PORTS}")
-    for attempt in range(40 if retry else 1):
+    ends = time.time() + wait
+    while True:
         try:
             return ThreadingHTTPServer(("127.0.0.1", port), Handler)
         except OSError:
-            if not port or not retry or attempt == 39:
+            if not port or time.time() >= ends:
                 raise
             time.sleep(0.25)
 
@@ -3722,7 +3780,7 @@ def main():
         return
     os.makedirs(WATCH_DIR, exist_ok=True)
     try:
-        server = bind(HANDOVER_PORT or SAVED_PORT, retry=bool(HANDOVER_PORT))
+        server = bind(HANDOVER_PORT or SAVED_PORT, wait=10.0 if HANDOVER_PORT else SAVED_PORT_WAIT)
     except OSError:
         server = bind(0)                                  # the old port is taken: a new one (old tabs cannot follow)
     SERVER = server

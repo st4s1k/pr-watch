@@ -393,6 +393,11 @@ shipped is in `CHANGELOG.md`.
   Steampunk, Spring, Spring Night, and every later one).
   Why: the plain vs colourful split the maintainer asked for, in words people know from Discord ("Default Themes" /
   "Color Themes"); a new theme always has an obvious place.
+- **The theme is kept by pr-watch, in `<state_dir>/ui.json`, not by the browser and not in config.json.** The
+  server puts it into every page before it paints; the browser's storage is only a copy; `?theme=` shows one
+  without keeping it. A start takes its last port back (it waits up to 3 s for it).
+  Why: the maintainer: "when I restarted my theme was back to dark"; the page's storage belongs to its port, and a
+  restart often took a new one. A look, not a setting: it never makes a Settings save or Undo.
 - **README and docs pictures are in the Spring Night theme**, except `themes.png`, which shows every theme.
   Why: the maintainer: "use spring dark for readme screenshots examples".
 - **The update check runs when the dashboard starts and then every 6 hours** (`update_check_interval` 21600). A

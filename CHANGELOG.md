@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The theme survives a restart
+- **Fixed** The theme went back to Auto after a restart or a Quit: it was kept in the page's own storage, which
+  belongs to the dashboard's port, and a restart often took a new port. pr-watch keeps it now (`ui.json` in the
+  state folder) and gives it to every page before it paints, so the app, the menu-bar panel, a browser tab, the
+  Logs window and the phone show the same theme; a choice made in one shows in the others at their next refresh.
+  A theme you had picked before moves over by itself the first time the dashboard opens on that port.
+- **Changed** The dashboard takes its last port back when it starts: it waits up to 3 s for it to free up before
+  taking a new one, so an open tab reconnects.
+
 ## v1.52.1 · 2026-10-02
 
 ### The menu-bar icon comes back after Quit

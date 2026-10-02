@@ -8,9 +8,11 @@ import json
 import os
 import plistlib
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
@@ -1526,6 +1528,55 @@ class Reload(unittest.TestCase):
                              (10, True, "1"), "a start every 10 s, which checks only when a check is due")
             self.assertTrue(job["EnvironmentVariables"]["PATH"].startswith(os.path.join(os.path.dirname(TESTS), "tests", "fake-gh") + ":"),
                             job["EnvironmentVariables"]["PATH"])
+
+
+class UiKept(unittest.TestCase):
+    """The maintainer: "when I restarted my theme was back to dark". The theme lived in the page's storage, which
+    belongs to its port, and a restart often took a new one. pr-watch keeps it now, and a start takes its port back."""
+
+    def test_the_theme_is_kept_by_pr_watch_and_given_to_each_page_of_a_server_on_another_port(self):
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            env = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
+            proc, base, token = box.start_server(env=env)
+            api, ui = Client(base, token), os.path.join(box.state, "ui.json")
+            self.assertIn("const UI_SAVED = {};", api.call("/")[1], "none kept yet: the page's own copy, else Auto")
+            for wrong in ({}, {"theme": "cosmic</script>"}, {"theme": 3}, {"other": "x"}):
+                code, answer = api.call("/api/ui", wrong)
+                self.assertEqual((code, answer["ok"]), (400, False), wrong)
+            self.assertFalse(os.path.exists(ui))
+            self.assertEqual(api.call("/api/ui", {"theme": "cosmic"}), (200, {"ok": True, "ui": {"theme": "cosmic"}}))
+            self.assertEqual(os.stat(ui).st_mode & 0o777, 0o600)
+            self.assertEqual(api.status()["ui"], {"theme": "cosmic"}, "open pages follow at their next read")
+            box.stop(proc)
+            port = int(base.rsplit(":", 1)[1])
+            hold = socket.socket()
+            hold.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            hold.bind(("127.0.0.1", port))
+            hold.listen()
+            try:                                          # its port stays taken: a new one, after a short wait
+                proc, other, token = box.start_server(env=dict(env, PR_WATCH_PORT_WAIT="0.5"))
+            finally:
+                hold.close()
+            self.assertNotEqual(other, base)
+            for path in ("/", "/panel", "/setup", "/logs"):
+                code, html = Client(other, token).call(path)
+                self.assertIn('const UI_SAVED = {"theme": "cosmic"};', html, path)
+                self.assertLess(html.index("UI_SAVED"), html.index("<body"), "before the page paints")
+
+    def test_a_start_takes_its_saved_port_back_once_it_frees_up(self):
+        with Sandbox() as box:
+            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            env = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
+            proc, base, _ = box.start_server(env=env)
+            box.stop(proc)
+            hold = socket.socket()
+            hold.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            hold.bind(("127.0.0.1", int(base.rsplit(":", 1)[1])))
+            hold.listen()
+            threading.Timer(1.0, hold.close).start()      # the old one still closing, for a second
+            proc, again, _ = box.start_server(env=env)
+            self.assertEqual(again, base)
 
 
 class IntervalPresets(unittest.TestCase):

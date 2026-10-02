@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.52.5 · 2026-10-02
 
 ### Workers: a ring with the number and ▲▼, next to each queue's title
 - **Changed** Each queue's head in the Review queue (PR reviews, My PRs) shows its workers: a ring with the number,

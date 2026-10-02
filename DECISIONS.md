@@ -337,6 +337,13 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer asked for "a tray app with a view and some controls" that "should follow the theme I picked";
   one page keeps the panel and the dashboard from drifting apart. Activating the app took you to the desktop Space
   of its window ("it opens the tray on desktop instead of on top of that fullscreen app").
+- **The menu-bar panel is compact and does its work in place.** 300 px, small system type; Power at the far left,
+  Check now at the far right; four count tiles (your turn, reviewing, queued, my PRs) that pick the list; rows act in
+  place (hover actions, a click opens GitHub); errors and the Shut down question show inside it; native-menu rows
+  below (Pause checks, Automatic review, Notifications; Open the dashboard, Logs, Errors, Settings…; Quit in red).
+  Only Open the dashboard, Settings and Logs open a window.
+  Why: the maintainer: "this is too big for a tray app", "avoid redirecting to the main app when possible", "I like
+  native menu stuff"; the picture is frozen at `~/Workspace/pr-watch-tools/specs/panel-accepted.png`.
 - **The menu-bar icon follows the menu bar, never the theme; paused and shut down show a corner badge (amber pause,
   red power), a critical error its red dot.** Manual only dims it; the number of your-turn PRs stays after it.
   Why: the maintainer: "when it is powered off or paused I want an appropriate icon in the menu bar, with an

@@ -297,7 +297,7 @@ Each change to `config.json` adds one line to `settings.log`, e.g. `config chang
 
 ## The menu-bar panel
 
-<img src="menubar-panel.png" alt="The menu-bar panel: the watcher, its controls, your turn, reviewing now" width="320">
+<img src="menubar-panel.png" alt="The menu-bar panel: the watcher, four count tiles, your turn, the switches and the menu" width="300">
 
 **The icon** shows the count: the PRs waiting for your review pass at the watcher's last check, less the ones being
 reviewed now.
@@ -307,15 +307,23 @@ reviewed now.
 - It follows your menu bar (dark glyph on a light bar), never the dashboard's theme. Its tooltip says the state:
   "PR Watch: paused since 21:50".
 
-**A click** opens its panel, in your theme:
+**A click** opens its panel, in your theme. It is small (300 px) and does its work in place:
 
-- The watcher's state and time, ending with the dashboard's interval pill (**every 1m ▾**, its menu, the moon
-  after hours); **Check now**, the pause / play icon, and the two switches.
-- **Your turn**, **Ready for your approval** and **Reviewing now** (its step and progress): 5 rows each, with
-  **Review**, **Approve** or **Terminal**.
-- The **Review queue**, compact: the pass running, then the queued PRs; a row opens its card on the dashboard.
+- **The first line:** the red power button (it asks first, inside the panel), the state ("2 min ago", "Checking",
+  "Paused since 21:50") with the interval pill (**every 1m ▾**, its menu, a moon after hours), and **Check now**.
+  Paused: Check now is grey and does nothing.
+- **Four counts:** your turn, reviewing, queued, my PRs (blue while some have open findings). A click on one shows
+  its PRs under it; it opens nothing.
+- **One line a PR:** repo, title, and its number, failing check, step ("step 3/6"), place ("next", "2nd") or the
+  state of its private review ("2 findings", "behind main"). On hover, its card's buttons: **Review now**, **Go
+  first**, **Approve**, **Stop**, **Copy prompt**, and **GitHub ↗**. A click on the row opens the PR on GitHub.
+  Past 5, "+3 more" opens the dashboard.
 - A new release, with **Update**.
-- At the foot: **Dashboard**, **Logs**, **Errors**, **Settings** and a red **Quit**.
+- **Switches:** **Pause checks** (on: paused until you switch it off; a pause for an hour is on the dashboard),
+  **Automatic review**, **Notifications**. A click anywhere on the row flips it.
+- **Menu:** **Open the dashboard** (⌘D), **Logs**, **Errors** (the open ones, inside the panel: **Acknowledge**,
+  **Copy details**, **‹ Back**), **Settings…** (⌘,), and a red **Quit** (⌘Q).
+- Shut down: only the state, the green power button and the menu.
 
 **A right click** (or Control-click) opens the plain menu: **Open Dashboard**, **Check Now**, **Pause** / **Resume**,
 **Settings…** and **Open at Login** (on from the first launch).

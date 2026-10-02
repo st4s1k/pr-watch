@@ -728,7 +728,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func placePanel(height: CGFloat) {
         guard let panel = panel else { return }
         let screen = (panelScreen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let width: CGFloat = 380
+        let width: CGFloat = 300
         let x = min(max(panelSpot.midX - width / 2, screen.minX + 8), screen.maxX - width - 8)
         panel.setFrame(NSRect(x: x, y: panelSpot.minY - 6 - height, width: width, height: height), display: true)
         panel.invalidateShadow()
@@ -748,7 +748,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         config.websiteDataStore = .default()             // the dashboard's storage: the theme you picked
         config.preferences.javaScriptCanOpenWindowsAutomatically = true   // Logs: the Logs window
         config.userContentController.add(self, name: "panel")   // its height, Quit
-        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 380, height: 480), configuration: config)
+        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 300, height: 480), configuration: config)
         view.navigationDelegate = self
         view.uiDelegate = self
         view.autoresizingMask = [.width, .height]

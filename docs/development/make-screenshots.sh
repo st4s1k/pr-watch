@@ -12,8 +12,8 @@
 #     dashboard-settings.png  1240x1000  ⚙ Settings, at its top
 #     dashboard-update.png    1240x1000  the update dialog: the next release (a fixture), what changed, Update now
 #     setup-wizard.png        1100x760   a first setup's step 2, You & repos, with acme/api and acme/web ticked
-#     menubar-panel.png       380 wide, as tall as the panel: the desktop app's menu-bar panel (/panel), with rows
-#                                        in Your turn and Reviewing now
+#     menubar-panel.png       300 wide, as tall as the panel: the desktop app's menu-bar panel (/panel), its tiles
+#                                        and the Your turn rows
 #   docs/development/make-screenshots.sh [--version vX.Y.Z] --themes light,dark,... out-dir
 #                             instead: the dashboard's top, 1240x900, in each of these themes (<id>.png)
 # The header shows the version, as a release shows it (v1.2.0): never a commit; each picture written is printed with
@@ -235,9 +235,9 @@ try:
 
         # the menu-bar panel, at the popover's width, as tall as it is; the app's "closed", so no refresh redraws it
         page.open(f"{base}/panel?t={token}&theme={THEME}")
-        page.wait("document.querySelectorAll('#panelBody .prow').length > 0")
+        page.wait("document.querySelectorAll('#panelBody .pr').length > 0")
         page.js("panelShown(false); 0")
-        shot("menubar-panel", 380, None, "document.querySelectorAll('#panelBody .pband').length === 3", header=False,
+        shot("menubar-panel", 300, None, "document.querySelectorAll('#panelBody .ptile').length === 4", header=False,
              tall="document.getElementById('page').offsetHeight")        # the height the page gives the app's panel
 
         # the next release is out: the update dialog, as its link opens it

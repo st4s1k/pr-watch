@@ -626,71 +626,114 @@ a.item:hover { background: var(--grey-bg); }
 #actList .item .what { overflow-wrap: anywhere; }
 #actList .item .when { font-variant-numeric: tabular-nums; }
 #activityPanel .pager { padding: 8px 0; border-bottom: 0; }
-/* /panel: this page in the menu-bar icon's panel, 380 px wide. The head (title, open the dashboard, the chip), the
-   controls in two rows, then the bands at most 5 rows each, a new release, and the links at the foot */
-.popen, .pbody, .pfoot { display: none; }
-body.panel .wrap { max-width: none; padding: 12px 12px 10px; }
-body.panel header { margin-top: 0; padding: 0 0 10px; gap: 8px 10px; }
-body.panel .owner, body.panel .hright, body.panel .tabrow, body.panel .grid, body.panel #pausedStrip, body.panel #powerBtn,
-body.panel .controls > .sep, body.panel .controls .auto { display: none; }
-body.panel .titlebox { flex: 1; }
-body.panel .popen { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; color: var(--muted); }
-body.panel .popen svg { width: 15px; height: 15px; }
-body.panel .popen:hover { color: var(--text); }
-body.panel .chip { order: 3; flex: 1 1 100%; box-shadow: none; border: 1px solid var(--line); }
-body.panel .controls { margin: 0 0 10px; padding: 8px; gap: 8px 6px; }
-body.panel .controls > button { padding: 6px 10px; }
-body.panel .chip { flex-wrap: wrap; row-gap: 4px; border-radius: 14px; }   /* a long state: the pill goes under it, right */
-body.panel .every { margin-left: auto; }
-.pswitches { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
-.pswitches .switch { padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; }
-.pswitches .autocount { display: none; }
-body.panel .pbody, body.panel .pfoot { display: block; }
-body.panel .strip, body.panel .banner { margin-bottom: 10px; }
-.pband { margin: 0 0 10px; }
-.pband > h2 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12.5px; }
-.pband.me > h2 { color: var(--me); }
-.prow { background: var(--panel); border-radius: 10px; box-shadow: var(--shadow); padding: 7px 10px; margin-bottom: 6px;
-  border-left: 3px solid var(--line); font-size: 13px; }
-.pband.me .prow { border-left-color: var(--me); } .pband.reviewing .prow { border-left-color: var(--blue); }
-.prow .ptop { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-.prow .num { flex: none; font-weight: 700; color: var(--muted); text-decoration: none; }
-.prow .num:hover { color: var(--blue); text-decoration: underline; }
-.prow .ptitle { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.prow .acts { flex: none; margin-left: auto; display: inline-flex; gap: 10px; }
-.prow .acts .linkbtn { font-size: 12.5px; padding: 0 2px; font-weight: 550; }
-.prow .acts a.linkbtn { text-decoration: none; } .prow .acts a.linkbtn:hover { text-decoration: underline; }
-.prow .acts .busy { opacity: .5; pointer-events: none; }
-.prow .acts .revnow:disabled { color: var(--muted); cursor: default; text-decoration: none; }
-.prow .acts .revnow svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
-.prow .why { margin-top: 2px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
-.pband.me .prow .why { color: var(--me); font-weight: 550; }
-.prow .pstep { display: flex; gap: 6px; margin-top: 2px; font-size: 12.5px; color: var(--blue); font-weight: 600; }
-.prow .pstep .age { margin-left: auto; font-weight: 500; }
-.prow .pbar { height: 3px; border-radius: 2px; background: var(--grey-bg); margin: 4px 0 2px; overflow: hidden; }
-.prow .pbar i { display: block; height: 100%; background: var(--blue); border-radius: 2px; }
-.prow .pdo { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pline { background: var(--panel); border-radius: 10px; box-shadow: var(--shadow); padding: 5px 10px; font-size: 12.5px; }
-.pline .pl { display: flex; align-items: baseline; gap: 6px; padding: 3px 0; color: inherit; text-decoration: none; min-width: 0; }
-.pline .pl:hover b { color: var(--blue); text-decoration: underline; }
-.pline .pos { flex: none; min-width: 12px; text-align: right; color: var(--muted); font-weight: 650; }
-.pline .now .pos, .pline .now .lwhy { color: var(--blue); }
-.pline .pos svg { width: 12px; height: 12px; vertical-align: -2px; }
-.pline b { flex: none; }
-.pline .lwhy { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pline > .lwhy { display: block; padding: 3px 0; }
-.pmore { display: inline-block; font-size: 12.5px; margin: 0 0 4px 2px; }
-.pnone { color: var(--muted); font-size: 13px; padding: 8px 10px; background: var(--panel); border-radius: 10px; box-shadow: var(--shadow); }
-.pupd { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 10px; border-radius: 10px;
-  background: var(--panel); box-shadow: var(--shadow); border-left: 3px solid var(--green); font-size: 13px; }
+/* /panel: this page in the menu-bar icon's panel, 300 px, small system type, like a native menu. Line 1: Power,
+   the state and its interval pill, Check now; four count tiles that pick the list under them (one line a row, its
+   actions on hover); then native-menu rows: the switches, the windows, Quit. Errors opens inside it */
+.ptool, .pbody, .pmenu, .perrview, .poffline { display: none; }
+body.panel { font: 12px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body.panel .wrap { max-width: none; padding: 0 0 4px; }
+body.panel header, body.panel .controls, body.panel .tabrow, body.panel .grid, body.panel #pausedStrip, body.panel #offStrip { display: none; }
+body.panel .ptool { display: flex; align-items: center; gap: 6px; padding: 8px 10px 6px; }
+body.panel #powerBtn { width: 26px; height: 22px; padding: 0; border-radius: 6px; }
+body.panel #powerBtn svg { width: 12px; height: 12px; }
+body.panel .chip { flex: 1; min-width: 0; gap: 5px; padding: 0; background: none; box-shadow: none; border-radius: 0; font-weight: 600; }
+body.panel .chip.red { background: none; }
+body.panel .chip .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+body.panel .chip .ring:not(.checking), body.panel .chip.manual .hand { display: none; }
+body.panel .chip .ring { width: 12px; height: 12px; }
+body.panel .chip .pdot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+body.panel .chip:has(.ring.checking) .pdot { display: none; }
+body.panel .chip .pdot.pause { width: 8px; height: 9px; border-radius: 0; background: none; color: var(--amber);
+  border-left: 3px solid; border-right: 3px solid; }
+body.panel .chip .pdot.off { background: var(--red); }
+body.panel .chip .ssince { color: var(--muted); font-weight: 450; white-space: nowrap; }
+body.panel .chip:not(.stale) .next { display: none; }
+body.panel .chip .next { font-size: 11px; }
+body.panel #everyBtn { padding: 1px 6px; font-size: 11px; font-weight: 550; color: var(--muted); }
+body.panel .ptool { position: relative; } body.panel .every { position: static; }   /* the menu: under the line, inside 300 px */
+body.panel #everyMenu { left: 10px; right: auto; top: calc(100% - 2px); }
+body.panel #runBtn { flex: none; height: 22px; padding: 0 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+body.panel #runBtn svg { width: 11px; height: 11px; margin-right: 4px; }
+body.panel #runBtn[aria-disabled="true"] { background: var(--grey-bg); border-color: var(--grey-bg); color: var(--muted); cursor: default; filter: none; }
+body.panel.poff #everyPick, body.panel.poff #runBtn, body.panel.poff .pbody, body.panel.poff #panelSwitches { display: none; }
+body.panel .poffline { padding: 2px 10px 8px; color: var(--muted); font-size: 11.5px; }
+body.panel.poff .poffline { display: block; }
+body.panel .strip, body.panel .banner { margin: 0 10px 6px; padding: 5px 8px; font-size: 11.5px; border-radius: 6px; }
+body.panel .pbody { display: block; }
+.ptiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 0 10px 6px; }
+.ptile { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 3px 7px 4px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); font-weight: 450; text-align: left; line-height: 1.25; }
+.ptile:hover { background: var(--panel); border-color: var(--muted); }
+.ptile b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ptile span { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.ptile.zero b { color: var(--muted); }
+.ptile.me:not(.zero) b { color: var(--me); }
+.ptile.blue b { color: var(--blue); }
+.ptile[aria-selected="true"] { border-color: var(--me); background: var(--me-bg); }
+.ptile[aria-selected="true"] span { color: var(--text); }
+.pcap { display: flex; justify-content: space-between; gap: 8px; padding: 2px 10px 3px; font-size: 10.5px; color: var(--muted); }
+.plist { padding-bottom: 4px; }
+.pr { display: flex; align-items: center; gap: 6px; min-height: 22px; padding: 2px 10px; cursor: pointer; overflow: hidden; }
+.pr:hover, .pr:focus-within { background: var(--panel); }
+.pr:focus-visible { outline-offset: -2px; }
+.pr .tag { flex: none; font-size: 10px; padding: 0 4px; border-radius: 3px; }
+.pr .ptitle { flex: 1; min-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr .pn { flex: none; font-size: 11px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pr .pn.blue { color: var(--blue); } .pr .pn.red { color: var(--red); } .pr .pn.amber { color: var(--amber); }
+.pr .pn.green { color: var(--green); } .pr .pn.grey { color: var(--muted); }
+.pr .pn svg { width: 10px; height: 10px; vertical-align: -1px; margin-right: 3px; }
+.pr .pn .pill { font-size: 10px; padding: 0 5px; margin: 0; }
+.pr .pacts { display: none; flex: none; gap: 4px; }
+.pr:hover .pacts, .pr:focus-within .pacts { display: flex; }
+.pr:hover .pn, .pr:focus-within .pn { display: none; }
+.pr.wide:hover .tag, .pr.wide:focus-within .tag { display: none; }   /* three buttons: room for them (its hover names the repo) */
+.pacts button, .pacts a { font: 500 10.5px -apple-system, system-ui, sans-serif; padding: 1px 6px; border-radius: 5px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); text-decoration: none; white-space: nowrap; line-height: 1.4; }
+.pacts button:hover, .pacts a:hover { background: var(--grey-bg); text-decoration: none; }
+.pacts button.revnow:not(:disabled), .pacts button.approve { background: var(--primary-bg); border-color: var(--primary-ink); color: var(--on-primary); font-weight: 600; }
+.pacts button:disabled { opacity: .6; }
+.pacts button svg { width: 10px; height: 10px; vertical-align: -1px; margin-right: 3px; }
+.pmore, .pnote { display: block; padding: 1px 10px 3px; font-size: 11px; }
+.pnote { color: var(--muted); }
+.pnone { color: var(--muted); font-size: 11.5px; padding: 2px 10px 8px; }
+.pnone a { color: var(--blue); }
+.pupd { display: flex; align-items: center; gap: 8px; margin: 0 10px 6px; padding: 4px 8px; border-radius: 6px;
+  background: var(--green-bg); font-size: 11.5px; }
 .pupd span { flex: 1; min-width: 0; } .pupd b { font-weight: 650; }
-.pupd button { flex: none; padding: 4px 12px; }
-body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-top: 8px;
-  border-top: 1px solid var(--line); }
-.pfoot a, .pfoot .linkbtn { font-size: 12.5px; font-weight: 550; text-decoration: none; padding: 2px 0; }
-.pfoot a:hover { text-decoration: underline; }
-.pfoot .badge { margin-left: 4px; }
-.pfoot #panelQuit { margin-left: auto; color: var(--red); }   /* it stops everything */
+.pupd button { flex: none; padding: 1px 8px; font-size: 11px; border-radius: 5px; }
+body.panel .pmenu { display: block; }
+.pgroup { border-top: 1px solid var(--line); padding: 4px 0; }
+.mi { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 22px; padding: 2px 10px; border: 0; border-radius: 0;
+  background: none; color: var(--text); font: 12.5px -apple-system, system-ui, sans-serif; font-weight: 400; text-align: left;
+  text-decoration: none; cursor: default; }
+.mi:hover, .mi:focus-visible { background: var(--hl-bg); color: var(--hl); outline: none; }
+.mi:active { transform: none; }
+.mi kbd { margin-left: auto; font: 11px -apple-system, system-ui, sans-serif; color: var(--muted); }
+.mi:hover kbd { color: inherit; }
+.mi .badge { min-width: 15px; height: 15px; font-size: 10px; padding: 0 4px; margin: 0; }
+#panelQuit { color: var(--red); }
+#panelQuit:hover { background: var(--red-bg); color: var(--red); }
+/* a switch row: its name at the left, the switch at the right; a click anywhere on the row flips it */
+body.panel #panelSwitches .switch { flex-direction: row-reverse; justify-content: space-between; font-weight: 400; }
+body.panel #panelSwitches .switch input { left: 0; width: 100%; height: 100%; }
+body.panel #panelSwitches .track { width: 24px; height: 14px; }
+body.panel #panelSwitches .track::after { top: 1px; left: 1px; width: 10px; height: 10px; }
+body.panel #panelSwitches .switch input:checked + .track::after { transform: translateX(10px); }
+body.panel #panelSwitches .autocount { display: none; }
+#panelPauseSw input:checked + .track { background: var(--amber); border-color: var(--amber); }
+/* Errors, inside the panel: Back, the open ones with their fix, Acknowledge and Copy details */
+body.panel.perr .ptool, body.panel.perr .poffline, body.panel.perr .pbody, body.panel.perr .pmenu,
+body.panel.perr .strip, body.panel.perr .banner { display: none; }
+body.panel.perr .perrview { display: block; }
+.perrhead { display: flex; align-items: baseline; gap: 8px; padding: 7px 10px 5px; border-bottom: 1px solid var(--line); }
+.perrhead b { font-size: 12px; } .perrhead span { color: var(--muted); font-size: 11px; }
+.perrhead button { padding: 0; border: 0; background: none; color: var(--blue); font-size: 11.5px; font-weight: 450; }
+.perr1 { padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.perr1 .what { font-weight: 600; overflow-wrap: anywhere; }
+.perr1 .pill { font-size: 10px; padding: 0 6px; margin-left: 6px; }
+.perr1 .fix { color: var(--muted); font-size: 11px; margin-top: 2px; overflow-wrap: anywhere; }
+.perr1 .pacts { display: flex; margin-top: 4px; }
+.perrfoot { padding: 6px 10px 8px; color: var(--muted); font-size: 11px; }
 /* What's new opened by itself: "Don't show this after updates", and a "?" saying how to turn it back on */
 .dialog .foot .wnoff { display: inline-flex; align-items: center; gap: 6px; }
 .dialog .foot .wnoff label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -707,7 +750,6 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
 <div class="wrap" id="page">
   <header>
     <div class="titlebox"><h1 id="title">{{TITLE}}</h1><span class="owner" id="owner"></span></div>
-    <a class="gear popen" id="panelOpen" title="Open the dashboard" aria-label="Open the dashboard"></a>
     <div class="chip grey" id="chip" title="">
       <svg class="ring" id="ring" viewBox="0 0 22 22" aria-hidden="true"><circle class="bg" cx="11" cy="11" r="8"/>
         <circle class="fg" id="ringFg" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"/></svg>
@@ -759,7 +801,14 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
   <div class="strip off" id="offStrip"><span id="offText"></span><span class="spacer"></span><button id="stripPower" class="power on"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg><span>Power on</span></button></div>
   <div class="strip" id="pausedStrip"><span id="pausedText"></span><span class="spacer"></span><button id="stripResume">Resume</button></div>
   <div class="banner" id="banner"></div>
+  <div class="ptool" id="panelTool"></div>
+  <div class="poffline">Nothing is checked, reviewed or updated until you power it on.</div>
   <div class="pbody" id="panelBody" aria-live="polite"></div>
+  <div class="perrview" id="panelErrView" aria-label="Errors">
+    <div class="perrhead"><button id="panelErrBack">‹ Back</button><b>Errors</b><span id="panelErrCount"></span></div>
+    <div id="panelErrList"></div>
+    <div class="perrfoot">All errors, also closed ones: <a id="panelErrAll">open the dashboard</a></div>
+  </div>
   <div class="tabrow"><nav class="tabs" id="tabs" aria-label="Repos"></nav>
     <span class="links">
       <button class="linkbtn" id="eventsLog" data-logs="events" title="What the watcher saw on GitHub, in the Logs window">Events log</button>
@@ -778,9 +827,18 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
       <section><h2>Recent</h2><div class="panel"><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav><div class="timeline" id="timeline"></div></div></section>
     </div>
   </div>
-  <nav class="pfoot" id="panelFoot" aria-label="More">
-    <a id="panelDash">Dashboard</a><button class="linkbtn" id="panelLogs" data-logs="events" title="What the watcher saw and what pr-watch did, in the Logs window">Logs</button><a id="panelErrors">Errors</a><a id="panelSettings">Settings</a><button class="linkbtn" id="panelQuit" title="Quit PR Watch: checks, reviews and updates stop until you open it again" hidden>Quit</button>
-  </nav>
+  <div class="pmenu" id="panelFoot" role="group" aria-label="More">
+    <div class="pgroup" id="panelSwitches">
+      <label class="switch mi" id="panelPauseSw" title="No PR checks or notifications until you switch it off (a pause for a set time: on the dashboard)"><input type="checkbox" id="panelPause"><span class="track"></span><span>Pause checks</span></label>
+    </div>
+    <div class="pgroup">
+      <a class="mi" id="panelDash">Open the dashboard<kbd>⌘D</kbd></a>
+      <button class="mi" id="panelLogs" data-logs="events" title="What the watcher saw and what pr-watch did, in the Logs window">Logs</button>
+      <button class="mi" id="panelErrors" title="The open errors, with their fix, here in the panel">Errors</button>
+      <a class="mi" id="panelSettings">Settings…<kbd>⌘,</kbd></a>
+    </div>
+    <div class="pgroup" id="panelQuitRow" hidden><button class="mi" id="panelQuit" title="Quit PR Watch: checks, reviews and updates stop until you open it again">Quit<kbd>⌘Q</kbd></button></div>
+  </div>
 </div>
 <div class="modal" id="settings">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
@@ -1141,6 +1199,18 @@ function renderChip() {
     + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "manual, only Check now checks until they start") : "")
     + (manual ? "\nManual: checks only when you press Check now" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
+  if (PANEL) panelChip(h, w, checking, manual);
+}
+function panelChip(h, w, checking, manual) {            // the panel's state, short: "Checking", "2 min ago", "Paused since 21:50"
+  const since = (word, iso) => `<b>${word}</b> <span class="ssince">since ${esc(when(iso))}</span>`;
+  const html = w.off ? since("Shut down", w.off.since)
+    : h.kind === "paused" ? since("Paused", h.since) + (h.until ? ` <span class="ssince">· until ${esc(when(h.until))}</span>` : "")
+    : checking && h.kind === "ok" ? "Checking"
+    : h.kind === "ok" ? esc(!w.lastFinished ? "no check yet" : manual ? "last check " + when(w.lastFinished) : ago(w.lastFinished) || "just now")
+    : esc($("chipText").textContent);
+  if ($("chipText").innerHTML !== html) $("chipText").innerHTML = html;
+  $("panelDot").className = "pdot" + (w.off ? " off" : h.kind === "paused" ? " pause" : "");
+  $("everyPick").hidden = !!(w.off || w.paused);          // paused or shut down: no interval
 }
 
 function renderHeader() {
@@ -1169,6 +1239,12 @@ function renderHeader() {
     $("runBtn").disabled = paused || !w.running;
     $("runBtn").title = off ? "Power on first" : paused || !w.running ? "Resume first" : "Check GitHub now and say what changed";
     $("runBtn").className = (paused || !w.running) && !off ? "" : "primary";   // off: the whole row is greyed
+    if (PANEL) {                                         // the panel: grey and quiet while paused, its hover says why
+      $("runBtn").disabled = false;
+      $("runBtn").className = "primary";
+      if (paused || !w.running) $("runBtn").setAttribute("aria-disabled", "true"); else $("runBtn").removeAttribute("aria-disabled");
+      if (paused) $("runBtn").title = "Paused: resume to check";
+    }
   }
   $("notify").checked = w.notify;
   const ar = state.autoReview || {enabled: true};
@@ -1284,7 +1360,8 @@ function renderPresets() {                             // the chip's pill says t
   const w = state.watcher, hours = (state.autoReview || {}).hours || {}, every = Number(w.interval);
   const night = !!w.afterHours;                          // outside the working hours: the after-hours interval is in force
   const after = Number(hours.afterEvery ?? 3600), shown = night ? Number(w.afterHours.every) : every, short = hoursShort(hours);
-  $("everyBtn").innerHTML = `${night ? MOON : ""}${esc((night ? "after hours · " : "") + everyText(shown) + (short && !night ? " · " + short : ""))}<span class="caret" aria-hidden="true">▾</span>`;
+  // the panel's line is 300 px: its moon alone says after hours
+  $("everyBtn").innerHTML = `${night ? MOON : ""}${esc((night && !PANEL ? "after hours · " : "") + everyText(shown) + (short && !night ? " · " + short : ""))}<span class="caret" aria-hidden="true">▾</span>`;
   $("everyBtn").classList.toggle("night", night);
   const both = short ? `\nWorking hours ${hours.window}: ${every ? "every " + timeText(every) : "manual"} · after hours: ${after ? "every " + timeText(after) : "manual"}` : "";
   const until = night && hoursWait() ? ` ${hoursWait()}` : "";
@@ -1679,12 +1756,7 @@ function mineCard(pr, s = mineState(pr)) {
     if (left) hint = `<span class="pushhint">Fixed ${left === 1 ? "it" : "them"}? Commit and push${pushNext(pr)}</span>`;   // the review reads GitHub, not the Mac
   } else if (r) byline += ` · pushed since the review of ${short(r.head)}` + (s.kind === "unreviewed" ? `: <b>Review now</b> reviews ${short(pr.head)}` : "");
   const said = reviewMineSaid[key] ? `<div class="bgline refused"><span class="meta">${esc(reviewMineSaid[key])}</span></div>` : "";
-  const button = reviewMinePending.has(key) && !running ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
-    : inLine && !pushing && !sentAhead(q) && bg.active && q.why === "auto" && hoursOn() ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this one next, ahead of your others in the queue (the others' reviews still go first)">Go first</button>`
-    : running ? (open ? "" : `<button class="linkbtn stop" data-bg="${esc(key)}" data-bg-act="review-stop" title="End this review now: its session closes (it stops by itself at ${esc(when(b.endsAt))})">Stop</button>`)
-    : inLine && !pushing && (sentAhead(q) || q.why === "auto" && hoursOn()) ? ""   // in line outside the hours: Review now starts it
-    : bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this PR in private now, in the background: the findings show here, nothing goes to GitHub">Review now</button>`
-    : !bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" disabled title="Private reviews run in the background: ${esc(bg.why || "they are off")}">Review now</button>` : "";
+  const button = mineButton(pr, s, open);
   const whenText = pushing && !(q.why === "hours" || (state.watcher || {}).afterHours)   // the wait's end ticks on (tick())
     ? `#${pr.number} · <span data-minequiet="${esc(q.quietUntil)}" data-short>${esc(s.when.replace(/^#\d+ · /, ""))}</span>` : esc(s.when);
   const findings = r && !running ? findingsHtml(pr) : "", copyAll = r && !running && (r.findings || []).some(f => !f.mark)
@@ -1694,6 +1766,16 @@ function mineCard(pr, s = mineState(pr)) {
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>
       <span class="state ${s.colour}">${s.word}</span><span class="mwhen">${whenText}</span>${button ? `<span class="acts">${button}</span>` : ""}</div>${open
     ? `<div class="byline">${byline}</div>${behindHtml(pr)}${said}${b ? bgHtml(pr) : ""}${findings}${hint || copyAll ? `<div class="foot">${hint}${copyAll}</div>` : ""}` : ""}</div>`;
+}
+function mineButton(pr, s, open) {                     // its card's button: Review now, Go first or Stop (the panel's row too)
+  const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, bg = state.background || {};
+  const running = b && b.phase === "reviewing", inLine = q && !running, pushing = inLine && q.pushes && q.quietUntil;
+  return reviewMinePending.has(key) && !running ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
+    : inLine && !pushing && !sentAhead(q) && bg.active && q.why === "auto" && hoursOn() ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this one next, ahead of your others in the queue (the others' reviews still go first)">Go first</button>`
+    : running ? (open ? "" : `<button class="linkbtn stop" data-bg="${esc(key)}" data-bg-act="review-stop" title="End this review now: its session closes (it stops by itself at ${esc(when(b.endsAt))})">Stop</button>`)
+    : inLine && !pushing && (sentAhead(q) || q.why === "auto" && hoursOn()) ? ""   // in line outside the hours: Review now starts it
+    : bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" data-revmine="${esc(key)}" title="Review this PR in private now, in the background: the findings show here, nothing goes to GitHub">Review now</button>`
+    : !bg.active && !(r && pr.current) ? `<button class="linkbtn revnow" disabled title="Private reviews run in the background: ${esc(bg.why || "they are off")}">Review now</button>` : "";
 }
 function mineQuietText(until) {                       // "Queued · waits until you stop pushing · starts 16:07"
   if (Date.parse(until) <= Date.now()) return "Queued · starts next";
@@ -1878,18 +1960,6 @@ function lineRow({pr, running, again, n}, i) {         // one row of the line: i
     + (pr.lines != null ? `<span class="lines"> · ${pr.lines} lines</span>` : "")
     + `</div><div class="when lwhy">${esc(lineWhy(pr, running, again))}</div></div></${pr.stub ? "div" : "a"}>`;
 }
-function panelLine() {                                  // the menu-bar panel: the same line, compact; a row opens its card
-  const entries = lineEntries(), note = lineNote(), today = lineToday();
-  const rows = entries.slice(0, PANEL_ROWS).map(({pr, running, again, n}) =>
-    `<${pr.stub ? "div" : "a"} class="pl${running ? " now" : ""}"${pr.stub ? "" : ` href="${panelAt(lineHash(pr))}" title="Its card on the dashboard"`}>`
-    + `<span class="pos">${running ? ICON.spinner : n}</span><b>${esc(pr.repo)} #${pr.number}</b>`
-    + `<span class="lwhy">${esc(lineWhy(pr, running, again))}</span></${pr.stub ? "div" : "a"}>`).join("");
-  const more = entries.length - PANEL_ROWS;
-  return `<div class="pband line"><h2>Review queue</h2><div class="pline">${rows || '<span class="lwhy">Nothing queued</span>'}`
-    + (more > 0 ? `<a class="pmore" href="${panelAt()}">and ${more} more</a>` : "")
-    + [note && entries.length ? note : "", today].filter(Boolean).map(t => `<div class="lwhy">${esc(t)}</div>`).join("") + "</div></div>";
-}
-
 function renderTimeline() {                           // newest first (the server sorts), 5 a page
   const all = (state.timeline || []).filter(item => tab === "all" || tab === MINE_TAB || item.repo === tab || (item.text || "").startsWith(tab + " "));
   const view = pageSlice(all, recentPage, RECENT_PER_PAGE);
@@ -2064,7 +2134,8 @@ function remember() {                                   // the focused element, 
   const el = document.activeElement;
   if (!el || el === document.body) return null;
   const attr = ["data-auto-repo", "data-bg", "data-term", "data-action", "data-tab", "data-page",
-    "data-err-ack", "data-err-copy", "data-act-page", "data-act-open"].find(a => el.hasAttribute(a));
+    "data-err-ack", "data-err-copy", "data-act-page", "data-act-open"].concat(PANEL ? ["data-tile", "data-url", "data-revnow",
+    "data-revmine", "data-approve", "data-copy", "data-rebase", "data-perr-ack", "data-perr-copy"] : []).find(a => el.hasAttribute(a));
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
 }
 function keepFocus(saved) {                            // after a re-render: the twin of what had the focus
@@ -2125,6 +2196,7 @@ document.addEventListener("keydown", e => {
     else { open.forEach(b => openLine(b.closest(".rline"), false)); open[open.length - 1].focus(); }
   }
   else if (errorsOpen()) closeErrors();
+  else if (panelErrOpen) panelErrors(false);
   else if (activityOpen()) closeActivity();
   else return;                                            // nothing to close: in the app's panel, it closes the panel
   e.preventDefault();
@@ -2251,7 +2323,7 @@ async function act(action, control, extra = {}, early = null) {
 
 let runBusy = false;
 async function checkNow() {                            // spinner at once; the toast says what the check did
-  if (runBusy) return;
+  if (runBusy || $("runBtn").getAttribute("aria-disabled") === "true") return;   // the panel's grey Check now: paused
   runBusy = true;
   const b = $("runBtn");
   b.disabled = true; b.innerHTML = ICON.spinner + "Checking…";
@@ -2267,8 +2339,8 @@ async function checkNow() {                            // spinner at once; the t
   }
 }
 
-function resume() {                                   // the button and the chip change at once; a check starts (not in Manual)
-  act("resume", $("pauseBtn"), {}, w => {
+function resume(control = $("pauseBtn")) {            // the button and the chip change at once; a check starts (not in Manual)
+  act("resume", control, {}, w => {
     const manual = Number(w.interval) === 0;
     Object.assign(w, {paused: null, running: true, asked: !manual});
     if (state.health && state.health.kind === "paused")   // how GitHub was is not known here: grey until the answer
@@ -2341,7 +2413,7 @@ async function setEvery(seconds, after) {              // a preset: rewrites and
 async function endSession(button) {                     // Stop asks first: the pass is lost; Close does not
   const [repo, pr] = button.dataset.bg.split("#"), action = button.dataset.bgAct;
   if (action === "review-stop") {
-    const choice = await ask({title: `Stop the review of ${repo} #${pr}?`, sub: button.closest(".minecard")
+    const choice = await ask({title: `Stop the review of ${repo} #${pr}?`, sub: button.closest(".minecard") || "mine" in button.dataset
       ? "Its session closes; nothing of it was on GitHub. Review now on My PRs starts a new private review."
       : "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass.",
       buttons: [{label: "Cancel", value: "cancel"}, {label: "Stop", value: "stop", danger: true}], focus: "cancel"});
@@ -2365,7 +2437,7 @@ async function reviewNow(button) {                      // in line for a backgro
 $("powerBtn").onclick = powerOrShutDown;
 $("stripPower").onclick = powerOn;
 $("pauseBtn").onclick = pauseOrResume;
-$("stripResume").onclick = resume;
+$("stripResume").onclick = () => resume();
 $("runBtn").onclick = checkNow;
 $("notify").onchange = e => act(e.target.checked ? "notify-on" : "notify-off", $("notifySw"));
 $("autoReview").onchange = e => act(e.target.checked ? "auto-review-on" : "auto-review-off", $("autoSw"));
@@ -2510,12 +2582,16 @@ function closeErrors() {
 }
 async function loadErrors() {
   try { showErrors(await (await fetch("/api/errors" + Q, {cache: "no-store"})).json()); }
-  catch (failure) { if (!errorsData) $("errList").innerHTML = '<div class="errempty">The dashboard did not answer.</div>'; }
+  catch (failure) {
+    if (errorsData) return;
+    $("errList").innerHTML = '<div class="errempty">The dashboard did not answer.</div>';
+    if (PANEL) $("panelErrList").innerHTML = '<div class="pnone">The dashboard did not answer.</div>';
+  }
 }
 function showErrors(data) {                             // redrawn only when something changed: the keyboard stays put
   if (state && data.summary) { state.errors = data.summary; renderErrorsBtn(); }
   if (errorsData && JSON.stringify(data.errors) === JSON.stringify(errorsData.errors)) return;
-  errorsData = data; drawErrors();
+  errorsData = data; drawErrors(); drawPanelErrors();
 }
 function errorRow(r) {
   const [colour, name] = SEVERITY[r.severity] || SEVERITY.error;
@@ -2574,6 +2650,7 @@ async function ackErrors(ids) {                         // ids: those rows; null
 }
 function copyError(id) {                                // the row as text; without clipboard access, selected for ⌘C
   const r = (errorsData.errors || []).find(e => e.id === id), box = document.querySelector(`[data-err-details="${CSS.escape(id)}"]`);
+  if (PANEL) { if (r) copyText(r.text, "the details"); return; }   // the panel: no Details box of its own to select
   const fallback = () => {
     try {
       box.open = true; errOpenDetails.add(id);
@@ -2744,9 +2821,11 @@ async function loadLive() {                           // the reviewing cards of 
 }
 setInterval(loadLive, 3000);
 
-// ---------- /panel: the menu-bar icon's panel. The same state, controls and actions as the page; only its rows ----------
-const PANEL_ROWS = 5;                                   // a band's rows; the rest: "and 3 more", the dashboard
+// ---------- /panel: the menu-bar icon's panel. The same state, controls and actions as the page, compact ----------
+const PANEL_ROWS = 5;                                   // a list's rows; the rest: "+3 more", the dashboard
 let panelHidden = false;                                // the app closed the panel: nothing is asked meanwhile
+let panelPick = "me";                                   // the tile picked: what the list under the tiles shows
+let panelErrOpen = false, panelErrRead = 0;             // Errors, inside the panel; when its list was last read
 function panelAsleep() { return PANEL && (panelHidden || document.hidden); }
 function bridge(message) {                              // the desktop app's panel: its size, Quit (a browser has none)
   const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.panel;
@@ -2758,31 +2837,57 @@ window.panelShown = on => {                             // the app, as it opens 
   if (on && !busy && !dialogBusy && !runBusy) load();
 };
 function panelAt(hash) { return "/" + Q + (hash ? "#" + hash : ""); }   // the dashboard: the app opens it in its window
-function panelRow(pr, line, action) {
-  return `<div class="prow"><div class="ptop"><span class="tag">${esc(pr.repo)}</span>`
-    + `<a class="num" href="${esc(pr.url)}" target="_blank" rel="noopener" title="Open on GitHub">#${pr.number}</a>`
-    + `<span class="ptitle" title="${esc(pr.title)}">${esc(pr.title)}</span>${action ? `<span class="acts">${action}</span>` : ""}</div>${line}</div>`;
+const GITHUB_LINK = pr => pr.url ? `<a href="${esc(pr.url)}" target="_blank" rel="noopener" title="Open it on GitHub">GitHub ↗</a>` : "";
+function panelPr(pr, right, acts) {                     // one line: repo, title, #N (or its state); on hover its actions
+  const wide = (acts.match(/<button/g) || []).length > 1 || / · comments only/.test(acts);
+  return `<div class="pr${wide ? " wide" : ""}" ${pr.url ? `data-url="${esc(pr.url)}" tabindex="0"` : ""} title="${esc(pr.repo)} #${pr.number}: ${esc(pr.title || "")}">`
+    + `<span class="tag">${esc(pr.repo)}</span><span class="ptitle">${esc(pr.title || "#" + pr.number)}</span>`
+    + `<span class="pn${right.colour ? " " + right.colour : ""}">${right.html}</span>`
+    + `<span class="pacts">${acts}${GITHUB_LINK(pr)}</span></div>`;
 }
-function panelWhy(text, pr) {
-  const short = fileNames(text);
-  return `<div class="why"${short !== String(text ?? "") ? ` title="${esc(text)}"` : ""}>${esc(short)}${ageHtml(pr)}</div>`;
-}
-function panelStep(pr) {                                // Step 4 of 6 · its name, a thin bar, what it does, since when
-  const lock = pr.lock || {}, changed = lock.changedAt || (pr.background || {}).startedAt;
-  const what = lock.step ? `Step ${lock.step} of ${lock.of}${lock.name ? " · " + lock.name : ""}`
-    : pr.liveLock ? "Reviewing now" : (pr.background || {}).asking ? "May be waiting for your answer" : "Starting in the background";
-  const done = lock.step && lock.of ? Math.round(100 * Math.min(lock.step, lock.of) / lock.of) : 0;
-  const detail = [lock.detail, lock.waiting ? "waiting for: " + lock.waiting : ""].filter(Boolean).join(" · ");
-  return `<div class="pstep"><span>${esc(what)}</span><span class="age" data-age="${esc(changed || "")}">${esc(ago(changed))}</span></div>`
-    + `<div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${done}"><i style="width: ${done}%"></i></div>`
-    + (detail ? `<div class="pdo" title="${esc(detail)}">${esc(detail)}</div>` : "");
-}
-function panelBand(cls, title, list, row, empty) {
-  if (!list.length && !empty) return "";
-  const more = list.length - PANEL_ROWS;
-  return `<div class="pband ${cls}"><h2>${esc(title)}${list.length ? ` <span class="badge ${cls === "me" ? "me" : "quiet"}">${list.length}</span>` : ""}</h2>`
-    + (list.length ? list.slice(0, PANEL_ROWS).map(row).join("") : `<div class="pnone">${esc(empty)}</div>`)
-    + (more > 0 ? `<a class="pmore" href="${panelAt()}">and ${more} more</a>` : "") + "</div>";
+function panelLists() {                                 // the four tiles' lists, as the dashboard orders them
+  const prs = allPrs(), bg = state.background || {}, key = p => `${p.repo}#${p.number}`;
+  const me = prs.filter(p => p.turn === "me").sort((a, b) => a.lines - b.lines || a.number - b.number)   // smallest first
+    .concat(prs.filter(p => p.turn === "ready"));       // ready for your approval: yours to approve
+  const line = lineEntries(), running = line.filter(e => e.running).map(e => e.pr);
+  const reviewing = running.concat(prs.filter(p => p.turn === "reviewing" && !running.some(r => key(r) === key(p))));
+  const queued = line.filter(e => !e.running);
+  const mine = (state.myPrs || []).map(pr => ({pr, s: mineState(pr)})).sort((a, b) => a.s.rank - b.s.rank);
+  const meRow = pr => {
+    const failing = (pr.ci || {}).failing || [], c = failing.find(x => x.required) || failing[0];
+    const asked = sentAhead(pr.queued) && !(pr.queued || {}).quietUntil && bg.active;
+    return panelPr(pr, pr.turn === "ready" ? {html: "ready", colour: "green"}
+      : c ? {html: `<span class="pill ${c.required ? "red" : "amber"}">${esc(c.name)}</span>`} : {html: "#" + pr.number},
+      approveHtml(pr) + reviewNowHtml(pr, asked, "Review now"));
+  };
+  const reviewRow = pr => {
+    const b = pr.background || {}, lock = pr.lock || b.progress || {}, here = b.phase === "reviewing" && !pr.stub;
+    const step = lock.step && lock.of ? `step ${lock.step}/${lock.of}` : b.asking ? "may ask you" : "starting";
+    return panelPr(pr, {html: ICON.spinner + esc(step), colour: "blue"}, here
+      ? `<button class="stop" data-bg="${esc(key(pr))}" data-bg-act="review-stop"${pr.mine ? " data-mine" : ""} title="End this review now: its session closes">Stop</button>` : "");
+  };
+  const queuedRow = ({pr, n}) => {
+    const q = pr.queued || {}, place = n === 1 ? "next" : ordinal(n);
+    const go = pr.mine ? (!(q.pushes && q.quietUntil) && !sentAhead(q) && bg.active && q.why === "auto" && hoursOn()
+      ? `<button class="revnow" data-revmine="${esc(key(pr))}" title="Review this one next, ahead of your others in the queue (the others' reviews still go first)">Go first</button>` : "")
+      : reviewNowHtml(pr, false, "Review now").includes(">Go first<") ? reviewNowHtml(pr, false, "Review now") : "";
+    return panelPr(pr, {html: esc(place)}, go);
+  };
+  const mineRow = ({pr, s}) => {
+    const r = pr.review, open = r && pr.current && (r.findings || []).some(f => !f.mark);
+    const copy = open ? `<button data-copy="${esc(key(pr))}" title="The open findings as one prompt, to paste into a coding assistant session open in this repo">Copy prompt</button>`
+      : pr.behindMain ? `<button data-rebase="${esc(key(pr))}" title="A prompt that updates the branch and pushes it, to paste into a session open in this repo">Copy prompt</button>` : "";
+    return panelPr(pr, {html: s.word.replace(/^(<svg[\s\S]*?<\/svg>)?(.)/, (m, svg, c) => (svg || "") + c.toLowerCase()), colour: s.colour},
+      copy + mineButton(pr, s, false).replace(/class="linkbtn /g, 'class="').replace("data-bg-act=", "data-mine data-bg-act="));
+  };
+  return {
+    me: {name: "your turn", list: me, row: meRow, cap: `Your turn · ${me.length}`, hint: "click a row: GitHub"},
+    reviewing: {name: "reviewing", list: reviewing, row: reviewRow, cap: `Reviewing now · ${reviewing.length}`, hint: "Stop ends the pass"},
+    queued: {name: "queued", list: queued, row: queuedRow, cap: `Queued · ${queued.length}`, hint: "next first",
+      notes: [queued.length ? lineNote() : "", lineToday()].filter(Boolean)},
+    mine: {name: "my PRs", list: mine, row: mineRow, cap: `My PRs · ${mine.length} · private reviews`, hint: "nothing goes to GitHub",
+      more: "my-prs"},
+  };
 }
 function panelUpdate() {                                // a new release: its first change, and the page's Update
   const u = state.update || {};
@@ -2793,7 +2898,7 @@ function panelUpdate() {                                // a new release: its fi
     + `<button class="primary" id="panelUpd">Update</button></div>`;
 }
 function renderPanel() {
-  const body = $("panelBody");
+  const body = $("panelBody"), saved = remember();   // a refresh keeps the keyboard where it was
   if (state.configured === false) {
     body.innerHTML = `<div class="pnone">Not set up yet. <a href="/setup${Q}">Open the setup</a></div>`;
   } else if (state.loading) {
@@ -2801,30 +2906,79 @@ function renderPanel() {
   } else if (!(state.repos || []).length) {
     body.innerHTML = `<div class="pnone">No repos watched yet. <a href="${panelAt("settings")}">Open Settings</a></div>`;
   } else {
-    const prs = allPrs(), w = state.watcher || {};
-    const me = prs.filter(p => p.turn === "me").sort((a, b) => a.lines - b.lines || a.number - b.number);   // smallest first
-    const reviewing = prs.filter(p => p.turn === "reviewing");
-    const ready = prs.filter(p => p.turn === "ready");
-    const asOf = w.lastFinished || state.fetchedAt;
-    const bg = state.background || {};
+    const lists = panelLists(), findings = withFindings();
+    const tile = (id, cls, tip) => {
+      const n = lists[id].list.length;
+      return `<button class="ptile ${cls}${n ? "" : " zero"}" role="tab" data-tile="${id}" aria-selected="${panelPick === id}"`
+        + ` title="${esc(tip)}"><b>${n}</b><span>${esc(lists[id].name)}</span></button>`;
+    };
+    const pick = lists[panelPick], more = pick.list.length - PANEL_ROWS;
     body.innerHTML = panelUpdate()
-      + panelBand("me", "Your turn", me, pr => panelRow(pr, panelWhy(pr.reason, pr),
-          reviewNowHtml(pr, sentAhead(pr.queued) && !pr.queued.quietUntil && bg.active, "Review")),
-        "Nothing waits for you" + (asOf ? ` (as of ${when(asOf)})` : ""))
-      + panelBand("ready", "Ready for your approval", ready, pr => panelRow(pr, panelWhy("nothing outstanding at " + pr.head, pr), approveHtml(pr)))
-      + panelBand("reviewing", "Reviewing now", reviewing, pr => panelRow(pr, panelStep(pr),
-          (pr.background || {}).phase === "reviewing" && LOCAL_PAGE
-            ? `<a class="linkbtn" href="${panelAt(`${encodeURIComponent(pr.repo)}/${pr.number}/terminal`)}" title="This Claude session in a terminal, on the dashboard">Terminal</a>`
-            : `<a class="linkbtn" href="${panelAt(`${encodeURIComponent(pr.repo)}/${pr.number}`)}" title="Its card on the dashboard">Open</a>`))
-      + panelLine();
+      + `<div class="ptiles" role="tablist" aria-label="Show">`
+      + tile("me", "me", "PRs waiting for you: their list here")
+      + tile("reviewing", "", "The pass running now: its list here")
+      + tile("queued", "", "What reviews next, in order: its list here")
+      + tile("mine", findings ? "blue" : "", findings ? `${findings} with open findings` : "Your open PRs and their private review: their list here")
+      + "</div>"
+      + (pick.list.length ? `<div class="pcap"><span>${esc(pick.cap)}</span><span>${esc(pick.hint)}</span></div>`
+        + `<div class="plist" role="tabpanel">${pick.list.slice(0, PANEL_ROWS).map(pick.row).join("")}`
+        + (more > 0 ? `<a class="pmore" href="${panelAt(pick.more)}" title="All of them, on the dashboard">+${more} more</a>` : "")
+        + "</div>" : "")
+      + (pick.notes || []).map(t => `<div class="pnote">${esc(t)}</div>`).join("");
+    body.querySelectorAll("[data-tile]").forEach(b => b.onclick = () => { panelPick = b.dataset.tile; renderPanel(); });
+    body.querySelectorAll(".pr[data-url]").forEach(row => {   // the row opens the PR on GitHub, its buttons do their own
+      row.onclick = e => { if (!e.target.closest("button, a")) window.open(row.dataset.url, "_blank", "noopener"); };
+      row.onkeydown = e => { if (e.key === "Enter" && e.target === row) window.open(row.dataset.url, "_blank", "noopener"); };
+    });
     body.querySelectorAll("[data-revnow]").forEach(button => button.onclick = () => reviewNow(button));
+    body.querySelectorAll("[data-revmine]").forEach(button => button.onclick = () => reviewMine(button));
     body.querySelectorAll("[data-approve]").forEach(button => button.onclick = () => approvePr(button));
+    body.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
+    body.querySelectorAll("[data-copy]").forEach(button => button.onclick = () => copyPrompt(button));
+    body.querySelectorAll("[data-rebase]").forEach(button => button.onclick = () => {
+      const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.rebase);
+      if (pr && pr.behindMain) copyText(rebasePrompt(pr.behindMain), "the prompt");
+    });
     if ($("panelUpd")) $("panelUpd").onclick = showUpdate;
   }
-  renderErrorsBtn();                                    // the foot's Errors: the page's button, its badge too
+  renderErrorsBtn();                                    // the menu's Errors: the page's button, its badge too
   const errors = $("errorsBtn").innerHTML;
   if ($("panelErrors").innerHTML !== errors) $("panelErrors").innerHTML = errors;
   $("panelErrors").setAttribute("aria-label", $("errorsBtn").getAttribute("aria-label"));
+  const w = state.watcher || {};
+  $("panelPause").checked = !!w.paused || (!w.running && !w.off);   // stopped: on, and switching it off resumes
+  document.body.classList.toggle("poff", !!w.off);
+  if (panelErrOpen && Date.now() - panelErrRead > 9000) { panelErrRead = Date.now(); loadErrors(); }   // the 10 s refresh
+  keepFocus(saved);
+  panelSize();
+}
+function drawPanelErrors() {                            // the open ones, newest first, each with its fix and buttons
+  if (!PANEL) return;
+  const open = ((errorsData || {}).errors || []).filter(r => !isResolved(r));
+  $("panelErrCount").textContent = errorsData ? `${open.length} open` : "";
+  const html = !errorsData ? '<div class="pnone">Reading…</div>' : !open.length ? '<div class="pnone">No open errors.</div>'
+    : open.map(r => {
+      const [colour, name] = SEVERITY[r.severity] || SEVERITY.error;
+      const times = r.count === 1 ? `once, ${when(r.lastSeen)}` : `${r.count} times since ${when(r.firstSeen)}`;
+      return `<div class="perr1"><div class="what">${esc(r.message)}<span class="pill ${colour}">${name.toLowerCase()}</span></div>`
+        + `<div class="fix">${esc(times)} · ${esc(r.source)}${r.fixHint ? ". " + esc(r.fixHint) : ""}</div>`
+        + `<div class="pacts"><button data-perr-ack="${esc(r.id)}">Acknowledge</button><button data-perr-copy="${esc(r.id)}">Copy details</button></div></div>`;
+    }).join("");
+  if ($("panelErrList").innerHTML !== html) {
+    const saved = remember();
+    $("panelErrList").innerHTML = html;
+    $("panelErrList").querySelectorAll("[data-perr-ack]").forEach(b => b.onclick = () => ackErrors([b.dataset.perrAck]));
+    $("panelErrList").querySelectorAll("[data-perr-copy]").forEach(b => b.onclick = () => copyError(b.dataset.perrCopy));
+    keepFocus(saved);
+    if (panelErrOpen && !$("panelErrView").contains(document.activeElement)) $("panelErrBack").focus();   // its row went
+  }
+  panelSize();
+}
+function panelErrors(open) {                            // Errors inside the panel; Back (or Esc) returns
+  panelErrOpen = open;
+  document.body.classList.toggle("perr", open);
+  if (open) { drawPanelErrors(); panelErrRead = Date.now(); loadErrors(); $("panelErrBack").focus(); }
+  else $("panelErrors").focus();
   panelSize();
 }
 function panelSize() {                                  // the app's panel takes the page's height (a dialog, the pill's menu: room for it)
@@ -2837,19 +2991,28 @@ function panelSize() {                                  // the app's panel takes
 }
 if (PANEL) {
   document.body.classList.add("panel");
-  const row = $("controls"), switches = document.createElement("div");
-  row.prepend($("runBtn"), $("pauseBtn"));            // Check now, Pause; then the switches (the interval: the chip's pill)
-  switches.className = "pswitches";
-  switches.append($("autoSw"), $("notifySw"));
-  row.append(switches);
-  $("panelOpen").innerHTML = ICON.ext;
-  $("panelOpen").href = $("panelDash").href = panelAt();
-  $("panelErrors").href = panelAt("errors");
+  $("panelTool").append($("powerBtn"), $("chip"), $("runBtn"));   // Power at the far left, Check now at the far right
+  const dot = document.createElement("span");
+  dot.className = "pdot"; dot.id = "panelDot"; dot.setAttribute("aria-hidden", "true");
+  $("chip").insertBefore(dot, $("chipText"));
+  [$("autoSw"), $("notifySw")].forEach(sw => { sw.classList.add("mi"); $("panelSwitches").append(sw); });
+  $("panelPause").onchange = e => e.target.checked ? act("pause", $("panelPauseSw"), {}, pausing(0)) : resume($("panelPauseSw"));
+  $("panelDash").href = panelAt();
+  $("panelErrAll").href = panelAt("errors");
   $("panelSettings").href = panelAt("settings");
+  $("panelErrors").onclick = () => panelErrors(true);
+  $("panelErrBack").onclick = () => panelErrors(false);
   if (bridge({height: 480})) {                            // the app's panel: Quit is the app's
-    $("panelQuit").hidden = false;
+    $("panelQuitRow").hidden = false;
     $("panelQuit").onclick = () => bridge("quit");
   }
+  addEventListener("keydown", e => {                    // the menu's shortcuts, while the panel is open
+    if (!e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    const to = {d: "panelDash", ",": "panelSettings", q: "panelQuit"}[e.key.toLowerCase()];
+    if (!to || (to === "panelQuit" && $("panelQuitRow").hidden)) return;
+    e.preventDefault();
+    $(to).click();
+  });
   new ResizeObserver(panelSize).observe($("page"));
   new MutationObserver(panelSize).observe($("dialog"), {attributes: true, attributeFilter: ["class"]});
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !panelHidden) window.panelShown(true); });

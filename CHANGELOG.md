@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The menu-bar panel, compact
+- **Changed** The menu-bar panel is 300 px wide, in small system type: the power button at the left, the state and
+  its interval pill, and Check now at the right (grey while paused).
+- **Added** Four counts in the panel (your turn, reviewing, queued, my PRs); a click on one shows its PRs, one line
+  each, and opens nothing.
+- **Added** A PR's row shows its card's buttons on hover (Review now, Go first, Approve, Stop, Copy prompt) and
+  GitHub ↗; a click on the row opens the PR on GitHub.
+- **Added** Errors open inside the panel, with Acknowledge and Copy details; the Shut down question shows there too.
+- **Changed** Below them, menu rows: Pause checks, Automatic review and Notifications switches, then Open the
+  dashboard (⌘D), Logs, Errors, Settings… (⌘,) and a red Quit (⌘Q). Shut down shows only the state and the menu.
+
 ## v1.47.3 · 2026-10-02
 
 ### "Queue", never "line"

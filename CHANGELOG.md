@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### No approval on a branch that must be updated first
+- **Fixed** A review no longer approves a PR that conflicts with main or whose Stale main check is red: the push that
+  updates the branch would dismiss that approval. The review is still posted; the triage note says "Nothing
+  outstanding in the code. Approval after the branch is updated (conflicts with main / Stale main red)". No change
+  request for it, the lock comes off as always, and the card stays under Author must fix.
+- **Changed** With Approve by itself off, such a PR gets no "ready for approval" either, so it does not show under
+  Ready for your approval.
+- **Added** The review after the author's update compares the PR's own commits with `git range-diff`: unchanged
+  (and no merge commit), it checks only the rebase and how the conflict was resolved, not the whole PR again.
+
 ## v1.53.0 · 2026-10-02
 
 ### My PRs rebase themselves when main moves

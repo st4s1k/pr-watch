@@ -236,8 +236,15 @@ While a session runs, it follows the watcher live with a background monitor on `
 - `bin/watch-prs.py start-pass <repo> <pr> <session>` claims the PR, posts the reviewing lock, starts its status loop
   and prints what the pass needs.
 - `bin/watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment] [--note <file>]`
-  pushes the finished status, takes the lock off, posts the verdict and the triage note, marks the head and releases
+  `[--conflicts <file,file>]` pushes the finished status, takes the lock off, posts the verdict and the triage note, marks the head and releases
   the claim. A verdict the PR's settings forbid (below) is refused with exit 4, and nothing is done.
+- **No approval on a branch that must be updated first.** While the PR conflicts with main (on GitHub; while GitHub has no answer
+  yet, the pass's own trial merge: `--conflicts <file,file>`) or its Stale main check is red, `end-pass` posts no approval and
+  no "ready for approval": the push that updates the branch would dismiss it. The review is posted as always; the
+  triage note says "Nothing outstanding in the code. Approval after the branch is updated (conflicts with main /
+  Stale main red)", and the card stays under Author must fix. Never a change request for it. The pass after the
+  author's push: `start-pass` compares the PR's own patches with `git range-diff`; unchanged (and no merge commit),
+  the pass checks only the rebase and the conflict's resolution, then approves as usual.
 - A step of `end-pass` that fails is one record in the Errors panel, with the PR's link and what to do. A lock it
   could not take off is critical: a check 2 minutes later or more tries once more. A failed approval leaves the card
   under Ready for your approval, with Approve.

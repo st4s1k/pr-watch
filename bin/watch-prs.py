@@ -46,6 +46,7 @@ Usage:
                                               background session's prompt names); <status>.pass.json keeps the lock
                                               and the loop for end-pass.
     watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment|none] [--note <file>]
+                                             [--conflicts <file,file>]
                                               [--no-mark]
                                               the end of the pass in one call: the loop stopped, the finished status
                                               pushed (review-status.py --final), the lock dismissed ("Lock off: ...")
@@ -129,12 +130,15 @@ import os
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
 import prwatch  # noqa: E402
+import rebase  # noqa: E402
+import refs  # noqa: E402
 import selfreview  # noqa: E402
 
 
@@ -375,9 +379,10 @@ def waiting(config):
     return lines
 
 
-def mark(config, repo, number, head, ready=False):
+def mark(config, repo, number, head, ready=False, held=None):
     """ready: the pass found nothing outstanding and left the approval to the person (Approve by itself off): the
-    dashboard offers Approve while the PR's head is still this one."""
+    dashboard offers Approve while the PR's head is still this one. held: nothing outstanding, but the approval
+    waits for the branch's update (why): the next pass compares the PR's own patches (start-pass)."""
     path = prwatch.review_state_file(config, repo)
     try:                                              # read before the time is taken: a thread resolved in
         threads = thread_marks(my_threads(repo, number))   # between is reported, never lost
@@ -391,6 +396,8 @@ def mark(config, repo, number, head, ready=False):
             state[str(number)]["threads"] = threads
         if ready:
             state[str(number)]["ready"] = True
+        if held:
+            state[str(number)]["held"] = held
         save(path, state)
     print(f"marked {repo['name']} PR {number} at {head[:7]}")
 
@@ -616,6 +623,35 @@ def remove(path):
         pass
 
 
+def after_update(repo, pr, mark, where=None):
+    """start-pass's line for the pass after one that found nothing outstanding and held the approval for the
+    branch's update: git range-diff (in the pass's folder, the PR's heads fetched when missing, as refs.py fetches:
+    no prompt, no ref and no FETCH_HEAD written) says whether the PR's own patches are unchanged; then only the
+    rebase and the conflict's resolution need checking. A merge commit on the branch (GitHub's Update branch or its
+    conflict editor) can hold any edit and range-diff skips it: a full review."""
+    where = where or os.getcwd()
+    old, head, main = mark["head"], pr["headRefOid"], f"origin/{pr.get('baseRefName') or 'main'}"
+    since = f"since {old[:7]}, where the last pass found nothing outstanding and held the approval ({mark['held']})"
+    try:
+        if not (refs.has(where, old) and refs.has(where, head)):
+            refs.ask_origin(where, refs.fetchable(where), *refs.FETCH, old, head)
+        bases = [rebase.git(where, "merge-base", main, sha, timeout=30) for sha in (old, head)]
+        same = rebase.patches_unchanged(where, bases[0][1].strip(), old, bases[1][1].strip(), head) \
+            if not any(code for code, _, _ in bases) else None
+        merges = rebase.git(where, "rev-list", "--merges", f"{main}..{head}", timeout=30)
+        if same and (merges[0] or merges[1]):
+            return f"after the update: the branch was updated with a merge commit {since}: a full review"
+    except Exception:
+        same = None
+    if same:
+        return (f"after the update: git range-diff finds the PR's own patches unchanged {since}. Check only the "
+                f"rebase onto {main} and how the conflict was resolved, not the whole PR again; then end as usual")
+    if same is False:
+        return f"after the update: the PR's own patches changed {since} (git range-diff): a full review"
+    return (f"after the update: git range-diff could not compare {old[:7]} with {head[:7]} in {where} {since}: "
+            "a full review")
+
+
 def start_pass(config, repo, number, session):
     """Gates, claim, second guard, lock, status file and its loop, in one call. Returns the exit code; prints what
     the pass needs. Nothing is posted on a refusal (exit 3) or a failure (exit 1), and a claim it took is released."""
@@ -696,6 +732,9 @@ def start_pass(config, repo, number, session):
     print(f"head: {head} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files · draft: {'yes' if pr.get('isDraft') else 'no'}")
     print(f"repo: {full} ({repo['name']}) on {host} · me: {repo['me']}")
+    held = load(prwatch.review_state_file(config, repo)).get(str(number)) or {}
+    if held.get("held") and held.get("head") and held["head"] != head:
+        print(after_update(repo, pr, held))
     for key in ("tickets_dir", "jira_site", "jira_team"):
         if config.get(key):
             print(f"{key}: {config[key]}")
@@ -809,10 +848,10 @@ def approval_problem(repo, number, pr, head):
     return None
 
 
-def post_note(repo, number, path):
-    """Posts the triage note in `path` last, then deletes our older triage notes: one note per PR, the latest."""
-    with open(path) as source:
-        text = source.read().strip()
+def post_note(repo, number, text, path):
+    """Posts the triage note `text` (from `path`) last, then deletes our older triage notes: one note per PR, the
+    latest."""
+    text = text.strip()
     if not text:
         raise RuntimeError(f"{path} is empty")
     new = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/issues/{number}/comments", "--input", "-",
@@ -826,6 +865,48 @@ def post_note(repo, number, path):
                    timeout=60)
     return f"triage note posted ({new})" + (f"; {len(old)} older note{'s' if len(old) > 1 else ''} deleted"
                                            if old else "")
+
+
+HELD = "Approval after the branch is updated"
+
+
+def update_first(pr, conflicts=None):
+    """Why the branch must be updated before an approval, or None: it conflicts with its base (GitHub's mergeable,
+    or the files the pass's own trial merge named) or the repo's Stale main check is red. The push that updates it
+    dismisses an approval, so none goes up before it; the review itself is posted (it never waits for CI). The
+    pass's files count only where GitHub has not said MERGEABLE (UNKNOWN still, or not read)."""
+    base, why, mergeable = pr.get("baseRefName") or "main", [], pr.get("mergeable")
+    if conflicts and mergeable != "MERGEABLE":            # GitHub's own answer wins: a trial merge on an old main
+        why.append(f"conflicts with {base} in {', '.join(conflicts)}")   # would hold it with nothing to push
+    elif mergeable == "CONFLICTING":
+        why.append(f"conflicts with {base}")
+    if (prwatch.stale_main_of(pr.get("statusCheckRollup")) or {}).get("state") == "red":
+        why.append("Stale main red")
+    return "; ".join(why) or None
+
+
+def held_note(text, head, why):
+    """The triage note of a pass whose approval waits for the branch's update: its "Nothing outstanding." says so,
+    or the line is added; no note of the pass's own: the line is the note."""
+    line = f"Nothing outstanding in the code. {HELD} ({why})."
+    if not text.strip():
+        return f"**Triage — head `{head[:7]}`.** {line}"
+    if "Nothing outstanding." in text:
+        return text.replace("Nothing outstanding.", line, 1)
+    return text.rstrip() + "\n\n" + line + "\n"
+
+
+def read_mergeable(repo, number, pr):
+    """GitHub works out mergeable after it is asked: UNKNOWN is read once more, a few seconds later."""
+    if pr.get("mergeable") != "UNKNOWN":
+        return pr
+    time.sleep(3)
+    try:
+        again = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "mergeable",
+                           timeout=60)
+    except Exception:
+        return pr
+    return dict(pr, mergeable=again.get("mergeable"))
 
 
 PASSES = "review passes"                              # in the Errors panel
@@ -929,11 +1010,13 @@ def retry_locks(config, repo):
                            if locks else f"{what}: the lock end-pass left holds nothing any more")
 
 
-def end_pass(config, repo, number, session, head, verdict="none", note=None, do_mark=True):
+def end_pass(config, repo, number, session, head, verdict="none", note=None, do_mark=True, conflicts=None):
     """The end of a pass in one call: the status loop stopped, the finished status pushed, the lock dismissed and
     kept shown, the verdict, the triage note (the last thing on the PR), the mark, the release (which folds older
     finished locks away). Each step is tried; the release always comes. Each step that failed is one record in the
-    Errors panel (report_end). Returns the exit code."""
+    Errors panel (report_end). Returns the exit code.
+    No approval (nor "ready for approval") while the branch must be updated first (update_first: conflicts, the
+    pass's own too, or Stale main red): the triage note says it waits for the update, never a change request."""
     what = f"{repo['name']} PR {number}"
     folder = prwatch.claims_dir(config)
     with locked(folder):
@@ -950,6 +1033,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
     saved = load(status + ".pass.json")
     saved = saved if saved.get("session") == session and saved.get("pr") == number else {}
     problems, ready, left, pr = [], False, None, {}      # left: the lock still on the PR, its id if read
+    hold = None                                          # nothing outstanding, the approval waits for the update
     lock_hint, taken = LOCK_LEFT_HINT.format(me=repo["me"]), None
 
     def failed(text, step=None, hint=None, severity="error"):
@@ -1009,10 +1093,13 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
             print(f"no reviewing lock of yours on {what}: nothing to dismiss")
         try:
             pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
-                            "state,headRefOid,author", timeout=60)
+                            "state,headRefOid,author,baseRefName,mergeable,statusCheckRollup", timeout=60)
+            if verdict in ("approve", "comment") and pr["state"] == "OPEN":
+                pr = read_mergeable(repo, number, pr)
         except Exception as failure:
             pr = {"state": f"not read ({prwatch.one_line(failure, 160)})", "headRefOid": ""}
         head = full_head(saved.get("head"), head, pr["headRefOid"])
+        update = update_first(pr, conflicts) if pr["state"] == "OPEN" else None
         if pr["state"] != "OPEN" and (verdict in ("approve", "comment") or note):
             failed(f"no verdict and no note: the PR is {pr['state']}",
                    None if pr["state"] in ("MERGED", "CLOSED") else "verdict", VERDICT_HINT)
@@ -1023,6 +1110,10 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                     print(f"{why}: nothing more posted")
                 elif why:
                     failed(f"not approved: {why}")
+                elif update:
+                    hold = update
+                    print(f"not approved: the branch must be updated first ({update}); the push that updates it "
+                          "would dismiss an approval. The triage note says the approval waits for it")
                 else:
                     prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews", "-f",
                                "event=APPROVE", "-f", f"commit_id={head}", timeout=60)
@@ -1047,20 +1138,29 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                     failed(f"no verdict: its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}")
                 else:
                     body, ready = comment_verdict(repo, number, head, level)
-                    prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews", "-f",
-                               "event=COMMENT", "-f", f"commit_id={head}", "-f", f"body={body}", timeout=60)
-                    print(f"verdict posted at {head[:7]}: {body}")
+                    if ready and update:                  # no "ready for approval": the update comes first
+                        hold, ready = update, False
+                        print(f"no verdict review: the branch must be updated first ({update}); the triage note "
+                              "says the approval waits for it")
+                    else:
+                        prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews", "-f",
+                                   "event=COMMENT", "-f", f"commit_id={head}", "-f", f"body={body}", timeout=60)
+                        print(f"verdict posted at {head[:7]}: {body}")
             except Exception as failure:
                 failed(f"verdict not posted: {prwatch.one_line(failure)}", "verdict",
                        APPROVE_HINT if ready else VERDICT_HINT)
-        if note and pr["state"] == "OPEN":
+        if (note or hold) and pr["state"] == "OPEN":
             try:
-                print(post_note(repo, number, note))
+                text = ""
+                if note:
+                    with open(note) as source:
+                        text = source.read()
+                print(post_note(repo, number, held_note(text, head, hold) if hold else text, note or "the note"))
             except Exception as failure:
                 failed(f"triage note not posted: {prwatch.one_line(failure)}", "note", NOTE_HINT)
         if do_mark:
             try:
-                mark(config, repo, number, head, ready=ready)
+                mark(config, repo, number, head, ready=ready, held=hold)
             except Exception as failure:
                 failed(f"not marked: {prwatch.one_line(failure)}", "mark", MARK_HINT)
     finally:                                              # a claim left behind blocks the PR for 2 h
@@ -1101,17 +1201,19 @@ def pass_main(config, action, args):
         repo, number = pr_args(config, args)
         sys.exit(start_pass(config, repo, number, session_arg(args[2])))
     usage = ("usage: watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment|none] "
-             "[--note <file>] [--no-mark]")
+             "[--note <file>] [--no-mark] [--conflicts <file,file>]")
     if len(args) < 4:
         sys.exit(usage)
     repo, number = pr_args(config, args)
     if not re.fullmatch(r"[0-9a-fA-F]{7,40}", args[3]):
         sys.exit(f"not a commit: {args[3]!r}")
-    verdict, note, do_mark, rest = "none", None, True, args[4:]
+    verdict, note, do_mark, conflicts, rest = "none", None, True, [], args[4:]
     while rest:
         option = rest.pop(0)
         if option == "--no-mark":
             do_mark = False
+        elif option == "--conflicts" and rest:            # the files the pass's own trial merge found in conflict
+            conflicts += [name.strip() for name in rest.pop(0).split(",") if name.strip()]
         elif option in ("--verdict", "--note") and rest:
             value = rest.pop(0)
             if option == "--verdict" and value not in ("approve", "request", "comment", "none"):
@@ -1121,7 +1223,7 @@ def pass_main(config, action, args):
             sys.exit(usage)
     if note and not os.path.isfile(note):
         sys.exit(f"no note file: {note}")
-    sys.exit(end_pass(config, repo, number, session_arg(args[2]), args[3], verdict, note, do_mark))
+    sys.exit(end_pass(config, repo, number, session_arg(args[2]), args[3], verdict, note, do_mark, conflicts))
 
 
 def self_main(config, action, args):

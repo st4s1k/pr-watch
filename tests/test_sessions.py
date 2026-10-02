@@ -789,6 +789,163 @@ class ReviewLevels(unittest.TestCase):
         self.assertEqual(self.posted(), [], "no lock")
 
 
+class ApprovalAfterUpdate(unittest.TestCase):
+    """No approval on a branch that must be updated first (it conflicts with main, or its Stale main check is red):
+    the push that updates it would dismiss the approval. api #215 is lena's; these passes approve by themselves."""
+    setUp, watch, posted, start = PassCommands.setUp, PassCommands.watch, PassCommands.posted, PassCommands.start
+
+    STALE_RED = {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE",
+                 "description": "main moved: update the branch"}
+
+    def note(self, text="**Triage — head `2150000`.** Nothing outstanding.\n"):
+        path = os.path.join(self.box.tmp, "note.md")
+        with open(path, "w") as out:
+            out.write(text)
+        return path
+
+    def pr215(self, **fields):
+        self.box.repo("acme/api", lambda data: [pr.update(fields) for pr in data["prs"] if pr["number"] == 215])
+
+    def held_end(self, *extra, verdict="approve"):
+        self.start()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", verdict, "--note", self.note(),
+                           *extra)
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertFalse([m for m in self.posted() if m["fields"].get("event") in ("APPROVE", "COMMENT")],
+                         "no approval, no ready for approval")
+        self.assertEqual(len([m for m in self.posted() if m["fields"].get("event") == "REQUEST_CHANGES"]), 1,
+                         "the lock only: never a change request for the update")
+        self.assertTrue([m for m in self.posted() if m["path"].endswith("/dismissals")], "the lock comes off")
+        [note] = [m for m in self.posted() if m["path"] == "repos/acme/api/issues/215/comments"]
+        mark = json.loads(self.box.state_file("review/api.json"))["215"]
+        self.assertFalse(mark.get("ready"))
+        return ended.stdout, note["input"]["body"], mark
+
+    def test_no_approval_while_the_branch_conflicts_with_main(self):
+        """The maintainer: "the bot approved changes even with conflicts which is stupid, cause after rebase the
+        approval will be dismissed"."""
+        self.pr215(mergeable="CONFLICTING")
+        out, note, mark = self.held_end()
+        self.assertIn("not approved: the branch must be updated first (conflicts with main)", out)
+        self.assertEqual(note, "**Triage — head `2150000`.** Nothing outstanding in the code. Approval after the "
+                               "branch is updated (conflicts with main).")
+        self.assertEqual((mark["head"], mark["held"]), (HEAD, "conflicts with main"))
+
+    def test_no_approval_while_stale_main_is_red_or_the_pass_found_conflicts(self):
+        self.pr215(statusCheckRollup=[self.STALE_RED], mergeable="UNKNOWN")   # GitHub not done: the pass's files
+        out, note, mark = self.held_end("--conflicts", "src/A.java,src/B.java")
+        self.assertIn("Approval after the branch is updated (conflicts with main in src/A.java, src/B.java; Stale "
+                      "main red).", note)
+        self.assertEqual(mark["held"], "conflicts with main in src/A.java, src/B.java; Stale main red")
+
+    def test_approve_by_itself_off_no_ready_for_approval_while_the_branch_conflicts(self):
+        self.box.edit_config(lambda c: c.update(auto_approve=False))
+        self.pr215(mergeable="CONFLICTING")
+        out, note, _ = self.held_end(verdict="comment")
+        self.assertIn("no verdict review: the branch must be updated first (conflicts with main)", out)
+        self.assertIn("Approval after the branch is updated", note)
+
+    def test_findings_or_a_clean_branch_end_as_before(self):
+        self.pr215(statusCheckRollup=[dict(self.STALE_RED, state="SUCCESS")])
+        self.start()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--note", self.note())
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertEqual(len([m for m in self.posted() if m["fields"].get("event") == "APPROVE"]), 1)
+        [note] = [m for m in self.posted() if m["path"] == "repos/acme/api/issues/215/comments"]
+        self.assertEqual(note["input"]["body"], "**Triage — head `2150000`.** Nothing outstanding.")
+        self.assertNotIn("held", json.loads(self.box.state_file("review/api.json"))["215"])
+
+    def git_repo(self):
+        """main A; the PR's commit P on A; main moves to B; P rebased on B (patches unchanged) and P changed on B."""
+        where = os.path.join(self.box.tmp, "clone")
+        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@x", GIT_COMMITTER_NAME="t",
+                   GIT_COMMITTER_EMAIL="t@x", GIT_CONFIG_GLOBAL="/dev/null")
+
+        def git(*args):
+            return subprocess.run(["git", "-C", where, *args], env=env, capture_output=True, text=True,
+                                  check=True).stdout.strip()
+
+        def commit(name, text):
+            with open(os.path.join(where, name), "w") as out:
+                out.write(text)
+            git("add", name)
+            git("commit", "-qm", name)
+            return git("rev-parse", "HEAD")
+        os.makedirs(where)
+        git("init", "-q", "-b", "main")
+        commit("f.txt", "a\n")
+        git("checkout", "-qb", "pr")
+        old = commit("g.txt", "the PR\n")
+        git("checkout", "-q", "main")
+        commit("f.txt", "b\n")
+        git("update-ref", "refs/remotes/origin/main", "main")
+        git("checkout", "-q", "pr")
+        git("rebase", "-q", "main")
+        same = git("rev-parse", "HEAD")
+        commit("g.txt", "the PR, changed\n")
+        git("reset", "-q", "--soft", "HEAD~2")
+        git("commit", "-qm", "g.txt")
+        changed = git("rev-parse", "HEAD")
+        return where, old, same, changed
+
+    def merge_update(self, where, old):
+        """GitHub's Update branch: main merged into the PR's branch."""
+        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@x", GIT_COMMITTER_NAME="t",
+                   GIT_COMMITTER_EMAIL="t@x", GIT_CONFIG_GLOBAL="/dev/null")
+        for args in (["checkout", "-q", old], ["merge", "-q", "--no-edit", "main"]):
+            subprocess.run(["git", "-C", where, *args], env=env, capture_output=True, check=True)
+        return subprocess.run(["git", "-C", where, "rev-parse", "HEAD"], capture_output=True, text=True,
+                              check=True).stdout.strip()
+
+    def test_findings_left_open_or_github_saying_mergeable_hold_nothing(self):
+        """Open comments end as before (no approval to hold); GitHub's MERGEABLE wins over the pass's own trial
+        merge, which may have run on an old main: a hold there would wait for a push nobody makes."""
+        self.box.edit_config(lambda c: c.update(auto_approve=False))
+        self.box.repo("acme/api", lambda data: data.setdefault("review_threads", {}).update({"215": [
+            {"id": "PRRT_1", "isResolved": False, "resolvedBy": None, "path": "a.py",
+             "comments": {"nodes": [{"author": {"login": "octo-reviewer"}}]}}]}))
+        self.pr215(mergeable="CONFLICTING")
+        self.start()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment", "--note", self.note(
+            "**Triage — head `2150000`.** Rename the flag.\n"))
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        [verdict] = [m for m in self.posted() if m["fields"].get("event") == "COMMENT"]
+        self.assertEqual(verdict["fields"]["body"], "Reviewed: 1 comment, nothing blocking from me.")
+        [note] = [m for m in self.posted() if m["path"] == "repos/acme/api/issues/215/comments"]
+        self.assertNotIn("Approval after", note["input"]["body"])
+        self.box.edit_config(lambda c: c.update(auto_approve=True))
+        self.pr215(mergeable="MERGEABLE")
+        self.start()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--conflicts", "a.py")
+        self.assertIn("approved api PR 215 at 2150000", ended.stdout)
+
+    def test_the_pass_after_the_update_checks_only_the_rebase_when_the_patches_are_unchanged(self):
+        where, old, same, changed = self.git_repo()
+        os.makedirs(os.path.join(self.box.state, "review"), exist_ok=True)
+        with open(os.path.join(self.box.state, "review", "api.json"), "w") as out:
+            json.dump({"215": {"head": old, "at": "2026-09-25T09:00:00Z", "held": "conflicts with main"}}, out)
+        for head, said in ((same, "git range-diff finds the PR's own patches unchanged since "
+                                  f"{old[:7]}, where the last pass found nothing outstanding and held the approval "
+                                  "(conflicts with main). Check only the rebase onto origin/main and how the conflict "
+                                  "was resolved, not the whole PR again"),
+                           (changed, f"the PR's own patches changed since {old[:7]}")):
+            with self.subTest(head=head):
+                self.pr215(headRefOid=head)
+                started = self.box.run(WATCH + ["start-pass", "api", "215", "session-a"], env=at(), cwd=where)
+                self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+                self.assertIn("after the update: " + said, started.stdout)
+                self.watch("end-pass", "api", "215", "session-a", head, "--no-mark")
+        merged = self.merge_update(where, old)
+        self.pr215(headRefOid=merged)
+        started = self.box.run(WATCH + ["start-pass", "api", "215", "session-a"], env=at(), cwd=where)
+        self.assertIn("after the update: the branch was updated with a merge commit since", started.stdout,
+                      "range-diff skips a merge commit, which can hold any edit")
+        self.watch("end-pass", "api", "215", "session-a", merged, "--no-mark")
+        self.pr215(headRefOid=old)
+        started = self.box.run(WATCH + ["start-pass", "api", "215", "session-a"], env=at(), cwd=where)
+        self.assertNotIn("after the update", started.stdout, "the same head: nothing to compare")
+
+
 class WatchOwner(unittest.TestCase):
     def setUp(self):
         self.box = Sandbox(seed=False)

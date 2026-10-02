@@ -649,23 +649,7 @@ def lock_state(age):
     return "stuck" if age >= LOCK_STUCK else "slow" if age >= LOCK_SLOW else "ok"
 
 
-def stale_main_of(rollup):
-    """The repo's own "Stale main" check on a PR's head (a commit status, or a check run, of that name: a workflow in
-    the repo, not pr-watch), from gh pr list's statusCheckRollup: {"state": red|pending|green, "text", "url"}, or
-    None when the repo has none on this head. It is never CI: red means the author must update the branch."""
-    for item in rollup or []:
-        if str(item.get("context") or item.get("name") or "").strip().lower() != prwatch.STALE_MAIN:
-            continue
-        if "context" in item:                             # a commit status: SUCCESS, PENDING, FAILURE, ERROR
-            state = {"SUCCESS": "green", "PENDING": "pending", "EXPECTED": "pending"}.get(item.get("state"), "red")
-        elif item.get("status") != "COMPLETED":
-            state = "pending"
-        else:
-            state = "green" if item.get("conclusion") in ("SUCCESS", "NEUTRAL", "SKIPPED") else "red"
-        return {"state": state, "text": (item.get("description") or "")[:200] or None,
-                "url": item.get("targetUrl") or item.get("detailsUrl"),
-                "at": item.get("startedAt") or item.get("completedAt") or item.get("createdAt")}
-    return None
+stale_main_of = prwatch.stale_main_of                  # also end-pass's: an approval waits while it is red
 
 
 def review_facts(config, number, reviews, url=""):

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.55.3 · 2026-10-02
 
 ### The menu-bar icon changes at once with Pause, Resume, Shut down and Power on
 - **Fixed** The menu-bar icon kept its paused badge for up to 30 s after Resume. Now a press of Pause, Resume, Shut

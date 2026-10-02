@@ -2721,7 +2721,7 @@ class Pages(unittest.TestCase):
         shown is skipped; Settings → Take the tour starts it again. The card stays in the window, also on a phone, and
         reads 4.5:1 in every theme."""
         page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
-        steps = page.js("TOUR.map(part => part.map(step => [step.title, step.menu ? tourHas(step) && 1 : tourTargets(step).length]))")
+        steps = page.js("TOUR.map(part => part.filter(step => !step.settings).map(step => [step.title, step.menu ? tourHas(step) && 1 : tourTargets(step).length]))")
         self.assertEqual([len(part) for part in steps], [10, 12])
         for title, found in steps[0] + steps[1]:
             with self.subTest(step=title):
@@ -2750,8 +2750,12 @@ class Pages(unittest.TestCase):
         for _ in range(9):
             page.click("#tourNext")
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "10 of 10", "Settings.", "Done", False, False])
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "10 of 10", "Settings.", "Next", True, False], "Settings' own stops follow")
+        page.js("tourAt = tourSteps.length - 1; showTourStep(); 0")
+        page.wait("cfgDrawn !== ''")
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "Settings · 11 of 11", "Save.", "Done", False, False])
         page.click("#tourMore")
+        self.assertFalse(page.js("$('settings').classList.contains('open')"), "More is on the page: Settings closes")
         self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 12", "Notifications."])
         for _ in range(11):
             page.key("ArrowRight", 39)
@@ -2759,7 +2763,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 12 of 12", "Support.", "Done", True])
         page.js("tourBegin(1)")
         page.key("ArrowLeft", 37)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["10 of 10", "Settings."], "Back from More: the last essential")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["Settings · 11 of 11", "Save."], "Back from More: the last essential, in Settings")
         page.js("tourBegin(0); tourAt = 6; showTourStep(); tourSteps[6] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; 0")
         page.wait("document.getElementById('tourCount').textContent === '7 of 9'")   # the card went: so does its step
         self.assertEqual(page.js("$('tourTitle').textContent"), "My PRs.")
@@ -2813,10 +2817,110 @@ class Pages(unittest.TestCase):
             page.wait("!document.getElementById('tour').hidden")
             for at in range(page.js("tourSteps.length")):
                 page.js(f"tourAt = {at}; showTourStep()")
+                page.wait("!tourSteps[tourAt].settings || cfgDrawn !== ''")
                 with self.subTest(width=width, step=page.js("$('tourTitle').textContent")):
                     self.assertEqual(page.js(lit), [True, True, True])
             page.key("Escape", 27)
         page.call("Emulation.clearDeviceMetricsOverride", {})
+        self.assertEqual(page.errors(), [])
+
+    TOUR_IN_SETTINGS = ("(() => { const h = $('tourHole').getBoundingClientRect(), c = $('tourCard').getBoundingClientRect();"
+                        " const t = tourTargets(tourSteps[tourAt]).map(e => e.getBoundingClientRect()), m = $('cfgMain').getBoundingClientRect();"
+                        " const shown = [...document.querySelectorAll('#cfgForm .cfgsec')].filter(e => e.getClientRects().length).map(e => e.dataset.sec);"
+                        " return {title: $('tourTitle').textContent, count: $('tourCount').textContent, open: $('settings').classList.contains('open'),"
+                        " shown, picked: $('settings').classList.contains('picked'), lit: t.length > 0 && t.every(r => r.left >= h.left"
+                        " && r.right <= h.right && r.top >= h.top && r.bottom <= h.bottom && r.bottom > 0 && r.top < innerHeight),"
+                        " inMain: tourTargets(tourSteps[tourAt]).every(e => !$('cfgMain').contains(e) || (r => r.top >= m.top - 1 && r.bottom <= m.bottom + 1)(e.getBoundingClientRect())),"
+                        " card: c.left >= 0 && c.right <= innerWidth && c.top >= 0 && c.bottom <= innerHeight"
+                        " && (c.bottom <= h.top || c.top >= h.bottom || c.right <= h.left || c.left >= h.right)}; })()")
+
+    def test_the_tour_walks_through_settings(self):
+        """Item: the tour walks through Settings too. From the ⚙ stop, Next opens Settings and stops at each section in
+        the sidebar's order, its key field lit, then Search and the Save bar; Back to ⚙ or the tour's end closes it,
+        and nothing is saved. Edits are never dropped: the end asks Save / Discard / Keep editing. On a phone the
+        stops follow the list of sections, then one section."""
+        page = self.page()
+        saved = self.box.read("config.json")
+        sections = page.js("SECTIONS.map(([id]) => id)")
+        self.assertEqual(page.js("TOUR[0].filter(s => s.settings && !s.phone).map(s => s.settings)"), sections + ["search", "save"],
+                         "a stop per section, in the sidebar's order, then Search and Save")
+        page.js("startTour(); tourAt = tourSteps.findIndex(s => s.title === 'Settings.'); showTourStep(); 0")
+        self.assertFalse(page.js("$('settings').classList.contains('open')"))
+        page.click("#tourNext")
+        page.wait("cfgDrawn !== ''")
+        for at, section in enumerate(sections + ["search", "save"]):
+            now = page.js(self.TOUR_IN_SETTINGS)
+            with self.subTest(stop=now["title"]):
+                self.assertEqual(now["count"], f"Settings · {at + 1} of 11")
+                self.assertTrue(now["open"] and now["lit"] and now["inMain"] and now["card"], now)
+                if section in sections:
+                    self.assertEqual(now["shown"], [section], "its section is the one shown")
+            if at < 10:
+                page.click("#tourNext")
+        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Save.", "Done", False])
+        page.js("tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")
+        page.click("#tourBack")
+        self.assertEqual(page.js("[$('tourTitle').textContent, $('settings').classList.contains('open'), $('page').inert]"),
+                         ["Settings.", False, True], "Back to ⚙: Settings closes, the tour goes on")
+        page.click("#tourNext")
+        page.wait("cfgDrawn !== ''")
+        page.key("Escape", 27)
+        self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open'), $('page').inert]"), [True, False, False])
+
+        page.js("startTour(); tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")   # an edit under the tour
+        page.wait("cfgDrawn !== ''")
+        page.js("$('f_title').value = 'Changed'; $('f_title').dispatchEvent(new Event('input', {bubbles: true})); 0")
+        self.assertTrue(page.js("cfgChanged()"))
+        page.click("#tourBack")
+        self.assertTrue(page.js("$('settings').classList.contains('open')"), "never closed with changes without asking")
+        page.click("#tourSkip")
+        _, _, buttons, _ = self.dialog(page, "Save changes?")
+        self.assertEqual(buttons, ["Keep editing", "Discard", "Save"])
+        page.click("#dlgB1")
+        self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open')]"), [True, False])
+        self.assertEqual(self.box.read("config.json"), saved, "the tour saved nothing")
+        self.assertEqual(self.box.mutations(), [])
+
+        page.js("startTour(); tourAt = tourSteps.findIndex(s => s.settings) + 4; showTourStep(); 0")   # the app's menu: Settings
+        page.wait("cfgDrawn !== ''")
+        page.js("history.replaceState(null, '', location.pathname + location.search + '#settings/updates');"
+                " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")
+        page.wait("cfgDrawn !== '' && cfgSection === 'updates'")
+        self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open')]"), [True, True], "it stays, at what was asked")
+        page.js("closeSettings(); 0")
+
+        page.js("window.realFetch = window.fetch; window.fetch = (url, opts) => /^\\/api\\/config/.test(url)"   # config.json does not read
+                " ? realFetch(url, opts).then(r => r.json()).then(d => new Response(JSON.stringify(Object.assign(d, {broken: 'config.json: a typo'}))))"
+                " : realFetch(url, opts); startTour(); tourAt = tourSteps.findIndex(s => s.title === 'Settings.'); showTourStep(); 0")
+        page.click("#tourNext")
+        page.wait("$('tourTitle').textContent === 'Settings.' && !$('settings').classList.contains('open')")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:4], ["10 of 10", "Settings.", "Done"], "no stop in it: back at ⚙")
+        page.js("endTour(); window.fetch = (url, opts) => /^\\/api\\/config/.test(url) ? new Promise(() => {})"   # never read
+                " : realFetch(url, opts); startTour(); tourAt = tourSteps.findIndex(s => s.settings); showTourStep();"
+                " for (let i = 0; i < 25; i++) placeTour(); 0")
+        self.assertEqual(page.js("[tourSteps.some(s => s.settings), $('tourTitle').textContent, $('settings').classList.contains('open')]"),
+                         [False, "Settings.", False], "not read in 10 s: no stop in it")
+        page.js("endTour(); window.fetch = realFetch; 0")
+
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 760, "deviceScaleFactor": 1, "mobile": False})
+        page.js("new Promise(done => { const wait = () => innerWidth === 390"
+                " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+        page.js("startTour(); tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")
+        page.wait("cfgDrawn !== ''")
+        for at, section in enumerate(["list"] + sections + ["search", "save"]):
+            now = page.js(self.TOUR_IN_SETTINGS)
+            with self.subTest(phone=now["title"]):
+                self.assertEqual(now["count"], f"Settings · {at + 1} of 12")
+                self.assertTrue(now["open"] and now["lit"] and now["inMain"] and now["card"], now)
+                self.assertEqual(now["picked"], section not in ("list", "search"), "the list, or one section")
+                if section in sections:
+                    self.assertEqual(now["shown"], [section])
+            if at < 11:
+                page.click("#tourNext")
+        page.key("Escape", 27)
+        page.call("Emulation.clearDeviceMetricsOverride", {})
+        self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open')]"), [True, False])
+        self.assertEqual(self.box.read("config.json"), saved)
         self.assertEqual(page.errors(), [])
 
     TOUR_EXAMPLE = ("(() => { const ex = [...document.querySelectorAll('.tourex')], h = $('tourHole').getBoundingClientRect();"
@@ -2841,7 +2945,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelectorAll('#prs .card').length, $('lineList').textContent, $('timeline').textContent.trim()]"),
                          [0, "Nothing in line", "Nothing yet"], "the page has nothing to show")
         page.js("startTour()")
-        self.assertEqual(page.js("tourSteps.length"), 10, "every stop is shown, also A PR.")
+        self.assertEqual(page.js("tourSteps.filter(s => !s.settings).length"), 10, "every stop is shown, also A PR.")
         examples = {"A PR.": "An example: your turn is empty right now.",
                     "The review line.": "An example: nothing is in line right now.",
                     "Recent.": "An example: nothing happened lately."}
@@ -2850,6 +2954,7 @@ class Pages(unittest.TestCase):
             page.js(f"tourBegin({part})")
             for at in range(page.js("tourSteps.length")):
                 page.js(f"tourAt = {at}; showTourStep()")
+                page.wait("!tourSteps[tourAt].settings || cfgDrawn !== ''")
                 now = page.js(self.TOUR_EXAMPLE)
                 with self.subTest(step=now["title"]):
                     self.assertTrue(now["lit"], "lit, its example with it")

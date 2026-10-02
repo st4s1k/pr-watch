@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The tour walks through Settings too
+- **Added** From the ⚙ stop, Next opens Settings and stops at each section in the sidebar's order, its key field lit
+  (your login, the check interval, Auto approve, the rules, the reference repos, auto-update, the waiting PRs list,
+  Phone, the state folder), then Search and the Save bar. Back to ⚙, More or the tour's end closes it; the tour
+  saves nothing.
+- **Added** On a phone the Settings stops follow its layout: the list of sections first, then one section at a time.
+- **Changed** A config.json that does not read, or Settings that cannot load, leaves the Settings stops out: the
+  tour goes on from ⚙.
+
 ## v1.46.1 · 2026-10-02
 
 ### The working hours move into the check menu

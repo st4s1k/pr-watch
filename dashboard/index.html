@@ -953,6 +953,7 @@ function chooseTab(name) {
   render();
 }
 window.addEventListener("hashchange", () => {         // the desktop app's menu loads #settings, #update this way
+  if (/^#settings(\/|$)/.test(location.hash)) tourOpened = false;   // Settings the tour opened stays: it was asked for
   if (location.hash !== "#tour") endTour();             // what the menu opens is never left under the tour
   if (/^#settings(\/|$)/.test(location.hash)) { openSettings(); return; }
   if (location.hash === "#errors") { openErrors(); return; }
@@ -2948,6 +2949,7 @@ async function loadConfig(at) {                         // at: a section or a fi
     $("cfgProblems").hidden = false;
   }
   cfgDrawn = formNow();                                 // what a change is measured against
+  if (tourShown() && tourSteps[tourAt] && tourSteps[tourAt].settings) { tourMissed = 0; showTourStep(); }   // the tour's stop in it: lit now
   const key = at && $("f_" + at.replace(/\./g, "_")), target = key && (key.querySelector(".tnum") || key);   // a field's key: the cursor in it
   if (target) target.focus();
   else if (document.activeElement === $("cfgTitle") && $("f_title") && cfgSection === "general") $("f_title").focus();
@@ -4013,7 +4015,20 @@ const TOUR = [[
     example: {say: "nothing is in line right now.", in: "#lineList", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},
         background: {phase: "reviewing", startedAt: new Date(Date.now() - 180e3).toISOString()}}), running: true})}},
-  {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, team presets, reviews, Jira, updates, your phone. This tour is there too, under Take the tour."},
+  {at: "#gearBtn", title: "Settings.", text: "Everything else: repos and rules, team presets, reviews, Jira, updates, your phone. Next opens it and walks through its sections; the tour changes nothing there. This tour is there too, under Take the tour."},
+  // Settings: open at these stops only, at their section; closed again when the tour leaves them
+  {settings: "list", phone: true, at: ['#cfgNav [data-sec="general"]', '#cfgNav [data-sec="checking"]'], title: "The sections.", text: "Settings is a list of sections, each with a line of what is set there now. A tap opens one; ‹ Settings goes back to the list."},
+  {settings: "general", at: ".field:has(#f_me)", title: "General.", text: "Your name on this page, the theme, and the GitHub account. Your login matters most: reviews post under it, and Save checks it with gh."},
+  {settings: "checking", at: ".field:has(#f_check_interval)", title: "Checking.", text: "How often pr-watch looks at GitHub, the working hours, and when it notifies you. Check PRs every is the pace the status chip's menu sets too."},
+  {settings: "reviews", at: ".field:has(#f_auto_approve)", title: "Reviews.", text: "What a review does by itself, with which model, and how much of your plan it may use. Auto approve is off by default: a review with nothing outstanding says so, and you approve from its card."},
+  {settings: "repos", at: "#rulesField", title: "Repos & rules.", text: "The repos you watch, each with its own Auto review switch, and team presets that add a team's repos at once. Rules set what a review may do per repo or author: Full review, Comments only, or Not reviewed."},
+  {settings: "jira", at: ".field:has(#f_reference_repos)", title: "Jira & references.", text: "Where the review skills read tickets, and the reference repos they read for decisions and contracts, always at their latest main."},
+  {settings: "updates", at: ".field:has(#f_auto_update)", title: "Updates.", text: "How new releases come in: installed by themselves when it is safe, or with the Update button. Also how often it looks, and What's new after an update."},
+  {settings: "claude", at: ".field:has(#f_session_list)", title: "Claude Code.", text: "What a Claude session you open yourself gets from pr-watch: the PRs waiting for you, and the permission rules its review steps need."},
+  {settings: "phone", at: "#phoneField", title: "Phone.", text: "Your PRs and their buttons on your phone, on the same Wi-Fi as this Mac. Off until you turn it on; it stops by itself on another network."},
+  {settings: "advanced", at: ".field:has(#f_state_dir)", title: "Advanced.", text: "The state folder, the watcher's name in macOS and the update branch. Nobody needs these day to day."},
+  {settings: "search", at: "#cfgSearch", title: "Search.", text: "Finds a setting in every section by its name or its help. Escape clears it."},
+  {settings: "save", at: "#cfgActions", title: "Save.", text: "Save shows here after a change, with how many; leaving Settings with changes asks Save, Discard or Keep editing. Undo last save puts back the version before. The tour saved nothing."},
 ], [
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},
   {at: "#autoHours", menu: true, title: "Working hours.", text: "In the check menu of the status chip. Off: it works at any hour. On: inside the hours it checks at your pace, notifies and reviews; outside them it checks slower, keeps reviews for the morning and notifies only of critical errors. What you press runs at any hour."},
@@ -4034,11 +4049,36 @@ const TOUR = [[
 let tourPart = 0, tourSteps = [], tourAt = 0, tourReturn = null, tourTimer = null, tourMissed = 0;
 function tourShown() { return !$("tour").hidden; }
 function litOnPage(el) { return !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"; }
-const tourHas = step => tourTargets(step).length || tourExampleNeeded(step)   // menu: in the check menu, opened at its stop
+const settingsNarrow = () => matchMedia("(max-width: 700px)").matches;   // a phone: the list of sections, then one
+const tourHas = step => step.settings ? !step.phone || settingsNarrow()   // settings: in Settings, opened at its stop
+  : tourTargets(step).length || tourExampleNeeded(step)   // menu: in the check menu, opened at its stop
   || (step.menu && litOnPage($("everyBtn")) && [].concat(step.at).every(sel => getComputedStyle(document.querySelector(sel)).display !== "none"));
 function tourMenu(step) {                               // the check menu is open at its stop only
   if (step && step.menu && $("everyMenu").hidden) openEveryMenu(true);
   else if (!(step && step.menu) && !$("everyMenu").hidden) closeEveryMenu(false);
+}
+let tourOpened = false;                                  // Settings opened by the tour: the tour closes it again
+function tourSettings(step) {                           // Settings is open at its stops only, at the stop's section
+  const at = step && step.settings, open = $("settings").classList.contains("open");
+  if (!at) {                                            // edits are never dropped: those wait for the tour's end, which asks
+    if (tourOpened && open && !(cfgLoaded && cfgChanged())) { tourOpened = false; closeSettings(); }
+    return;
+  }
+  if (!open) { openSettings(); tourOpened = true; settingsReturn = tourReturn; }   // its close: back to where the tour began
+  if (cfgSearchText()) { $("cfgSearch").value = ""; searchSettings(); }
+  tourPicked(step);
+  if (SECTIONS.some(([id]) => id === at)) {             // before the form is drawn: the section it draws at
+    cfgSection = at;
+    if ($("sec_" + at)) showSection(at, true);
+  }
+}
+function tourPicked(step) {                             // a phone: the list of sections at its stops, else one section
+  $("settings").classList.toggle("picked", !(step.settings === "list" || step.settings === "search" && settingsNarrow()));
+}
+function tourDropSettings() {                           // Settings cannot show its form: no stop in it, back on the page
+  tourSteps = tourSteps.filter(s => !s.settings); tourMissed = 0;
+  if (!tourSteps.length) { endTour(); return; }
+  tourAt = Math.min(tourAt, tourSteps.length - 1); showTourStep();
 }
 function tourTargets(step, real) {                      // the step's elements on the page: each selector's first shown one
   for (const group of [step.at, step.or]) {             // (real: never its example)
@@ -4088,6 +4128,7 @@ function tourExample() {                                // the stop's example wh
 function startTour() {
   if (PANEL || uninstalling) return;
   if (tourShown()) { tourBegin(0); return; }
+  tourOpened = false;
   if (topLayer()) { toast("Close what is open first, then take the tour"); return; }
   if (!$("themeMenu").hidden) closeThemeMenu(false);
   if (!$("everyMenu").hidden) closeEveryMenu(false);
@@ -4104,13 +4145,15 @@ function tourBegin(part, atEnd) {
   showTourStep();
 }
 function showTourStep() {
-  tourExample(); tourMenu(tourSteps[tourAt]);
+  if (tourSteps[tourAt].settings && cfgDrawn && $("settings").matches(".open.broken")) { tourDropSettings(); return; }   // config.json does not read
+  tourExample(); tourMenu(tourSteps[tourAt]); tourSettings(tourSteps[tourAt]);
   const step = tourSteps[tourAt], first = tourTargets(step)[0], last = tourAt === tourSteps.length - 1;
-  if (first) {
-    const r = first.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > innerHeight) first.scrollIntoView({block: "center"});
+  if (first) {                                          // in Settings: in view in its scrolling part
+    const r = first.getBoundingClientRect(), box = first.closest("#cfgMain") ? $("cfgMain").getBoundingClientRect() : {top: 0, bottom: innerHeight};
+    if (r.top < Math.max(box.top, 0) || r.bottom > Math.min(box.bottom, innerHeight)) first.scrollIntoView({block: step.settings ? "start" : "center"});
   }
-  $("tourCount").textContent = `${tourPart ? "More · " : ""}${tourAt + 1} of ${tourSteps.length}`;
+  const own = tourSteps.filter(s => !s.settings === !step.settings);   // Settings' stops counted on their own
+  $("tourCount").textContent = `${tourPart ? "More · " : step.settings ? "Settings · " : ""}${own.indexOf(step) + 1} of ${own.length}`;
   $("tourTitle").textContent = step.title; $("tourText").textContent = step.text;
   $("tourBack").disabled = !tourAt && !tourPart;
   $("tourMore").hidden = !(last && !tourPart && TOUR[1].some(tourHas));
@@ -4121,7 +4164,15 @@ function showTourStep() {
 function placeTour() {
   if (!tourShown()) return;
   tourExample(); tourMenu(tourSteps[tourAt]);           // the page was drawn again: its example back; a tap closed the menu
-  const lit = tourTargets(tourSteps[tourAt]).map(el => el.getBoundingClientRect());
+  const step = tourSteps[tourAt];
+  if (step.settings && !cfgDrawn) {                     // Settings still reads config.json: the stop follows once drawn;
+    if (++tourMissed >= 25) tourDropSettings();         // not read in 10 s: no stop in it
+    return;
+  }
+  if (step.settings) tourPicked(step);                  // the window crossed 700 px: the list or the section again
+  const main = $("cfgMain").getBoundingClientRect();    // a tall field in Settings: lit as far as it shows
+  const lit = tourTargets(step).map(el => (r => el.closest("#cfgMain")
+    ? {left: r.left, right: r.right, top: Math.max(r.top, main.top), bottom: Math.min(r.bottom, main.bottom)} : r)(el.getBoundingClientRect()));
   if (!lit.length) {                                    // gone for good (merged, released): the step goes too
     if (++tourMissed < 2) return;
     tourSteps.splice(tourAt, 1); tourMissed = 0;
@@ -4148,9 +4199,10 @@ function tourBack() {
 function endTour() {
   if (!tourShown()) return;
   $("tour").hidden = true; clearInterval(tourTimer); tourTimer = null;
-  tourExample(); tourMenu(null);
+  tourExample(); tourMenu(null); tourSettings(null);
   removeEventListener("resize", placeTour); removeEventListener("scroll", placeTour, true);
   syncLayers(); giveBack(tourReturn); tourReturn = null;
+  if (tourOpened) { tourOpened = false; if ($("settings").classList.contains("open")) tryCloseSettings(); }   // edits: it asks
   afterLayer();
 }
 $("tourNext").onclick = tourNext;

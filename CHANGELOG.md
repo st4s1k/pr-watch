@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.52.2 · 2026-10-02
 
 ### The theme survives a restart
 - **Fixed** The theme went back to Auto after a restart or a Quit: it was kept in the page's own storage, which

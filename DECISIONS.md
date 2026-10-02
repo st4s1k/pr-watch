@@ -270,6 +270,12 @@ shipped is in `CHANGELOG.md`.
   already reviewed leaves the line with one line in the actions log.
   Why: the maintainer: "why are we reviewing again? did the checksum of the branch change?"; a check that read the
   marks just before a pass saved its own reported the push again, and a second pass approved the same head.
+- **A push to the head a running pass reads is never shown in the queue; it stays and runs only if that pass ends by
+  itself with nothing recorded.** actions.log says "the running review already reads it"; a pass that records drops
+  it at its start; a Stop, a second time-limit stop or a pass that died takes it off too (not tried again). A newer
+  head shows "again after the pass that runs now".
+  Why: the maintainer: "why are duplicate jobs in the queue"; dropping the entry outright would lose the review of
+  that push when the running pass records nothing (the watcher reports each head once).
 - **A background pass waits only while the author is working through your comments.** A new PR, or a push, reply
   or resolve with none of your comments open, starts at once. It waits while some of your review threads are open
   and unanswered (no reply since yours, not resolved) and the author did something in the last `quiet_minutes`

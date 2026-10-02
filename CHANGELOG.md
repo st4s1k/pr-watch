@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### No second queue entry for the code a running review already reads
+- **Fixed** A push the watcher sees after a review started at that same head no longer shows as a second job in the
+  Review queue or on the card ("again after the pass that runs now"). actions.log says "pushed 3404c3e: the running
+  review already reads it". The entry stays out of sight and runs only if that review ends by itself with nothing
+  recorded; a Stop, a second time-limit stop or a review that died takes it off too. An entry queued that way before
+  this version is hidden too. A push to a newer head shows as before.
+- **Fixed** A running private review on My PRs said "starting" for its whole pass: it writes no steps. It now says
+  "starting" only until it has read the PR, then "Reviewing now" (in the panel: "reviewing").
+
 ## v1.55.1 · 2026-10-02
 
 ### Copy as prompt states the findings; it tells no one what to do

@@ -1997,7 +1997,8 @@ function lineWhy(pr, running, again) {                  // in the words the card
   const parts = [];
   if (running) {
     const b = pr.background, lock = pr.lock || b.progress || {};
-    parts.push("Reviewing now", lock.step ? `step ${lock.step} of ${lock.of}` : "starting");
+    parts.push("Reviewing now");                       // a private review has no steps: begun (its self-start) is all
+    if (lock.step || !b.begun) parts.push(lock.step ? `step ${lock.step} of ${lock.of}` : "starting");
     if (b.startedAt) parts.push(`since ${when(b.startedAt)}`);
   } else {
     const q = pr.queued, from = ((state.autoReview || {}).hours || {}).from || "the start of the hours";
@@ -3135,7 +3136,7 @@ function panelLists() {                                 // the four tiles' lists
   };
   const reviewRow = pr => {
     const b = pr.background || {}, lock = pr.lock || b.progress || {}, here = b.phase === "reviewing" && !pr.stub;
-    const step = lock.step && lock.of ? `step ${lock.step}/${lock.of}` : b.asking ? "may ask you" : "starting";
+    const step = lock.step && lock.of ? `step ${lock.step}/${lock.of}` : b.asking ? "may ask you" : b.begun ? "reviewing" : "starting";
     return panelPr(pr, {html: ICON.spinner + esc(step), colour: "blue"}, here
       ? `<button class="stop" data-bg="${esc(key(pr))}" data-bg-act="review-stop"${pr.mine ? " data-mine" : ""} title="End this review now: its session closes">Stop</button>` : "");
   };

@@ -5559,6 +5559,14 @@ class Pages(unittest.TestCase):
                           ["5", "api #209"], ["2", "api #199"]])
         self.assertEqual([found[1][2], found[5][2]], ["Reviewing now · starting", "again after the pass that runs now"])
         self.assertEqual(page.js("[...document.querySelectorAll('#lineList .item.now')].map(r => r.tagName)"), ["A", "DIV"])
+        # a private review writes no steps: "starting" only until its self-start (begun), then "Reviewing now"
+        mine = ("(() => { delete state.myPrs[0].queued; state.myPrs[0].background = {phase: 'reviewing', startedAt:"
+                " new Date().toISOString()%s}; state.background.running = ['api#199']; renderLine();"
+                " return [...document.querySelectorAll('#lineList .item.now')].filter(r => r.querySelector('.what').textContent"
+                ".startsWith('api #199')).map(r => r.querySelector('.lwhy').textContent); })()")
+        self.assertRegex(page.js(mine % "")[0], r"^Reviewing now · starting · since \d\d:\d\d · private$")
+        self.assertRegex(page.js(mine % ", begun: new Date().toISOString()")[0], r"^Reviewing now · since \d\d:\d\d · private$")
+        page.js("delete state.myPrs[0].background; 0")
         # outside the hours, as bin/background.py in_order(): smallest first, a retry after its time limit last
         page.js("(() => { const pr = (r, n) => state.repos.find(x => x.name === r).prs.find(p => p.number === n);"
                 " state.repos.forEach(r => r.prs.forEach(p => { delete p.queued; delete p.background; })); delete state.myPrs[0].queued;"

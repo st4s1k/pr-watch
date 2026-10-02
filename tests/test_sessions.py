@@ -3260,6 +3260,8 @@ class AtOnce(unittest.TestCase):
         push("1991" + "0" * 36)
         self.assertEqual(self.review_mine(FAKE_CLAUDE="hang").returncode, 0)
         self.assertTrue(self.box.wait_for(lambda: not self.sessions()["pr-watch-api-199"].get("passEndedAt"), step=0.1))
+        self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("head") == "1991" + "0" * 36,
+                                          timeout=20, step=0.1), "its self-start read 1991: the push after it is new")
         copy = self.sessions()["pr-watch-api-199"]["copy"]
         push("1992" + "0" * 36)
         self.cycle(FAKE_CLAUDE="hang")
@@ -3315,6 +3317,122 @@ class AtOnce(unittest.TestCase):
                              f"print([[prwatch.at_once({{'auto_review': {{'at_once': c}}}}, q) for q in ('prs', 'mine')]"
                              f" for c in {cases!r}])"])
         self.assertEqual(read.stdout, "[[1, 1], [1, 1], [2, 1], [4, 1], [3, 1], [1, 1], [1, 1]]\n", read.stderr)
+
+
+class NoSecondEntry(unittest.TestCase):
+    """The maintainer: "why are duplicate jobs in the queue". A push the watcher sees after a pass started at that
+    same head queued a second review of it, shown until its start dropped it ("already reviewed"); and a running
+    private review said "starting" for its whole pass. Now the head a running pass reads is never queued again."""
+    setUp, cycle, set_clock, sessions, queued = (Background.setUp, Background.cycle, Background.set_clock,
+                                                 Background.sessions, Background.queued)
+    review_mine = PrivateReview.review_mine
+
+    def python(self, code):
+        """Runs `code` with prwatch, background, config and repo (api) at hand; returns what it printed, as JSON."""
+        result = self.box.run(["/usr/bin/python3", "-c", "import json, sys; sys.path.insert(0, 'bin'); import prwatch, "
+                               "background; config = prwatch.load(); [repo] = [r for r in config['repos'] if "
+                               f"r['name'] == 'api']; print(json.dumps({code}))"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def running_private(self):
+        """api #199 reviewed in private at an older head, then a pass at MINE that runs (self-start, then it waits);
+        api #215 out of the fixture."""
+        self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 215]))
+        os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
+        with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
+            json.dump({"repo": "api", "pr": 199, "head": "a" * 40, "findings": [], "fixed": []}, out)
+        now = self.review_mine(FAKE_CLAUDE="hang")
+        self.assertEqual(now.returncode, 0, now.stderr)
+        record = self.box.wait_for(lambda: (self.sessions().get("pr-watch-api-199") or {}).get("head"), timeout=20,
+                                   step=0.1)
+        self.assertEqual(record, MINE, "self-start's head, kept with the session")
+
+    def listed(self):
+        return sorted(self.python("background.listing(config)['queue']"))
+
+    def edit_json(self, name, change):
+        path = os.path.join(self.box.state, name)
+        with open(path) as source:
+            data = json.load(source)
+        change(data)
+        with open(path, "w") as out:
+            json.dump(data, out)
+
+    def test_a_push_to_the_head_a_private_review_reads_is_not_shown(self):
+        """Kept in queue.json, never shown: it runs after the pass only if that pass records nothing."""
+        self.running_private()
+        said = self.python(f"background.pushed_mine(config, repo, 199, {MINE!r}, 4)")
+        self.assertEqual(said[0], ["api PR 199: pushed 1990000: the running review already reads it", None])
+        self.assertEqual((self.queued(), self.listed()), ([199], []))
+        self.edit_json("background/sessions.json",            # the pass died: nothing recorded at MINE
+                       lambda data: data["pr-watch-api-199"].update(passEndedAt="2026-09-25T10:05:00Z"))
+        self.assertEqual(self.listed(), ["api#199"], "its push is not lost")
+        self.edit_json("self-review/api/199.json", lambda data: data.update(head=MINE))
+        self.assertEqual(self.listed(), [], "reviewed at that head: its start drops it")
+
+    def test_a_stop_takes_the_hidden_entry_with_it(self):
+        """A Stop you press is not tried again: the push it read does not start a new pass behind it."""
+        self.running_private()
+        self.python(f"background.pushed_mine(config, repo, 199, {MINE!r}, 4)")
+        self.assertEqual(self.queued(), [199])
+        Background.stop(self, 199)
+        self.assertEqual(self.queued(), [])
+        self.assertIn("api PR 199: its push of 1990000 leaves the queue with the stopped review",
+                      self.box.state_file("actions.log"))
+
+    def test_a_push_to_a_newer_head_than_the_private_review_reads_is_queued(self):
+        self.running_private()
+        newer = "c" * 40
+        said = self.python(f"background.pushed_mine(config, repo, 199, {newer!r}, 4)")
+        self.assertEqual(said[0], ["api PR 199: pushed ccccccc: private review queued", None], "a newer head: queued")
+        self.assertEqual((self.queued(), self.listed()), ([199], ["api#199"]))
+
+    def test_an_edit_the_running_private_review_did_not_read_is_queued(self):
+        self.running_private()
+        said = self.python(f"background.pushed_mine(config, repo, 199, {MINE!r}, 4, 'another text')")
+        self.assertEqual(said[0][0], "api PR 199: pushed 1990000: private review queued", "not the text it read")
+        self.assertEqual(self.listed(), ["api#199"])
+
+    def test_an_entry_queued_before_for_the_head_it_reads_is_not_shown(self):
+        """Seen live: "#62 · Reviewing now" and under it "#62 · again after the pass that runs now"."""
+        self.running_private()
+        path = os.path.join(self.box.state, "self-review", "api", "199.json")
+        with open(path) as source:
+            record = json.load(source)
+        with open(path, "w") as out:                    # the watcher saw MINE: an entry from before this rule
+            json.dump(dict(record, pushSeen=MINE), out)
+        with open(os.path.join(self.box.state, "background", "queue.json"), "w") as out:
+            json.dump([{"repo": "api", "pr": 199, "lines": 4, "why": "auto", "at": "2026-09-25T10:00:00Z",
+                        "since": "2026-09-25T10:00:00Z", "private": True}], out)
+        self.assertEqual(self.listed(), [], "never shown")
+        self.edit_json("background/queue.json", lambda data: data[0].update(asked=True))
+        self.assertEqual(self.listed(), ["api#199"], "a Review now is always shown")
+
+    def test_a_running_private_review_says_it_has_begun(self):
+        self.running_private()
+        session = self.python("background.listing(config)['sessions']['api#199']")
+        self.assertEqual((session["phase"], session["progress"], bool(session.get("begun"))), ("reviewing", None, True))
+
+    def test_a_push_to_the_head_someone_else_s_pass_reads_is_not_shown(self):
+        self.cycle(FAKE_CLAUDE="hang")                  # api #215's pass claims HEAD and waits
+        self.assertTrue(self.box.wait_for(lambda: os.listdir(os.path.join(self.box.state, "claims")), timeout=20,
+                                          step=0.1))
+        line = f"PR 215 (2 lines): pushed 0000000 -> {HEAD[:7]}"
+        said = self.python(f"background.queue(config, repo, 215, 2, 'auto', event={line!r})")
+        self.assertEqual(said, [["api PR 215: pushed 2150000: the running review already reads it", None]])
+        self.assertEqual((self.queued(), self.listed()), ([215], []))
+        claims = os.path.join(self.box.state, "claims")
+        moved = os.path.join(self.box.tmp, "claims-aside")
+        os.rename(claims, moved)                        # its claim gone with no mark: the push shows again
+        self.assertEqual(self.listed(), ["api#215"])
+        Background.mark(self, 215, HEAD)                # marked at that head: its start drops it
+        self.assertEqual(self.listed(), [])
+        os.rename(moved, claims)
+        line = f"PR 215 (2 lines): pushed {HEAD[:7]} -> ddddddd"
+        self.python(f"background.queue(config, repo, 215, 2, 'auto', event={line!r})")
+        self.assertEqual(self.listed(), ["api#215"], "a newer head: shown, again after the pass that runs now")
+        self.assertEqual(json.loads(self.box.state_file("background/queue.json"))[0]["head"], "ddddddd")
 
 
 class GoFirst(unittest.TestCase):

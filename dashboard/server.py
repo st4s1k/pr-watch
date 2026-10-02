@@ -1591,7 +1591,7 @@ def review_now(name, number, turn=None, mine=False):
     if repo is None or not isinstance(number, int):
         return False, "which PR?", None
     if DRY_RUN:
-        return True, f"{name} #{number}: would put it in line for a review (dry run)", None
+        return True, f"{name} #{number}: would put it in the queue for a review (dry run)", None
     turn = turn or Turn()
     try:
         ok, message, start = (background.review_mine if mine else background.review_now)(config, repo, number,
@@ -1609,7 +1609,7 @@ def start_review(config):
         background.start_now(config)
     except Exception as failure:
         report("background reviews", "error", f"Review now: the start failed: {failure}", traceback.format_exc(),
-               "The PR stays in line: the next check starts it.")
+               "The PR stays queued: the next check starts it.")
 
 
 def after_shutdown(request):
@@ -3256,6 +3256,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self.authorised():
+            try:                                          # a body left unread makes the close reset the connection
+                self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1 << 20))   # before the client
+            except (ValueError, OSError):                 # reads the refusal
+                pass
             return
         path = urllib.parse.urlparse(self.path).path
         try:

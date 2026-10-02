@@ -18,10 +18,10 @@
 #                                                        or their switch (off: always working)
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
 #                                        pass now (claim released, lock dismissed), or closes its finished window
-#                   review-now <repo> <pr>               puts that PR in line for a background review pass,
+#                   review-now <repo> <pr>               puts that PR in the queue for a background review pass,
 #                                        asks in press order, as its event would at any hour (nothing new,
 #                                        size, daily limit say at once why it does not start); on a PR
-#                                        in line already it sends it to the front (Go first)
+#                                        queued already it sends it to the front (Go first)
 #                   review-mine <repo> <pr>              a private review of your own PR (My PRs): nothing goes
 #                                        to GitHub; its findings show on the dashboard's My PRs page
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
@@ -226,7 +226,7 @@ case "$1" in
                echo "       $me notify-on | notify-off"
                echo "       $me auto-review-on [repo] | auto-review-off [repo] | auto-review-hours <from> <to>|on|off"
                echo "       $me review-stop <repo> <pr>    ends a background review session (or closes its window)"
-               echo "       $me review-now <repo> <pr>     puts that PR in line for a background review"
+               echo "       $me review-now <repo> <pr>     puts that PR in the queue for a background review"
                echo "       $me review-mine <repo> <pr>    a private review of your own PR (nothing on GitHub)"
                exit 2 ;;
 esac

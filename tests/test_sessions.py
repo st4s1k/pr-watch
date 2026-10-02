@@ -1321,7 +1321,7 @@ class Background(unittest.TestCase):
                          "Lock off: the review pass was stopped; it no longer holds the merge.", dismissed)
         self.assertEqual(self.folded(), [f"PRR_{lock}"], "the stopped pass's lock is folded away too")
         self.assertEqual(self.said()[-2:], ["api PR 215: background review stopped: over its 10 min limit (tmux "
-                                            "pr-watch-api-215); in line again, once",
+                                            "pr-watch-api-215); queued again, once",
                                             "api PR 220: background review started (tmux pr-watch-api-220)"])
         self.assertTrue(self.notes("api #215: review stopped after 10 min; it gets one more try"), self.box.notifications())
         self.assertEqual(json.loads(self.box.state_file("background/queue.json"))[0]["retried"], True)
@@ -1589,7 +1589,7 @@ class Background(unittest.TestCase):
             json.dump(entries, out)
         self.box.run([CTL, "auto-review-off", "api"])
         self.assertEqual(self.queued(), [221], "no cycle needed; the one you asked for stays")
-        self.assertIn("api PR 220: background review dropped from the line: Auto review is off for api", self.said())
+        self.assertIn("api PR 220: background review dropped from the queue: Auto review is off for api", self.said())
         self.assertEqual(list(self.sessions()), ["pr-watch-api-215"], "the running pass goes on: its card keeps Stop")
         self.assertIn("config changed: repos.api.auto_review: true → false (pr-watch-ctl)",
                       self.box.state_file("settings.log"), "who changed it, and how")
@@ -1743,7 +1743,7 @@ class Background(unittest.TestCase):
         self.assertTrue(self.box.wait_for(lambda: not self.sessions(), step=0.1))
         self.assertEqual((self.closed(), self.claims(), len(self.dismissals())), (["pr-watch-api-215"], [], 1))
         self.assertEqual(self.said()[-1], "api PR 215: background review stopped: over its 10 min limit (tmux "
-                                          "pr-watch-api-215); in line again, once")
+                                          "pr-watch-api-215); queued again, once")
         self.assertEqual(self.queued(), [215], "the next check starts its one more try")
         self.assertTrue(self.box.wait_for(lambda: self.notes("api #215: review stopped after 10 min; it gets one more try"),
                                           step=0.1))
@@ -1764,7 +1764,7 @@ class Background(unittest.TestCase):
         self.assertEqual(keeper.returncode, 0, keeper.stderr)
         self.assertEqual(self.sessions(), {}, "the next turn stopped the pass over its limit")
         self.assertEqual(self.said()[-1], "api PR 215: background review stopped: over its 10 min limit (tmux "
-                                          "pr-watch-api-215); in line again, once")
+                                          "pr-watch-api-215); queued again, once")
         self.assertFalse(self.timer_runs(), "no session left: it ends")
 
     def test_a_session_whose_turn_fails_is_reported_and_its_next_turn_runs(self):
@@ -1971,7 +1971,7 @@ class Background(unittest.TestCase):
         self.set_clock(minutes=10)
         self.cycle(FAKE_CLAUDE="hang")
         self.assertEqual(self.said()[-2:], ["api PR 215: background review stopped: over its 10 min limit (tmux "
-                                            "pr-watch-api-215); in line again, once",
+                                            "pr-watch-api-215); queued again, once",
                                             "api PR 215: background review started (tmux pr-watch-api-215)"])
         self.assertEqual(self.notes("review stopped"), [])
 
@@ -2002,11 +2002,11 @@ class Background(unittest.TestCase):
         self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215", "pr-watch-api-220"], []))
         before = self.counted()
         waits = self.review_now(215)
-        self.assertEqual((waits.returncode, waits.stdout), (0, "api #215 is first in line: it starts at the first check "
+        self.assertEqual((waits.returncode, waits.stdout), (0, "api #215 is first in the queue: it starts at the first check "
                                                                "after the review that runs now\n"), waits.stderr)
         self.assertEqual((self.queued(), self.counted()), ([215], before + 1), "decided and counted as an event is")
         self.assertIn("api PR 215: background review asked for from the terminal", self.said())
-        self.assertEqual(self.review_now(215).stdout, "api #215 is in line already\n")
+        self.assertEqual(self.review_now(215).stdout, "api #215 is queued already\n")
         self.stop(220)
         self.set_clock(minutes=1)
         self.cycle(FAKE_CLAUDE="hang")
@@ -2154,17 +2154,17 @@ class Background(unittest.TestCase):
             json.dump({"since": "2026-09-25T09:00:00Z", "until": None}, out)
         paused = self.review_now(215)
         self.assertEqual((paused.returncode, paused.stdout),
-                         (0, "api #215 is in line: its review starts at the first check after you resume\n"), paused.stderr)
+                         (0, "api #215 is queued: its review starts at the first check after you resume\n"), paused.stderr)
         self.box.edit_config(lambda c: c.update(check_interval=0))           # Manual
         self.assertEqual(self.review_now(209).stdout,
-                         "api #209 is in line: its review starts at the first Check now after you resume\n")
+                         "api #209 is queued: its review starts at the first Check now after you resume\n")
         self.assertEqual((self.box.tmux(), self.box.mutations(), self.queued()), ([], [], [209, 215]))
         os.remove(pause)
         self.new_pr(220, 5)
         with open(os.path.join(self.box.state, "background", "start.lock"), "w") as held:
             fcntl.flock(held, fcntl.LOCK_EX)                                # another PR's start: its fetch runs
             starting = self.review_now(220)
-        self.assertEqual(starting.stdout, "api #220 is 3rd in line: it starts at the first Check now after api "
+        self.assertEqual(starting.stdout, "api #220 is 3rd in the queue: it starts at the first Check now after api "
                                           "#209\n", starting.stderr)   # in press order, behind 215 and 209
         self.assertEqual((self.box.tmux(), self.queued()), ([], [209, 215, 220]))
 
@@ -2583,7 +2583,7 @@ class PrivateReview(unittest.TestCase):
                          [("f2", "earlier", "not relevant"), ("f3", "new", "")])
         self.assertEqual([item["id"] for item in record["fixed"]], ["f1"])
         self.assertEqual(record["previousHead"], MINE)
-        self.assertIn("api PR 199: pushed 1991000: private review in line", self.box.state_file("actions.log"))
+        self.assertIn("api PR 199: pushed 1991000: private review queued", self.box.state_file("actions.log"))
         self.assertIn("api PR 199: private review at 1991000: 2 findings (1 new, 1 fixed)", self.box.state_file("actions.log"))
         self.assertEqual(self.box.mutations(), [])
         self.set_clock(minutes=80)
@@ -2767,7 +2767,7 @@ class PrivateReview(unittest.TestCase):
         self.new_mine(198, head)
         self.cycle()
         self.assertTrue(self.reviewed(head, number=198), self.box.state_file("actions.log"))
-        self.assertIn("api PR 198: new PR: private review in line", self.box.state_file("actions.log"))
+        self.assertIn("api PR 198: new PR: private review queued", self.box.state_file("actions.log"))
         self.assertEqual(self.started(), ["pr-watch-api-198"])
         self.assertEqual(self.box.mutations(), [], "nothing on GitHub")
         self.set_clock(minutes=40)
@@ -2783,7 +2783,7 @@ class PrivateReview(unittest.TestCase):
         self.cycle()
         self.cycle()
         self.assertEqual(self.started(), ["pr-watch-api-199"], "once per head, also after a Stop")
-        self.assertEqual(self.box.state_file("actions.log").count("api PR 199: new PR: private review in line"), 1)
+        self.assertEqual(self.box.state_file("actions.log").count("api PR 199: new PR: private review queued"), 1)
 
     def test_a_draft_of_yours_gets_one_too(self):
         head = "1970000000000000000000000000000000000197"
@@ -2815,7 +2815,7 @@ class PrivateReview(unittest.TestCase):
         [entry] = json.loads(self.box.state_file("background/queue.json"))
         self.assertEqual((entry["lines"], entry["at"]), (41, at(minutes=3)["PR_WATCH_NOW"]), "quiet counts from the push")
         said = self.box.state_file("actions.log")
-        self.assertIn("api PR 199: pushed 1991000: private review in line", said)
+        self.assertIn("api PR 199: pushed 1991000: private review queued", said)
         self.assertEqual(self.started(), [])
 
     def test_a_new_pr_of_yours_outside_the_working_hours_waits_for_them(self):
@@ -2874,7 +2874,7 @@ class MineLast(unittest.TestCase):
         self.cycle(FAKE_CLAUDE="hang")
         self.assertEqual(self.started(), ["pr-watch-api-220"])
         asked = self.review_mine()                        # Review now on yours while a pass runs: first in line
-        self.assertEqual(asked.stdout, "api #199 is first in line: it starts at the first check after the review "
+        self.assertEqual(asked.stdout, "api #199 is first in the queue: it starts at the first check after the review "
                                        "that runs now\n", asked.stderr)
         self.new_pr(221, 50)                              # bigger, came later, not asked for: still before yours
         self.cycle(FAKE_CLAUDE="hang")
@@ -2882,7 +2882,7 @@ class MineLast(unittest.TestCase):
         self.assertEqual((line["api#221"].get("place"), line["api#221"].get("others")), (1, None))
         self.assertEqual((line["api#199"]["place"], line["api#199"]["others"]), (2, 1))
         again = self.review_mine()
-        self.assertEqual(again.stdout, "api #199 is in line already\n", again.stderr)
+        self.assertEqual(again.stdout, "api #199 is queued already\n", again.stderr)
         self.stop(220)
         self.cycle(FAKE_CLAUDE="hang")
         self.assertEqual(self.started(), ["pr-watch-api-220", "pr-watch-api-221"])
@@ -2906,7 +2906,7 @@ class MineLast(unittest.TestCase):
         self.new_pr(221, 50)
         self.cycle(FAKE_CLAUDE="hang")                    # 220 runs, 221 waits
         asked = self.review_mine()
-        self.assertEqual((asked.returncode, asked.stdout), (0, "api #199 is in line: after the others' reviews (1)\n"),
+        self.assertEqual((asked.returncode, asked.stdout), (0, "api #199 is queued: after the others' reviews (1)\n"),
                          asked.stderr)
         self.assertEqual(self.started(), ["pr-watch-api-220"])
 
@@ -2965,12 +2965,12 @@ class GoFirst(unittest.TestCase):
         self.assertEqual((self.line()["api#220"]["place"], self.line()["api#221"]["place"]), (1, 2))
         moved = self.review_now(221)
         self.assertEqual((moved.returncode, moved.stdout),
-                         (0, "api #221 moved to the front; it is first in line: it starts at the first check after "
+                         (0, "api #221 moved to the front; it is first in the queue: it starts at the first check after "
                              "the review that runs now\n"), moved.stderr)
         line = self.line()
         self.assertEqual((line["api#221"]["place"], line["api#221"].get("front"), line["api#220"]["place"]), (1, True, 2))
         self.assertIn("api PR 221: background review sent to the front from the terminal", self.said())
-        self.assertEqual(self.review_now(221).stdout, "api #221 is in line already\n", "pressed twice: moved once")
+        self.assertEqual(self.review_now(221).stdout, "api #221 is queued already\n", "pressed twice: moved once")
         self.assertEqual((self.closed(), "passEndedAt" in self.sessions()["pr-watch-api-215"]), ([], False),
                          "the pass that runs is not stopped")
         self.stop(215)
@@ -2990,7 +2990,7 @@ class GoFirst(unittest.TestCase):
             json.dump(entries, out)
         self.assertEqual((self.line()["api#220"]["place"], self.line()["api#199"]["place"]), (1, 2))
         moved = self.review_now(199)
-        self.assertTrue(moved.stdout.startswith("api #199 moved to the front; it is first in line"), moved.stderr)
+        self.assertTrue(moved.stdout.startswith("api #199 moved to the front; it is first in the queue"), moved.stderr)
         self.assertEqual((self.line()["api#199"]["place"], self.line()["api#199"].get("retried")), (1, True),
                          "still its one more try")
 
@@ -3004,11 +3004,11 @@ class GoFirst(unittest.TestCase):
                         "private": True}], out)
         moved = PrivateReview.review_mine(self)
         self.assertEqual((moved.returncode, moved.stdout),
-                         (0, "api #199 moved to the front; it is first in line: it starts at the first check after "
+                         (0, "api #199 moved to the front; it is first in the queue: it starts at the first check after "
                              "the review that runs now\n"), moved.stderr)
         self.assertEqual((self.line()["api#199"].get("asked"), self.line()["api#199"].get("front")), (True, True))
         self.assertIn("api PR 199: private review sent to the front from the terminal", self.box.state_file("actions.log"))
-        self.assertEqual(PrivateReview.review_mine(self).stdout, "api #199 is in line already\n")
+        self.assertEqual(PrivateReview.review_mine(self).stdout, "api #199 is queued already\n")
         self.assertEqual(self.closed(), [], "the pass that runs is not stopped")
 
     def test_go_first_order(self):

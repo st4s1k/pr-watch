@@ -69,10 +69,10 @@ With automatic review on, the watcher starts the review itself: one Claude Code 
 inside tmux, so it survives a dashboard restart and you can open it.
 
 - One pass at a time, smallest PR first, in the working hours; the next starts when the pass ends.
-- No PR waits forever behind smaller ones: one in line for 15 min or more (`max_wait`; Settings → Reviews, **Goes
+- No PR waits forever behind smaller ones: one queued for 15 min or more (`max_wait`; Settings → Reviews, **Goes
   first after waiting**) goes first, oldest first. Its card says **next in the background · waited 18 min, goes
   first**. Its wait counts only while it could start (not outside the working hours, not while it waits for its
-  author). Review now still goes before it, and so does **Go first** on a card in line.
+  author). Review now still goes before it, and so does **Go first** on a queued card.
 - A PR whose event came outside the working hours gets its pass when they start.
 
 **Wait while the author answers.** A new PR, or a push, reply or resolve with none of your comments open, starts its
@@ -134,7 +134,7 @@ that PR, with the claim and release steps and the session's id.
 
 **How long.**
 
-- A pass still running after `session_minutes` (30) is stopped, and put back in line once, behind the PRs that wait.
+- A pass still running after `session_minutes` (30) is stopped, and put back in the queue once, behind the PRs that wait.
   Stopped there a second time, it only notifies, and **Review now** on its card starts another.
 - After its pass, a session stays open `stay_open_minutes` (30) for your questions, then closes.
 - Between two checks (Manual, a pause) a small time keeper, tmux session `pr-watch-timer`, does this. It ends when no
@@ -166,7 +166,7 @@ tmux, Claude Code and the `pr-review` skill.
 
 When a pass cannot start:
 
-- Claude Code must be logged in (`claude auth login`; the Check step says so). Else no pass starts: the PRs wait in line
+- Claude Code must be logged in (`claude auth login`; the Check step says so). Else no pass starts: the PRs wait in the queue
   and are tried again at each check, one notification says why, and the header says **Background reviews not
   starting** until one starts.
 - A repo whose folder, clone or fetch fails holds back only its own PRs.
@@ -181,23 +181,23 @@ When a pass cannot start:
 
 The **My PRs** tab runs a background pass on a PR of yours in private mode (the pr-review skill's "Private mode";
 `bin/selfreview.py`). It takes the same limits as the other passes, one at a time, and counts toward the daily limit.
-It goes in line after every pass on someone else's PR: yours never makes theirs wait.
+It goes in the queue after every pass on someone else's PR: yours never makes theirs wait.
 
-- It starts only when no pass on someone else's PR may start; among yours, Review now (or Go first) first, then the ones in line
+- It starts only when no pass on someone else's PR may start; among yours, Review now (or Go first) first, then the ones in the queue
   for 15 min or more (oldest first), then smallest first.
   One that runs is never stopped: a PR that comes in meanwhile starts right after it.
-- Review now on yours while others wait: the card says **In line · after the others' reviews (2)** at once.
+- Review now on yours while others wait: the card says **Queued · after the others' reviews (2)** at once.
 
 - Its session gets a list of its own: the skill, reading files, `gh pr view`, `gh pr diff`, `gh pr checks`, git's
   reading commands, `watch-prs.py self-start` and `self-end`, and writing only in `<state_dir>/self-review/<repo>/`.
   No claim, no lock, no comment, no approval: nothing reaches GitHub.
 - It writes its findings to `<state_dir>/self-review/<repo>/<pr>.new.json`; `self-end` reads them into
   `<pr>.json`, the record the page shows (findings, what the last push fixed, your marks).
-- With automatic review on, the watcher puts every PR of yours in line once per head: one never reviewed there (a
+- With automatic review on, the watcher puts every PR of yours in the queue once per head: one never reviewed there (a
   new PR, a draft, one open before this rule came), and one reviewed before after each push, decided as an event:
   working hours, size and daily limits, the repo's Auto review switch. Several go one at a time, smallest first.
 - That pass waits until you stop pushing: it starts once `quiet_minutes` (5) pass with no new push, or at
-  3 × `quiet_minutes` after the first push at most. The card says **In line · waits until you stop pushing · starts
+  3 × `quiet_minutes` after the first push at most. The card says **Queued · waits until you stop pushing · starts
   16:07**. One that runs goes on; a push meanwhile gets one more, after the same wait. **Review now** does not wait.
   `0`: each push starts one at once.
 
@@ -280,7 +280,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
   pass when they start; then its size and the daily limit are checked, and it is counted.
 - A card that waits for a background pass says **review: next in the background**, **review: at 08:00, in the
   background** or, after a pass stopped at its time limit, **review: once more in the background**.
-- A later event of that PR that only notifies (over 400 lines, the daily limit) takes it out of the line.
+- A later event of that PR that only notifies (over 400 lines, the daily limit) takes it out of the queue.
 - The first check of a repo lists its open PRs as **notify only (first look)**: none is reviewed by itself, and none
   counts toward the daily limit.
 

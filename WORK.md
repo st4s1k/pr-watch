@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: "Queue", never "line".
+Next: the menu-bar panel, compact.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,35 +43,31 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **"Queue", never "line".** *(S · polish)* The maintainer: "in line should be queued", then "gotta replace line with
-   queue i think everywhere for consistency". Every user-facing "in line" says "queued", "Review line" becomes "Review
-   queue", "the line" becomes "the queue": cards, panel, hovers, notifications, settings help, docs, tour. A line of text
-   stays a line. Spec: `~/Workspace/pr-watch-tools/specs/queueword.md`.
-2. **The menu-bar panel, compact.** *(M · feature)* The maintainer: "this is too big for a tray app and layout is not smartly
+1. **The menu-bar panel, compact.** *(M · feature)* The maintainer: "this is too big for a tray app and layout is not smartly
    utilized", then picked a mockup: "we like the status cards from C I want them in A", "I also like native menu stuff".
    300 px, 12 px text: power at the left and a green "Check now" at the right,
    four count tiles (your turn, reviewing, queued, my PRs) that pick the list, one-line PR rows with their actions on hover, errors inside
    the panel, then native-menu rows
    (Pause checks, Automatic review, Notifications switches; Dashboard, Logs, Errors, Settings, a red Quit). Look: specs/panel-accepted.png (all states).
    Spec: `~/Workspace/pr-watch-tools/specs/panelcompact.md`.
-3. **Drag the review queue into any order.** *(M · feature)* The maintainer: "I want to be able to drag items in the review
+2. **Drag the review queue into any order.** *(M · feature)* The maintainer: "I want to be able to drag items in the review
    line and reorder them as I wish". Queued rows drag (and Move up / down for the keyboard); your order decides which
    pass starts next; new PRs go after the ones you placed; Reset to automatic order. Spec:
    `~/Workspace/pr-watch-tools/specs/reorder.md`.
-4. **Docs: every Settings section explained, with its picture.** *(M · docs)* The maintainer: "docs need to cover settings
+3. **Docs: every Settings section explained, with its picture.** *(M · docs)* The maintainer: "docs need to cover settings
    as well ... configuration can have subdirectories for each tab in configuration with a screenshot and explanation".
    docs/configuration/<section>/README.md per Settings section: its picture, every field (what it gives first, then key,
    default, rule from RULES); pictures retaken at each release. Spec: `~/Workspace/pr-watch-tools/specs/configdocs.md`.
-5. **Docs: every part of the dashboard explained, with its picture.** *(M · docs)* The maintainer: "everything needs to be
+4. **Docs: every part of the dashboard explained, with its picture.** *(M · docs)* The maintainer: "everything needs to be
    documented and explained with screenshots, well structured docs ... walkthrough is one thing, good documentation is
    another". docs/using/<part>/README.md per part (header, cards, My PRs, review line, Errors, logs, panel, phone,
    themes, updates, tour), each with its pictures, retaken at each release. Spec: `~/Workspace/pr-watch-tools/specs/usingdocs.md`.
-6. **Reviews at once: choose how many run side by side, per queue.** *(L · feature)* The maintainer: "I want to manage
+5. **Reviews at once: choose how many run side by side, per queue.** *(L · feature)* The maintainer: "I want to manage
    queues as well, just like horizontal scaling with pods, I want to choose how many agents work at the same time for
    given jobs, like PR reviews and My PRs". Two queues, PR reviews and My PRs, each 1 to 4 sessions at once (default 1),
    set on the Review queue panel and in Settings; each pass in its own worktree. A higher number asks first (more usage), then stays quiet for a while that grows: 1 day, 1 week, 4 weeks. Spec:
    `~/Workspace/pr-watch-tools/specs/pools.md`.
-7. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (from another session): "need a job that will
+6. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (from another session): "need a job that will
    monitor main changes, fetch periodically, and if main moved, rebase open PRs", "I think it should be a part of that
    app instead". A switch in the controls row and the panel, and per repo, off by default, and Rebase now per PR or for all behind: a PR of mine behind main is rebased in its own worktree, checked, pushed with
    lease and commented; conflicts, a failed check, foreign or unpushed commits skip in red with the prompt. Changes the

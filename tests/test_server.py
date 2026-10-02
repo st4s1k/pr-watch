@@ -2396,7 +2396,7 @@ class BackgroundSessions(unittest.TestCase):
         self.box.repo("acme/web", lambda data: [pr.update(headRefOid="8" * 40) for pr in data["prs"] if pr["number"] == 81])
         code, answer = self.api.call("/api/action", {"action": "review-now", "repo": "web", "pr": 81})
         self.assertEqual((code, answer["message"]),
-                         (200, "web #81 is in line: its review starts at the first check after you power the watcher on"))
+                         (200, "web #81 is queued: its review starts at the first check after you power the watcher on"))
         os.remove(os.path.join(self.box.state, ".pr-watchd.off"))
         code, answer = self.api.call("/api/action", {"action": "shutdown", "review": "stop"})
         self.assertEqual(code, 200, answer)
@@ -2498,7 +2498,7 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (400, "web #80 is not yours: no private review"))
         code, answer = self.api.call("/api/action", {"action": "review-mine", "repo": "api", "pr": 199})
         self.assertEqual((code, answer["message"]),
-                         (200, "api #199 is first in line: it starts at the first check after the review that runs now"))
+                         (200, "api #199 is first in the queue: it starts at the first check after the review that runs now"))
         self.assertEqual({key: mine(answer["status"])["queued"].get(key) for key in ("asked", "private", "place")},
                          {"asked": True, "private": True, "place": 1})
         self.assertIn("api PR 199: private review asked for from the dashboard", self.box.state_file("actions.log"))
@@ -2528,7 +2528,7 @@ class BackgroundSessions(unittest.TestCase):
                          "its pass is over; the card may still show it in Your turn until the next refresh")
         self.box.repo("acme/web", lambda data: [pr.update(headRefOid="8" * 40) for pr in data["prs"] if pr["number"] == 81])
         self.assertEqual(review_now("web", 81),
-                         (200, "web #81 is first in line: it starts at the first check after the review that runs now"))
+                         (200, "web #81 is first in the queue: it starts at the first check after the review that runs now"))
         self.assertEqual(pr(self.api.status(), "web", 81)["queued"]["why"], "auto")
         code, answer = self.api.call("/api/action", {"action": "review-now", "repo": "web", "pr": 81})
         self.assertEqual((pr(answer["status"], "web", 81)["queued"], answer["status"]["background"]["running"]),
@@ -2547,14 +2547,14 @@ class BackgroundSessions(unittest.TestCase):
         self.box.edit_config(lambda c: [repo.update(auto_review=True) for repo in c["repos"] if repo["name"] == "web"])
         self.assertIn("web PR 81: background review asked for from the dashboard", self.box.state_file("actions.log"))
         self.api.call("/api/action", {"action": "review-stop", "repo": "api", "pr": 209})    # stopped: nothing runs
-        self.assertEqual(review_now("api", 209), (200, "api #209 is 2nd in line: it starts at the first check after "
+        self.assertEqual(review_now("api", 209), (200, "api #209 is 2nd in the queue: it starts at the first check after "
                                                        "web #81"))
         started = lambda: [args[args.index("-s") + 1] for args in self.box.tmux()   # noqa: E731
                            if args[0] == "new-session" and "pr-watch-timer" not in args]
         self.assertEqual(self.box.wait_for(started), ["pr-watch-web-81"], "at once, in press order: web #81 was first")
         waiting = lambda: sorted(entry["pr"] for entry in json.loads(self.box.state_file("background/queue.json")))  # noqa
         self.assertTrue(self.box.wait_for(lambda: waiting() == [209, 215]), waiting())
-        self.assertEqual(review_now("api", 215), (200, "api #215 is 2nd in line: it starts at the first check after "
+        self.assertEqual(review_now("api", 215), (200, "api #215 is 2nd in the queue: it starts at the first check after "
                                                        "api #209"), "its event waited for the hours: the press does not")
         self.assertEqual(pr(self.api.status(), "api", 215)["queued"]["place"], 2)
         self.box.repo("acme/web", lambda data: [pr.update(headRefOid="7" * 40) for pr in data["prs"] if pr["number"] == 77])

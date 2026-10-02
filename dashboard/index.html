@@ -56,12 +56,15 @@
   font-weight: 600; align-items: center; gap: 10px; }
 .strip.show { display: flex; }
 .strip.off { background: var(--grey-bg); color: var(--text); font-weight: 450; } .strip.off b { font-weight: 700; }
-button.power { display: inline-flex; align-items: center; gap: 7px; color: var(--red); }
-button.power svg { width: 14px; height: 14px; flex: none; }
-button.power.on { color: var(--green); border-color: var(--green); }
-/* a row that would take two lines (fitPower): the button is its icon alone (its name in the tooltip), then the gaps
-   narrow and the separators go; the strip's Power on keeps its words */
-.controls.tight #powerBtn { padding-left: 7px; padding-right: 7px; } .controls.tight #powerBtn span { display: none; }
+/* Power and Pause: an icon, no words (their names in the tooltip). Power's colour says what a click does: red shuts
+   down, green powers on */
+#powerBtn, #pauseBtn { display: inline-grid; place-items: center; width: 36px; padding-left: 0; padding-right: 0; flex: none; }
+#powerBtn svg, #pauseBtn svg { width: 14px; height: 1lh; }   /* a line high: as tall as the buttons with words */
+button.power { color: var(--red); background: var(--red-bg); border-color: var(--red); }
+button.power.on { color: var(--green); background: var(--green-bg); border-color: var(--green); }
+button.power:hover { filter: brightness(1.08); }
+#stripPower { display: inline-flex; align-items: center; gap: 7px; } #stripPower svg { width: 14px; height: 14px; flex: none; }   /* keeps its words */
+/* a row that would take two lines (fitPower): the separator after Power goes, then the gaps narrow */
 .controls.tight #powerBtn + .sep { display: none; }
 .controls.tighter { gap: 7px; } .controls.tighter > .sep:not(.swsep) { display: none; }   /* the switches keep theirs */
 /* still too wide (Resume): the gaps close up */
@@ -687,7 +690,7 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
 .pfoot a, .pfoot .linkbtn { font-size: 12.5px; font-weight: 550; text-decoration: none; padding: 2px 0; }
 .pfoot a:hover { text-decoration: underline; }
 .pfoot .badge { margin-left: 4px; }
-.pfoot #panelQuit { margin-left: auto; color: var(--muted); }
+.pfoot #panelQuit { margin-left: auto; color: var(--red); }   /* it stops everything */
 /* What's new opened by itself: "Don't show this after updates", and a "?" saying how to turn it back on */
 .dialog .foot .wnoff { display: inline-flex; align-items: center; gap: 6px; }
 .dialog .foot .wnoff label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -737,9 +740,9 @@ body.panel .pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4p
   </header>
 
   <div class="controls" id="controls">
-    <button id="powerBtn" class="power"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg><span>Shut down</span></button>
+    <button id="powerBtn" class="power" aria-label="Shut down"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg></button>
     <span class="sep"></span>
-    <button id="pauseBtn">Pause</button>
+    <button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg></button>
     <button id="runBtn" class="primary">Check now</button>
     <span class="sep"></span>
     <label class="switch" id="notifySw" title="A macOS notification for each new PR event and each error (a critical error always notifies)">
@@ -1161,8 +1164,7 @@ function renderHeader() {
   }
   const paused = !!w.paused, off = !!w.off, stopped = !w.running && !off;
   renderPower(off);
-  $("pauseBtn").textContent = paused || stopped ? "Resume" : "Pause";
-  $("pauseBtn").className = paused || stopped ? "primary" : "";
+  renderPause(paused || stopped);
   if (!runBusy) {
     $("runBtn").disabled = paused || !w.running;
     $("runBtn").title = off ? "Power on first" : paused || !w.running ? "Resume first" : "Check GitHub now and say what changed";
@@ -1193,13 +1195,20 @@ function renderHeader() {
   renderErrorsBtn();
 }
 
-function renderPower(off) {                           // Shut down / Power on, first in the row; off: the rest greyed
+const PAUSE_ICON = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg>',
+  PLAY_ICON = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.5 2.6v10.8a.8.8 0 0 0 1.2.7l8.6-5.4a.8.8 0 0 0 0-1.4L5.7 1.9a.8.8 0 0 0-1.2.7z"/></svg>';
+function renderPause(resume) {                        // a pause icon while checks run, a play icon while paused (or stopped)
+  const b = $("pauseBtn"), label = resume ? "Resume" : "Pause";
+  if (b.getAttribute("aria-label") !== label || !b.firstElementChild) b.innerHTML = resume ? PLAY_ICON : PAUSE_ICON;
+  b.setAttribute("aria-label", label);
+  b.title = resume ? "Resume: checks start again now" : "Pause: no PR checks or notifications until you resume";
+}
+function renderPower(off) {                           // the power icon, first in the row: red Shut down, green Power on; off: the rest greyed
   const w = state.watcher;
   $("powerBtn").classList.toggle("on", off);
-  $("powerBtn").querySelector("span").textContent = off ? "Power on" : "Shut down";
   $("powerBtn").setAttribute("aria-label", off ? "Power on" : "Shut down");
-  $("powerBtn").title = off ? "Start the watcher again: PR checks, reviews and updates" + (Number(w.interval) === 0 || w.paused ? "" : ", and a check at once")
-    : "Stop everything: PR checks, reviews and updates, also after a restart, until you power it on";
+  $("powerBtn").title = off ? "Power on: checks, reviews and updates start again" + (Number(w.interval) === 0 || w.paused ? "" : ", a check at once")
+    : "Shut down: no checks, reviews or updates until you power it on";
   $("controls").classList.toggle("off", off); $("everyPick").classList.toggle("off", off);
   if (off && !tourShown()) closeEveryMenu(false);         // the tour's hours stop keeps it open
   document.querySelectorAll("#controls > :not(#powerBtn):not(.sep), #everyPick").forEach(el => {
@@ -2277,7 +2286,7 @@ function powerOn() {                                  // the page shows it on at
     resumedAt = quiet ? 0 : Date.now();
   });
 }
-async function shutDown() {                            // one dialog; a running review: finish or stop it
+async function shutDown() {                            // always asks first; a running review: finish or stop it
   const running = (state.background || {}).running || [], prs = allPrs();
   const name = key => { const [repo, n] = key.split("#"), p = prs.find(x => x.repo === repo && x.number === Number(n));
     return `<span class="tag">${esc(repo)}</span><b>#${esc(n)}</b>` + (p ? ` <span class="meta">${esc(p.title)}</span>` : ""); };
@@ -2285,8 +2294,8 @@ async function shutDown() {                            // one dialog; a running 
   if (running.length) body += `<p>${running.map(name).join(", ")} ${running.length === 1 ? "is" : "are"} being reviewed.</p>`
     + `<div class="pick"><label><input type="radio" name="dlgReview" value="finish" checked><span>Let ${running.length === 1 ? "it" : "them"} finish <span class="meta">the session ends by itself</span></span></label>`
     + `<label><input type="radio" name="dlgReview" value="stop"><span>Stop ${running.length === 1 ? "it" : "them"} <span class="meta">as Stop on the card: the lock comes off</span></span></label></div>`;
-  const choice = await ask({title: "Shut down the watcher?",
-    sub: "No PR checks, no reviews, no updates until you press Power on, also after a restart. The dashboard stays open.",
+  const choice = await ask({title: "Shut down PR Watch?",
+    sub: "No checks, reviews or updates until you power it on, also after a restart. The dashboard stays open.",
     body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Shut down", value: "off", danger: true}], focus: "cancel"});
   if (choice !== "off") return;
   const extra = {};
@@ -4004,8 +4013,8 @@ $("checkUpd").onclick = checkForUpdates;
 const TOUR = [[
   {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check."},
   {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or Manual: then it checks only when you ask. With working hours on it says them too (\"every 1m · 08–19\"); outside them a moon, and it checks slower. Its menu sets both."},
-  {at: "#powerBtn", title: "Shut down and Power on.", text: "Shut down stops everything: checks, reviews and updates, also after a restart, until you press Power on. Quitting the app stops everything too, and opening it again powers it on. Pause, next to it, keeps the updates going."},
-  {at: ["#pauseBtn", "#runBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away. Pause stops the checks and the notifications until you resume; updates still come."},
+  {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on. Quitting the app stops everything too, and opening it again powers it on. Pause, next to it, keeps the updates going."},
+  {at: ["#pauseBtn", "#runBtn"], title: "Check now and Pause.", text: "Check now looks at GitHub right away. The pause icon stops the checks and the notifications until you resume; updates still come. While paused it shows a play icon: a click resumes."},
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in line for a review; on a card already in line, Go first sends it to the front.",

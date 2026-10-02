@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Power and Pause are icon buttons; Quit is red
+- **Changed** The power button is an icon alone: red while PR Watch runs (a click shuts it down), green while it is
+  shut down (a click powers it on). Its name is in its tooltip.
+- **Changed** Shut down always asks first, also with no review running; Cancel changes nothing. Power on does not ask.
+- **Changed** Pause is an icon too: a pause icon while checks run, a play icon while paused (a click resumes).
+- **Changed** The menu-bar panel's Quit is red: it stops everything.
+
 ## v1.47.0 · 2026-10-02
 
 ### The tour walks through Settings too

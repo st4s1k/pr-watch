@@ -136,10 +136,14 @@ shipped is in `CHANGELOG.md`.
   Why: an update posts nothing on GitHub; an install paused with auto-update on stayed 17 commits behind.
 - **Shut down stops everything; Pause stops only the PR checks.** Shut down takes the watcher out of launchd
   (disabled, so it stays off after a login or a restart) until Power on: no checks, no reviews, no updates. It
-  asks first about a running review. The dashboard stays up, so Power on is always there.
+  always asks first (with a review running: let it finish, or stop it). The dashboard stays up, so Power on is always
+  there. The power button is an icon alone: red while it runs (a click shuts down), green while shut down (a click
+  powers on, without asking); Pause is a pause icon, a play icon while paused.
   An update or a Settings change keeps it off; Install turns it on. Off by choice is never an error.
   Why: the maintainer: "I want a power up / shut down button for the watcher"; Pause keeps updates going on
   purpose, so "off" needed its own control.
+  The look: "red to shut down, green to power on, and it should be a button not just an icon", "no need for the
+  text on the shutdown button", "need a confirmation dialog on shut down", "you can use play/pause icons".
 - **Quit stops everything; opening the app starts it again.** The app's Quit (⌘Q, the menus, the panel, a logout) is
   Shut down marked "quit", every review session and the timer ended and the dashboard stopped, then the app quits; a
   running review is named first (Quit / Cancel). Opening the app (by hand or at login) powers it on, unless you had

@@ -66,8 +66,9 @@ the hours.
    time open for questions; between two cycles (Manual, a pause) the time keeper in tmux session pr-watch-timer does
    that. Review now on a card puts a PR in line (asks in press order) and starts it at once when its queue has a free slot. Lines
    in actions.log: "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...".
-   Your own PRs (My PRs): one never reviewed in private (bin/selfreview.py), or reviewed before and pushed since,
-   goes in line for a private review, once per head, decided as an event (background.pushed_mine), once your pushes stop
+   Your own PRs (My PRs): one never reviewed in private (bin/selfreview.py), or reviewed before and pushed (or its
+   title or description edited) since, goes in line for a private review, once per head (and per edit), decided as an
+   event (background.pushed_mine), once your pushes stop
    (quiet_minutes with no new push, or 3 x quiet_minutes after the first); nothing of it goes to GitHub.
 
 Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for
@@ -127,7 +128,7 @@ STATE = "."
 AUTO = {"today": 0, "background": False}               # automatic reviews today, counted as this cycle decides;
                                                        # background: the watcher starts the sessions (tmux)
 WAITS = []                                             # (repo, pr, lines, "auto"|"hours"|None, line) for step 4
-MINE = []                                              # (repo, pr, head, lines): your own PRs, for step 4
+MINE = []                                              # (repo, pr, head, lines, text): your own PRs, for step 4
 REBASE = {}                                            # repo name -> (repo, [your own PRs]): Auto-rebase (bin/rebase.py)
 FULL_LIST = set()                                      # repos whose PR list came back full: older PRs may be missing
 LOGINS = {}                                            # host -> (login or None, error or None), once per cycle
@@ -193,7 +194,7 @@ def watch(repo, reported):
         elif line.startswith("# mine "):                 # your own PR: reviewed in private, again after a push
             number, head, size, *more = line.split()[2:]
             if AUTO["background"]:
-                MINE.append((repo, int(number), head, int(size)))
+                MINE.append((repo, int(number), head, int(size), more[3] if len(more) >= 4 else None))
             if len(more) >= 3:                         # base, branch, same|fork
                 REBASE.setdefault(repo["name"], (repo, []))[1].append(
                     {"number": int(number), "head": head, "base": more[0], "branch": more[1] if more[1] != "-" else None,
@@ -617,10 +618,10 @@ def run_background(current):
         said = []
         for repo, number, lines, why, line in WAITS:
             said += background.queue(CONFIG, repo, number, lines, why, event=line)
-        for repo, number, head, lines in MINE:         # My PRs: one never reviewed in private, or pushed since
-            settings, now_repo = prwatch.reread(CONFIG, repo)
+        for repo, number, head, lines, text in MINE:   # My PRs: one never reviewed in private, or pushed or its
+            settings, now_repo = prwatch.reread(CONFIG, repo)   # description edited since
             if now_repo:
-                said += background.pushed_mine(settings, now_repo, number, head, lines)
+                said += background.pushed_mine(settings, now_repo, number, head, lines, text)
         background.tell(CONFIG, said)                  # a wait for the author that starts or ends
         if paused_meanwhile():                         # no pass starts; the time keeper watches the running ones
             return

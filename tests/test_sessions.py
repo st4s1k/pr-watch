@@ -2784,7 +2784,8 @@ class PrivateReview(unittest.TestCase):
         self.review_mine()
         self.assertTrue(self.reviewed(MINE))
         again = self.review_mine()
-        self.assertEqual(again.stderr, "api #199: already reviewed at 1990000; a new push gets a new review\n")
+        self.assertEqual(again.stderr, "api #199: already reviewed at 1990000; a new push or an edit of its description "
+                                       "gets a new review\n")
         public = self.box.run([CTL, "review-now", "api", "199"], env={"PR_WATCH_NOW": self.clock})
         self.assertEqual(public.stderr, "api #199 is your own PR: no review\n", "the public pass stays refused")
 
@@ -2964,6 +2965,70 @@ class PrivateReview(unittest.TestCase):
         [entry] = json.loads(self.box.state_file("background/queue.json"))
         self.assertEqual((entry["pr"], entry["wait"]), (199, {"since": at(minutes=57)["PR_WATCH_NOW"], "pushes": True}),
                          "the next one waits for quiet")
+
+    def edit_at(self, minute, body, **env):
+        """An edit of api #199's description at T0 + minute, seen by the check at that minute."""
+        self.box.repo("acme/api", lambda data: [pr.update(body=body) for pr in data["prs"] if pr["number"] == 199])
+        self.set_clock(minutes=minute)
+        self.cycle(**env)
+
+    def test_an_edited_description_is_reviewed_again_after_the_quiet_wait(self):
+        """The maintainer: "pushed changes but still my prs show outdated suggestions": both findings were about the
+        description, fixed by editing it, and with the same head the watcher saw nothing new."""
+        self.reviewed_once()
+        self.assertTrue(self.record().get("text"), "the review keeps the title and description it read")
+        self.edit_at(41, "Fixes ABC-1.", FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-199"], "it waits as after a push")
+        self.assertIn("api PR 199: title or description edited: private review queued", self.box.state_file("actions.log"))
+        self.set_clock(minutes=46)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-199"] * 2, "5 min after the edit: one pass")
+        self.assertTrue(self.box.wait_for(lambda: self.box.state_file("self-review/api/199.start.json"), step=0.1))
+        started = json.loads(self.box.state_file("self-review/api/199.start.json"))
+        self.assertEqual((started["head"], started["text"] != self.record()["text"]), (MINE, True))
+        self.set_clock(minutes=50)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.box.state_file("actions.log").count("description edited"), 1, "once per edit")
+
+    def test_an_edit_while_its_pass_runs_is_counted_once_and_reviewed_after_it(self):
+        """The pass read the old description; the edit seen meanwhile stays seen after it ends: one more review,
+        counted once."""
+        self.reviewed_once()
+        self.box.edit_config(lambda c: c["auto_review"].update(quiet_minutes=0))
+        self.box.repo("acme/api", lambda data: [pr.update(title="Old title") for pr in data["prs"] if pr["number"] == 199])
+        self.set_clock(minutes=41)
+        self.assertEqual(self.review_mine(FAKE_CLAUDE="hang").returncode, 0)
+        self.assertTrue(self.box.wait_for(lambda: self.box.state_file("self-review/api/199.start.json"), step=0.1))
+        self.edit_at(42, "Fixes ABC-1.", FAKE_CLAUDE="hang")
+        prwatch.write_json(os.path.join(self.box.state, "self-review", "api", "199.new.json"), {"findings": []})
+        ended = self.box.run(WATCH + ["self-end", "api", "199", "x"])
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertTrue(self.record().get("textSeen"), "the edit the pass did not read stays seen")
+        self.edit_at(43, "Fixes ABC-1.", FAKE_CLAUDE="hang")
+        self.assertEqual(self.box.state_file("actions.log").count("description edited"), 1)
+
+    def test_review_now_after_an_edit_of_the_description_starts_and_an_unchanged_one_stays_refused(self):
+        self.reviewed_once()
+        again = self.review_mine()
+        self.assertEqual(again.returncode, 1, "same head, same description: nothing new")
+        self.box.repo("acme/api", lambda data: [pr.update(title="Retry with a limit") for pr in data["prs"]
+                                                if pr["number"] == 199])
+        now = self.review_mine(FAKE_CLAUDE="hang")
+        self.assertEqual((now.returncode, now.stdout), (0, "api #199: review starting in the background\n"), now.stderr)
+        self.assertEqual(self.started(), ["pr-watch-api-199"] * 2)
+
+    def test_a_record_from_before_the_hash_takes_the_text_it_sees_and_reviews_nothing(self):
+        """No review of every PR of yours at the update: a record without its text counts as unchanged."""
+        self.reviewed_once()
+        record = self.record()
+        record.pop("text")
+        prwatch.write_json(os.path.join(self.box.state, "self-review", "api", "199.json"), record)
+        self.edit_at(41, "Changed before the update.")
+        self.assertEqual(self.started(), ["pr-watch-api-199"])
+        self.assertEqual(json.loads(self.box.state_file("background/queue.json") or "[]"), [])
+        self.assertTrue(self.record().get("text"), "it keeps the text it saw")
+        self.edit_at(50, "Changed after the update.", FAKE_CLAUDE="hang")
+        self.assertIn("api PR 199: title or description edited: private review queued", self.box.state_file("actions.log"))
 
     def test_review_now_does_not_wait_for_your_pushes_to_stop(self):
         self.reviewed_once()
@@ -3493,6 +3558,33 @@ class SelfReviewRecord(unittest.TestCase):
         odd = selfreview.merge(self.REPO, 5, old, {"head": "b" * 40, "findings": [
             {"problem": "one", "earlier": ["f1"]}, {"problem": "two", "earlier": "f4"}, {"problem": "2b", "earlier": "f4"}]}, "")
         self.assertEqual([(f["id"], f["since"]) for f in odd["findings"]], [("f5", "new"), ("f4", "earlier"), ("f6", "new")])
+
+    def test_a_finding_about_the_description_has_no_file_or_line(self):
+        import selfreview
+        new = selfreview.merge(self.REPO, 5, {}, {"head": "b" * 40, "text": "abc", "findings": [
+            {"where": "Description", "file": "src/a.py", "line": 113, "problem": "Names the wrong ticket.",
+             "fix": "Fixes ABC-1."}, {"where": "elsewhere", "file": "a.py", "line": 2, "problem": "two"}]}, "")
+        self.assertEqual([(f.get("where"), f["file"], f["line"], f["link"]) for f in new["findings"]],
+                         [("description", "", None, "https://github.com/acme/api/pull/5"),
+                          (None, "a.py", 2, "https://github.com/acme/api/blob/" + "b" * 40 + "/a.py#L2")])
+        self.assertEqual(new["text"], "abc")
+        later = selfreview.merge(self.REPO, 5, new, {"head": "b" * 40, "findings": []}, "")
+        self.assertEqual([(f["id"], f.get("where")) for f in later["fixed"]], [("f1", "description"), ("f2", None)])
+
+    def test_current_compares_the_head_and_the_text_it_has(self):
+        import selfreview
+        text = selfreview.text_hash({"title": "T", "body": "B"})
+        self.assertEqual(text, selfreview.text_hash({"title": "T", "body": "B\r\n"}), "line ends do not count")
+        self.assertNotEqual(text, selfreview.text_hash({"title": "T", "body": "B2"}))
+        record = {"head": "a" * 40, "text": text}
+        self.assertTrue(selfreview.current(record, "a" * 40, text))
+        self.assertFalse(selfreview.current(record, "a" * 40, selfreview.text_hash({"title": "T2", "body": "B"})))
+        self.assertFalse(selfreview.current(record, "c" * 40, text))
+        self.assertTrue(selfreview.current({"head": "a" * 40}, "a" * 40, text), "a record from before: unchanged")
+        self.assertFalse(selfreview.current(None, "a" * 40, text))
+        self.assertTrue(selfreview.edited(dict(record, textSeen="other"), "a" * 40), "the watcher saw an edit")
+        self.assertFalse(selfreview.edited(dict(record, textSeen=text), "a" * 40), "the pass read the edit")
+        self.assertFalse(selfreview.edited(dict(record, textSeen="other"), "c" * 40), "another head: a push")
 
     def test_self_end_records_the_head_self_start_read(self):
         """The head is the one self-start printed, whole: a draft with another one is refused, a short one is

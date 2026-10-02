@@ -313,6 +313,11 @@ shipped is in `CHANGELOG.md`.
   3 × `quiet_minutes` after the first; a running one goes on; Review now does not wait; 0: no wait.
   Why: the maintainer, on a PR waiting 28 min: "this is waiting very long time"; behind it, four private reviews of
   one PR in 15 minutes, one per push, each on a head already left behind.
+- **On your own PRs, an edit of the title or description is new, as a push is.** The private review keeps their hash;
+  an edit since gets the next private review (after the same wait) and allows Review now; a review from before the
+  hash counts as unchanged. A finding about them shows under "The PR description". Others' PRs: unchanged.
+  Why: the maintainer: "pushed changes but still my prs show outdated suggestions" (both findings were about the
+  description, fixed by editing it; the head stayed, so nothing was new).
 - **A My PRs card that needs work on the branch gives a line and a prompt; it changes nothing on GitHub unless
   Auto-rebase is on: then My PRs rebases and pushes a PR of yours that fell behind main.** A branch behind main (its
   Stale main check red, or main's head not in it) or in conflict with main says so in red, with Copy as prompt; that

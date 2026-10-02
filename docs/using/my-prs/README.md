@@ -18,15 +18,18 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 
 ## The private review
 
-- With automatic review on, every PR of yours is reviewed by itself (a draft too), and again after each push, once
-  you stop pushing. It runs in the My PRs queue, its own number at once, within the size and daily limits.
-- **Review now** runs one now; **Go first** moves one ahead of your others. **Stop** ends one that runs.
+- With automatic review on, every PR of yours is reviewed by itself (a draft too), and again after each push or
+  edit of its title or description, once you stop. It runs in the My PRs queue, its own number at once, within the size and daily limits.
+- **Review now** runs one now (once there is a new push or an edited description since the last review); **Go first** moves one ahead of your others. **Stop** ends one that runs.
 - Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings. No lock, no
   comment, no approval, no status.
 
 ## Findings
 
 - Per file: what is wrong, a small fix, a link to the line on GitHub. A long fix folds; **Show all** opens it.
+- One about the PR's own text shows under **The PR description** (or **The PR title**), with the suggested text.
+  Edit it on GitHub: the edit gets the next review, as a push does. Its **Copy as prompt** names the PR description
+  and the suggested text, with no steps.
 - Mark each **Open**, **Done** or **Not relevant**.
 - **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: a prompt for a coding assistant session
   already open in that repo. It fixes only that, adds or fixes the test, runs the tests, then commits and pushes: the

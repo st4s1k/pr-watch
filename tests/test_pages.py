@@ -548,6 +548,24 @@ class Pages(unittest.TestCase):
                          "time.sleep(2 ** attempt)\n\nChange only what these need, add or fix the tests, run the tests, "
                          "then commit and push.", "the open ones only")
         self.assertNotIn("do not push", page.js("promptOf(state.myPrs[0].review.findings)"))
+        # a finding about the PR's description: under "The PR description", no line, no steps in its prompt
+        desc = ("{id: 'f9', where: 'description', file: '', line: null, problem: 'It names the wrong ticket.',"
+                " fix: 'Fixes ABC-1.', since: 'new', mark: '', link: 'https://github.com/acme/api/pull/199'}")
+        about = ("(() => { const d = document.createElement('div'); d.innerHTML = mineCard(Object.assign({}, state.myPrs[0],"
+                 f" {{review: Object.assign({{}}, state.myPrs[0].review, {{findings: [{desc}], fixed: []}})}})); return"
+                 " [d.querySelector('.findings > .ffile').textContent, d.querySelector('.findings > .ffile a').href,"
+                 " d.querySelectorAll('.finding .fline').length, d.querySelector('.pushhint').textContent.split('?')[1]]; })()")
+        self.assertEqual(page.js(about), ["The PR description", "https://github.com/acme/api/pull/199", 0,
+                                          " Edit the PR on GitHub" + hint(page.js("state.background.active"))[len("Fixed them? Commit and push"):]])
+        self.assertEqual(page.js(f"promptOf([{desc}])"),
+                         "Review finding:\nThe PR description\nIt names the wrong ticket.\n\nSuggested text:\nFixes ABC-1.")
+        edited = ("(() => { const pr = Object.assign({}, state.myPrs[0], {current: false, edited: true}), s = mineState(pr);"
+                  " const was = mineFold['api#199']; mineFold['api#199'] = {kind: s.kind + ' ' + s.word, open: true};"
+                  " const d = document.createElement('div'); d.innerHTML = mineCard(pr, s);"
+                  " if (was) mineFold['api#199'] = was; else delete mineFold['api#199'];"
+                  " return d.querySelector('.byline').textContent; })()")
+        self.assertTrue(page.js(edited).endswith(" · title or description edited since the review of 1990000: Review now reviews it again"),
+                        page.js(edited))
         page.js("(b => { b.value = 'done'; b.dispatchEvent(new Event('change')); })"
                 "(document.querySelector('select[data-id=\"f2\"]')); 0")
         page.wait("document.getElementById('toastText').textContent === 'api #199: f2 marked done'")

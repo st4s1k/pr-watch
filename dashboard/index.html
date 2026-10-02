@@ -1813,8 +1813,10 @@ function mineCard(pr, s = mineState(pr)) {
       byline += ` · since ${short(r.previousHead)}: ${fixed} fixed, ${fresh} new`;
     }
     if (r.carried) byline += ` · carried over from ${short(r.carried.from)} after a rebase on ${esc(r.carried.base || "main")} ${short(r.carried.main)}`;   // Auto-rebase, patches unchanged: no new review
-    if (left) hint = `<span class="pushhint">Fixed ${left === 1 ? "it" : "them"}? Commit and push${pushNext(pr)}</span>`;   // the review reads GitHub, not the Mac
-  } else if (r) byline += ` · pushed since the review of ${short(r.head)}` + (s.kind === "unreviewed" ? `: <b>Review now</b> reviews ${short(pr.head)}` : "");
+    const onGitHub = all.filter(f => !f.mark).every(f => f.where);   // only the PR's description or title: an edit there, no push
+    if (left) hint = `<span class="pushhint">Fixed ${left === 1 ? "it" : "them"}? ${onGitHub ? "Edit the PR on GitHub" : "Commit and push"}${pushNext(pr)}</span>`;   // the review reads GitHub, not the Mac
+  } else if (r) byline += (pr.edited ? ` · title or description edited since the review of ${short(r.head)}` : ` · pushed since the review of ${short(r.head)}`)
+    + (s.kind === "unreviewed" ? `: <b>Review now</b> reviews ${pr.edited ? "it again" : short(pr.head)}` : "");
   const said = reviewMineSaid[key] ? `<div class="bgline refused"><span class="meta">${esc(reviewMineSaid[key])}</span></div>` : "";
   const button = mineButton(pr, s, open);
   const whenText = pushing && !(q.why === "hours" || (state.watcher || {}).afterHours)   // the wait's end ticks on (tick())
@@ -1874,19 +1876,21 @@ function rebasePrompt(m) {                              // it pushes, as the fin
   return `This branch is behind ${b}${m.main ? ` (${b} is at ${m.main})` : ""}. Fetch, rebase it on origin/${b}, fix any conflicts, `
     + "run the tests, then push with git push --force-with-lease. Check that the PR on GitHub shows the new head.";
 }
+const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
 function findingsHtml(pr) {                             // per file: what is wrong, the fix, its line on GitHub, your mark
   const r = pr.review, all = r.findings || [], key = `${pr.repo}#${pr.number}`;
   if (!all.length && !(r.fixed || []).length && !r.summary) return "";   // a clean one keeps its summary
-  const files = [...new Set(all.map(f => f.file || ""))];
+  const files = [...new Set(all.map(placeOf))];
   const fileLink = f => f.link ? f.link.replace(/#L\d+$/, "") : pr.url;
   let html = `<div class="findings">${r.summary ? `<div class="fhead">${esc(r.summary)}</div>` : ""}`;   // Copy all: at the card's foot
   const fileHead = (file, item) => {                    // the folder muted before the name, both wrapping anywhere
+    if (file.startsWith("@")) return `<div class="ffile"><a href="${esc(pr.url)}" target="_blank" rel="noopener" title="The PR on GitHub">The PR ${esc(file.slice(1))}</a></div>`;
     const cut = file.lastIndexOf("/") + 1;
     return `<div class="ffile">${file ? `<a href="${esc(fileLink(item))}" target="_blank" rel="noopener" title="${esc(file)}">${cut
       ? `<span class="fdir">${esc(file.slice(0, cut))}</span>` : ""}<span class="fname">${esc(file.slice(cut))}</span></a>` : "The PR"}</div>`;
   };
   for (const file of files) {
-    const items = all.filter(f => (f.file || "") === file);
+    const items = all.filter(f => placeOf(f) === file);
     html += fileHead(file, items[0])
       + items.map(f => `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><div class="frow">
         <div class="ftext">${f.line ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the head reviewed">L${f.line}</a>` : ""}${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${esc(f.problem)}</span></div>
@@ -1898,8 +1902,8 @@ function findingsHtml(pr) {                             // per file: what is wro
   const fixed = r.previousHead ? r.fixed || [] : [];
   if (fixed.length) {                                   // the same form, muted, a check before each: done, not new
     html += `<details class="fixedlist" data-fixed="${esc(key)} ${esc(r.head)}"${fixedShown.has(`${key} ${r.head}`) ? " open" : ""}><summary>Fixed since ${esc(String(r.previousHead).slice(0, 7))}: ${fixed.length}</summary>`;
-    for (const file of [...new Set(fixed.map(f => f.file || ""))]) {
-      const items = fixed.filter(f => (f.file || "") === file);
+    for (const file of [...new Set(fixed.map(placeOf))]) {
+      const items = fixed.filter(f => placeOf(f) === file);
       html += fileHead(file, items[0]) + items.map(f => `<div class="ffix">${ICON.check}${f.line ? f.link
         ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the last head that named it">L${f.line}</a>`
         : `<span class="fline">L${f.line}</span>` : ""}<span class="fproblem">${esc(f.problem)}</span></div>`).join("");
@@ -1910,11 +1914,15 @@ function findingsHtml(pr) {                             // per file: what is wro
 }
 function promptOf(findings) {                           // ready for a coding assistant session already open in the repo;
   // it pushes: the next private review reads GitHub, so a fix only on the Mac is one it cannot see
-  const one = f => `${f.file || "the PR"}${f.line ? ":" + f.line : ""}\n${f.problem}` + (f.fix ? `\n\nThe fix:\n${f.fix}` : "");
+  // one about the PR's description or title is named so, with no steps: there is no code to change
+  const one = f => (f.where ? `The PR ${f.where}` : `${f.file || "the PR"}${f.line ? ":" + f.line : ""}`) + `\n${f.problem}`
+    + (f.fix ? `\n\n${f.where ? "Suggested text" : "The fix"}:\n${f.fix}` : "");
+  const code = findings.some(f => !f.where);
   if (findings.length === 1)
-    return `Fix this review finding:\n${one(findings[0])}\n\nChange only what this needs, add or fix the test, run the tests, then commit and push.`;
-  return "Fix these review findings:\n\n" + findings.map((f, i) => `${i + 1}. ${one(f)}`).join("\n\n")
-    + "\n\nChange only what these need, add or fix the tests, run the tests, then commit and push.";
+    return `${code ? "Fix this review finding" : "Review finding"}:\n${one(findings[0])}`
+      + (code ? "\n\nChange only what this needs, add or fix the test, run the tests, then commit and push." : "");
+  return `${code ? "Fix these review findings" : "Review findings"}:\n\n` + findings.map((f, i) => `${i + 1}. ${one(f)}`).join("\n\n")
+    + (code ? "\n\nChange only what these need, add or fix the tests, run the tests, then commit and push." : "");
 }
 function copyPrompt(button) {
   const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.copy);
@@ -4464,7 +4472,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each (a click opens or folds one). With automatic review on they are reviewed by themselves, in a queue of their own and once you stop pushing; Review now does not wait, Go first moves one ahead. Prompts fix, commit and push; a branch behind main says so in red, with a prompt; Auto-rebase, next to the title, rebases and pushes it by itself."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each (a click opens or folds one). With automatic review on they are reviewed in their own queue, once you stop pushing or editing; Review now does not wait, Go first moves one ahead. Prompts fix, commit and push; a branch behind main says so in red, with a prompt; Auto-rebase, next to the title, rebases and pushes it by itself."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why. Drag a row's handle (or Move up / down) for your own order.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},

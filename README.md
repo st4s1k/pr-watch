@@ -53,6 +53,7 @@ opens a small panel with the same controls.
 |---|---|
 | Check right now | **Check now**. It says what it found ("api #209: reply from james", "nothing new"). |
 | Check more or less often | **every 1m ▾** at the end of the chip: **manual** (only Check now checks) or 1 min to 1 hour. |
+| Check slower at night | The same menu: **Working hours** on, their times, and how often inside and outside them. |
 | Stop the PR checks for a while | **Pause**: for an hour, or until you resume. Updates still run. |
 | Turn the watcher off | **Shut down**: no checks, reviews or updates, also after a restart, until **Power on**. Quitting the app stops everything too; opening it again powers it on. |
 | Review one PR now | **Review now** on its card in **Your turn**: a Claude Code pass in the background. A card in line has **Go first**. |

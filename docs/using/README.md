@@ -33,6 +33,11 @@ lately) shows an example tagged **Example**, for that stop only. Again any time 
 **Check more or less often.** The small **every 1m ▾** at the end of the chip: its menu has **manual** (only Check
 now checks) and 1 min to 1 hour. It says the interval in force, also one set in ⚙ Settings ("every 2m").
 
+**Check slower outside your working hours.** The same menu, at its top: the **Working hours** switch and their times
+(Enter or leaving the field saves; a wrong time is refused). On, it has two lists, **inside: check every** and
+**outside: check every**, each with its own in force lit, and the pill says the hours too (**every 1m · 08–19**).
+Off: **off: the same at any hour** and one **check every** list.
+
 - It saves `check_interval`, like ⚙ Settings. The next check counts from the end of the last one, with no reload.
   Switching Manual on or off reloads the watcher.
 - **Manual**: no PR check by itself, not even at login. Only **Check now** checks, and **Pause** turns that off too.
@@ -56,8 +61,9 @@ notifications.
 
 **Silence notifications.** The **Notifications** switch. A critical error still notifies.
 
-**Stop, or limit, automatic reviews.** The **Automatic review** switch and its hours next to it, per repo **Auto
-review**, and the limits in ⚙ Settings. See [Reviews → On, off, or limited](../reviews/README.md#automatic-review-on-off-or-limited).
+**Stop, or limit, automatic reviews.** The **Automatic review** switch, per repo **Auto review**, the working
+hours in the chip's menu, and the limits in ⚙ Settings. Outside the hours the line under the switch says **waits
+until 08:00**. See [Reviews → On, off, or limited](../reviews/README.md#automatic-review-on-off-or-limited).
 
 **Watch, stop or close a review running in the background.** On its card:
 
@@ -158,7 +164,7 @@ The chip next to the title is the watcher's health.
 - Green **OK · 30 s ago**: counted from the end of the last check, as is the countdown to the next one. **checking
   now** alone while a check runs.
 - In Manual: **manual · last check Sat 14:41**, with a still hand instead of the countdown. Outside the working
-  hours: **after hours**.
+  hours: **after hours**, with a moon.
 - Amber: **Can't reach GitHub · VPN?** (this Mac cannot reach the host: no network, or the VPN is off), **GitHub down
   since 14:02** (GitHub answers 502–504), **Checking… slow** (a check that runs long), **GitHub error in api, web**,
   **api: repo not found or no access** (renamed, deleted, or not visible to this login) or **api: watch failed** (from
@@ -282,7 +288,7 @@ Filter by kind and repo. A row opens what it is about: the review or comment on 
 It is read from `actions.log` (each change on GitHub there ends with its link), `settings.log` and the review marks.
 Each change to `config.json` adds one line to `settings.log`, e.g. `config changed: check_interval, repos.web.auto_review`:
 
-- From ⚙ Settings, the Automatic review switch and hours, a repo's switches, the check presets, the setup page and
+- From ⚙ Settings, the Automatic review switch, the working hours, a repo's switches, the check presets, the setup page and
   `pr-watch-ctl.sh`.
 - So does each team preset of yours saved, deleted, hidden or shown again (`team preset saved: Payments`), **Import its
   settings** and **Run it from here** (`watcher moved here from /Applications/PR Watch.app`).

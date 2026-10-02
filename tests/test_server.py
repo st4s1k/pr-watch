@@ -1850,12 +1850,12 @@ class WorkingHours(unittest.TestCase):
     def test_the_status_says_active_or_paused_and_each_card_why(self):
         data = self.api.status()
         self.assertEqual(data["autoReview"]["hours"], {"on": True, "from": "08:00", "to": "19:00", "window": "08:00–19:00",
-                                                       "active": False, "text": "paused until tomorrow 08:00",
+                                                       "active": False, "text": "waits until tomorrow 08:00",
                                                        "afterEvery": 3600})
         self.assertEqual(pr(data, "api", 215)["review"], {"auto": False, "text": "notify only (outside 08:00–19:00)"})
         self.now("2026-09-25T22:59:00Z")                  # 07:59 the next day
         data = self.api.call("/api/status")[1]
-        self.assertEqual(data["autoReview"]["hours"]["text"], "paused until 08:00")
+        self.assertEqual(data["autoReview"]["hours"]["text"], "waits until 08:00")
         self.now("2026-09-25T23:00:00Z")
         data = self.api.call("/api/status")[1]
         self.assertEqual(data["autoReview"]["hours"]["text"], "active now")
@@ -1888,7 +1888,7 @@ class WorkingHours(unittest.TestCase):
             self.assertRegex(answer["message"], r"^Not saved: \S+ is not a time of day, 24 h \(HH:MM, e\.g\. 08:00\)$")
         self.assertEqual(self.hours(), {"from": "20:00", "to": "07:00"}, "nothing written")
         code, answer = self.api.call("/api/action", {"action": "hours", "from": "", "to": " "})
-        self.assertEqual((code, answer["message"]), (200, "Working hours: 08:00–19:00 (paused until tomorrow 08:00)"),
+        self.assertEqual((code, answer["message"]), (200, "Working hours: 08:00–19:00 (waits until tomorrow 08:00)"),
                          "an empty field takes its default, as in Settings")
         self.assertEqual(self.hours(), {"from": "08:00", "to": "19:00"})
 
@@ -1908,7 +1908,7 @@ class WorkingHours(unittest.TestCase):
         code, answer = self.api.call("/api/action", {"action": "hours", "from": "09:00", "to": "17:00"})
         self.assertEqual((code, self.hours()["on"]), (200, False), "the fields alone keep the switch as it is")
         code, answer = self.api.call("/api/action", {"action": "hours", "from": "09:00", "to": "17:00", "on": True})
-        self.assertEqual((code, answer["message"]), (200, "Working hours: 09:00–17:00 (paused until 09:00)"), answer)
+        self.assertEqual((code, answer["message"]), (200, "Working hours: 09:00–17:00 (waits until 09:00)"), answer)
         self.assertEqual(self.hours(), {"on": True, "from": "09:00", "to": "17:00"}, "the times came back")
         self.assertEqual(answer["status"]["watcher"]["afterHours"]["every"], 3600)
 

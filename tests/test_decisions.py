@@ -1541,21 +1541,21 @@ class WorkingHours(unittest.TestCase):
         config = self.hours()
         self.assertEqual(config["working_hours"], {"on": True, "from": "08:00", "to": "19:00"}, "none set: the default")
         outside = (False, "notify only (outside 08:00–19:00)")
-        self.assertEqual(self.at(config, "07:59"), ("paused until 08:00", outside))
+        self.assertEqual(self.at(config, "07:59"), ("waits until 08:00", outside))
         self.assertEqual(self.at(config, "08:00"), ("active now", (True, "auto")))
         self.assertEqual(self.at(config, "18:59"), ("active now", (True, "auto")))
-        self.assertEqual(self.at(config, "19:00"), ("paused until tomorrow 08:00", outside), "the next start is tomorrow")
-        self.assertEqual(self.at(config, "23:30"), ("paused until tomorrow 08:00", outside))
+        self.assertEqual(self.at(config, "19:00"), ("waits until tomorrow 08:00", outside), "the next start is tomorrow")
+        self.assertEqual(self.at(config, "23:30"), ("waits until tomorrow 08:00", outside))
 
     def test_a_window_across_midnight(self):
         config = self.hours(**{"from": "22:00", "to": "6:30"})
         self.assertEqual(config["working_hours"], {"on": True, "from": "22:00", "to": "06:30"}, "written as HH:MM")
         outside = (False, "notify only (outside 22:00–06:30)")
-        self.assertEqual(self.at(config, "21:59"), ("paused until 22:00", outside))
+        self.assertEqual(self.at(config, "21:59"), ("waits until 22:00", outside))
         self.assertEqual(self.at(config, "22:00"), ("active now", (True, "auto")))
         self.assertEqual(self.at(config, "02:00"), ("active now", (True, "auto")))
         self.assertEqual(self.at(config, "06:29"), ("active now", (True, "auto")))
-        self.assertEqual(self.at(config, "06:30"), ("paused until 22:00", outside), "today, not tomorrow")
+        self.assertEqual(self.at(config, "06:30"), ("waits until 22:00", outside), "today, not tomorrow")
 
     def test_the_same_time_twice_is_all_day(self):
         config = self.hours(**{"from": "00:00", "to": "00:00"})

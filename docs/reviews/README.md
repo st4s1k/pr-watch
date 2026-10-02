@@ -256,7 +256,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 |---|---|
 | **Automatic review** switch (top bar) | Off: every event only notifies you. Zero usage |
 | **Auto review** switch per repo | The same, for one repo |
-| Working hours, the two fields next to the switch | Outside them, no review starts; it waits for the morning |
+| Working hours, in the chip's **every 1m ▾** menu | Outside them, no review starts; it waits for the morning |
 | Auto review up to *N* lines (`auto_review.max_lines`) | Bigger PRs only notify you |
 | Auto reviews per day (`auto_review.max_per_day`) | After *N* in a day, events only notify you until tomorrow |
 
@@ -265,7 +265,8 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 - **The working hours** (`working_hours`): local time, 24 h, 08:00–19:00 by default.
   - Outside them, no notifications but critical ones, and the list of PRs waiting that a session reads says it is
     for reference only. With background sessions, a PR's pass waits for the hours to start.
-  - Next to the fields: **active now**, **paused until 08:00** or **paused until tomorrow 08:00**.
+  - Outside them the line under **Automatic review** says **waits until 08:00** (or **tomorrow 08:00**), and the
+    chip's pill shows a moon.
   - A window across midnight works (22:00–06:00); the same time twice means all day.
   - Outside them a slow check runs (`after_hours_interval`; Off: no check until the hours start). See
     [Configuration](../configuration/README.md#the-keys).

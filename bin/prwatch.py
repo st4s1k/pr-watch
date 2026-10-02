@@ -2563,7 +2563,7 @@ def count_auto(config):
 def working_hours(config, now=None):
     """The working hours at `now` (local time; default: the clock in the local time zone):
     {"on", "from", "to", "window" ("08:00–19:00", "all day" when both ends are the same, "always" when off),
-    "active", "text" ("active now", "paused until 08:00", "paused until tomorrow 08:00", "all day", "always")}. A
+    "active", "text" ("active now", "waits until 08:00", "waits until tomorrow 08:00", "all day", "always")}. A
     window may run across midnight (22:00–06:00). Off: always active; from and to are kept for when they go on."""
     start, end = (hhmm(hours_of(config).get(end)) or DEFAULTS["working_hours"][end] for end in ("from", "to"))
     if not hours_on(config):
@@ -2576,7 +2576,7 @@ def working_hours(config, now=None):
     else:
         active = at >= start or at < end
     text = ("all day" if start == end else "active now" if active
-            else "paused until " + ("tomorrow " if at >= start else "") + start)    # the next start is tomorrow
+            else "waits until " + ("tomorrow " if at >= start else "") + start)    # the next start is tomorrow
     return {"on": True, "from": start, "to": end, "window": "all day" if start == end else f"{start}–{end}",
             "active": active, "text": text}
 

@@ -2362,7 +2362,7 @@ def describe(text, source="event"):
         return {"short": f"{tag}: reply from {who}", "kind": "reply", "name": name, "number": number}
     if re.search(r" resolved (your comment on |\d+ of your comments$)", rest):
         return {"short": f"{tag}: {rest}", "kind": "resolved", "name": name, "number": number}
-    if " moved to " in rest and "after the approval" in rest:
+    if " moved to " in rest and "after the approval" in rest:   # old lines only: main moving is no event now
         branch = rest.split(" moved to ")[0]
         return {"short": f"{tag}: {branch} moved after your approval", "kind": "main", "name": name,
                 "number": number}

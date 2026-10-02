@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Main moving after your approval is no longer news
+- **Fixed** Main moving on after you approved a PR no longer makes an event: no notification, no Your turn, no
+  Review now that then refuses. The repo's Stale main check makes the author update the branch, and that push is
+  the event. Old "main moved after your approval" lines still read the same in Recent.
+- **Changed** A check reads less from GitHub: it no longer reads the default branch for each repo.
+
 ## v1.52.5 · 2026-10-02
 
 ### Workers: a ring with the number and ▲▼, next to each queue's title

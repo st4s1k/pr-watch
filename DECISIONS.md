@@ -70,11 +70,14 @@ shipped is in `CHANGELOG.md`.
   no guard, switch or Unblock; a card shows the repo's red "Stale main" status as a red pill of its own ("Author must
   update the branch: main moved"; red since its check blocks the merge), never counted as CI red, and a review neither waits for it nor posts a rebase request. The update
   that took the guard out released this install's own standing holds once (never a finding, never one on top of your
-  own change request); a `blocker` key is ignored and dropped on Save.
+  own change request); a `blocker` key is ignored and dropped on Save. A moved main is never news for the reviewer:
+  no event, notification, Your turn or pass when main moves after your approval; the author's push after the update
+  is the event.
   Why: the maintainer: "can stale main be a github workflow yaml instead of a part of this app?", "it's unrelated to
   this app", then "queue top removal of this feature in the app ... after the branches are merged" (the "Stale main"
   workflow is in the team repos since 2026-10-01). Nothing would release a review's own rebase request any more.
-  Red, not amber: "why not red? dev ops made this check merge blocking".
+  Red, not amber: "why not red? dev ops made this check merge blocking". Main moving: "do we still need this check
+  after I've added the github workflow?" (an approved PR sat in Your turn with a Review now that refused).
 - **A check's pill opens what GitHub's Details opens for that check, nothing else.**
   Why: the maintainer: "badges reflect CI checks and when I click on them it is the same as if I was clicking
   details in github".

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.52.0 · 2026-10-02
 
 ### Reviews at once: choose how many run side by side, per queue
 - **Added** Two review queues, PR reviews and My PRs, each with its own number of reviews at once, 1 to 4

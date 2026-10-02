@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Workers: a ring with the number and ▲▼, next to each queue's title.
+Open terminal reopens a closed review session, with its memory.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,28 +43,23 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Workers: a ring with the number and ▲▼, next to each queue's title.** *(S · polish)* The maintainer: "a big number
-   and arrows up/down like OpenShift pod number configuration near the title of the queue (up/down) N workers", picked A.
-   Each queue's head shows a ring with the number (one arc per worker, blue busy, grey free), "workers · N busy" and ▲▼;
-   ▲ asks first (usage), ▼ never. Look: `~/Workspace/pr-watch-tools/specs/workers-accepted.png` (A). Spec:
-   `~/Workspace/pr-watch-tools/specs/workerring.md`.
-2. **Open terminal reopens a closed review session, with its memory.** *(M · feature)* The maintainer: "I want to be able
+1. **Open terminal reopens a closed review session, with its memory.** *(M · feature)* The maintainer: "I want to be able
    to resume any session (under the hood) that had a terminal just by clicking open terminal, and if it was closed, resume
    it", then "the new session is priority". Closed sessions reopen with `claude --resume` in their folder; a newer session
    always wins: pr-watch's hook refuses any change from an older one and says to close and reopen; Export saves any
    session's history as Markdown. Spec: `~/Workspace/pr-watch-tools/specs/resumeterm.md`.
-3. **Open channel: the review that found the problems talks to the session that fixes them.** *(M · feature)* The
+2. **Open channel: the review that found the problems talks to the session that fixes them.** *(M · feature)* The
    maintainer: "press open channel and get a line to copy ... the opened channel should contain the problems", "what's the
    point in opening a channel if nobody joins?". On a My PRs card with findings, Open channel writes the channel with the
    findings, copies `/open-channel join <name>` at once, and the review's own session joins (reopened with its memory when
    it had closed) and stays open while the channel is. Spec: `~/Workspace/pr-watch-tools/specs/minechannel.md`.
-4. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+3. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
    be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
    confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
    sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it
    does; Undo last save lists only what it changes (old → new) and asks with a red button. Spec:
    `~/Workspace/pr-watch-tools/specs/settingsfoot.md`.
-5. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (from another session): "need a job that will
+4. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (from another session): "need a job that will
    monitor main changes, fetch periodically, and if main moved, rebase open PRs", "I think it should be a part of that
    app instead". A switch in the controls row and the panel, and per repo, off by default, and Rebase now per PR or for all behind: a PR of mine behind main is rebased in its own worktree, checked, pushed with
    lease and commented; conflicts, a failed check, foreign or unpushed commits skip in red with the prompt. Changes the

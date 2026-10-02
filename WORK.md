@@ -43,55 +43,68 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **No approval on a branch that must be updated first.** *(S · bug)* The maintainer: "the bot approved changes even with
+1. **My PRs rebase themselves when main moves.** *(M · feature)* The maintainer (from another session): "need a job that
+   will monitor main changes, fetch periodically, and if main moved, rebase open PRs", then "try to ship auto rebase my
+   prs untill I arive, I want them rebased" (ahead of the queue, part 1 of 2). When main moves, a PR of mine behind main is
+   rebased in its own worktree, checked (if the repo has a check command), pushed with lease and commented; conflicts, a
+   failed check, foreign commits or local unpushed work skip in red. One switch, "Auto-rebase", next to My PRs (off by
+   default). Changes the "prompts only" decision. Spec: `~/Workspace/pr-watch-tools/specs/autorebase.md` (part 1).
+2. **No approval on a branch that must be updated first.** *(S · bug)* The maintainer: "the bot approved changes even with
    conflicts which is stupid, cause after rebase the approval will be dismissed". end-pass refuses an approval while the
    PR conflicts with main or its Stale main check is red; the note says "approval after the branch is updated", and the
    pass after the rebase checks only the rebase and the resolution. Spec: `~/Workspace/pr-watch-tools/specs/noapproveconflict.md`.
-2. **Check now: the status says "checking now" at once.** *(S · bug)* The maintainer: "the countdown is still going even I
+3. **Check now: the status says "checking now" at once.** *(S · bug)* The maintainer: "the countdown is still going even I
    pressed check now". The status said "checking" only when a check already ran; now it does from the press until the
    answer, through the page's reads in between, on the dashboard and in the panel. Spec:
    `~/Workspace/pr-watch-tools/specs/checknowchip.md`.
-3. **My PRs: a changed description counts as new.** *(S · bug)* The maintainer: "pushed changes but still my prs show
+4. **My PRs: a changed description counts as new.** *(S · bug)* The maintainer: "pushed changes but still my prs show
    outdated suggestions": #69's two findings were about its description, fixed by editing it, and with the same head the
    watcher saw nothing new. A title or description change now starts a private review (after the quiet wait) and allows
    Review now; findings about the description show under "The PR description". Spec:
    `~/Workspace/pr-watch-tools/specs/bodynew.md`.
-4. **Copy as prompt states the findings; it tells no one what to do.** *(S · bug)* The maintainer: "copy as prompt
+5. **Copy as prompt states the findings; it tells no one what to do.** *(S · bug)* The maintainer: "copy as prompt
    shouldn't instruct to do anything dangerous, it's up to the individual user's session", "should be neutral not
    commanding". The copied text is "Review finding", the place, the problem and the suggested fix; no "Fix", tests,
    commit, push or force-push lines; the behind-main prompt states the branch's state only. Spec:
    `~/Workspace/pr-watch-tools/specs/neutralprompt.md`.
-5. **No second queue entry for the code a running review already reads.** *(S · bug)* The maintainer: "why are duplicate
+6. **No second queue entry for the code a running review already reads.** *(S · bug)* The maintainer: "why are duplicate
    jobs in the queue". A push seen after a review started at that same head queued another review of it (dropped only at
    its start); now nothing is queued when the running pass already reads that head, and the running row stops saying
    "starting" once it has a step. Spec: `~/Workspace/pr-watch-tools/specs/nodupqueue.md`.
-6. **Open terminal reopens a closed review session, with its memory.** *(M · feature)* The maintainer: "I want to be able
+7. **The menu-bar icon changes at once with Pause, Resume, Shut down and Power on.** *(S · bug)* The maintainer: "the menu
+   button still shows paused after unpause". The app read the state every 30 s; now every press tells it at once (from
+   the panel, the app's window or a tab on this Mac), and opening the panel reads it too. Spec:
+   `~/Workspace/pr-watch-tools/specs/iconnow.md`.
+8. **The panel: a line under the status; its questions in the panel's own style.** *(S · polish)* The maintainer: "put a
+   delimiter line under the state line as well, and the confirmation dialog in the menu panel is too bulky, doesn't follow
+   the style of the menu panel". A second thin line under the status; the panel's questions (Pause, Quit, Shut down) open
+   inline as native-menu rows (↵ default, esc Cancel, destructive in red), not the dashboard's big dialog; the paused ▶ sits centred in its button. Spec:
+   `~/Workspace/pr-watch-tools/specs/panelask.md`.
+9. **Open terminal reopens a closed review session, with its memory.** *(M · feature)* The maintainer: "I want to be able
    to resume any session (under the hood) that had a terminal just by clicking open terminal, and if it was closed, resume
    it", then "the new session is priority". Closed sessions reopen with `claude --resume` in their folder; a newer session
    always wins: pr-watch's hook refuses any change from an older one and says to close and reopen; Export saves any
    session's history as Markdown. Spec: `~/Workspace/pr-watch-tools/specs/resumeterm.md`.
-7. **Open channel: the review that found the problems talks to the session that fixes them.** *(M · feature)* The
-   maintainer: "press open channel and get a line to copy ... the opened channel should contain the problems", "what's the
-   point in opening a channel if nobody joins?". On a My PRs card with findings, Open channel writes the channel with the
-   findings, copies `/open-channel join <name>` at once, and the review's own session joins (reopened with its memory when
-   it had closed) and stays open while the channel is. Spec: `~/Workspace/pr-watch-tools/specs/minechannel.md`.
-8. **A conflict with main gets a short pass that suggests the resolution.** *(M · feature)* The maintainer: "how about
-   running it but only if there are conflicts, it may comment suggestions and solutions". When main moves, pr-watch
-   trial-merges each open PR in code (no tokens); only a conflicting PR gets a short session that posts one comment with
-   a suggested resolution per file (your own PRs: on the card, private); once per conflict, no lock. Spec:
-   `~/Workspace/pr-watch-tools/specs/conflictpass.md`.
-9. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
-   be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
-   confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
-   sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it
-   does; Undo last save lists only what it changes (old → new) and asks with a red button. Spec:
-   `~/Workspace/pr-watch-tools/specs/settingsfoot.md`.
-10. **My PRs rebase themselves when main moves.** *(L · feature)* The maintainer (from another session): "need a job that will
-    monitor main changes, fetch periodically, and if main moved, rebase open PRs", "I think it should be a part of that
-    app instead". A switch in the controls row and the panel, and per repo, off by default, and Rebase now per PR or for all behind: a PR of mine behind main is rebased in its own worktree, checked, pushed with
-    lease and commented; conflicts, a failed check, foreign or unpushed commits skip in red with the prompt. Changes the
-    "prompts only" decision. Spec: `~/Workspace/pr-watch-tools/specs/autorebase.md`.
-
+10. **Open channel: the review that found the problems talks to the session that fixes them.** *(M · feature)* The
+    maintainer: "press open channel and get a line to copy ... the opened channel should contain the problems", "what's the
+    point in opening a channel if nobody joins?". On a My PRs card with findings, Open channel writes the channel with the
+    findings, copies `/open-channel join <name>` at once, and the review's own session joins (reopened with its memory when
+    it had closed) and stays open while the channel is. Spec: `~/Workspace/pr-watch-tools/specs/minechannel.md`.
+11. **A conflict with main gets a short pass that suggests the resolution.** *(M · feature)* The maintainer: "how about
+    running it but only if there are conflicts, it may comment suggestions and solutions". When main moves, pr-watch
+    trial-merges each open PR in code (no tokens); only a conflicting PR gets a short session that posts one comment with
+    a suggested resolution per file (your own PRs: on the card, private); once per conflict, no lock. Spec:
+    `~/Workspace/pr-watch-tools/specs/conflictpass.md`.
+12. **Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch.** *(M · feature)* Part 2 of "My PRs
+    rebase themselves when main moves": Rebase now on a card behind main (and for all behind, and as a hover action in the
+    panel), the per-repo switches in Repos, the panel's "Auto-rebase my PRs" row, and moving your local branch to the new
+    head when its checkout is clean on it. Spec: `~/Workspace/pr-watch-tools/specs/autorebase.md` (part 2).
+13. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+    be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
+    confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
+    sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it
+    does; Undo last save lists only what it changes (old → new) and asks with a red button. Spec:
+    `~/Workspace/pr-watch-tools/specs/settingsfoot.md`.
 ## Later (parked, not in the queue)
 
 - **Public copy on the maintainer's public GitHub.** A separate public repository with no mention of internal

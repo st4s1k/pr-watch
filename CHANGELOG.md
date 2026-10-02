@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.52.4 · 2026-10-02
 
 ### Power and Pause in their places: the dashboard row and the panel
 - **Changed** The dashboard's controls row reads Check now, Pause, Notifications, Automatic review, then the power

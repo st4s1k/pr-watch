@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.52.1 · 2026-10-02
 
 ### The menu-bar icon comes back after Quit
 - **Fixed** After Quit and reopening the app, the menu-bar icon was missing, so its panel could not be opened. Quit now

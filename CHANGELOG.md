@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.54.0 · 2026-10-02
 
 ### No approval on a branch that must be updated first
 - **Fixed** A review no longer approves a PR that conflicts with main or whose Stale main check is red: the push that

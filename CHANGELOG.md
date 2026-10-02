@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.55.4 · 2026-10-03
 
 ### The panel: a line under the status; its questions in the panel's own style
 - **Changed** The menu-bar panel has a thin line under the status too: buttons, a line, the status, a line, the

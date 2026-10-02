@@ -6,7 +6,8 @@ Back to the [README](../../README.md).
 ![Dashboard: your turn first, then reviews running, then the author's turn](dashboard-all.png)
 
 **Take the tour.** After the first setup the dashboard walks you through itself: the page dims, one part stays lit,
-and a small card says what it is. The 9 essentials first, then an optional **More**. **Next** / **Back** or the arrow
+and a small card says what it is. The essentials first, then Settings: it opens by itself and stops at each section,
+its key field lit, then Search and the Save bar; it closes again and saves nothing. Then an optional **More**. **Next** / **Back** or the arrow
 keys; **Skip tour** or Escape ends it. A stop with nothing to show yet (no PR in Your turn, nothing in line, nothing
 lately) shows an example tagged **Example**, for that stop only. Again any time from ⚙ Settings → **Take the tour**, or the app's menu.
 

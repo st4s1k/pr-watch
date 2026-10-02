@@ -211,6 +211,25 @@ MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sept Oct Nov Dec".split()   # as the p
 WEEKDAYS = "Mon Tue Wed Thu Fri Sat Sun".split()
 
 
+def stale_main_of(rollup):
+    """The repo's own "Stale main" check on a PR's head (a commit status, or a check run, of that name: a workflow in
+    the repo, not pr-watch), from gh pr list's statusCheckRollup: {"state": red|pending|green, "text", "url"}, or
+    None when the repo has none on this head. It is never CI: red means the author must update the branch."""
+    for item in rollup or []:
+        if str(item.get("context") or item.get("name") or "").strip().lower() != STALE_MAIN:
+            continue
+        if "context" in item:                             # a commit status: SUCCESS, PENDING, FAILURE, ERROR
+            state = {"SUCCESS": "green", "PENDING": "pending", "EXPECTED": "pending"}.get(item.get("state"), "red")
+        elif item.get("status") != "COMPLETED":
+            state = "pending"
+        else:
+            state = "green" if item.get("conclusion") in ("SUCCESS", "NEUTRAL", "SKIPPED") else "red"
+        return {"state": state, "text": (item.get("description") or "")[:200] or None,
+                "url": item.get("targetUrl") or item.get("detailsUrl"),
+                "at": item.get("startedAt") or item.get("completedAt") or item.get("createdAt")}
+    return None
+
+
 def now():
     return datetime.now(timezone.utc).strftime(STAMP)
 

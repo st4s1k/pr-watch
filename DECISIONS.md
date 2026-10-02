@@ -117,9 +117,13 @@ shipped is in `CHANGELOG.md`.
 - **The review never waits for CI.** It posts its verdict as soon as the review is done; it waits only for what it
   runs itself (its own workflow, an architecture check). A check already red when it posts is read: red for the PR's
   own code is a finding, red for infra is one line in the approval; the repo's Stale main check red is one line in the
-  triage note. `approval_skip_checks` no longer changes anything.
+  triage note. `approval_skip_checks` no longer changes anything. Only the approval waits, for the branch's update,
+  never for CI: while the PR conflicts with main or its Stale main check is red, end-pass posts the review and the
+  triage note ("Approval after the branch is updated (…)"), no approval and no change request; the pass after the
+  update checks only the rebase and the resolution when `git range-diff` finds the PR's own patches unchanged.
   Why: the maintainer: "don't wait for CI ... you don't own the CI, don't wait on it"; a pass sat for many minutes
-  on a queued security scan. A required check that goes red blocks the merge by itself.
+  on a queued security scan. A required check that goes red blocks the merge by itself. The approval: "the bot
+  approved changes even with conflicts which is stupid, cause after rebase the approval will be dismissed".
 - **Manual means no PR check by itself.** With Manual (`check_interval: 0`) only Check now checks PRs: none at
   login, at install or on Resume. Pause turns Check now off too. Updates still run on their own schedule.
   Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Resume would send

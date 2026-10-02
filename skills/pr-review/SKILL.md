@@ -343,6 +343,17 @@ in pr-watch's Settings, per repo and author, most specific wins). Keep to them:
   nothing blocking from me" or "Reviewed: nothing to add").
 - **Not reviewed**: `start-pass` refuses (exit 3): no pass.
 `end-pass` refuses a verdict the level forbids (exit 4, nothing done): run it again with `--verdict comment`.
+
+**No approval on a branch that must be updated first.** While the PR conflicts with its base (GitHub says so; if you merged
+main into the head to check it and it conflicted, pass `--conflicts <file,file>`: it counts while GitHub has no
+answer yet, and names the files) or its required "Stale main" check is red, `end-pass` posts no approval and no "ready for approval": the push that updates the branch would dismiss it. End
+as usual (`--verdict approve`, or `comment`); end-pass turns your note's "Nothing outstanding." into "Nothing
+outstanding in the code. Approval after the branch is updated (conflicts with main in <files> / Stale main red)."
+Never a change request for it; the lock comes off as always. The pass after the author's push: `start-pass` prints
+`after the update:` with what `git range-diff` found. Patches unchanged: check only the rebase and how the conflict
+was resolved, not the whole PR again, then end as usual; changed, or it could not tell: a full review.
+Why: the maintainer: "the bot approved changes even with conflicts which is stupid, cause after rebase the approval
+will be dismissed".
 Why: the maintainer, after a pass approved a PR of another team's developer in a shared repo: "I can't approve
 their PRs ... pr watch can still review them, so we need to be able to configure what actions are possible per
 person, or list of people"; then "I want automatic approval to be togglable, off by default"; and on Comments
@@ -595,7 +606,7 @@ until the author updates the branch); the maintainer, of pr-watch's old guard: "
 
 So the review posts **no** `REQUEST_CHANGES` for it (nothing would release it after the author's update). Read the
 check with the others (`gh pr checks "$PR"`): red, the triage note says it in one line ("update the branch: main
-moved"); it is not a finding, and it does not hold the approval: a required check blocks the merge by itself.
+moved"); it is not a finding, but the approval waits for the update (`end-pass` holds it, §2).
 
 **Never approve a PR whose base is not `main`.** Why: "don't approve PRs not into
 main". A stacked PR (base `ABC-123`) gets inline comments and `REQUEST_CHANGES` at most; the approval
@@ -692,7 +703,8 @@ for many minutes on a queued security scan before posting its verdict).
   (a size labeler, a notification) is no finding, holds no approval and gets no line; name a red check by its name
   ("test red"), never "CI red". Why: the maintainer: "CI red should ignore PR size labeler, its non blocking".
 - `approval_skip_checks` (`$SKIP`) no longer changes anything: the approval waits for no check.
-- **The repo's Stale main check red**: one line in the triage note; the approval still goes up (above).
+- **The repo's Stale main check red, or a conflict with main**: the review is posted as always; only the approval
+  waits for the branch's update (`end-pass` holds it and says so in the triage note, §2).
 
 **A pass ends when its review is done**: the verdict, then the lock off. It never stays open for CI (above).
 

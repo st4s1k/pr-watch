@@ -10,8 +10,8 @@ Back to the [README](../../README.md).
 From the top:
 
 1. **The header**: the title, the health chip with how often it checks, and on the right Update, the version, the
-   theme and ⚙ Settings. Under it the controls row: power, pause, **Check now**, **Notifications** and **Automatic
-   review**.
+   theme and ⚙ Settings. Under it the controls row: **Check now**, pause, **Notifications**, **Automatic review**,
+   and power at its right end.
 2. **The tabs**: **All**, one tab per repo, then **My PRs**. Each counts the PRs that wait for you. On the right:
    **Events log**, **Actions log**, **Check for updates**, **Activity** and **Errors**.
 3. **The PRs**, on the left, in bands by who has the next move: **Your turn** first.

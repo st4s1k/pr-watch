@@ -46,20 +46,23 @@ The small **every 1m ▾** at the end of the chip. Use it to check more or less 
 
 ## The controls row
 
-- **Power** (first, an icon alone): red while PR Watch runs. A click asks first, then shuts it down: no PR checks,
-  no reviews, no updates, also after a restart. With a review running it asks whether to let it finish or stop it.
-  Shut down, it is green: a click powers it on, without asking. The dashboard stays open.
-- **Pause** (the pause icon): *1 hour* or *until I resume*. No PR checks and no PR notifications; updates still run.
-  It stays paused after a restart and after an update. While paused it is a play icon: a click resumes, and a check
-  starts at once.
+In order: **Check now**, **Pause**, the two switches, then **Power** alone at the right end. On a narrow window the
+row wraps; Power stays last.
+
 - **Check now**: looks at GitHub right away and says what it found ("api #209: reply from james", "nothing new").
   Pressed while a check runs, it checks again right after that one (**checking now · again right after**).
+- **Pause** (the pause icon, right of Check now): *1 hour* or *until I resume*. No PR checks and no PR
+  notifications; updates still run. It stays paused after a restart and after an update. While paused it is a play
+  icon: a click resumes, and a check starts at once.
 - **Notifications**: a macOS notification for each new PR event (see below). A critical error still notifies with
   it off.
 - **Automatic review**: Claude reviews new PRs and pushes in the background. With a daily limit, the line under it
   counts the passes (**4 / 10 today**); outside the working hours it says **waits until 08:00**. Each repo has its
   own **Auto review** switch in [Repos](../repos/README.md). More:
   [Reviews → On, off, or limited](../../reviews/README.md#automatic-review-on-off-or-limited).
+- **Power** (at the right end, an icon alone): red while PR Watch runs. A click asks first, then shuts it down: no
+  PR checks, no reviews, no updates, also after a restart. With a review running it asks whether to let it finish or
+  stop it. Shut down, it is green: a click powers it on, without asking. The dashboard stays open.
 
 **Quit the app.** Quit (⌘Q, the menus, the panel) stops everything as Shut down does, then quits: the watcher, the
 review sessions and the dashboard. A running review is named first (Quit / Cancel). Opening the app again powers the

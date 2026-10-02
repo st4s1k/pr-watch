@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Power and Pause in their places: the dashboard row and the panel
+- **Changed** The dashboard's controls row reads Check now, Pause, Notifications, Automatic review, then the power
+  button alone at its right end. On a narrow window the row wraps and power stays last.
+- **Changed** The menu-bar panel's first line holds only buttons: power, the interval, Check now and a pause icon
+  right of it. Pause asks as on the dashboard (1 hour or until you resume), inside the panel; paused, it is an amber
+  play icon and a click resumes.
+- **Changed** The panel's state has its own line under a thin line, in full: long states wrap to a second line
+  instead of being cut with "…".
+- **Changed** The panel's Pause checks switch row is gone: the pause icon does its work.
+
 ## v1.52.3 · 2026-10-02
 
 ### Comments only still locks while it reviews

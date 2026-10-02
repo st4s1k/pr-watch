@@ -854,6 +854,8 @@ class ApprovalAfterUpdate(unittest.TestCase):
         [note] = [m for m in self.posted() if m["path"] == "repos/acme/api/issues/215/comments"]
         self.assertEqual(note["input"]["body"], "**Triage — head `2150000`.** Nothing outstanding.")
         self.assertNotIn("held", json.loads(self.box.state_file("review/api.json"))["215"])
+        self.assertTrue(json.loads(self.box.state_file("review/api.json"))["215"]["clean"],
+                        "nothing outstanding: a rebase after it gets the short pass")
 
     def git_repo(self):
         """main A; the PR's commit P on A; main moves to B; P rebased on B (patches unchanged) and P changed on B."""
@@ -944,6 +946,39 @@ class ApprovalAfterUpdate(unittest.TestCase):
         self.pr215(headRefOid=old)
         started = self.box.run(WATCH + ["start-pass", "api", "215", "session-a"], env=at(), cwd=where)
         self.assertNotIn("after the update", started.stdout, "the same head: nothing to compare")
+
+    def test_a_rebase_by_the_author_after_a_clean_pass_gets_the_short_pass(self):
+        """A rebase that changes no patch keeps its review: after a pass that found nothing outstanding, the author's
+        own rebase is checked as a rebase only; a push of new commits on the same base is a full review, no line."""
+        where, old, same, changed = self.git_repo()
+        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@x", GIT_COMMITTER_NAME="t",
+                   GIT_COMMITTER_EMAIL="t@x", GIT_CONFIG_GLOBAL="/dev/null")
+        for args in (["checkout", "-q", old], ["commit", "-q", "--allow-empty", "-m", "more"]):
+            subprocess.run(["git", "-C", where, *args], env=env, capture_output=True, check=True)
+        pushed = subprocess.run(["git", "-C", where, "rev-parse", "HEAD"], capture_output=True, text=True,
+                                check=True).stdout.strip()
+        os.makedirs(os.path.join(self.box.state, "review"), exist_ok=True)
+        with open(os.path.join(self.box.state, "review", "api.json"), "w") as out:
+            json.dump({"215": {"head": old, "at": "2026-09-25T09:00:00Z", "clean": True}}, out)
+        for head, said in ((same, "after the rebase: git range-diff finds the PR's own patches unchanged since "
+                                  f"{old[:7]}, where the last pass found nothing outstanding. Check only the rebase "
+                                  "onto origin/main, not the whole PR again"),
+                           (changed, f"after the rebase: the PR's own patches changed since {old[:7]}"),
+                           (pushed, None)):
+            with self.subTest(head=head):
+                self.pr215(headRefOid=head)
+                started = self.box.run(WATCH + ["start-pass", "api", "215", "session-a"], env=at(), cwd=where)
+                self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+                if said:
+                    self.assertIn(said, started.stdout)
+                else:
+                    self.assertNotIn("after the", started.stdout, "new commits on the same base: a full review")
+                self.watch("end-pass", "api", "215", "session-a", head, "--no-mark")
+        with open(os.path.join(self.box.state, "review", "api.json"), "w") as out:
+            json.dump({"215": {"head": old, "at": "2026-09-25T09:00:00Z"}}, out)
+        self.pr215(headRefOid=same)
+        started = self.box.run(WATCH + ["start-pass", "api", "215", "session-a"], env=at(), cwd=where)
+        self.assertNotIn("after the", started.stdout, "the last pass left something open: a full review")
 
 
 class WatchOwner(unittest.TestCase):

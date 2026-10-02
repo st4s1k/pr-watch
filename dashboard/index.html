@@ -1812,6 +1812,7 @@ function mineCard(pr, s = mineState(pr)) {
       const fresh = all.filter(f => f.since === "new").length, fixed = (r.fixed || []).length;
       byline += ` · since ${short(r.previousHead)}: ${fixed} fixed, ${fresh} new`;
     }
+    if (r.carried) byline += ` · carried over from ${short(r.carried.from)} after a rebase on ${esc(r.carried.base || "main")} ${short(r.carried.main)}`;   // Auto-rebase, patches unchanged: no new review
     if (left) hint = `<span class="pushhint">Fixed ${left === 1 ? "it" : "them"}? Commit and push${pushNext(pr)}</span>`;   // the review reads GitHub, not the Mac
   } else if (r) byline += ` · pushed since the review of ${short(r.head)}` + (s.kind === "unreviewed" ? `: <b>Review now</b> reviews ${short(pr.head)}` : "");
   const said = reviewMineSaid[key] ? `<div class="bgline refused"><span class="meta">${esc(reviewMineSaid[key])}</span></div>` : "";

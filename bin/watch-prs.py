@@ -379,10 +379,11 @@ def waiting(config):
     return lines
 
 
-def mark(config, repo, number, head, ready=False, held=None):
+def mark(config, repo, number, head, ready=False, held=None, clean=False):
     """ready: the pass found nothing outstanding and left the approval to the person (Approve by itself off): the
     dashboard offers Approve while the PR's head is still this one. held: nothing outstanding, but the approval
-    waits for the branch's update (why): the next pass compares the PR's own patches (start-pass)."""
+    waits for the branch's update (why): the next pass compares the PR's own patches (start-pass). clean: nothing
+    outstanding: after a rebase by the author the next pass compares them too."""
     path = prwatch.review_state_file(config, repo)
     try:                                              # read before the time is taken: a thread resolved in
         threads = thread_marks(my_threads(repo, number))   # between is reported, never lost
@@ -398,6 +399,8 @@ def mark(config, repo, number, head, ready=False, held=None):
             state[str(number)]["ready"] = True
         if held:
             state[str(number)]["held"] = held
+        if clean or ready or held:
+            state[str(number)]["clean"] = True
         save(path, state)
     print(f"marked {repo['name']} PR {number} at {head[:7]}")
 
@@ -624,31 +627,41 @@ def remove(path):
 
 
 def after_update(repo, pr, mark, where=None):
-    """start-pass's line for the pass after one that found nothing outstanding and held the approval for the
-    branch's update: git range-diff (in the pass's folder, the PR's heads fetched when missing, as refs.py fetches:
-    no prompt, no ref and no FETCH_HEAD written) says whether the PR's own patches are unchanged; then only the
-    rebase and the conflict's resolution need checking. A merge commit on the branch (GitHub's Update branch or its
+    """start-pass's line for the pass after one that found nothing outstanding, on a branch updated since: git
+    range-diff (in the pass's folder, the PR's heads fetched when missing, as refs.py fetches: no prompt, no ref and
+    no FETCH_HEAD written) says whether the PR's own patches are unchanged; then only the rebase (and a conflict's
+    resolution) need checking. mark["held"]: that pass held the approval for the update ("after the update");
+    mark["clean"] only: the author rebased it ("after the rebase"), and a push that did not move its base (new
+    commits) gets no line (None): a full review as always. A merge commit on the branch (GitHub's Update branch or its
     conflict editor) can hold any edit and range-diff skips it: a full review."""
     where = where or os.getcwd()
     old, head, main = mark["head"], pr["headRefOid"], f"origin/{pr.get('baseRefName') or 'main'}"
-    since = f"since {old[:7]}, where the last pass found nothing outstanding and held the approval ({mark['held']})"
+    held = mark.get("held")
+    label = "after the update" if held else "after the rebase"
+    since = f"since {old[:7]}, where the last pass found nothing outstanding" + \
+        (f" and held the approval ({held})" if held else "")
     try:
         if not (refs.has(where, old) and refs.has(where, head)):
             refs.ask_origin(where, refs.fetchable(where), *refs.FETCH, old, head)
         bases = [rebase.git(where, "merge-base", main, sha, timeout=30) for sha in (old, head)]
+        if not held and (any(code for code, _, _ in bases) or bases[0][1].strip() == bases[1][1].strip()):
+            return None                               # not a rebase (or not told): a full review, no line
         same = rebase.patches_unchanged(where, bases[0][1].strip(), old, bases[1][1].strip(), head) \
             if not any(code for code, _, _ in bases) else None
         merges = rebase.git(where, "rev-list", "--merges", f"{main}..{head}", timeout=30)
         if same and (merges[0] or merges[1]):
             return f"after the update: the branch was updated with a merge commit {since}: a full review"
     except Exception:
+        if not held:
+            return None
         same = None
     if same:
-        return (f"after the update: git range-diff finds the PR's own patches unchanged {since}. Check only the "
-                f"rebase onto {main} and how the conflict was resolved, not the whole PR again; then end as usual")
+        return (f"{label}: git range-diff finds the PR's own patches unchanged {since}. Check only the "
+                f"rebase onto {main}" + (" and how the conflict was resolved" if held else "")
+                + ", not the whole PR again; then end as usual")
     if same is False:
-        return f"after the update: the PR's own patches changed {since} (git range-diff): a full review"
-    return (f"after the update: git range-diff could not compare {old[:7]} with {head[:7]} in {where} {since}: "
+        return f"{label}: the PR's own patches changed {since} (git range-diff): a full review"
+    return (f"{label}: git range-diff could not compare {old[:7]} with {head[:7]} in {where} {since}: "
             "a full review")
 
 
@@ -733,8 +746,10 @@ def start_pass(config, repo, number, session):
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files · draft: {'yes' if pr.get('isDraft') else 'no'}")
     print(f"repo: {full} ({repo['name']}) on {host} · me: {repo['me']}")
     held = load(prwatch.review_state_file(config, repo)).get(str(number)) or {}
-    if held.get("held") and held.get("head") and held["head"] != head:
-        print(after_update(repo, pr, held))
+    if (held.get("held") or held.get("clean")) and held.get("head") and held["head"] != head:
+        line = after_update(repo, pr, held)
+        if line:
+            print(line)
     for key in ("tickets_dir", "jira_site", "jira_team"):
         if config.get(key):
             print(f"{key}: {config[key]}")
@@ -1034,6 +1049,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
     saved = saved if saved.get("session") == session and saved.get("pr") == number else {}
     problems, ready, left, pr = [], False, None, {}      # left: the lock still on the PR, its id if read
     hold = None                                          # nothing outstanding, the approval waits for the update
+    clean = verdict == "approve"                         # nothing outstanding (mark: a rebase after it is a short pass)
     lock_hint, taken = LOCK_LEFT_HINT.format(me=repo["me"]), None
 
     def failed(text, step=None, hint=None, severity="error"):
@@ -1138,6 +1154,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                     failed(f"no verdict: its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}")
                 else:
                     body, ready = comment_verdict(repo, number, head, level)
+                    clean = ready or body == "Reviewed: nothing to add."
                     if ready and update:                  # no "ready for approval": the update comes first
                         hold, ready = update, False
                         print(f"no verdict review: the branch must be updated first ({update}); the triage note "
@@ -1160,7 +1177,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                 failed(f"triage note not posted: {prwatch.one_line(failure)}", "note", NOTE_HINT)
         if do_mark:
             try:
-                mark(config, repo, number, head, ready=ready, held=hold)
+                mark(config, repo, number, head, ready=ready, held=hold, clean=clean)
             except Exception as failure:
                 failed(f"not marked: {prwatch.one_line(failure)}", "mark", MARK_HINT)
     finally:                                              # a claim left behind blocks the PR for 2 h

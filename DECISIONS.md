@@ -329,6 +329,13 @@ shipped is in `CHANGELOG.md`.
   (main head, PR head). The check command is set only on the Mac, never from the phone.
   Why: the maintainer: "it should be togglable", "yes, put it next to My PRs"; each push reruns CI and may drop
   approvals, so it is opt-in; a command run on the Mac is risky from the phone, as the terminal is.
+- **A rebase that changes no patch keeps its review.** Auto-rebase's own push with the patches unchanged (`git
+  range-diff`) moves the private review to the new head (findings and marks kept, lines moved with main's changes,
+  "carried over" on the card): no event, no pass. Changed patches: a push as always, whose pass reads only what
+  changed. Anyone else's push is an event as always; on others' PRs, an author's rebase after a pass with nothing
+  outstanding gets the short pass that checks only the rebase.
+  Why: right after Auto-rebase shipped, its pushes of two PRs started two full private reviews of identical code,
+  and every move of main would do it again: the token cost the maintainer keeps asking to cut.
 - **My PRs: a colour and a word per state, what needs you first, every card folds.** Amber findings, red behind main
   or conflicts, blue reviewing, grey queued or not reviewed, green clean, on the card's edge and in a word on its
   first line. The ones that need you come first and open; the rest are one line. A click on the first line opens or

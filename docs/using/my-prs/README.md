@@ -56,6 +56,9 @@ already. The cost first: every push reruns CI, and where the repo dismisses appr
 - Each push leaves one comment on the PR: the new head, the main it is on, whether the patches are unchanged
   (`git range-diff`) and the check's result. The card says *"Rebased on main a718468, patches unchanged, check
   passed · 14:41"*.
+- Its private review follows it. Patches unchanged: no new review; the findings, with your marks, move to the new
+  head (their lines moved with main's changes), and the card says *"carried over from 1a2b3c4 after a rebase on main
+  a718468"*. Patches changed: one private review, after the quiet wait, that reads only what changed.
 - It skips, in red on the card, with **Copy as prompt** next to it: conflicts (the files named), a failed check (its
   last lines under **details**), commits by someone else, your local branch with commits not on GitHub, or your
   checkout of it with uncommitted changes. One warning in Errors, one line in the actions log. It tries again only

@@ -482,6 +482,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 1", "1 PR with open findings")
         self.assertEqual(page.js("['state', 'byline'].map(c => document.querySelector('.minecard .' + c).textContent)"),
                          ["2 findings", "11 lines · reviewed at 1990000: 3 findings, 2 open · since 1111111: 1 fixed, 1 new"])
+        carried = ("(() => { const pr = state.myPrs[0], d = document.createElement('div'); d.innerHTML = mineCard("
+                   "Object.assign({}, pr, {review: Object.assign({}, pr.review, {carried: {from: '2'.repeat(40), "
+                   "main: '3'.repeat(40), base: 'main'}})})); return d.querySelector('.byline').textContent; })()")
+        self.assertTrue(page.js(carried).endswith(" · carried over from 2222222 after a rebase on main 3333333"),
+                        "Auto-rebase with the patches unchanged: the review moved to the new head")
         self.assertRegex(page.js("document.querySelector('.minecard .mwhen').textContent"), r"^#199 · \S")
         self.assertEqual(page.js("[...document.querySelectorAll('.findings > .ffile')].map(e => e.textContent)"),
                          ["src/retry.py", "tests/test_retry.py"])

@@ -16,7 +16,11 @@ after:
   5. push with --force-with-lease=<branch>:<the head it read>: a push made meanwhile is never overwritten (skipped,
      "pushed meanwhile");
   6. one PR comment: the new head, the main it is on (and the PR whose merge moved it), whether the patches are
-     unchanged (git range-diff) and the check with its result.
+     unchanged (git range-diff) and the check with its result;
+  7. its private review (bin/selfreview.py), when it was of the head the rebase read: patches unchanged, the record
+     moves to the new head (findings and marks kept, their lines moved with main's changes: carried over), so the
+     watcher's next check sees the head it expects and queues nothing; patches changed (or not compared), the record
+     keeps what the rebase did, and the private review the push gets reads only what changed.
 One try per (main head, PR head) pair: a skip is tried again only when either moves. Each push and each skip is one
 line in actions.log; a skip is also one warning in errors.log. The result per PR is in <state_dir>/rebase/<repo>.json
 ({"<pr>": {"state": "rebased"|"skipped"|"current", "why", "text", "detail", "main", "head", "newHead", "patches",
@@ -164,6 +168,23 @@ def patches_unchanged(where, old_base, old_head, new_base, new_head):
     return all(len(row) > 2 and row[2] == "=" for row in rows)
 
 
+def line_map(where, old, new, path, line):
+    """Where line `line` of `path` at `old` is at `new` (git diff -U0 between them: main's changes moved it); a line
+    main changed itself goes to the start of that change."""
+    code, out, _ = git(where, "diff", "-U0", "--no-color", "--no-ext-diff", old, new, "--", path, timeout=60)
+    if code:
+        return line
+    shift = 0
+    for found in re.finditer(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", out, re.M):
+        a, b, c, d = (int(found.group(n)) if found.group(n) is not None else 1 for n in (1, 2, 3, 4))
+        if (b and line < a) or (not b and line <= a):
+            break
+        if b and line < a + b:
+            return max(c, 1)
+        shift = (c + d if d else c + 1) - (a + b if b else a + 1)
+    return line + shift
+
+
 def merged_pr(where, main):
     """The PR whose merge put main where it is ("#12"), from its commit's subject, or None."""
     subject = git(where, "log", "-1", "--format=%s", main)[1]
@@ -228,7 +249,7 @@ def rebase_one(config, repo, where, pr, base, main):
     try:
         must(where, "worktree", "add", "--quiet", "--detach", copy, head)
         env = committer(copy, repo)
-        old_base = must(copy, "merge-base", head, main)
+        old_base = result["oldBase"] = must(copy, "merge-base", head, main)
         code, out, err = git(copy, "rebase", "--quiet", main, env=env)
         if code:
             files = git(copy, "diff", "--name-only", "--diff-filter=U")[1].split()
@@ -255,9 +276,25 @@ def rebase_one(config, repo, where, pr, base, main):
             comment(repo, number, result, check)
         except Exception as failure:                  # pushed: the comment is only a note
             result["detail"] = f"the PR comment was not posted: {prwatch.one_line(failure, 200)}"
+        try:
+            result["review"] = private_review(config, repo, where, number, result)
+        except Exception as failure:                  # pushed: the push gets its private review as any push
+            result["detail"] = f"the private review was not carried over: {prwatch.one_line(failure, 200)}"
         return dict(result, text=card_text(result))
     finally:
         drop(where, copy)
+
+
+def private_review(config, repo, where, number, result):
+    """Its private review after the push (step 7): "carried" when the record moved to the new head, "rebased" when it
+    keeps what the rebase did for the next pass, None when there was none of the head the rebase read."""
+    import selfreview
+    old, new = result["head"], result["newHead"]
+    if result["patches"]:
+        moved = selfreview.carry(config, repo, number, old, new, result["main"], result["base"],
+                                 lambda path, line: line_map(where, old, new, path, line))
+        return "carried" if moved else None
+    return "rebased" if selfreview.rebased(config, repo, number, result) else None
 
 
 def drop(where, copy):

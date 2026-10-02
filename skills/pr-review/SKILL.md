@@ -56,7 +56,10 @@ user is leaving themselves comments".
   `git grep`: the Grep tool), `refs.py` and `config.sh`, and the Read, Grep and Glob tools; anything else is
   refused.
 - **Start:** `watch-prs.py self-start <repo> <pr> <session>` (instead of `start-pass`). It prints the head, the
-  base, the settings, the earlier findings (id, file:line, mark, problem) and the findings file to write.
+  base, the settings, the earlier findings (id, file:line, mark, problem) and the findings file to write. After
+  pr-watch's Auto-rebase changed the patches, its `after the rebase:` line gives the `git range-diff` to read: review
+  only what changed and keep each earlier finding the rebase did not touch. (Patches unchanged: no pass at all; the
+  findings are carried over to the new head.)
 - **Method:** §3 and §4 as in a normal pass: read the ticket (the files already in `tickets_dir`; nothing is
   written there), then the whole files; find, disprove, check it is not a decision already taken. Skip §1 (the
   gates are for others' PRs), §2, §5 to §8: no posting, no verdict, no record in `tickets_dir`.
@@ -354,6 +357,10 @@ Never a change request for it; the lock comes off as always. The pass after the 
 was resolved, not the whole PR again, then end as usual; changed, or it could not tell: a full review.
 Why: the maintainer: "the bot approved changes even with conflicts which is stupid, cause after rebase the approval
 will be dismissed".
+The same after a rebase the author made on their own, when the last pass found nothing outstanding: `start-pass`
+prints `after the rebase:`; patches unchanged: check only the rebase, then end as usual.
+Why: a rebase that changes no patch changes nothing the last pass read; a full review of it spends usage on
+identical code.
 Why: the maintainer, after a pass approved a PR of another team's developer in a shared repo: "I can't approve
 their PRs ... pr watch can still review them, so we need to be able to configure what actions are possible per
 person, or list of people"; then "I want automatic approval to be togglable, off by default"; and on Comments

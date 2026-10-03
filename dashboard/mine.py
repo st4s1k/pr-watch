@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import background  # noqa: E402
 import channel  # noqa: E402
+import channelsend  # noqa: E402
 import channelsides  # noqa: E402
 import conflicts  # noqa: E402
 import prwatch  # noqa: E402
@@ -96,13 +97,15 @@ def cards(config, repos, sessions, past):
 
 
 def channel_of(config, repo_name, number, listed):
-    """The card's channel (bin/channel.py), with each side busy, idle or gone (bin/channelsides.py; listed: Claude
-    Code's session list, read once for all cards), else whether the review's session that joined still runs (a new
+    """The card's channel (bin/channel.py), the findings sent to it that wait for an answer (bin/channelsend.py),
+    with each side busy, idle or gone (bin/channelsides.py; listed: Claude Code's session list, read once for all
+    cards), else whether the review's session that joined still runs (a new
     pass in its tmux name is another session)."""
     found = channel.state_of(config, repo_name, number)
     if found and not found.get("closed"):                # a closed one is a note: why, and who did not ack
         tmux, session = found.pop("tmux"), found.pop("session")
         found["sides"] = channelsides.of(config, repo_name, number, listed)
+        found["sent"] = channelsend.waiting(config, repo_name, number)   # Send to channel: not answered yet
         if found.get("joined") and not found["sides"]:
             found["answering"] = bool(tmux and session) and background.session_at(config, tmux) == session \
                 and background.alive(tmux)

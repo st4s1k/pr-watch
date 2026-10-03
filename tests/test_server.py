@@ -2583,6 +2583,38 @@ class BackgroundSessions(unittest.TestCase):
             os.path.join(self.box.state, "channels", name) for name in os.listdir(os.path.join(self.box.state, "channels"))
             if name.endswith("-api-199-2.md"))).read())
 
+    def test_send_to_channel_opens_the_channel_with_that_finding_then_sends_into_it_once(self):
+        """Send to channel on a My PRs finding: with no channel open it opens one with that finding only (its join
+        line in the answer: the page copies it) and the review joins; a second press sends nothing; Send all sends the
+        open ones not sent yet; the card shows each one sent until the channel answers it."""
+        mine = lambda status: next(p for p in status["myPrs"] if (p["repo"], p["number"]) == ("api", 199))
+        self.api.status()
+        record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "findings": [
+            {"id": "f1", "file": "a.py", "line": 2, "problem": "One.", "fix": "", "since": "new", "mark": ""},
+            {"id": "f2", "file": "b.py", "line": 5, "problem": "Two.", "fix": "", "since": "new", "mark": ""}], "fixed": []}
+        os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
+        with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
+            json.dump(record, out)
+        code, answer = self.api.call("/api/action", {"action": "channel-send", "repo": "api", "pr": 199, "id": "f2"})
+        self.assertEqual((code, answer["name"], answer["line"], answer["opened"]),
+                         (200, "api-199", "/open-channel join api-199 api", True))
+        self.assertEqual(answer["message"], "Sent to api-199, a new channel: copied /open-channel join api-199 api, "
+                                            "paste it in a session open in api")
+        self.assertEqual(list(mine(answer["status"])["channel"]["sent"]), ["f2"])
+        text = open(os.path.join(self.box.state, "channels", "CHANNEL-REVIEW-API-api-199.md")).read()
+        self.assertIn("review → api: finding f2 of the private review of #199", text)
+        self.assertNotIn("One.", text, "only what was sent")
+        self.box.wait_for(lambda: mine(self.api.status())["channel"].get("joined"), timeout=20, step=0.2)
+        code, answer = self.api.call("/api/action", {"action": "channel-send", "repo": "api", "pr": 199, "id": "f2"})
+        self.assertEqual((code, answer["opened"]), (200, False))
+        self.assertTrue(answer["message"].startswith("Already in api-199 since "), answer["message"])
+        code, answer = self.api.call("/api/action", {"action": "channel-send", "repo": "api", "pr": 199})
+        self.assertEqual((code, answer["message"]), (200, "Sent to api-199 (f2 already there)"))
+        self.assertEqual(sorted(mine(answer["status"])["channel"]["sent"]), ["f1", "f2"])
+        code, answer = self.api.call("/api/action", {"action": "channel-send", "repo": "api", "pr": 199, "id": "f9"})
+        self.assertEqual((code, answer["message"]), (400, "api #199: no open finding f9"))
+        self.assertEqual([m for m in self.box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
+
     def test_review_now_puts_a_card_first_in_line_and_starts_it(self):
         """Seen live: a PR whose pass was stopped had no way back from the dashboard; only a new event queued it."""
         def review_now(repo, number):

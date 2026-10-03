@@ -273,12 +273,12 @@ import pages  # noqa: E402
 import support  # noqa: E402
 import looks  # noqa: E402
 import mine  # noqa: E402
+import minechannel  # noqa: E402
 import newcode  # noqa: E402
 import pagestart  # noqa: E402
 import rebase  # noqa: E402
 import rebasenow  # noqa: E402
 import refs  # noqa: E402
-import selfreview  # noqa: E402
 import setup  # noqa: E402
 import intervals  # noqa: E402
 import skillsync  # noqa: E402
@@ -1472,33 +1472,11 @@ def gone_channels(config, repos):
             if record.get("repo") in read and record.get("pr") not in read[record["repo"]]}
 
 
-def open_channel(request):
-    """Open channel on a My PRs card: (ok, message, record). The channel is written here; the review joins after
-    the answer (join_channel)."""
-    name, number = str(request.get("repo") or ""), request.get("pr")
-    config = settings_now()
-    repo = next((entry for entry in config["repos"] if entry["name"] == name), None)
-    if repo is None or not isinstance(number, int):
-        return False, "which PR?", None
+def channel_press(request, press):
+    """Open channel or Send to channel (dashboard/minechannel.py) on a PR of the last read: (ok, message, record)."""
     with cache_lock:
         data = cache["data"] or {"repos": []}
-    pr = next((pr for entry in data["repos"] if entry.get("name") == name for pr in entry.get("mine") or []
-               if pr.get("number") == number), None)
-    if pr is None:
-        return False, f"{name} #{number} is not one of your open PRs", None
-    review = selfreview.read(config, name, number) or {}
-    if not any(isinstance(f, dict) and not f.get("mark") for f in review.get("findings") or []):
-        return False, f"{name} #{number}: no open findings to talk about", None
-    live = background.listing(config)["sessions"].get(f"{name}#{number}")
-    if live and live.get("phase") == "reviewing":
-        return False, f"{name} #{number}: its review runs now; open the channel once it is done", None
-    last = background.latest(config, name, number) or {}
-    record = channel.open_channel(config, repo, number, pr.get("title"), review,
-                                  last.get("copy") or last.get("where") or (live or {}).get("where"))
-    if record.get("already"):
-        return True, f"Channel {record['name']} is open already: copied its join line" + (
-            ", and the review joins again" if record.get("left") else ""), record
-    return True, f"Channel {record['name']} opened: copied {record['line']}, paste it in a session open in {name}", record
+    return press(settings_now(), data["repos"], request)
 
 
 def join_channel(config, name, number):
@@ -3690,15 +3668,16 @@ class Handler(BaseHTTPRequestHandler):
             cache["at"] = 0.0
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
-        if action in ("channel-open", "channel-close"):    # it starts and types into sessions: on the Mac only
+        if action in ("channel-open", "channel-send", "channel-close"):   # it starts and types into sessions: on the Mac only
             if self.remote:
                 self.send(400, {"ok": False, "message": "Channels open and close only on the Mac itself."})
                 return
-            if action == "channel-open":
-                ok, message, record = open_channel(request)
-                self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status(),
-                                               **({"name": record["name"], "line": record["line"]} if record else {})})
-                if ok and (not record.get("already") or record.get("left")):   # one that left: joins again
+            if action != "channel-close":
+                ok, message, record = channel_press(request, minechannel.open_channel if action == "channel-open"
+                                                    else minechannel.send)
+                self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status(), **(
+                    {"name": record["name"], "line": record["line"], "opened": record.get("opened", False)} if record else {})})
+                if ok and record.get("join"):            # a new channel, or one the review left: it joins
                     threading.Thread(target=join_channel, args=(settings_now(), repo, request["pr"]), daemon=True).start()
                 return
             try:

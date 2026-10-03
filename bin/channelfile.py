@@ -20,14 +20,27 @@ SENT = re.compile(r"^(\S+) → (\S+?): ?(.*)$")             # a header after its
 MEMBER = re.compile(r"^> - \*\*([^*]+)\*\*:")            # a participant's line in the file's header
 
 
-def sent(path):
-    """[(from, to, what)] of every message in the file, oldest first."""
+def messages(path):
+    """[(from, to, what, body)] of every message in the file, oldest first."""
     try:
         with open(path) as source:
-            heads = [HEADER.match(line.rstrip("\n")) for line in source]
+            lines = source.read().split("\n")
     except OSError:
         return []
-    return [match.groups() for match in (SENT.match(head.group(2)) for head in heads if head) if match]
+    found = []
+    for line in lines:
+        head = HEADER.match(line)
+        match = head and SENT.match(head.group(2))
+        if match:
+            found.append([*match.groups(), []])
+        elif head is None and found:
+            found[-1][3].append(line)
+    return [(who, to, what, "\n".join(body).strip()) for who, to, what, body in found]
+
+
+def sent(path):
+    """[(from, to, what)] of every message in the file, oldest first."""
+    return [(who, to, what) for who, to, what, _ in messages(path)]
 
 
 def participants(path):

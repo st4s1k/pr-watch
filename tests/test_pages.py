@@ -647,7 +647,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("setMine(), (c => [...c.children].map(e => e.className))(document.getElementById('mine-api-1'))"),
                          ["top", "byline", "findings", "foot"], "open: the byline, the findings, the foot")
         self.assertEqual(page.js("document.querySelector('#mine-api-1 .foot').textContent"),
-                         page.js("pushNext(state.myPrs[5], 'a push')") + "Copy all as promptOpen channel")
+                         page.js("pushNext(state.myPrs[5], 'a push')") + "Copy all as promptSend all to channelOpen channel")
         # the first line folds and opens; the title link and the buttons do not
         click = "(sel => { setMine(); document.querySelector(sel).click(); return document.querySelector(sel).closest('.card').classList.contains('open'); })"
         self.assertTrue(page.js(f"{click}('#mine-api-6 .tag')"), "a click on the line opens a folded card")
@@ -895,6 +895,38 @@ class Pages(unittest.TestCase):
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors() + panel.errors(), [])
 
+    def test_send_to_channel_with_none_open_opens_it_and_copies_its_join_line(self):
+        """The maintainer: "'send to channel' in my prs, near the copy as prompt button". With no channel open, Send
+        to channel on a finding opens one with that finding alone and copies its join line; the finding shows "sent"."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "summary": "",
+                  "findings": [{"id": "f1", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.",
+                                "fix": "", "since": "new", "mark": ""},
+                               {"id": "f2", "file": "src/retry.py", "line": 7, "problem": "The wait does not grow.",
+                                "fix": "", "since": "new", "mark": ""}], "fixed": []}
+        os.makedirs(os.path.join(box.state, "self-review", "api"))
+        with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
+            json.dump(record, out)
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
+        page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
+                " value: {writeText: text => { copied.push(text); return Promise.resolve(); }}}); 0")   # copyText's way
+        page.click("#fside-api-199-f2 [data-chan-send]")
+        page.wait("copied.length > 0 && !!document.querySelector('.minecard .chan')")
+        self.assertEqual(page.js("copied"), ["/open-channel join api-199 api"])
+        self.assertRegex(page.js("document.querySelector('#fside-api-199-f2 [data-chan-send]').textContent"), r"^sent \d\d:\d\d$")
+        self.assertEqual(page.js("document.querySelector('#fside-api-199-f1 [data-chan-send]').textContent"), "Send to channel")
+        self.assertEqual(page.js("document.querySelectorAll('.minecard [data-chan-open]').length"), 0, "open: Open channel goes")
+        text = open(os.path.join(box.state, "channels", "CHANNEL-REVIEW-API-api-199.md")).read()
+        self.assertIn("review → api: finding f2 of the private review of #199", text)
+        self.assertNotIn("The retry never stops.", text, "only what was sent")
+        page.click("#fside-api-199-f2 [data-chan-send]")    # sent and not answered: nothing sent, nothing copied
+        page.wait("$('toastText').textContent.startsWith('Already in api-199 since ')")
+        self.assertEqual(len(page.js("copied")), 1)
+        self.assertEqual(page.errors(), [])
+
     def test_open_channel_on_a_my_prs_card_shows_its_join_line_who_joined_and_close(self):
         """The maintainer: "press open channel and get a line to copy with copy button, and already copied when I
         press open channel". Open channel next to Copy all as prompt; a press opens the channel, and the card shows it
@@ -913,7 +945,10 @@ class Pages(unittest.TestCase):
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
-                         ["Copy all as prompt", "Open channel"])
+                         ["Copy all as prompt", "Send all to channel", "Open channel"])
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fside .linkbtn')].map(b => b.textContent)"),
+                         ["Copy as prompt", "Send to channel", "Copy as prompt"],
+                         "Send to channel next to Copy as prompt on each open finding")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fwhy')].map(e => e.textContent)"),
                          ["left as is: IDE formatting wins"], "the why under a finding the channel's review marked")
         page.click(".minecard [data-chan-open]")
@@ -924,6 +959,11 @@ class Pages(unittest.TestCase):
                          ["Copy", "Close"])
         self.assertTrue(page.js("document.querySelector('.minecard .chan .clast').textContent")
                         .startswith("review → api: the open findings of the private review of #199 · "))
+        page.click("#fside-api-199-f1 [data-chan-send]")   # the channel is open: into it, nothing copied
+        page.wait("document.querySelector('#fside-api-199-f1 [data-chan-send]').textContent.startsWith('sent ')")
+        self.assertRegex(page.js("document.querySelector('#fside-api-199-f1 [data-chan-send]').textContent"), r"^sent \d\d:\d\d$")
+        self.assertIn("review → api: finding f1 of the private review of #199", open(os.path.join(
+            box.state, "channels", "CHANNEL-REVIEW-API-api-199.md")).read())
         drawn = ("(c => { const d = document.createElement('div'); channelUi.draw(d, {when, local: true, onCopy() {}, onClose() {},"
                  " channel: Object.assign({name: 'api-199', line: '/open-channel join api-199'}, c)}); return d; })")
         chead = f"(c => {drawn}(c).querySelector('.chead').textContent)"

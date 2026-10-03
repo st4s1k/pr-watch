@@ -359,6 +359,12 @@ shipped is in `CHANGELOG.md`.
   what I want".
   Why: the maintainer: "press open channel and get a line to copy ... the opened channel should contain the
   problems", "terminal sessions die too quickly", "what's the point in opening a channel if nobody joins?".
+- **Send to channel on a My PRs finding sends it, by id, from the review; a finding sent waits for an answer.** Next
+  to Copy as prompt (Send all to channel next to Copy all as prompt), on the Mac only: one message from `review` in
+  the words of Copy as prompt; with no channel open it opens one with only what was sent and copies the join line.
+  The finding shows "sent 20:58" until a message from another side (not the review, not pr-watch, not an ack, leave
+  or close) names its id; a press meanwhile sends nothing. Open channel stays.
+  Why: the maintainer: "queue first in line 'send to channel' in my prs, near the copy as prompt button".
 - **A channel never leaves a side waiting on nobody: leaving and closing are said in it and acknowledged.** The
   open-channel skill: a side that goes appends `<it> → all: leave`, "close the channel" `<it> → all: close`; every
   listener answers either with one line `<it> → <them>: ack`; the closer waits 30 s at most for the acks, then
@@ -828,6 +834,8 @@ shipped is in `CHANGELOG.md`.
   finding's why: the card shows them as they come.
   And by about 3 KB for the channel box (`ui/channel/`, each side busy, idle or gone): it moved out of index.html as
   a component, and a component's gallery states are always served.
+  And by about 2 KB for Send to channel (`ui/channel/`: its buttons and the press that copies a join line at once):
+  the buttons are on every My PRs card, and the clipboard must be written inside the click.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

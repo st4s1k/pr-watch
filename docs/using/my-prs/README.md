@@ -39,6 +39,12 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   session already open in that repo. It says only what was found: *"Review finding"*, the place, the problem and the
   suggested fix (several: *"Review findings (2)"*, numbered). It tells the session nothing to do: no fix, test, commit
   or push steps; that is your session's and your call.
+- **Send to channel** next to it, or **Send all to channel** at the card's foot: the finding (or the open ones not
+  sent yet) goes into the PR's channel as one message from `review`, each by its id, in the words of **Copy as
+  prompt**. With no channel open, the press opens one first, as **Open channel** does, with only what was sent, and
+  copies its join line. The toast says *"Sent to api-199"*; the finding shows *"sent 20:58"* until a message from the
+  other side names its id. A second press meanwhile sends nothing (*"Already in api-199 since 20:58"*). Only on the
+  Mac itself.
 - While findings are open the card ends with *"The next private review starts after a push."* (with the repo's Auto
   review off: *"After a push, Review now starts the next private review."*). The review reads GitHub, so a fix only
   on your Mac is one it cannot see.

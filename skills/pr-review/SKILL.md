@@ -491,6 +491,16 @@ finding that rests on that repo with "(platform as of 2026-09-23 10:01 UTC)", in
 
 ## 4. Find, disprove, then check it is not a decision already taken
 
+**What to raise: logic and flow, not small stuff.** Raise what changes behaviour or misleads: an acceptance criterion
+not met, wrong or missing logic, a broken flow, data loss, races, security, a test that cannot fail, and a PR
+description that misstates what the code does, what was tested or what is risky to merge. Two kinds of text must
+match the ticket exactly and are findings when they do not: the format of a log line the ticket asks for, and a
+metric's name, type and labels. Everything else about form is not raised, not in a comment, not in the triage
+note, not in a private review: code style and formatting, naming, wording, the order of imports, how the
+description is phrased. Why: the maintainer (2026-10-03): "we try to not annoy our devs with small stuff, only
+logic and flow stuff, I close my eyes on code style sometimes, and wording, it is important that log format matches
+the ticket requested format, as well as metrics, but other namings/wordings, not as critical".
+
 A finding may be posted only after a pass whose sole job is to **disprove** it:
 
 - "unused" → `git grep` the whole tree at head, on `main`, and in tests

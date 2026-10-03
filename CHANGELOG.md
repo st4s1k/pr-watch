@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A channel shows whether each side is busy, idle or gone
+- **Added** The channel box on a My PRs card says, under its first line, who is on each side, from Claude Code's
+  own session list: "review: idle, listening · api: busy", "api: gone since 18:40", or "api: no session open
+  there". The review's side is its own session; the repo's side is every Claude session open in the repo's folder
+  that PR Watch did not start (the hover names them). With an older Claude Code that has no such list, the line is
+  not there.
+- **Changed** The channel box is a component of its own (`ui/channel/`), with its states in the gallery.
+- **Changed** simple-message: state the plan when work overlaps a colleague's, and on someone else's PR write only
+  what its author must change (edits from other sessions).
+
 ## v1.67.2 · 2026-10-03
 
 ### A new PR of yours is queued the moment the dashboard sees it

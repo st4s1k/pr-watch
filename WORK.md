@@ -43,17 +43,7 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **A channel shows whether each side is busy, idle or gone, from Claude Code's own session list.** *(S · feature)*
-   The result of the messaging trial (`~/Workspace/pr-watch-tools/specs/sendmessage-trial.md`): Claude Code's
-   session-to-session messaging would hold every message between a review session (dontAsk) and a session in IntelliJ
-   (default mode) for an approval, so channels keep the file for delivery; but every Claude session writes
-   `~/.claude/sessions/<pid>.json` (name, busy or idle, folder, session id), which gives presence without any
-   messaging. pr-watch reads those files (one reader module, swappable in tests) and the card's channel box shows each
-   side: "review: idle, listening", "billing: busy", "billing: gone since 18:40" (its file gone or its pid
-   dead); the channel item's leave line is written from the same facts. The maintainer: "if there's a more efficient
-   way, this is what I want". Tests: a sessions folder with a busy, an idle and a dead pid shows the three states; no
-   sessions folder (another Claude Code version) shows no presence and nothing breaks.
-2. **A channel never leaves a side waiting on nobody: leaving and closing are said in it and acknowledged.** *(S · bug)*
+1. **A channel never leaves a side waiting on nobody: leaving and closing are said in it and acknowledged.** *(S · bug)*
    The maintainer: "I opened a session from UI and it exit for some reason, now my service session is waiting for
    an answer and I'm not sure anyone on the other end listens", "and without an answer as well", then "I think it
    might be an open channel skill problem, when closing a channel a notification should be written into the
@@ -77,7 +67,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    tests do); a pass on a PR with an open channel keeps the joined session and posts its findings into the channel;
    a joined session that dies gets the leave line and the card shows it; an unanswered message gets the line after
    5 min (injectable clock).
-3. **Findings reach your Claude session in the repo by themselves: no copying from PR Watch.** *(M · feature)* The
+2. **Findings reach your Claude session in the repo by themselves: no copying from PR Watch.** *(M · feature)* The
    maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij and pr
    watch UI". Today a private review's findings reach the session that fixes them only by a press (Open channel, or
    Copy as prompt) and a copied join line. Now: a private review that leaves open findings opens the channel by
@@ -114,7 +104,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    when you want to settle one yourself; a mark you set by hand is final and the channel is told. It goes right after
    the channel fix, ahead of its size (a foundation for how My PRs is used: the maintainer's ask to stop doing it by
    hand every time).
-4. **My PRs gets its own Auto review switch, next to Auto-rebase.** *(S · feature)* The maintainer: "need an autoreview
+3. **My PRs gets its own Auto review switch, next to Auto-rebase.** *(S · feature)* The maintainer: "need an autoreview
    toggle near auto rebase for my prs". A switch "Auto review" next to the My PRs title, beside Auto-rebase, and a row
    "Auto-review my PRs" in the menu-bar panel next to "Auto-rebase my PRs" (`auto_review.mine.on`, on unless off, so
    today's behaviour stays). Off: no private review starts by itself (a new PR, a push, an edit of the title or
@@ -124,19 +114,19 @@ item says its size and kind after its title; a new item goes in by the same rule
    Reviews shows it; DECISIONS: "Your own PRs get a private review" says "with automatic review on and My PRs' Auto
    review on"; the tour and docs (My PRs, the panel) follow. Tests: off, a new own PR and a push queue nothing and
    the queued one leaves; Review now still runs; on again, the next push is reviewed.
-5. **An update that waits for jobs says the jobs running now, and installs the moment they end.** *(S · bug)* The
+4. **An update that waits for jobs says the jobs running now, and installs the moment they end.** *(S · bug)* The
    maintainer, after closing both channels: "closed channels, still get this message": the Update dialog still said
-   "installs by itself when the channel of orders #149, the channel of billing #74 end". update.json autoWait was
+   "installs by itself when the channel of api #149, the channel of web #74 end". update.json autoWait was
    written at 19:26:25 with those two jobs; the channels were closed on their cards at 19:26:37 and 19:26:40; the
    dialog and the Update button's hover show autoWait as written until the next look (up to 5 min later). Now: the
    dialog and the hover ask jobfiles for the jobs running at that moment (never the kept list); a job's end (a pass,
    a channel closed, a session ended) triggers the waiting update's next try at once, not at the next look; with no
    job left the dialog says "nothing runs now: installing" and does. Tests: autoWait with a channel that has closed
    since shows no channel and installs; closing the last channel starts the install without waiting for a look.
-6. **Move-out: the health chip and the interval menu become a component.** *(S · polish)* No visible change. ui/chip/, out of index.html's "header" and "the interval". Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (2).
-7. **Move-out: Recent becomes a component.** *(S · polish)* No visible change. ui/recent/: the timeline and its pages. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (6).
-8. **Move-out: the grey cover becomes a component.** *(S · polish)* No visible change. ui/cover/: why the cards are grey. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (7).
-9. **Up to 8 workers per review queue; above 4 the question says what each one costs.** *(S · feature)* The
+5. **Move-out: the health chip and the interval menu become a component.** *(S · polish)* No visible change. ui/chip/, out of index.html's "header" and "the interval". Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (2).
+6. **Move-out: Recent becomes a component.** *(S · polish)* No visible change. ui/recent/: the timeline and its pages. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (6).
+7. **Move-out: the grey cover becomes a component.** *(S · polish)* No visible change. ui/cover/: why the cards are grey. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (7).
+8. **Up to 8 workers per review queue; above 4 the question says what each one costs.** *(S · feature)* The
    maintainer: "also why is max workers 4?" (no reason was written down: the builder chose 1 to 4 in the spec on
    2026-10-02 as a cautious cap), then "want that" to: up to 8, and above 4 the raise question also says roughly what
    each extra worker costs. `auto_review.at_once.prs` and `.mine`: 1 to 8 (setup.RULES; the ring's ▲ greys at 8
@@ -150,17 +140,17 @@ item says its size and kind after its title; a new item goes in by the same rule
    one arc per worker up to 8. The queue-preempt dialog's "Add a worker" follows the same cap. DECISIONS: "Each review
    queue ... 1 to 4" becomes 1 to 8, with the maintainer's words. Tests: 8 accepted, 9 refused with the rule; a raise
    from 4 to 5 asks even in the quiet time and shows the cost line; the ring draws 8 arcs.
-10. **Move-out: toasts and dialogs become components.** *(S · polish)* No visible change. ui/toast/ and ui/dialog/; ask() keeps its name. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (8).
-11. **Move-out: the terminal sheet becomes a component.** *(S · polish)* No visible change. ui/terminal/; xterm.js still loads only when a terminal opens. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (9).
-12. **Move-out: the Settings sheet's frame becomes a component.** *(S · polish)* No visible change. ui/settings/: the sheet, sidebar, search and Save bar. Parent of the Settings sections. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (11).
-13. **Move-out: Updates and What's new become a component.** *(S · polish)* No visible change. ui/updates/. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (13).
-14. **Move-out: the Errors sheet becomes a component.** *(S · polish)* No visible change. ui/errors/, with the Health lines. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (14).
-15. **Move-out: the tour becomes a component.** *(S · polish)* No visible change. ui/tour/: TOUR and its walker. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (15).
-16. **Move-out: bin/clock.py, the one place that reads the time.** *(S · polish)* No visible change. Out of prwatch.py: now, parse_stamp, clock, the day and span words; the ages in server.py go through it. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (17).
-17. **Move-out: bin/health.py.** *(S · polish)* No visible change. Out of prwatch.py's and server.py's health sections. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (20).
-18. **Conditional GitHub reads: an unchanged answer is a 304.** *(M · behaviour)* The rest of "Push, not poll" (the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat"): the watcher's and the dashboard's REST reads of GitHub (a PR's reviews, the repo, main's head) send If-None-Match with the ETag of the last answer, through prwatch.gh (the one place that starts gh), kept per address in the state folder; a 304 reuses the kept answer and is not counted against the API limit. GraphQL has no ETag: unchanged. The fake gh learns ETags. Spec: `~/Workspace/pr-watch-tools/specs/pushnotpoll.md` (the ETag bullet).
-19. **Move-out: dashboard/setup_api.py.** *(S · polish)* No visible change. Out of server.py's "setup wizard". Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (24).
-20. **The rebase comment says only what the PR's readers need.** *(S · polish)* The maintainer: "Auto-rebase by
+9. **Move-out: toasts and dialogs become components.** *(S · polish)* No visible change. ui/toast/ and ui/dialog/; ask() keeps its name. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (8).
+10. **Move-out: the terminal sheet becomes a component.** *(S · polish)* No visible change. ui/terminal/; xterm.js still loads only when a terminal opens. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (9).
+11. **Move-out: the Settings sheet's frame becomes a component.** *(S · polish)* No visible change. ui/settings/: the sheet, sidebar, search and Save bar. Parent of the Settings sections. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (11).
+12. **Move-out: Updates and What's new become a component.** *(S · polish)* No visible change. ui/updates/. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (13).
+13. **Move-out: the Errors sheet becomes a component.** *(S · polish)* No visible change. ui/errors/, with the Health lines. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (14).
+14. **Move-out: the tour becomes a component.** *(S · polish)* No visible change. ui/tour/: TOUR and its walker. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (15).
+15. **Move-out: bin/clock.py, the one place that reads the time.** *(S · polish)* No visible change. Out of prwatch.py: now, parse_stamp, clock, the day and span words; the ages in server.py go through it. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (17).
+16. **Move-out: bin/health.py.** *(S · polish)* No visible change. Out of prwatch.py's and server.py's health sections. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (20).
+17. **Conditional GitHub reads: an unchanged answer is a 304.** *(M · behaviour)* The rest of "Push, not poll" (the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat"): the watcher's and the dashboard's REST reads of GitHub (a PR's reviews, the repo, main's head) send If-None-Match with the ETag of the last answer, through prwatch.gh (the one place that starts gh), kept per address in the state folder; a 304 reuses the kept answer and is not counted against the API limit. GraphQL has no ETag: unchanged. The fake gh learns ETags. Spec: `~/Workspace/pr-watch-tools/specs/pushnotpoll.md` (the ETag bullet).
+18. **Move-out: dashboard/setup_api.py.** *(S · polish)* No visible change. Out of server.py's "setup wizard". Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (24).
+19. **The rebase comment says only what the PR's readers need.** *(S · polish)* The maintainer: "Auto-rebase by
     pr-watch, for the PR's author. is a redundant line, no need for it", then "just a message about the rebase and if
     anything else important as well, but not the apps status and stuff". bin/rebasewords.py comment() keeps: what
     the branch was rebased onto and why ("Rebased on main 1a2b3c4 after #72 merged"), the new head and the old one,
@@ -169,7 +159,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     passed ("`mvn -q verify` passed after the rebase"). Out: the footer line, "No check command set for this repo.",
     tool names in brackets ("git range-diff"). The same for Rebase now. Docs and pictures that show the comment follow.
     Tests: the body has no footer, no line about pr-watch's settings, and names the files when the patches changed.
-21. **Auto-rebase has one switch, not one per repo.** *(S · polish)* The maintainer, after v1.64.0: "no need for
+20. **Auto-rebase has one switch, not one per repo.** *(S · polish)* The maintainer, after v1.64.0: "no need for
     autorebase per repo", "just my prs autorebase that's it, cause I can rebase only my prs, at least I have the right
     only for that" (it never touched others' PRs; a switch per repo read as if it might). Take out each repo's Auto-rebase switch (Repos next to Auto review, Settings → Repos & rules,
     `repos[].auto_rebase`): the switch next to the My PRs title (and the panel's "Auto-rebase my PRs" row) alone turns
@@ -179,37 +169,37 @@ item says its size and kind after its title; a new item goes in by the same rule
     (Repos, Settings → Repos & rules, My PRs) and their pictures follow. Tests: no Auto-rebase switch in Repos or in
     Settings; a config with `repos[].auto_rebase.on: false` is rebased when the global switch is on, and the key is
     gone after a Save.
-22. **Move-out: bin/reopen.py.** *(S · polish)* No visible change. Out of background.py: a closed session, opened again. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (27).
-23. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
+21. **Move-out: bin/reopen.py.** *(S · polish)* No visible change. Out of background.py: a closed session, opened again. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (27).
+22. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
     overhaul btw, it shouldn't be a separate window, inconsistent with other logs", then "I like the log events view for
     now". The Logs window goes; one sheet like Errors with tabs Events and Activity (the Actions tab was the same log as
     Activity); Errors stays apart; no focus ring on sheet titles. Look: `~/Workspace/pr-watch-tools/specs/logs-accepted-events.png`.
     Spec: `~/Workspace/pr-watch-tools/specs/logsheet.md`.
-24. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+23. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
     be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
     confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
     sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it
     does; Undo last save lists only what it changes (old → new) and asks with a red button. Spec:
     `~/Workspace/pr-watch-tools/specs/settingsfoot.md`.
 
-25. **Buy me a coffee keeps its words while the header has room.** *(S · polish)* The maintainer: "why is buy me a
+24. **Buy me a coffee keeps its words while the header has room.** *(S · polish)* The maintainer: "why is buy me a
     coffee button small? doesn't it have enough space?" (a window about 1000 px wide, half the header row empty, the
     button a bare cup). index.html shrinks it to its icon at a fixed width (`@media (max-width: 1239px)`), and also
     whenever the Update button shows or in Manual, whatever room is left. Now it shrinks only when its words would not
     fit on the header's one row (measured: a ResizeObserver on the header, or a container query on the header's own
     width), with the same rule for the Update button's words; the hover keeps the full label. Tests: at 1000 px with
     the update button shown the words show when they fit; at 700 px the icon alone.
-26. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
+25. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
     notifications to the button in the header, and move auto review to the repos title aligned with other autoreview
     buttons". Notifications becomes a bell button next to ⚙ (slashed when off); the Automatic review switch sits on the
     Repos heading in the same column and words as each repo's Auto review. The interval picker moves into the control bar (with delimiters); the status stays in the header. Also the seven pieces from the dropped status pill (after hours, Manual, shut down, the picker's menu, the area names).
     Look:
     `~/Workspace/pr-watch-tools/specs/switches-accepted.png`. Spec: `~/Workspace/pr-watch-tools/specs/switchesmove.md`.
 
-27. **Move-out: the PR cards become a component.** *(M · polish)* No visible change. ui/card/, out of index.html's "cards" (~210 lines), with the lock box and the checks' pills. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (3).
-28. **Move-out: the My PRs cards become a component.** *(M · polish)* No visible change. ui/mycard/, out of index.html's "My PRs" (~300 lines). Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (4).
-29. **Move-out: the review queue becomes a component.** *(M · polish)* No visible change. ui/queue/: the queue, your own order (drag, Move up / down) and the workers ring. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (5).
-30. **Moving a PR to the front of a full queue pauses a running review and starts it.** *(M · feature)* The maintainer:
+26. **Move-out: the PR cards become a component.** *(M · polish)* No visible change. ui/card/, out of index.html's "cards" (~210 lines), with the lock box and the checks' pills. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (3).
+27. **Move-out: the My PRs cards become a component.** *(M · polish)* No visible change. ui/mycard/, out of index.html's "My PRs" (~300 lines). Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (4).
+28. **Move-out: the review queue becomes a component.** *(M · polish)* No visible change. ui/queue/: the queue, your own order (drag, Move up / down) and the workers ring. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (5).
+29. **Moving a PR to the front of a full queue pauses a running review and starts it.** *(M · feature)* The maintainer:
     "moving an item higher in the review queue should pause the currently running worker and start a new worker for
     the higher item, in case when I want to move something from waiting for review into being reviewed quicker".
     Then: "if a job in the queue has no free worker to pick it up, and automatically it started reviewing a less
@@ -243,16 +233,16 @@ item says its size and kind after its title; a new item goes in by the same rule
     an event" change their "never stopped". Tests: with 1 worker busy, Go first on a queued PR pauses the running one
     (Esc sent, status Paused, lock kept) and starts the moved one; when it ends, the paused one goes on in its own
     session; a press during end-pass waits for it.
-31. **Move-out: the menu-bar panel becomes a component.** *(M · polish)* No visible change. ui/panel/: /panel's tiles, rows and questions. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (10).
-32. **Move-out: the Settings sections become components.** *(M · polish)* No visible change. ui/settings-<section>/, after the Settings frame: fields from RULES, repos and rules, team presets, phone. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (12).
-33. **Move-out: bin/github.py, the one place that starts gh.** *(M · polish)* No visible change. Out of prwatch.py: gh_env, gh_run, gh, gh_text, gh_login, gh_path and what a review of ours is; review-status.py and update.py call it. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (16).
-34. **Move-out: bin/errors.py.** *(M · polish)* No visible change. Out of prwatch.py: report(), the records, and announcing them. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (18).
-35. **Move-out: bin/schedule.py.** *(M · polish)* No visible change. Out of prwatch.py: the watcher's schedule, the old Pause, shut down, the working hours. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (19).
-36. **Move-out: dashboard/cards.py.** *(M · polish)* No visible change. Out of server.py's "what each card says" (~640 lines), in two modules. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (21).
-37. **Move-out: dashboard/presets.py.** *(M · polish)* No visible change. Out of server.py's two team-preset sections. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (22).
-38. **Move-out: dashboard/settings_api.py.** *(M · polish)* No visible change. Out of server.py: Settings' validate, save and undo, and the interval presets. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (23).
-39. **Move-out: bin/queue.py.** *(M · polish)* No visible change. Out of background.py: the queue and Review now (order, Go first, your own order). Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (25).
-40. **Move-out: bin/session.py and bin/tmux.py.** *(M · polish)* No visible change. Out of background.py: one session, Stop and Close; the tmux calls apart. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (26).
+30. **Move-out: the menu-bar panel becomes a component.** *(M · polish)* No visible change. ui/panel/: /panel's tiles, rows and questions. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (10).
+31. **Move-out: the Settings sections become components.** *(M · polish)* No visible change. ui/settings-<section>/, after the Settings frame: fields from RULES, repos and rules, team presets, phone. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (12).
+32. **Move-out: bin/github.py, the one place that starts gh.** *(M · polish)* No visible change. Out of prwatch.py: gh_env, gh_run, gh, gh_text, gh_login, gh_path and what a review of ours is; review-status.py and update.py call it. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (16).
+33. **Move-out: bin/errors.py.** *(M · polish)* No visible change. Out of prwatch.py: report(), the records, and announcing them. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (18).
+34. **Move-out: bin/schedule.py.** *(M · polish)* No visible change. Out of prwatch.py: the watcher's schedule, the old Pause, shut down, the working hours. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (19).
+35. **Move-out: dashboard/cards.py.** *(M · polish)* No visible change. Out of server.py's "what each card says" (~640 lines), in two modules. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (21).
+36. **Move-out: dashboard/presets.py.** *(M · polish)* No visible change. Out of server.py's two team-preset sections. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (22).
+37. **Move-out: dashboard/settings_api.py.** *(M · polish)* No visible change. Out of server.py: Settings' validate, save and undo, and the interval presets. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (23).
+38. **Move-out: bin/queue.py.** *(M · polish)* No visible change. Out of background.py: the queue and Review now (order, Go first, your own order). Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (25).
+39. **Move-out: bin/session.py and bin/tmux.py.** *(M · polish)* No visible change. Out of background.py: one session, Stop and Close; the tmux calls apart. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (26).
 
 ## Later (parked, not in the queue)
 

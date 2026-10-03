@@ -152,6 +152,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import channel  # noqa: E402
+import channelsides  # noqa: E402
 import conflicts  # noqa: E402
 from filelock import locked  # noqa: E402
 import jobfiles  # noqa: E402
@@ -1957,6 +1958,7 @@ def settle_channels(config, now, gone=()):
     and a closed one's session closes with it (a pass's window: at its next turn, its time to stay being over).
     Returns what to log."""
     said = []
+    channelsides.observe(config, now)
     try:
         removed = channel.due(config, now, gone)
     except Exception as failure:                          # a channel must never stop the sessions' turn

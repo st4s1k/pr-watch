@@ -148,12 +148,6 @@ button.power.on { color: var(--green); background: var(--green-bg); border-color
 .minecard > .foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 4px; }
 .minecard > .foot .footacts { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
 .minecard > .foot .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
-.minecard > .chan { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
-.minecard > .chan .chead b { font-weight: 600; }
-.minecard > .chan .clast { margin-top: 3px; color: var(--muted); overflow-wrap: anywhere; }
-.minecard > .chan .crow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 6px; }
-.minecard > .chan code { font-size: 12.5px; padding: 1px 6px; border-radius: 5px; background: var(--chip, rgba(127,127,127,.12)); user-select: all; }
-.minecard > .chan .linkbtn { font-size: 12.5px; padding: 0 2px; }
 .card .pushhint { font-size: 12.5px; color: var(--muted); }   /* My PRs: what starts the next private review */
 @media (max-width: 700px) {                             /* a phone: the state and its time go under the title */
   .minecard > .top { flex-wrap: wrap; row-gap: 4px; } .minecard > .top .head { flex: 1 1 calc(100% - 90px); }
@@ -1662,11 +1656,8 @@ function renderMine() {
   bindButtons(document);
   document.querySelectorAll("select[data-mark]").forEach(box => box.onchange = () => markFinding(box));
   document.querySelectorAll("[data-chan-open]").forEach(button => button.onclick = () => openChannel(button));
-  document.querySelectorAll("[data-chan-copy]").forEach(button => button.onclick = () => copyChannel(button));
-  document.querySelectorAll("[data-chan-close]").forEach(button => button.onclick = () => {
-    const [repo, pr] = button.dataset.chanClose.split("#");
-    act("channel-close", button, {repo, pr: Number(pr)});
-  });
+  channelUi.mount(document, state.myPrs || [], {when, local: LOCAL_PAGE, copy: line => copyText(line, "the join line"),
+    close: (pr, button) => act("channel-close", button, {repo: pr.repo, pr: pr.number})});
   document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
     d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
   document.querySelectorAll(".finding .fmore").forEach(more => {   // Show all only under a box its fold cuts; opened, Show less
@@ -1717,22 +1708,7 @@ function mineCard(pr, s = mineState(pr)) {
     <div class="top"><button class="caret" aria-expanded="${open}" title="${open ? "Fold" : "Open"} this card">${ICON.chevron}</button><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>
       <span class="state ${s.colour}">${s.word}</span><span class="mwhen">${whenText}</span>${button ? `<span class="acts">${button}</span>` : ""}</div>${open
-    ? `<div class="byline">${byline}</div>${behindHtml(pr)}${rebaseUi.done(pr)}${said}${bgHtml(pr)}${channelHtml(pr)}${findings}${hint || copyAll ? `<div class="foot">${hint}${copyAll ? `<span class="footacts">${copyAll}</span>` : ""}</div>` : ""}` : ""}</div>`;
-}
-function channelHtml(pr) {                             // Open channel: who answers, the latest message, the join line, Close
-  const c = pr.channel;
-  if (!c) return "";
-  const key = `${esc(pr.repo)}#${pr.number}`;
-  if (c.closing) return `<div class="chan"><div class="chead">Channel <b>${esc(c.name)}</b> closing…</div></div>`;
-  const who = c.joined === "open session" ? "joined by review" : c.joined === "reopened" ? "joined by review, reopened with its memory"
-    : c.joined === "fresh" ? `joined by a new review session with its findings (its own: ${c.joinWhy})`
-    : c.joinWhy ? `nobody joined: ${c.joinWhy}` : "the review is joining…";
-  const ended = c.joined && c.answering === false ? " · its session has ended" : "";
-  const last = c.last ? `<div class="clast">${esc(c.last.text)} · ${esc(when(c.last.at))}</div>` : "";
-  const acts = LOCAL_PAGE ? `<button class="linkbtn" data-chan-copy="${key}" title="Paste it in a Claude session open in this repo: it joins the channel">Copy</button>`
-    + `<span class="dot" aria-hidden="true">·</span><button class="linkbtn" data-chan-close="${key}" title="Close the channel: a close message, then its file goes, and the review's session closes. It also closes by itself after hours with no message, or when the PR is merged or closed">Close</button>` : "";
-  return `<div class="chan" data-chan="${key}"><div class="chead">Channel <b>${esc(c.name)}</b> open · ${esc(who)}${ended}</div>${last}`
-    + `<div class="crow"><code>${esc(c.line)}</code>${acts}</div></div>`;
+    ? `<div class="byline">${byline}</div>${behindHtml(pr)}${rebaseUi.done(pr)}${said}${bgHtml(pr)}${pr.channel ? `<div class="chan" data-chan="${esc(pr.repo)}#${pr.number}"></div>` : ""}${findings}${hint || copyAll ? `<div class="foot">${hint}${copyAll ? `<span class="footacts">${copyAll}</span>` : ""}</div>` : ""}` : ""}</div>`;
 }
 async function openChannel(button) {                   // the join line copied at once: the clipboard waits for the answer
   const [repo, pr] = button.dataset.chanOpen.split("#");
@@ -1752,10 +1728,6 @@ async function openChannel(button) {                   // the join line copied a
   if (body.status) { state = body.status; render(); }
   if (!body.ok) { button.disabled = false; toast(body.message, true); return; }
   if (copied) toast(body.message); else copyText(body.line, "the join line");
-}
-function copyChannel(button) {
-  const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.chanCopy);
-  if (pr && pr.channel) copyText(pr.channel.line, "the join line");
 }
 function mineButton(pr, s, open) {                     // its card's button: Review now, Go first or Stop (the panel's row too)
   const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, bg = state.background || {};
@@ -4431,7 +4403,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first. With automatic review on they are reviewed in their own queue once you stop pushing; Review now does not wait, Go first moves one ahead. Copy as prompt copies the findings; Open channel lets the review answer the fixing session; red: behind main, or a conflict with a suggested fix; Rebase now rebases and pushes it, asking first; Auto-rebase, next to the title, by itself."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first. With automatic review on they are reviewed in their own queue once you stop pushing; Review now does not wait, Go first moves one ahead. Copy as prompt copies the findings; Open channel lets the review answer the fixing session, each side busy, idle or gone; red: behind main, or a conflict with a suggested fix; Rebase now rebases and pushes it, asking first; Auto-rebase, next to the title, by itself."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why. Drag a row's handle (or Move up / down) for your own order.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},

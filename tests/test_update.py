@@ -655,15 +655,7 @@ class AutoUpdate(Copies):
                          (200, "v1.0.0", "v1.1.0", True, True), answer)
         self.assertEqual((answer["old"], answer["new"]), (self.v1, self.v11))
         proc.wait(timeout=30)                              # the old one stops once it started the new one
-
-        def restarted():                                   # the new one's pid, once it listens
-            try:
-                with open(os.path.join(self.box.state, ".dashboard.json")) as run:
-                    pid = json.load(run)["pid"]
-            except (OSError, ValueError, KeyError):
-                return None
-            return pid if pid != proc.pid else None
-        pid = self.box.wait_for(restarted)
+        pid = self.box.wait_for(lambda: self.run_file().get("pid") not in (None, proc.pid) and self.run_file()["pid"])
         self.assertTrue(pid, "the updated dashboard started")
         try:
             def answered():
@@ -695,17 +687,53 @@ class AutoUpdate(Copies):
                 proc.wait(timeout=2)                       # still this server
         client.call("/api/status")                         # the update is done: now it restarts
         proc.wait(timeout=30)
+        self.stop_restarted(proc)
 
-        def restarted():
-            try:
-                with open(os.path.join(self.box.state, ".dashboard.json")) as run:
-                    pid = json.load(run)["pid"]
-            except (OSError, ValueError, KeyError):
-                return None
-            return pid if pid != proc.pid else None
-        pid = self.box.wait_for(restarted)
-        os.killpg(pid, signal.SIGTERM)
-        self.box.wait_for(lambda: not alive(pid))
+    def run_file(self):
+        try:
+            with open(os.path.join(self.box.state, ".dashboard.json")) as run:
+                return json.load(run)
+        except (OSError, ValueError):
+            return {}
+
+    def stop_restarted(self, proc):
+        """Waits for the server that took over from `proc` (its pid in .dashboard.json), stops it, and returns what its
+        run file said."""
+        info = self.box.wait_for(lambda: self.run_file().get("pid") not in (None, proc.pid) and self.run_file())
+        self.assertTrue(info, "the dashboard on the new code started")
+        os.killpg(info["pid"], signal.SIGTERM)
+        self.box.wait_for(lambda: not alive(info["pid"]))
+        return info
+
+    def test_new_code_on_disk_restarts_the_dashboard_with_no_page_open_also_with_phone_access_on(self):
+        """Its own loop looks at the code on disk every turn: an update's swap restarts it though no page reads it, and
+        phone access (which keeps it from stopping when idle) does not keep it on the old code."""
+        self.box.edit_config(lambda c: c.update(update_check_interval=0, phone_access=True))
+        proc, _, _ = self.box.start_server(repo=self.installed, env={"PR_WATCH_CODE_TURN": "0.3"})
+        self.assertEqual(self.box.wait_for(lambda: self.run_file().get("code")), self.v1)
+        self.git(self.installed, "fetch", "-q", "--tags", "origin")
+        self.git(self.installed, "merge", "-q", "--ff-only", self.v11)   # new code, as an update's swap leaves it
+        proc.wait(timeout=30)                              # no request: the loop alone
+        self.assertEqual(self.stop_restarted(proc)["code"], self.v11)
+
+    def test_a_start_never_reuses_a_dashboard_on_older_code(self):
+        """The app's start (or relaunch) runs server.py, which used to hand back any running dashboard of this copy:
+        one on older code is stopped and the new one takes its port; one on the same code is still reused."""
+        self.box.edit_config(lambda c: c.update(update_check_interval=0))
+        env = {"PR_WATCH_CODE_TURN": "3600"}               # its own loop would restart it: here the start must do it
+        proc, base, _ = self.box.start_server(repo=self.installed, env=env)
+        again, base_again, _ = self.box.start_server(repo=self.installed, env=env)
+        self.assertEqual((again.wait(timeout=30), base_again, self.run_file()["pid"]), (0, base, proc.pid))   # reused
+        self.git(self.installed, "fetch", "-q", "--tags", "origin")
+        self.git(self.installed, "merge", "-q", "--ff-only", self.v11)
+        new, base_new, _ = self.box.start_server(repo=self.installed, env=env)
+        proc.wait(timeout=30)                              # the old one stopped
+        self.assertEqual(base_new, base, "the new one took the old one's port")
+        pids = os.path.join(self.box.state, prwatch.DASHBOARDS)
+        others = lambda: [n for n in os.listdir(pids) if int(n) not in (new.pid, proc.pid) and alive(int(n))]   # noqa: E731
+        self.assertIsNone(self.box.within(others, 3), "no second new server (the old one was asked nothing)")
+        info = self.stop_restarted(proc)
+        self.assertEqual((info["pid"], info["code"]), (new.pid, self.v11))
 
 class JobsUpdate(Copies):
     """An update waits only when it changes what a running job uses (bin/jobfiles.py). The remote has v1.1.0, the

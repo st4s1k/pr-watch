@@ -566,6 +566,16 @@ shipped is in `CHANGELOG.md`.
   30-min retry stay; `update_check_interval` 0 turns it off too.
   Why: the maintainer asked for a push from GitHub; a push needs a public address or Apple's push service, and a
   304 is tiny and, with a gh login, not counted against the API limit.
+- **A page that cannot start says so, and the dashboard always runs the code on disk.** A script of its own before
+  every other (`startguard.js`): an error before the page's first data, or none 10 s after it first shows, puts "The
+  page could not start: …" with Reload over the grey cards and one record in Errors. The app's window loads a page
+  with no first data after 15 s once more from server.py's address, then says what is wrong itself (Reload, Open
+  Errors). The server looks at its code on disk every 15 s and restarts when it changed (no page needed; phone access
+  does not stop it); a start reuses a running dashboard only when it runs the code on disk, else stops it and takes
+  its port.
+  Why: the maintainer, on a grey window with "…" in the chip: "wtf is happening", "there should be something
+  informing the user (me) of a problem"; a server from v1.57.0 lived through seven updates, and v1.62.0's page died
+  at its first line on it.
 - **An update of the app says it will restart, then restarts within seconds.** While it installs, the page says
   "Updating to vX · the app restarts by itself to finish"; the app looks at its binary every 2 s and relaunches
   right after the swap. The dashboard never restarts on new code while the update still runs.
@@ -757,7 +767,8 @@ shipped is in `CHANGELOG.md`.
   Raised once by about 3 KB for the Mac app's feel (`native.js`, `native.css`: every page, also the logs and the
   setup), which is what that item is; and by about 5 KB for the Update dialog that names the running jobs
   (`ui/updatejobs/`): a component is always served (the gallery shows it), and the dialog must open at once; and
-  by about 8 KB for Rebase now (`ui/rebase/`: its question, Rebase all, the panel's row), the same reasons.
+  by about 8 KB for Rebase now (`ui/rebase/`: its question, Rebase all, the panel's row), the same reasons; and by
+  about 4 KB for the start guard (`startguard.js`): it must run before every other script, so it cannot load later.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

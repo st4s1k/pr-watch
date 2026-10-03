@@ -1579,6 +1579,52 @@ class Pages(unittest.TestCase):
         page.wait(f"load().then(() => (state.update.showWhatsNew !== false) === {json.dumps(shows)})")
         page.js(f"acted++; versionNoted = false; localStorage.setItem('prwatch.version', '{seen}'); load()")
 
+    # the app's window (its told list) and the page's report to Errors (kept here, not sent: other tests read Errors)
+    START_FAKES = ("window.told = []; window.webkit = {messageHandlers: {app: {postMessage: m => told.push(m)}}};"
+                   " window.reported = []; const realFetch = window.fetch;"
+                   " window.fetch = (url, options) => String(url).startsWith('/api/page-error')"
+                   " ? (reported.push(JSON.parse(options.body)), Promise.resolve(new Response('{}')))"
+                   " : !String(url).startsWith('/api/status') ? realFetch(url, options)"
+                   " : window.blockStatus ? new Promise(() => {})"
+                   " : window.badStatus ? Promise.resolve(new Response('{\"configured\": true, \"repos\": 5}')) : realFetch(url, options);")
+
+    def start_line(self, page):
+        page.wait("!document.getElementById('cover').hidden && !document.getElementById('coverReload').hidden")
+        return page.js("[document.getElementById('coverLine').textContent, document.getElementById('coverReload').textContent,"
+                       " document.getElementById('coverSpin').hidden, told, reported.map(r => [r.message, r.page])]")
+
+    def test_a_page_that_cannot_start_says_so_reports_it_and_tells_the_app(self):
+        """The maintainer, on a grey window with "…" in the chip: "there should be something informing the user (me) of
+        a problem". v1.62.0's page died at its first line on a server from before (whileShown is not defined): the
+        start guard, a script of its own before every other, says it over the grey cards with Reload, reports it to
+        Errors and tells the app's window."""
+        broken = "Object.defineProperty(window, 'whileShown', {value: 0, writable: false, configurable: false});"
+        page = self.page(before=self.START_FAKES + broken, ready="document.readyState === 'complete'")
+        line, button, spin, told, reported = self.start_line(page)
+        self.assertRegex(line, r"^The page could not start: .*whileShown")
+        self.assertEqual((button, spin, told[-1]["pageFailed"] in line), ("Reload", True, True))
+        self.assertEqual(len(reported), 1, "one report, the first cause")
+        self.assertEqual(reported[0][1], "dashboard")
+        self.assertNotIn("page-started", told)
+
+    def test_a_first_render_that_fails_keeps_the_start_line(self):
+        """Its data came, and drawing it threw: the line stays, also when the cover's own timer draws it again."""
+        page = self.page(before=self.START_FAKES + "window.badStatus = true;", ready="document.readyState === 'complete'")
+        line, _, _, told, _ = self.start_line(page)
+        self.assertTrue(line.startswith("The page could not start: "), line)
+        self.assertIsNone(self.box.within(lambda: page.js("document.getElementById('coverReload').hidden"), 3))
+        self.assertNotIn("page-started", told)
+
+    def test_a_page_with_no_data_after_10_s_says_so_and_a_page_that_starts_tells_the_app(self):
+        page = self.page(before=self.START_FAKES)
+        self.assertEqual(page.js("[told.filter(m => m === 'page-started').length, $('coverReload').hidden, reported]"),
+                         [1, True, []])
+        page = self.page(before=self.START_FAKES + "window.blockStatus = true;", ready="document.readyState === 'complete'")
+        line, _, _, told, reported = self.start_line(page)   # 10 s with no answer to its first read
+        self.assertEqual(line, "The page could not start: no data 10 s after opening")
+        self.assertEqual(([m for m in told if "painted" not in m], reported),
+                         ([{"pageFailed": "no data 10 s after opening"}], [["no data 10 s after opening", "dashboard"]]))
+
     def test_an_update_says_the_app_restarts_and_then_what_it_brought(self):
         """Item: while an update of the app installs, a line over the cards says "Updating to v… · the app restarts
         by itself to finish" (a git checkout's: none); after it, What's new opens by itself, once, with every release

@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A dashboard that cannot start says so, and an update never leaves an old one running
+- **Added** A page that meets an error before its first data, or has none 10 s after it opens, says "The page could
+  not start: …" over the grey cards with Reload, and leaves one record in Errors (the menu-bar panel says it in its
+  red line).
+- **Added** In the app, a dashboard page with no data 15 s after it loads is loaded once more from the dashboard's
+  current address; if that fails too, the window says what is wrong, with Reload and Open Errors (the records as
+  text, in the window).
+- **Fixed** The dashboard restarts by itself when its code on disk changes (every 15 s, no page needed, also with
+  phone access on), and opening the app never reuses a dashboard on older code. Before, a dashboard could live
+  through several updates and leave the window grey ("whileShown is not defined").
+
 ## v1.64.0 · 2026-10-03
 
 ### Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch

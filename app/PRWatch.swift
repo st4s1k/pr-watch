@@ -210,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                                   heard: { [weak self] in self?.heard($0) })
     var reading: DispatchWorkItem?                        // events in a row: one read of /api/summary
     var loginLaunch = false
-    var retried = false                                   // the page did not load once: the server was started again
+    let pageWatch = PageWatch()                           // the window's page brings its first data (PageStart)
     var failure: String?                                  // the server printed this instead of its address
     var relaunching = false                               // an update swapped the app: it quits without asking
     var uninstalling = false                              // Uninstall PR Watch… runs: its server stops, none starts again
@@ -831,6 +831,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     /// page asks to open the dashboard's log (its server stopped, so the page cannot show it).
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         if message.name == "app" {
+            if pageSaid(message.body) { return }          // its first data, or what stopped it (PageStart)
             if let css = (message.body as? [String: Any])?["painted"] as? String { return painted(css, by: message.webView) }
             switch message.body as? String {
             case "dashboard-log": NSWorkspace.shared.open(logFile)
@@ -922,16 +923,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func webViewDidClose(_ webView: WKWebView) {         // the page's own window.close()
         if webView === logsWeb { logsWindow?.close() }
     }
-
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if webView === panelWeb { panelStarting(); return }   // the server is not up (yet): "Starting…", and again
-        guard !retried else { return }                    // once: after that the 30 s poll starts it again
-        retried = true
-        dashboard = nil                                   // the server stopped: start it and come back
-        startServer { self.show(hash: nil, activate: self.window.isKeyWindow) }
-    }
-
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { retried = false }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor () -> Void) {

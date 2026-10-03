@@ -339,6 +339,37 @@ class Source(unittest.TestCase):
         for line in ("reading?.cancel()", "DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: read)"):
             self.assertIn(line, heard)
 
+    def test_a_window_whose_page_does_not_start_loads_it_once_more_then_says_why(self):
+        """The maintainer, on a window left grey after seven updates: "there should be something informing the user
+        (me) of a problem". The page says when it has its first data (startguard.js); none 15 s after a load of "/"
+        while the window shows: the page once more from server.py's current address, then the window says what is
+        wrong, with Reload and Open Errors, and one record in Errors."""
+        self.assertIn("if pageSaid(message.body) { return }", self.method("userContentController"))
+        said = self.method("pageSaid")
+        for line in ('pageWatch.cause = cause', 'case "page-started": pageWatch.started = true; pageWatch.reloaded = false',
+                     'case "page-reload": reloadFromServer()', 'case "open-errors": openErrors()'):
+            self.assertIn(line, said)
+        commit = self.swift[self.swift.index("didCommit navigation"):]
+        commit = commit[:commit.index("\n    }\n")]
+        self.assertIn('url.path == "/" { awaitStart(pageWatch.load) }', commit, "only the dashboard page waits")
+        self.assertIn("pageWatch.load += 1", commit, "any other load ends the wait of the one before")
+        wait = self.method("awaitStart")
+        self.assertIn("deadline: .now() + PageWatch.wait", wait)
+        self.assertIn("if !self.window.isVisible { self.awaitStart(load); return }", wait, "hidden: not counted")
+        self.assertIn("if self.pageWatch.reloaded { self.showPageProblem() } else { self.reloadFromServer() }", wait)
+        self.assertIn("static let wait: TimeInterval = 15", self.swift)
+        again = self.method("reloadFromServer")
+        self.assertLess(again.index("dashboard = nil"), again.index("startServer {"), "server.py's address now")
+        problem = self.method("showPageProblem")
+        for piece in ('report("error"', "htmlEscaped(cause)", "errors: true)"):
+            self.assertIn(piece, problem)
+        plain = self.method("showPlain")
+        for piece in ('send("page-reload")', 'send("open-errors")', ">Reload</button>", ">Open Errors</button>"):
+            self.assertIn(piece, plain)
+        errors = self.method("openErrors")                # never the page whose script fails: the records as text
+        for piece in ('api("/api/errors"', "htmlEscaped($0)", 'self.showPlain("Errors", body, errors: false)'):
+            self.assertIn(piece, errors)
+
     def test_the_panel_opens_over_a_full_screen_app_without_leaving_its_space(self):
         """The panel never activates the app (which took you to the dashboard window's Space, the desktop): a
         non-activating panel on every Space, also over a full-screen app, that still takes the keys. It closes on a

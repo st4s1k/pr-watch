@@ -4,6 +4,7 @@ it), the bundle and its DMG, the dashboard server run from inside the bundle (se
 from file:// addresses with no gh login), checked (SHA-256, signature) and swapped in for the app in a temporary
 Applications folder. Not built: a copy of pr-watch in a hand-made bundle with a script as the app, for the
 install, the notifications and an update that needs a gh login first. And the release workflow's file."""
+import glob
 import hashlib
 import json
 import os
@@ -324,26 +325,19 @@ class Source(unittest.TestCase):
 
     def test_the_icon_reads_the_state_again_at_once_after_a_press(self):
         """The maintainer: "the menu button still shows paused after unpause" (the icon read /api/summary every 30 s).
-        A press in the app's window or panel posts "state-changed" and the app reads it at once; a press in a browser
-        tab touches the server's file, which the app stats every 2 s; opening the panel reads it too. The 30 s read
-        stays."""
+        A press in the app's window or panel posts "state-changed" and the app reads it at once; any other change (a
+        press in a browser tab, the watcher's check) comes on the server's event stream; opening the panel reads it
+        too. The 30 s read stays while the stream is down (tests/test_stream.py checks the stream's side)."""
         handler = self.method("userContentController")
         self.assertIn('case "state-changed": poll()', handler, "the window's page (the app handler)")
         self.assertIn('if message.body as? String == "state-changed" { poll(); return }', handler, "the panel's page")
         self.assertIn("poll()", self.method("openPanel"))
         launch = self.method("applicationDidFinishLaunching")
         self.assertIn("Timer.scheduledTimer(withTimeInterval: 30, repeats: true)", launch)
-        self.assertIn("if self?.relaunchIfSwapped() == false { self?.pokedSince() }", launch)
-        self.assertIn("let poke: String?", self.swift)
-        polled = self.method("poll")
-        for line in ("if let file = found.poke, file != self.pokeFile {", "self.pokeStamp = self.poked(file)"):
-            self.assertIn(line, polled)
-        poked = self.method("pokedSince")
-        for line in ("guard let file = pokeFile else { return }", "let now = poked(file)", "if now == pokeStamp { return }",
-                     "pokeStamp = now", "if now != nil { poll() }"):
-            self.assertIn(line, poked)
-        self.assertIn("try? String(contentsOfFile: file, encoding: .utf8)", self.method("poked"),
-                      "its text, to the ms: a file's date reads to the second, two presses in it would be one")
+        self.assertIn("Task { @MainActor in self?.relaunchIfSwapped() }", launch)
+        heard = self.method("heard")
+        for line in ("reading?.cancel()", "DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: read)"):
+            self.assertIn(line, heard)
 
     def test_the_panel_opens_over_a_full_screen_app_without_leaving_its_space(self):
         """The panel never activates the app (which took you to the dashboard window's Space, the desktop): a
@@ -390,7 +384,7 @@ class Source(unittest.TestCase):
     def test_it_typechecks(self):
         with Sandbox(config=False, seed=False) as box:    # swiftc leaves a folder in TMPDIR: the sandbox's
             done = box.run([SWIFTC, "-typecheck", "-swift-version", "5", "-target", f"{os.uname().machine}-apple-macos13.0",
-                            os.path.join(REPO, "app", "PRWatch.swift")], timeout=600)
+                            *sorted(glob.glob(os.path.join(REPO, "app", "*.swift")))], timeout=600)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
@@ -582,8 +576,7 @@ class Built(unittest.TestCase, App):
         code, summary = client.call("/api/summary")
         self.assertEqual((code, summary), (200, {"configured": True, "off": False, "paused": False, "manual": False,
                                                  "since": None, "checking": False, "critical": False, "yourTurn": waiting,
-                                                 "running": [], "update": None,
-                                                 "poke": os.path.join(self.support, "state", ".icon-poke")}))
+                                                 "running": [], "update": None}))
         self.assertEqual(client.call("/api/status")[1]["update"]["version"], "v1.0.0")
         self.assertEqual(files_in(self.app), before, "nothing is written into the app (no __pycache__)")
 
@@ -845,7 +838,7 @@ class Built(unittest.TestCase, App):
 
     def test_an_update_from_outside_restarts_the_running_dashboard(self):
         """The watcher's automatic update swaps the app while its dashboard runs: the menu bar's next /api/summary
-        (every 30 s) makes the old server hand over to the new app's."""
+        (at an event, or every 30 s while the stream is down) makes the old server hand over to the new app's."""
         self.configure(update_check_interval=0)
         self.listing()
         proc, client = self.server()
@@ -972,7 +965,7 @@ class Unbuilt(unittest.TestCase, App):
         self.assertTrue(self.box.wait_for(lambda: ended("pr-watch-api-215"), timeout=20, step=0.1), said[-1])
         proc, base, token = self.box.start_server(env=env, repo=inside)   # its cwd: inside the app, as the app starts it
         client = Client(base, token)
-        for page in ("/", "/panel", "/logs", "/setup", "/api/status", "/api/live", "/api/summary", "/api/config",
+        for page in ("/", "/panel", "/logs", "/setup", "/api/status", "/api/summary", "/api/config",
                      "/api/refs", "/api/errors", "/api/presets", "/api/health", "/api/logs?name=actions",
                      "/api/activity", "/api/phone", "/api/setup/state"):
             said.append(f"{page}: {client.call(page)[0]}")

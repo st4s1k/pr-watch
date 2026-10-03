@@ -694,27 +694,6 @@ class Changes(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (200, "Watcher on, manual: checks only when you press Check now"))
         self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.check-now")))
 
-    def test_each_press_the_icon_shows_touches_the_apps_file(self):
-        """The maintainer: "the menu button still shows paused after unpause". /api/summary names a file the server
-        touches after Shut down, Power on, Check now, the hours and the interval (from any page: a
-        browser tab cannot tell the app itself); the app stats it every 2 s and reads the summary again. A switch the
-        icon does not show leaves it alone."""
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-        poke = self.api.call("/api/summary")[1]["poke"]
-        self.assertEqual(poke, os.path.join(self.box.state, ".icon-poke"))
-        self.assertFalse(os.path.exists(poke), "no press yet")
-        read = lambda: open(poke).read() if os.path.exists(poke) else None
-        for request in ({"action": "notify-off"}, {"action": "auto-review-off"}):
-            self.assertEqual(self.api.call("/api/action", request)[0], 200, request)
-            self.assertIsNone(read(), request)
-        for request in ({"action": "interval", "seconds": 300},
-                        {"action": "hours", "from": "08:00", "to": "19:00", "on": True}, {"action": "run"},
-                        {"action": "shutdown"}, {"action": "power-on"}):
-            before = read()
-            time.sleep(0.002)                             # the file holds the time to the ms
-            code, answer = self.api.call("/api/action", request)
-            self.assertNotEqual(read(), before, (request, code, answer))
-
     def test_shut_down_posts_nothing_on_github(self):
         """The Stale-main guard left pr-watch: Shut down has no holds to ask about; an old page's "release" does nothing."""
         self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
@@ -777,7 +756,7 @@ class Changes(unittest.TestCase):
                          "the chip's age and its countdown: the end of the last check")
 
     def test_the_menu_bar_count_reads_no_github(self):
-        """/api/summary, which the desktop app asks every 30 s: the PRs waiting for your pass at the last check,
+        """/api/summary, which the desktop app asks at each event: the PRs waiting for your pass at the last check,
         less the one under review (api #214, "Reviewing now": claimed here, and its lock on the cards): the
         dashboard's Your turn."""
         self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
@@ -800,7 +779,7 @@ class Changes(unittest.TestCase):
         summary.pop("critical")                           # other tests of this sandbox report errors
         self.assertEqual((code, summary), (200, {"configured": True, "off": False, "paused": False, "manual": False,
                                                  "since": None, "checking": False, "yourTurn": len(me), "running": [],
-                                                 "update": offered, "poke": os.path.join(self.box.state, ".icon-poke")}))
+                                                 "update": offered}))
         self.assertEqual(len(self.box.calls()), calls, "no gh call")
         claims = os.path.join(self.box.state, "claims")
         for name in os.listdir(claims):                   # a pass that runs elsewhere: only its lock on GitHub
@@ -816,10 +795,6 @@ class Changes(unittest.TestCase):
             out.write("2 reading the ticket\n")
         calls = len(self.box.calls())
         self.assertEqual(self.api.call("/api/summary")[1]["yourTurn"], len(me) - 1)
-        code, live = self.api.call("/api/live")
-        self.assertEqual((code, live["running"]), (200, [f"{repo}#{number}"]))
-        card = live["cards"][f"{repo}#{number}"]
-        self.assertEqual((card["reason"], card["lock"]["detail"]), ("Reviewing · step 2 of 6 · Ticket", "reading the ticket"))
         self.assertEqual(len(self.box.calls()), calls, "no gh call")
         self.assertFalse(self.api.call("/api/summary")[1]["paused"], "Pause is gone: always false, for an app from before")
 

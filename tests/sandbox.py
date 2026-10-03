@@ -29,6 +29,7 @@ a test that stops a server and starts it again gets the same port back.
 """
 import atexit
 import glob
+import http.client
 import json
 import os
 import re
@@ -39,6 +40,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta, timezone
 
 import browser                                        # its PATIENCE: how long any wait of a test may take
@@ -177,6 +180,23 @@ class Sandbox:
         if not found:
             raise RuntimeError(f"server did not print its URL: {line!r}")
         return proc, found.group(1), found.group(2)
+
+    @staticmethod
+    def settled(base, token, quiet=2):
+        """Waits until a server's own start is over (its first read of GitHub, the marks it tidies): its event stream
+        says nothing for `quiet` s. A test that then sets the page's state by hand meets no read the server announced."""
+        urllib.request.urlopen(f"{base}/api/status?t={token}&fresh=1", timeout=browser.PATIENCE).read()
+        address = urllib.parse.urlparse(base)
+        connection = http.client.HTTPConnection(address.hostname, address.port, timeout=quiet)
+        try:
+            connection.request("GET", f"/api/stream?t={token}")
+            answer, end = connection.getresponse(), time.time() + browser.PATIENCE
+            while time.time() < end and answer.readline():
+                pass
+        except socket.timeout:
+            pass                                          # quiet
+        finally:
+            connection.close()
 
     def stop(self, proc):
         try:

@@ -12,8 +12,8 @@ next start (it waits up to 3 s for that port to free up), so an open tab reconne
 again. That file names the copy of pr-watch
 the server runs: a copy that shares the state folder (the desktop app next to the checkout it imported) starts its
 own server. The server stops after 15 minutes without a request (a sleeping Mac does not count: a gap of more
-than 60 s between two turns of the idle loop resets the timer); an open page refreshes every 10 s, so it stays up
-while someone looks at it.
+than 60 s between two turns of the idle loop resets the timer); an open page listens to its event stream, which
+keeps it up while someone looks at it.
 
     GET  /                 index.html (the setup wizard while there is no config.json)
     GET  /setup            setup.html, the wizard
@@ -29,13 +29,13 @@ while someone looks at it.
                            (shut down since "21:50", for its tooltip, or null), manual (check_interval 0:
                            the icon greys), checking, critical (an open critical error: a red dot on the icon),
                            update (a newer release, or null)}
+    GET  /api/stream       Server-Sent Events: one small event per change, {"kind", ...} (dashboard/stream.py, watched.py);
+                           ?app=1: the app's icon, which needs no read of GitHub; a phone's ends with phone access
     GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age,
                            and the session that claimed its review pass), the session that watches the events,
                            timeline (GitHub data cached for 20 s; a repo that fails keeps its last good PRs)
     GET  /api/whatsnew     ?since=v1.2.0: the CHANGELOG.md sections the running version brought since that one, newest
                            first ({ok, entries}; update.whats_new): What's new as it opens by itself after an update
-    GET  /api/live         the reviewing cards of the passes this Mac runs, from local files only (no GitHub call):
-                           {running, cards: {"web#77": {lock, reason}}}; the page asks every 3 s (live())
     POST /api/action       {"action": "shutdown" [, "review": "finish"|"stop"] | "power-on"}:
                            Shut down stops everything (PR checks, reviews, updates; the job disabled and booted
                            out, off after a restart too, <state_dir>/.pr-watchd.off); "stop" ends the running
@@ -266,14 +266,17 @@ import qr  # noqa: E402
 sys.path.insert(0, HERE)
 import pages  # noqa: E402
 import conflicts  # noqa: E402
+import looks  # noqa: E402
 import rebase  # noqa: E402
 import refs  # noqa: E402
 import selfreview  # noqa: E402
 import setup  # noqa: E402
 import skillsync  # noqa: E402
+import stream  # noqa: E402
 import sessionlog  # noqa: E402
 import terminal  # noqa: E402
 import update  # noqa: E402
+import watched  # noqa: E402
 
 CTL = os.path.join(BIN, "pr-watch-ctl.sh")
 WATCH = os.path.join(BIN, "watch-prs.py")
@@ -304,28 +307,16 @@ LOG_LINE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z ")   # a log entry
 os.environ["PATH"] = os.environ.get("PATH", "/usr/bin:/bin:/usr/sbin:/sbin") + ":/opt/homebrew/bin:/usr/local/bin"
 os.environ["PR_WATCH_CONFIG"] = prwatch.config_path()     # the helper scripts read the same config
 
-SETTINGS = LABEL = WATCH_DIR = PLIST = RUNFILE = ICON_POKE = None
-ICON_ACTIONS = ("shutdown", "power-on", "run", "hours", "interval")   # what the menu-bar icon shows
+SETTINGS = LABEL = WATCH_DIR = PLIST = RUNFILE = None
 
 
 def use_settings(config):
     """Everything that depends on the config's label and state folder."""
-    global SETTINGS, LABEL, WATCH_DIR, PLIST, RUNFILE, ICON_POKE
+    global SETTINGS, LABEL, WATCH_DIR, PLIST, RUNFILE
     SETTINGS = config
     LABEL, WATCH_DIR = config["label"], config["state_dir"]
     PLIST = os.path.join(HOME, "Library", "LaunchAgents", LABEL + ".plist")
     RUNFILE = os.path.join(WATCH_DIR, ".dashboard.json")
-    ICON_POKE = os.path.join(WATCH_DIR, ".icon-poke")   # touched at each press: the app reads /api/summary again
-
-
-def poke_icon():
-    """A press changed what the menu-bar icon shows: the app watches this file every 2 s and reads /api/summary again
-    at once (its own window and panel tell it directly; a browser tab on this Mac only through here)."""
-    try:
-        with open(ICON_POKE, "w") as poke:
-            poke.write(f"{time.time():.3f}\n")
-    except OSError:
-        pass                                              # the 30 s read still comes
 
 
 use_settings(prwatch.settings_or_defaults())   # config.json does not parse: the last good one (settings_now)
@@ -1260,7 +1251,8 @@ def refresh():
         return
     began = time.time()
     with cache_lock:
-        cache["reading"] = began
+        cache["reading"], before = began, (cache["data"], cache.get("error"))
+    HUB.publish("read")
     try:
         try:
             data, error = github(), None
@@ -1278,6 +1270,31 @@ def refresh():
         with cache_lock:
             cache["reading"] = None
         refreshing.release()
+    HUB.publish("pr" if cards_text(before[0]) != cards_text(data or before[0]) or before[1] != error else "read")
+
+
+def cards_text(data):
+    """The cards a read of GitHub brought, without the times of the read and the ages: the same text, nothing new."""
+    def bare(value):
+        if isinstance(value, list):
+            return [bare(item) for item in value]
+        return {key: bare(item) for key, item in value.items() if key not in ("fetchedAt", "readFrom", "age")} \
+            if isinstance(value, dict) else value
+    return data and json.dumps(bare(data["repos"]), sort_keys=True)
+
+
+def read_slice():
+    """The stream's "read" event: a read of GitHub began or ended with nothing new; the page moves its times."""
+    with cache_lock:
+        data, began, at = cache["data"] or {}, cache["reading"], cache["at"]
+    moment = lambda seconds: stamp(datetime.fromtimestamp(seconds, timezone.utc)) if seconds else None   # noqa: E731
+    return {"fetchedAt": data.get("fetchedAt"), "readAt": moment(at), "reading": {"since": moment(began)} if began else None}
+
+
+def read_when_due():
+    """While a page listens (not the app's icon alone), GitHub is read every CACHE_SECONDS, as a page's ask used to."""
+    if HUB.pages() and time.time() - cache["at"] > CACHE_SECONDS and not cache["reading"] and repos_config():
+        threading.Thread(target=refresh, daemon=True).start()
 
 
 def past_of(config, reopened, repo_name, number, sessions):
@@ -1314,7 +1331,7 @@ def pushes_since(repo_name, number, since):
 
 def live():
     """The reviewing cards of the passes this Mac runs, from local files only (sessions.json and each pass's status
-    file), never GitHub: the page asks every 3 s. {"running": ["web#77"], "cards": {"web#77": {lock, reason}}}; a
+    file), never GitHub: the stream's "session" event. {"running": ["web#77"], "cards": {"web#77": {lock, reason}}}; a
     "running" list other than the page's means a pass started or ended: the page loads /api/status."""
     config = settings_now()
     with cache_lock:
@@ -1328,6 +1345,15 @@ def live():
     return {"running": sorted(cards), "cards": cards}
 
 
+def listened():
+    global last_request                                   # a request, or a page that listens: the server is in use
+    last_request = time.time()
+
+
+HUB = stream.Hub(lambda: watched.sources(settings_now()), tick=read_when_due, beat=listened,
+                 slices={"session": live, "errors": lambda: {"errors": errors_badge(), "notices": recent_notices()}, "read": read_slice})
+
+
 def status(fresh=False):
     """Answers at once from the cache; a stale cache is refreshed in the background. `fresh` waits."""
     if fresh:
@@ -1339,11 +1365,8 @@ def status(fresh=False):
         data["error"] = cache.get("error")
         data["loading"] = cache["data"] is None and bool(repos_config())
         data["firstRead"] = data["loading"] and not os.path.exists(cards_path())   # no cards read before, ever
-        # a read of GitHub runs now, since then: the page says so over cards past their limit, not only greys them
-        data["reading"] = {"since": stamp(datetime.fromtimestamp(cache["reading"], timezone.utc))} \
-            if cache["reading"] else None
-        data["readAt"] = stamp(datetime.fromtimestamp(cache["at"], timezone.utc)) if cache["at"] else None
-        data["readEvery"] = CACHE_SECONDS                # the next read: readEvery s after readAt, at a page's ask
+        data["readEvery"] = CACHE_SECONDS                # the next read: readEvery s after readAt
+    data.update(read_slice(), fetchedAt=data.get("fetchedAt"))   # reading: the page says so over cards past their limit
     config = settings_now()             # switches change config.json while the server runs
     by_name = {repo["name"]: repo for repo in config["repos"]}
     done_today = prwatch.auto_today(config)
@@ -1553,7 +1576,7 @@ def last_cards():
 
 
 def menu_summary():
-    """/api/summary: the desktop app asks every 30 s, also with no page open, so it reads only local files. Your
+    """/api/summary: the desktop app asks at each event, also with no page open, so it reads only local files. Your
     turn as the dashboard counts it: the PRs waiting at the watcher's last check, less those a review pass claimed
     here, those a background pass of the watcher runs (before its claim too), and those with a live "reviewing" lock
     on the last cards (cards older than LOCK_STUCK: their locks are not trusted)."""
@@ -1577,8 +1600,7 @@ def menu_summary():
             "critical": prwatch.errors_summary(WATCH_DIR)["worst"] == "critical",
             "yourTurn": sum(1 for key in waiting if key not in reviewing),
             "running": [key.replace("#", " #") for key in running],
-            "update": info.get("newVersion") if info.get("behind") else None,
-            "poke": ICON_POKE}
+            "update": info.get("newVersion") if info.get("behind") else None}
 
 
 def new_code_check(info):
@@ -3192,44 +3214,8 @@ def host_name(value):
     return value.rsplit(":", 1)[0] if value.count(":") == 1 else value
 
 
-# ---------- the look the pages keep: <state_dir>/ui.json (not config.json: a look, not a setting) ----------
-# The page's own storage belongs to its address, http://127.0.0.1:<port>: a server on another port would start with
-# none of it. So the theme is kept here and put into every page this server serves, before it paints.
-UI_KEYS = {"theme": re.compile(r"[a-z]{1,24}")}          # the page knows the themes; here only their shape
-
-
-def ui_path():
-    return os.path.join(WATCH_DIR, "ui.json")
-
-
 def ui_read():
-    """{"theme": "cosmic"}: the known keys of ui.json whose value has their shape; {} when there is none."""
-    try:
-        with open(ui_path(), encoding="utf-8") as source:
-            saved = json.load(source)
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(saved, dict):
-        return {}
-    return {key: value for key, value in saved.items()
-            if key in UI_KEYS and isinstance(value, str) and UI_KEYS[key].fullmatch(value)}
-
-
-def ui_save(request):
-    """POST /api/ui {"theme": "cosmic"}: the keys given, kept with the others in ui.json (mode 600)."""
-    given = {key: request[key] for key in UI_KEYS if key in request}
-    wrong = [key for key, value in given.items() if not isinstance(value, str) or not UI_KEYS[key].fullmatch(value)]
-    if not given or wrong:
-        return {"ok": False, "message": f"not kept: {', '.join(wrong) or 'nothing given'}"}
-    ui = dict(ui_read(), **given)
-    os.makedirs(WATCH_DIR, exist_ok=True)
-    old = os.umask(0o077)
-    try:
-        prwatch.write_json(ui_path(), ui)
-        os.chmod(ui_path(), 0o600)
-    finally:
-        os.umask(old)
-    return {"ok": True, "ui": ui}
+    return looks.read(WATCH_DIR)
 
 
 # ---------- HTTP ----------
@@ -3295,8 +3281,7 @@ class Handler(BaseHTTPRequestHandler):
         if given != TOKEN:
             self.send(403, {"error": "forbidden"})
             return False
-        global last_request
-        last_request = time.time()
+        listened()
         return True
 
     def send(self, code, body, kind="application/json", headers=None):
@@ -3496,8 +3481,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, page("gallery.html").encode(), "text/html; charset=utf-8")
         elif path == "/api/status":
             self.send(200, status(fresh=query.get("fresh") == ["1"]))   # fresh: the grey page's Retry, waits for a read
-        elif path == "/api/live":
-            self.send(200, live())
+        elif path == "/api/stream":
+            phone_on = lambda: settings_now().get("phone_access") and PHONE.server   # noqa: E731
+            HUB.serve(self, query.get("app") != ["1"], phone_on if self.remote else None)
         elif path == "/api/whatsnew":
             self.send(200, whats_new((query.get("since") or [""])[0]))
         elif path == "/api/summary":
@@ -3572,7 +3558,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/ui":
             try:
-                result = ui_save(request)
+                result = looks.save(WATCH_DIR, request)
             except OSError as failure:
                 result = {"ok": False, "message": f"not kept: {str(failure)[:200]}"}
                 report("dashboard", "warning", f"The theme could not be kept: {failure}", traceback.format_exc(),
@@ -3678,8 +3664,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404, {"error": "not found"})
             return
         self.action(request)
-        if request.get("action") in ICON_ACTIONS:
-            poke_icon()
+        HUB.publish("health")                            # the other pages and the app's icon follow at once
 
     def action(self, request):
         action, repo = request.get("action"), request.get("repo")

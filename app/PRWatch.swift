@@ -3,8 +3,8 @@
 //
 // The dashboard is the local Python server (dashboard/server.py): the app starts it, or finds the one already
 // running (the server prints its address either way), and shows it in a WKWebView. The watcher stays a
-// LaunchAgent; the app only reads /api/summary (every 30 s, at once after a press that changes the icon) and presses
-// the same buttons as the page.
+// LaunchAgent; the app reads /api/summary at each change the server's event stream says (Stream.swift; every 30 s
+// while the stream is down) and presses the same buttons as the page.
 // The pr-watch files are Contents/Resources/pr-watch (a release app), or the git checkout named by PRWatchHome
 // in Info.plist (the app install.sh puts on the Desktop; PRWatchConfig is its config.json).
 //
@@ -17,7 +17,7 @@
 //   PR Watch --relaunched shown|hidden   the app after an update swapped it (it relaunches itself): in the
 //                                    background, its window back only if it was open
 //
-// bin/build-app.sh compiles this file with swiftc; there is no Xcode project.
+// bin/build-app.sh compiles app/*.swift with swiftc (main.swift starts it); there is no Xcode project.
 import AppKit
 import ServiceManagement
 import UserNotifications
@@ -169,7 +169,6 @@ struct Summary: Decodable {
     let since: String?                     // shut down since ("21:50"), for the icon's tooltip
     let checking: Bool
     let update: String?
-    let poke: String?                      // a file the server touches at each press (an older server leaves it out)
 }
 
 /// The icon's panel. It never activates the app: that would take you to the Space of the dashboard window (the
@@ -203,8 +202,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var starting = false
     var misses = 0                                        // /api/summary calls in a row that got no answer
     var summary: Summary?
-    var pokeFile: String?                                 // the server's: touched at a press in any page, read every 2 s
-    var pokeStamp: String?
+    lazy var events = EventStream(address: { [weak self] in self?.address("/api/stream", "app=1") },
+                                  heard: { [weak self] in self?.heard($0) })
+    var reading: DispatchWorkItem?                        // events in a row: one read of /api/summary
     var loginLaunch = false
     var retried = false                                   // the page did not load once: the server was started again
     var failure: String?                                  // the server printed this instead of its address
@@ -275,14 +275,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             default: if !self.loginLaunch { self.showDashboard(nil) }
             }
             self.poll()
+            self.events.start()
         }
-        Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.poll() }
+        Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in   // the stream is down: read
+            Task { @MainActor in if self?.events.connected == false { self?.poll() } }
         }
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in   // a stat, no network
-            Task { @MainActor in
-                if self?.relaunchIfSwapped() == false { self?.pokedSince() }
-            }
+            Task { @MainActor in self?.relaunchIfSwapped() }
         }
     }
 
@@ -400,11 +399,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     func api(_ path: String, post body: [String: Any]? = nil, timeout: TimeInterval? = nil,
              then done: @escaping @MainActor (Data?) -> Void) {
-        guard let base = dashboard, var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
-            done(nil); return
-        }
-        parts.path = path
-        guard let url = parts.url else { done(nil); return }
+        guard let url = address(path) else { done(nil); return }
         var request = URLRequest(url: url, timeoutInterval: timeout ?? (body == nil ? 20 : 180))
         if let body = body {
             request.httpMethod = "POST"
@@ -430,26 +425,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             }
             self.misses = 0
             self.summary = found
-            if let file = found.poke, file != self.pokeFile {   // its first answer: from now on a press shows in 2 s
-                self.pokeFile = file
-                self.pokeStamp = self.poked(file)
-            }
             self.rebuildMenu()
         }
     }
 
-    /// A press in a browser tab (Shut down, Power on, Check now, the hours, the interval): the server
-    /// touched its file, so the icon reads the state again now, not at the next 30 s read.
-    func pokedSince() {
-        guard let file = pokeFile else { return }
-        let now = poked(file)
-        if now == pokeStamp { return }
-        pokeStamp = now
-        if now != nil { poll() }
+    /// The dashboard's address with this path (and its token, then `query`), or nil before it has one.
+    func address(_ path: String, _ query: String? = nil) -> URL? {
+        guard let base = dashboard, var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return nil }
+        parts.path = path
+        if let query = query { parts.query = [parts.query, query].compactMap { $0 }.joined(separator: "&") }
+        return parts.url
     }
 
-    /// The press's time to the ms the server wrote: a file's date reads to the second, two presses in it would be one.
-    func poked(_ file: String) -> String? { try? String(contentsOfFile: file, encoding: .utf8) }
+    /// An event of the server's stream ("open" as it connects): what the icon shows may have changed, so it reads
+    /// /api/summary once for the events of the next moment. A review's steps and a read of GitHub that brought
+    /// nothing new do not change it.
+    func heard(_ kind: String) {
+        if kind == "session" || kind == "read" { return }
+        reading?.cancel()
+        let read = DispatchWorkItem { [weak self] in self?.poll() }
+        reading = read
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: read)
+    }
 
     /// An update swapped the app: it restarts within seconds of the swap, every 2 s and at each poll.
     @discardableResult
@@ -1204,19 +1201,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             done()
         }
     }
-}
-
-let arguments = CommandLine.arguments
-if arguments.count > 2 && arguments[1] == "--icon" {
-    exit(writeIcon(to: arguments[2]))
-}
-if arguments.count > 1 && arguments[1] == "--notify" {
-    exit(notifyOnce(arguments))
-}
-MainActor.assumeIsolated {
-    let app = NSApplication.shared
-    let delegate = AppDelegate()
-    app.delegate = delegate
-    app.setActivationPolicy(.regular)
-    app.run()
 }

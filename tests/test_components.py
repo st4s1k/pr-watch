@@ -95,7 +95,7 @@ class Components(unittest.TestCase):
         name = page.js("document.querySelector('#repoList input[data-auto-repo]').dataset.autoRepo")
         box = f"document.querySelector('#repoList input[data-auto-repo=\"{name}\"]')"
         repo = f"state.repos.find(r => r.name === {name!r})"
-        # one call each: the page's own read (every 10 s) cannot come in between
+        # one call each: the page's own read cannot come in between
         self.assertEqual(page.js(f"window.draws = 0; store.subscribe('repos', () => draws++); draws = 0; render(); render();"
                                  f" const same = draws; {repo}.autoReview = false; render();"
                                  f" const changed = draws, shown = {box}.checked; {repo}.autoReview = true; render();"

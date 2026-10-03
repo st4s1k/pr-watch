@@ -25,5 +25,17 @@ const api = {
     const answer = await fetch(api.url(path), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
     try { return await answer.json(); } catch (e) { return {ok: false, message: "HTTP " + answer.status}; }
   },
+  listen(heard, opened) {                              // GET /api/stream: {start, stop}
+    let source = null;
+    const start = () => {
+      if (source) return;
+      const own = source = new EventSource(api.url("/api/stream"));
+      own.onopen = opened;
+      own.onmessage = m => heard(JSON.parse(m.data));
+      own.onerror = () => own.readyState === 2 && source === own && (source = null, setTimeout(start, 3000));
+    };
+    start();
+    return {start, stop: () => { if (source) source.close(); source = null; }};
+  },
 };
 function post(path, body) { return api.post(path, body); }   // the page's older code calls it by this name

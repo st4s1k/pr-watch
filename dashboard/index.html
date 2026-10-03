@@ -1060,7 +1060,7 @@ let uninstalling = false;                               // Uninstall PR Watch…
 const OPEN_SETTINGS = /^#settings(\/|$)/.test(location.hash);   // #settings, or #settings/<section or field key>
 let tab = "all";
 const MINE_TAB = ":mine";                               // the My PRs page (#my-prs): never a repo's name
-let recentPage = 1;                                     // Recent's page: kept across the 10 s refresh, 1 on a new tab
+let recentPage = 1;                                     // Recent's page: kept across reads, 1 on a new tab
 const RECENT_PER_PAGE = 5;
 
 function parseHash() {                                  // #api, #api/209 (a card), #api/209/terminal (its terminal), #settings,
@@ -3175,28 +3175,11 @@ setInterval(() => {                                   // keep the ages and the c
     el.textContent = el.hasAttribute("data-short") ? text.replace(/^Queued · /, "") : text;
   });
 }, 1000);
-setInterval(() => { if (!busy && !dialogBusy && !runBusy && !panelAsleep()) load(); }, 10000);
-function refreshDue(w) {                              // a check runs or just landed: refresh at once, not in 10 s
-  const every = w.afterHours ? w.afterHours.every : w.interval;   // after hours: the slow check (Off: none lands)
-  const landed = Number(every) !== 0 && !!w.lastEnd   // Manual: no check lands by itself
-    && Date.now() - Date.parse(w.lastEnd) > (every || 60) * 1000 + 3000;
-  return !!w.running && (!!w.checking || !!w.asked || landed);   // asked: Power on, an interval out of Manual or Check now, about to start
-}
-// also while Check now waits for its answer: the chip follows the check that runs, then the one right after it
-setInterval(() => { if (!busy && !dialogBusy && state && !panelAsleep() && (runBusy || refreshDue(state.watcher))) load(); }, 5000);
-let liveBusy = false;
-async function loadLive() {                           // the reviewing cards of this Mac's passes, from local files
-  const bg = (state && state.background) || {};
-  if (liveBusy || busy || dialogBusy || runBusy || !state || panelAsleep() || !(bg.active || (bg.running || []).length)) return;
-  liveBusy = true;
-  const mine = state, seen = acted;                    // a newer page or a control pressed meanwhile wins
-  try {
-    const answer = await fetch("/api/live" + Q, {cache: "no-store"});
-    if (!answer.ok) return;
-    const live = await answer.json();
-    if (state !== mine || seen !== acted || busy || dialogBusy) return;
-    if (live.running.join() !== (bg.running || []).join()) { await load(); return; }   // a pass started or ended
-    const facts = lock => JSON.stringify(Object.assign({}, lock, {age: 0, state: ""}));   // the age moves by itself
+// ---------- the server's events: a kind with a slice patches it, others read ----------
+const HEARD = {
+  session: live => {
+    if (live.running.join() !== ((state.background || {}).running || []).join()) return readSoon();
+    const facts = lock => JSON.stringify(Object.assign({}, lock, {age: 0, state: ""}));
     let moved = false;
     (state.repos || []).forEach(r => (r.prs || []).forEach(pr => {
       const card = live.cards[`${r.name}#${pr.number}`];
@@ -3204,9 +3187,23 @@ async function loadLive() {                           // the reviewing cards of 
       pr.lock = card.lock; pr.reason = card.reason; moved = true;
     }));
     if (moved) { const saved = remember(); renderPrs(); renderLine(); keepFocus(saved); }
-  } catch (failure) { /* the 10 s load says the server is down */ } finally { liveBusy = false; }
+  },
+  errors: e => {
+    Object.assign(state, {errors: e.errors, notices: e.notices}); PANEL ? renderPanel() : renderErrorsBtn(); toastNotices();
+    if (errorsOpen() || panelErrOpen) loadErrors();
+  },
+  read: e => { Object.assign(state, {fetchedAt: e.fetchedAt || state.fetchedAt, readAt: e.readAt, reading: e.reading}); renderChip(); renderCover(); },
+};
+let rereading = 0, opens = 0;
+function readSoon() {                                   // events in a row: one read
+  clearTimeout(rereading);
+  rereading = setTimeout(function readHeard() {
+    if (!panelAsleep()) busy || dialogBusy ? rereading = setTimeout(readHeard, 1000) : load();
+  }, 100);
 }
-setInterval(loadLive, 3000);
+const listening = api.listen(event => { if (state && !panelAsleep()) (busy || dialogBusy ? readSoon : HEARD[event.kind] || readSoon)(event); },
+           function streamOpened() { if (opens++ && !panelAsleep()) load(); });
+setInterval(() => { if (!busy && !dialogBusy && !runBusy && !panelAsleep()) load(); }, 60000);   // the safety read
 
 // ---------- /panel: the menu-bar icon's panel. The same state, controls and actions as the page, compact ----------
 const PANEL_ROWS = 5;                                   // a list's rows; the rest: "+3 more", the dashboard
@@ -3223,6 +3220,7 @@ function bridge(message) {                              // the desktop app's pan
 }
 window.panelShown = on => {                             // the app, as it opens or closes the panel
   panelHidden = !on;
+  on ? listening.start() : listening.stop();
   if (!on && !dialogBusy && $("dialog").classList.contains("open")) closeDialog();   // a question is not left for the next open
   if (!on || busy || dialogBusy || runBusy) { panelOpened = 0; return; }
   panelOpened = Date.now();                            // never an old "data from" while its read runs
@@ -3347,7 +3345,7 @@ function renderPanel() {
   $("panelErrors").setAttribute("aria-label", $("errorsBtn").getAttribute("aria-label"));
   const w = state.watcher || {};
   document.body.classList.toggle("poff", !!w.off);
-  if (panelErrOpen && Date.now() - panelErrRead > 9000) { panelErrRead = Date.now(); loadErrors(); }   // the 10 s refresh
+  if (panelErrOpen && Date.now() - panelErrRead > 9000) { panelErrRead = Date.now(); loadErrors(); }   // a read of the page
   keepFocus(saved);
   panelSize();
 }

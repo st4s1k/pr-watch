@@ -41,9 +41,12 @@ The rules are in [`DECISIONS.md`](../../DECISIONS.md) ("How we build"); the guar
 - **The dashboard's components** live in `dashboard/ui/<part>/`: `<part>.js` (one Preact component, written with htm:
   `${value}`, never `{value}`) and `<part>.css` (in `@layer components`, colours as `var(--…)` only). Preact and htm
   are one vendored file, `dashboard/vendor/preact-htm.js` (about 5 KB gzip); no npm, no build step.
-- **`dashboard/ui/api.js`** is the page's one way to the server (`api.get`, `api.post`); **`store.js`** holds what
-  each component shows, one slice each: the page's read puts the slices, and a component renders again only when
-  its own slice changed. **`tokens.css`** holds every theme's colours, the spaces and the radii.
+- **`dashboard/ui/api.js`** is the page's one way to the server (`api.get`, `api.post`, `api.listen`); **`store.js`**
+  holds what each component shows, one slice each: the page's read puts the slices, and a component renders again
+  only when its own slice changed. **`tokens.css`** holds every theme's colours, the spaces and the radii.
+- **Push, not poll**: `dashboard/stream.py` serves `GET /api/stream` (Server-Sent Events) and `dashboard/watched.py`
+  names the files it watches and what kind of change each is. The page listens through `api.listen`; a kind with a
+  slice patches it, any other makes one read. A file a read of `/api/status` writes must never be watched.
 - **`dashboard/pages.py`** puts each page together: the tokens, `common.css`, `common.js`, then `vendor/preact-htm.js`
   and the `ui/` files in the order it lists. A new file in `ui/` goes into that list.
 - **The gallery**: `/gallery` on the dashboard shows every component in each of its states (the `states` it gives
@@ -104,7 +107,8 @@ docs/development/make-screenshots.sh --version v1.2.0     # the others, each int
 
 ## Building the app
 
-`bin/build-app.sh` builds the app and the DMG into `dist/` and prints the SHA-256.
+`bin/build-app.sh` builds the app (`app/*.swift`: `main.swift` starts it, `PRWatch.swift` is the app,
+`Stream.swift` the server's event stream for the menu-bar icon) and the DMG into `dist/` and prints the SHA-256.
 
 Each release gets its DMG twice over:
 

@@ -904,7 +904,9 @@ class Pages(unittest.TestCase):
         box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "summary": "",
                   "findings": [{"id": "f1", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.",
-                                "fix": "", "since": "new", "mark": ""}], "fixed": []}
+                                "fix": "", "since": "new", "mark": ""},
+                               {"id": "f2", "file": "src/retry.py", "line": 7, "problem": "Tabs.", "fix": "",
+                                "since": "new", "mark": "not relevant", "why": "IDE formatting wins"}], "fixed": []}
         os.makedirs(os.path.join(box.state, "self-review", "api"))
         with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump(record, out)
@@ -912,6 +914,8 @@ class Pages(unittest.TestCase):
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
                          ["Copy all as prompt", "Open channel"])
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fwhy')].map(e => e.textContent)"),
+                         ["left as is: IDE formatting wins"], "the why under a finding the channel's review marked")
         page.click(".minecard [data-chan-open]")
         page.wait("!!document.querySelector('.minecard .chan')")
         self.assertEqual(page.js("document.querySelector('.minecard .chan code').textContent"), "/open-channel join api-199 api")
@@ -926,11 +930,18 @@ class Pages(unittest.TestCase):
         self.assertEqual([page.js(f"{chead}({c})") for c in (
             "{joined: 'open session', answering: true}", "{joined: 'reopened', answering: false}",
             "{joined: 'fresh', joinWhy: 'Claude Code no longer has its session', answering: true}",
-            "{joinWhy: 'tmux or Claude Code is not installed'}", "{}", "{closing: '2026-10-03T10:00:00Z'}")],
+            "{joinWhy: 'tmux or Claude Code is not installed'}", "{}", "{closing: '2026-10-03T10:00:00Z'}",
+            "{left: '2026-10-03T10:00:00Z', joinWhy: 'its session ended'}",
+            "{closed: '2026-10-03T10:00:00Z', closeWhy: 'all fixed at 6bc7a0c', noAck: ['api']}")],
             ["Channel api-199 open · joined by review", "Channel api-199 open · joined by review, reopened with its memory · its session has ended",
              "Channel api-199 open · joined by a new review session with its findings (its own: Claude Code no longer has its session)",
              "Channel api-199 open · nobody joined: tmux or Claude Code is not installed",
-             "Channel api-199 open · the review is joining…", "Channel api-199 closing…"])
+             "Channel api-199 open · the review is joining…", "Channel api-199 closing… waiting for acks",
+             "Channel api-199 open · the review left · Open channel brings it back",
+             "Channel api-199 closed: all fixed at 6bc7a0c · no ack from api"])
+        self.assertEqual(page.js(f"{drawn}({{noAnswer: true, last: {{text: 'pr-watch → api: no answer from review since "
+                                 "16:23: its session ended', at: '2026-10-03T10:00:00Z'}}).querySelector('.clast').className"),
+                         "clast cwait", "pr-watch's no-answer line stands out")
         side = "(alias, state, since) => ({alias, state, since, sessions: []})"
         self.assertEqual(page.js(f"(s => [{drawn}({{joined: 'reopened', answering: false, sides: [s('review', 'idle'), s('api', 'busy')]}})"
                                  ".querySelector('.chead').textContent, ...[[s('review', 'idle'), s('api', 'busy')], [s('review', 'busy'),"
@@ -954,7 +965,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .cside')].find(e => e.textContent.startsWith('api:')).title"),
                          "Claude session API-12")
         page.click(".minecard [data-chan-close]")
-        page.wait("(document.querySelector('.minecard .chead') || {}).textContent === 'Channel api-199 closing…'")
+        page.wait("(document.querySelector('.minecard .chead') || {}).textContent === "
+                  "'Channel api-199 closing… waiting for acks'")
 
     def test_my_prs_findings_read_cleanly_at_both_widths(self):
         """The findings panel in normal flow: no finding's box runs into the next, nothing wider than its card at 1240
@@ -6520,12 +6532,14 @@ class Pages(unittest.TestCase):
         changes the config."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.edit_config(lambda c: c.update(working_hours={"on": True, "from": "08:00", "to": "19:00"}, after_hours_interval=3600))
+        hour = datetime.now().hour                       # hours around now: the page stays inside them at any time of day
+        start, end, typed_end = (f"{(hour + shift) % 24:02d}:00" for shift in (-1, 1, 2))
+        box.edit_config(lambda c: c.update(working_hours={"on": True, "from": start, "to": end}, after_hours_interval=3600))
         proc, base, token = box.start_server()
         page = self.page(f"{base}/panel?t={token}", box=box, ready="document.querySelectorAll('#panelBody .ptile').length === 4")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 300, "height": 700, "deviceScaleFactor": 1, "mobile": False})
-        page.js("panelShown(false); load = async () => {}; state.autoReview.hours = {on: true, window: '08:00–19:00', from: '08:00', to: '19:00',"
-                " active: true, afterEvery: 3600}; Object.assign(state.watcher, {interval: 60, afterHours: null}); render(); 0")
+        page.js("panelShown(false); load = async () => {}; state.autoReview.hours = {on: true, window: '%s–%s', from: '%s', to: '%s',"
+                " active: true, afterEvery: 3600}; Object.assign(state.watcher, {interval: 60, afterHours: null}); render(); 0" % (start, end, start, end))
 
         def saved():
             with open(box.config) as source:
@@ -6535,18 +6549,18 @@ class Pages(unittest.TestCase):
         page.click("#everyBtn")
         page.wait("!$('everyMenu').hidden")
         typed = "(el => { el.focus(); el.value = '%s'; el.dispatchEvent(new Event('input', {bubbles: true})); })(%s); 0"
-        page.js(typed % ("22:00", "$('pmTo')") + "; $('pmTo').dispatchEvent(new Event('change', {bubbles: true})); 0")
-        page.wait("$('pmTo').value === '22:00' && document.getElementById('toastText').textContent.includes('22:00')")
+        page.js(typed % (typed_end, "$('pmTo')") + "; $('pmTo').dispatchEvent(new Event('change', {bubbles: true})); 0")
+        page.wait(f"$('pmTo').value === '{typed_end}' && document.getElementById('toastText').textContent.includes('{typed_end}')")
         self.assertEqual(page.js("document.activeElement.id"), "pmTo", "the field drawn anew keeps the focus")
         self.assertEqual(page.js("document.querySelector('#pmAfter + .pm-list [data-every=\"0\"]').title"), "Manual: after hours only Check now checks")
-        self.assertEqual(saved()[0]["to"], "22:00")
+        self.assertEqual(saved()[0]["to"], typed_end)
         page.js(typed % ("25:99", "$('pmFrom')") + "; $('pmFrom').dispatchEvent(new Event('change', {bubbles: true})); 0")
-        page.wait("$('pmFrom').value === '08:00'")       # refused: back to the one in force
-        self.assertEqual(saved()[0]["from"], "08:00")
+        page.wait(f"$('pmFrom').value === '{start}'")       # refused: back to the one in force
+        self.assertEqual(saved()[0]["from"], start)
         page.js(typed % ("09:3", "$('pmFrom')"))
         page.key("Escape", 27)
-        self.assertEqual(page.js("[$('pmFrom').value, $('everyMenu').hidden]"), ["08:00", True], "Escape: the one in force, closed")
-        self.assertEqual(saved()[0]["from"], "08:00")
+        self.assertEqual(page.js("[$('pmFrom').value, $('everyMenu').hidden]"), [start, True], "Escape: the one in force, closed")
+        self.assertEqual(saved()[0]["from"], start)
         page.click("#everyBtn")
         page.wait("!$('everyMenu').hidden")
         during, after = "document.querySelectorAll('#everyMenu .dur')[0]", "document.querySelectorAll('#everyMenu .dur')[1]"

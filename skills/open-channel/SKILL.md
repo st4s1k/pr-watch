@@ -1,7 +1,7 @@
 ---
 name: open-channel
 description: 'Open a channel to another repo''s session: write a shared markdown file (in the ticket folder, else pr-watch''s channels folder) that this session and a session opened in the other repo (any repo: api, web, a shared library) both read and write. The first message is a self-contained request the other session can act on without our notes. Use when the user says "open a channel to api", "write a prompt for the web session", "pass this to the other session", or when work belongs in another repo (an event schema, another service''s consumer), even if they don''t say "channel".'
-when_to_use: 'open a channel, channel to api, channel to web, write a prompt for the other session, prompt for the other session, hand this to the other session, reply in the channel, check the channel, chat log, you are api in the chat log, you are web in the chat log, join the channel, open-channel join, close the channel'
+when_to_use: 'open a channel, channel to api, channel to web, write a prompt for the other session, prompt for the other session, hand this to the other session, reply in the channel, check the channel, chat log, you are api in the chat log, you are web in the chat log, join the channel, open-channel join, leave the channel, close the channel'
 argument-hint: '[repo] [what to ask] [name it <name>] | join <name> [alias]'
 metadata:
   skill-docs-version: "5"
@@ -37,6 +37,11 @@ often on someone else's branch with unpushed work; the other session cuts its ow
    same files. State what is true now: an open PR is "will … once #N merges", not "now does".
 5. **Act on messages addressed to you or to `all`.** A message to `all` is for every participant; answer it only
    if it asks you something or you have something to add, so sessions don't reply to each other's replies forever.
+6. **Never leave a side waiting on nobody.** Leaving and closing are said in the channel and acknowledged: a session
+   that goes appends `leave` first (step 8), "close the channel" appends `close` (step 9), and every listener that
+   reads a `leave` or a `close` from another participant appends one line `### [<time>] <this> → <from>: ack` at
+   once (an `ack` is never answered). Why: the maintainer's session was left "waiting for an answer and I'm not sure
+   anyone on the other end listens": the other side had ended without a word.
 
 ## Steps
 
@@ -89,21 +94,29 @@ often on someone else's branch with unpushed work; the other session cuts its ow
    ```
    On each event, re-read the file. If the newest message is addressed to you or to `all` (rule 5) and not written
    by you, act on it and append your answer; your own writes also fire events, so ignore those. Re-arm when the monitor expires while
-   the channel is open. **The channel is closed** when you read a `close` message to you or to `all`, or when your
-   watch prints `closed: channel file deleted`: stop your watch if it still runs (`TaskStop`), tell your user the
-   channel is closed, and write nothing more. This file watch is separate from PR Watch's
-   monitor and its "do not arm" note.
+   the channel is open. **A `leave`** from another participant: append `### [<time>] <this> → <from>: ack`, tell
+   your user who left, and keep watching (it may come back). **The channel is closed** when you read a `close`
+   message to you or to `all`: append `### [<time>] <this> → <from>: ack` first, then stop your watch
+   (`TaskStop`), tell your user the channel is closed, and write nothing more. When your watch prints `closed:
+   channel file deleted`, the file is gone: stop, tell your user, write nothing. This file watch is separate from
+   PR Watch's monitor and its "do not arm" note.
 7. **Later, "check the channel".** Re-read the file, act on the other session's reply, answer at the end, and make
    sure the watch is still running.
-8. **"Close the channel"**, in this order:
+8. **Leave the channel**, when your user says "leave the channel" or ends this session (say it before you go),
+   in this order:
+   1. Append `### [<time>] <this> → all: leave` with one line on why and what, if anything, you leave open.
+   2. Wait up to 30 seconds for an `ack` from each other participant (re-read the file every 5 seconds).
+   3. Stop your watch (`TaskStop`) and tell your user who acknowledged and who did not.
+   The channel stays open for the others; you write nothing more in it.
+9. **"Close the channel"**, in this order:
    1. Append `### [<time>] <this> → all: close` saying the channel is closed, so every other listener knows.
-   2. Stop your own watch (`TaskStop`).
-   3. Wait about 10 seconds so the other watch (it polls every 5) sees the close message, then delete the channel
-      file. If the other side missed the message, its watch prints `closed: channel file deleted` and ends, so it
-      still learns the channel is closed; a watch started from an older version of this command doesn't end on
-      deletion, which is why the message comes first.
+   2. Wait up to 30 seconds for an `ack` from each other participant (re-read the file every 5 seconds; your watch
+      still runs, so it fires on each).
+   3. Stop your own watch (`TaskStop`), then delete the channel file. A listener that missed the message learns it
+      from its watch (`closed: channel file deleted`); a watch started from an older version of this command
+      doesn't end on deletion, which is why the message comes first.
    4. Remove its row from `<state_dir>/channels/REGISTRY.md`.
-   Tell the user it's closed and what, if anything, was still open in the log.
+   Tell the user it's closed, who did not acknowledge it, and what, if anything, was still open in the log.
 
 ## File shape: a chat log
 
@@ -121,7 +134,8 @@ Time comes from `date '+%Y-%m-%d %H:%M'`.
 > **Rules.** Read the whole log first. Append your message at the end; never edit another participant's
 > message. Address every message `<from> → <to>`, or `<from> → all` for everyone. Work only in your own repo.
 > **Watch** this file: start a Monitor that prints a line on every change (open-channel skill, step 6), and answer
-> each new message addressed to you.
+> each new message addressed to you. **Leaving or closing** is a `leave` or `close` message to all; answer another's
+> with one line `<you> → <them>: ack`.
 
 ---
 

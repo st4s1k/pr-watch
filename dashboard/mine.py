@@ -18,6 +18,7 @@ import channelsides  # noqa: E402
 import conflicts  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
+import selfmark  # noqa: E402
 import selfreview  # noqa: E402
 
 
@@ -99,10 +100,20 @@ def channel_of(config, repo_name, number, listed):
     Code's session list, read once for all cards), else whether the review's session that joined still runs (a new
     pass in its tmux name is another session)."""
     found = channel.state_of(config, repo_name, number)
-    if found:
+    if found and not found.get("closed"):                # a closed one is a note: why, and who did not ack
         tmux, session = found.pop("tmux"), found.pop("session")
         found["sides"] = channelsides.of(config, repo_name, number, listed)
         if found.get("joined") and not found["sides"]:
             found["answering"] = bool(tmux and session) and background.session_at(config, tmux) == session \
                 and background.alive(tmux)
+    elif found:
+        found.pop("tmux"), found.pop("session")
     return found
+
+
+def mark_finding(config, request):
+    """mark-finding: a finding's box on its card (selfmark.mark()); (ok, message)."""
+    name, number, finding = str(request.get("repo") or ""), request.get("pr"), str(request.get("id") or "")
+    if not any(repo["name"] == name for repo in config["repos"]) or not isinstance(number, int):
+        return False, "which PR?"
+    return selfmark.mark(config, name, number, finding, request.get("mark"))

@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A channel never leaves a side waiting on nobody: leaving and closing are said in it and acknowledged
+- **Fixed** A new private review of your PR no longer ends the review session that joined its channel without a word:
+  that session runs in a window of its own (`pr-watch-<repo>-<PR>-channel`) and stays the review's side, and each new
+  review posts its result into the channel by itself: what is new, fixed and still open, by id.
+- **Added** Leaving and closing a channel are said in it and acknowledged: the open-channel skill appends a `leave`
+  or `close` line, every listener answers with one `ack` line, and the closer waits 30 s at most for the acks, then
+  says who did not ack. pr-watch's own close waits the same way, and the My PRs card keeps a note of why it closed.
+- **Added** When the review's session ends anyway, pr-watch writes its leave line and the card says "the review left ·
+  Open channel brings it back"; a message to the review with no answer for 5 minutes gets one line saying why, in
+  amber on the card.
+- **Added** A channel closes by itself once no finding is left open. The review's session marks findings as the
+  card's box does, with a why shown under each ("left as is: …" is never raised again), and may now run its watch
+  (Monitor was refused).
+
 ## v1.68.0 · 2026-10-03
 
 ### A channel shows whether each side is busy, idle or gone

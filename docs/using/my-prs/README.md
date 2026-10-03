@@ -63,11 +63,23 @@ shows the channel, without the button.
   there"* when none was). The review's side is its own session; the repo's side is every Claude session open in the
   repo's folder that pr-watch did not start (the hover names them). Without that list (an older Claude Code) the card
   shows no sides.
-- That session stays open while the channel is, and closes with it. The channel closes with **Close** on the card,
-  when the PR is merged or closed, or after **Channel closes after (h)** (Settings → Reviews, 24 h) with no new
-  message: a close message first, then its file goes.
-- The review's session may only edit that channel's file and read; it changes nothing in the repo. A push starts the
-  next private review as always, in a session of its own: the card then says the review's side is gone.
+- That session stays open while the channel is, and closes with it. Its window is `pr-watch-<repo>-<PR>-channel`, so
+  a push starts the next private review as always, in a session of its own, and leaves it alone; **Open terminal**
+  on the card reaches it once no pass runs. Each new private review posts its result in the channel: what is new
+  (in the words of **Copy as prompt**), fixed and still open, by id.
+- The review's session may only edit that channel's file and read; it changes nothing in the repo. It marks each
+  finding the other side answers, as the card's box does: Done for a fix it sees at a pushed head, Not relevant for
+  one left as is (the card shows *"left as is: <their reason>"* under it, and later reviews never raise it again). A
+  push the other side announces it reads, and the next private review of that head posts its result.
+- **Nobody is left waiting.** Leaving and closing are said in the channel and acknowledged (`<side> → <them>: ack`).
+  If the review's session ends (killed, crashed, its window closed), pr-watch writes its leave line for it and the
+  card says *"the review left · Open channel brings it back"*; **Open channel** then joins it again. A message to the
+  review with no answer for 5 minutes gets one line from pr-watch, *"no answer from review since 16:23: <why>"*, in
+  amber on the card.
+- The channel closes with **Close** on the card, when the PR is merged or closed, when no finding is left open (all
+  fixed at a pushed head, or marked; not while a review of it runs or is queued), or after **Channel closes after (h)** (Settings → Reviews, 24 h) with no new
+  message: a close message first, then its file goes once every side acked it (30 s at most). The card keeps a note:
+  *"Channel api-199 closed: all fixed at 6bc7a0c"*, and who did not ack.
 
 ## Behind main, or conflicts
 

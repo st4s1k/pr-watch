@@ -359,6 +359,22 @@ shipped is in `CHANGELOG.md`.
   what I want".
   Why: the maintainer: "press open channel and get a line to copy ... the opened channel should contain the
   problems", "terminal sessions die too quickly", "what's the point in opening a channel if nobody joins?".
+- **A channel never leaves a side waiting on nobody: leaving and closing are said in it and acknowledged.** The
+  open-channel skill: a side that goes appends `<it> → all: leave`, "close the channel" `<it> → all: close`; every
+  listener answers either with one line `<it> → <them>: ack`; the closer waits 30 s at most for the acks, then
+  deletes the file and says who did not ack. pr-watch's own close waits the same way, and the card keeps a note
+  ("Channel api-199 closed: all fixed at 6bc7a0c", who did not ack). The review that joined runs in a window of its
+  own (`pr-watch-<repo>-<PR>-channel`), so a new private review never ends it; the joined session stays the review's
+  side, and pr-watch posts each new review's result into the channel itself (new, fixed, still open, by id). A joined session that ends gets its leave line from pr-watch and the card
+  says so (Open channel joins it again); a message to the review with no answer for 5 min gets one line saying why.
+  A channel lives only while its PR has an open finding (not closed for it while a private review of the PR runs or
+  is queued). The review's session marks findings with the card's own marks (`selfmark.py`, a why shown under the
+  finding, "left as is" never raised again) and may run Monitor (its watch); the newer-session hook never refuses it.
+  Why: the maintainer: "now my session is waiting for an answer and I'm not sure anyone on the other end listens",
+  "when closing a channel a notification should be written into the channel, and acknowledge by the listeners",
+  "I just hoped the session and the channel would remain open until all fixes are shipped and acknowledged"; a push
+  had started a new private review that killed the joined session without a word, and its findings never reached
+  the channel.
 - **Each review queue (PR reviews, My PRs) has its own number of workers (sessions at once), 1 to 4, default 1.**
   Set on the Review queue's head (a ring with the number, one arc per worker, blue busy, grey free; "workers · N
   busy"; ▲ ▼ as bare symbols, greyed at an end with a hover saying why) and in Settings → Reviews
@@ -789,7 +805,9 @@ shipped is in `CHANGELOG.md`.
   about 4 KB for the start guard (`startguard.js`): it must run before every other script, so it cannot load later;
   and by about 5 KB for What's new's Earlier releases (`ui/whatsnew/`, with the release notes it took out of
   index.html): a component is always served, and the update dialog shows its notes at once; and by about 10 KB for
-  the panel's picker menu (`ui/pickmenu/`, `ui/duration/`): a component is always served, and the menu opens at once.
+  the panel's picker menu (`ui/pickmenu/`, `ui/duration/`): a component is always served, and the menu opens at once;
+  and by about 1 KB for a channel's leave, no answer and closed note (`ui/channel/`, its gallery states) and a
+  finding's why: the card shows them as they come.
   And by about 3 KB for the channel box (`ui/channel/`, each side busy, idle or gone): it moved out of index.html as
   a component, and a component's gallery states are always served.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:

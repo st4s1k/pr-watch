@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.63.0 · 2026-10-03
 
 ### An update waits only when it changes what a running job uses
 - **Changed** A release that changes only the app (the dashboard, the app itself) installs at once, also while

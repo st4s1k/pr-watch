@@ -178,6 +178,11 @@ shipped is in `CHANGELOG.md`.
   The look: "red to shut down, green to power on, and it should be a button not just an icon", "no need for the
   text on the shutdown button", "need a confirmation dialog on shut down".
   The place: "put the power button to the right".
+- **Every destructive button looks like Power while it runs: red words on the soft red fill, a red border.** One rule,
+  `button.danger` in common.css; the power button carries that class. Link buttons and the panel's question rows keep
+  their own look.
+  Why: the maintainer, on the Shut down dialog's button: "this shut down should have the same style as the power off
+  button".
 - **Quit stops everything; opening the app starts it again.** The app's Quit (⌘Q, the menus, the panel, a logout) is
   Shut down marked "quit", every review session and the timer ended and the dashboard stopped, then the app quits; a
   running review is named first (Quit / Cancel). Opening the app (by hand or at login) powers it on, unless you had

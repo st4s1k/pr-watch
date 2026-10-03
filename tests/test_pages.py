@@ -5057,6 +5057,29 @@ class Pages(unittest.TestCase):
                                  setup.js(f"{colour}('--panel')"))
                 self.assertEqual(page.errors() + setup.errors(), [])
 
+    def test_red_buttons_look_like_power_in_every_theme(self):
+        """Item: "this shut down should have the same style as the power off button". Every button.danger (Shut down,
+        Stop, Quit, Delete…) has Power's red words, soft red fill and red border; a link button and the panel's red
+        question rows keep their own look (no fill)."""
+        look = "(e => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.borderTopColor]; })"
+        made = "((cls, inside = document.body) => { const b = document.createElement('button'); b.className = cls;" \
+               " b.textContent = 'Shut down'; inside.append(b); return b; })"
+        # the panel's question box, where its red rows live
+        ask = "document.body.appendChild(Object.assign(document.createElement('div'), {className: 'pask'}))"
+        page = self.page()
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                page.js(f"document.documentElement.dataset.theme = '{theme}'")
+                power = page.js(f"{look}($('powerBtn'))")
+                self.assertNotEqual(power[1], "rgba(0, 0, 0, 0)")
+                self.assertEqual(page.js(f"{look}({made}('danger'))"), power)
+                self.assertEqual(page.js(f"{look}({made}('linkbtn danger'))")[1], "rgba(0, 0, 0, 0)")
+                self.assertEqual(page.js(f"{look}({made}('mi danger', {ask}))")[1], "rgba(0, 0, 0, 0)")
+        setup = self.page(f"{self.base}/setup?t={self.token}&theme={THEMES[-1]}",
+                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        self.assertEqual(setup.js(f"{look}({made}('danger'))"), power)   # the setup's dialogs too, in the last theme
+        self.assertEqual(page.errors() + setup.errors(), [])
+
     # ---------- the header with an update waiting ----------
 
     # the watch owner under the title, as the status sends it: nobody, a live session (the widest line), and one

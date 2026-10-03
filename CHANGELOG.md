@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.65.0 · 2026-10-03
 
 ### A dashboard that cannot start says so, and an update never leaves an old one running
 - **Added** A page that meets an error before its first data, or has none 10 s after it opens, says "The page could

@@ -5495,17 +5495,87 @@ class Pages(unittest.TestCase):
                                    " document.querySelector('#dlgBody .what').textContent]"),
                          ["Update available", "Nothing to update"])
         page.click("#dlgClose")
-        page.js("answer = {ok: true, install: false, notNow: 'a review is running'}; 0")
+        page.js("answer = {ok: true, install: false, notNow: 'a review is running',"
+                " message: 'v1.1.0 is available; not installed now: a review is running'}; 0")
         page.click(".tabrow #checkUpd")
         self.assertEqual(page.wait("document.getElementById('toastText').textContent.includes('not installed')"
                                    " && document.getElementById('toastText').textContent"),
-                         "Update available: v1.1.0 · not installed now: a review is running")
+                         "v1.1.0 is available; not installed now: a review is running", "the server's line")
         self.assertEqual(page.js("[updated.length, document.getElementById('updBtn').classList.contains('show')]"), [1, True])
         page.click("#updBtn")
         self.assertEqual(page.wait("document.getElementById('dialog').classList.contains('open')"
                                    " && document.querySelector('#dlgBody .warnbox').textContent"),
                          "Not installed at once: a review is running.")
         self.assertEqual(page.errors(), [])
+
+    ASK_JOBS = ("window.posts = []; load = () => {}; api.post = async (path, body) => { posts.push(body.jobs);"
+                " return body.jobs === 'ask' ? {ok: false, message: 'v1.1.0 not installed yet', ask: {release: 'v1.1.0',"
+                " from: 'v1.0.0', changes: ['review machinery (bin/, skills/)', 'app'], running: ['api #212 · step 4/6 Find']}}"
+                " : body.jobs === 'wait' ? {ok: false, waits: true, message: 'v1.1.0 found · not installed now: it changes the"
+                " review machinery while the review of api #212 runs · it installs when that ends, or press Update'}"
+                " : {ok: true, updated: false, message: 'already up to date'}; }; 0")
+
+    def test_update_asks_first_when_it_changes_what_a_running_review_uses(self):
+        """Item: "unclear what will happen if I press update during that edge case". The release changes the review
+        machinery and a review runs: Update asks first, labels in one column, finish checked, Cancel focused; finish
+        or stop is what the second press sends; Cancel sends nothing."""
+        page = self.page()
+        page.js(self.ASK_JOBS)
+        page.js("runUpdate(); 0")
+        page.wait("$('dlgTitle').textContent === 'Update to v1.1.0?'")
+        self.assertEqual(page.js("[[...document.querySelectorAll('.ujobs > *')].map(el => el.textContent.trim()),"
+                                 " document.querySelector('input[name=ujobs]:checked').value, document.activeElement.textContent,"
+                                 " [...$('dlgFoot').querySelectorAll('button')].map(b => [b.textContent, b.classList.contains('primary')])]"),
+                         [["Changes", "review machinery (bin/, skills/) · app", "Running", "api #212 · step 4/6 Find",
+                           "finish on v1.0.0", "the update installs now; the review ends on the old files, kept until then",
+                           "stop", "the review stops as Stop on its card; Review now starts it again on v1.1.0"],
+                          "finish", "Cancel", [["Cancel", False], ["Update", True]]])
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('.ujobs .k')).color"),
+                         page.js("getComputedStyle(document.querySelector('.ujobs .meta')).color"), "the labels muted")
+        page.click("#dlgB1")
+        page.wait("posts.length === 2")
+        page.js("runUpdate(); 0")
+        page.wait("posts.length === 3 && $('dlgTitle').textContent === 'Update to v1.1.0?'")
+        page.click("input[name=ujobs][value=stop]")
+        page.click("#dlgB1")
+        page.wait("posts.length === 4")
+        page.js("runUpdate(); 0")
+        page.wait("posts.length === 5 && $('dlgTitle').textContent === 'Update to v1.1.0?'")
+        page.click("#dlgB0")
+        self.assertEqual(page.js("[posts, $('dialog').classList.contains('open')]"),
+                         [["ask", "finish", "ask", "stop", "ask"], False])
+        page.js("installFound(); 0")                      # Check for updates: a release that waits is said, not asked
+        self.assertEqual(page.wait("!$('dialog').classList.contains('open') && $('toastText').textContent"),
+                         "v1.1.0 found · not installed now: it changes the review machinery while the review of api #212 runs"
+                         " · it installs when that ends, or press Update")
+        self.assertEqual(page.js("posts[5]"), "wait")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_panels_update_asks_in_its_rows(self):
+        page = self.panel()
+        page.js(self.ASK_JOBS)
+        page.js("runUpdate(); 0")
+        page.wait("$('dlgTitle').textContent === 'Update to v1.1.0?'")
+        self.assertEqual(page.js("[$('dlgSub').textContent, [...$('dlgFoot').children].map(b => [b.textContent, b.className]),"
+                                 " document.activeElement.textContent]"),
+                         ["api #212 · step 4/6 FindChanges: review machinery (bin/, skills/) · app",
+                          [["Update, finish on v1.0.0↵", "mi"], ["Update and stop the review", "mi danger"], ["Cancelesc", "mi"]],
+                          "Update, finish on v1.0.0↵"])
+        page.click("#dlgB2")
+        page.wait("posts.length === 2")
+        self.assertEqual(page.js("posts"), ["ask", "stop"])
+        self.assertEqual(page.errors(), [])
+
+    def test_an_update_that_waits_for_a_running_review_says_so_on_the_button(self):
+        page = self.page()
+        page.js("(plain => { renderVersion = function () { state.update = Object.assign({}, state.update, {"
+                " version: 'v1.0.0', release: 'v1.0.0', newVersion: 'v1.1.0', behind: 1, ahead: 0, dirty: [],"
+                " ref: 'origin/main', autoUpdate: true, autoResult: null, changes: [], error: null, commits: [],"
+                " autoWait: {release: 'v1.1.0', why: 'it changes the review machinery', jobs: ['the review of api #212'],"
+                " at: new Date().toISOString(), next: new Date().toISOString()}}); plain(); }; })(renderVersion); renderVersion()")
+        self.assertEqual(page.js("document.getElementById('updBtn').title"),
+                         "A new version is available: v1.1.0\nChanges the review machinery; installs by itself when the review "
+                         "of api #212 ends, or press Update to install now (the running review finishes on the old version's files)")
 
     def test_an_automatic_update_that_waits_says_why_on_the_update_button(self):
         """Item: an automatic update that did not install said nothing. Its reason and the next try show in the
@@ -6686,7 +6756,7 @@ class Pictures(unittest.TestCase):
                                  "dashboard-update.png": (1240, 1000), "setup-wizard.png": (1100, 760),
                                  "themes.png": (1240, 900), "tour.png": (1240, 900), "errors.png": (1240, 900),
                                  "activity.png": (1240, 900), "logs.png": (1240, 480), "phone.png": (390, 844),
-                                 "updates-whats-new.png": (1240, 1000)})
+                                 "updates-whats-new.png": (1240, 1000), "update-jobs.png": (600, 336)})
         self.assertEqual(sizes(shots), {f"{theme}.png": (1240, 900)
                                         for theme in ("light", "ocean", "spring", "springnight", "steampunk", "dark",
                                                       "cosmic")})

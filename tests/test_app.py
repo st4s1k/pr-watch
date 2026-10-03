@@ -596,6 +596,9 @@ class Built(unittest.TestCase, App):
                          (0, "v1.0.0", "v1.1.0", True), applied.stdout + applied.stderr)
         self.assertEqual(result["steps"][:2], ["downloaded, SHA-256 and signature checked", "PR Watch.app swapped"])
         self.assertEqual(self.version(), "v1.1.0")
+        with open(os.path.join(self.support, "state", "update.json")) as saved:   # its files compared before the swap
+            self.assertEqual(json.load(saved)["touches"], {"release": "v1.1.0", "groups": ["app"]},
+                             "the same code, a new version: it installs also while reviews run")
         self.assertEqual(run("codesign", "--verify", "--deep", "--strict", self.app).returncode, 0)
         self.assertEqual(os.listdir(self.apps), [NAME], "no half-swapped app left")
         self.assertEqual([name for name in os.listdir(os.path.join(self.support, "state")) if name.startswith(".update-")],
@@ -1044,7 +1047,9 @@ class Unbuilt(unittest.TestCase, App):
         [start] = [args for args in self.box.tmux() if args[0] == "new-session" and "pr-watch-api-215" in args]
         self.assertEqual(start[start.index("-c") + 1], os.path.join(state, "checkouts", "api"))
         [run] = [entry for entry in self.box.lines("claude.log") if "args" in entry]
-        watch = os.path.join(self.app, PART, "bin", "watch-prs.py")
+        session = run["args"][run["args"].index("--session-id") + 1]   # its scripts through its own link (jobfiles)
+        watch = os.path.join(state, "jobs", session, os.path.basename(self.app), PART, "bin", "watch-prs.py")
+        self.assertEqual(os.path.realpath(watch), os.path.realpath(os.path.join(self.app, PART, "bin", "watch-prs.py")))
         self.assertEqual((run["cwd"], run["env"]["PR_WATCH_CONFIG"]), (os.path.join(state, "checkouts", "api"), self.config))
         self.assertIn(f"Start the pass in one call: {shlex.quote(watch)} start-pass api 215 ", run["args"][0])
         self.assertIn(f"Bash({shlex.quote(watch)} *)", run["args"])

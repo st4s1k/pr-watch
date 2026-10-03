@@ -205,10 +205,11 @@ release yet is never installed.
 
 **Or let it install itself:** ⚙ Settings → **Install updates automatically** (`auto_update`, off by default).
 
-- Once a look finds a new release, the watcher runs the same safe update by itself: also in Manual,
-  never while a review runs on this Mac, once per release.
+- Once a look finds a new release, the watcher runs the same safe update by itself: also in Manual, never while a
+  review on this Mac uses what it changes ([While a review runs](../using/updates/README.md#while-a-review-runs)),
+  once per release.
 - It sends one notification: *"PR watch updated to v1.2.0: …"*. No "Update available" before it.
-- One that cannot install now (a review runs) waits for the next check, within 5 minutes: **Update**'s tooltip and
+- One that cannot install now (it changes what a running review uses) waits for the next check, within 5 minutes: **Update**'s tooltip and
   dialog say why and when it tries again, and actions.log has one line. A release whose download is not attached
   yet is no update until it is.
 - When it is not safe (see below), it leaves the **Update** button and tells you why, once.

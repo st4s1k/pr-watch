@@ -36,6 +36,7 @@
 #                                        shut down
 #     dashboard-update.png    1240x1000  the update dialog: the next release (a fixture), what changed, Update now
 #     updates-whats-new.png   1240x1000  What's new as it opens after an update: the newest release in CHANGELOG.md
+#     update-jobs.png         the dialog alone: Update asks first while a review runs on what the release changes
 #     setup-wizard.png        1100x760   a first setup's step 2, You & repos, with acme/api and acme/web ticked
 #   docs/development/make-screenshots.sh [--version vX.Y.Z] --themes light,dark,... out-dir
 #                             instead: the dashboard's top, 1240x900, in each of these themes (<id>.png)
@@ -355,6 +356,14 @@ try:
         page.js(f"whatsNewSince({json.dumps(before)}); 0")
         shot("updates-whats-new", 1240, 1000, "document.getElementById('dlgTitle').textContent === \"What's new\""
                                               " && !!document.getElementById('wnOff')")
+        # Update asks first while a review runs on what the release changes: the dialog alone
+        fresh(f"{url}&theme={THEME}")
+        page.wait(cards)
+        asked = {"release": "v1.57.0", "from": "v1.56.1", "changes": ["review machinery (bin/, skills/)", "app"],
+                 "running": ["api #212 · step 4/6 Find"]}
+        page.js(f"updateJobs.choose({json.dumps(asked)}, {{ask, esc, panel: false}}); 0")
+        shot("update-jobs", 1240, 1000, "!!document.querySelector('#dlgBody .ujobs')", header=False,
+             clip=part("#dialog .box", pad=20))
         releases((version, ""))                          # nothing newer again: the panel shows no Update
         run(PY, "bin/update.py", "check")
         settle()

@@ -10,14 +10,32 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
 
 - **Update**, green, in the header: shows only when a new release is out (its tooltip names it), with one
   notification. A click shows what changed in every release after yours, then **Update now** or **Cancel**. With
-  auto-update on, a release that waits to install by itself says why: "Not installed by itself: a review is running
-  · next try 03:09".
+  auto-update on, a release that waits to install by itself says why: "Changes the review machinery; installs by
+  itself when the review of api #212 ends, or press Update to install now".
 - **Check for updates**, at the right of the tabs row: looks now. With auto-update on it installs what it finds at
-  once, when that is safe; when not (a review or another update runs), it says why and the Update button stays.
+  once, when that is safe; when not, it says why and the Update button stays: "v1.57.0 found · not installed now: it
+  changes the review machinery while the review of api #212 runs · it installs when that ends, or press Update".
 - **The version** in the header (`v1.50.0`): a click shows **What's new** in it. A dot after it: auto-update is on.
 - **Auto-update**: ⚙ Settings → [Updates](../../configuration/updates/README.md) → **Install updates
-  automatically**. Off by default. On, a new release installs by itself, also in Manual, never while
-  a review runs.
+  automatically**. Off by default. On, a new release installs by itself, also in Manual. It waits only while a
+  running review uses what it changes (below).
+
+## While a review runs
+
+A release that changes only the app (the dashboard, the app itself) installs at once, also while reviews run: the app
+restarts and the cards show each review's step again. A release that changes the review machinery (`bin/`,
+`skills/`) waits while a job runs: a review, a private review, a conflict pass, a recheck, an open channel, a review
+run by hand. **Update** then asks first:
+
+![Update to v1.57.0? Changes, Running, finish or stop](update-jobs.png)
+
+- **finish on v1.56.1** (the default): the update installs now. Each running review ends on the old version's files,
+  kept in the state folder (`app-old/<version>/`) until it ends. A review run by hand and a channel's watch go on with
+  the new files: their row says so. The installed skills take the new release at once.
+- **stop**: the running passes stop as **Stop** on their cards; **Review now** starts them again on the new version.
+
+The menu-bar panel asks the same in its rows: **Update, finish on v1.56.1** (↵), **Update and stop the reviews**,
+**Cancel**.
 
 ## When it looks
 

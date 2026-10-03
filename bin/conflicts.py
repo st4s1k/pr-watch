@@ -298,8 +298,8 @@ To stop early: {watch} conflict-end {repo} {pr} {session} --none.
 The pass has {limit} minutes. When it is done, say so in one line and wait; this window closes {stay} minutes after."""
 
 
-def prompt(config, repo, number, session, name, own, private, limit, stay):
-    watch = shlex.quote(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch-prs.py"))
+def prompt(config, repo, number, session, name, own, private, limit, stay, here):
+    watch = shlex.quote(os.path.join(here, "watch-prs.py"))
     return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), name=name, session=session,
                          whose="This PR is your person's own: nothing goes to GitHub." if private else
                          "No lock, no review, no approval: one comment on the PR.",
@@ -308,9 +308,9 @@ def prompt(config, repo, number, session, name, own, private, limit, stay):
                          limit=limit, stay=stay)
 
 
-def allowed_tools(own, spelled):
-    """The session's whole list: the two commands, reading, and writing only in its own folder."""
-    watch = os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch-prs.py")
+def allowed_tools(own, spelled, here):
+    """The session's whole list: the two commands (in `here`), reading, and writing only in its own folder."""
+    watch = os.path.join(here, "watch-prs.py")
     return (["Read", "Grep", "Glob"]
             + [f"Bash({start} {step} *)" for start in spelled(watch) for step in ("conflict-start", "conflict-end")]
             + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])

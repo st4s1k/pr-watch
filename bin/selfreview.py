@@ -417,20 +417,19 @@ def news(config, repo, number, head, text=None):
     return "new"
 
 
-def prompt(config, repo, number, session, name, limit, stay):
-    """The session's prompt; paths quoted as in a shell (the desktop app's have spaces)."""
-    watch = shlex.quote(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch-prs.py"))
+def prompt(config, repo, number, session, name, limit, stay, here):
+    """The session's prompt, its scripts in `here`; paths quoted as in a shell (the desktop app's have spaces)."""
+    watch = shlex.quote(os.path.join(here, "watch-prs.py"))
     return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, name=name,
                          repo=repo["name"], watch=watch, draft=shlex.quote(draft_path(config, repo["name"], number)),
                          limit=limit, stay=stay)
 
 
-def allowed_tools(config, repo_name, spelled):
+def allowed_tools(config, repo_name, spelled, here):
     """What a private pass may run without asking: the skill, reading files, gh pr view/diff/checks, git's reading
     commands (git fetch only plain: an option of it runs a command), watch-prs.py self-start and self-end, refs.py
     (the reference repos, fetched and read) and the skill's config.sh, writing only in its repo's self-review
-    folder, and its channel's tools (channel_tools())."""
-    here = os.path.dirname(os.path.abspath(__file__))
+    folder, and its channel's tools (channel_tools()); pr-watch's scripts in `here`."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob"]
             + [f"Bash(gh pr {what} *)" for what in ("view", "diff", "checks")]

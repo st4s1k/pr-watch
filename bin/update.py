@@ -40,7 +40,7 @@ Usage:
                                      write it into the app as its UPSTREAM); exit 1 for a local folder
     update.py auto                   automatic update (config "auto_update": true), started by the watcher
                                      once a check found a new release: the same safe path as the Update
-                                     button, once per release, never while a review runs here; one
+                                     button, once per release, never while a job here uses what it changes; one
                                      notification with what changed, or with why it was refused (a fetch or
                                      a download that fails, or a DMG that fails its checks, is tried again
                                      30 min later, with no notification)
@@ -61,9 +61,8 @@ are none, the commit titles stand in.
                          addresses (the test sandbox)
     PR_WATCH_RELEASES_API   the address of the release list when gh cannot read it (default: GitHub's API;
                          the tests use a file:// one)
-    PR_WATCH_REVIEW_PATTERN   a review is running while a process's command line starts with this (the tests);
-                         without it: while a Python process runs bin/review-status.py, a review pass's
-                         status loop
+    PR_WATCH_REVIEW_PATTERN   a review runs by hand while a process's command line starts with this (the tests;
+                         bin/jobfiles.py: what a running job uses)
 
 The upstream branch is config "update_branch" ("main" = <remote>/main, or "origin/main"); empty means the
 current branch's upstream. Only a fast-forward is ever done: local changes to tracked files, or local
@@ -87,6 +86,8 @@ from datetime import date, datetime, timedelta, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import jobfiles  # noqa: E402
+from notes import cut, sections  # noqa: E402  (CHANGELOG.md's text)
 import prwatch  # noqa: E402
 import skillsync  # noqa: E402
 
@@ -97,11 +98,6 @@ RETRY = 1800                                           # a look that failed is t
 NOT_READY = "its download is not on the release yet"   # listed at the look, its DMG gone by the install
 ETAG_FILE = ".release-etag"                            # the release list's ETag at the last quick look (quick_check)
 RELEASE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
-# CHANGELOG.md headings: a release, the changes not released yet, a section from before releases, one change
-RELEASE_HEADING = re.compile(r"^##\s+(v\d+\.\d+\.\d+)\s+·\s+(\d{4}-\d{2}-\d{2})\s*$")
-UNRELEASED = re.compile(r"^##\s+Unreleased\s*$")
-HEADING = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s+·\s+(?:`?([0-9a-f]{7,40})`?\s+·\s+)?(.+?)\s*$")
-PART = re.compile(r"^###\s+(.+?)\s*$")
 
 
 def now():
@@ -169,30 +165,6 @@ def changelog(commit="HEAD"):
     "### <title>"; "## Unreleased" the same, with no version or date. A section from before releases has its
     date, sha (or None) and title, and its bullets in lines."""
     return sections(git("show", f"{commit}:CHANGELOG.md", check=False))
-
-
-def sections(text):
-    """changelog() of the text of a CHANGELOG.md."""
-    entries, entry, into = [], None, None
-    for line in text.splitlines():
-        release, dated = RELEASE_HEADING.match(line), HEADING.match(line)
-        if release or dated or UNRELEASED.match(line):
-            version, day = release.groups() if release else (None, dated and dated.group(1))
-            entry = {"version": version, "date": day, "sha": dated and dated.group(2),
-                     "title": version or (dated.group(3) if dated else "Unreleased"), "lines": [], "parts": []}
-            entries.append(entry)
-            into = entry["lines"]
-        elif line.startswith("## "):                   # a heading of no known kind: its lines belong to no section
-            entry = into = None
-        elif entry and PART.match(line):
-            entry["parts"].append({"title": PART.match(line).group(1), "lines": []})
-            into = entry["parts"][-1]["lines"]
-        elif into is not None and line.strip():
-            if into and line[:1].isspace() and not line.lstrip().startswith(("- ", "* ")):
-                into[-1] += " " + line.strip()        # a bullet's wrapped line: one paragraph, not a line of its own
-            else:
-                into.append(line.rstrip())
-    return entries
 
 
 def release_key(tag):
@@ -399,12 +371,13 @@ APP_HINTS = {
 }
 
 
-def install_app(config, info, how):
+def install_app(config, info, how, jobs="ask"):
     """apply() for the desktop app: downloads the newest release's DMG and .sha256, checks them, swaps the new app
     in for this one, and re-applies with the new app's code. Nothing is changed when a check fails; such a failure
     is "retry": the workflow may still be replacing the files (its signed build replaces bin/release.sh's). Each
     failure also goes to the Errors panel, with what to do about it (APP_HINTS); an automatic update's without a
-    notification, as it is tried again by itself 30 min later (auto)."""
+    notification, as it is tried again by itself 30 min later (auto). `jobs`: as apply's, once the download's files
+    are compared with these."""
     release, span = info["newVersion"], f"{info['version']} -> {info['newVersion']}"
     entry = next(entry for entry in info["releases"] if entry["version"] == release)
     parent, name = os.path.split(APP)
@@ -440,6 +413,11 @@ def install_app(config, info, how):
         problem = app_problem(fresh, release)
         if problem:
             return refused(f"the app in the DMG of {release}: {problem}; nothing was changed", "check")
+        remember(config, touches={"release": release, "groups": jobfiles.groups(jobfiles.changed(
+            REPO_DIR, os.path.join(fresh, prwatch.APP_PART)))})
+        answer = hold(config, info, jobs)
+        if answer:
+            return answer
         step = "swap"
         shutil.rmtree(old, ignore_errors=True)
         os.rename(APP, old)
@@ -638,7 +616,7 @@ def check(config, write=True, seen=False):
     info["checkedAt"] = now()
     # Each release is tried and notified once: keep the record, or a refusal would be retried (and notified) after
     # every check; a wait keeps its reason; a look while an update installs keeps its mark.
-    for key in ("autoTried", "autoRetry", "autoResult", "autoWait", "notified", "installing"):
+    for key in ("autoTried", "autoRetry", "autoResult", "autoWait", "notified", "installing", "touches"):
         if key in previous:
             info.setdefault(key, previous[key])
     if seen and info.get("behind"):
@@ -742,11 +720,11 @@ def log_action(config, line):
         out.write(f"{now()} pr-watch {' '.join(str(line).split())}\n")
 
 
-def apply(config, how="updated"):
+def apply(config, how="updated", jobs="ask"):
     """Fast-forwards to the newest release and re-applies. Returns {ok, message, steps, old, new, updated}, old and
     new the commits, and after an update "from" and "to", the versions; "retry" with a failure that may pass by
     itself (a fetch, a download). `how` starts the actions.log line ("updated", or "auto-updated" for an
-    automatic update)."""
+    automatic update). `jobs`: what to do when the release changes job files while jobs run (hold())."""
     dry = os.environ.get("DRY_RUN") == "1"
     os.makedirs(config["state_dir"], exist_ok=True)
     with open(os.path.join(config["state_dir"], ".update.lock"), "w") as lock:
@@ -784,9 +762,12 @@ def apply(config, how="updated"):
             return {"ok": True, "message": f"dry run: would {what} {span} ({info['behind']} "
                                            f"{'release' if APP else 'commit'}(s))",
                     "steps": [], "old": old, "new": old, "updated": False}
+        answer = hold(config, info, jobs)           # the app's files: compared once downloaded, if not yet
+        if answer:
+            return answer
         remember(config, installing={"version": release, "app": bool(APP), "at": now()})   # the page says so
         try:
-            return install_app(config, info, how) if APP else fast_forward(config, info, how)
+            return install_app(config, info, how, jobs) if APP else fast_forward(config, info, how)
         finally:
             saved = read_state(config)
             saved.pop("installing", None)
@@ -827,11 +808,26 @@ def fast_forward(config, info, how):
             "from": info["version"], "to": release, "updated": True}
 
 
+def look_now(config, broken, write=True):
+    """POST /api/update/check: a look now (check(), seen), and with auto_update on and a newer release whether the
+    page installs it at once ("install": on Update's path) or why not now ("notNow": not_now(); `broken`: a config.json
+    that does not parse, which the setup step after the swap reads). Returns {ok, message, install, notNow}."""
+    info = check(config, write=write, seen=True)
+    ok, release, later, install = not info.get("error"), info.get("newVersion"), None, False
+    message = info.get("error") or (f"{release} is available" if info.get("behind")
+                                    else "up to date" if release else f"no release on {info.get('ref')} yet")
+    if ok and info.get("behind") and config.get("auto_update"):
+        running = [] if broken else in_the_way(config, info)
+        later = f"{broken}: Undo last save first" if broken else jobfiles.why(running) if running else not_now(config, info)
+        message = held_line(config, release, running) if running \
+            else message + (f"; not installed now: {later}" if later else "; installing it now")
+        install = not later
+    return {"ok": ok, "message": message, "install": install, "notNow": later}
+
+
 def not_now(config, info):
-    """Why a release that Check for updates found (auto_update on) cannot be installed at once, or None: then the
-    page installs it on the Update button's safe path. `info` is the check's."""
-    if review_running():
-        return "a review is running"
+    """Why a release that Check for updates found (auto_update on) cannot be installed at once, but for a running job
+    (in_the_way()), or None: then the page installs it on the Update button's safe path. `info` is the check's."""
     if installing_now(config):
         return "an update is already running"                    # e.g. the watcher's automatic one
     if info.get("dirty"):
@@ -841,27 +837,49 @@ def not_now(config, info):
     return None
 
 
-def review_running():
-    """True while a review pass runs on this machine (its status loop keeps the lock on GitHub current)."""
-    listing = prwatch.outside(["ps", "-Ao", "args="], timeout=20).stdout
-    return bool(review_loops(listing, os.environ.get("PR_WATCH_REVIEW_PATTERN")))
+def release_groups(config, info):
+    """What the newest release changes, ["jobs", "app"] or part of it (jobfiles.groups): a checkout's from git, the
+    app's once its download was compared (install_app: update.json's "touches"); None while not known."""
+    if not APP:
+        return jobfiles.groups(git("diff", "--name-only", info["local"], info["remote"]).splitlines())
+    known = read_state(config).get("touches") or {}
+    return known.get("groups") if known.get("release") == info.get("newVersion") else None
 
 
-def review_loops(listing, pattern=None):
-    """The review status loops in a `ps -o args=` listing: Python running bin/review-status.py. Never a process
-    that only names the script: a background session's claude and the tmux server that started it carry their
-    prompt, which does, and tmux stays up all day (its timer session), so an update would wait forever.
-    With `pattern`: the processes whose command, its program without its folder, starts with it."""
-    found = []
-    for line in listing.splitlines():
-        program, _, rest = line.strip().partition(" ")
-        name = os.path.basename(program)
-        if pattern:
-            if f"{name} {rest}".startswith(pattern):
-                found.append(line)
-        elif name.lower().startswith("python") and "/bin/review-status.py" in rest:
-            found.append(line)
-    return found
+def in_the_way(config, info):
+    """The running jobs that use what the newest release changes (jobfiles.running()): none while it changes no job
+    file, or while that is not known yet."""
+    groups = release_groups(config, info)
+    return jobfiles.running(config) if groups and "jobs" in groups else []
+
+
+def held_line(config, release, running):
+    """What a release that waits for running jobs says; with auto_update on, also on the Update button (autoWait)."""
+    why = jobfiles.why(running)
+    if config.get("auto_update"):
+        wait_auto(config, release, why, jobs=[jobfiles.named(job) for job in running])
+    return f"{release} found · not installed now: {why} · it installs when that ends, or press Update"
+
+
+def hold(config, info, jobs):
+    """apply()'s result when the release must not install now, else None. Only a release in_the_way() of jobs is held,
+    by `jobs`: "wait" (the automatic update, Check for updates: tried again by itself), "ask" (Update: the page asks
+    first, what it says in "ask"), "finish" (installs; the jobs end on this version's files, jobfiles.keep()), "stop"
+    (stops the passes first, then as "finish")."""
+    running = in_the_way(config, info)
+    if running and jobs in ("finish", "stop"):
+        try:
+            if any(job["kept"] for job in (jobfiles.stop(config, running) if jobs == "stop" else running)):
+                jobfiles.keep(config, info["version"])
+        except OSError as failure:
+            return {"ok": False, "message": f"not updated: the running jobs' files could not be kept ({failure})"}
+    if not running or jobs in ("finish", "stop"):
+        return None
+    if jobs == "wait":
+        return {"ok": False, "waits": True, "message": held_line(config, info["newVersion"], running)}
+    return {"ok": False, "message": f"{info['newVersion']} not installed yet: {jobfiles.why(running)}", "ask": {
+        "release": info["newVersion"], "from": info["version"], "running": [jobfiles.row(job) for job in running],
+        "changes": [jobfiles.WORDS[name] for name in release_groups(config, info)]}}
 
 
 def first_change(commit="HEAD"):
@@ -883,15 +901,16 @@ def next_look(config):
     return min(prwatch.check_every(config) or prwatch.RELEASE_LOOK, prwatch.RELEASE_LOOK)
 
 
-def wait_auto(config, release, why, after=None):
+def wait_auto(config, release, why, after=None, jobs=None):
     """An automatic update of `release` that does not install now and is tried again by itself: update.json's
-    autoWait {release, why, at, next} (the Update button and its dialog say it; an older result is spent), and one
-    actions.log line the first time per release and reason. `after`: seconds to the next try (default: next_look)."""
+    autoWait {release, why, at, next, jobs} (the Update button and its dialog say it; an older result is spent), and
+    one actions.log line the first time per release and reason. `after`: seconds to the next try (default:
+    next_look); `jobs`: the running jobs it waits for, by name (jobfiles.named)."""
     saved = read_state(config).get("autoWait") or {}
     if (saved.get("release"), saved.get("why")) != (release, why):
         log_action(config, f"auto-update of {release} not now: {why}")
     later = datetime.now(timezone.utc) + timedelta(seconds=after or next_look(config))
-    remember(config, autoResult=None, autoWait={"release": release, "why": why, "at": now(),
+    remember(config, autoResult=None, autoWait={"release": release, "why": why, "at": now(), "jobs": jobs,
                                                 "next": later.strftime("%Y-%m-%dT%H:%M:%SZ")})
 
 
@@ -899,9 +918,9 @@ def auto(config):
     """One automatic update attempt. Returns {"action": "none"|"deferred"|"busy"|"updated"|"unfinished"|"refused",
     "message"}. Tries each release once: a refusal (local changes, diverged) is not retried until a newer release,
     and the Update button stays, with the reason. "deferred": not now, tried again by itself, with no notification:
-    a review runs, or a failure that may pass by itself (a fetch, the app's download or its checks; again after
-    RETRY), its reason in autoWait (wait_auto); or its DMG went after the look (no update until a look finds it
-    whole). "busy": another update (Update on the dashboard) holds the lock: it installs, and says how it went;
+    a running job uses what it changes (hold()), or a failure that may pass by itself (a fetch, the app's download
+    or its checks; again after RETRY), its reason in autoWait (wait_auto); or its DMG went after the look (no update
+    until a look finds it whole). "busy": another update (Update on the dashboard) holds the lock: it installs, and says how it went;
     nothing is recorded or sent here."""
     if not config.get("auto_update"):
         return {"action": "none", "message": "auto_update is off"}
@@ -917,12 +936,9 @@ def auto(config):
     later = saved.get("autoRetry") or {}
     if later.get("release") == release and age(later["at"]) < RETRY:
         return {"action": "deferred", "message": f"{release} is tried again {RETRY // 60} min after the last try"}
-    if review_running():
-        wait_auto(config, release, "a review is running")
-        return {"action": "deferred", "message": "a review is running; trying again at the next check"}
-    result = apply(config, how="auto-updated")
-    if result.get("busy"):
-        return {"action": "busy", "message": result["message"]}
+    result = apply(config, how="auto-updated", jobs="wait")
+    if result.get("busy") or result.get("waits"):          # waits: a job uses what it changes (autoWait says it)
+        return {"action": "busy" if result.get("busy") else "deferred", "message": result["message"]}
     done = bool(result.get("ok") and result.get("updated"))
     title = config.get("title") or "PR watch"
     if done:
@@ -976,22 +992,6 @@ def new_release(release):
     if tags and release_key(release) <= release_key(tags[0]):
         return f"{release} is not newer than {tags[0]}, the newest release"
     return None
-
-
-def cut(text, release, day):
-    """bin/release.sh's changelog step on the text of CHANGELOG.md: (the new text, the release notes). Its first
-    section must be "## Unreleased" and say something: that heading becomes "## <release> · <day>", and what is
-    under it (the ### changes) stays, and is the notes."""
-    lines = text.split("\n")
-    top = next((i for i, line in enumerate(lines) if line.startswith("## ")), None)
-    if top is None or not UNRELEASED.match(lines[top]):
-        raise ValueError('CHANGELOG.md does not start with a "## Unreleased" section: add the changes there')
-    end = next((i for i in range(top + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
-    notes = "\n".join(lines[top + 1:end]).strip()
-    if not notes:
-        raise ValueError('the "## Unreleased" section of CHANGELOG.md is empty')
-    lines[top] = f"## {release} · {day}"
-    return "\n".join(lines), notes + "\n"
 
 
 def changed(old, new, *paths):

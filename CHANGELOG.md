@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.57.0 · 2026-10-03
 
 ### Open channel: the review that found the problems talks to the session that fixes them
 - **Added** Open channel on a My PRs card with open findings, next to Copy all as prompt (on the Mac only): it writes

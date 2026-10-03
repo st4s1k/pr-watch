@@ -1616,13 +1616,21 @@ class IntervalPresets(unittest.TestCase):
         code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 60})
         self.assertEqual((code, answer["message"], self.saved(), self.reloads(before)), (200, "checking every 1 min", 60, []))
 
-    def test_only_the_presets_are_taken(self):
+    def test_a_duration_is_taken_only_within_settings_rule(self):
         before = len(self.box.launchctl())
-        for seconds in (120, 30, "300", True, None, "0", False, -60):
+        for seconds in (20, "300", True, None, "0", False, -60):
             code, answer = self.api.call("/api/action", {"action": "interval", "seconds": seconds})
-            self.assertEqual(code, 400, (seconds, answer))
-            self.assertIn("not a preset", answer["message"])
+            self.assertEqual((code, answer["message"]), (400, "at least 30 seconds, or Manual"), seconds)
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 30, "after": True})
+        self.assertEqual((code, answer["message"]), (400, "at least 1 min, or Manual"))
         self.assertEqual((self.saved(), self.job()["StartInterval"], self.reloads(before)), (60, 10, []))
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 7200})
+        self.assertEqual((code, answer["message"], self.saved()), (200, "checking every 2 h", 7200))
+        self.assertEqual(answer["status"]["watcher"]["interval"], 7200)
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 5400, "after": True})
+        self.assertEqual((code, answer["message"]), (200, "after hours: checking every 90 min"))
+        self.assertEqual(json.load(open(self.box.config))["after_hours_interval"], 5400)
+        self.assertEqual(answer["status"]["watcher"]["intervalRules"]["after"]["least"], 60)
 
     def test_manual_takes_the_schedule_away_and_a_preset_brings_it_back(self):
         before = len(self.box.launchctl())
@@ -1911,7 +1919,8 @@ class WorkingHours(unittest.TestCase):
         self.assertEqual(answer["status"]["watcher"]["afterHours"]["every"], 3600)
 
     def test_the_pills_after_hours_part_sets_after_hours_interval(self):
-        """The pill's after-hours part writes after_hours_interval (any preset, 1 min too; 0: Manual after hours),
+        """The pill's after-hours part writes after_hours_interval (a preset or a duration within Settings' rule;
+        0: Manual after hours),
         never check_interval; nothing is reloaded."""
         checks(self.box, finished=utc("2026-09-25T12:00:00Z"))   # 21:00 in Tokyo: after hours
         with open(self.box.config) as source:
@@ -1923,8 +1932,8 @@ class WorkingHours(unittest.TestCase):
             with open(self.box.config) as source:
                 saved = json.load(source)
             self.assertEqual((saved["after_hours_interval"], saved["check_interval"]), (seconds, interval))
-        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 120, "after": True})
-        self.assertEqual(code, 400, "only the pill's presets")
+        code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 45, "after": True})
+        self.assertEqual((code, answer["message"]), (400, "at least 1 min, or Manual"), "Settings' rule")
 
 
 class ReviewSettings(unittest.TestCase):

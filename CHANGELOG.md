@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The panel's picker menu gets the dashboard's pieces
+- **Changed** The menu-bar panel's picker menu: Working hours with its switch and times on one row, then "During
+  hours" and "After hours" ("Check every" with the hours off), each list on one line (manual 1m 5m 15m 30m 1h).
+- **Added** A "– h –– m" field after each list for any other interval: Enter saves it, the picker says it ("every
+  2h") and the field shows it outlined; under its minimum the rule shows in red, as in Settings.
+- **Changed** Picking an interval takes any value that keeps Settings' rule, not only the presets.
+
 ## v1.66.0 · 2026-10-03
 
 ### What's new shows every release since you last saw it, and older ones on request

@@ -775,7 +775,8 @@ shipped is in `CHANGELOG.md`.
   by about 8 KB for Rebase now (`ui/rebase/`: its question, Rebase all, the panel's row), the same reasons; and by
   about 4 KB for the start guard (`startguard.js`): it must run before every other script, so it cannot load later;
   and by about 5 KB for What's new's Earlier releases (`ui/whatsnew/`, with the release notes it took out of
-  index.html): a component is always served, and the update dialog shows its notes at once.
+  index.html): a component is always served, and the update dialog shows its notes at once; and by about 10 KB for
+  the panel's picker menu (`ui/pickmenu/`, `ui/duration/`): a component is always served, and the menu opens at once.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

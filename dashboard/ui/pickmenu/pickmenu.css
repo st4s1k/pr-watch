@@ -1,0 +1,22 @@
+/* The panel's picker menu (ui/pickmenu/pickmenu.js): 280 px, right-aligned under the joined shape; every list on one
+   line. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  body.panel #everyMenu { left: auto; right: 10px; top: calc(100% - 2px); width: 280px; box-sizing: border-box; padding: 9px 12px 10px;
+    border-radius: var(--radius-m); }
+  .pm-frame { width: 280px; box-sizing: border-box; padding: 9px 12px 10px; }
+  .pm-list .dur { margin-left: 4px; }
+  .pm-hours { display: flex; align-items: center; gap: var(--space-s); min-height: 22px; font-size: 11.5px; font-weight: 650;
+    color: var(--muted); white-space: nowrap; }
+  .pm-hours .switch .track { transform: scale(.8); }
+  .pm-times { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--text); font-weight: 500; }
+  .pm-off { margin-left: auto; font-size: 10px; font-weight: 500; }
+  .pm input.pm-time { box-sizing: border-box; margin: 0; border: 0; border-radius: 5px; background: var(--bg);
+    box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; text-align: center;
+    width: 46px; padding: 2px 0; font-size: 12px; }
+  .pm-sep { height: 1px; background: var(--line); margin: 8px 0 4px; box-shadow: -12px 0 0 var(--line), 12px 0 0 var(--line); }   /* full width, never wider than the menu */
+  .pm-head { margin: 5px 0 2px; font-size: 11px; font-weight: 650; color: var(--muted); }
+  .pm-list { display: flex; flex-wrap: wrap; align-items: center; }
+  .pm-list > span[role=menu] { display: flex; flex-wrap: nowrap; }
+  .pm-list button { width: auto; padding: 2px 4px; border-radius: 5px; font-size: 11.5px; font-weight: 550; color: var(--text); }
+  .pm-list button.sel { background: var(--hl-bg); color: var(--hl); font-weight: 650; }
+}

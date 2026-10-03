@@ -1,0 +1,15 @@
+/* duration: "– h –– m" (ui/duration/duration.js). Flat selectors: the app's lowest macOS (13.0) has no CSS nesting
+   before Safari 16.5 */
+@layer components {
+  .dur-frame { padding: var(--space-s); }
+  .dur { display: inline-flex; align-items: baseline; gap: 1px; padding: 1px 4px; border-radius: 6px; background: var(--bg);
+    box-shadow: inset 0 0 0 1px var(--line); font-size: 11.5px; }
+  .dur.lit { box-shadow: inset 0 0 0 1.5px var(--green); }
+  .dur.bad { box-shadow: inset 0 0 0 1.5px var(--red); }
+  .dur input { box-sizing: border-box; width: 14px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none;
+    color: var(--text); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+  .dur input.dur-m { width: 18px; }
+  .dur input::placeholder { color: var(--muted); }
+  .dur u { text-decoration: none; color: var(--muted); font-size: 10.5px; margin: 0 2px 0 1px; }
+  .dur-err { flex-basis: 100%; margin-top: 3px; color: var(--red); font-size: 11px; }
+}

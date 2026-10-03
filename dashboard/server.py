@@ -82,7 +82,8 @@ keeps it up while someone looks at it.
                            {"action": "mark-finding", "repo": "<short name>", "pr": <number>, "id": "f2",
                             "mark": "done"|"not relevant"|""}: one finding of a private review marked on that page
                            ("": open again), or
-                           {"action": "interval", "seconds": 0|60|300|900|1800|3600}: a header preset; sets
+                           {"action": "interval", "seconds": 0|60|…}: a header preset or the panel's duration (Settings'
+                           rule, intervals.py); sets
                            check_interval in config.json, which the watcher reads at its next start ("checking
                            every 5 min"; one that runs another copy is left there). 0 is Manual, and a new plist
                            reloaded like a Settings save: the LaunchAgent gets no check at load, and its starts
@@ -278,6 +279,7 @@ import rebasenow  # noqa: E402
 import refs  # noqa: E402
 import selfreview  # noqa: E402
 import setup  # noqa: E402
+import intervals  # noqa: E402
 import skillsync  # noqa: E402
 import stream  # noqa: E402
 import sessionlog  # noqa: E402
@@ -300,7 +302,6 @@ ACTIONS = {"run": "run", "shutdown": "shutdown", "power-on": "power-on",
            "auto-rebase-on": "auto-rebase-on", "auto-rebase-off": "auto-rebase-off"}
 REPO_ACTIONS = {"repo-auto-review-on": "auto-review-on", "repo-auto-review-off": "auto-review-off",
                 "repo-auto-rebase-on": "auto-rebase-on", "repo-auto-rebase-off": "auto-rebase-off"}
-INTERVAL_PRESETS = (0, 60, 300, 900, 1800, 3600)    # the header's Manual (0) 1m 5m 15m 30m 1h
 PLIST_KEYS = ("label", "state_dir", "check_interval")   # the settings the watcher's plist is made of (render_plist)
 SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
 PRESETS_FILE = os.environ.get("PR_WATCH_PRESETS") or os.path.join(REPO_DIR, "presets", "default-presets.json")
@@ -459,6 +460,7 @@ def watcher(config=None):
     return {"running": running, "installed": os.path.exists(PLIST), "elsewhere": prwatch.watcher_elsewhere(config),
             "lastCheck": last, "lastFinished": prwatch.read_health(config).get("finishedAt"), "lastEnd": end,
             "secondsAgo": ago, "interval": prwatch.interval_of(config), "checking": checking, "afterHours": slow,
+            "intervalRules": intervals.rules(),
             "off": prwatch.off_state(config), "pauseNote": prwatch.pause_note(config),
             "asked": os.path.exists(os.path.join(WATCH_DIR, prwatch.CHECK_NOW_FILE)),
             "notify": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-notify"))}
@@ -1605,7 +1607,7 @@ def menu_summary():
     since = (w["off"] or {}).get("since")                # the icon's tooltip: "shut down since 21:50"
     return {"configured": config_exists(), "off": bool(w["off"]), "paused": False,   # an app from before needs it
             "since": prwatch.when(since) if since else None, "manual": not w["interval"], "checking": w["checking"],
-            "interval": w["interval"], "presets": [{"seconds": s, "text": every_text(s)} for s in INTERVAL_PRESETS],
+            "interval": w["interval"], "presets": [{"seconds": s, "text": intervals.text(s)} for s in intervals.PRESETS],
             "critical": prwatch.errors_summary(WATCH_DIR)["worst"] == "critical",
             "yourTurn": sum(1 for key in waiting if key not in reviewing),
             "running": [key.replace("#", " #") for key in running],
@@ -1934,26 +1936,17 @@ def support_info():
     return support.read(SUPPORT_FILE)
 
 
-# ---------- the check interval presets in the header ----------
-
-def every_text(seconds):
-    """60 -> "1 min", 3600 -> "1 h", 0 -> "manual"."""
-    seconds = int(seconds)
-    if not seconds:
-        return "manual"
-    if seconds % 3600 == 0:
-        return f"{seconds // 3600} h"
-    return f"{seconds // 60} min" if seconds % 60 == 0 else f"{seconds} s"
-
+# ---------- the check interval: the header's presets, the panel's duration (intervals.py) ----------
 
 def set_after_interval(seconds):
     """The chip's pill, its after-hours part: after_hours_interval in config.json (0: Manual, only Check now checks
     outside the working hours). The watcher reads it at each start: nothing to reload. Returns (ok, message)."""
-    if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in INTERVAL_PRESETS:
-        return False, "not a preset: " + ", ".join(every_text(s) for s in INTERVAL_PRESETS)
+    refused = intervals.refused("after_hours_interval", seconds)
+    if refused:
+        return False, refused
     if not config_exists():
         return False, "no config.json yet: run the setup first"
-    every = "after hours: " + (f"checking every {every_text(seconds)}" if seconds else "manual, only Check now checks")
+    every = "after hours: " + (f"checking every {intervals.text(seconds)}" if seconds else "manual, only Check now checks")
     if prwatch.after_hours_every(prwatch.load()) == seconds and "after_hours_interval" in prwatch.read_raw():
         return True, every
     if DRY_RUN:
@@ -1970,12 +1963,13 @@ def set_interval(seconds):
     rewrites and reloads the LaunchAgent the way a Settings save does it (follow_config; not installed: only the
     config; running another copy: left there). 0 is Manual; an interval picked in Manual also checks at once (Check
     now's flag), unless shut down. Returns (ok, message)."""
-    if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in INTERVAL_PRESETS:
-        return False, "not a preset: " + ", ".join(every_text(s) for s in INTERVAL_PRESETS)
+    refused = intervals.refused("check_interval", seconds)
+    if refused:
+        return False, refused
     if not config_exists():
         return False, "no config.json yet: run the setup first"
     old = prwatch.load()
-    every = f"checking every {every_text(seconds)}" if seconds else "manual checking"
+    every = f"checking every {intervals.text(seconds)}" if seconds else "manual checking"
     installed = os.path.exists(os.path.join(HOME, "Library", "LaunchAgents", old["label"] + ".plist"))
     if old["check_interval"] == seconds:                  # not int(): one written by hand may not be a number
         return True, every
@@ -2032,7 +2026,7 @@ def follow_config(old, config):
     except OSError:
         same = False
     if same and (prwatch.agent_loaded(old["label"]) or prwatch.off_state(config)):
-        return [f"checking every {every_text(config['check_interval'])}, no reload needed"]
+        return [f"checking every {intervals.text(config['check_interval'])}, no reload needed"]
     return reload_agent(old["label"], config)
 
 
@@ -2455,10 +2449,10 @@ def apply_preset(config, preset):
         before = prwatch.DEFAULTS["check_interval"] if before in (None, "") else before
         if before != preset["check_interval"]:
             try:
-                said = every_text(before)
+                said = intervals.text(before)
             except (TypeError, ValueError):
                 said = str(before)
-            settings.append({"what": "Check PRs every", "from": said, "to": every_text(preset["check_interval"])})
+            settings.append({"what": "Check PRs every", "from": said, "to": intervals.text(preset["check_interval"])})
             merged["check_interval"] = preset["check_interval"]
     if preset.get("jira_team") and not str(merged.get("jira_team") or "").strip():
         settings.append({"what": "Jira team", "from": "none", "to": preset["jira_team"]})

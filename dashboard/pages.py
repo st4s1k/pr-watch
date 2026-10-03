@@ -10,8 +10,10 @@ from html import escape
 HERE = os.path.dirname(os.path.abspath(__file__))
 VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks and htm (MIT, Apache-2.0): ~5 KB gzip
 UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones before it
-         "ui/repos/repos.js", "ui/updatejobs/updatejobs.js", "ui/rebase/rebase.js", "ui/whatsnew/whatsnew.js")
-UI_CSS = ("ui/repos/repos.css", "ui/updatejobs/updatejobs.css", "ui/rebase/rebase.css", "ui/whatsnew/whatsnew.css")
+         "ui/repos/repos.js", "ui/updatejobs/updatejobs.js", "ui/rebase/rebase.js", "ui/whatsnew/whatsnew.js",
+         "ui/duration/duration.js", "ui/pickmenu/pickmenu.js")
+UI_CSS = ("ui/repos/repos.css", "ui/updatejobs/updatejobs.css", "ui/rebase/rebase.css", "ui/whatsnew/whatsnew.css",
+          "ui/duration/duration.css", "ui/pickmenu/pickmenu.css")
 COMMON_CSS = ("common.css", "native.css")              # every page: the shared look, then the Mac app's feel
 COMMON_JS = ("common.js", "native.js")
 

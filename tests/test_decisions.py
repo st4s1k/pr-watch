@@ -1982,9 +1982,9 @@ class PageRequestFails(unittest.TestCase):
 
 class IntervalWords(unittest.TestCase):
     def test_presets_in_words(self):
-        self.assertEqual([server.every_text(s) for s in server.INTERVAL_PRESETS],
+        self.assertEqual([server.intervals.text(s) for s in server.intervals.PRESETS],
                          ["manual", "1 min", "5 min", "15 min", "30 min", "1 h"])
-        self.assertEqual(server.every_text(90), "90 s")
+        self.assertEqual(server.intervals.text(90), "90 s")
 
 
 class TeamPresets(unittest.TestCase):

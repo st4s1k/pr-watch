@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.62.0 · 2026-10-03
 
 ### Feels like a Mac app, not a web page in a window
 - **Added** The app's menus are a Mac app's: Check for Updates… in the PR Watch menu, Find… (⌘F) in Edit, View with

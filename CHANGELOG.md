@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.58.0 · 2026-10-03
 
 ### A conflict with main gets a short pass that suggests the resolution
 - **Added** When main moves, the watcher's check tries each open PR's merge into main itself, in pr-watch's own

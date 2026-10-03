@@ -30,7 +30,6 @@ With automatic review on, every PR of yours (a draft too) is reviewed here, and 
 title or description (news()):
 decided as an event (the working hours, the size and daily limits, its repo's Auto review), and counted then.
 """
-import fcntl
 import hashlib
 import json
 import os
@@ -40,6 +39,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 import prwatch  # noqa: E402
+from filelock import locked  # noqa: E402
 
 FOLDER = "self-review"
 MARKS = ("", "done", "not relevant")
@@ -109,22 +109,6 @@ def draft_path(config, repo_name, number):
 def start_path(config, repo_name, number):
     """The head self-start printed: self-end records that head, and only a draft of it."""
     return os.path.join(folder(config, repo_name), f"{int(number)}.start.json")
-
-
-class locked:
-    """One writer of a PR's record at a time: a pass's end, a mark from the page, the watcher's pushSeen."""
-
-    def __init__(self, path):
-        self.path = path + ".lock"
-
-    def __enter__(self):
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        self.handle = open(self.path, "w")
-        fcntl.flock(self.handle, fcntl.LOCK_EX)
-
-    def __exit__(self, *failure):
-        fcntl.flock(self.handle, fcntl.LOCK_UN)
-        self.handle.close()
 
 
 def read(config, repo_name, number):
@@ -378,9 +362,9 @@ def seen_path(config, repo_name, number):
 
 
 def news(config, repo, number, head, text=None):
-    """The watcher saw `head` (and the title and description hashed to `text`) on a PR of yours: "new" once per head
-    while it was never reviewed here (a new PR, or one open before this rule came: each gets its first private
-    review), "pushed" once per head when it was reviewed here before at another head (a new push is reviewed again),
+    """The watcher (or the dashboard's read, text None) saw `head` (and the title and description hashed to `text`)
+    on a PR of yours: "new" once per head while it was never reviewed here (a new PR, or one open before this rule
+    came: each gets its first private review), "pushed" once per head when it was reviewed here before at another head (a new push is reviewed again),
     "edited" once per text when it was reviewed at this head with another title or description (an edit is reviewed
     again, as a push), else None. A record without its text takes this one, unchanged. Records what it saw, so the
     next check does not ask again."""
@@ -401,20 +385,25 @@ def news(config, repo, number, head, text=None):
                 record["textSeen"] = text
                 prwatch.write_json(path, record)
                 return "edited"
-            if record.get("pushSeen") == head:
-                return None
+        what = unseen(config, repo["name"], number, head)
+        if what == "pushed":
             record["pushSeen"] = head
             prwatch.write_json(path, record)
-            return "pushed"
-        seen = seen_path(config, repo["name"], number)
-        try:
-            with open(seen) as source:
-                if (json.load(source) or {}).get("head") == head:
-                    return None
-        except (OSError, ValueError, AttributeError):
-            pass
-        prwatch.write_json(seen, {"head": head})
-    return "new"
+        elif what == "new":
+            prwatch.write_json(seen_path(config, repo["name"], number), {"head": head})
+    return what
+
+
+def unseen(config, repo_name, number, head):
+    """What news() says of `head` alone, without recording it: "new", "pushed" or None (the dashboard's cards ask)."""
+    record = read(config, repo_name, number)
+    if record and record.get("head"):
+        return None if head.startswith(record["head"]) or record.get("pushSeen") == head else "pushed"
+    try:
+        with open(seen_path(config, repo_name, number)) as source:
+            return None if (json.load(source) or {}).get("head") == head else "new"
+    except (OSError, ValueError, AttributeError):
+        return "new"
 
 
 def prompt(config, repo, number, session, name, limit, stay, here):

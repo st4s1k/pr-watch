@@ -270,8 +270,8 @@ import qr  # noqa: E402
 sys.path.insert(0, HERE)
 import pages  # noqa: E402
 import support  # noqa: E402
-import conflicts  # noqa: E402
 import looks  # noqa: E402
+import mine  # noqa: E402
 import newcode  # noqa: E402
 import pagestart  # noqa: E402
 import rebase  # noqa: E402
@@ -1278,6 +1278,7 @@ def refresh():
     try:
         try:
             data, error = github(), None
+            hand_over(data)
         except Exception as failure:                     # keep the last good data, show the error
             data, error = None, str(failure)
             if not stopping(failure):
@@ -1423,7 +1424,8 @@ def status(fresh=False):
         background.settle_channels(config, prwatch.clock(), gone_channels(config, repos))
     except Exception as failure:
         report("background reviews", "warning", f"The channels' turn failed: {failure}", traceback.format_exc())
-    data["myPrs"] = my_prs(config, repos, sessions, reopened)
+    data["myPrs"] = mine.cards(config, repos, sessions,
+                               lambda name, number: past_of(config, reopened, name, number, sessions))
     settings = config["auto_review"]
     data["autoRebase"] = dict(rebasenow.state(config), on=rebase.on(config))   # and Rebase now's run
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
@@ -1459,44 +1461,6 @@ def status(fresh=False):
                  "errors": errors_badge(), "notices": recent_notices(), "configProblem": config_problem(),
                  "ui": ui_read(), "whatsNewSeen": whatsnew.last_seen(WATCH_DIR)})
     return data
-
-
-def my_prs(config, repos, sessions, reopened=None):
-    """The My PRs page: your open PRs in the watched repos (read with the others, no GitHub call of its own), each
-    with its private review (bin/selfreview.py: findings, fixed, marks), whether that review is of its head and of
-    the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
-    this read never reads the descriptions), and its pass running or in line. Nothing of it is on GitHub."""
-    found = []
-    for repo in repos:
-        records = selfreview.records(config, repo["name"])
-        rebased = rebase.results(config, repo["name"])
-        for pr in repo.get("mine") or []:
-            key, record = f"{repo['name']}#{pr['number']}", records.get(pr["number"])
-            conflict = conflicts.card(config, repo["name"], pr["number"], pr["head"])   # the conflict check's
-            if conflict and not pr.get("behindMain"):    # trial merge: in conflict before GitHub says so
-                pr = dict(pr, behindMain={"branch": conflict["branch"], "main": conflict["main"], "forked": None,
-                                          "conflicts": True, "url": None})
-            found.append(dict(pr, repo=repo["name"], conflict=conflict, review=record, background=sessions["sessions"].get(key),
-                              past=past_of(config, reopened or {}, repo["name"], pr["number"], sessions),
-                              queued=sessions["queue"].get(key), conflictQueued=sessions.get("conflicts", {}).get(key), stale=bool(repo.get("stale")),
-                              current=selfreview.current(record, pr["head"])
-                              and not selfreview.edited(record, pr["head"]),
-                              edited=selfreview.edited(record, pr["head"]),
-                              rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
-                              channel=channel_of(config, repo["name"], pr["number"])))
-    return found
-
-
-def channel_of(config, repo_name, number):
-    """The card's channel (bin/channel.py), with whether the review's session that joined still runs (a new pass in
-    its tmux name is another session)."""
-    found = channel.state_of(config, repo_name, number)
-    if found:
-        tmux, session = found.pop("tmux"), found.pop("session")
-        if found.get("joined"):
-            found["answering"] = bool(tmux and session) and background.session_at(config, tmux) == session \
-                and background.alive(tmux)
-    return found
 
 
 def gone_channels(config, repos):
@@ -1786,12 +1750,28 @@ def review_now(name, number, turn=None, mine=False):
     return ok, message, config if start else None
 
 
+def hand_over(data):
+    """A read's own PRs that need a private review, queued before the page sees them (dashboard/mine.py), and started
+    when a slot is free. What fails goes to errors.log; the read stands."""
+    try:
+        config = settings_now()
+        said = mine.hand_over(config, data["repos"])
+    except Exception as failure:
+        report("background reviews", "error", f"Your PRs' private reviews were not queued: {failure}",
+               traceback.format_exc(), "The watcher's next check queues them.")
+        return
+    background.tell(config, said)
+    if said:
+        threading.Thread(target=start_review, args=(config,), daemon=True).start()
+
+
 def start_review(config):
-    """background.start_now() for Review now; what fails there it reports itself, the rest goes to errors.log here."""
+    """background.start_now() after Review now or a read's hand-over; what fails there it reports itself, the rest
+    goes to errors.log here."""
     try:
         background.start_now(config)
     except Exception as failure:
-        report("background reviews", "error", f"Review now: the start failed: {failure}", traceback.format_exc(),
+        report("background reviews", "error", f"A background review did not start: {failure}", traceback.format_exc(),
                "The PR stays queued: the next check starts it.")
 
 

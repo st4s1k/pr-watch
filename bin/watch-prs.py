@@ -134,7 +134,6 @@ State: <state_dir>/review/<name>.json: per PR the head and the time of the mark 
 "threads" {open: n, resolved: [thread ids]}, the reviewer's threads at the mark.
 PR_WATCH_NOW=<ISO stamp, or a file holding one> fixes the clock of claim, heartbeat and owner (the tests).
 """
-import fcntl
 import glob
 import json
 import os
@@ -147,6 +146,7 @@ from datetime import datetime, timedelta, timezone
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
+from filelock import locked  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import refs  # noqa: E402
@@ -159,25 +159,6 @@ def load(path):
             return json.load(state)
     except (OSError, ValueError):
         return {}
-
-
-class locked:
-    """Serialises every read-modify-write of a state file. `check` runs under launchd every minute
-    while a review session marks PRs; without the lock a check that loaded the file before a mark
-    saved it again after, and the mark was lost."""
-
-    def __init__(self, path):
-        self.lock_path = path + ".lock"
-
-    def __enter__(self):
-        os.makedirs(os.path.dirname(os.path.abspath(self.lock_path)), exist_ok=True)
-        self.handle = open(self.lock_path, "w")
-        fcntl.flock(self.handle, fcntl.LOCK_EX)
-        return self
-
-    def __exit__(self, *exc):
-        fcntl.flock(self.handle, fcntl.LOCK_UN)
-        self.handle.close()
 
 
 def save(path, state):

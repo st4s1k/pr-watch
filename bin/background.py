@@ -153,6 +153,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import channel  # noqa: E402
 import conflicts  # noqa: E402
+from filelock import locked  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 import refs  # noqa: E402
@@ -264,23 +265,6 @@ def session_name(repo_name, number):
 
 def home(config, *parts):
     return os.path.join(config["state_dir"], "background", *parts)
-
-
-class locked:
-    """One writer at a time: the watcher, the dashboard's Stop and a session's release all change these files."""
-
-    def __init__(self, path):
-        self.lock_path = path + ".lock"
-
-    def __enter__(self):
-        os.makedirs(os.path.dirname(self.lock_path), exist_ok=True)
-        self.handle = open(self.lock_path, "w")
-        fcntl.flock(self.handle, fcntl.LOCK_EX)
-        return self
-
-    def __exit__(self, *exc):
-        fcntl.flock(self.handle, fcntl.LOCK_UN)
-        self.handle.close()
 
 
 def load(path, default):
@@ -2257,12 +2241,12 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
 
 
 def pushed_mine(config, repo, number, head, lines, text=None):
-    """The watcher saw `head` on a PR of yours: one never reviewed in private (a new PR, or one open before), one
-    reviewed before at another head (a push) or with another title or description (`text`, selfreview.text_hash(): an
-    edit, taken as a push) goes in line (with automatic review on), decided as an event: the
-    working hours, the size and daily limits, its repo's Auto review, counted when it is decided "auto". Once per
-    head; one never reviewed whose private review runs or was asked for (Review now) is left as it is, one in line
-    already takes the new head as a push. Returns what to log."""
+    """The watcher, or the dashboard's read (dashboard/mine.py, text None), saw `head` on a PR of yours: one never
+    reviewed in private (a new PR, or one open before), one reviewed before at another head (a push) or with another
+    title or description (`text`, selfreview.text_hash(): an edit, taken as a push) goes in line (with automatic
+    review on), decided as an event: the working hours, the size and daily limits, its repo's Auto review, counted
+    when it is decided "auto" (once while it waits in line). Once per head; one never reviewed whose private review
+    runs or was asked for (Review now) is left as it is, one in line already takes the new head. Returns the log."""
     if not active(config)[0]:
         return []
     what = selfreview.news(config, repo, number, head, text)
@@ -2270,16 +2254,16 @@ def pushed_mine(config, repo, number, head, lines, text=None):
         return []
     key, tag = f"{repo['name']}#{number}", f"{repo['name']} PR {number}"
     event = "title or description edited" if what == "edited" else f"pushed {head[:7]}"
+    waiting = (found := listing(config))["queue"].get(key)
     if what == "new":
-        found = listing(config)
-        waiting = found["queue"].get(key)
         if (waiting or {}).get("asked") or (found["sessions"].get(key) or {}).get("phase") == "reviewing":
             return []
         event = event if waiting else "new PR"
     read = already_read(reads_now(config, repo["name"], number), head, text)   # kept, never shown (shown()): it
     auto, words = prwatch.review_decision(config, repo, lines)                 # runs only if that pass records nothing
     if auto:
-        prwatch.count_auto(config)
+        if (waiting or {}).get("why") != "auto":         # pushes into the entry in line: one pass, counted once
+            prwatch.count_auto(config)
         said = queue(config, repo, number, lines, "auto", private=True, pushed=True, head=head, text=text)
         return [(f"{tag}: {event}: " + ("the running review already reads it" if read else "private review queued"),
                  None)] + said

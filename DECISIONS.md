@@ -374,6 +374,13 @@ shipped is in `CHANGELOG.md`.
   3 × `quiet_minutes` after the first; a running one goes on; Review now does not wait; 0: no wait.
   Why: the maintainer, on a PR waiting 28 min: "this is waiting very long time"; behind it, four private reviews of
   one PR in 15 minutes, one per push, each on a head already left behind.
+- **A PR of yours is queued at the first look that sees it: the watcher's check or the dashboard's read.** The
+  dashboard's read of GitHub (every 20 s) hands a new PR or a push of yours to the watcher's decision
+  (`background.pushed_mine`: once per head, the same switches, limits and wait); the other's later look adds nothing.
+  Not in Manual or while shut down. Until then its card says "Starts by itself", with no Review now. Pushes into an
+  entry already queued count once against the daily limit: they make one pass.
+  Why: the maintainer: "there was a review now button, so why didn't it autoreview? why do I have to do it
+  manually?" (the page showed Review now for minutes before the watcher's check saw the new PR).
 - **On your own PRs, an edit of the title or description is new, as a push is.** The private review keeps their hash;
   an edit since gets the next private review (after the same wait) and allows Review now; a review from before the
   hash counts as unchanged. A finding about them shows under "The PR description". Others' PRs: unchanged.

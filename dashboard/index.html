@@ -821,7 +821,7 @@ body.panel.perr .perrview { display: block; }
 }
 /*{{UI_CSS}}*/
 </style>
-<script>/*{{COMMON_JS}}*/</script>
+<script>/*{{START_GUARD}}*/</script><script>/*{{COMMON_JS}}*/</script>
 <script>/*{{UI_JS}}*/</script>
 </head>
 <body>
@@ -897,7 +897,7 @@ body.panel.perr .perrview { display: block; }
     </span></div>
 
   <div class="grid">
-    <div class="cover" id="cover" hidden><div class="coverbox"><span class="spin" id="coverSpin" aria-hidden="true"></span><span id="coverLine" role="status"></span><span class="sub" id="coverSub"></span><button id="coverRetry" hidden title="Read GitHub again now">Retry</button><button id="coverLog" hidden title="The dashboard's log, where it says why it stopped">Open the log</button></div></div>
+    <div class="cover" id="cover" hidden><div class="coverbox"><span class="spin" id="coverSpin" aria-hidden="true"></span><span id="coverLine" role="status"></span><span class="sub" id="coverSub"></span><button id="coverRetry" hidden title="Read GitHub again now">Retry</button><button id="coverLog" hidden title="The dashboard's log, where it says why it stopped">Open the log</button><button id="coverReload" hidden title="Load the page again">Reload</button></div></div>
     <div class="prsbox"><section id="prs" aria-label="Open PRs"></section></div>
     <div class="side">
       <section id="lineBox"><h2>Review queue</h2><div class="panel rline" id="lineList"></div></section>
@@ -1181,7 +1181,7 @@ function coverFacts() {                                // {line, sub, spin, retr
   return {line: slow ? "Reading GitHub… GitHub is slow to answer" : "Reading GitHub…", sub: lastRead, spin: true};
 }
 function renderCover() {
-  const f = coverFacts();
+  if (pageFailed()) return; const f = coverFacts();     // the start guard's line stays until the page starts
   $("cover").hidden = !f;
   document.body.classList.toggle("covered", !!f);       // the cards under it are blurred, not each greyed
   document.querySelector(".prsbox").inert = document.querySelector(".side").inert = !!f;   // nor reached by Tab
@@ -2289,7 +2289,7 @@ function render() {
   document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderLine(); store.put("repos", repoList.slice(state.repos || [], tab === "all" || tab === MINE_TAB ? null : tab, when, !!(state.autoRebase || {}).on)); renderTimeline(); rebaseUi.switches();
   renderCover(); if (tourShown()) tourExample();
   if (termNow) termNewer();
-  keepFocus(saved);
+  keepFocus(saved); pageStarted();                     // drawn once: the start guard is done
 }
 
 async function load() {
@@ -2306,7 +2306,7 @@ async function load() {
     // the panel just opened: an answer from the server's old cache keeps "Updating…" (its read of GitHub runs), asked again
     if (panelUpdating() && dataStale()) setTimeout(() => { if (!asleep() && !busy && !dialogBusy && !runBusy) load(); }, 1000);
     else panelOpened = 0;
-    if (state.configured === false && PANEL) { renderPanel(); return; }   // the panel says so, and links the setup
+    if (state.configured === false && PANEL) { renderPanel(); pageStarted(); return; }   // the panel says so, and links the setup
     if (state.configured === false) { location.href = "/setup" + Q; return; }
     const local = state.update && state.update.local;       // new code on disk (e.g. an automatic update): reload
     if (local && !firstLocal) firstLocal = local;

@@ -907,6 +907,20 @@ class Changes(unittest.TestCase):
         for wrong in ({}, {"ids": "abc"}, {"ids": [1]}):
             self.assertEqual(self.api.call("/api/errors/acknowledge", wrong)[0], 400, wrong)
 
+    def test_a_page_that_could_not_start_leaves_one_record(self):
+        """POST /api/page-error (dashboard/startguard.js): one record in Errors per distinct message, the page named."""
+        for _ in range(2):
+            code, answer = self.api.call("/api/page-error", {"message": "whileShown is not defined", "stack": "at load",
+                                                             "page": "dashboard"})
+            self.assertEqual((code, answer), (200, {"ok": True}))
+        self.api.call("/api/page-error", {"message": "no data 10 s after opening", "page": "panel"})
+        found = errors(self.box)
+        record = found["The page could not start: whileShown is not defined"]
+        self.assertEqual((record["source"], record["severity"], record["count"], record["detail"]),
+                         ("dashboard", "error", 2, "at load"))
+        self.assertIn("Reload", record["fixHint"])
+        self.assertIn("The menu-bar panel could not start: no data 10 s after opening", found)
+
     def test_a_settings_save_that_breaks_is_an_error(self):
         _, saved = self.api.call("/api/config")
         os.makedirs(self.box.config + ".bak.tmp")          # the backup cannot be written

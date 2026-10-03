@@ -3,7 +3,7 @@
 
 Usage:
     server.py                  start on 127.0.0.1 and print the URL
-    server.py --open           same, and open the browser; if a dashboard is already running, just open it
+    server.py --open           same, and open the browser; a dashboard already running on this code: just open it
     server.py --setup [--open] same, at the setup wizard (works before config.json exists)
 
 Every request needs the random token that is in the URL (?t=...), so no other site can read the status or
@@ -271,6 +271,8 @@ import pages  # noqa: E402
 import support  # noqa: E402
 import conflicts  # noqa: E402
 import looks  # noqa: E402
+import newcode  # noqa: E402
+import pagestart  # noqa: E402
 import rebase  # noqa: E402
 import rebasenow  # noqa: E402
 import refs  # noqa: E402
@@ -349,7 +351,7 @@ SAVED_PORT_WAIT = float(os.environ.get("PR_WATCH_PORT_WAIT") or 3)   # s a start
 TOKEN = os.environ.pop("PR_WATCH_DASH_TOKEN", "") or SAVED_TOKEN or secrets.token_urlsafe(18)
 SERVER = None
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
-RESTART = {"requested": threading.Event(), "handed_over": threading.Event()}
+RESTART = {"requested": threading.Event(), "handed_over": threading.Event(), "once": threading.Lock()}
 last_request = time.time()
 cache = {"at": 0.0, "began": 0.0, "data": None, "reading": None}   # at: the last read's end, began: its start;
                                                      # reading: when the read that runs now began (None: none runs)
@@ -1613,10 +1615,14 @@ def new_code_check(info):
     """After an automatic update (or a git pull) the code on disk is newer than this server: restart on the same
     port and token, so the page reconnects and then reloads with the new version. Not while the update still runs
     (its re-apply, maybe in this server: Update now restarts it once done)."""
-    if SERVER is not None and START_HEAD and info.get("local") and info["local"] != START_HEAD \
-            and not RESTART["requested"].is_set() and not update.installing_now(settings_now()):
+    if SERVER is not None and START_HEAD and info.get("local") and info["local"] != START_HEAD and may_restart():
         restart_after_update()
     return info
+
+
+def may_restart():
+    """Not twice, and not while the update still runs."""
+    return not RESTART["requested"].is_set() and not update.installing_now(settings_now())
 
 
 def update_info():
@@ -1894,9 +1900,13 @@ def run_check(timeout=150):
 # ---------- update, restart ----------
 
 def restart_after_update():
-    """Stops this server and starts the updated one on the same port and token (the page keeps its URL)."""
+    """Stops this server and starts the updated one on the same port and token (the page keeps its URL). Once: the
+    code loop, a page's read and Update now may all ask at the same moment."""
     port = SERVER.server_address[1]
-    RESTART["requested"].set()
+    with RESTART["once"]:
+        if RESTART["requested"].is_set():
+            return
+        RESTART["requested"].set()
 
     def hand_over():
         time.sleep(0.5)                                   # let the answer reach the page first
@@ -3558,6 +3568,9 @@ class Handler(BaseHTTPRequestHandler):
                        "It shows until this page closes; check that the state folder can be written.")
             self.send(200 if result["ok"] else 400, result)
             return
+        if path == "/api/page-error":                   # the page could not start (startguard.js)
+            self.send(200, pagestart.failed(request, report))
+            return
         if path == "/api/errors/acknowledge":
             result = acknowledge(request)
             self.send(200 if result["ok"] else 400, result)
@@ -3855,22 +3868,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200 if result.get("ok") else 400, result)
 
 
-def running_dashboard():
-    try:
-        with open(RUNFILE) as run:
-            info = json.load(run)
-        if info.get("repo", REPO_DIR) != REPO_DIR:        # another copy's server: that one shows its own files
-            return None
-        os.kill(info["pid"], 0)
-        status_url = info["url"].replace("/?t=", "/api/status?t=")
-        with urllib.request.urlopen(status_url, timeout=30) as answer:
-            if answer.status == 200:
-                return info["url"]
-    except Exception:
-        return None
-    return None
-
-
 def bind(port, wait=10.0):
     """The handed-over port can take a moment to free up after the old server closes it; so can the saved one, after
     a Quit or a restart (a page's theme and storage belong to its port). Tries `port` for `wait` s. Port 0: a new
@@ -3894,8 +3891,8 @@ def bind(port, wait=10.0):
 
 
 def save_address():
-    """pid, URL, port, token and this copy's folder in <state_dir>/.dashboard.json (mode 600: the URL carries the
-    token)."""
+    """pid, URL, port, token, this copy's folder and the code it runs in <state_dir>/.dashboard.json (mode 600: the
+    URL carries the token)."""
     if SERVER is None:
         return
     port = SERVER.server_address[1]
@@ -3903,7 +3900,7 @@ def save_address():
     old = os.umask(0o077)
     try:
         prwatch.write_json(RUNFILE, {"pid": os.getpid(), "url": f"http://127.0.0.1:{port}/?t={TOKEN}",
-                                     "port": port, "token": TOKEN, "repo": REPO_DIR})
+                                     "port": port, "token": TOKEN, "repo": REPO_DIR, "code": START_HEAD})
         os.chmod(RUNFILE, 0o600)
     finally:
         os.umask(old)
@@ -3971,7 +3968,9 @@ def main():
     global SERVER, START_HEAD
     opening = "--open" in sys.argv and not HANDOVER_PORT
     wizard = "--setup" in sys.argv or not config_exists()
-    existing = None if HANDOVER_PORT else running_dashboard()
+    START_HEAD = newcode.current(update.running)         # None: neither a git checkout nor the app, no restart
+    pids = os.path.join(WATCH_DIR, prwatch.DASHBOARDS)
+    existing = None if HANDOVER_PORT else newcode.reusable(RUNFILE, pids, REPO_DIR, update.running)
     if existing:
         target = existing.replace("/?t=", "/setup?t=") if wizard else existing
         if opening:
@@ -3987,12 +3986,11 @@ def main():
     SERVER = server
     save_address()
     registered = register_pid()
-    try:
-        START_HEAD = update.running()
-    except Exception:                                     # neither a git checkout nor the app: no restart on new code
-        START_HEAD = None
     url = f"http://127.0.0.1:{server.server_address[1]}/{'setup' if wizard else ''}?t={TOKEN}"
     threading.Thread(target=idle_stop, args=(server,), daemon=True).start()
+    if START_HEAD:                                        # new code on disk restarts it, also with no page open
+        threading.Thread(target=newcode.watch, args=(START_HEAD, update.running, may_restart, restart_after_update),
+                         daemon=True).start()
     if config_exists():
         pause_moved()
         threading.Thread(target=refresh, daemon=True).start()   # warm the cache while the browser opens

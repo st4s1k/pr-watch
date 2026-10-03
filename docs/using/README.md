@@ -51,6 +51,9 @@ The PRs, Repos and Recent blur, and a line over them says why:
 - **Reading GitHub…** (and **GitHub is slow to answer** after a minute).
 - **Can't reach github.com · VPN or network?**, with **Retry**.
 - **The dashboard is restarting…**; after 30 s **The dashboard stopped** (in the app, **Open the log**).
+- **The page could not start: …**, with **Reload**: the page met an error before its first data, or had none 10 s
+  after it opened. The error is also in Errors. In the app, a page that has no data 15 s after it loads is loaded once
+  more; if that fails too, the window says what is wrong, with **Reload** and **Open Errors** (the records as text).
 
 It goes the moment fresh data comes. The header, the controls and the tabs stay usable meanwhile. When GitHub fails,
 the cards stay as they were, greyed, "as of 14:01", also after the dashboard restarts.

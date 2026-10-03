@@ -1,5 +1,6 @@
 """The pages the dashboard serves, put together. Each HTML file gets the tokens (ui/tokens.css), the shared style and
-script (common.css, common.js; then native.css, native.js: the Mac app's feel), and, where it asks for them, the
+script (common.css, common.js; then native.css, native.js: the Mac app's feel), and, where it asks for them, the start
+guard (startguard.js, its own script before every other: a page that cannot start says so) and the
 components: the third-party code (vendor/), then every file of dashboard/ui/ in the order below, inlined (the page's
 policy runs inline code only). Then the saved theme, so the page paints in it, and the title."""
 import json
@@ -29,6 +30,7 @@ def page(name, ui, title):
     title: the dashboard's title."""
     html = read(name)
     for mark, text in (("/*{{TOKENS_CSS}}*/", lambda: read("ui/tokens.css")),
+                       ("/*{{START_GUARD}}*/", lambda: read("startguard.js")),
                        ("/*{{COMMON_CSS}}*/", lambda: joined(COMMON_CSS)),
                        ("/*{{COMMON_JS}}*/", lambda: joined(COMMON_JS)),
                        ("/*{{UI_CSS}}*/", lambda: joined(UI_CSS)),

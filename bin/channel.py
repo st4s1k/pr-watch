@@ -12,7 +12,6 @@ merged or closed, or after auto_review.channel_hours with no new message.
     channel.py watch <file>    prints a line each time the file changes, "closed: channel file deleted" when it is
                                gone (the skill's watch, as one command a review session's list allows)
 """
-import fcntl
 import json
 import os
 import re
@@ -25,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
+import filelock  # noqa: E402
 
 ALIAS = "review"                                       # the review's side of every channel pr-watch opens
 CLOSE_WAIT = 10                                        # s from the close message to the file's removal (watches poll every 5)
@@ -41,21 +41,9 @@ def registry_path(config):
     return os.path.join(folder(config), "REGISTRY.md")
 
 
-class locked:
+def locked(config):
     """One writer at a time for the records and the registry: the page's presses and the timer's turns."""
-
-    def __init__(self, config):
-        self.path = os.path.join(folder(config), ".channels.lock")
-
-    def __enter__(self):
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        self.handle = open(self.path, "w")
-        fcntl.flock(self.handle, fcntl.LOCK_EX)
-        return self
-
-    def __exit__(self, *exc):
-        fcntl.flock(self.handle, fcntl.LOCK_UN)
-        self.handle.close()
+    return filelock.locked(os.path.join(folder(config), ".channels"))
 
 
 def records(config):

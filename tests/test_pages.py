@@ -528,6 +528,15 @@ class Pages(unittest.TestCase):
                          r"^Queued #199 · waits until you stop pushing · starts at a Check now from " + NEAR + r"$", "Manual")
         self.assertEqual(page.js(f"{line}({waits.replace('Date.now() + 300000', 'Date.now() - 1000')})"),
                          "Queued #199 · starts next", "the wait is over")
+        soon = ("(more => { const d = document.createElement('div'), was = state.background;"
+                " state.background = Object.assign({}, was, {active: true}); d.innerHTML = mineCard(Object.assign({}, state.myPrs[0],"
+                " {current: false, review: null, queued: null, background: null}, more)); state.background = was;"
+                " return [d.querySelector('.state').textContent + ' ' + d.querySelector('.mwhen').textContent, !!d.querySelector('.revnow')]; })")
+        self.assertEqual(page.js(f"{soon}({{startsByItself: true}})"),
+                         ["Starts by itself #199", False],
+                         "the next read queues it: it says so, no Review now (item: \"why do I have to do it manually?\")")
+        self.assertEqual(page.js(f"{soon}({{startsByItself: false}})"), ["Not reviewed yet #199", True],
+                         "automatic review off, Manual or a limit: Review now stays")
         self.assertRegex(page.js(f"{line}({waits.replace('auto', 'hours')})"), r"^Queued #199 · starts at ",
                          "outside the hours: the hours hold it, not the wait")
         page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
@@ -6742,8 +6751,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('#lineBox > h2').textContent"), "Review queue")
         self.assertEqual(page.js("document.querySelector('#pr-web-81 .revnow').textContent"), "Queued", "Review now's answer")
         self.assertIn("Queued for a background review", page.js("document.querySelector('#pr-web-81 .revnow').title"))
-        self.assertEqual(page.js("[mineLineText({place: 2}, () => '08:00'), mineLineText({}, () => '08:00'),"
-                                 " mineLineText({why: 'hours'}, () => '08:00'),"
+        self.assertEqual(page.js("state.autoReview.hours.from = '08:00', [mineLineText({place: 2}), mineLineText({}),"
+                                 " mineLineText({why: 'hours'}),"
                                  " mineQuietText(new Date(Date.now() + 600000).toISOString()).split(' · ').slice(0, 2).join(' · ')]"),
                          ["Queued · 2nd", "Queued · starts next", "Queued · starts at 08:00",
                           "Queued · waits until you stop pushing"])

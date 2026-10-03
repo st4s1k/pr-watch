@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A new PR of yours is queued the moment the dashboard sees it
+- **Fixed** A new PR of yours, or a push to one, sat on My PRs as "Not reviewed yet" with Review now until the
+  watcher's next check, though its private review came by itself. The dashboard's read of GitHub (every 20 s) now
+  hands it to the watcher's own decision, with the same switches, limits and wait: it is queued and starts when a
+  slot is free; the watcher's later look at that head adds nothing. Not in Manual or while shut down: there only
+  Check now finds it. An edit of the title or description stays the watcher's to find.
+- **Changed** A card whose private review starts by itself says **Starts by itself**, with no Review now.
+- **Fixed** Pushes into a private review already queued count once against the daily limit: they make one pass.
+
 ## v1.67.1 · 2026-10-03
 
 ### The page shell is a component

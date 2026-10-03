@@ -10,7 +10,8 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 ## A card
 
 - One colour, on its left edge and in a word on its first line: amber **2 findings**, red **Behind main** or
-  **Conflicts**, blue **Reviewing**, grey **Queued** or **Not reviewed yet**, green **Nothing found**.
+  **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by itself** or **Not reviewed yet**, green **Nothing
+  found**.
 - The ones that need you come first, open; the rest are one line each. A click on the first line (or its **›**)
   opens or folds a card; it stays so until the card's word changes.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
@@ -20,6 +21,9 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 
 - With automatic review on, every PR of yours is reviewed by itself (a draft too), and again after each push or
   edit of its title or description, once you stop. It runs in the My PRs queue, its own number at once, within the size and daily limits.
+- A new PR or a push is queued the moment the dashboard sees it (it reads GitHub every 20 s), not only at the
+  watcher's next check; until then the card says **Starts by itself**, with no Review now. In Manual, or while shut
+  down, only Check now finds it.
 - **Review now** runs one now (once there is a new push or an edited description since the last review); **Go first** moves one ahead of your others. **Stop** ends one that runs.
 - Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings. No lock, no
   comment, no approval, no status.

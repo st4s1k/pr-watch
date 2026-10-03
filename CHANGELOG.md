@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.59.1 · 2026-10-03
 
 ### The tests that fail only when the Mac is busy pass every time
 - **Fixed** The setup's repo search keeps the cursor when the list of repos arrives while you type; before, the list

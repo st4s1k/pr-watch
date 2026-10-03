@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.64.0 · 2026-10-03
 
 ### Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch
 - **Added** **Rebase now** on a My PRs card behind main, and on its row in the menu-bar panel: rebases the branch on

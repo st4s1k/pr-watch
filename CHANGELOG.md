@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The foundation: components, CSS per component, and guard tests for clean code
+- **Added** The dashboard is built from components now: Preact with htm, one vendored file of about 5 KB (no npm, no
+  build step), inlined like the rest of the page. Each component lives in `dashboard/ui/<part>/` with its own CSS;
+  `ui/api.js` is the page's one way to the server, `ui/store.js` re-renders a component only when its own data
+  changed, `ui/tokens.css` holds every theme's colours. The Repos list is the first one; it looks and works as before.
+- **Added** `/gallery` on the Mac shows every component in each of its states, in any theme (`?theme=`), one at a
+  time with `?only=`; a test renders it in every theme and fails on an error, a cut text or a colour too faint.
+- **Added** Guard tests that only let the old ways shrink: the big files' lines, `gh` started outside its module,
+  the time read outside the clock, colours outside the tokens, and the page's always-loaded code; a new file stays
+  within 400 lines; render budgets for the dashboard (150 ms), a component's change (16 ms) and the panel (80 ms).
+- **Changed** No visible change on any page: the Repos list, every theme and the terminal look as they did.
+
 ## v1.59.1 · 2026-10-03
 
 ### The tests that fail only when the Mac is busy pass every time

@@ -5,6 +5,19 @@ shipped is in `CHANGELOG.md`.
 
 ## Product
 
+- **PR Watch is one developer's tool.** It helps a developer review many PRs, their own included; no team-lead view
+  for now (load per person, other reviewers' queues). Its purpose may be discussed again later.
+  Why: the maintainer (2026-10-03): "no team lead view, it's a tool to help a dev review multiple PRs including his
+  own".
+- **The word stays "check"** for the watcher's look at GitHub: Check now, checking, last check, every 1m. The button
+  says "Check now" in words, never an icon.
+  Why: the maintainer rejected Refresh and asked for a debate; four agents (plain words, developer, Mac conventions,
+  devil's advocate) scored Check 9, Look 7, Poll 4, Fetch 4: the maintainer's own word, "Manual: only Check now
+  checks" is the rule word for word, about 490 strings against about 24 collisions, and GitHub's own "checks" stay
+  one click away. A second debate on the button: words 11, ↻ and words 9, ↻ 4, ▶ 0.
+- **Automatic review has no default limits.** No daily limit and no size limit unless the user sets one in Settings.
+  Why: the maintainer (2026-10-03): "no limit on reviews, that's what manual is here for I guess, I don't want to
+  grapple now with UX of making limits default, and what values and maybe even off by default, too much for now".
 - **Everything from the dashboard.** A feature that sends the user to a terminal, another app or a hand-opened Claude
   session is not finished: add the UI path in the same feature. Terminal commands stay as a second way.
   Why: friction pushes people away from the app.
@@ -648,6 +661,55 @@ shipped is in `CHANGELOG.md`.
   feature > docs > polish.** Each item carries its size and kind after its title; a new item goes in by the rule,
   not on top. The maintainer's "not important" makes it polish.
   Why: the maintainer: "ORDER (queue) BY size, importance", then "size asc, importance desc".
+- **A foundation item may go ahead of its size**, when the items after it would otherwise be built the old way and
+  moved again.
+  Why: the components foundation (2026-10-03), an L ahead of S and M items: "just do your best to keep a neat
+  codebase".
+- **What repeats becomes code.** A step done by hand twice becomes a script in the tools or a pr-watch command (as
+  start-pass and end-pass did).
+  Why: the maintainer: "if your doing something multiple times, the same thing with configurable variables, then it
+  can be code instead of ai, saving the tokens".
+- **The dashboard is built from components: Preact with htm, vendored, no build step.** One file,
+  `dashboard/vendor/preact-htm.js` (htm's standalone build with Preact and its hooks, about 5 KB gzip), inlined by
+  `dashboard/pages.py` as the page's own code (the policy stays `script-src 'unsafe-inline'`: no other script, no
+  eval). No Node, no npm. A component is `dashboard/ui/<part>/<part>.js` with its `<part>.css` beside it; `ui/api.js`
+  is the only way to the server, `ui/store.js` holds each component's slice, `ui/tokens.css` every colour, space and
+  radius. Preact's `render()` is synchronous, so a test reads the new DOM in the call that changed it. The terminal's
+  `xterm.js` and `addon-fit.js` (about 490 KB) load only when a terminal opens. A new library needs a line here saying
+  why.
+  Why: the maintainer: "it should have a solid foundation of a well written code base, robust, modular, easy to
+  read", "I wish we used a framework, it would allow us to use components"; the framework debate scored Preact+htm
+  790, modules + lit-html 783, Lit 766, Vue 591, React 590 (Vue out on the page's policy, React on Node and a build).
+- **CSS: plain modern CSS, no Sass.** `@layer base, components, themes` (the pages' own CSS in base
+  until it moves, each component's in components, the tokens in themes); a component uses the tokens only, never a
+  colour value. Native nesting waits until the app's lowest macOS has it (13.0 has not, before Safari 16.5): flat
+  selectors until then.
+  Why: the maintainer asked "how about using css, scss, sass"; today's CSS does layers and custom properties
+  without a build.
+- **SOLID, in this app's terms; the maintainer leaves keeping it to the builder.** S: one job per module or
+  component. O: a new state or kind is a row in a table, not another branch of an if-chain. L: parts that look alike
+  take the same shape of data. I: a component gets only the props it uses, never the whole state. D: GitHub, the
+  clock, files and the network are reached through one module each, which a test can swap.
+  Why: the maintainer: "it would be your responsibility to keep everything modular and clean, and SOLID".
+- **Guard tests hold the code to it, as ratchets that only go down** (`tests/test_architecture.py`, baseline in
+  `tests/architecture.json`): the lines of the big files, `gh` started outside `prwatch.gh_run`, the time read
+  outside the clock, colour values outside the tokens, the dashboard's always-loaded code. A new source file stays
+  within 400 lines; components reach the server only through `ui/api.js`, one per file, no shadow DOM, htm's `${…}`
+  only. The big files (index.html, server.py, prwatch.py, background.py) only shrink: what an item touches moves out
+  when that is reasonable; the move-outs are queue items, one component or module each, parents first.
+  Why: the same; a rule that no test holds drifts.
+- **Speed and weight are budgets, measured by tests.** Third-party code only vendored, each library ≤ 10 KB gzip and
+  ≤ 15 KB together of what always loads; a bigger one loads only when it is used. The store tells a component only
+  about its own slice, and it renders again only when that changed. The dashboard's render of its data ≤ 150 ms, a
+  change to one component ≤ 16 ms, the panel's render ≤ 80 ms (`tests/test_components.py`). The page's always-loaded
+  JS and CSS (today about 440 KB, the goal 120 KB) may only shrink; a build that makes a budget worse needs a line
+  here, then `python3 tests/test_architecture.py --raise <count>`.
+  Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
+- **A component gallery: `/gallery` shows every component in each of its states**, side by side, in the theme of
+  `?theme=`; `?only=<part>` shows one. Only on the Mac. Each component gives its named states (fixture props); a
+  test renders the gallery in every theme and fails on an error, a cut text or a colour too faint to read. A new
+  component is not done without its states there; mockups and docs pictures can come from it.
+  Why: the maintainer: "you're fluent in HTML/CSS so previews, mockups, features, are a strong forte here".
 - **The queue runner builds the queue, one fresh session per item** (`~/Workspace/pr-watch-tools/run-queue.sh`, in
   tmux): a session builds and commits; the script runs the full suite (6 jobs), pushes and releases, without tokens;
   the next item builds while the one before is tested; a lost network waits and retries. Every session and helper

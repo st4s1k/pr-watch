@@ -17,6 +17,8 @@ while someone looks at it.
 
     GET  /                 index.html (the setup wizard while there is no config.json)
     GET  /setup            setup.html, the wizard
+    GET  /gallery          gallery.html: every component (dashboard/ui/) in each of its states, side by side, in the
+                           theme of ?theme=; ?only=<component> shows one. Only on the Mac itself.
     GET  /panel            index.html as the desktop app's menu-bar panel: the chip, the controls, Your turn and Reviewing
                            now (5 rows each), a new release, the links (the page's own code and
                            API calls; its theme is the dashboard's, kept in the same browser storage)
@@ -261,6 +263,8 @@ import phone  # noqa: E402
 import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
+sys.path.insert(0, HERE)
+import pages  # noqa: E402
 import conflicts  # noqa: E402
 import rebase  # noqa: E402
 import refs  # noqa: E402
@@ -357,7 +361,8 @@ refreshing = threading.Lock()
 START_HEAD = None                                    # the commit (the app: the version) this server's code came from
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 LOCAL_ONLY = ("/setup", "/api/setup/", "/api/update",   # never from the phone: the setup, uninstall and update,
-              "/api/terminal/", "/api/config/rollback")   # a review session's terminal, and Undo last save
+              "/api/terminal/", "/api/config/rollback",   # a review session's terminal, Undo last save,
+              "/gallery")                              # and the component gallery
 RISKY = ("github_host", "me", "label", "state_dir", "tickets_dir", "reference_repos", "jira_site", "update_branch",
          "auto_update", "session_list")                # a Settings save from the phone may not change these
 PHONE_EVERY = float(os.environ.get("PR_WATCH_PHONE_EVERY") or 15)   # the network looked at this often while on
@@ -3230,15 +3235,8 @@ def ui_save(request):
 # ---------- HTTP ----------
 
 def page(name):
-    """An HTML page with the shared style and script inlined (the page's policy allows only inline ones)."""
-    with open(os.path.join(HERE, name), encoding="utf-8") as source:
-        html = source.read()
-    with open(os.path.join(HERE, "common.css"), encoding="utf-8") as css:
-        html = html.replace("/*{{COMMON_CSS}}*/", css.read())
-    with open(os.path.join(HERE, "common.js"), encoding="utf-8") as script:
-        html = html.replace("/*{{COMMON_JS}}*/", script.read())
-    html = html.replace("/*{{UI}}*/null", json.dumps(ui_read()))   # the saved theme, before the page paints
-    return html.replace("{{TITLE}}", escape(settings_now()["title"]))
+    """A page with its style, script and components inlined (dashboard/pages.py)."""
+    return pages.page(name, ui_read(), settings_now()["title"])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -3494,6 +3492,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, page("index.html").encode(), "text/html; charset=utf-8")
         elif path == "/setup":
             self.send(200, page("setup.html").encode(), "text/html; charset=utf-8")
+        elif path == "/gallery":
+            self.send(200, page("gallery.html").encode(), "text/html; charset=utf-8")
         elif path == "/api/status":
             self.send(200, status(fresh=query.get("fresh") == ["1"]))   # fresh: the grey page's Retry, waits for a read
         elif path == "/api/live":

@@ -1,0 +1,11 @@
+/* Repos: the side column's list of the watched repos (ui/repos/repos.js). Flat selectors: the app's lowest macOS
+   (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .panel.repos { padding: var(--space-xs) 0; }
+  .repo-line { display: flex; align-items: center; gap: var(--space-s); padding: var(--space-s) var(--space-m); flex-wrap: wrap; }
+  .repo-line + .repo-line { border-top: 1px solid var(--line); }
+  .repo-line .name { font-weight: 700; color: var(--text); text-decoration: none; }
+  .repo-line .name:hover { color: var(--blue); }
+  .repo-line .err { color: var(--red); font-weight: 700; }
+  .repo-line .count { color: var(--muted); font-size: var(--text-s); }
+}

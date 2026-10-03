@@ -504,6 +504,15 @@ shipped is in `CHANGELOG.md`.
   the Trash; an uninstall run elsewhere tells a running app (SIGUSR1/SIGUSR2) to remove its login item and quit.
   Why: the maintainer: "all I care is that those agents and other apps and processes are stopped"; uninstall.sh may
   run from inside the app, so the app must not leave while it runs.
+- **PR Watch feels like a Mac app, not a web page in a window.** A real menu bar (PR Watch, Edit with Find…, View:
+  Dashboard ⌘1, Logs ⌘L, Errors; PR: Check Now ⌘R and the interval, Manual first; Window); the window comes up
+  painted in the theme; no web context menu in the app; only content selects (PR titles, findings, errors, logs,
+  code, fields), the rest has the arrow; a hidden page runs nothing (no timers, no stream, so no GitHub reads for
+  it) and reads once when it shows; a server's first answer is the cards the last one saved, never an empty
+  "Reading GitHub…". Budgets as tests: the DMG 5 MB, the server 60 MB, the page's JS heap 20 MB, first paint 300 ms.
+  The page's side lives in `dashboard/native.js` and `native.css` (every page); the menu commands reach the page
+  through one table (`prwatchMenu`). View → Reload is gone (the page reconnects by itself).
+  Why: the maintainer: "people often hate on electron apps, this is very much like it, I want to avoid that hate".
 - **Squashing is never an ask.**
 - **The maintainer's payment details show in every install**, read only from `support.json`.
 - **The theme preview has no lines between the slices**, only a slight shadow to the right of each cut, as if each
@@ -709,6 +718,8 @@ shipped is in `CHANGELOG.md`.
   change to one component ≤ 16 ms, the panel's render ≤ 80 ms (`tests/test_components.py`). The page's always-loaded
   JS and CSS (today about 440 KB, the goal 120 KB) may only shrink; a build that makes a budget worse needs a line
   here, then `python3 tests/test_architecture.py --raise <count>`.
+  Raised once by about 3 KB for the Mac app's feel (`native.js`, `native.css`: every page, also the logs and the
+  setup), which is what that item is.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

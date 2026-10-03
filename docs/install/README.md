@@ -19,6 +19,22 @@ The setup checks what a DMG cannot hold, each with a **Fix** button:
 - Python 3: Apple's Command Line Tools. When they are missing, the app offers to install them before anything else.
 - Claude Code (optional, for automatic reviews).
 
+### Its menus and keys
+
+The app's menus are a Mac app's, so the dashboard works from the keyboard:
+
+| Menu | Items |
+|---|---|
+| **PR Watch** | **About PR Watch** (its version), **Check for Updates…**, **Settings…** ⌘,, **Take the Tour**, **Hide** ⌘H, **Quit** ⌘Q (it stops everything; opening the app starts it again). |
+| **Edit** | Undo, Redo, Cut, Copy, Paste, Select All, and **Find…** ⌘F: the search of what is open (Settings' search, the Logs window's filter). |
+| **View** | **Dashboard** ⌘1, **Logs** ⌘L (the Logs window), **Errors**. |
+| **PR** | **Check Now** ⌘R, then **Manual** and **Every 1 min** to **Every 1 h**: the interval in use is ticked, as in the header's picker. |
+| **Window** | Minimize ⌘M, Zoom, **Close** ⌘W (the watcher goes on), Bring All to Front. |
+
+The window keeps its size and place, and comes up painted in your theme (no white flash). A right click shows no web
+menu (Reload, Inspect Element); text you can copy (PR titles, findings, errors, logs, code) selects, the app's own
+labels and buttons do not. A hidden window runs nothing: it reads again the moment it shows.
+
 The menu bar, the panel and the app's notifications:
 [Using → The menu-bar panel](../using/menu-bar-panel/README.md).
 Where the app keeps its files: [How it works → Where things live](../how-it-works/README.md#where-things-live).

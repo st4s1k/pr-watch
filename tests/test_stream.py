@@ -6,6 +6,7 @@ import io
 import json
 import os
 import queue
+import re
 import shutil
 import sys
 import tempfile
@@ -234,7 +235,7 @@ class Sources(unittest.TestCase):
 
     def test_no_poll_of_the_page_is_left_but_the_safety_read(self):
         page = read("dashboard", "index.html")
-        timers = [line for line in page.splitlines() if "setInterval(" in line and "load()" in line]
+        timers = [line for line in page.splitlines() if re.search(r"(setInterval|whileShown)\(", line) and "load()" in line]
         self.assertEqual(len(timers), 1, timers)
         self.assertIn("}, 60000);", timers[0])
         for gone in ("loadLive", "refreshDue", "/api/live"):

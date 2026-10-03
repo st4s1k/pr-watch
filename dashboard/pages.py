@@ -1,7 +1,7 @@
 """The pages the dashboard serves, put together. Each HTML file gets the tokens (ui/tokens.css), the shared style and
-script (common.css, common.js), and, where it asks for them, the components: the third-party code (vendor/), then
-every file of dashboard/ui/ in the order below, inlined (the page's policy runs inline code only). Then the saved
-theme, so the page paints in it, and the title."""
+script (common.css, common.js; then native.css, native.js: the Mac app's feel), and, where it asks for them, the
+components: the third-party code (vendor/), then every file of dashboard/ui/ in the order below, inlined (the page's
+policy runs inline code only). Then the saved theme, so the page paints in it, and the title."""
 import json
 import os
 from html import escape
@@ -11,6 +11,8 @@ VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks a
 UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones before it
          "ui/repos/repos.js")
 UI_CSS = ("ui/repos/repos.css",)
+COMMON_CSS = ("common.css", "native.css")              # every page: the shared look, then the Mac app's feel
+COMMON_JS = ("common.js", "native.js")
 
 
 def read(name):
@@ -27,8 +29,8 @@ def page(name, ui, title):
     title: the dashboard's title."""
     html = read(name)
     for mark, text in (("/*{{TOKENS_CSS}}*/", lambda: read("ui/tokens.css")),
-                       ("/*{{COMMON_CSS}}*/", lambda: read("common.css")),
-                       ("/*{{COMMON_JS}}*/", lambda: read("common.js")),
+                       ("/*{{COMMON_CSS}}*/", lambda: joined(COMMON_CSS)),
+                       ("/*{{COMMON_JS}}*/", lambda: joined(COMMON_JS)),
                        ("/*{{UI_CSS}}*/", lambda: joined(UI_CSS)),
                        ("/*{{UI_JS}}*/", lambda: joined(VENDORED + UI_JS))):
         if mark in html:

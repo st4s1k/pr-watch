@@ -169,6 +169,8 @@ struct Summary: Decodable {
     let since: String?                     // shut down since ("21:50"), for the icon's tooltip
     let checking: Bool
     let update: String?
+    let interval: Int?                     // the check interval in seconds (0: Manual), and its presets: the PR menu
+    let presets: [IntervalPreset]?
 }
 
 /// The icon's panel. It never activates the app: that would take you to the Space of the dashboard window (the
@@ -187,6 +189,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var logsWindow: NSWindow?                             // the Logs window (window.open of /logs), while it is open
     var logsWeb: WKWebView?
     var titleWatch: NSKeyValueObservation?
+    var pagePainted = false                               // the window's page painted once: it may show (FirstPaint)
+    var afterPaint: [@MainActor () -> Void] = []          // what waits for that first paint
     let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
     var panel: MenuPanel?                                 // the icon's panel: /panel, closed by a click outside it
@@ -279,10 +283,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
         Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in   // the stream is down: read
             Task { @MainActor in if self?.events.connected == false { self?.poll() } }
-        }
+        }.tolerance = 10                                  // macOS wakes for it with other work: less idle CPU
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in   // a stat, no network
             Task { @MainActor in self?.relaunchIfSwapped() }
-        }
+        }.tolerance = 1
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -512,6 +516,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         window.delegate = self
         window.center()
         window.setFrameAutosaveName("Dashboard")
+        paintBackground(of: web, in: window)
         titleWatch = web.observe(\.title) { [weak self] view, _ in
             Task { @MainActor in
                 if let title = view.title, !title.isEmpty { self?.window.title = title }
@@ -659,15 +664,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if here == nil || here?.host != base.host || here?.port != base.port || hash != nil {
             web.load(URLRequest(url: target))
         }
-        if activate {
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-        } else {
-            window.orderBack(nil)
+        whenPainted {                                     // no empty window: it comes up painted
+            if activate {
+                self.window.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+            } else {
+                self.window.orderBack(nil)
+            }
         }
     }
-
-    @objc func reload(_ sender: Any?) { web.reload() }
 
     /// One of the app's own pages from the panel, in the dashboard window, brought to the front.
     func showPage(_ url: URL) {
@@ -826,6 +831,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     /// page asks to open the dashboard's log (its server stopped, so the page cannot show it).
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         if message.name == "app" {
+            if let css = (message.body as? [String: Any])?["painted"] as? String { return painted(css, by: message.webView) }
             switch message.body as? String {
             case "dashboard-log": NSWorkspace.shared.open(logFile)
             case "uninstall-start": uninstalling = true
@@ -1007,47 +1013,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     // ---------- the menus ----------
 
-    func buildMainMenu() {
-        let main = NSMenu()
-        func submenu(_ title: String, _ items: [NSMenuItem]) {
-            let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-            let menu = NSMenu(title: title)
-            items.forEach(menu.addItem)
-            holder.submenu = menu
-            main.addItem(holder)
-        }
-        func item(_ title: String, _ action: Selector?, _ key: String, target: AnyObject? = nil) -> NSMenuItem {
-            let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
-            entry.target = target
-            return entry
-        }
-        submenu(bundleName, [
-            item("About \(bundleName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
-            .separator(),
-            item("Settings…", #selector(showSettings(_:)), ",", target: self),
-            item("Take the Tour", #selector(showTour(_:)), "", target: self),
-            .separator(),
-            item("Hide \(bundleName)", #selector(NSApplication.hide(_:)), "h"),
-            item("Quit \(bundleName) (stops watching)", #selector(NSApplication.terminate(_:)), "q"),
-        ])
-        submenu("Edit", [
-            item("Undo", Selector(("undo:")), "z"),
-            item("Redo", Selector(("redo:")), "Z"),
-            .separator(),
-            item("Cut", #selector(NSText.cut(_:)), "x"),
-            item("Copy", #selector(NSText.copy(_:)), "c"),
-            item("Paste", #selector(NSText.paste(_:)), "v"),
-            item("Select All", #selector(NSText.selectAll(_:)), "a"),
-        ])
-        submenu("View", [item("Reload", #selector(reload(_:)), "r", target: self)])
-        submenu("Window", [
-            item("Dashboard", #selector(showDashboard(_:)), "0", target: self),
-            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
-            item("Close", #selector(NSWindow.performClose(_:)), "w"),
-        ])
-        NSApp.mainMenu = main
-    }
-
     func rebuildMenu() {
         let count = summary?.yourTurn ?? 0
         let off = summary?.off == true
@@ -1089,7 +1054,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
         menu.addItem(.separator())
         let items: [(String, Selector, String)] = [
-            ("Open Dashboard", #selector(showDashboard(_:)), "0"),
+            ("Open Dashboard", #selector(showDashboard(_:)), "1"),
             (summary?.checking == true ? "Checking…" : "Check Now", #selector(checkNow(_:)), ""),
         ] + (off ? [("Power On", #selector(powerOn(_:)), "")] : []) + [
             ("Settings…", #selector(showSettings(_:)), ","),
@@ -1113,6 +1078,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit \(bundleName) (stops watching)", action: #selector(NSApplication.terminate(_:)),
                                 keyEquivalent: "q"))
+        refreshMainMenu()
     }
 
     @objc func showUpdate(_ sender: Any?) { leaveSetup { go in if go { self.show(hash: "update", activate: true) } } }

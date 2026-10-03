@@ -9,7 +9,7 @@
 @layer base {                                            /* the page's own CSS, until it moves into ui/ */
 /*{{COMMON_CSS}}*/
 .chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px;
-  background: var(--panel); box-shadow: var(--shadow); font-weight: 600; font-variant-numeric: tabular-nums; cursor: default; }
+  background: var(--panel); box-shadow: var(--shadow); font-weight: 600; font-variant-numeric: tabular-nums; }
 .chip.green { color: var(--green); } .chip.amber { color: var(--amber); } .chip.red { color: var(--red); background: var(--red-bg); }
 .chip.grey { color: var(--grey); } .chip.stale { color: var(--grey); }
 .chip .text { color: var(--text); } .chip.red .text { color: var(--red); } .chip.amber .text { color: var(--amber); }
@@ -25,7 +25,7 @@
    menu-bar panel has the same one */
 .every { position: relative; flex: none; }
 #everyBtn { padding: 2px 8px 2px 9px; border: 0; border-radius: 999px; background: var(--grey-bg); color: var(--text);
-  font-size: 12.5px; font-weight: 650; white-space: nowrap; cursor: pointer; }
+  font-size: 12.5px; font-weight: 650; white-space: nowrap; }
 #everyBtn:hover { background: var(--line); }
 #everyBtn .caret { margin-left: 4px; font-size: 11px; color: var(--muted); }
 /* the check menu: the working hours on top (switch, from / to), then the interval lists ("inside" and "outside" with
@@ -77,7 +77,7 @@ button.power:hover { filter: brightness(1.08); }
 /* Shut down: every other control waits for Power on */
 .controls.off > :not(#powerBtn):not(.sep), .every.off { opacity: .45; pointer-events: none; }
 .dialog .pick { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
-.dialog .pick label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
+.dialog .pick label { display: flex; align-items: baseline; gap: 8px; }
 .dialog .pick .meta { color: var(--muted); font-size: 12.5px; }
 .strip button { padding: 4px 12px; flex: none; white-space: nowrap; }
 .banner { display: none; margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; background: var(--red-bg); color: var(--red); font-weight: 600; }
@@ -93,7 +93,7 @@ button.power:hover { filter: brightness(1.08); }
   border-radius: 12px; box-shadow: var(--shadow); width: fit-content; max-width: 100%; }
 .tabrow .links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; margin-left: auto; max-width: 100%; }
 .tabrow .linkbtn { white-space: nowrap; }
-.tab { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 9px; cursor: pointer;
+.tab { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 9px;
   font-weight: 600; color: var(--muted); border: 0; background: none; }
 .tab:hover { background: var(--grey-bg); color: var(--text); }
 .tab.on { background: var(--primary-bg); color: var(--on-primary); }
@@ -130,7 +130,7 @@ button.power:hover { filter: brightness(1.08); }
 .card .acts { margin-left: auto; flex: none; display: inline-flex; gap: 12px; }   /* Review now, Approve */
 .card .acts .linkbtn { font-size: 12.5px; padding: 0 2px; }
 .card .acts .busy { opacity: .5; pointer-events: none; }
-.card .acts .revnow:disabled { color: var(--muted); cursor: default; text-decoration: none; }   /* In line, Queuing… */
+.card .acts .revnow:disabled { color: var(--muted); text-decoration: none; }   /* In line, Queuing… */
 .card > .bgline.queued .meta { color: var(--blue); font-weight: 550; } .card > .bgline.refused .meta { color: var(--red); }
 .card .acts .revnow svg, .card > .bgline.queued svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
 .card .why { margin: 4px 0 8px; font-size: 13.5px; font-weight: 550; }
@@ -146,10 +146,10 @@ button.power:hover { filter: brightness(1.08); }
 .card.minecard.s-amber { border-left-color: var(--amber); } .card.minecard.s-red { border-left-color: var(--red); }
 .card.minecard.s-blue { border-left-color: var(--blue); } .card.minecard.s-grey { border-left-color: var(--muted); }
 .card.minecard.s-green { border-left-color: var(--green); }
-.minecard > .top { align-items: center; gap: 10px; cursor: pointer; }
+.minecard > .top { align-items: center; gap: 10px; }
 .minecard > .top .title { font-weight: 500; } .minecard.open > .top .title { font-weight: 600; }
 .minecard .caret { flex: none; display: inline-flex; padding: 2px; margin: 0 -4px 0 -6px; border: 0; background: none; color: var(--muted);
-  cursor: pointer; border-radius: 5px; } .minecard .caret svg { width: 13px; height: 13px; transition: transform .15s; }
+  border-radius: 5px; } .minecard .caret svg { width: 13px; height: 13px; transition: transform .15s; }
 .minecard.open .caret svg { transform: rotate(90deg); }
 .minecard .state { flex: none; font-size: 12.5px; font-weight: 650; display: inline-flex; align-items: center; gap: 4px; }
 .minecard .state svg { width: 12px; height: 12px; }
@@ -256,7 +256,7 @@ header { gap: 12px; }
 .termnewer[hidden] { display: none; }
 #termPanel .errhead > .termacts { display: flex; gap: 8px; flex: none; }
 .owner a { color: inherit; }
-details.quiet > summary { list-style: none; cursor: pointer; }
+details.quiet > summary { list-style: none; }
 details.quiet > summary::-webkit-details-marker { display: none; }
 details.quiet > summary h2 { display: inline-flex; gap: 8px; margin: 0 0 8px; }
 details.quiet > summary h2::before { content: "▸"; transition: transform .15s; display: inline-block; }
@@ -313,9 +313,9 @@ svg.spin { width: 1em; height: 1em; flex: none; vertical-align: -0.15em; margin-
 .wlab { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.2; }
 .wlab small { font-size: 11px; font-weight: 450; }
 .warrows { display: flex; flex-direction: column; }
-.warrows button { width: 22px; height: 18px; padding: 0; border: 0; background: none; color: var(--text); font-size: 15px; line-height: 1; cursor: pointer; }
+.warrows button { width: 22px; height: 18px; padding: 0; border: 0; background: none; color: var(--text); font-size: 15px; line-height: 1; }
 .warrows button:hover:not([aria-disabled="true"]) { color: var(--blue); }
-.warrows button[aria-disabled="true"] { opacity: .35; cursor: default; }
+.warrows button[aria-disabled="true"] { opacity: .35; }
 .lgroup:has(.tourex) .lnone { display: none; }           /* the tour's example stands in for it */
 .rline .lfoot { padding: 6px 14px 4px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .rline .lfoot .linkbtn, .pnote .linkbtn { padding: 0 2px; font-size: 12px; }
@@ -566,7 +566,7 @@ a.item:hover { background: var(--grey-bg); }
 .entry li .tag.fixed { background: var(--amber-bg); color: var(--amber); }
 .entry li .tag { text-transform: uppercase; }
 .commits { margin: 4px 0 10px; color: var(--muted); font-size: 13px; }
-.commits summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.commits summary { font-weight: 600; padding: 6px 0; }
 .commits ul { list-style: none; margin: 0; padding: 0; }
 .commits li { padding: 3px 0; }
 .done-big { text-align: center; padding: 18px 0 8px; }
@@ -614,7 +614,7 @@ a.item:hover { background: var(--grey-bg); }
 .themes + .themegroup { margin-top: 14px; }
 @media (max-width: 620px) { .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .themeopt { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 7px; border: 1px solid var(--line);
-  border-radius: 12px; cursor: pointer; font-weight: 600; font-size: 12.5px; }
+  border-radius: 12px; font-weight: 600; font-size: 12.5px; }
 .themeopt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .themeopt .sw { width: 100%; height: 40px; }
 .themeopt.on { border-color: var(--hl); box-shadow: 0 0 0 1px var(--hl); }
@@ -648,11 +648,11 @@ a.item:hover { background: var(--grey-bg); }
 .eitem .eacts a svg { width: 12px; height: 12px; }
 .eitem .eacts button:not(.linkbtn) { padding: 3px 11px; font-size: 12.5px; }
 .eitem details { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
-.eitem summary { cursor: pointer; font-weight: 600; width: fit-content; }
+.eitem summary { font-weight: 600; width: fit-content; }
 .eitem pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--grey-bg); color: var(--text);
   font: 12px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
 .eresolved { border-top: 1px solid var(--line); margin-top: 4px; }
-.eresolved > summary { cursor: pointer; padding: 12px 0; color: var(--muted); font-weight: 600; width: fit-content; }
+.eresolved > summary { padding: 12px 0; color: var(--muted); font-weight: 600; width: fit-content; }
 .eresolved:not([open]) > summary { padding-bottom: 4px; }
 .eresolved > .eitem:first-of-type { padding-top: 0; }
 .errempty, .preempty { color: var(--muted); padding: 22px 0 8px; text-align: center; }
@@ -722,7 +722,7 @@ body.panel #everyMenu input { width: 40px !important; font-size: 11px !important
 body.panel #everyMenu .switch .track { transform: scale(.8); }
 body.panel #runBtn { flex: none; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 body.panel #runBtn svg { width: 11px; height: 11px; margin-right: 4px; }
-body.panel #runBtn[aria-disabled="true"] { background: var(--grey-bg); border-color: var(--grey-bg); color: var(--muted); cursor: default; filter: none; }
+body.panel #runBtn[aria-disabled="true"] { background: var(--grey-bg); border-color: var(--grey-bg); color: var(--muted); filter: none; }
 body.panel.poff #everyPick, body.panel.poff #runBtn, body.panel.poff .pbody, body.panel.poff #panelSwitches { display: none; }
 body.panel .poffline { padding: 2px 10px 8px; color: var(--muted); font-size: 11.5px; }
 body.panel.poff .poffline { display: block; }
@@ -755,7 +755,7 @@ body.panel:has(.pask.open) .strip, body.panel:has(.pask.open) .banner, body.pane
 .ptile[aria-selected="true"] span { color: var(--text); }
 .pcap { display: flex; justify-content: space-between; gap: 8px; padding: 2px 10px 3px; font-size: 10.5px; color: var(--muted); }
 .plist { padding-bottom: 4px; }
-.pr { display: flex; align-items: center; gap: 6px; min-height: 22px; padding: 2px 10px; cursor: pointer; overflow: hidden; }
+.pr { display: flex; align-items: center; gap: 6px; min-height: 22px; padding: 2px 10px; overflow: hidden; }
 .pr:hover, .pr:focus-within { background: var(--panel); }
 .pr:focus-visible { outline-offset: -2px; }
 .pr .tag { flex: none; font-size: 10px; padding: 0 4px; border-radius: 3px; }
@@ -787,7 +787,7 @@ body.panel .pmenu { display: block; }
 .pgroup { border-top: 1px solid var(--line); padding: 4px 0; }
 .mi { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 22px; padding: 2px 10px; border: 0; border-radius: 0;
   background: none; color: var(--text); font: 12.5px -apple-system, system-ui, sans-serif; font-weight: 400; text-align: left;
-  text-decoration: none; cursor: default; }
+  text-decoration: none; }
 .mi:hover, .mi:focus-visible { background: var(--hl-bg); color: var(--hl); outline: none; }
 .mi:active { transform: none; }
 .mi kbd { margin-left: auto; font: 11px -apple-system, system-ui, sans-serif; color: var(--muted); }
@@ -817,7 +817,7 @@ body.panel.perr .perrview { display: block; }
 .perrfoot { padding: 6px 10px 8px; color: var(--muted); font-size: 11px; }
 /* What's new opened by itself: "Don't show this after updates", and a "?" saying how to turn it back on */
 .dialog .foot .wnoff { display: inline-flex; align-items: center; gap: 6px; }
-.dialog .foot .wnoff label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.dialog .foot .wnoff label { display: inline-flex; align-items: center; gap: 6px; }
 .qhelp { position: relative; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--muted);
   background: none; color: var(--muted); font-size: 11px; font-weight: 700; line-height: 16px; cursor: help; }
 .qhelp .qtip { display: none; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
@@ -1158,9 +1158,6 @@ function dataStale() {
 }
 
 // ---------- the cover: why the data is grey, over both columns, blurred ----------
-function appHandler() {                                // the desktop app's window: it opens the dashboard's log
-  return window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app;
-}
 function coverFacts() {                                // {line, sub, spin, retry, log}, or null: the cards are current
   if (!state || PANEL) return null;
   if (serverDown) {                                    // the page lost its server: an update restarts it in seconds
@@ -2349,7 +2346,7 @@ async function load() {
     if (seen !== acted || busy) return;
     state = data;
     // the panel just opened: an answer from the server's old cache keeps "Updating…" (its read of GitHub runs), asked again
-    if (panelUpdating() && dataStale()) setTimeout(() => { if (!panelAsleep() && !busy && !dialogBusy && !runBusy) load(); }, 1000);
+    if (panelUpdating() && dataStale()) setTimeout(() => { if (!asleep() && !busy && !dialogBusy && !runBusy) load(); }, 1000);
     else panelOpened = 0;
     if (state.configured === false && PANEL) { renderPanel(); return; }   // the panel says so, and links the setup
     if (state.configured === false) { location.href = "/setup" + Q; return; }
@@ -2370,7 +2367,7 @@ async function load() {
     serverDown = true;
     if (!downRetry) downRetry = setTimeout(() => {       // back up in 2 s, not 10
       downRetry = 0;
-      if (!busy && !dialogBusy && !runBusy && !panelAsleep()) load();
+      if (!busy && !dialogBusy && !runBusy && !asleep()) load();
     }, 2000);
     if (state) render(); else { $("banner").className = "banner show"; $("banner").textContent = "Dashboard server stopped. Open the app again: this page reconnects by itself."; }
   }
@@ -2679,8 +2676,7 @@ const locks = new Set();
 let behind = false;
 const ICON_ACTIONS = ["shutdown", "power-on", "run", "hours", "interval"];   // what the menu-bar icon shows
 function tellApp(action) {                             // the app's window or panel: its icon reads the state again at once
-  const handlers = window.webkit && window.webkit.messageHandlers || {};   // (a browser tab: the server tells it)
-  const handler = handlers.app || handlers.panel;
+  const handler = handlers().app || handlers().panel;   // (a browser tab: the server tells it)
   if (handler && ICON_ACTIONS.includes(action)) handler.postMessage("state-changed");
 }
 async function act(action, control, extra = {}, early = null) {
@@ -3163,8 +3159,8 @@ $("actClose").onclick = closeActivity;
 $("activityPanel").addEventListener("click", e => { if (e.target.id === "activityPanel") closeActivity(); });
 if (location.hash === "#activity") openActivity();
 
-setInterval(() => {                                   // keep the ages and the countdown moving between refreshes
-  if (!state || panelAsleep()) return;
+whileShown(() => {                                    // keep the ages and the countdown moving between refreshes
+  if (!state || asleep()) return;
   renderChip();
   document.body.classList.toggle("stale", dataStale());
   renderCover();
@@ -3202,12 +3198,14 @@ let rereading = 0, opens = 0;
 function readSoon() {                                   // events in a row: one read
   clearTimeout(rereading);
   rereading = setTimeout(function readHeard() {
-    if (!panelAsleep()) busy || dialogBusy ? rereading = setTimeout(readHeard, 1000) : load();
+    if (!asleep()) busy || dialogBusy ? rereading = setTimeout(readHeard, 1000) : load();
   }, 100);
 }
-const listening = api.listen(event => { if (state && !panelAsleep()) (busy || dialogBusy ? readSoon : HEARD[event.kind] || readSoon)(event); },
-           function streamOpened() { if (opens++ && !panelAsleep()) load(); });
-setInterval(() => { if (!busy && !dialogBusy && !runBusy && !panelAsleep()) load(); }, 60000);   // the safety read
+const listening = api.listen(event => { if (state && !asleep()) (busy || dialogBusy ? readSoon : HEARD[event.kind] || readSoon)(event); },
+           function streamOpened() { if (opens++ && !asleep()) load(); });
+whileShown(() => { if (!busy && !dialogBusy && !runBusy && !asleep()) load(); }, 60000);   // the safety read
+function wake() { asleep() ? (opens = 1, listening.stop()) : listening.start(); }   // hidden: no stream; shown: one read
+document.addEventListener("visibilitychange", wake);
 
 // ---------- /panel: the menu-bar icon's panel. The same state, controls and actions as the page, compact ----------
 const PANEL_ROWS = 5;                                   // a list's rows; the rest: "+3 more", the dashboard
@@ -3216,9 +3214,9 @@ let panelOpened = 0;                                    // the panel just opened
 function panelUpdating() { return PANEL && panelOpened > 0 && Date.now() - panelOpened < 3000; }
 let panelPick = "me";                                   // the tile picked: what the list under the tiles shows
 let panelErrOpen = false, panelErrRead = 0;             // Errors, inside the panel; when its list was last read
-function panelAsleep() { return PANEL && (panelHidden || document.hidden); }
+function asleep() { return document.hidden || PANEL && panelHidden; }   // nothing runs: hidden, or the panel closed
 function bridge(message) {                              // the desktop app's panel: its size, Quit (a browser has none)
-  const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.panel;
+  const handler = handlers().panel;
   if (handler) handler.postMessage(message);
   return !!handler;
 }
@@ -3229,7 +3227,7 @@ window.panelShown = on => {                             // the app, as it opens 
   if (!on || busy || dialogBusy || runBusy) { panelOpened = 0; return; }
   panelOpened = Date.now();                            // never an old "data from" while its read runs
   if (state) renderChip();
-  setTimeout(() => { if (state && !panelAsleep()) renderChip(); }, 3000);   // no answer by then: the stale note as before
+  setTimeout(() => { if (state && !asleep()) renderChip(); }, 3000);   // no answer by then: the stale note as before
   load();
 };
 function panelAt(hash) { return "/" + Q + (hash ? "#" + hash : ""); }   // the dashboard: the app opens it in its window
@@ -3427,6 +3425,7 @@ if (PANEL) {
 }
 repoList.mount($("repoList"), (repo, on, control) =>   // a switch the server refused (or did not take) goes back
   act(on ? "repo-auto-review-on" : "repo-auto-review-off", control, {repo}).then(body => { if (!body || !body.ok) store.redraw("repos"); }));
+wake();
 load();
 
 // ---------- Settings: every key of config.json ----------

@@ -66,8 +66,24 @@ opens a small panel: the controls, four counts and their PRs, each with its butt
 | Watch a review that runs | **Open terminal** on its card: the Claude session, in the page. |
 | Ask a finished review about what it found | **Reopen terminal** on its card: its session again, with its memory. |
 | Change a setting | ⚙ **Settings**: every setting, checked as you type. |
+| Use the keyboard | **⌘R** Check now, **⌘1** the dashboard, **⌘L** the logs, **⌘,** Settings, **⌘F** find; the **PR** menu sets the interval. All of them: [the app's menus](docs/install/README.md#its-menus-and-keys). |
 
 Every part of the dashboard, each with its picture: [docs/using](docs/using/README.md).
+
+## Why PR Watch is light
+
+It is a native Mac app on the system's own WebKit, not a web page with a browser packed in (as Electron apps are).
+Measured on 2026-10-03:
+
+| | PR Watch | Its budget (a test) |
+|---|---|---|
+| Download (the DMG) | 1.4 MB | 5 MB |
+| The app on disk | 3.5 MB | — |
+| Memory with the window open | about 140 MB: the app 77, its page 45, the dashboard server 18 | the server 60 MB, the page's code 20 MB |
+| First paint of the page | under 300 ms | 300 ms |
+| A hidden window | nothing runs: no timers, no stream, no reads of GitHub for it | nothing |
+
+An Electron app downloads about 100 MB and carries its own Chromium.
 
 ## More
 

@@ -26,16 +26,16 @@ const api = {
     try { return await answer.json(); } catch (e) { return {ok: false, message: "HTTP " + answer.status}; }
   },
   listen(heard, opened) {                              // GET /api/stream: {start, stop}
-    let source = null;
+    let source = null, again = 0;
     const start = () => {
       if (source) return;
       const own = source = new EventSource(api.url("/api/stream"));
       own.onopen = opened;
       own.onmessage = m => heard(JSON.parse(m.data));
-      own.onerror = () => own.readyState === 2 && source === own && (source = null, setTimeout(start, 3000));
+      own.onerror = () => own.readyState === 2 && source === own && (source = null, again = setTimeout(start, 3000));
     };
     start();
-    return {start, stop: () => { if (source) source.close(); source = null; }};
+    return {start, stop: () => { clearTimeout(again); if (source) source.close(); source = null; }};   // stopped: no retry
   },
 };
 function post(path, body) { return api.post(path, body); }   // the page's older code calls it by this name

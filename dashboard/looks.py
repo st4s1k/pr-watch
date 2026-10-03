@@ -1,7 +1,8 @@
-"""The look the pages keep: <state_dir>/ui.json (not config.json: a look, not a setting).
+"""The look the pages keep: <state_dir>/ui.json (not config.json: a look, not a setting), and the release What's new
+last showed (whatsNewSeen: dashboard/whatsnew.py).
 
 The page's own storage belongs to its address, http://127.0.0.1:<port>: a server on another port would start with
-none of it. So the theme is kept here and put into every page the server serves, before it paints.
+none of it. So both are kept here; the theme goes into every page the server serves, before it paints.
 """
 import json
 import os
@@ -12,7 +13,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import prwatch  # noqa: E402
 
-KEYS = {"theme": re.compile(r"[a-z]{1,24}")}             # the page knows the themes; here only their shape
+KEYS = {"theme": re.compile(r"[a-z]{1,24}"),            # the page knows the themes; here only their shape
+        "whatsNewSeen": re.compile(r"[\w.+-]{1,40}")}    # a version: v1.2.0, a checkout's v1.2.0+3 or a commit
 
 
 def path(state_dir):

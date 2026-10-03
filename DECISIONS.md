@@ -581,12 +581,17 @@ shipped is in `CHANGELOG.md`.
   right after the swap. The dashboard never restarts on new code while the update still runs.
   Why: the maintainer: "the app restarts after some time after update to the UI, maybe add a message or something
   informing the user that it will happen, cause it's unexpected".
-- **After an update, What's new opens by itself, once, with every release since the version that page last
-  showed.** It waits while Settings, a dialog or the tour is open, never brings the app to the front and never opens
-  in the menu-bar panel; Close marks it seen. Its "Don't show this after updates" box sets `update_show_whats_new`
-  false: then a short note "Updated to vX" with What's new instead; Settings → Updates turns it back on.
+- **After an update, What's new opens by itself, once, with every release since the one it last showed.** That
+  release is kept by pr-watch in `<state_dir>/ui.json` (`whatsNewSeen`), never in the browser; none kept: the release
+  the last update in actions.log came from; neither (a new install): nothing opens. It waits while Settings, a dialog
+  or the tour is open, never brings the app to the front and never opens in the menu-bar panel; Close marks it seen.
+  Its "Don't show this after updates" box sets `update_show_whats_new` false: then a short note "Updated to vX" with
+  What's new instead; Settings → Updates turns it back on. Every What's new ends with Earlier releases (five a
+  press); an update's row in Recent and in Activity opens What's new at the release it went to.
   Why: the maintainer: "I wanna see the update what's new page open when app restarts from an update", then "allow
-  to check a box in the what's new to "don't show anymore" or something like that".
+  to check a box in the what's new to "don't show anymore" or something like that". The browser's storage belongs
+  to the port: after nine releases overnight What's new showed the last one alone ("I can see only the last release
+  changelog"); "I can't even click on recent update and see the changelog".
 - **With auto-update on, Check for updates installs what it finds at once**, on the Update button's safe path. When
   that is not safe now (it changes what a running job uses, another update runs, local changes, diverged) it says why
   in its own line and the Update button stays.
@@ -768,7 +773,9 @@ shipped is in `CHANGELOG.md`.
   setup), which is what that item is; and by about 5 KB for the Update dialog that names the running jobs
   (`ui/updatejobs/`): a component is always served (the gallery shows it), and the dialog must open at once; and
   by about 8 KB for Rebase now (`ui/rebase/`: its question, Rebase all, the panel's row), the same reasons; and by
-  about 4 KB for the start guard (`startguard.js`): it must run before every other script, so it cannot load later.
+  about 4 KB for the start guard (`startguard.js`): it must run before every other script, so it cannot load later;
+  and by about 5 KB for What's new's Earlier releases (`ui/whatsnew/`, with the release notes it took out of
+  index.html): a component is always served, and the update dialog shows its notes at once.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

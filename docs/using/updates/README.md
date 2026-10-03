@@ -56,9 +56,13 @@ one and starts the new one on the same port.
 
 ![What's new after an update: the releases since your version, and Don't show this after updates](updates-whats-new.png)
 
-After an update, **What's new** opens by itself, once, with every release since the version you last saw. It waits
+After an update, **What's new** opens by itself, once, with every release since the one it last showed you. It waits
 while Settings, a dialog or the tour is open, and never brings the app to the front.
 
-- **Close** marks it seen.
+- **Close** marks it seen. pr-watch keeps that in its state folder (`ui.json`), so a dashboard that came back on
+  another port still knows it.
+- **Earlier releases**, at the end: five older releases a click, also in the one the version opens.
+- An update's row in [Recent](../recent/README.md) or in [Activity](../activity/README.md) opens What's new at the
+  release it installed.
 - **Don't show this after updates**: a short note "Updated to v1.51.0" instead, with What's new. ⚙ Settings →
   Updates → **Show What's new after an update** turns it back on.

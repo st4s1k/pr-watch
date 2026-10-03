@@ -549,16 +549,6 @@ a.item:hover { background: var(--grey-bg); }
 .updbtn.show { display: inline-flex; animation: pop .35s ease-out; }
 .updbtn svg { width: 14px; height: 14px; }
 @keyframes pop { 0% { transform: scale(.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-.entry { padding: 12px 0; } .entry + .entry { border-top: 1px solid var(--line); }
-.entry .etitle { font-weight: 650; font-size: 14.5px; }
-.entry .emeta { color: var(--muted); font-size: 12px; margin: 2px 0 6px; display: flex; gap: 8px; align-items: center; }
-.entry ul { margin: 0; padding-left: 0; list-style: none; }
-.entry .ptitle { font-weight: 600; margin: 8px 0 2px; }
-.entry li { padding: 3px 0; display: flex; gap: 8px; align-items: baseline; }
-.entry li .tag.added { background: var(--green-bg); color: var(--green); }
-.entry li .tag.changed { background: var(--blue-bg); color: var(--blue); }
-.entry li .tag.fixed { background: var(--amber-bg); color: var(--amber); }
-.entry li .tag { text-transform: uppercase; }
 .commits { margin: 4px 0 10px; color: var(--muted); font-size: 13px; }
 .commits summary { font-weight: 600; padding: 6px 0; }
 .commits ul { list-style: none; margin: 0; padding: 0; }
@@ -2254,13 +2244,19 @@ function renderTimeline() {                           // newest first (the serve
   const items = view.items;
   if (!items.length) { $("timeline").innerHTML = '<div class="item"><span class="when">Nothing yet</span></div>'; return; }
   $("timeline").innerHTML = items.map(timelineItem).join("");
+  openRelease($("timeline"));
 }
 function timelineItem(item) {                          // one line of Recent: what, when, by whom; a click opens the PR
   const [colour, icon] = KIND[item.kind] || KIND.other;
   const inner = `<span class="icon ${colour}">${ICON[icon]}</span>
     <div><div class="what"${fileNames(item.short || item.text) !== (item.short || item.text) ? ` title="${esc(item.short || item.text)}"` : ""}>${esc(fileNames(item.short || item.text))}</div><div class="when"><span data-at="${esc(item.at)}">${esc(whenAgo(item.at))}</span>${item.author && !item.author.said   // "· by James Okafor" unless its text names them
       ? `<span class="by" title="${esc(item.author.login)}"> · by ${esc(item.author.name || item.author.login)}</span>` : ""}</div></div>`;
-  return item.url ? `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener" title="Open the PR">${inner}</a>` : `<div class="item">${inner}</div>`;
+  const release = item.kind === "update" && whatsNew.releaseOf(item.text);   // an update: its release's notes
+  return item.url ? `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener" title="Open the PR">${inner}</a>`
+    : release ? `<a class="item" href="#whatsnew" data-release="${esc(release)}" title="What's new in ${esc(release)}">${inner}</a>` : `<div class="item">${inner}</div>`;
+}
+function openRelease(list) {                            // Recent's and Activity's update rows open What's new at their release
+  list.querySelectorAll("[data-release]").forEach(a => a.onclick = e => { e.preventDefault(); showWhatsNew({at: a.dataset.release}); });
 }
 
 function pagerHtml(view, attr) {                       // Previous 1 … 4 5 6 … 16 Next; attr names each button's page
@@ -2347,19 +2343,20 @@ function noteVersion() {                                // after an update, What
   const u = state.update || {};
   if (versionNoted || PANEL || !u.version || u.installing || document.hidden) return;   // a hidden window: on its next open
   if ($("toast").className === "toast show bad") return;   // an error stays until closed: after it
-  let before;
-  try { before = localStorage.getItem("prwatch.version"); localStorage.setItem("prwatch.probe", "1"); localStorage.removeItem("prwatch.probe"); }
-  catch (e) { versionNoted = true; return; }            // storage off: nothing, never one at every load
-  const seen = () => { try { localStorage.setItem("prwatch.version", u.version); } catch (e) { /* storage went off */ } };
-  if (!before || before === u.version) { versionNoted = true; seen(); return; }
+  const before = state.whatsNewSeen;                    // ui.json's, the same on every port (whatsnew.py last_seen)
+  if (!before || before === u.version) { versionNoted = true; return; }   // nothing seen and no update since: nothing
   if (u.showWhatsNew === false) {                       // "Don't show this after updates": the short note, as before
-    versionNoted = true; seen();
+    versionNoted = true; seenVersion(u.version);
     toast(`Updated to ${u.version}`, false, {label: "What's new", run: () => showWhatsNew()});
     return;
   }
   if (!quietForWhatsNew()) return;                      // Settings, a dialog, the tour: once it closes
   versionNoted = true;
-  whatsNewSince(before).then(shown => shown && seen());   // Close marks it seen
+  whatsNewSince(before).then(shown => shown !== false && seenVersion(u.version));   // Close marks it seen
+}
+function seenVersion(version) {                         // kept in ui.json: every page and port knows it
+  state.whatsNewSeen = version;
+  post("/api/ui", {whatsNewSeen: version}).catch(() => { /* the next page asks again */ });
 }
 function quietForWhatsNew() {                           // nothing of the person's open that What's new would cover
   return !dialogBusy && !$("dialog").classList.contains("open") && !$("settings").classList.contains("open")
@@ -2367,16 +2364,13 @@ function quietForWhatsNew() {                           // nothing of the person
 }
 let whatsNewOpen = null;                                // What's new open by itself: its close, run once
 function afterLayer() { if (state && !versionNoted) setTimeout(noteVersion, 0); }   // a sheet closed: What's new may wait for it
-async function whatsNewSince(before) {                  // every release since the version this page last showed
-  let entries = [];
-  try {
-    const answer = await fetch(`/api/whatsnew${Q}&since=${encodeURIComponent(before)}`, {cache: "no-store"});
-    entries = (await answer.json()).entries || [];
-  } catch (failure) { /* the running version's entry only */ }
+async function whatsNewSince(before) {                  // every release since the one last seen: true shown, false later
+  const list = await whatsNew.releases({since: before});
+  if (list.ok && !list.entries.length) return null;     // nothing brought since (e.g. a downgrade): seen, no dialog
   if (!quietForWhatsNew()) { versionNoted = false; return false; }   // opened meanwhile: after it
   let off = false;
   await new Promise(closed => {
-    const shown = showWhatsNew({before, entries, off: on => { off = on; }});
+    const shown = showWhatsNew({auto: {before, list, off: on => { off = on; }}});
     whatsNewOpen = () => { whatsNewOpen = null; closed(); };   // its Close, or a dialog that replaces it
     shown.then(() => whatsNewOpen && whatsNewOpen());
   });
@@ -2428,7 +2422,7 @@ function remember() {                                   // the focused element, 
   const el = document.activeElement;
   if (!el || el === document.body) return null;
   const attr = ["data-auto-repo", "data-bg", "data-term", "data-action", "data-tab", "data-page",
-    "data-err-ack", "data-err-copy", "data-act-page", "data-act-open", "data-qmove"].concat(PANEL ? ["data-tile", "data-url", "data-revnow",
+    "data-err-ack", "data-err-copy", "data-act-page", "data-act-open", "data-release", "data-qmove"].concat(PANEL ? ["data-tile", "data-url", "data-revnow",
     "data-revmine", "data-approve", "data-copy", "data-rebase", "data-perr-ack", "data-perr-copy"] : []).find(a => el.hasAttribute(a));
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
 }
@@ -3082,6 +3076,8 @@ function activityRow(item) {
     + `<div class="when" title="${esc(item.at)} (UTC)">${esc(whenAgo(item.at))}</div></div>`;
   const title = esc(item.detail || item.text), open = {config: "settings", update: "whatsnew"}[item.kind];
   if (item.url) return `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener" title="${title}">${inner}</a>`;
+  const release = item.kind === "update" && whatsNew.releaseOf(item.detail || item.text);   // the log's own line
+  if (release) return `<a class="item" href="#whatsnew" data-release="${esc(release)}" title="${title}">${inner}</a>`;
   return open ? `<a class="item" href="#${open}" data-act-open="${open}" title="${title}">${inner}</a>` : `<div class="item" title="${title}">${inner}</div>`;
 }
 function drawActivity() {
@@ -3097,6 +3093,7 @@ function drawActivity() {
     e.preventDefault();
     if (a.dataset.actOpen === "settings") { closeActivity(); openSettings(); } else showWhatsNew();
   });
+  openRelease($("actList"));
   const nav = $("actPager");
   nav.hidden = d.pages <= 1;
   nav.innerHTML = nav.hidden ? "" : pagerHtml(d, "data-act-page");
@@ -4404,43 +4401,29 @@ $("settings").addEventListener("click", e => { if (e.target.id === "settings") t
 if (OPEN_SETTINGS) openSettings();
 
 // ---------- Updates: the changelog dialog, "Update now", "What's new" ----------
-function inline(text) {                                // tiny markdown: **bold**, `code`
-  return esc(text).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-}
-function bulletsHtml(lines) {
-  return lines.length ? `<ul>${lines.map(line => {
-    const bullet = line.replace(/^\s*[-*]\s+/, "");
-    const tag = bullet.match(/^\*\*(Added|Changed|Fixed|Removed|Security)\*\*\s*(.*)$/i);
-    return tag ? `<li><span class="tag ${tag[1].toLowerCase()}">${esc(tag[1])}</span><span>${inline(tag[2])}</span></li>`
-               : `<li><span>${inline(bullet)}</span></li>`;
-  }).join("")}</ul>` : "";
-}
-function entryHtml(entry) {                             // a release (v1.2.0: its changes as parts), "Unreleased", or an older dated section
-  const sha = entry.sha ? `<span class="sha">${esc(entry.sha.slice(0, 7))}</span>` : "";
-  const parts = (entry.parts || []).map(part => `<div class="ptitle">${esc(part.title)}</div>${bulletsHtml(part.lines)}`).join("");
-  return `<div class="entry"><div class="etitle">${esc(entry.title)}</div>
-    <div class="emeta">${esc(entry.date || (entry.version ? "" : "not in a release yet"))} ${sha}</div>${bulletsHtml(entry.lines)}${parts}</div>`;
-}
-
 function setupLink(text) {                              // the desktop app: a missing gh login is fixed on the setup page
   return /setup page/.test(text || "") ? ` <a href="/setup${Q}">Open the setup page</a>` : "";
 }
 
 const WN_BACK = "To turn it back on: Settings → Updates → Show What's new after an update.";
-function showWhatsNew(auto) {                           // auto: opened by itself after an update, {before, entries, off}
+// auto: opened by itself after an update, {before, list, off}; at: a release (a Recent or Activity row); none: the
+// running one's (the version button). Every one ends with Earlier releases.
+async function showWhatsNew({auto, at} = {}) {
   const u = (state && state.update) || {};
-  const list = auto && auto.entries.length ? auto.entries : u.current ? [u.current] : [];
-  const body = list.length ? list.map(entryHtml).join("") : '<p class="meta">No changelog entry for this version.</p>';
+  const list = auto ? auto.list : at ? await whatsNew.releases({at}) : {ok: true, entries: u.current ? [u.current] : [], more: !!u.current};
   const checked = (u.checkedAt ? `Last looked for updates ${ago(u.checkedAt)}` : "Not checked for updates yet") + (u.autoUpdate ? " · auto-update on" : "");
   const autoFailed = u.autoResult && !u.autoResult.ok ? `<div class="warnbox">${esc(u.autoResult.message)}</div>` : "";
   const failed = u.error ? `<div class="warnbox">The last look for updates failed: ${esc(u.error)}${setupLink(u.error)}</div>` : "";
   const sub = auto ? `Updated to <span class="sha">${esc(u.version || "?")}</span> from <span class="sha">${esc(auto.before)}</span> · ${esc(versionDate(u.localDate))}`
-                   : `Version <span class="sha">${esc(u.version || "?")}</span> · ${esc(versionDate(u.localDate))}`;
+    : at ? `Release <span class="sha">${esc(at)}</span> · running <span class="sha">${esc(u.version || "?")}</span>`
+    : `Version <span class="sha">${esc(u.version || "?")}</span> · ${esc(versionDate(u.localDate))}`;
   const left = auto ? `<span class="left wnoff"><label><input type="checkbox" id="wnOff"> Don't show this after updates</label>
       <button type="button" class="qhelp" id="wnHelp" aria-label="${esc(WN_BACK)}">?<span class="qtip" role="tooltip">${esc(WN_BACK)}</span></button></span>`
     : `<span class="left">${esc(checked)}</span>`;
-  const shown = ask({title: "What's new", sub, body: failed + autoFailed + body,
+  const shown = ask({title: "What's new", sub, body: failed + autoFailed + '<div id="wnList"></div>',
     buttons: [{html: left}, {label: "Close", value: "close", primary: true}], focus: "close"});
+  whatsNew.draw($("wnList"), {entries: list.entries || [], more: !!list.more,
+    empty: !list.ok ? `What's new could not be read: ${list.message}` : at ? `No changelog entry for ${at} in this version.` : "No changelog entry for this version."});
   if (auto) {
     $("wnOff").onchange = e => auto.off(e.target.checked);
     $("wnHelp").onclick = e => e.currentTarget.classList.toggle("show");   // a phone: a tap shows it
@@ -4451,10 +4434,10 @@ function showWhatsNew(auto) {                           // auto: opened by itsel
 function showUpdate() {
   const u = (state && state.update) || {};
   if (!(u.behind > 0)) { showWhatsNew(); return; }
-  const entries = (u.changes || []).map(entryHtml).join("");
+  const entries = u.changes || [];
   const fallback = (u.commits || []).map(c => `<li><span><span class="sha">${esc(c.sha)}</span> ${esc(c.title)}</span></li>`).join("");
-  let body = entries                                    // the desktop app has release notes only, no commits
-    ? entries + (fallback ? `<details class="commits"><summary>All ${u.behind} commit${u.behind === 1 ? "" : "s"}</summary><ul>${fallback}</ul></details>` : "")
+  let body = entries.length                             // the desktop app has release notes only, no commits
+    ? '<div id="updEntries"></div>' + (fallback ? `<details class="commits"><summary>All ${u.behind} commit${u.behind === 1 ? "" : "s"}</summary><ul>${fallback}</ul></details>` : "")
     : `<div class="entry"><div class="etitle">Changes</div><ul>${fallback}</ul></div>`;
   if (u.dirty && u.dirty.length) body = `<div class="warnbox bad">This copy has local changes (${esc(u.dirty.slice(0, 3).join(", "))}${u.dirty.length > 3 ? " …" : ""}). The update will be refused until they are committed or reverted.</div>` + body;
   else if (u.ahead > 0) body = `<div class="warnbox bad">This copy has ${u.ahead} local commit(s) that are not in ${esc(u.newVersion)}. Only a fast-forward is safe, so the update will be refused.</div>` + body;
@@ -4462,6 +4445,7 @@ function showUpdate() {
   if (u.autoResult && !u.autoResult.ok) body = `<div class="warnbox">${esc(u.autoResult.message)}</div>` + body;
   if (updateJobs.waitLine(u, when)) body = `<div class="warnbox">${esc(updateJobs.waitLine(u, when))}</div>` + body;
   ask({title: "Update available", sub: updateSub(u), body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Update now", primary: true, onclick: runUpdate}], focus: "cancel"});
+  if (entries.length) whatsNew.draw($("updEntries"), {entries, more: false, empty: ""});
 }
 
 function updateSub(u) {
@@ -4605,7 +4589,7 @@ const TOUR = [[
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},
   {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name: review passes, updates, settings changes."},
   {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on; one that changes the review machinery waits while a review runs, and Update asks first: finish on the old files, or stop. The app then restarts by itself within seconds: the page says so first, and what came after."},
-  {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what each release changed; after an update it opens by itself."},
+  {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what it changed, and Earlier releases the ones before; after an update it opens by itself with every release since you last looked. An update's row in Recent opens its release."},
   {at: "#themeBtn", title: "Themes.", text: "Light, Dark, Auto (follows your Mac) and the colour themes. Your pick is kept: the app, the panel and the phone show it, also after a restart."},
   {at: "#coffeeBtn", title: "Support.", text: "How to thank the person who builds PR Watch; a click shows the details."},
 ]];

@@ -1,0 +1,17 @@
+/* What's new: release notes and Earlier releases (ui/whatsnew/whatsnew.js), also the update dialog's. Flat selectors:
+   the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .entry { padding: 12px 0; } .entry + .entry { border-top: 1px solid var(--line); }
+  .entry .etitle { font-weight: 650; font-size: 14.5px; }
+  .entry .emeta { color: var(--muted); font-size: 12px; margin: 2px 0 6px; display: flex; gap: 8px; align-items: center; }
+  .entry ul { margin: 0; padding-left: 0; list-style: none; }
+  .entry .ptitle { font-weight: 600; margin: 8px 0 2px; }
+  .entry li { padding: 3px 0; display: flex; gap: 8px; align-items: baseline; }
+  .entry li .tag.added { background: var(--green-bg); color: var(--green); }
+  .entry li .tag.changed { background: var(--blue-bg); color: var(--blue); }
+  .entry li .tag.fixed { background: var(--amber-bg); color: var(--amber); }
+  .entry li .tag { text-transform: uppercase; }
+  .releases .earlier { margin: var(--space-s) 0 var(--space-xs); }
+  .releases .entry:focus, .releases .meta:focus { outline: none; }
+  .wn-frame { padding: var(--space-s) var(--space-m); max-width: 560px; }   /* the gallery's frame */
+}

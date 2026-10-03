@@ -14,7 +14,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Old Stale-main guard**: what the guard did before it left pr-watch, and the release of its holds.
 
 Filter by **Kind** and **Repo**. A row opens what it is about: the review or comment on GitHub, the PR, ⚙ Settings
-or **What's new**.
+or **What's new** at the release an update installed.
 
 It is read from `actions.log` (each change on GitHub there ends with its link), `settings.log` and the review marks.
 Each change to `config.json` adds one line to `settings.log`, e.g. `config changed: check_interval,

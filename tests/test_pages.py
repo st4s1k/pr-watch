@@ -1568,16 +1568,26 @@ class Pages(unittest.TestCase):
         self.assertEqual(chip(*off, down=True), [text, "page not updated since " + day["read"], "chip stale manual"])
         self.assertEqual(page.errors(), [])
 
-    SEEN_OLD = ("if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1');"
-                " localStorage.setItem('prwatch.version', 'v0.0.1'); }")
     WN_OPEN = "$('dialog').classList.contains('open') && $('dlgTitle').textContent === \"What's new\""
 
-    @staticmethod
-    def after_update(page, seen, shows):
+    def seen(self, version, box=None):
+        """ui.json's whatsNewSeen, as What's new's Close keeps it (the theme with it), written whole."""
+        path = os.path.join((box or self.box).state, "ui.json")
+        try:
+            with open(path) as source:
+                ui = json.load(source)
+        except FileNotFoundError:
+            ui = {}
+        with open(path + ".tmp", "w") as out:
+            json.dump(dict(ui, whatsNewSeen=version), out)
+        os.replace(path + ".tmp", path)
+
+    def after_update(self, page, seen, shows, box=None):
         """The page as after an update from `seen`, once its data says whether What's new shows by itself (a read
         from before a Save would say the old value); a read still on its way is dropped, as a control's press drops it."""
         page.wait(f"load().then(() => (state.update.showWhatsNew !== false) === {json.dumps(shows)})")
-        page.js(f"acted++; versionNoted = false; localStorage.setItem('prwatch.version', '{seen}'); load()")
+        self.seen(seen, box)
+        page.js("acted++; versionNoted = false; load()")
 
     # the app's window (its told list) and the page's report to Errors (kept here, not sent: other tests read Errors)
     START_FAKES = ("window.told = []; window.webkit = {messageHandlers: {app: {postMessage: m => told.push(m)}}};"
@@ -1630,7 +1640,8 @@ class Pages(unittest.TestCase):
         by itself to finish" (a git checkout's: none); after it, What's new opens by itself, once, with every release
         since the version the page last showed: not on a plain reload, not while it installs, never in a page that
         had no version before. Close marks it seen."""
-        page = self.page(before=self.SEEN_OLD)
+        self.seen("v0.0.1")                                 # kept by pr-watch: a page with no storage of its own (as on a
+        page = self.page(before=STORAGE_OFF)                # new port) knows it
         version = page.js("state.update.version")
         page.wait(self.WN_OPEN)
         since = page.js("fetch('/api/whatsnew' + Q + '&since=v0.0.1').then(r => r.json()).then(d => d.entries.map(e => e.title))")
@@ -1639,9 +1650,9 @@ class Pages(unittest.TestCase):
         self.assertIn("from v0.0.1", page.js("$('dlgSub').textContent"))
         self.assertEqual(page.js("[$('toast').classList.contains('show'), $('wnOff').checked, document.activeElement.textContent]"),
                          [False, False, "Close"], "in place of the toast; the box unchecked")
-        self.assertEqual(page.js("localStorage.getItem('prwatch.version')"), "v0.0.1", "seen only once closed")
+        self.assertEqual(self.ui()["whatsNewSeen"], "v0.0.1", "seen only once closed")
         page.click("#dlgB1")
-        self.assertEqual(page.js("localStorage.getItem('prwatch.version')"), version)
+        self.box.wait_for(lambda: self.ui()["whatsNewSeen"] == version)
         page.js("location.reload()")                       # a plain reload: nothing
         page.wait("document.querySelectorAll('.card').length > 0 && versionNoted")
         self.assertFalse(page.js("$('dialog').classList.contains('open') || $('toast').classList.contains('show')"))
@@ -1661,9 +1672,11 @@ class Pages(unittest.TestCase):
         page.wait("$('cover').hidden && " + self.WN_OPEN)
         self.assertIn("Updated to v9.9.9", page.js("$('dlgSub').textContent"))
         page.click("#dlgB1")
-        self.assertEqual(page.js("localStorage.getItem('prwatch.version')"), "v9.9.9")
+        self.box.wait_for(lambda: self.ui()["whatsNewSeen"] == "v9.9.9")
         # an error toast stays: What's new comes once it is closed
-        page.js("versionNoted = false; localStorage.setItem('prwatch.version', 'v9.9.8'); toast('Updated, but re-applying it failed', true); noteVersion(); 0")
+        self.seen("v9.9.8")
+        page.wait("load().then(() => state.whatsNewSeen === 'v9.9.8')")
+        page.js("versionNoted = false; toast('Updated, but re-applying it failed', true); noteVersion(); 0")
         self.assertEqual(page.js("[$('toastText').textContent, versionNoted, $('dialog').classList.contains('open')]"),
                          ["Updated, but re-applying it failed", False, False])
         page.click("#toastClose")
@@ -1678,27 +1691,63 @@ class Pages(unittest.TestCase):
 
     def test_whats_new_after_an_update_waits_for_settings_and_never_opens_in_the_panel(self):
         """It never jumps in front of your work: with Settings open it waits until Settings closes; the menu-bar
-        panel never opens it (and leaves it for the dashboard); with storage off nothing opens, never at every load."""
-        page = self.page(f"{self.url}#settings", before=self.SEEN_OLD)
+        panel never opens it (and leaves it for the dashboard); with nothing seen and no update since, nothing opens."""
+        self.seen("v0.0.1")
+        page = self.page(f"{self.url}#settings")
         page.wait("cfgLoaded && state && state.update")
         page.js("load().then(() => 0)")
-        self.assertEqual(page.js("[$('dialog').classList.contains('open'), versionNoted, localStorage.getItem('prwatch.version')]"),
-                         [False, False, "v0.0.1"], "waits while Settings is open")
+        self.assertEqual(page.js("[$('dialog').classList.contains('open'), versionNoted]"), [False, False], "waits while Settings is open")
+        self.assertEqual(self.ui()["whatsNewSeen"], "v0.0.1")
         page.click("#cfgClose")
         page.wait(self.WN_OPEN)
         page.js("ask({title: 'Another', buttons: [{label: 'OK', value: 'ok'}], focus: 'ok'}); 0")   # e.g. the app's menu: #update
-        self.assertEqual(page.js("[$('dlgTitle').textContent, localStorage.getItem('prwatch.version')]"),
-                         ["Another", page.js("state.update.version")], "replaced by another dialog: seen all the same")
+        self.assertEqual(page.js("$('dlgTitle').textContent"), "Another")
+        self.box.wait_for(lambda: self.ui()["whatsNewSeen"] == page.js("state.update.version"))   # replaced: seen all the same
         page.click("#dlgB0")
-        panel = self.panel(before=self.SEEN_OLD)
+        self.seen("v0.0.1")
+        panel = self.panel()
         panel.js("noteVersion(); 0")
-        self.assertEqual(panel.js("[$('dialog').classList.contains('open'), $('toast').classList.contains('show'),"
-                                  " localStorage.getItem('prwatch.version')]"), [False, False, "v0.0.1"])
-        off = self.page(before=STORAGE_OFF)
-        off.wait("versionNoted")
-        self.assertFalse(off.js("$('dialog').classList.contains('open') || $('toast').classList.contains('show')"))
-        for one in (page, panel, off):
+        self.assertEqual(panel.js("[$('dialog').classList.contains('open'), $('toast').classList.contains('show')]"), [False, False])
+        self.assertEqual(self.ui()["whatsNewSeen"], "v0.0.1")
+        os.remove(os.path.join(self.box.state, "ui.json"))   # a new install: nothing seen, no update in actions.log
+        fresh = self.page()
+        fresh.wait("versionNoted")
+        self.assertFalse(fresh.js("$('dialog').classList.contains('open') || $('toast').classList.contains('show')"))
+        self.assertEqual(self.ui(), {}, "nothing written")
+        for one in (page, panel, fresh):
             self.assertEqual(one.errors(), [])
+
+    def test_earlier_releases_and_an_update_row_open_their_release(self):
+        """The maintainer: "I can see only the last release changelog", "I can't even click on recent update and see
+        the changelog". What's new ends with Earlier releases, five more a press; an update's row in Recent (and in
+        Activity) opens What's new at the release it went to."""
+        page = self.page()
+        titles = "[...$('dlgBody').querySelectorAll('.entry .etitle')].map(e => e.textContent)"
+        page.click("#versionBtn")                          # by hand: the running one's, then Earlier releases
+        page.wait(self.WN_OPEN + " && !!$('dlgBody').querySelector('.earlier')")
+        first = page.js(titles)
+        older = page.js(f"api.get('/api/whatsnew', {{before: {json.dumps(first[-1])}}}).then(d => d.entries.map(e => e.title))")
+        self.assertEqual(len(older), 5)
+        page.click("#dlgBody .earlier")
+        page.wait(f"{titles}.length === {len(first) + 5}")
+        self.assertEqual(page.js(titles), first + older)
+        self.assertTrue(page.js("!!$('dlgBody').querySelector('.earlier')"), "more after them: the button stays")
+        page.key("Escape", 27)
+        page.wait("!$('dialog').classList.contains('open')")
+        line = "pr-watch auto-updated v1.62.1 -> v1.63.0 (app): swapped"
+        page.js(f"state.timeline.unshift({{at: new Date().toISOString(), kind: 'update', text: {json.dumps(line)},"
+                " short: 'Updated', repo: null, number: null, url: null}); recentPage = 1; renderTimeline(); 0")
+        self.assertEqual(page.js("[$('timeline').querySelector('[data-release]').dataset.release,"
+                                 " $('timeline').querySelector('[data-release]').title]"), ["v1.63.0", "What's new in v1.63.0"])
+        page.click("#timeline [data-release]")
+        page.wait(self.WN_OPEN + f" && {titles}.length > 0")
+        self.assertIsNone(self.box.within(lambda: not page.js("$('dlgSub').textContent.startsWith('Release v1.63.0')"), 1),
+                          "the row's click only: #whatsnew's route does not replace it")
+        self.assertEqual(page.js(f"[{titles}[0], $('dlgSub').textContent.startsWith('Release v1.63.0')]"), ["v1.63.0", True])
+        page.key("Escape", 27)
+        self.assertEqual(page.js(f"activityRow({{at: new Date().toISOString(), kind: 'update', text: 'Updated',"
+                                 f" detail: {json.dumps(line)}}}).match(/data-release=\"([^\"]+)\"/)[1]"), "v1.63.0")
+        self.assertEqual(page.errors(), [])
 
     def test_dont_show_after_updates_gives_the_short_note_and_settings_turns_it_back(self):
         """The opened-by-itself What's new has "Don't show this after updates" left of Close, with a "?" whose
@@ -1708,7 +1757,8 @@ class Pages(unittest.TestCase):
         self.addCleanup(box.close)
         box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-        page = self.page(f"{base}/?t={token}", before=self.SEEN_OLD, box=box)
+        self.seen("v0.0.1", box)
+        page = self.page(f"{base}/?t={token}", box=box)
         page.wait(self.WN_OPEN)
         back = "To turn it back on: Settings → Updates → Show What's new after an update."
         self.assertEqual(page.js("[$('wnOff').closest('label').textContent.trim(), $('wnHelp').getAttribute('aria-label'),"
@@ -1722,7 +1772,7 @@ class Pages(unittest.TestCase):
         page.wait("$('toastText').textContent.startsWith(\"What's new will not open\")")
         with open(box.config) as source:
             self.assertIs(json.load(source)["update_show_whats_new"], False)
-        self.after_update(page, "v0.0.2", shows=False)
+        self.after_update(page, "v0.0.2", shows=False, box=box)
         page.wait("versionNoted && $('toastText').textContent.startsWith('Updated to')")
         self.assertEqual(page.js("[$('toastText').textContent, $('toastAct').textContent, $('dialog').classList.contains('open')]"),
                          ["Updated to " + page.js("state.update.version"), "What's new", False])
@@ -1739,7 +1789,7 @@ class Pages(unittest.TestCase):
         page.wait("!$('settings').classList.contains('open')")
         with open(box.config) as source:
             self.assertIs(json.load(source)["update_show_whats_new"], True)
-        self.after_update(page, "v0.0.3", shows=True)
+        self.after_update(page, "v0.0.3", shows=True, box=box)
         page.wait(self.WN_OPEN)
         self.assertEqual(page.errors(), [])
 

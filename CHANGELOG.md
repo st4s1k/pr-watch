@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.67.2 · 2026-10-03
 
 ### A new PR of yours is queued the moment the dashboard sees it
 - **Fixed** A new PR of yours, or a push to one, sat on My PRs as "Not reviewed yet" with Review now until the

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.67.0 · 2026-10-03
 
 ### The panel's picker menu gets the dashboard's pieces
 - **Changed** The menu-bar panel's picker menu: Working hours with its switch and times on one row, then "During

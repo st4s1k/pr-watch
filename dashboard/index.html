@@ -999,7 +999,7 @@ body.panel.perr .perrview { display: block; }
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="termTitle">
     <div class="errhead"><div><h2 id="termTitle" tabindex="-1">Terminal</h2><div class="path" id="termPath"></div></div>
       <div class="termacts"><button id="termExport" title="Save this session's whole history as one Markdown file, shown in Finder">Export</button>
-      <button id="termClose" title="Close the terminal: the session goes on">Close</button></div></div>
+      <button id="termEnd" hidden>End session</button><button id="termClose" title="Close the terminal: the session goes on">Close</button></div></div>
     <div class="termnote" id="termNote" hidden></div>
     <div class="termnewer" id="termNewer" hidden><span>A newer review is running: this session changes nothing now.</span>
       <button class="linkbtn" id="termReopen" title="Close this terminal and open the newer review's session">Reopen</button></div>
@@ -1565,11 +1565,15 @@ function pastHtml(pr) {                                 // its pass's window clo
   const button = p.open
     ? `<button class="linkbtn" data-term="${key}" title="The review session reopened from ${esc(when(p.at))}: type into it; Close leaves it running">Open terminal</button>`
     : `<button class="linkbtn" data-term="${key}" title="Its session from ${esc(when(p.at))} has closed: opens it again with its memory, in its own folder. A new head always gets a new review">Reopen terminal</button>`;
-  const close = p.open ? `<span class="dot" aria-hidden="true">·</span><button class="linkbtn" data-bg="${key}" data-bg-act="review-close" title="Close the reopened session now. It also closes by itself, as long after your last input as a review's window stays open">Close</button>` : "";
+  const close = p.open ? `<span class="dot" aria-hidden="true">·</span>${endSessionButton(key)}` : "";
   return `<div class="bgline"><span class="meta">${of}${esc(when(p.at))}</span><span class="dot" aria-hidden="true">·</span>${button}`
     + `<span class="dot" aria-hidden="true">·</span><button class="linkbtn" data-export="${key}" data-session="${esc(p.session || "")}" title="Save this session's whole history as one Markdown file, shown in Finder">Export</button>${close}</div>`;
 }
-function bgHtml(pr) {                                   // the tmux session the watcher started for this PR: Stop or Close
+const END_SESSION_TIP = "The review is done; this ends its session early. Nothing changes on GitHub.";
+const endSessionButton = (key, cls = "linkbtn") =>   // a done review's open session (card, panel row); "Close" read like closing the PR
+  `<button class="${cls}" data-bg="${key}" data-bg-act="review-close" title="${END_SESSION_TIP}">End session</button>`;
+function sessionDone(pr) { return !pr.claim && (pr.background ? pr.background.phase !== "reviewing" : !!(pr.past && pr.past.open)); }   // a recheck (a claim): Stop
+function bgHtml(pr) {                                   // the tmux session the watcher started for this PR: Stop or End session
   const b = pr.background;
   if (!b) return pastHtml(pr);
   const running = b.phase === "reviewing";
@@ -1580,8 +1584,8 @@ function bgHtml(pr) {                                   // the tmux session the 
     pr.claim ? claimHtml(pr) : "",                     // "by session 35fba710 · Open terminal · Stop": one line
     LOCAL_PAGE ? `<button class="linkbtn" data-term="${esc(pr.repo)}#${pr.number}" data-term-name="${esc(b.name)}"`
       + ` title="Open the review's terminal: tmux ${esc(b.name)} (${esc(b.attach)} in a terminal opens it too). Type into it, answer its questions and permission prompts; Close leaves it running">Open terminal</button>` : "",
-    `<button class="linkbtn${running ? " stop" : ""}" data-bg="${esc(pr.repo)}#${pr.number}" data-bg-act="${running ? "review-stop" : "review-close"}"`
-    + ` title="${running ? `End this review now: its session closes, its claim and its lock come off (it stops by itself at ${esc(when(b.endsAt))})` : "Close this session now"}">${running ? "Stop" : "Close"}</button>`];
+    !sessionDone(pr) ? `<button class="linkbtn stop" data-bg="${esc(pr.repo)}#${pr.number}" data-bg-act="review-stop" title="End this review now: its session closes, its claim and its lock come off${running ? ` (it stops by itself at ${esc(when(b.endsAt))})` : ""}">Stop</button>`
+    : endSessionButton(`${esc(pr.repo)}#${pr.number}`)];
   return `<div class="bgline">${parts.filter(Boolean).join('<span class="dot" aria-hidden="true">·</span>')}</div>`;
 }
 function checkPills(failing) {                         // a failing check's pill opens its Details on GitHub; past 3, "+2 more"
@@ -1718,11 +1722,7 @@ function renderPrs() {
   const d = document.querySelector("details.quiet:not(.skipped)"), sk = document.querySelector("details.skipped");
   if (d) d.ontoggle = () => { quietOpen = d.open; };
   if (sk) sk.ontoggle = () => { skippedOpen = sk.open; };
-  document.querySelectorAll("#prs [data-approve]").forEach(button => button.onclick = () => approvePr(button));
-  document.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
-  document.querySelectorAll("[data-term]").forEach(button => button.onclick = () => openTerminal(button));
-  document.querySelectorAll("[data-export]").forEach(button => button.onclick = () => exportSession(button.dataset.export, button.dataset.session));
-  document.querySelectorAll("[data-revnow]").forEach(button => button.onclick = () => reviewNow(button));
+  bindButtons(document);
   flashCard();
 }
 function flashCard() {                                  // #api/209, #my-prs/api/199: open that card and make it flash
@@ -1807,12 +1807,8 @@ function renderMine() {
   });
   $("autoRebase").onchange = e => { const on = e.target.checked;   // shown at once; the answer carries the state
     act(on ? "auto-rebase-on" : "auto-rebase-off", $("rebaseSw"), {}, () => state.autoRebase = {on}); };
-  document.querySelectorAll("[data-revmine]").forEach(button => button.onclick = () => reviewMine(button));
-  document.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
-  document.querySelectorAll("[data-term]").forEach(button => button.onclick = () => openTerminal(button));
-  document.querySelectorAll("[data-export]").forEach(button => button.onclick = () => exportSession(button.dataset.export, button.dataset.session));
+  bindButtons(document);
   document.querySelectorAll("select[data-mark]").forEach(box => box.onchange = () => markFinding(box));
-  document.querySelectorAll("[data-copy]").forEach(button => button.onclick = () => copyPrompt(button));
   document.querySelectorAll("[data-chan-open]").forEach(button => button.onclick = () => openChannel(button));
   document.querySelectorAll("[data-chan-copy]").forEach(button => button.onclick = () => copyChannel(button));
   document.querySelectorAll("[data-chan-close]").forEach(button => button.onclick = () => {
@@ -2639,9 +2635,10 @@ async function openTerminal(button) {
   } catch (e) { /* closed here */ }
   if (termNow === now) { now.id = null; termSay("The session closed, or its terminal did: Open terminal on its card opens it again.", true); load(); }
 }
-function termNewer() {                                  // a reopened session while a newer pass of its PR runs: Reopen
-  const now = termNow, found = now && now.reopened && state && allCards().find(p => p.repo === now.repo && p.number === now.pr);
-  $("termNewer").hidden = !(found && found.background && found.background.session && found.background.session !== now.claude);
+function termNewer() {                                  // Reopen: a newer pass of a reopened session's PR runs; End session: its review is done
+  const now = termNow, found = now && state && allCards().find(p => p.repo === now.repo && p.number === now.pr);
+  $("termNewer").hidden = !(found && now.reopened && found.background && found.background.session && found.background.session !== now.claude);
+  $("termEnd").hidden = !(found && now.id && sessionDone(found) && !(now.reopened && found.background));   // now.id: still attached
 }
 function allCards() { return (state.repos || []).flatMap(r => (r.prs || []).map(p => Object.assign({repo: r.name}, p))).concat(state.myPrs || []); }
 async function exportSession(key, session) {            // Export: the session's history as Markdown, shown in Finder
@@ -2668,6 +2665,8 @@ function closeTerminal() {
   giveBack(termReturn); termReturn = null;
 }
 $("termClose").onclick = closeTerminal;
+$("termEnd").title = END_SESSION_TIP;
+$("termEnd").onclick = () => { const now = termNow; closeTerminal(); if (now) act("review-close", null, {repo: now.repo, pr: now.pr}); };
 window.addEventListener("resize", () => { if (termNow && termNow.fit) termNow.fit.fit(); });
 
 // ---------- actions ----------
@@ -2790,7 +2789,12 @@ async function setEvery(seconds, after) {              // a preset: rewrites and
   });
 }
 
-async function endSession(button) {                     // Stop asks first: the pass is lost; Close does not
+function bindButtons(root) {                            // a card's or a panel row's buttons, by their data-<name>
+  const run = {bg: endSession, term: openTerminal, revnow: reviewNow, revmine: reviewMine, approve: approvePr, copy: copyPrompt,
+    export: b => exportSession(b.dataset.export, b.dataset.session)};
+  for (const name in run) root.querySelectorAll(`[data-${name}]`).forEach(b => b.onclick = () => run[name](b));
+}
+async function endSession(button) {                     // Stop asks first: the pass is lost; End session does not
   const [repo, pr] = button.dataset.bg.split("#"), action = button.dataset.bgAct;
   if (action === "review-stop") {
     const choice = await ask({title: `Stop the review of ${repo} #${pr}?`, sub: button.closest(".minecard") || "mine" in button.dataset
@@ -3246,12 +3250,12 @@ function panelLists() {                                 // the four tiles' lists
   const reviewing = running.concat(prs.filter(p => p.turn === "reviewing" && !running.some(r => key(r) === key(p))));
   const queued = line.filter(e => !e.running), ends = queueEnds();
   const mine = (state.myPrs || []).map(pr => ({pr, s: mineState(pr)})).sort((a, b) => a.s.rank - b.s.rank);
-  const meRow = pr => {
+  const endRow = pr => sessionDone(pr) ? endSessionButton(esc(key(pr)), "") : "", meRow = pr => {
     const failing = (pr.ci || {}).failing || [], c = failing.find(x => x.required) || failing[0];
     const asked = sentAhead(pr.queued) && !(pr.queued || {}).quietUntil && bg.active;
     return panelPr(pr, pr.turn === "ready" ? {html: "ready", colour: "green"}
       : c ? {html: `<span class="pill ${c.required ? "red" : "amber"}">${esc(c.name)}</span>`} : {html: "#" + pr.number},
-      approveHtml(pr) + reviewNowHtml(pr, asked, "Review now"));
+      approveHtml(pr) + reviewNowHtml(pr, asked, "Review now") + endRow(pr));
   };
   const reviewRow = pr => {
     const b = pr.background || {}, lock = pr.lock || b.progress || {}, here = b.phase === "reviewing" && !pr.stub;
@@ -3272,7 +3276,7 @@ function panelLists() {                                 // the four tiles' lists
     const copy = open ? `<button data-copy="${esc(key(pr))}" title="The open findings as text, to paste into a session open in this repo">Copy prompt</button>`
       : pr.behindMain ? `<button data-rebase="${esc(key(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy prompt</button>` : "";
     return panelPr(pr, {html: s.word.replace(/^(<svg[\s\S]*?<\/svg>)?(.)/, (m, svg, c) => (svg || "") + c.toLowerCase()), colour: s.colour},
-      copy + mineButton(pr, s, false).replace(/class="linkbtn /g, 'class="').replace("data-bg-act=", "data-mine data-bg-act="));
+      copy + mineButton(pr, s, false).replace(/class="linkbtn /g, 'class="').replace("data-bg-act=", "data-mine data-bg-act=") + endRow(pr));
   };
   return {
     me: {name: "your turn", list: me, row: meRow, cap: `Your turn · ${me.length}`, hint: "click a row: GitHub"},
@@ -3328,11 +3332,7 @@ function renderPanel() {
       row.onclick = e => { if (!e.target.closest("button, a, .grip")) window.open(row.dataset.url, "_blank", "noopener"); };
       row.onkeydown = e => { if (e.key === "Enter" && e.target === row) window.open(row.dataset.url, "_blank", "noopener"); };
     });
-    body.querySelectorAll("[data-revnow]").forEach(button => button.onclick = () => reviewNow(button));
-    body.querySelectorAll("[data-revmine]").forEach(button => button.onclick = () => reviewMine(button));
-    body.querySelectorAll("[data-approve]").forEach(button => button.onclick = () => approvePr(button));
-    body.querySelectorAll("[data-bg]").forEach(button => button.onclick = () => endSession(button));
-    body.querySelectorAll("[data-copy]").forEach(button => button.onclick = () => copyPrompt(button));
+    bindButtons(body);
     body.querySelectorAll("[data-rebase]").forEach(button => button.onclick = () => {
       const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.rebase);
       if (pr && pr.behindMain) copyText(rebasePrompt(pr), "the prompt");

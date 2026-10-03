@@ -280,6 +280,10 @@ shipped is in `CHANGELOG.md`.
   Esc and Tab in the terminal are the session's. Closing it detaches: the session goes on.
   Why: typing into the session can run anything its allowed list lets it run; the queue item asked for "localhost
   only, token required, Origin checked on every terminal request". Claude Code uses Esc to interrupt.
+- **A done review's open session is ended by "End session", never "Close".** Hover: "The review is done; this ends
+  its session early. Nothing changes on GitHub." On its card, its panel row and in its terminal (whose Close only
+  closes the terminal); a recheck running there gets Stop, which asks first.
+  Why: the maintainer (2026-10-03) agreed that "Close" on a card whose review is done read like closing the PR.
 - **A closed review session reopens with its memory; a new head always gets a new session.** Open terminal on a PR
   whose pass's window has closed starts its latest session again (`claude --resume`, in that pass's own folder, with
   the same list and hook; Reopen terminal on the card); nothing is typed into it, its top line says how far the PR

@@ -2094,8 +2094,8 @@ def note_of(record, head_now, pushes):
 # ---------- Stop and Close ----------
 
 def end(config, repo_name, number, by="the dashboard"):
-    """Stop (a running pass: its session closed, its claim released, its lock dismissed) or Close (a finished pass:
-    its window closed now; a recheck running there is ended as by Stop). Returns (ok, message)."""
+    """Stop (a running pass: its session closed, its claim released, its lock dismissed) or End session (a finished
+    pass: its window closed now; a recheck running there is ended as by Stop). Returns (ok, message)."""
     name, path = session_name(repo_name, number), home(config, "sessions.json")
     with locked(path):
         sessions = load(path, {})

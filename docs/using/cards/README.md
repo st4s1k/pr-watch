@@ -60,12 +60,13 @@ Each pill is one fact about the PR. A pill with ↗ opens what GitHub opens for 
   with its memory, so you can ask it about what it reviewed. The terminal's top line says when the PR moved since
   ("Review of 1a2b3c4 · the PR is now at 5d6e7f8 (2 pushes since)"). A new head always gets a new review: while a
   newer one runs or waits, the reopened session changes nothing, and the terminal says so with **Reopen** (opens the
-  newer one). It closes by itself as long after your last input as a review's window stays open; **Close** closes it
-  now. When it cannot be reopened, the card says why ("Nothing to reopen: Claude Code no longer has its session").
+  newer one). It closes by itself as long after your last input as a review's window stays open; **End session**
+  ends it now. When it cannot be reopened, the card says why ("Nothing to reopen: Claude Code no longer has its session").
 - **Export**, on the card and in the terminal: saves the session's whole history as one Markdown file in
   `<state_dir>/exports/` and shows it in Finder.
 - **Stop**: ends the review pass now; its claim and lock come off.
-- **Close**: closes a finished review's window, kept open for questions.
+- **End session**, once the review is done (its session stays open for your questions): ends that session early.
+  Nothing changes on GitHub. The terminal has it too, next to its Close (which only closes the terminal).
 
 The tooltip of a background review has `tmux -L pr-watch attach -t pr-watch-web-77`, which opens it in a terminal.
 More: [Reviews → Background review sessions](../../reviews/README.md#background-review-sessions).

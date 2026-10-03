@@ -34,8 +34,8 @@ keeps it up while someone looks at it.
     GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age,
                            and the session that claimed its review pass), the session that watches the events,
                            timeline (GitHub data cached for 20 s; a repo that fails keeps its last good PRs)
-    GET  /api/whatsnew     ?since=v1.2.0: the CHANGELOG.md sections the running version brought since that one, newest
-                           first ({ok, entries}; update.whats_new): What's new as it opens by itself after an update
+    GET  /api/whatsnew     ?since=v1.2.0 (every release since it), ?at=v1.2.0 (that one) or ?before=<title> (Earlier
+                           releases): {ok, entries, more}, CHANGELOG.md's sections (whatsnew.py)
     POST /api/action       {"action": "shutdown" [, "review": "finish"|"stop"] | "power-on"}:
                            Shut down stops everything (PR checks, reviews, updates; the job disabled and booted
                            out, off after a restart too, <state_dir>/.pr-watchd.off); "stop" ends the running
@@ -221,7 +221,7 @@ card's lock shows ahead of GitHub's copy: the lock then has "actions" and "local
 place (in its own queue: PR reviews or My PRs), waitingSince (it waited auto_review.max_wait or
 longer, since then: it goes first)}: Review now's answer carries it, so its card says at
 once where it stands),
-"version" and "update" (see bin/update.py), "errors"
+"version" and "update" (see bin/update.py), "whatsNewSeen" (the release What's new last showed: whatsnew.py), "errors"
 ({open, worst}: the Errors button's badge), "notices" (the errors announced in the last 15 minutes: the page toasts
 the new ones), and "support": the maintainer's details from the tracked support.json for "Buy me a coffee" ({label,
 method, phone, note}; null when the file is missing or empty, and the button is hidden). /api/setup/state carries
@@ -284,6 +284,7 @@ import sessionlog  # noqa: E402
 import terminal  # noqa: E402
 import update  # noqa: E402
 import watched  # noqa: E402
+import whatsnew  # noqa: E402
 
 CTL = os.path.join(BIN, "pr-watch-ctl.sh")
 WATCH = os.path.join(BIN, "watch-prs.py")
@@ -1454,7 +1455,7 @@ def status(fresh=False):
                  "limits": {"stale": STALE_SECONDS, "lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
                  "watchOwner": prwatch.watch_owner(config), "support": support_info(),
                  "errors": errors_badge(), "notices": recent_notices(), "configProblem": config_problem(),
-                 "ui": ui_read()})
+                 "ui": ui_read(), "whatsNewSeen": whatsnew.last_seen(WATCH_DIR)})
     return data
 
 
@@ -1631,14 +1632,6 @@ def update_info():
         return update.status(settings_now())
     except Exception as failure:                          # e.g. not a git checkout: no badge, no button
         return {"error": str(failure)[:200]}
-
-
-def whats_new(since):
-    """GET /api/whatsnew: the release sections since the version a page last showed (update.whats_new)."""
-    try:
-        return {"ok": True, "entries": update.whats_new(since)}
-    except Exception as failure:                          # e.g. not a git checkout: the page shows the running one
-        return {"ok": False, "entries": [], "message": str(failure)[:200]}
 
 
 def set_whats_new(on):
@@ -3488,7 +3481,7 @@ class Handler(BaseHTTPRequestHandler):
             phone_on = lambda: settings_now().get("phone_access") and PHONE.server   # noqa: E731
             HUB.serve(self, query.get("app") != ["1"], phone_on if self.remote else None)
         elif path == "/api/whatsnew":
-            self.send(200, whats_new((query.get("since") or [""])[0]))
+            self.send(200, whatsnew.answer({key: values[0] for key, values in query.items()}))
         elif path == "/api/summary":
             self.send(200, menu_summary())
         elif path == "/api/config":
@@ -3564,8 +3557,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = looks.save(WATCH_DIR, request)
             except OSError as failure:
                 result = {"ok": False, "message": f"not kept: {str(failure)[:200]}"}
-                report("dashboard", "warning", f"The theme could not be kept: {failure}", traceback.format_exc(),
-                       "It shows until this page closes; check that the state folder can be written.")
+                report("dashboard", "warning", f"ui.json (the theme, What's new seen) could not be written: {failure}",
+                       traceback.format_exc(), "Check that the state folder can be written.")
             self.send(200 if result["ok"] else 400, result)
             return
         if path == "/api/page-error":                   # the page could not start (startguard.js)

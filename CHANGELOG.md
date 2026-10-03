@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### What's new shows every release since you last saw it, and older ones on request
+- **Fixed** After an update, What's new lists every release since the one it last showed you, also when the
+  dashboard came back on another port: pr-watch keeps that release in its state folder (`ui.json`), no longer in
+  the browser. An install that never kept one starts from the release its last update came from.
+- **Added** Earlier releases at the end of What's new: five older releases a click, also in the one the version
+  opens.
+- **Added** An update's row in Recent and in Activity opens What's new at the release it installed.
+
 ## v1.65.0 · 2026-10-03
 
 ### A dashboard that cannot start says so, and an update never leaves an old one running

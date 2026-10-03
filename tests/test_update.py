@@ -180,14 +180,19 @@ class ReleaseNotes(unittest.TestCase):
 
 
 class WhatsNewSince(Copies):
-    """What's new as it opens by itself after an update: every release since the version the page last showed."""
+    """What's new (dashboard/whatsnew.py): every release since the one last shown, one release, and Earlier releases;
+    the release last shown is kept in ui.json, else the one the last update came from."""
+
+    def ask(self, **query):
+        code = ("import json, sys; sys.path.insert(0, 'dashboard'); import whatsnew;"
+                " print(json.dumps(whatsnew.answer(json.loads(sys.argv[1]))))")
+        out = self.box.run(["/usr/bin/python3", "-c", code, json.dumps(query)], cwd=self.installed)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        answer = json.loads(out.stdout)
+        return [entry["title"] for entry in answer["entries"]], answer["more"]
 
     def since(self, version):
-        code = ("import json, sys; sys.path.insert(0, 'bin'); import update;"
-                " print(json.dumps([entry['title'] for entry in update.whats_new(sys.argv[1])]))")
-        out = self.box.run(["/usr/bin/python3", "-c", code, version], cwd=self.installed)
-        self.assertEqual(out.returncode, 0, out.stderr)
-        return json.loads(out.stdout)
+        return self.ask(since=version)[0]
 
     def test_every_release_since_the_one_last_shown_newest_first(self):
         self.commit("v1.1", V110, V100, tag="v1.1.0")
@@ -203,6 +208,44 @@ class WhatsNewSince(Copies):
         self.assertEqual(self.since("1a2b3c4"), ["v1.2.0"], "no release named: the running one's only")
         self.git(self.installed, "checkout", "-q", "main")
         self.assertEqual(self.since("v1.1.0"), ["Unreleased", "v1.2.0"], "a checkout past its release: Unreleased too")
+
+    def test_one_release_and_earlier_releases_a_page_at_a_time(self):
+        """A Recent row of an update opens its release; Earlier releases goes on after the last one shown, never to
+        Unreleased, down to the sections from before releases; more says whether a press would find any."""
+        self.commit("v1.1", V110, V100, tag="v1.1.0")
+        self.commit("v1.2", V120, V110, V100, tag="v1.2.0")
+        self.commit("next", NEXT, V120, V110, V100, push=True)
+        self.git(self.installed, "pull", "-q", "--ff-only")
+        self.assertEqual(self.ask(since="v1.1.0"), (["Unreleased", "v1.2.0"], True), "the ones before: one press away")
+        self.assertEqual(self.ask(at="v1.1.0"), (["v1.1.0"], True))
+        self.assertEqual(self.ask(at="v9.9.9"), ([], False), "a release this version does not know")
+        self.assertEqual(self.ask(before="Unreleased"),
+                         (["v1.2.0", "v1.1.0", "v1.0.0", "Before releases", "The first change"], False), "five a page")
+        self.assertEqual(self.ask(before="v1.2.0"), (["v1.1.0", "v1.0.0", "Before releases", "The first change"], False))
+        self.assertEqual(self.ask(before="The first change"), ([], False))
+        self.assertEqual(self.ask(), ([], False), "no question: nothing")
+
+    def test_the_release_last_shown_is_kept_in_ui_json_else_the_last_update_came_from_it(self):
+        code = ("import json, sys; sys.path.insert(0, 'dashboard'); import whatsnew;"
+                " print(json.dumps(whatsnew.last_seen(sys.argv[1])))")
+
+        def last_seen():
+            out = self.box.run(["/usr/bin/python3", "-c", code, self.box.state], cwd=self.installed)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            return json.loads(out.stdout)
+        os.makedirs(self.box.state, exist_ok=True)
+        self.assertIsNone(last_seen(), "a new install: nothing to show")
+        with open(os.path.join(self.box.state, "actions.log"), "w") as log:
+            log.write("2026-10-01T08:00:00Z pr-watch auto-updated v1.60.0 -> v1.61.0 (app): swapped\n"
+                      "2026-10-02T08:00:00Z pr-watch updated v1.61.0+2 -> v1.62.0 (abc1234 -> def5678): pulled\n"
+                      "2026-10-02T09:00:00Z pr-watch auto-update of v1.63.0 not now: a review is running\n")
+        self.assertEqual(last_seen(), "v1.61.0", "kept by no page yet: the release the last update came from")
+        with open(os.path.join(self.box.state, "actions.log"), "a") as log:
+            log.write("2026-10-03T08:00:00Z pr-watch auto-updated v1.62.0 -> v1.63.0 (app): swapped\n")
+        self.assertEqual(last_seen(), "v1.62.0", "an automatic update counts as well")
+        with open(os.path.join(self.box.state, "ui.json"), "w") as out:
+            json.dump({"theme": "dark", "whatsNewSeen": "v1.58.0"}, out)
+        self.assertEqual(last_seen(), "v1.58.0", "ui.json's, whatever the port")
 
 
 class AutoUpdate(Copies):

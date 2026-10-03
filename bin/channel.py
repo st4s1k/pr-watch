@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 

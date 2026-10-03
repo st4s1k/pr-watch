@@ -64,10 +64,16 @@ shows the channel, without the button.
 
 A branch behind main says so in red: *"Behind main (a718468): the checks do not run on main as it is now."* (the
 repo's Stale main check is red, or main's head is not in the branch), or *"Conflicts with main."* (with the files,
-once Auto-rebase has tried it).
+once Auto-rebase or the conflict check has tried it).
+
+- **Suggested resolution**: when main moves and the branch conflicts with it, a short pass reads both sides and
+  writes, per file, what each changed and a suggested resolution, under the red line (Settings → Reviews: Suggest
+  how to resolve conflicts with main, on by default). Only here: nothing goes to GitHub. Once per conflict; it goes
+  when the conflict does. Copy as prompt adds it.
 
 - Its **Copy as prompt** copies the branch's state only: *"Branch behind main: main is at a718468; the branch's base
-  is 3f2c1d0."*, and *"Conflicts with main in: ..."* when there are. No fetch, rebase or push steps.
+  is 3f2c1d0."*, and *"Conflicts with main in: ..."* when there are, with the suggested resolution when there is
+  one. No fetch, rebase or push steps.
 - The line goes at the next read once the branch has main's head.
 
 ## Auto-rebase

@@ -671,15 +671,19 @@ class ReviewLevels(unittest.TestCase):
         api, web = ({"repo": f"acme/{name}", "name": name, "host": "github.com"} for name in ("api", "web"))
         settings = prwatch.pr_settings
         self.assertEqual(settings(config, api, "LENA")["review_level"], "full", "repo + author beats every other")
-        self.assertEqual(settings(config, api, "LENA")["why"], {"review_level": "api · dotnet", "auto_approve": "api"})
+        self.assertEqual(settings(config, api, "LENA")["why"], {"review_level": "api · dotnet", "auto_approve": "api",
+                                                                "suggest_conflicts": "global"})
         self.assertEqual(settings(config, web, "lena")["review_level"], "comments", "the later author rule wins")
         self.assertEqual(settings(config, web, "lena")["why"]["review_level"], "dotnet")
         self.assertEqual(settings(config, api, "james")["review_level"], "comments", "a repo rule beats the global one")
         self.assertTrue(settings(config, api, "james")["auto_approve"])
         self.assertEqual(settings(config, web, "james"), {"review_level": "full", "auto_approve": False,
-                                                          "why": {"review_level": "global", "auto_approve": "global"}})
+                                                          "suggest_conflicts": True,
+                                                          "why": {"review_level": "global", "auto_approve": "global",
+                                                                  "suggest_conflicts": "global"}})
         self.assertEqual(settings(dict(config, rules=[]), dict(web, review_level="none"), "james")["why"],
-                         {"review_level": "web", "auto_approve": "global"}, "a repo's own key is its repo layer")
+                         {"review_level": "web", "auto_approve": "global", "suggest_conflicts": "global"},
+                         "a repo's own key is its repo layer")
         self.assertEqual(settings({}, web, "james")["review_level"], "full", "a config without the keys: as before")
 
     def comments_only_pass(self):
@@ -1666,7 +1670,8 @@ class Background(unittest.TestCase):
         self.cycle()
         [start] = [args for args in self.box.tmux() if args[0] == "new-session" and TIMER not in args]
         self.assertEqual(start[start.index("-c") + 1], folder)
-        self.assertFalse(os.path.exists(os.path.join(self.box.state, "checkouts")), "no clone of its own")
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, "checkouts", ".passes")), "no pass in a clone of "
+                         "its own (the conflict check keeps one: bin/conflicts.py)")
         self.assertEqual(self.trusted(), [], "your folder: the question stays yours")
         self.assertEqual((self.box.git(folder, "rev-parse", "origin/main"), self.box.git(folder, "rev-parse", "HEAD")),
                          (newer, first), "fetched; your branch stays where it was")
@@ -2102,7 +2107,8 @@ class Background(unittest.TestCase):
         self.box.git(self.box.home, "init", "-q", "-b", "main", folder)
         self.box.git(folder, "remote", "add", "origin", os.path.join(self.box.home, "remotes", "acme", "api.git"))
         self.box.edit_config(lambda c: c["repos"][0].update(folder="~/code/api"))
-        self.box.repo("acme/web", lambda data: data["prs"].append({
+        self.box.edit_config(lambda c: c.update(suggest_conflicts=False))   # no conflict check: its clone of api would
+        self.box.repo("acme/web", lambda data: data["prs"].append({          # make the fake origin
             "number": 90, "title": "Change 90", "author": {"login": "mia"}, "additions": 9, "deletions": 0,
             "headRefOid": f"{90:0>40}"}))
         self.cycle(FAKE_CLAUDE="hang")

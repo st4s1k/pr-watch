@@ -102,6 +102,15 @@ Usage:
                                               shows (exit 1 and why, when it does not read: fix it and run it
                                               again); --none: an early stop, nothing recorded. Either way the
                                               session's pass is over, as with release.
+    watch-prs.py conflict-start <repo> <pr> <session>
+                                              the start of a conflict pass (bin/conflicts.py): per conflicting
+                                              file, the PR's change, main's change since its base and the merge's
+                                              conflict hunks, and the file to write; exit 3: no conflict now.
+    watch-prs.py conflict-end <repo> <pr> <session> [--none]
+                                              its end: the suggestions file posted as one PR comment (the earlier
+                                              one deleted), or on your own PR kept for its My PRs card (nothing on
+                                              GitHub); exit 1 and why when the file does not read; --none: nothing.
+                                              Either way the session's pass is over, as with release.
 
 A PR needs a pass when, compared with the last mark:
   - it is open, not a draft, not the reviewer's own ("me" in config.json), and has never been marked;
@@ -116,7 +125,8 @@ With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>": the open PRs tha
 reviewer's own (the watcher reads it for its health file), then "# mine <pr> <head> <lines> <base> <branch>
 same|fork <text>" for each of the reviewer's own open PRs (each reviewed in private, again after a push or an edit of
 its title or description, hashed to <text>; Auto-rebase:
-bin/rebase.py), and "# listed <pr> ..." when the PR list came
+bin/rebase.py), "# other <pr> <head> <lines> <base> <author> draft|ready" for each open PR of someone else
+(the conflict check: bin/conflicts.py), and "# listed <pr> ..." when the PR list came
 back full (prwatch.PR_LIST_LIMIT: older open PRs may be missing from it); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
 "# unreachable <host> <error>" for a host a call could not reach (prwatch.OUT_OF_REACH).
 State: <state_dir>/review/<name>.json: per PR the head and the time of the mark (an older mark may also hold
@@ -362,7 +372,10 @@ def check_with_count(config, repo, only=None):
              pr.get("headRefName") or "-", "fork" if pr.get("isCrossRepository") else "same", selfreview.text_hash(pr))
             for pr in prs
             if pr["author"]["login"] == repo["me"]]
-    return [line for _, line in sorted(lines)], others, mine, {pr["number"] for pr in prs} if full else None
+    theirs = [(pr["number"], pr["headRefOid"], pr["additions"] + pr["deletions"], pr.get("baseRefName") or "-",
+               pr["author"]["login"], "draft" if pr["isDraft"] else "ready") for pr in prs
+              if pr["author"]["login"] != repo["me"]]
+    return [line for _, line in sorted(lines)], others, mine, {pr["number"] for pr in prs} if full else None, theirs
 
 
 WAITING = "PRs waiting for a review pass (one at a time, smallest first, in that repo's folder):"
@@ -1265,13 +1278,42 @@ def self_main(config, action, args):
     sys.exit(code)
 
 
+def conflict_main(config, action, args):
+    """conflict-start and conflict-end: the short pass that suggests how to resolve a conflict with main
+    (bin/conflicts.py)."""
+    import conflicts
+    if len(args) not in (3, 4) or (action == "conflict-start" and len(args) != 3) \
+            or (len(args) == 4 and args[3] != "--none"):
+        sys.exit(f"usage: watch-prs.py {action} <repo> <pr> <session>" + (" [--none]" if action == "conflict-end" else ""))
+    repo, number = pr_args(config, args)
+    session = session_arg(args[2])
+    own = background.home(config, background.session_name(repo["name"], number))
+    private = conflicts.record(config, repo["name"], number).get("author") == repo["me"]   # yours: nothing on GitHub
+    if action == "conflict-start":
+        os.makedirs(own, exist_ok=True)
+        code = conflicts.start_info(config, repo, number, own)
+        if code == 0:
+            background.begun(config, session)
+        sys.exit(code)
+    try:
+        code, message = conflicts.end(config, repo, number, own, private, none=len(args) == 4)
+    except Exception as failure:                          # gh: the comment was not posted
+        code, message = 1, f"not posted: {prwatch.one_line(failure, 200)}"
+    print(message)
+    if code == 0:
+        background.ended(config, session)
+    sys.exit(code)
+
+
 def main():
     if len(sys.argv) < 2 or sys.argv[1] not in ("check", "waiting", "mark", "claim", "release", "heartbeat", "owner",
                                                 "hide", "resolve", "threads", "tidy", "start-pass", "end-pass",
-                                                "self-start", "self-end"):
+                                                "self-start", "self-end", "conflict-start", "conflict-end"):
         sys.exit(__doc__)
     config = prwatch.load()
-    if sys.argv[1] in ("self-start", "self-end"):
+    if sys.argv[1] in ("conflict-start", "conflict-end"):
+        conflict_main(config, sys.argv[1], sys.argv[2:])
+    elif sys.argv[1] in ("self-start", "self-end"):
         self_main(config, sys.argv[1], sys.argv[2:])
     elif sys.argv[1] in ("start-pass", "end-pass"):
         pass_main(config, sys.argv[1], sys.argv[2:])
@@ -1300,7 +1342,7 @@ def main():
                 config["repos"] if len(sys.argv) == 2 else []:
             retry_locks(config, repo)                     # a lock an end-pass left: one more try
         if len(sys.argv) > 2:
-            lines, count, mine, listed = check_with_count(config, prwatch.find_repo(config, sys.argv[2]),
+            lines, count, mine, listed, theirs = check_with_count(config, prwatch.find_repo(config, sys.argv[2]),
                                                   sys.argv[3] if len(sys.argv) > 3 else None)
             for line in lines:
                 print(line)
@@ -1309,6 +1351,8 @@ def main():
                 for number, head, size, base, branch, fork, text in mine:   # your own PRs: a private review, again
                     print(f"# mine {number} {head} {size} {base} {branch} {fork} {text}")   # after a push or an
                                                                                             # edit; Auto-rebase
+                for number, head, size, base, author, draft in theirs:   # others' PRs: the conflict check
+                    print(f"# other {number} {head} {size} {base} {author} {draft}")   # (conflicts.py)
                 if listed is not None:                    # a full list: the PRs it left out are not closed
                     print("# listed " + " ".join(map(str, sorted(listed))))
             for host, error in (prwatch.OUT_OF_REACH or {}).items():   # a PR's read that gave up, caught here:

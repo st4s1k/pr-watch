@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-A conflict with main gets a short pass that suggests the resolution.
+Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,38 +43,34 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **A conflict with main gets a short pass that suggests the resolution.** *(M · feature)* The maintainer: "how about
-   running it but only if there are conflicts, it may comment suggestions and solutions". When main moves, pr-watch
-   trial-merges each open PR in code (no tokens); only a conflicting PR gets a short session that posts one comment with
-   a suggested resolution per file (your own PRs: on the card, private); once per conflict, no lock. Spec:
-   `~/Workspace/pr-watch-tools/specs/conflictpass.md`.
-2. **Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch.** *(M · feature)* Part 2 of "My PRs
+1. **Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch.** *(M · feature)* Part 2 of "My PRs
    rebase themselves when main moves": Rebase now on a card behind main (and for all behind, and as a hover action in the
    panel), the per-repo switches in Repos, the panel's "Auto-rebase my PRs" row, and moving your local branch to the new
    head when its checkout is clean on it. Spec: `~/Workspace/pr-watch-tools/specs/autorebase.md` (part 2).
-3. **The panel's picker menu gets the dashboard's pieces.** *(S · polish)* The maintainer: "seems like the menu panel is
+2. **The panel's picker menu gets the dashboard's pieces.** *(S · polish)* The maintainer: "seems like the menu panel is
    missing some stuff we added to the picker popup", then picked the second example. Working hours with its switch and
    time fields on one row, "During hours" / "After hours", the choices on one line each with the duration field after
    them. Look: `~/Workspace/pr-watch-tools/specs/panel-menu2-accepted.png` (right). Spec:
    `~/Workspace/pr-watch-tools/specs/panelmenu2.md`.
-4. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
+3. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
    overhaul btw, it shouldn't be a separate window, inconsistent with other logs", then "I like the log events view for
    now". The Logs window goes; one sheet like Errors with tabs Events and Activity (the Actions tab was the same log as
    Activity); Errors stays apart; no focus ring on sheet titles. Look: `~/Workspace/pr-watch-tools/specs/logs-accepted-events.png`.
    Spec: `~/Workspace/pr-watch-tools/specs/logsheet.md`.
-5. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+4. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
    be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
    confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
    sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it
    does; Undo last save lists only what it changes (old → new) and asks with a red button. Spec:
    `~/Workspace/pr-watch-tools/specs/settingsfoot.md`.
 
-6. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
+5. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
    notifications to the button in the header, and move auto review to the repos title aligned with other autoreview
    buttons". Notifications becomes a bell button next to ⚙ (slashed when off); the Automatic review switch sits on the
    Repos heading in the same column and words as each repo's Auto review. The interval picker moves into the control bar (with delimiters); the status stays in the header. Also the seven pieces from the dropped status pill (after hours, Manual, shut down, the picker's menu, the area names).
    Look:
    `~/Workspace/pr-watch-tools/specs/switches-accepted.png`. Spec: `~/Workspace/pr-watch-tools/specs/switchesmove.md`.
+
 ## Later (parked, not in the queue)
 
 - **Public copy on the maintainer's public GitHub.** A separate public repository with no mention of internal

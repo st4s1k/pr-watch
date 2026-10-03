@@ -11,6 +11,8 @@ FAKE_CLAUDE names, with the commands its prompt gives (read as a shell reads the
     fail            exits at once with an error, as a Claude Code that cannot start
 A private review (My PRs: "Review your own PR ..."): self-start, then (pass) the findings file written from
 $FAKE_FINDINGS (a JSON list; default one finding on src/app.py:3) and self-end; hang: self-start, then it waits.
+A conflict pass ("Suggest how to resolve the conflicts ..."): conflict-start, then (pass) a suggestions file with one
+section per conflicting file and conflict-end; hang: conflict-start, then it waits.
 `claude --resume <id> ...` (a closed session opened again, its prompt first or none) and a session whose prompt is
 `/open-channel join ...` (a review joining a channel): logged, then it waits.
 Each step is logged too ({"step", "rc"}). It waits until it is stopped, or until its sandbox is gone."""
@@ -70,6 +72,8 @@ def main():
     prompt = ARGS[0]
     if prompt.startswith("Review your own PR "):
         return private(prompt, mode)
+    if prompt.startswith("Suggest how to resolve the conflicts of PR "):
+        return conflict(prompt, mode)
     number, full = found(r"Review PR (\d+) of (\S+) \(", prompt)
     watch, _, name, _, session = shlex.split(found(r"Start the pass in one call: (.+?) \(it claims", prompt)[0])
     if mode in ("two", "start"):                       # the pass as the skill runs it: its bookkeeping in two calls
@@ -106,6 +110,23 @@ def private(prompt, mode):
         json.dump({"head": head, "summary": "one pass", "findings": findings,
                    "fixed": json.loads(os.environ.get("FAKE_FIXED") or "[]")}, out)
     run("self-end", ["/usr/bin/python3", watch, "self-end", name, number, session])
+    wait()
+
+
+def conflict(prompt, mode):
+    """A conflict pass (bin/conflicts.py): conflict-start, then (pass) one "## <path>" section per conflicting file and
+    conflict-end; hang: conflict-start, then it waits."""
+    start = shlex.split(found(r"1\. Run (.+?): per conflicting file", prompt)[0])
+    end = shlex.split(found(r"3\. Run (.+?) \(", prompt)[0])
+    started = run("conflict-start", ["/usr/bin/python3", *start])
+    if started.returncode != 0 or mode == "hang":
+        return wait()
+    [files] = found(r"In conflict: (.+?)\.(?: Merged|\n)", started.stdout)
+    [draft] = found(r"Write the suggestions to: (.+)", started.stdout)
+    with open(draft, "w") as out:
+        out.write("\n\n".join(f"## {name}\nPR: its change.\nmain: its change.\nSuggested resolution:\n```\nboth\n```"
+                               for name in files.split(", ")))
+    run("conflict-end", ["/usr/bin/python3", *end])
     wait()
 
 

@@ -365,7 +365,10 @@ def run_repo(config, repo, mine, busy=(), stop=lambda: False, forget=True):
         else:
             line = f"{tag}: {result['text']}"
             prwatch.report(SOURCE, "warning", f"{repo['name']} #{number}: {result['text']}", detail=result.get("detail"),
-                           fix_hint="Nothing was pushed. Copy as prompt on its My PRs card gives the branch's state as "
+                           fix_hint=("Nothing was pushed. Its My PRs card shows a suggested resolution once the "
+                                     "conflict pass has run (Settings → Reviews: Suggest how to resolve conflicts with "
+                                     "main). " if result.get("why") == "conflicts" else "Nothing was pushed. ")
+                                    + "Copy as prompt on its My PRs card gives the branch's state as "
                                     "text; it is tried again by itself once main or the branch moves.",
                            link=prwatch.pr_url(repo, number), state_dir=config["state_dir"], repo=repo["name"])
         prwatch.log_action(config["state_dir"], line)

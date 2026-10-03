@@ -505,7 +505,8 @@ function takeConfig(c) {                                // an applied preset's c
 
 function ruleSaid(rule) {                               // "api · Other team: Comments only"
   const levels = {full: "Full review", comments: "Comments only", none: "Not reviewed"};
-  const what = [levels[rule.review_level], rule.auto_approve === true ? "auto approve" : rule.auto_approve === false ? "manual approve" : ""].filter(Boolean);
+  const what = [levels[rule.review_level], rule.auto_approve === true ? "auto approve" : rule.auto_approve === false ? "manual approve" : "",
+    rule.suggest_conflicts === true ? "suggest conflict fixes" : rule.suggest_conflicts === false ? "no conflict fixes" : ""].filter(Boolean);
   return [(rule.repo || "").split("/").pop(), rule.group || rule.author].filter(Boolean).join(" · ") + ": " + what.join(", ");
 }
 function sw(id, on, label, hint, detail) {             // detail: what it needs, smaller, under the hint

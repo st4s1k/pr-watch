@@ -146,6 +146,7 @@ DEFAULTS = {
     "repos": [],
     "review_level": "full",                             # what a review may do: LEVELS; rules may set it per repo, author
     "auto_approve": False,                              # a pass that finds nothing outstanding approves by itself
+    "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (bin/conflicts.py)
     "groups": {},                                       # {name: [login, ...]}: named sets of authors, used in rules
     "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]
     "auto_rebase": {"on": False},                       # My PRs behind main rebased and pushed (bin/rebase.py)
@@ -478,7 +479,7 @@ def session_repo(config, folder):
 
 LEVELS = [["full", "Full review"], ["comments", "Comments only"], ["none", "Not reviewed"]]
 LEVEL_NAMES = dict(LEVELS)
-RULE_KEYS = ("review_level", "auto_approve")            # the per-PR settings a rule may set
+RULE_KEYS = ("review_level", "auto_approve", "suggest_conflicts")   # the per-PR settings a rule may set
 
 
 def rule_repo(rule, repo):
@@ -504,7 +505,8 @@ def pr_settings(config, repo, author):
     on a login or a group, any repo) < repo and author; within a layer, the later rule wins. Each reader calls this
     one. With "why": {key: what decided it, "global", "api", "Other team" or "api · Other team"}."""
     level = config.get("review_level") if config.get("review_level") in LEVEL_NAMES else "full"
-    settings, why = {"review_level": level, "auto_approve": bool(config.get("auto_approve"))}, {}
+    settings, why = {"review_level": level, "auto_approve": bool(config.get("auto_approve")),
+                     "suggest_conflicts": config.get("suggest_conflicts") is not False}, {}
     login = str(author or "").strip().lower()
     layers = [(1, repo["name"], {key: repo[key] for key in RULE_KEYS if repo.get(key) is not None})]
     for rule in config.get("rules") or []:
@@ -522,7 +524,7 @@ def pr_settings(config, repo, author):
     for _, name, rule in sorted(layers, key=lambda layer: layer[0]):   # sorted() keeps the order within a layer
         for key in RULE_KEYS:
             value = rule.get(key)
-            if key == "review_level" and value in LEVEL_NAMES or key == "auto_approve" and isinstance(value, bool):
+            if key == "review_level" and value in LEVEL_NAMES or key != "review_level" and isinstance(value, bool):
                 settings[key], why[key] = value, name
     return dict(settings, why={key: why.get(key, "global") for key in RULE_KEYS})
 

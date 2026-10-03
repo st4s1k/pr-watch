@@ -538,10 +538,11 @@ def review_rules(raw):
             if rule["review_level"] not in prwatch.LEVEL_NAMES:
                 return groups, rules, ("rules", f"{where}: Full review, Comments only or Not reviewed")
             cleaned["review_level"] = rule["review_level"]
-        if isinstance(rule.get("auto_approve"), bool):
-            cleaned["auto_approve"] = rule["auto_approve"]
+        for key in ("auto_approve", "suggest_conflicts"):
+            if isinstance(rule.get(key), bool):
+                cleaned[key] = rule[key]
         if not any(key in cleaned for key in prwatch.RULE_KEYS):
-            return groups, rules, ("rules", f"{where}: set what it changes (review level or approval)")
+            return groups, rules, ("rules", f"{where}: set what it changes (review level, approval or conflicts)")
         if not any(key in cleaned for key in ("repo", "author", "group")):
             return groups, rules, ("rules", f"{where}: pick a repo, a login or a group (for everyone, use the "
                                             "settings above)")
@@ -635,6 +636,7 @@ def validate(raw, remote=True):
     check("review_level", level)
     clean["review_level"] = level
     clean["auto_approve"] = bool(given("auto_approve"))
+    clean["suggest_conflicts"] = given("suggest_conflicts") is not False   # on by default
     rebasing = raw.get("auto_rebase") if isinstance(raw.get("auto_rebase"), dict) else {}
     clean["auto_rebase"] = {"on": rebasing.get("on") is True}   # off by default
     groups, rules, problem = review_rules(raw)
@@ -677,8 +679,9 @@ def validate(raw, remote=True):
             cleaned["auto_review"] = False
         if entry.get("review_level") in prwatch.LEVEL_NAMES:   # this repo's own review settings (its repo layer)
             cleaned["review_level"] = entry["review_level"]
-        if isinstance(entry.get("auto_approve"), bool):
-            cleaned["auto_approve"] = entry["auto_approve"]
+        for key in ("auto_approve", "suggest_conflicts"):
+            if isinstance(entry.get(key), bool):
+                cleaned[key] = entry[key]
         check_command = str((entry.get("auto_rebase") or {}).get("check") or "").strip() \
             if isinstance(entry.get("auto_rebase"), dict) else ""
         if check_command:                                     # Auto-rebase: run before its push (bin/rebase.py)

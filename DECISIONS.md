@@ -532,6 +532,13 @@ shipped is in `CHANGELOG.md`.
   stays.
   Why: the maintainer: "if I press check updates with autoupdate on, I want it to autoupdate, not show the update
   button".
+- **With auto-update on, a new release is never announced as "Update available"; one that waits says why.** The
+  automatic update sends the one notification (updated, or refused and why). One that cannot install now (a review
+  runs, a download that failed its checks) says why on Update's tooltip and dialog with its next try, writes one
+  actions.log line per release and reason, and is tried again at the next check (within 5 min, also in Manual and
+  after hours). A release whose DMG went after the look is no update until a look finds it whole.
+  Why: the maintainer: "I didn't know manual repo check stops the autoupdates" (v1.56.1 was announced in Manual,
+  then skipped by the automatic update without a word).
 - **A review shows on the PR what it did.** The lock's status names the six steps ("Step 4 of 6") and counts what the
   review did in each as actions ("done, 14 actions"); a folded "What the review did" lists them per step in a table
   whose counts add up (the review's own words for each command, files read, searches, one row for pr-watch's

@@ -191,7 +191,10 @@ release yet is never installed.
 
 - Once a look finds a new release, the watcher runs the same safe update by itself: also in Manual,
   never while a review runs on this Mac, once per release.
-- It sends one notification: *"PR watch updated to v1.2.0: …"*.
+- It sends one notification: *"PR watch updated to v1.2.0: …"*. No "Update available" before it.
+- One that cannot install now (a review runs) waits for the next check, within 5 minutes: **Update**'s tooltip and
+  dialog say why and when it tries again, and actions.log has one line. A release whose download is not attached
+  yet is no update until it is.
 - When it is not safe (see below), it leaves the **Update** button and tells you why, once.
 - A fetch or a download that fails, or an app's DMG that fails its checks, is tried again 30 minutes later, without a
   notification.

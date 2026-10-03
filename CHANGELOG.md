@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Feels like a Mac app, not a web page in a window
+- **Added** The app's menus are a Mac app's: Check for Updates… in the PR Watch menu, Find… (⌘F) in Edit, View with
+  Dashboard (⌘1), Logs (⌘L) and Errors, and a PR menu with Check Now (⌘R), Manual and every check interval, the one in
+  use ticked. Window has Minimize, Zoom, Close (⌘W) and Bring All to Front.
+- **Changed** The window comes up painted in your theme, never white or empty: a page opened before the dashboard's
+  first read of GitHub shows the cards it had last time, greyed by their age while the read runs.
+- **Changed** No web menu on a right click in the app (Reload, Inspect Element); fields, links and selected text keep
+  theirs. Only content selects (PR titles, findings, errors, logs, code); buttons and labels show the arrow, not the
+  hand or the I-beam. View → Reload is gone: the page reconnects by itself.
+- **Changed** A hidden window runs nothing: no timers, no event stream, so the dashboard reads GitHub for nobody; it
+  reads once the moment it shows again. The Logs window stops following while hidden.
+- **Added** Budgets as tests: the DMG at most 5 MB, the dashboard server 60 MB, the page's code 20 MB, its first paint
+  300 ms. The README says why PR Watch is light, with the numbers.
+
 ## v1.61.0 · 2026-10-03
 
 ### A finished review's session: "End session", not "Close"

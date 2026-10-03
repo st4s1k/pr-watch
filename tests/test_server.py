@@ -33,6 +33,11 @@ import prwatch  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
 
+PRESETS = [{"seconds": 0, "text": "manual"}, {"seconds": 60, "text": "1 min"}, {"seconds": 300, "text": "5 min"},
+           {"seconds": 900, "text": "15 min"}, {"seconds": 1800, "text": "30 min"},
+           {"seconds": 3600, "text": "1 h"}]               # /api/summary: the app's PR menu
+
+
 class Client:
     def __init__(self, base, token):
         self.base, self.token = base, token
@@ -56,7 +61,7 @@ class Client:
     def status(self):
         def ready():
             code, data = self.call("/api/status")
-            return data if code == 200 and not data.get("loading") else None
+            return data if code == 200 and data.get("readAt") else None   # its first read done: not the kept cards
         for _ in range(120):
             data = ready()
             if data:
@@ -779,7 +784,7 @@ class Changes(unittest.TestCase):
         summary.pop("critical")                           # other tests of this sandbox report errors
         self.assertEqual((code, summary), (200, {"configured": True, "off": False, "paused": False, "manual": False,
                                                  "since": None, "checking": False, "yourTurn": len(me), "running": [],
-                                                 "update": offered}))
+                                                 "update": offered, "interval": 60, "presets": PRESETS}))
         self.assertEqual(len(self.box.calls()), calls, "no gh call")
         claims = os.path.join(self.box.state, "claims")
         for name in os.listdir(claims):                   # a pass that runs elsewhere: only its lock on GitHub

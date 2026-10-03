@@ -1,0 +1,222 @@
+"""Feels like a Mac app, not a web page in a window (dashboard/native.js, native.css; app/MainMenu.swift,
+FirstPaint.swift). The maintainer: "people often hate on electron apps, this is very much like it, I want to avoid
+that hate". A hidden page runs nothing, the app's windows have no web context menu, plain controls have the arrow and
+only content selects, the menu bar reaches the page through one table, the window paints in the theme, every control
+has a name VoiceOver reads, the budgets hold, and a page opened before the server's first read shows the last cards."""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import unittest
+import urllib.request
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, TESTS)
+sys.path.insert(0, os.path.join(REPO, "dashboard"))
+import browser  # noqa: E402
+import pages  # noqa: E402
+from sandbox import Sandbox  # noqa: E402
+from test_server import PRESETS  # noqa: E402
+
+APP = "window.webkit = {messageHandlers: {app: {postMessage: m => (window.told = window.told || []).push(m)}}};"
+HIDDEN = ("window.hide = false; Object.defineProperty(document, 'hidden', {get: () => window.hide, configurable: true});"
+          " window.intervals = new Set(); const setI = setInterval, clearI = clearInterval;"
+          " window.setInterval = (f, ms) => { const id = setI(f, ms); intervals.add(id); return id; };"
+          " window.clearInterval = id => { intervals.delete(id); clearI(id); };"
+          " window.sources = []; const ES = EventSource;"
+          " window.EventSource = function (url) { const s = new ES(url); sources.push(s); return s; };")
+# a control's name as VoiceOver reads it: its label, its text, its title (enough for what the pages use)
+NAMELESS = """[...document.querySelectorAll('button, a[href], input, select, textarea, [role=button], [tabindex="0"]')]
+  .filter(el => el.getClientRects().length && !el.closest('[hidden], [inert], .xterm') && el.type !== 'hidden')
+  .filter(el => !((el.getAttribute('aria-label') || '').trim()
+    || (el.getAttribute('aria-labelledby') || '').split(' ').some(id => id && (document.getElementById(id) || {}).textContent)
+    || (el.labels && [...el.labels].some(l => l.textContent.trim())) || el.closest('label')
+    || /[A-Za-z0-9]/.test(el.textContent) || (el.title || '').trim() || (el.placeholder || '').trim()))
+  .map(el => el.outerHTML.slice(0, 120))"""
+
+
+class Page(unittest.TestCase):
+    """The dashboard in headless Chrome, as the app's window (a fake window.webkit) or as a browser tab."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.box = Sandbox()
+        cls.addClassCleanup(cls.box.close)
+        installed = cls.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        assert installed.returncode == 0, installed.stdout + installed.stderr
+        cls.proc, base, token = cls.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        cls.base, cls.token, cls.url = base, token, f"{base}/?t={token}"
+        Sandbox.settled(base, token)
+
+    def page(self, before="", url=None, ready="document.querySelectorAll('.card').length > 0"):
+        page = browser.Browser(self.box)
+        self.addCleanup(page.close)
+        page.open(url or self.url, before=before or None)
+        page.wait(ready)
+        return page
+
+    def test_the_app_s_summary_names_the_interval_and_its_presets(self):
+        """The PR menu: Manual and every interval of the header's picker, the one in use ticked."""
+        summary = json.loads(urllib.request.urlopen(f"{self.base}/api/summary?t={self.token}&app=1",
+                                                    timeout=browser.PATIENCE).read())
+        self.assertEqual(summary["presets"], PRESETS)
+        self.assertIn(summary["interval"], [preset["seconds"] for preset in summary["presets"]])
+
+    def test_a_hidden_page_runs_nothing_and_reads_once_when_it_shows_again(self):
+        """Idle CPU: no stream (so the server reads no GitHub for it) and no timer while the window is hidden."""
+        page = self.page(HIDDEN)
+        page.wait("sources.some(s => s.readyState === 1) && intervals.size >= 2")
+        page.js("window.hide = true; document.dispatchEvent(new Event('visibilitychange'))")
+        self.assertEqual(page.js("[sources.every(s => s.readyState === 2), intervals.size]"), [True, 0])
+        page.js("window.reads = 0; const f = fetch; window.fetch = (u, o) => (String(u).startsWith('/api/status') && reads++, f(u, o));"
+                " window.hide = false; document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait("sources.some(s => s.readyState === 1) && intervals.size >= 2 && reads === 1")
+        self.assertEqual(page.js("sources.filter(s => s.readyState !== 2).length"), 1, "one stream, not two")
+
+    def test_a_page_loaded_hidden_reads_once_when_it_first_shows(self):
+        """The app loads its window's page before the window is on screen; a tab may open in the background."""
+        page = self.page(HIDDEN.replace("window.hide = false", "window.hide = true"))
+        page.wait("sources.every(s => s.readyState === 2) && intervals.size === 0")
+        page.js("window.reads = 0; const f = fetch; window.fetch = (u, o) => (String(u).startsWith('/api/status') && reads++, f(u, o));"
+                " window.hide = false; document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait("sources.some(s => s.readyState === 1) && intervals.size >= 2 && reads === 1")
+
+    def test_the_logs_window_follows_only_while_it_shows(self):
+        page = self.page(HIDDEN, url=f"{self.base}/logs?t={self.token}#events", ready="intervals.size === 1")
+        page.js("window.hide = true; document.dispatchEvent(new Event('visibilitychange'))")
+        self.assertEqual(page.js("intervals.size"), 0)
+
+    def test_the_app_has_no_web_context_menu_but_text_and_links_keep_theirs(self):
+        menu = "(el => !el.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true})))"
+        page = self.page(APP)
+        self.assertTrue(page.js(f"{menu}(document.querySelector('.card'))"), "no Reload, no Inspect Element")
+        self.assertFalse(page.js(f"{menu}(document.querySelector('.card a[href]'))"), "a link: Copy Link")
+        page.click("#gearBtn")
+        self.assertFalse(page.js(f"{menu}($('cfgSearch'))"), "a field: Paste")
+        tab = self.page()
+        self.assertFalse(tab.js(f"{menu}(document.querySelector('.card'))"), "a browser keeps its own menu")
+
+    def test_plain_controls_have_the_arrow_and_only_content_selects(self):
+        page = self.page()
+        style = "((sel, prop) => getComputedStyle(document.querySelector(sel))[prop])"
+        self.assertEqual([page.js(f"{style}('{sel}', 'cursor')") for sel in ("#runBtn", ".tab", "header h1", ".card")],
+                         ["default"] * 4)
+        self.assertEqual([page.js(f"{style}('{sel}', 'userSelect')") for sel in ("header h1", "#runBtn", ".card .title")],
+                         ["none", "none", "text"])
+        page.click("#gearBtn")
+        self.assertEqual(page.js(f"[{style}('#cfgSearch', 'cursor'), {style}('#cfgSearch', 'userSelect')]"), ["text", "text"])
+        for name in ("index.html", "setup.html", "logs.html"):
+            self.assertNotIn("cursor: pointer", pages.page(name, {}, "PR Watch"), f"{name}: the hand is for links only")
+
+    def test_the_menu_bar_reaches_the_page_through_one_table(self):
+        page = self.page(APP)
+        page.js("window.opened = []; window.open = (u, n) => (opened.push([u, n]), null);"
+                " $('checkUpd').onclick = () => window.looked = true")
+        self.assertTrue(page.js("prwatchMenu('logs')"))
+        self.assertRegex(page.js("opened[0][0]"), r"^/logs\?t=.+#events$")
+        self.assertTrue(page.js("prwatchMenu('updates') && window.looked"))
+        self.assertTrue(page.js("prwatchMenu('find')"), "Find on the dashboard: Settings' search")
+        page.wait("document.activeElement === $('cfgSearch')")
+        self.assertFalse(page.js("prwatchMenu('reload')"), "nothing to do: the app beeps")
+        logs = self.page(APP, url=f"{self.base}/logs?t={self.token}#events", ready="!!$('filter')")
+        self.assertTrue(logs.js("prwatchMenu('find') && document.activeElement === $('filter')"))
+
+    def test_the_app_window_paints_in_the_page_s_background(self):
+        """No white flash: the app keeps the page's background for the next start, also after a change of theme."""
+        page = self.page(APP)
+        page.wait("(window.told || []).some(m => m.painted)")
+        background = page.js("getComputedStyle(document.body).backgroundColor")
+        self.assertEqual(page.js("told.filter(m => m.painted).pop().painted"), background)
+        page.js("setTheme('ocean')")
+        page.wait(f"told.filter(m => m.painted).pop().painted !== {json.dumps(background)}")
+
+    def test_every_control_has_a_name_voiceover_reads(self):
+        page = self.page()
+        self.assertEqual(page.js(NAMELESS), [], "the dashboard")
+        panel = self.page(url=f"{self.base}/panel?t={self.token}", ready="document.querySelectorAll('.ptile').length > 0")
+        self.assertEqual(panel.js(NAMELESS), [], "the menu-bar panel")
+
+    def test_the_first_paint_comes_within_300_ms(self):
+        """The window shows its first painted frame 300 ms at most after the click: the best of three loads (a test
+        on a busy Mac), from the local server."""
+        page = self.page()
+        best = 10_000
+        for _ in range(3):
+            page.open(self.url)
+            page.wait("performance.getEntriesByName('first-contentful-paint').length > 0")
+            best = min(best, page.js("performance.getEntriesByName('first-contentful-paint')[0].startTime"))
+        self.assertLessEqual(best, 300)
+
+    def test_the_server_and_the_page_stay_light(self):
+        """Memory: the dashboard server with its page open (measured 2026-10-03: about 18 MB) and the page's JS."""
+        page = self.page()
+        resident = int(subprocess.run(["ps", "-o", "rss=", "-p", str(self.proc.pid)], capture_output=True,
+                                      text=True).stdout.strip()) // 1024
+        self.assertLessEqual(resident, 60, "the server's resident memory, MB")
+        heap = page.call("Runtime.getHeapUsage")["usedSize"] / 2 ** 20
+        self.assertLessEqual(heap, 20, "the page's JS heap, MB")
+
+
+class Kept(unittest.TestCase):
+    """Never an empty "Reading GitHub…" on open: before its first read the server answers with the cards the last one
+    saved, greyed by their age while the read runs."""
+
+    def test_a_page_opened_before_the_first_read_gets_the_last_cards(self):
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        first, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        Sandbox.settled(base, token)
+        saved = json.loads(box.state_file("dashboard-cards.json"))
+        box.stop(first)
+        box.hosts(lambda hosts: [host.update(slow=30) for host in hosts.values() if isinstance(host, dict)])
+        second, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        status = json.loads(urllib.request.urlopen(f"{base}/api/status?t={token}", timeout=browser.PATIENCE).read())
+        self.assertFalse(status["loading"])
+        self.assertEqual([repo["name"] for repo in status["repos"]], list(saved))
+        self.assertEqual(status["fetchedAt"], min(repo["fetchedAt"] for repo in saved.values()))
+        self.assertTrue(any(repo["prs"] for repo in status["repos"]))
+        time.sleep(0.5)                                   # the read began in the background, and still runs
+        status = json.loads(urllib.request.urlopen(f"{base}/api/status?t={token}", timeout=browser.PATIENCE).read())
+        self.assertTrue(status["reading"])
+        box.stop(second)                                  # one dashboard per install
+        cards = os.path.join(box.state, "dashboard-cards.json")
+        for kept in ({"api": saved["api"]}, dict(saved, web="not a repo")):   # a repo added since, a damaged file
+            with self.subTest(kept=sorted(kept)):
+                with open(cards, "w") as out:
+                    json.dump(kept, out)
+                third, other, key = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+                answer = json.loads(urllib.request.urlopen(f"{other}/api/status?t={key}", timeout=browser.PATIENCE).read())
+                box.stop(third)
+                self.assertTrue(answer["loading"], "as before: Reading GitHub…")
+
+
+class App(unittest.TestCase):
+    """The app's own side, from its source (test_app typechecks it): the menus a Mac app has, and the window that
+    comes up painted."""
+
+    def setUp(self):
+        self.swift = "".join(open(os.path.join(REPO, "app", name), encoding="utf-8").read()
+                             for name in sorted(os.listdir(os.path.join(REPO, "app"))) if name.endswith(".swift"))
+
+    def test_the_menu_bar_has_the_menus_and_keys_of_a_mac_app(self):
+        for title, key in (("Check for Updates…", '""'), ("Settings…", '","'), ("Quit \\(bundleName) (stops watching)", '"q"'),
+                           ("Find…", '"f"'), ("Dashboard", '"1"'), ("Logs", '"l"'), ("Errors", '""'),
+                           ("Check Now", '"r"'), ("Close", '"w"'), ("About \\(bundleName)", '""')):
+            with self.subTest(title=title):
+                self.assertRegex(self.swift, re.escape(f'item("{title}", ') + r"[^\n]*" + re.escape(key))
+        self.assertIn('submenu("PR", ', self.swift)
+        self.assertIn('preset.seconds == 0 ? "Manual" : "Every \\(preset.text)"', self.swift)
+        self.assertNotIn("web.reload()", self.swift, "no Reload: the page reconnects by itself")
+
+    def test_the_window_comes_up_painted_in_the_theme(self):
+        self.assertIn('view.setValue(false, forKey: "drawsBackground")', self.swift)
+        self.assertIn("paintBackground(of: web, in: window)", self.swift)
+        self.assertRegex(self.swift, r"whenPainted \{\s+// no empty window")
+
+
+if __name__ == "__main__":
+    unittest.main()

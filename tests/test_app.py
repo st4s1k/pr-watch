@@ -21,7 +21,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 from sandbox import Sandbox, alive  # noqa: E402
-from test_server import Client  # noqa: E402
+from test_server import PRESETS, Client  # noqa: E402
 
 SWIFTC = shutil.which("swiftc", path="/usr/bin")
 NAME = "PR Watch.app"
@@ -98,11 +98,11 @@ class App:
 
 
 class Source(unittest.TestCase):
-    """app/PRWatch.swift itself, not built: what it asks the setup page before it leaves it, and that it typechecks."""
+    """app/*.swift itself, not built: what it asks the setup page before it leaves it, and that it typechecks."""
 
     def setUp(self):
-        with open(os.path.join(REPO, "app", "PRWatch.swift")) as source:
-            self.swift = source.read()
+        files = sorted(glob.glob(os.path.join(REPO, "app", "*.swift")), key=lambda path: not path.endswith("PRWatch.swift"))
+        self.swift = "".join(open(path, encoding="utf-8").read() for path in files)   # PRWatch.swift, then its parts
 
     def method(self, name):
         """One method of the app: its line, or its lines up to its closing brace."""
@@ -537,6 +537,8 @@ class Built(unittest.TestCase, App):
 
         dmg = os.path.join(self.dist, "PR-Watch-v1.0.0.dmg")
         self.assertEqual(run("hdiutil", "verify", dmg).returncode, 0)
+        self.assertLessEqual(os.path.getsize(dmg), 5 * 2 ** 20, "the download stays light: 5 MB at most (1.4 MB "
+                             "on 2026-10-03; an Electron app's is about 100 MB)")
         with open(dmg + ".sha256") as saved:
             self.assertEqual(saved.read(), f"{sha256(dmg)}  PR-Watch-v1.0.0.dmg\n")
         self.assertEqual(self.built.strip().splitlines()[-1], sha256(dmg), "the last line is the SHA-256")
@@ -576,7 +578,8 @@ class Built(unittest.TestCase, App):
         code, summary = client.call("/api/summary")
         self.assertEqual((code, summary), (200, {"configured": True, "off": False, "paused": False, "manual": False,
                                                  "since": None, "checking": False, "critical": False, "yourTurn": waiting,
-                                                 "running": [], "update": None}))
+                                                 "running": [], "update": None, "interval": 60,
+                                                 "presets": PRESETS}))
         self.assertEqual(client.call("/api/status")[1]["update"]["version"], "v1.0.0")
         self.assertEqual(files_in(self.app), before, "nothing is written into the app (no __pycache__)")
 

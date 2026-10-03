@@ -265,6 +265,7 @@ import prwatch  # noqa: E402
 import qr  # noqa: E402
 sys.path.insert(0, HERE)
 import pages  # noqa: E402
+import support  # noqa: E402
 import conflicts  # noqa: E402
 import looks  # noqa: E402
 import rebase  # noqa: E402
@@ -933,6 +934,16 @@ def load_last_good():
         return {}
 
 
+def kept_cards():
+    """Before this server's first read: the cards the last one saved, when it saved every repo's, so a page opened
+    then draws them at once (greyed while they are old) and never an empty "Reading GitHub…"."""
+    saved = LAST_GOOD or load_last_good()
+    repos = [saved.get(config["name"]) for config in repos_config()]
+    if repos and all(isinstance(repo, dict) and repo.get("fetchedAt") for repo in repos):   # a repo added since: none
+        return {"repos": repos, "fetchedAt": min(repo["fetchedAt"] for repo in repos)}
+    return None
+
+
 def save_last_good(names):
     old = os.umask(0o077)                                 # PR titles of private repos: this user only
     try:
@@ -1361,9 +1372,9 @@ def status(fresh=False):
     elif time.time() - cache["at"] > CACHE_SECONDS:
         threading.Thread(target=refresh, daemon=True).start()
     with cache_lock:
-        data = dict(cache["data"] or {"repos": [], "fetchedAt": None})
+        data = dict(cache["data"] or kept_cards() or {"repos": [], "fetchedAt": None})
         data["error"] = cache.get("error")
-        data["loading"] = cache["data"] is None and bool(repos_config())
+        data["loading"] = not data["repos"] and bool(repos_config())
         data["firstRead"] = data["loading"] and not os.path.exists(cards_path())   # no cards read before, ever
         data["readEvery"] = CACHE_SECONDS                # the next read: readEvery s after readAt
     data.update(read_slice(), fetchedAt=data.get("fetchedAt"))   # reading: the page says so over cards past their limit
@@ -1597,6 +1608,7 @@ def menu_summary():
     since = (w["off"] or {}).get("since")                # the icon's tooltip: "shut down since 21:50"
     return {"configured": config_exists(), "off": bool(w["off"]), "paused": False,   # an app from before needs it
             "since": prwatch.when(since) if since else None, "manual": not w["interval"], "checking": w["checking"],
+            "interval": w["interval"], "presets": [{"seconds": s, "text": every_text(s)} for s in INTERVAL_PRESETS],
             "critical": prwatch.errors_summary(WATCH_DIR)["worst"] == "critical",
             "yourTurn": sum(1 for key in waiting if key not in reviewing),
             "running": [key.replace("#", " #") for key in running],
@@ -1922,20 +1934,7 @@ def fetch_refs():
 # ---------- Buy me a coffee ----------
 
 def support_info():
-    """{label, method, phone, note} from support.json (tracked; the maintainer's donation details), or None when
-    the file is missing, unreadable or says nothing: then the page hides the button."""
-    try:
-        with open(SUPPORT_FILE, encoding="utf-8") as source:
-            raw = json.load(source)
-    except (OSError, ValueError):
-        return None
-    if not isinstance(raw, dict):
-        return None
-    info = {key: str(raw.get(key) or "").strip()[:200] for key in ("label", "method", "phone", "note")}
-    if not (info["method"] or info["phone"]):
-        return None
-    info["label"] = info["label"] or "Buy me a coffee"
-    return info
+    return support.read(SUPPORT_FILE)
 
 
 # ---------- the check interval presets in the header ----------

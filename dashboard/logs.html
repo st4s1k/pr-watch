@@ -196,7 +196,7 @@ $("follow").onchange = () => { if ($("follow").checked) toBottom(); };
 $("list").addEventListener("scroll", () => { if ($("follow").checked && !atBottom()) $("follow").checked = false; });
 window.addEventListener("hashchange", () => { const name = location.hash.slice(1); if (name !== log) openLog(name); });
 openLog(location.hash.slice(1));
-setInterval(follow, EVERY);
+whileShown(follow, EVERY);
 </script>
 </body>
 </html>

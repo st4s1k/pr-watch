@@ -242,7 +242,6 @@ try {
 // busy("done") before the result: the page stops its own reads from the start, for good once it is done.
 // The server stops once it answered. In the app, the page then tells it: the app removes its login item, moves itself
 // to the Trash (Keep my settings unticked: its own settings go too) and quits; in a browser the page says it is done.
-function uninstallApp() { return window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app; }
 async function uninstallPrWatch(button, busy = () => {}) {
   const label = button.textContent;
   const running = text => { button.disabled = !!text; button.textContent = text || label; };
@@ -257,7 +256,7 @@ async function uninstallPrWatch(button, busy = () => {}) {
     buttons: [{label: "Cancel", value: "cancel"}, {label: "Uninstall", value: "go", danger: true}], focus: "cancel"});
   if (choice !== "go") return false;
   const keep = document.getElementById("dlgKeep").checked;
-  const app = uninstallApp();
+  const app = appHandler();
   busy(true); running("Uninstalling…");
   if (app) app.postMessage("uninstall-start");           // the app no longer starts the dashboard again
   let r;

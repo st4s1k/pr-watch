@@ -6018,9 +6018,9 @@ class Pages(unittest.TestCase):
         self.assertLessEqual(page.js("document.documentElement.scrollWidth"), 300)
         page.js("window.fetched = 0; (real => { fetch = (...args) => { if (String(args[0]).startsWith('/api/status')) fetched++;"
                 " return real(...args); }; })(fetch); 0")
-        self.assertTrue(page.js("panelAsleep()"), "closed: the timers ask nothing")
+        self.assertTrue(page.js("asleep()"), "closed: the timers ask nothing")
         page.js("panelShown(true); 0")
-        self.assertEqual((page.wait("fetched"), page.js("panelAsleep()")), (1, False), "opened: read at once")
+        self.assertEqual((page.wait("fetched"), page.js("asleep()")), (1, False), "opened: read at once")
         self.assertEqual(page.errors(), [])
         dashboard = self.page()                            # none of the panel's parts on the dashboard
         self.assertEqual(dashboard.js("['panelTool', 'panelBody', 'panelFoot', 'panelErrView'].concat([...document.querySelectorAll('.poffline')])"

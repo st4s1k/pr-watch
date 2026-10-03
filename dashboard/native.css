@@ -1,0 +1,9 @@
+/* native: the pages look and act as a Mac app's (native.js does the rest). Only real content selects: PR titles,
+   findings, errors, logs, code and what you type; the rest is the app's own text, under the arrow as macOS shows it
+   (no hand on buttons, no I-beam on labels). No rubber band on the page itself. */
+html { overscroll-behavior: none; }
+body { -webkit-user-select: none; user-select: none; cursor: default; }
+input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, [contenteditable] { cursor: text; }
+input, textarea, [contenteditable], code, pre, .sha, .card .title, .finding, .eitem, #actList .item, #list, #phoneUrl,
+.entry li {
+  -webkit-user-select: text; user-select: text; }

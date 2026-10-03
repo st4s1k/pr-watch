@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.68.0 · 2026-10-03
 
 ### A channel shows whether each side is busy, idle or gone
 - **Added** The channel box on a My PRs card says, under its first line, who is on each side, from Claude Code's

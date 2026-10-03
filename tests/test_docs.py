@@ -238,10 +238,10 @@ class Docs(unittest.TestCase):
         level's words) are each named in bold on docs/using/cards/README.md, with a failing check's +N more."""
         page = read("dashboard/index.html")
         code = "".join(function(page, name) for name in ("cardOf", "reviewNowHtml", "approveHtml", "bgHtml"))
+        code += page.split("\nconst endSessionButton = ", 1)[1].split("\n", 2)[1]   # bgHtml's End session
         buttons = set(re.findall(r">([A-Z][\w ]*)</button>", code))
-        buttons |= set(re.findall(r'\? "([A-Z][\w ]*)" : "([A-Z][\w ]*)"\}</button>', code)[0])
         buttons |= set(re.findall(r'reviewNowHtml\(pr, asked, "([^"]+)"\)', code))
-        self.assertLessEqual({"Review now", "Go first", "Queued", "Approve", "Open terminal", "Stop", "Close"}, buttons)
+        self.assertLessEqual({"Review now", "Go first", "Queued", "Approve", "Open terminal", "Stop", "End session"}, buttons)
         pills = {label.strip() for _, label in re.findall(r'pill\("(\w*)", "([^"]+)"', function(page, "cardOf"))}
         pills |= set(re.findall(r'"([^"]+)"', page.split("const LEVEL_TEXT = {", 1)[1].split("}", 1)[0]))
         self.assertLessEqual({"Stale main", "Changes requested", "Conflicts", "Checks running", "→", "Comments only",

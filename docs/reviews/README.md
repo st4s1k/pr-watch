@@ -159,13 +159,14 @@ that PR, with the claim and release steps and the session's id.
   session is left. A turn that fails (a tmux call that hangs) is a warning in Errors, and the next turn runs; a time
   keeper that is gone while sessions are open is started again by the health check, within 5 min, and said in Errors.
 
-**Stop and Close** on its card (**Reviewing now**: "by session 35fba710 · Open terminal · Stop"):
+**Stop and End session** on its card (**Reviewing now**: "by session 35fba710 · Open terminal · Stop"):
 
 - **Stop** ends the pass now, releases its claim and takes its reviewing lock off the PR (dismissed and folded away),
   so the PR is not left blocked. A session that claimed the PR since keeps its lock.
 - A stopped pass is not tried again by itself: its next event, or **Review now**, starts a new pass.
-- **Close** closes a finished session's window. A recheck you asked for in that window is ended the same way when the
-  window closes, by Close or after its time open for questions.
+- **End session** ends a finished review's session early (also in its terminal); nothing changes on GitHub. While a
+  recheck you asked for in that window runs, the card shows **Stop** in its place; the recheck also ends when the
+  window closes after its time open for questions.
 - `pr-watch-ctl.sh review-stop <repo> <pr>` does the same.
 - Each start, finish, stop and failure is a line in **Recent** and the actions log.
 

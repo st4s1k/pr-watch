@@ -4032,6 +4032,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.wait(f"({screen}).includes('attached to pr-watch-api-209') && "
                                    "document.getElementById('termTitle').textContent"), "api #209: its review session")
         self.assertIn("tmux -L pr-watch attach -t pr-watch-api-209", page.js("document.getElementById('termPath').textContent"))
+        self.assertTrue(page.js("document.getElementById('termEnd').hidden"), "a pass that runs: Stop on its card, no End session")
         page.wait("document.activeElement && document.activeElement.classList.contains('xterm-helper-textarea')")
         page.call("Input.insertText", {"text": "yes"})
         page.key("Enter", 13)
@@ -4079,6 +4080,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.getElementById('termNote').textContent"),
                          "Review of aaaaaaa · the PR is now at 2090000")
         self.assertTrue(page.js("document.getElementById('termNewer').hidden"))
+        page.js("load()")                                 # the server now says the reopened session is open
+        self.assertEqual(page.wait("!document.getElementById('termEnd').hidden && document.getElementById('termEnd').title"),
+                         "The review is done; this ends its session early. Nothing changes on GitHub.", "a done review's session: End session in the terminal too")
+        self.assertEqual(page.js("(b => [b.textContent, b.title])(document.querySelector('#pr-api-209 [data-bg]'))"),
+                         ["End session", "The review is done; this ends its session early. Nothing changes on GitHub."], "the reopened session's card")
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:
             json.dump({"pr-watch-api-209": {"session": "s-new", "limit": 30, "stay": 30, "startedAt": now,
@@ -4087,13 +4093,27 @@ class Pages(unittest.TestCase):
                                   "sleep", "300"]).returncode, 0)
         page.js("load()")
         page.wait("!document.getElementById('termNewer').hidden")
+        self.assertTrue(page.js("document.getElementById('termEnd').hidden"), "it would end the newer session, not this one")
         page.click("#termReopen")
         self.assertEqual(page.wait(f"({screen}).includes('attached to pr-watch-api-209 ') && "
                                    "document.getElementById('termTitle').textContent"), "api #209: its review session")
         self.assertTrue(page.js("document.getElementById('termNewer').hidden"))
+        self.assertTrue(page.js("document.getElementById('termEnd').hidden"), "its pass runs")
+        with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:   # its pass ends: open for questions
+            json.dump({"pr-watch-api-209": {"session": "s-new", "limit": 30, "stay": 30, "startedAt": now, "passEndedAt": now,
+                                            "name": "pr-watch-api-209", "repo": "api", "pr": 209}}, out)
+        page.js("load()")
+        page.wait("!document.getElementById('termEnd').hidden")
+        self.assertTrue(page.js("(id => { termNow.id = null; termNewer(); const hidden = $('termEnd').hidden;"
+                                " termNow.id = id; termNewer(); return hidden; })(termNow.id)"),
+                        "its stream ended: a later session of the PR is not the one shown")
+        page.click("#termEnd")
+        self.assertEqual(page.wait("!termShown() && document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
+                         "api #209: session closed", "the terminal closes and the session ends")
+        self.assertEqual(json.loads(box.state_file("background/sessions.json")), {})
         self.assertEqual(page.errors(), [])
 
-    def test_a_background_session_shows_on_its_card_with_stop_and_close(self):
+    def test_a_background_session_shows_on_its_card_with_stop_and_end_session(self):
         box = Sandbox()                                   # its own server: api #209 in its pass, web #77 open for questions
         self.addCleanup(box.close)
         box.background_on()
@@ -4129,11 +4149,15 @@ class Pages(unittest.TestCase):
                    " p.claim = {session: '9a8b7c6d-0000-4000-8000-000000000002', at: new Date().toISOString()}; } })); render();"
                    " return [...document.querySelectorAll('#pr-web-77 .meta')].filter(m => m.textContent === 'by session 9a8b7c6d').length; })()")
         self.assertEqual(page.js(recheck), 1, "a recheck in the open window still says whose it is, once")
+        self.assertEqual(page.js("(b => [b.textContent, b.dataset.bgAct])(document.querySelector('#pr-web-77 [data-bg]'))"),
+                         ["Stop", "review-stop"], "a recheck runs: Stop, never End session (its claim and lock come off)")
         page.js("load()")                                  # back to the server's state
         page.wait("document.querySelector('#pr-web-77') && !document.querySelector('#pr-web-77 .lockbox')")
         closes = page.js(f"when('{(now + timedelta(minutes=28)).strftime('%Y-%m-%dT%H:%M:%SZ')}')")
         self.assertEqual([text for text, _ in line("web-77")],
-                         [f"review done · open for questions until {closes}", "Open terminal", "Close"])
+                         [f"review done · open for questions until {closes}", "Open terminal", "End session"])
+        self.assertEqual(line("web-77")[2][1], "The review is done; this ends its session early. Nothing changes on GitHub.",
+                         "End session, not Close: Close read like closing the PR")
         self.assertIn("tmux pr-watch-web-77", line("web-77")[1][1], "the session's name on Open terminal's hover")
         self.assertIn("review: next in the background", page.js("document.querySelector('#pr-api-215 .pills').textContent"))
         self.assertIn("review: at 00:00, in the background", page.js("document.querySelector('#pr-web-80 .pills').textContent"))
@@ -4160,11 +4184,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
                          "api #209: review stopped")
         page.wait("!document.querySelector('#pr-api-209 .bgline')")
-        page.click("#pr-web-77 [data-bg]")                # Close: no question
+        page.click("#pr-web-77 [data-bg]")                # End session: no question
         self.assertEqual(page.wait("document.getElementById('toastText').textContent === 'web #77: session closed' && "
                                    "!document.querySelector('#pr-web-77 [data-bg]') && "
                                    "document.querySelector('#pr-web-77 .bgline').textContent.split('·').pop()"),
-                         "Nothing to reopen: Claude Code no longer has its session", "closed: kept in past.json, no Close")
+                         "Nothing to reopen: Claude Code no longer has its session", "closed: kept in past.json, no End session")
         self.assertEqual(json.loads(box.state_file("background/sessions.json")), {})
 
         os.makedirs(os.path.join(box.home, "code", "api", ".git"))   # Settings: the repo's folder and the time limit
@@ -6072,6 +6096,14 @@ class Pages(unittest.TestCase):
         page.js(f"{row}(209).querySelector('[data-approve]').click(); 0")
         page.wait("asked.length === 1")
         self.assertEqual(page.js("asked.pop()"), ["/api/approve", {"repo": "api", "pr": 209, "head": "abc1234"}], "Approve: the card's")
+        page.js("state.repos.find(r => r.name === 'api').prs.find(p => p.number === 209).background = {phase: 'open'}; renderPanel(); 0")
+        self.assertEqual(page.js(f"[...{row}(209).querySelectorAll('.pacts > *')].map(b => [b.textContent, b.title])"),
+                         [["Approve", page.js(f"{row}(209).querySelector('[data-approve]').title")], ["End session", "The review is done; this ends its session early. Nothing changes on GitHub."],
+                          ["GitHub ↗", page.js(f"{row}(209).querySelector('.pacts a').title")]], "its review done, its session open")
+        page.js(f"{row}(209).querySelector('[data-bg]').click(); 0")
+        page.wait("asked.length === 1")
+        self.assertEqual(page.js("asked.pop()"), ["/api/action", {"action": "review-close", "panel": True, "repo": "api", "pr": 209}],
+                         "End session asks nothing: the card's")
         page.js("(p => { p.turn = 'reviewing'; p.background = {phase: 'reviewing', startedAt: new Date().toISOString()}; })"
                 "(state.repos.find(r => r.name === 'api').prs.find(p => p.number === 209)); state.background.running = ['api#209']; panelPick = 'reviewing'; renderPanel(); 0")
         page.js(f"{row}(209).querySelector('[data-bg]').click(); 0")
@@ -6109,6 +6141,9 @@ class Pages(unittest.TestCase):
         page.wait("$('dialog').classList.contains('open')")
         self.assertNotIn("claim", page.js("$('dlgSub').textContent"), "a private review has no claim or lock")
         page.click("#dlgB0")
+        page.js("state.myPrs[0].background = {phase: 'open'}; state.background.running = []; panelPick = 'mine'; renderPanel(); 0")
+        self.assertEqual(page.js("(b => [b.textContent, b.title])(document.querySelector('#panelBody [data-bg-act=\"review-close\"]'))"),
+                         ["End session", "The review is done; this ends its session early. Nothing changes on GitHub."], "a private review's open session: its row too")
         self.assertEqual(page.errors(), [])
 
     def test_the_switch_rows_the_menu_rows_and_the_shortcuts(self):

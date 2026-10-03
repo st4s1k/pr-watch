@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A finished review's session: "End session", not "Close"
+- **Changed** A card whose review is done, with its session still open for your questions, says **End session** in
+  place of Close, with the hover "The review is done; this ends its session early. Nothing changes on GitHub."
+  Close read like closing the PR. The same goes for a reopened session's card.
+- **Added** End session in the menu-bar panel's rows (Your turn and My PRs) and in the terminal, next to its Close
+  (which still only closes the terminal).
+- **Changed** A recheck running in a finished review's window shows Stop, which asks first: ending it takes its
+  claim and lock off on GitHub.
+
 ## v1.60.1 · 2026-10-03
 
 ### Push, not poll: the page, the panel and the app hear changes the moment they happen

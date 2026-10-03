@@ -153,6 +153,7 @@ def pixel(page, x, y):
 
 # every theme but Auto, in the picker's order
 THEMES = ("light", "dark", "ocean", "cosmic", "steampunk", "spring", "springnight")
+NEAR = r"(?:yesterday |tomorrow )?\d\d:\d\d"          # a time minutes ago or ahead: its day said near midnight
 
 # (text, on background): 4.5 is WCAG AA for text; the focus ring needs 3 against what it sits on
 TEXT_PAIRS = [("--text", "--bg"), ("--text", "--panel"), ("--text", "--grey-bg"), ("--muted", "--panel"),
@@ -361,11 +362,11 @@ class Pages(unittest.TestCase):
         page.js("openEveryMenu(); 0")
         page.click("#dlgB1")                               # Shut down
         self.assertTrue(page.js("$('everyMenu').hidden"), "Shut down closed the pill's menu")
-        self.assertRegex(page.js("$('chipText').textContent"), r"^Off since \d\d:\d\d$")
+        self.assertRegex(page.js("$('chipText').textContent"), r"^Off since " + NEAR + r"$")
         page.wait("document.getElementById('toastText').textContent.startsWith('Watcher off')")
         self.assertEqual(box.mutations(), [], "nothing posted")
         self.assertRegex(page.js("$('offText').textContent"),
-                         r"^The watcher is off since \d\d:\d\d: no PR checks, no reviews, no updates\.$")
+                         r"^The watcher is off since " + NEAR + r": no PR checks, no reviews, no updates\.$")
         self.assertEqual(page.js("[$('powerBtn').getAttribute('aria-label'), $('offStrip').classList.contains('show'), "
                                  "$('pauseNote').classList.contains('show'), $('chip').classList.contains('manual')]"),
                          ["Power on", True, False, True])
@@ -515,14 +516,14 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"{line}({{why: 'auto', place: 2}})"), "Queued #199 · 2nd · 2 workers, 1 busy")
         page.js("state.background.atOnce = {prs: 1, mine: 1}; 0")
         waits = "{why: 'auto', place: 1, pushes: true, quietUntil: new Date(Date.now() + 300000).toISOString()}"
-        self.assertRegex(page.js(f"{line}({waits})"), r"^Queued #199 · waits until you stop pushing · starts \d\d:\d\d$",
+        self.assertRegex(page.js(f"{line}({waits})"), r"^Queued #199 · waits until you stop pushing · starts " + NEAR + r"$",
                          "a push waits until your pushes stop, and says when it starts")
         self.assertEqual(page.js("(q => { const d = document.createElement('div'); d.innerHTML = mineCard(Object.assign({},"
                                  f" state.myPrs[0], {{current: false, queued: q}})); return (d.querySelector('.revnow') || {{}}).textContent; }})"
                                  f"({waits})"), "Review now", "Review now does not wait: its button stays")
         self.assertRegex(page.js(f"(() => {{ const w = state.watcher.interval; state.watcher.interval = 0;"
                                  f" const t = {line}({waits}); state.watcher.interval = w; return t; }})()"),
-                         r"^Queued #199 · waits until you stop pushing · starts at a Check now from \d\d:\d\d$", "Manual")
+                         r"^Queued #199 · waits until you stop pushing · starts at a Check now from " + NEAR + r"$", "Manual")
         self.assertEqual(page.js(f"{line}({waits.replace('Date.now() + 300000', 'Date.now() - 1000')})"),
                          "Queued #199 · starts next", "the wait is over")
         self.assertRegex(page.js(f"{line}({waits.replace('auto', 'hours')})"), r"^Queued #199 · starts at ",
@@ -1524,6 +1525,13 @@ class Pages(unittest.TestCase):
                 " localStorage.setItem('prwatch.version', 'v0.0.1'); }")
     WN_OPEN = "$('dialog').classList.contains('open') && $('dlgTitle').textContent === \"What's new\""
 
+    @staticmethod
+    def after_update(page, seen, shows):
+        """The page as after an update from `seen`, once its data says whether What's new shows by itself (a read
+        from before a Save would say the old value); a read still on its way is dropped, as a control's press drops it."""
+        page.wait(f"load().then(() => (state.update.showWhatsNew !== false) === {json.dumps(shows)})")
+        page.js(f"acted++; versionNoted = false; localStorage.setItem('prwatch.version', '{seen}'); load()")
+
     def test_an_update_says_the_app_restarts_and_then_what_it_brought(self):
         """Item: while an update of the app installs, a line over the cards says "Updating to v… · the app restarts
         by itself to finish" (a git checkout's: none); after it, What's new opens by itself, once, with every release
@@ -1549,7 +1557,7 @@ class Pages(unittest.TestCase):
                 " if (!String(url).startsWith('/api/status') || !window.craft) return real(url, opts);"
                 " const data = window.craft(await (await real(url, opts)).json());"
                 " return new Response(JSON.stringify(data), {status: 200, headers: {'Content-Type': 'application/json'}}); }; 0")
-        page.js("versionNoted = false; window.craft = d => (d.update = Object.assign(d.update, {version: 'v9.9.9',"
+        page.js("acted++; versionNoted = false; window.craft = d => (d.update = Object.assign(d.update, {version: 'v9.9.9',"
                 " installing: {version: 'v9.9.9', app: true, at: new Date().toISOString()}}), d); load()")
         page.wait("!$('cover').hidden")
         self.assertEqual(page.js("[$('coverLine').textContent, $('coverSub').textContent, !$('coverSpin').hidden, $('coverRetry').hidden]"),
@@ -1621,7 +1629,7 @@ class Pages(unittest.TestCase):
         page.wait("$('toastText').textContent.startsWith(\"What's new will not open\")")
         with open(box.config) as source:
             self.assertIs(json.load(source)["update_show_whats_new"], False)
-        page.js("versionNoted = false; localStorage.setItem('prwatch.version', 'v0.0.2'); load()")
+        self.after_update(page, "v0.0.2", shows=False)
         page.wait("versionNoted && $('toastText').textContent.startsWith('Updated to')")
         self.assertEqual(page.js("[$('toastText').textContent, $('toastAct').textContent, $('dialog').classList.contains('open')]"),
                          ["Updated to " + page.js("state.update.version"), "What's new", False])
@@ -1638,7 +1646,7 @@ class Pages(unittest.TestCase):
         page.wait("!$('settings').classList.contains('open')")
         with open(box.config) as source:
             self.assertIs(json.load(source)["update_show_whats_new"], True)
-        page.js("versionNoted = false; localStorage.setItem('prwatch.version', 'v0.0.3'); load()")
+        self.after_update(page, "v0.0.3", shows=True)
         page.wait(self.WN_OPEN)
         self.assertEqual(page.errors(), [])
 
@@ -4302,13 +4310,17 @@ class Pages(unittest.TestCase):
         by = (last + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
         page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === "
                   f"'waits: 2 of your 3 comments unanswered · starts by ' + when('{by}') + ' at the latest'")
-        self.assertRegex(page.js("document.querySelector('#pr-api-209 .pills .note').textContent"), r"starts by \d\d:\d\d at")
+        self.assertRegex(page.js("document.querySelector('#pr-api-209 .pills .note').textContent"), r"starts by " + NEAR + r" at")
         self.assertEqual(page.js(buttons), ["pr-api-209"], "Review now does not wait for the author")
         self.assertEqual(page.js(f"quietText('{by}', 1, 1)"), page.js(f"'waits: your comment unanswered · starts by ' + when('{by}') + ' at the latest'"))
         manual = f"(was => {{ state.watcher.interval = 0; const t = quietText('{by}', 2, 3); state.watcher.interval = was; return t; }})(state.watcher.interval)"
         self.assertEqual(page.js(manual), page.js(f"'waits: 2 of your 3 comments unanswered · starts at a Check now once all are answered, or from ' + when('{by}')"), "Manual")
-        page.js("document.querySelector('#pr-api-209 [data-quiet]').dataset.quiet = new Date(Date.now() - 1000).toISOString()")
-        page.wait("document.querySelector('#pr-api-209 .pills .note').textContent === 'review: next in the background'")   # the page's clock moves it
+        soon = datetime.now(timezone.utc) - timedelta(minutes=5) + timedelta(seconds=3)   # its wait ends in 3 s
+        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
+            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": soon.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "wait": {"since": soon.strftime("%Y-%m-%dT%H:%M:%SZ"), "unanswered": 2, "open": 3}}], out)
+        page.js("load()")                                 # the page's clock moves it, also between two reads
+        page.wait("document.querySelector('#pr-api-209 .pills .note').textContent === 'review: next in the background'")
         box.edit_config(lambda c: c["auto_review"].update(enabled=False))
         page.js("load()")
         page.wait("state.background && state.background.active === false")
@@ -4618,8 +4630,10 @@ class Pages(unittest.TestCase):
         self.arrive(page, "/")
         page.open(url)
         page.wait(ready)
-        page.js("step = at(stepRepos); render(); const f = document.getElementById('filter'); f.value = 'api';"
-                " f.dispatchEvent(new Event('input'))")
+        page.js("step = at(stepRepos); render(); const f = document.getElementById('filter'); f.focus(); f.value = 'api';"
+                " f.dispatchEvent(new Event('input')); render()")   # the repos list lands while you type: drawn again
+        self.assertEqual(page.js("[document.activeElement.id, document.activeElement.value]"), ["filter", "api"],
+                         "the search keeps the focus")
         page.key("Escape", 27)                            # Escape in a search with text only empties it
         self.assertEqual(page.js(f"[location.pathname, {asked}]"), ["/setup", False])
         page.js("step = at(stepOptions); render()")
@@ -5461,7 +5475,7 @@ class Pages(unittest.TestCase):
                 " ? {release: 'v1.1.0', why: 'a review is running', at: new Date().toISOString(),"
                 " next: window.next} : window.wait}); plain(); }; })(renderVersion); renderVersion()")
         line = "Not installed by itself: a review is running · next try " + page.js("when(window.next)")
-        self.assertRegex(line, r"next try \d\d:\d\d$")
+        self.assertRegex(line, r"next try " + NEAR + r"$")
         self.assertEqual(page.js("document.getElementById('updBtn').title"),
                          "A new version is available: v1.1.0\n" + line)
         page.click("#updBtn")
@@ -5651,10 +5665,10 @@ class Pages(unittest.TestCase):
         self.assertEqual([row[0] for row in found], ["", "1", "2", "3", "1"])
         self.assertEqual(page.js("[...document.querySelectorAll('#lineList .lhead')].map(h => h.querySelector('.wtitle').textContent)"),
                          ["PR reviews", "My PRs"], "each queue with its workers")
-        self.assertRegex(found[0][2], r"^Reviewing now · step 3 of 6 · since \d\d:\d\d$")
+        self.assertRegex(found[0][2], r"^Reviewing now · step 3 of 6 · since " + NEAR + r"$")
         self.assertEqual(found[1][2], "Review now")
         self.assertEqual(found[4][2], "new push · private")
-        self.assertRegex(found[3][2], r"^waits for its author until \d\d:\d\d$")
+        self.assertRegex(found[3][2], r"^waits for its author until " + NEAR + r"$")
         self.assertEqual(page.js("document.querySelectorAll('#lineList .now svg').length"), 1, "the running one: a spinner")
         # the numbers are the server's places, as on the cards (one not on the page leaves its gap); a pass that runs
         # with no card yet still shows, unlinked; a PR running and in line again shows twice
@@ -5672,8 +5686,8 @@ class Pages(unittest.TestCase):
                 " new Date().toISOString()%s}; state.background.running = ['api#199']; renderLine();"
                 " return [...document.querySelectorAll('#lineList .item.now')].filter(r => r.querySelector('.what').textContent"
                 ".startsWith('api #199')).map(r => r.querySelector('.lwhy').textContent); })()")
-        self.assertRegex(page.js(mine % "")[0], r"^Reviewing now · starting · since \d\d:\d\d · private$")
-        self.assertRegex(page.js(mine % ", begun: new Date().toISOString()")[0], r"^Reviewing now · since \d\d:\d\d · private$")
+        self.assertRegex(page.js(mine % "")[0], r"^Reviewing now · starting · since " + NEAR + r" · private$")
+        self.assertRegex(page.js(mine % ", begun: new Date().toISOString()")[0], r"^Reviewing now · since " + NEAR + r" · private$")
         page.js("delete state.myPrs[0].background; 0")
         # outside the hours, as bin/background.py in_order(): smallest first, a retry after its time limit last
         page.js("(() => { const pr = (r, n) => state.repos.find(x => x.name === r).prs.find(p => p.number === n);"
@@ -6135,7 +6149,7 @@ class Pages(unittest.TestCase):
                 " panelOpened = 0; render(); 0")
         self.assertEqual(page.js("[$('everyBtn').textContent, $('runBtn').getAttribute('aria-disabled'), $('runBtn').classList.contains('primary')]"),
                          ["manual▾", None, True])
-        self.assertRegex(page.js("$('chipText').textContent"), r"^Manual · press Check now · last check \d\d:\d\d$")
+        self.assertRegex(page.js("$('chipText').textContent"), r"^Manual · press Check now · last check " + NEAR + r"$")
         self.assertEqual(page.js("$('chipText').querySelector('b').textContent"), "Manual")
         page.click("#runBtn")
         page.wait("asked.length === 1")
@@ -6337,7 +6351,7 @@ class Pages(unittest.TestCase):
         page.js("state.watcher.off = {since: new Date().toISOString()}; state.watcher.running = false;"
                 " state.health = {level: 'grey', kind: 'off', text: 'Off', since: state.watcher.off.since}; render(); 0")
         shown = "(e => !!(e && e.getClientRects().length))"
-        self.assertRegex(page.js("$('chipText').textContent"), r"^Shut down since \d\d:\d\d$")
+        self.assertRegex(page.js("$('chipText').textContent"), r"^Shut down since " + NEAR + r"$")
         self.assertEqual(page.js(f"['powerBtn', 'chip', 'panelFoot', 'panelDash'].filter(id => !{shown}($(id)))"), [])
         self.assertEqual(page.js(f"['runBtn', 'everyPick', 'panelBody', 'panelSwitches', 'offStrip'].filter(id => {shown}($(id)))"), [])
         self.assertEqual(page.js("[$('powerBtn').classList.contains('on'), $('powerBtn').getAttribute('aria-label'),"
@@ -6511,23 +6525,24 @@ class Pages(unittest.TestCase):
         page = self.panel()
         page.js(f"state.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); renderChip(); 0")
         self.assertTrue(page.js("$('chipNext').textContent.startsWith('data from')"), "closed: its last data")
-        page.js("window.held = []; (real => { fetch = (...args) => String(args[0]).startsWith('/api/status')"
-                " ? new Promise(go => held.push(old => go(real(...args).then(r => r.json()).then(d => {"
-                " if (old) d.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); return new Response(JSON.stringify(d)); }))))"
+        # every read of the status waits for the test; reads counts them (the page's own timer may ask too)
+        page.js("window.held = []; window.reads = 0; (real => { fetch = (...args) => String(args[0]).startsWith('/api/status')"
+                " ? new Promise(go => { reads++; held.push(old => go(real(...args).then(r => r.json()).then(d => {"
+                " if (old) d.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); return new Response(JSON.stringify(d)); }))); })"
                 " : real(...args); })(fetch); 0")
         page.js("panelShown(true); 0")
         self.assertEqual(page.js("[$('chipText').textContent, $('chipNext').textContent, $('ring').getAttribute('class'),"
                                  " getComputedStyle($('ring')).display !== 'none']"), ["Updating…", "", "ring checking", True])
-        page.wait("held.length === 1")
-        page.js("held.shift()(true); 0")                    # the server's old cache first: its read of GitHub runs
-        page.wait("held.length === 1")                      # asked again
+        page.wait("held.length >= 1")
+        page.js("window.reads = 0; held.shift()(true); 0")  # the server's old cache first: its read of GitHub runs
+        page.wait("reads >= 1 && held.length >= 1")         # asked again
         self.assertEqual(page.js("[$('chipText').textContent, $('chipNext').textContent]"), ["Updating…", ""], "never the old data")
-        page.js("held.shift()(false); 0")
+        page.js("held.splice(0).forEach(go => go(false)); 0")
         page.wait("$('chipText').textContent !== 'Updating…'")
         self.assertRegex(page.js("$('chipText').textContent"), r"^(Checking|just now|\d+ (s|min) ago)$")
         self.assertEqual(page.js("$('chipNext').textContent"), "", "fresh: no stale note")
         page.js("panelShown(false); state.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); panelShown(true); 0")
-        page.wait("held.length === 1")
+        page.wait("held.length >= 1")
         self.assertEqual(page.js("$('chipText').textContent"), "Updating…")
         page.js("panelOpened = Date.now() - 3001; renderChip(); 0")   # 3 s and no answer: the stale note, as before
         self.assertTrue(page.js("$('chipNext').textContent.startsWith('data from')"))
@@ -6579,7 +6594,7 @@ class Pictures(unittest.TestCase):
                                       ("make-theme-preview.sh", [os.path.join(out, "themes.png"), shots], 7),
                                       ("make-screenshots.sh", ["--themes", "dark", again], 1)):
             taken = subprocess.run([os.path.join(REPO, "docs", "development", script), "--version", "v9.8.7", *args],
-                                   cwd=REPO, capture_output=True, text=True, timeout=300)
+                                   cwd=REPO, capture_output=True, text=True, timeout=900)   # a busy Mac: minutes
             self.assertEqual(taken.returncode, 0, taken.stdout + taken.stderr)
             self.assertEqual(taken.stdout.count(".png (header v9.8.7)\n"), headers, taken.stdout)
         with open(os.path.join(shots, "dark.png"), "rb") as first, open(os.path.join(again, "dark.png"), "rb") as second:

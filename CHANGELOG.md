@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The tests that fail only when the Mac is busy pass every time
+- **Fixed** The setup's repo search keeps the cursor when the list of repos arrives while you type; before, the list
+  took the focus away, and Escape then left the setup in place of emptying the search.
+- **Fixed** A review's claim file is written whole before it shows: a check reading it at that moment could miss the
+  running pass and queue its push a second time.
+- **Fixed** Tests that failed only under load now wait for what they check: config edits in the tests are written
+  whole (a dashboard reading meanwhile saw an empty file), a wait gives up only after 60 s, a Chrome that dies while
+  it starts gets one more start, times near midnight may say their day, and the What's new, panel, review queue and
+  review level tests no longer race the page's own reads or the status loop. Each fixed test passed 10 runs out of
+  10 under load (load average up to 228).
+
 ## v1.59.0 · 2026-10-03
 
 ### An automatic update that does not install says why, and tries again at the next look

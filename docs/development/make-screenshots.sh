@@ -208,7 +208,7 @@ try:
         looks = ("true" if theme is None else f"document.documentElement.dataset.theme === {json.dumps(theme)}") + (
             f" && document.getElementById('versionBtn').textContent.trim() === {json.dumps(version)}" if header else "")
         try:
-            page.wait(looks, timeout=10)
+            page.wait(looks)
         except AssertionError:
             sys.exit(f"{name}: the page is not in the {theme} theme"
                      + (f" with {version} in its header" if header else ""))
@@ -223,7 +223,7 @@ try:
         if clip:
             x, y, w, h = page.js(clip)
             part = {"clip": {"x": x, "y": y, "width": w, "height": h, "scale": 1}, "captureBeyondViewport": True}
-        data = base64.b64decode(page.call("Page.captureScreenshot", dict({"format": "png"}, **part), timeout=60)["data"])
+        data = base64.b64decode(page.call("Page.captureScreenshot", dict({"format": "png"}, **part), timeout=3 * browser.ANSWER)["data"])
         if keep:
             return data
         with open(os.path.join(out, name + ".png"), "wb") as file:

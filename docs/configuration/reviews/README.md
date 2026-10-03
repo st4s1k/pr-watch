@@ -128,7 +128,7 @@ Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minut
 
 **Open channel** on a My PRs card lets the session that fixes your PR ask the review about its findings, and the
 review stays open to answer. The channel closes after this many hours with no new message (also with **Close** on
-the card, or when the PR is merged or closed), and the review's session closes with it.
+the card, when the PR is merged or closed, or when no finding is left open), and the review's session closes with it.
 
 Key `auto_review.channel_hours`, default `24`. Rule: a whole number of hours, 1 or more.
 

@@ -38,6 +38,7 @@ import shlex
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+import channeltalk  # noqa: E402
 import prwatch  # noqa: E402
 from filelock import locked  # noqa: E402
 
@@ -162,11 +163,11 @@ def merge(repo, number, old, draft, now):
             raise ValueError("each finding needs a problem")
         before = earlier.get(item.get("earlier")) if isinstance(item.get("earlier"), str) else None
         if before and before["id"] not in kept:
-            key, mark, since = before["id"], before.get("mark") or "", "earlier"
+            key, mark, since, why = before["id"], before.get("mark") or "", "earlier", before.get("why")
             kept.add(key)
         else:
             count += 1
-            key, mark, since = f"f{count}", "", "new"
+            key, mark, since, why = f"f{count}", "", "new", None
         where = text(item.get("where"), 20).lower()
         where = where if where in WHERE else ""
         path = "" if where else text(item.get("file"), 300).lstrip("/")
@@ -176,7 +177,7 @@ def merge(repo, number, old, draft, now):
             line = 0
         findings.append({"id": key, "file": path, "line": line or None, **({"where": where} if where else {}),
                          "problem": text(item.get("problem"), 2000), "fix": text(item.get("fix"), 4000),
-                         "since": since, "mark": mark,
+                         "since": since, "mark": mark, **({"why": why} if why else {}),
                          "link": line_link(repo, head, path, line) if path else prwatch.pr_url(repo, number)})
     fixed = [{key: item.get(key) for key in ("id", "file", "line", "where", "problem", "link")
               if key not in ("link", "where") or item.get(key)}
@@ -245,21 +246,6 @@ def after_rebase(old, head):
     return f"{moved}; git range-diff could not compare them: a full review"
 
 
-def mark(config, repo_name, number, finding, value):
-    """A finding marked done or not relevant on the page ("" takes the mark off). Returns (ok, message)."""
-    if value not in MARKS:
-        return False, f"not a mark: {value!r}"
-    path = record_path(config, repo_name, number)
-    with locked(path):
-        record = read(config, repo_name, number)
-        found = next((item for item in (record or {}).get("findings") or [] if item.get("id") == finding), None)
-        if not found:
-            return False, f"{repo_name} #{number}: no finding {finding}"
-        found["mark"] = value
-        prwatch.write_json(path, record)
-    return True, f"{repo_name} #{number}: {finding} " + (f"marked {value}" if value else "open again")
-
-
 def start_info(config, repo, number):
     """`watch-prs.py self-start`: what the pass needs, printed; exit 3 when the PR is not open or not yours."""
     what = f"{repo['name']} PR {number}"
@@ -303,7 +289,8 @@ def start_info(config, repo, number):
         print("earlier findings: none" + (f" (reviewed at {old['head'][:7]})" if old.get("head") else ""))
     else:
         print(f"earlier findings, at {str(old.get('head'))[:7]} (id, file:line, mark, problem): name each one still "
-              "there as the \"earlier\" of its finding, and each one fixed in \"fixed\"")
+              "there as the \"earlier\" of its finding, and each one fixed in \"fixed\"; one marked not relevant was "
+              "left as is on purpose: never raise it as a new finding")
         for item in findings:
             place = f"the PR {item['where']}" if item.get("where") else f"{item.get('file')}:{item.get('line') or ''}"
             print(f"  {item.get('id')} {place} {item.get('mark') or 'open'} "
@@ -347,6 +334,7 @@ def end(config, repo, number, none=False):
         prwatch.write_json(path, record)
     os.remove(draft)
     os.remove(started)
+    channeltalk.result(config, repo["name"], number, record)   # the PR's open channel hears it (bin/channeltalk.py)
     fixed = len(record["fixed"]) if record["previousHead"] else 0
     new = sum(1 for item in record["findings"] if item["since"] == "new")
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review at {record['head'][:7]}: "
@@ -436,11 +424,13 @@ def allowed_tools(config, repo_name, spelled, here):
 def channel_tools(config, spelled):
     """What a review needs to answer on its PR's channel (Open channel on its card: bin/channel.py): editing the
     channel files Open channel writes (CHANNEL-REVIEW-*.md) only, the watch as pr-watch's one command (channel.py
-    watch, run by Monitor), the time for a message's header."""
+    watch, run by Monitor: without it no reply reaches the session), the time for a message's header and the marks
+    (selfmark.py), as bin/channeljoin.py spells them."""
     here = os.path.dirname(os.path.abspath(__file__))
     channels = os.path.join(config["state_dir"], "channels")
-    return (["TaskStop", "ToolSearch", "Bash(date)", "Bash(date *)", f"Edit(/{channels}/CHANNEL-REVIEW-*.md)"]
-            + [f"Bash({start} watch *)" for start in spelled(os.path.join(here, "channel.py"))])
+    return (["Monitor", "TaskStop", "ToolSearch", "Bash(date)", "Bash(date *)", f"Edit(/{channels}/CHANNEL-REVIEW-*.md)"]
+            + [f"Bash({start} {what}*)" for script, what in (("channel.py", "watch "), ("selfmark.py", ""))
+               for start in spelled(os.path.join(here, script))])
 
 
 def denied_tools():

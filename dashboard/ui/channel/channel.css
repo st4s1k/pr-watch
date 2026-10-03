@@ -1,5 +1,5 @@
-/* Channel: the box on a My PRs card while its channel is open (ui/channel/channel.js). Flat selectors: the app's
-   lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* Channel: the box on a My PRs card while its channel is open or just closed (ui/channel/channel.js). Flat
+   selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .chan { margin-top: 10px; padding: var(--space-s) 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
   .chan .chead b { font-weight: 600; }
@@ -7,4 +7,5 @@
   .chan .crow { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs) 10px; margin-top: 6px; }
   .chan code { font-size: var(--text-s); padding: 1px 6px; border-radius: 5px; background: var(--grey-bg); user-select: all; }
   .chan .linkbtn { font-size: var(--text-s); padding: 0 2px; }
+  .chan .clast.cwait { color: var(--amber); }
 }

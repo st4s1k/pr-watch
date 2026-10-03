@@ -76,7 +76,7 @@ keeps it up while someone looks at it.
                            {"action": "channel-open", "repo": "<short name>", "pr": <number>}: Open channel on a My
                            PRs card with open findings: the channel written (bin/channel.py: its file, its registry
                            row, the findings as its first message), {name, line} in the answer (the join line the page
-                           copies), then the review joins (background.join_channel()), or
+                           copies), then the review joins (channeljoin.join_channel(); again when it left), or
                            {"action": "channel-close", "repo": "<short name>", "pr": <number>}: its Close: the close
                            message, then the file, its row and the review's session (both only on the Mac), or
                            {"action": "mark-finding", "repo": "<short name>", "pr": <number>, "id": "f2",
@@ -263,6 +263,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, BIN)
 import background  # noqa: E402
 import channel  # noqa: E402
+import channeljoin  # noqa: E402
 import phone  # noqa: E402
 import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
@@ -1421,7 +1422,7 @@ def status(fresh=False):
         threading.Thread(target=refresh, daemon=True).start()   # facts follow within seconds, not at the next read
     data["repos"] = repos
     try:                                                 # a channel quiet too long, or its PR merged: closed
-        background.settle_channels(config, prwatch.clock(), gone_channels(config, repos))
+        channeljoin.settle_channels(config, prwatch.clock(), gone_channels(config, repos))
     except Exception as failure:
         report("background reviews", "warning", f"The channels' turn failed: {failure}", traceback.format_exc())
     data["myPrs"] = mine.cards(config, repos, sessions,
@@ -1495,27 +1496,19 @@ def open_channel(request):
     record = channel.open_channel(config, repo, number, pr.get("title"), review,
                                   last.get("copy") or last.get("where") or (live or {}).get("where"))
     if record.get("already"):
-        return True, f"Channel {record['name']} is open already: copied its join line", record
+        return True, f"Channel {record['name']} is open already: copied its join line" + (
+            ", and the review joins again" if record.get("left") else ""), record
     return True, f"Channel {record['name']} opened: copied {record['line']}, paste it in a session open in {name}", record
 
 
 def join_channel(config, name, number):
     """The review joins its channel, after the answer: what fails is in errors.log."""
     try:
-        background.join_channel(config, name, number)
+        channeljoin.join_channel(config, name, number)
     except Exception as failure:
         channel.joined(config, name, number, None, None, f"the join failed: {prwatch.one_line(failure, 160)}")
         report("background reviews", "error", f"Open channel: the review of {name} #{number} did not join: {failure}",
                traceback.format_exc(), "Close the channel on its card and open it again.")
-
-
-def mark_finding(request):
-    """mark-finding: (ok, message)."""
-    name, number, finding = str(request.get("repo") or ""), request.get("pr"), str(request.get("id") or "")
-    config = prwatch.load()
-    if not any(repo["name"] == name for repo in config["repos"]) or not isinstance(number, int):
-        return False, "which PR?"
-    return selfreview.mark(config, name, number, finding, request.get("mark"))
 
 
 def errors_badge():
@@ -3661,7 +3654,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200 if answer["ok"] else 400, dict(answer, status=status()))
             return
         if action == "mark-finding":
-            ok, message = mark_finding(request)
+            ok, message = mine.mark_finding(prwatch.load(), request)
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action in ("review-now", "review-mine"):
@@ -3705,7 +3698,7 @@ class Handler(BaseHTTPRequestHandler):
                 ok, message, record = open_channel(request)
                 self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status(),
                                                **({"name": record["name"], "line": record["line"]} if record else {})})
-                if ok and not record.get("already"):
+                if ok and (not record.get("already") or record.get("left")):   # one that left: joins again
                     threading.Thread(target=join_channel, args=(settings_now(), repo, request["pr"]), daemon=True).start()
                 return
             try:

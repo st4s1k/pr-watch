@@ -23,7 +23,9 @@ same way.
 
 `open-channel` keeps a channel in its ticket's folder, or, without a ticket, in pr-watch's state folder
 (`<state_dir>/channels/`), where its registry (`REGISTRY.md`, a channel's name → its file) lives too. It finds the
-other repo's folder among your watched repos (their `folder`) and reference repos.
+other repo's folder among your watched repos (their `folder`) and reference repos. A side that leaves, or closes the
+channel, says so in it first (`leave`, `close`), and every listener answers with one line, `ack`: nobody is left
+waiting on a side that is gone.
 
 Set it up (the setup page's Extras step does the same):
 

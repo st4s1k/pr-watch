@@ -22,7 +22,7 @@ SEEN_EVERY = 60                                        # s between two writes of
 
 def listing(config):
     """Claude Code's session list (bin/presence.py) while a channel is open, else None: no ps call for nothing."""
-    return presence.sessions() if channel.records(config) else None
+    return presence.sessions() if any(not record.get("closed") for record in channel.records(config).values()) else None
 
 
 def of(config, repo_name, number, found):

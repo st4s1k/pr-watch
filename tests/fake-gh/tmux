@@ -17,6 +17,8 @@
     send-keys -t [=]NAME[:] [-l] KEYS ...
                                  keys typed into a session that runs (only logged), else "can't find session"
     list-sessions -F FORMAT      the sessions' names, one per line
+    rename-session -t [=]NAME NEW
+                                 the session goes on as NEW (its output and exit status keep their files)
     [-u] attach-session -t [=]NAME
                                  the dashboard's terminal: on a terminal, says "attached to NAME (COLSxROWS)", each
                                  new size ("size COLSxROWS"), and each line typed ("got: LINE"); ends when the
@@ -82,7 +84,7 @@ def there(found):
 def status_of(name):
     """The exit status of a session's command, once it ended ("" before)."""
     try:
-        with open(os.path.join(ROOT, f"{name}.status")) as source:
+        with open(os.path.join(ROOT, f"{(load().get(name) or {}).get('file', name)}.status")) as source:
             return source.read().strip()
     except OSError:
         return ""
@@ -111,16 +113,19 @@ def new_session():
         sys.exit(f"duplicate session: {name}")
     if os.environ.get("FAKE_TMUX_FAILS") == "1":
         sys.exit("server exited unexpectedly")
-    status = os.path.join(ROOT, f"{name}.status")
+    file = name if not any(there(other) and other.get("file") == name for other in sessions.values()) \
+        else f"{name}.{os.getpid()}"                    # a session renamed away still writes the name's files
+    status = os.path.join(ROOT, f"{file}.status")
     if os.path.exists(status):
         os.remove(status)
-    with open(os.path.join(ROOT, f"{name}.out"), "a") as out:
+    with open(os.path.join(ROOT, f"{file}.out"), "a") as out:
         start = out.tell()
         child = subprocess.Popen([sys.executable, "-c", WRAP, status, *args], cwd=where, env=env, stdout=out,
                                  stderr=out, stdin=subprocess.DEVNULL, start_new_session=True)
     with open(os.path.join(ROOT, "pids"), "a") as pids:
         pids.write(f"{child.pid}\n")
-    sessions[name] = {"pid": child.pid, "cwd": where, "command": args, "from": start}
+    sessions[name] = dict({"pid": child.pid, "cwd": where, "command": args, "from": start},
+                          **({"file": file} if file != name else {}))
     save(sessions)
 
 
@@ -148,11 +153,23 @@ def capture():
     found = load().get(name)
     if not there(found):
         sys.exit(f"can't find session: {name}")
-    with open(os.path.join(ROOT, f"{name}.out"), errors="replace") as source:
+    with open(os.path.join(ROOT, f"{found.get('file', name)}.out"), errors="replace") as source:
         source.seek(found.get("from", 0))
         sys.stdout.write(source.read())
     if not runs(found["pid"]):
         print("\n" * 5 + f"Pane is dead (status {status_of(name)}, Thu Oct  1 11:00:42 2026)")   # at the screen's foot
+
+
+def rename_session():
+    name, sessions = target(), load()
+    if not there(sessions.get(name)):
+        sys.exit(f"can't find session: {name}")
+    new = ARGS[-1]
+    if there(sessions.get(new)):
+        sys.exit(f"duplicate session: {new}")
+    found = sessions.pop(name)
+    sessions[new] = dict(found, file=found.get("file", name))
+    save(sessions)
 
 
 def kill_session():
@@ -234,6 +251,8 @@ def main():
                 sys.exit(f"can't find session: {target()}")
         elif command == "kill-session":
             kill_session()
+        elif command == "rename-session":
+            rename_session()
         elif command in ("attach-session", "attach"):
             attach()
         elif command == "set-option":

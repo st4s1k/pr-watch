@@ -5,9 +5,10 @@ A press writes a channel the open-channel skill's way (skills/open-channel): a c
 <state_dir>/channels/, one row in its REGISTRY.md, named after the PR (api-199; taken: api-199-2), its first message
 from "review" to the repo's short name with every open finding in the neutral form of Copy as prompt. The page
 copies the join line (`/open-channel join api-199`) for a session open in the repo; the review's own session joins
-as the other side (bin/background.py join_channel()) and stays open while the channel is. The channel closes (the
-skill's close: a close message, then, CLOSE_WAIT s later, the file and its row) by Close on the card, when the PR is
-merged or closed, or after auto_review.channel_hours with no new message. Each side shows busy, idle or gone from
+as the other side (bin/channeljoin.py) and stays open while the channel is. The channel closes (the skill's close: a
+close message, then the file and its row once every participant acked it, ACK_WAIT s at most; the card keeps a note
+of it) by Close on the card, when the PR is merged or closed, when no finding is left open (bin/channeltalk.py), or
+after auto_review.channel_hours with no new message. Each side shows busy, idle or gone from
 Claude Code's own session list (bin/presence.py): the review by its session id, the repo by the sessions open in its
 folder.
 
@@ -18,20 +19,20 @@ import json
 import os
 import re
 import sys
-import time
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
-sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
+import channelfile  # noqa: E402
 import filelock  # noqa: E402
 
 ALIAS = "review"                                       # the review's side of every channel pr-watch opens
-CLOSE_WAIT = 10                                        # s from the close message to the file's removal (watches poll every 5)
+ACK_WAIT = 30                                          # s at most from the close message to the file's removal
+CLOSER = channelfile.CLOSER
+EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 RECORDS = "pr-channels.json"                           # in the channels folder: {"<repo>#<PR>": the card's channel}
-HEADER = re.compile(r"^### \[(\d{4}-\d\d-\d\d \d\d:\d\d)\] (.+)$")
 ASK_LINE = "Questions about a finding, or what was done about it, can go here."
 
 
@@ -158,7 +159,8 @@ def first_text(config, repo, number, title, review, name, review_folder, repo_fo
 > **Rules.** Read the whole log first. Append your message at the end; never edit another participant's
 > message. Address every message `<from> → <to>`, or `<from> → all` for everyone. Work only in your own repo.
 > **Watch** this file: start a Monitor that prints a line on every change (open-channel skill, step 6), and answer
-> each new message addressed to you.
+> each new message addressed to you. **Leaving or closing** is a `leave` or `close` message to all; answer another's
+> with one line `<you> → <them>: ack`.
 
 ---
 
@@ -177,7 +179,7 @@ def first_text(config, repo, number, title, review, name, review_folder, repo_fo
 # ---------- open, close, the card ----------
 
 def opened(config, repo_name, number):
-    """The channel of this PR, open or closing, or None."""
+    """The channel of this PR, open or closing, or the note of a closed one (closed), or None."""
     return records(config).get(key_of(repo_name, number))
 
 
@@ -215,12 +217,32 @@ def joined(config, repo_name, number, how, tmux=None, why=None, session=None):
         if record is None:
             return
         record.update({"joined": how, "tmux": tmux, "joinWhy": why, "session": session})
+        record.pop("left", None)
         save(config, data)
 
 
+def left(config, repo_name, number, session, now):
+    """The review side's session (its Claude Code session id) ended: nobody answers until Open channel brings it back
+    (the card says so). True for the one turn that saw it first (the timer's and the dashboard's run side by side)."""
+    return once(config, repo_name, number, lambda record: record.get("session") == session and not record.get("closing"),
+                {"joined": None, "tmux": None, "session": None, "joinWhy": "its session ended", "left": stamp(now)})
+
+
+def once(config, repo_name, number, still, changes):
+    """Applies `changes` to the PR's channel record while still(record) holds, under the lock: True when it did."""
+    with locked(config):
+        data = records(config)
+        record = data.get(key_of(repo_name, number))
+        if record is None or not still(record):
+            return False
+        record.update(changes)
+        save(config, data)
+        return True
+
+
 def close(config, repo_name, number, why, now=None):
-    """The skill's close, its first half: the close message to all; due() removes the file and its row CLOSE_WAIT s
-    later, so the watches read it first. True when there was a channel to close."""
+    """The skill's close, its first half: the close message to all; due() removes the file and its row once every
+    participant acked it, ACK_WAIT s at most. True when there was a channel to close."""
     now = now or prwatch.clock()
     with locked(config):
         data = records(config)
@@ -229,8 +251,8 @@ def close(config, repo_name, number, why, now=None):
             return record is not None
         try:
             with open(record["file"], "a") as out:
-                out.write(f"\n### [{local_time(now)}] pr-watch → all: close\n\nThe channel is closed: {why}. "
-                          "Write nothing more here.\n")
+                out.write(f"\n### [{local_time(now)}] {CLOSER} → all: close\n\nThe channel is closed: {why}. Each "
+                          f"listener: one line `<you> → {CLOSER}: ack`, then stop your watch and write nothing more.\n")
         except OSError:
             pass
         record["closing"], record["closeWhy"] = stamp(now), why
@@ -241,14 +263,21 @@ def close(config, repo_name, number, why, now=None):
 
 def due(config, now=None, gone=()):
     """The timer's turn: a channel quiet for channel_hours, or whose PR is gone (gone: keys of PRs merged or
-    closed), gets its close message; one closing for CLOSE_WAIT s loses its file, its row and its record. Returns the
-    records removed (their sessions close: background.settle_channels())."""
+    closed), gets its close message; one closing loses its file and its row once every participant acked it (ACK_WAIT
+    s at most), its record kept as the card's note for channel_hours. Returns the records closed (their sessions
+    close: channeljoin.settle_channels())."""
     now = now or prwatch.clock()
     hours = int((config.get("auto_review") or {}).get("channel_hours") or prwatch.AUTO_DEFAULTS["channel_hours"])
     data = records(config)
     if not data:
         return []
     for key, record in list(data.items()):
+        if record.get("closed") and now >= prwatch.parse_stamp(record["closed"]) + timedelta(hours=hours):
+            with locked(config):                          # the card's note of a closed channel: gone after a while
+                fresh = records(config)
+                fresh.pop(key, None)
+                save(config, fresh)
+            continue
         if record.get("closing"):
             continue
         if key in gone:
@@ -272,15 +301,25 @@ def due(config, now=None, gone=()):
     with locked(config):
         data = records(config)
         for key, record in list(data.items()):
-            if record.get("closing") and now >= prwatch.parse_stamp(record["closing"]) + timedelta(seconds=CLOSE_WAIT):
-                try:
-                    os.remove(record["file"])
-                except OSError:
-                    pass
-                drop_row(config, record["name"])
-                removed.append(data.pop(key))
+            if not record.get("closing") or record.get("closed"):
+                continue
+            silent = channelfile.unacked(record["file"])
+            if silent and now < prwatch.parse_stamp(record["closing"]) + timedelta(seconds=ACK_WAIT):
+                continue
+            try:
+                os.remove(record["file"])
+            except OSError:
+                pass
+            drop_row(config, record["name"])
+            removed.append(record)
+            data[key] = {field: record.get(field) for field in ("name", "repo", "pr", "closing", "closeWhy")}
+            data[key].update({"closed": stamp(now), "noAck": silent})
         if removed:
             save(config, data)
+    for record in removed:
+        silent = data[key_of(record["repo"], record["pr"])]["noAck"]
+        prwatch.log_action(config["state_dir"], f"{record['repo']} PR {record['pr']}: channel {record['name']} removed"
+                           + (f"; no ack from {', '.join(silent)}" if silent else ", every side acked"))
     return removed
 
 
@@ -291,67 +330,38 @@ def holds(config, tmux, session):
                                  and not record.get("closing") for record in records(config).values())
 
 
-def last_message(path):
-    """{text, at} of the newest message (its header after the time; at: a UTC stamp), or None."""
-    try:
-        with open(path) as source:
-            found = [HEADER.match(line.rstrip("\n")) for line in source]
-    except OSError:
-        return None
-    found = [match for match in found if match]
-    if not found:
-        return None
-    moment, text = found[-1].groups()
-    try:
-        at = datetime.strptime(moment, "%Y-%m-%d %H:%M").astimezone().astimezone(timezone.utc).strftime(prwatch.STAMP)
-    except ValueError:
-        at = None
-    return {"text": text, "at": at}
-
-
 def state_of(config, repo_name, number):
     """The card's channel: {name, line, joined, joinWhy, closing, last, tmux, session}, or None."""
     record = opened(config, repo_name, number)
     if not record:
         return None
+    if record.get("closed"):                               # the note of a closed one: why, and who did not ack
+        return {"name": record["name"], "closed": record["closed"], "closeWhy": record.get("closeWhy"),
+                "noAck": record.get("noAck") or [], "tmux": None, "session": None}
+    last = channelfile.last_message(record["file"])
     return {"name": record["name"], "line": record.get("line") or join_line(record["name"]),
             "joined": record.get("joined"), "joinWhy": record.get("joinWhy"), "openedAt": record.get("openedAt"),
-            "closing": record.get("closing"), "last": last_message(record["file"]), "tmux": record.get("tmux"),
-            "session": record.get("session")}
+            "closing": record.get("closing"), "last": last, "tmux": record.get("tmux"), "left": record.get("left"),
+            "session": record.get("session"), "noAnswer": bool(last and last["text"].startswith(f"{CLOSER} → ")
+                                                              and "no answer from" in last["text"])}
+
+
+def answer_edit(config, call):
+    """True for an edit of a channel file Open channel wrote (<state_dir>/channels/CHANNEL-REVIEW-*.md): a session
+    answering on its channel changes nothing of the PR, so a newer review never refuses it."""
+    if not isinstance(call, dict) or call.get("tool_name") not in EDITS or not isinstance(call.get("tool_input"), dict):
+        return False
+    path = os.path.realpath(str(call["tool_input"].get("file_path") or ""))
+    return os.path.dirname(path) == os.path.realpath(folder(config)) \
+        and re.fullmatch(r"CHANNEL-REVIEW-[^/]+\.md", os.path.basename(path)) is not None
 
 
 # ---------- the watch ----------
 
-def watch(path, every=5):
-    """The skill's watch as one command: a line per change, the newest message's header; ends when the file is
-    gone."""
-    try:
-        last = os.path.getmtime(path)
-    except OSError:
-        print("closed: channel file deleted", flush=True)
-        return
-    while True:
-        time.sleep(every)
-        try:
-            now = os.path.getmtime(path)
-        except OSError:
-            print("closed: channel file deleted", flush=True)
-            return
-        if now == last:
-            continue
-        last = now
-        try:
-            with open(path) as source:
-                heads = [line.rstrip("\n") for line in source if line.startswith("### [") or re.match(r"## \d{4}-", line)]
-        except OSError:
-            heads = []
-        print(f"changed: {heads[-1] if heads else ''}", flush=True)
-
-
 def main():
     args = sys.argv[1:]
     if len(args) == 2 and args[0] == "watch":
-        watch(args[1])
+        channelfile.watch(args[1])
         return
     sys.exit(__doc__)
 

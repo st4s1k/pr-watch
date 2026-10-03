@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.56.1 · 2026-10-03
 
 ### One way to stop the automatic checks: Manual
 - **Changed** Pause is gone: Manual, the interval picker's "manual", is the one way to stop the automatic checks.

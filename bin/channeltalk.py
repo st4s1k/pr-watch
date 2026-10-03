@@ -44,7 +44,7 @@ def result(config, repo_name, number, record, now=None):
     new = [item for item in findings if item.get("since") == "new" and not item.get("mark")]
     left = [item for item in findings if item.get("since") != "new" and not item.get("mark")]
     fixed = record.get("fixed") or [] if record.get("previousHead") else []
-    parts = [f"{item['id']} · " + channel.finding_text(item) for item in new]
+    parts = [channel.by_id(new)] if new else []
     parts += [f"Still open: {', '.join(item['id'] for item in left)}"] if left else []
     parts += [f"Fixed: {', '.join(str(item.get('id')) for item in fixed)}"] if fixed else []
     head = str(record.get("head") or "")[:7]

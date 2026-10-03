@@ -32,7 +32,7 @@ Findings reach your Claude session in the repo by themselves: no copying from PR
 
 ## Waiting for the maintainer
 
-- **Findings reach your Claude session in the repo by themselves: no copying from PR Watch.** Parked by the queue runner on 2026-10-04 15:27: its tests still fail after a fix session (test_pages.Pages.test_the_reviewing_card_follows_the_pass_live; log /Users/dev/Workspace/pr-watch-tools/sessions/suite-f0705a4.log.rerun); its build is `refs/parked/findings-reach-your-claude-session-in-the-repo-b` (f0705a4). Its text: `~/Workspace/pr-watch-tools/parked/findings-reach-your-claude-session-in-the-repo-b.item` (into `inbox/` with a position puts it back).
+Nothing.
 
 ## Queue (in order)
 
@@ -43,18 +43,43 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Send to channel on a My PRs finding, next to Copy as prompt.** *(S · feature)* The maintainer: "queue first in
-   line 'send to channel' in my prs, near the copy as prompt button". Each finding on a My PRs card gets "Send to
-   channel" beside "Copy as prompt", and the card's foot "Send all to channel" beside "Copy all as prompt" (on the Mac
-   only, as Open channel). A press appends one message to the PR's channel from the review side, the finding(s) in the
-   words of Copy as prompt (neutral: what is wrong and the suggested fix, no steps to take), by id; with no channel
-   open it opens one first, as Open channel does, with only what was sent as its first message, and copies the join
-   line as today. The finding shows "sent 20:58" until the channel answers it (then its mark follows the answer, as
-   the channel item says); the toast says "Sent to billing-73". Sending a finding already sent and unanswered asks
-   nothing and sends nothing ("already in billing-73 since 20:58"). First in line by the maintainer's word, ahead
-   of its size and kind. Tests: Send to channel on one finding appends one message naming its id to an open channel;
-   with none open it opens the channel with that finding only; a second press on it sends nothing; Send all sends the
-   open ones in one message.
+1. **Findings reach your Claude session in the repo by themselves: no copying from PR Watch.** *(M · feature)* The
+   maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij and pr
+   watch UI". Today a private review's findings reach the session that fixes them only by a press (Open channel, or
+   Copy as prompt) and a copied join line. Now: a private review that leaves open findings opens the channel by
+   itself (as Open channel does; one per PR, the channel item keeps it alive and closes it when nothing is left);
+   pr-watch's one hook in ~/.claude/settings.json (nothing in your repos) also runs on UserPromptSubmit, and a Claude
+   session in a clone of that repo, on that PR's branch, gets one line at its start or its next prompt: "<repo> #N:
+   K open findings of the private review in channel <name>; join it with /open-channel join <name> <alias>" and the
+   skill's rule that such a session joins it (once per channel per session; a session on another branch hears
+   nothing). How it finds the session, with no names to set: the hook gets the session's folder, takes its git origin
+   (the repo) and its branch (the PR whose head that is), as the PR list hook does today; two sessions on that branch
+   both hear it, the first to join is the fixer and the other is told it has joined. Hook off (setup's "Show waiting
+   PRs when you start Claude"): the card's join line as today. The maintainer asked "how will PR Watch know to what
+   session to connect? will this work on other people's Macs as well?": nothing here may depend on this Mac's setup
+   (any Claude Code front-end, a repo folder or none). Open channel on the card stays for a PR whose review found nothing.
+   An Auto-fix switch decides what a session that joins does with the findings (the maintainer: "I want an auto-fix
+   toggle if it is going to fix review findings automatically"): next to Auto-rebase and Auto review on the My PRs
+   title, `auto_fix.on`, off by default. Off: the session joins, lists the findings in its own window and asks you
+   before it changes anything. On: it fixes them in your checkout, runs the repo's tests, stages the change (git add),
+   says so in the channel, and stops there: no commit, no push (the maintainer: "no no push, just staged"; both stay
+   yours, as with any change in your repo). The line the
+   hook gives says which ("auto-fix off: ask before changing anything" / "auto-fix on: fix, test, stage; never commit
+   or push"). Each switch flip is a settings.log line; DECISIONS gets the rule. Settings → Reviews: "Open a channel
+   for findings by itself", on by default. DECISIONS: "Open channel on a My PRs card" gains the automatic way and
+   the hook. Tests: a pass with findings opens the channel without a press; the hook's line comes once to a session
+   on that branch and never to one on another branch; a clean pass opens none.
+   The debate settles there, not by clicks (the maintainer: "in github I can answer in comments why something is
+   irrelevant ... here I have to click on Not relevant, but I want to connect My PR sessions to their development
+   sessions where the debate can happen and settle, so that I won't have to do it manually every time, only if I see
+   it fit"). When the development session says a finding is irrelevant or won't be done, with a reason, the review
+   either agrees (Not relevant, the reason under the finding) or answers once with its case; if the development
+   session still says no, the author's word wins, as resolving a thread does on others' PRs: Not relevant, "author's
+   call: <reason>", never raised again at later heads. A finding the development session says it fixed is Done once
+   the review sees the fix (at a pushed head, or staged with Auto-fix: "fixed, not pushed"). The card's box stays for
+   when you want to settle one yourself; a mark you set by hand is final and the channel is told. It goes right after
+   the channel fix, ahead of its size (a foundation for how My PRs is used: the maintainer's ask to stop doing it by
+   hand every time).
 2. **Review before the push: the reviewer reads your local changes through the channel, you push once.** *(M · feature)*
    The maintainer: "maybe we don't need to check PRs if my session can tell the reviewer where the local repo is, so
    that I won't have to push multiple times into the PR, but fix locally until the reviewer is satisfied". The
@@ -116,8 +141,8 @@ item says its size and kind after its title; a new item goes in by the same rule
    maintainer: "convergence is preferable, but I would hope all the critical issues related to the ticket would be
    caught in the first review run". Today private mode reads the ticket only when its files are already in
    tickets_dir (never fetched) and skips the skill's §8, so the "Ticket vs PR" table (each AC: met / partly / missed /
-   out of scope) is never made, and nothing makes the first pass cover every AC before details (billing #72: the
-   AC's SETTLEMENT_STALE_MAX_AGE_HOURS gap came on the 4th pass). Now the first private review of a PR: gets the
+   out of scope) is never made, and nothing makes the first pass cover every AC before details (a PR of the
+   maintainer's: an AC's max-age setting gap came on the 4th pass). Now the first private review of a PR: gets the
    ticket and its parent (the jira-ticket skill's fetch, its exact command on the allowed list; no ticket key in the
    branch or title: says so on the card); writes the AC table into the findings file, each row with where in the
    code and the test it is met, shown on the card folded under the findings ("AC 6 of 7 met · 1 partly"); every AC
@@ -135,8 +160,8 @@ item says its size and kind after its title; a new item goes in by the same rule
    watch, but for my prs after I fix something it always finds something else to fix". Others' PRs: after the first
    pass, the pr-review skill rechecks (what changed since its last pass, and whether its comments were answered; a
    resolved thread is never raised again). Your PRs: selfreview.PROMPT runs "one pass" of the skill every time, so
-   each push gets a fresh full review that finds what the last one did not look at (2026-10-01..03: billing #72
-   2 → 3 → 2 → 0 → 2 new → 0 → 2 new; #69 1 → 0 → 2 new → 2 new → 1 new → 0; orders #150 1 → 0 → 1 new → 0 → 2 new).
+   each push gets a fresh full review that finds what the last one did not look at (2026-10-01..03: one PR
+   2 → 3 → 2 → 0 → 2 new → 0 → 2 new; another 1 → 0 → 2 new → 2 new → 1 new → 0; a third 1 → 0 → 1 new → 0 → 2 new).
    Now a private review with an earlier review of the PR is a recheck: self-start prints the reviewed head and the
    range since it (git diff and range-diff), the prompt says to check the earlier findings (fixed, still open, or
    no longer true) and the changed lines; a new finding outside the changed lines only for a real defect (wrong

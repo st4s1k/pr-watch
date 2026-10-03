@@ -8,4 +8,5 @@
   .chan code { font-size: var(--text-s); padding: 1px 6px; border-radius: 5px; background: var(--grey-bg); user-select: all; }
   .chan .linkbtn { font-size: var(--text-s); padding: 0 2px; }
   .chan .clast.cwait { color: var(--amber); }
+  .finding .fside .linkbtn.fsent { color: var(--muted); }
 }

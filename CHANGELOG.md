@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Send to channel on a My PRs finding, next to Copy as prompt
+- **Added** Send to channel on each open finding of a My PRs card, next to Copy as prompt, and Send all to channel
+  at the card's foot, next to Copy all as prompt (on the Mac only). The finding goes into the PR's channel as one
+  message from the review, by its id, in the words of Copy as prompt; with no channel open the press opens one with
+  only what was sent and copies its join line. The toast says "Sent to api-199".
+- **Added** A finding sent shows "sent 20:58" until a message from the other side names it; a press meanwhile sends
+  nothing ("Already in api-199 since 20:58"), and Send all skips it.
+
 ## v1.69.0 · 2026-10-04
 
 ### A channel never leaves a side waiting on nobody: leaving and closing are said in it and acknowledged

@@ -1,8 +1,10 @@
 // ---------- Channel: the box on a My PRs card while its channel is open (bin/channel.py) ----------
 // Its name and who joined, each side busy, idle or gone (Claude Code's own session list, bin/presence.py), the latest
 // message, the join line with Copy and Close; once closed, why. The card leaves an empty .chan box with data-chan.
+// Open channel, Send to channel on a finding and Send all to channel at the card's foot (bin/channelsend.py): a press
+// that opens a channel copies its join line at once. The page's esc, when, state, render, toast and copyText.
 const channelUi = (() => {
-  const {html, render} = htmPreact;
+  const {html, render: paint} = htmPreact;   // render(): the page's, after a press
   const JOINED = {"open session": () => "joined by review", "reopened": () => "joined by review, reopened with its memory",
     "fresh": c => `joined by a new review session with its findings (its own: ${c.joinWhy})`};
   const who = c => JOINED[c.joined] ? JOINED[c.joined](c) : c.left ? "the review left · Open channel brings it back"
@@ -31,7 +33,7 @@ const channelUi = (() => {
         class="linkbtn" data-chan-close onClick=${e => onClose(e.currentTarget)} title="Close the channel: a close message, then its file goes, and the review's session closes. It also closes by itself after hours with no message, or when the PR is merged or closed">Close</button>`}</div>`;
   }
 
-  const draw = (el, props) => render(html`<${ChannelBox} ...${props}/>`, el);
+  const draw = (el, props) => paint(html`<${ChannelBox} ...${props}/>`, el);
 
   function mount(root, prs, {when, local, copy, close}) {   // each card's box, after the cards are drawn
     root.querySelectorAll(".chan[data-chan]").forEach(el => {
@@ -39,6 +41,50 @@ const channelUi = (() => {
       if (pr && pr.channel) draw(el, {channel: pr.channel, when, local, onCopy: () => copy(pr.channel.line),
                                       onClose: button => close(pr, button)});
     });
+  }
+
+  const keyOf = pr => `${pr.repo}#${pr.number}`;
+  const opens = c => !c || !!c.closing || !!c.closed;   // a press opens a channel: its join line is copied
+  function sendButton(pr, finding, local) {             // a finding: "sent 20:58" while the channel has not answered it
+    if (!local || finding.mark) return "";
+    const c = pr.channel, at = !opens(c) && (c.sent || {})[finding.id];
+    return `<button class="linkbtn${at ? " fsent" : ""}" data-chan-send="${esc(keyOf(pr))}" data-id="${esc(finding.id)}" title="${at
+      ? `In ${esc(c.name)} since ${esc(when(at))}, not answered yet: a press sends nothing`
+      : opens(c) ? "Opens a channel with this finding alone and copies its join line; the review joins to answer"
+      : `Into channel ${esc(c.name)}, from the review`}">${at ? `sent ${esc(when(at))}` : "Send to channel"}</button>`;
+  }
+  function sendAllButton(pr, local) {                   // the card's foot: every open finding in one message
+    return local ? `<button class="linkbtn" data-chan-send="${esc(keyOf(pr))}" title="${opens(pr.channel)
+      ? "Opens a channel with the open findings and copies its join line; the review joins to answer"
+      : `The open findings not sent yet, into ${esc(pr.channel.name)} in one message`}">Send all to channel</button>` : "";
+  }
+
+  // Open channel or Send to channel: the join line is copied at once when the press opens a channel (the clipboard
+  // waits for the answer, still inside the click)
+  async function press(button) {
+    const key = button.dataset.chanOpen || button.dataset.chanSend, [repo, pr] = key.split("#");
+    if (button.disabled) return;
+    button.disabled = true;
+    const id = button.dataset.id, sending = !!button.dataset.chanSend;
+    const card = (state.myPrs || []).find(p => keyOf(p) === key) || {}, copies = !sending || opens(card.channel);
+    const asked = api.post("/api/action", {action: sending ? "channel-send" : "channel-open", repo, pr: Number(pr), ...(id ? {id} : {})});
+    let copied = false;
+    try {
+      if (copies && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        const line = asked.then(body => { if (!body.ok || !body.line || sending && !body.opened) throw new Error(body.message || "not opened"); return body.line; });
+        await navigator.clipboard.write([new ClipboardItem({"text/plain": line.then(text => new Blob([text], {type: "text/plain"}))})]);
+        copied = true;
+      }
+    } catch (e) { /* no clipboard access, or nothing to copy: copyText's way below */ }
+    let body;
+    try { body = await asked; } catch (e) { button.disabled = false; toast("Action failed: the dashboard did not answer", true); return; }
+    if (body.status) { state = body.status; render(); }
+    button.disabled = false;
+    if (!body.ok) return toast(body.message, true);
+    if (copied || sending && !body.opened) toast(body.message); else copyText(body.line, "the join line");
+  }
+  function bind(root) {
+    root.querySelectorAll("[data-chan-open], [data-chan-send]").forEach(button => button.onclick = () => press(button));
   }
 
   const at = () => "18:40", none = () => {};
@@ -57,5 +103,5 @@ const channelUi = (() => {
     "review left": open({joined: null, left: 1, joinWhy: "its session ended"}),
     "no answer": open({noAnswer: true, last: {text: "pr-watch → api: no answer from review since 16:23", at: "2026-10-03T15:40:00Z"}}),
     "closed": open({closed: 1, closeWhy: "all fixed at 6bc7a0c", noAck: ["api"]}),
-  }}), {mount});
+  }}), {mount, bind, sendButton, sendAllButton});
 })();

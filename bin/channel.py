@@ -139,16 +139,23 @@ def findings_text(findings):
         f"{index}. " + re.sub(r"\n(?!\n)", "\n   ", finding_text(finding)) for index, finding in enumerate(findings, 1))
 
 
+def by_id(findings):
+    """Findings each by its id, in the words of Copy as prompt: "f1 · src/app.py:3 …"."""
+    return "\n\n".join(f"{item['id']} · " + finding_text(item) for item in findings)
+
+
 def local_time(now):
     return now.astimezone().strftime("%Y-%m-%d %H:%M")
 
 
-def first_text(config, repo, number, title, review, name, review_folder, repo_folder, now):
+def first_text(config, repo, number, title, review, name, review_folder, repo_folder, now, said=None):
     """The whole file: the skill's header (participants: review, then the repo's short name) and the first message,
-    from review to the repo."""
+    from review to the repo (said: its (what, body), else every open finding)."""
     other, url = repo["name"], prwatch.pr_url(repo, number)
     findings = [finding for finding in review.get("findings") or [] if isinstance(finding, dict) and not finding.get("mark")]
     head = str(review.get("head") or "")[:7]
+    what, body = said or (f"the open findings of the private review of #{number}",
+                          f"{findings_text(findings) if findings else 'No open findings.'}\n\n{ASK_LINE}")
     you = f"`{repo_folder}`" if repo_folder else f"your checkout of {repo['repo']} (join with `{join_line(name, other)}`)"
     return f"""# Chat log `{name}`: {ALIAS} ⇄ {other} · {other} #{number} · findings of its private review
 
@@ -164,13 +171,11 @@ def first_text(config, repo, number, title, review, name, review_folder, repo_fo
 
 ---
 
-### [{local_time(now)}] {ALIAS} → {other}: the open findings of the private review of #{number}
+### [{local_time(now)}] {ALIAS} → {other}: {what}
 
 **PR:** {url} "{title or ''}", head `{head}` (the head reviewed).
 
-{findings_text(findings) if findings else "No open findings."}
-
-{ASK_LINE}
+{body}
 
 ---
 """
@@ -183,9 +188,10 @@ def opened(config, repo_name, number):
     return records(config).get(key_of(repo_name, number))
 
 
-def open_channel(config, repo, number, title, review, review_folder, now=None):
+def open_channel(config, repo, number, title, review, review_folder, now=None, said=None, more=None):
     """Writes the channel of a PR's private review (its file, its registry row, its record) and returns the record;
-    one open already is returned as it is."""
+    one open already is returned as it is. said: the first message's (what, body), more: fields of the record
+    (bin/channelsend.py: what was sent), else every open finding."""
     now = now or prwatch.clock()
     key = key_of(repo["name"], number)
     with locked(config):
@@ -195,12 +201,13 @@ def open_channel(config, repo, number, title, review, review_folder, now=None):
         name = pick_name(config, repo["name"], number)
         path = os.path.join(folder(config), f"CHANNEL-{ALIAS.upper()}-{repo['name'].upper()}-{name}.md")
         known = dict(prwatch.repo_folders(config)).get(repo["name"])
-        prwatch.write_text(path, first_text(config, repo, number, title, review, name, review_folder, known, now))
+        prwatch.write_text(path, first_text(config, repo, number, title, review, name, review_folder, known, now,
+                                              said))
         add_row(config, name, path)
         record = {"name": name, "file": path, "repo": repo["name"], "pr": int(number), "openedAt": stamp(now),
                   "lastAt": stamp(now), "mtime": os.path.getmtime(path), "head": review.get("head"),
-                  "line": join_line(name, repo["name"])}   # the alias always: with your folder as the review's,
-    #                                                       the folder alone cannot tell the two sides apart
+                  "line": join_line(name, repo["name"]), **(more or {})}   # the alias always: with your folder
+    #                                                       as the review's, the folder alone cannot tell the two sides apart
         data[key] = record
         save(config, data)
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: channel {name} opened with the private "

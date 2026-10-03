@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import background  # noqa: E402
 import channel  # noqa: E402
+import channelsides  # noqa: E402
 import conflicts  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
@@ -69,7 +70,7 @@ def cards(config, repos, sessions, past):
     this read never reads the descriptions), its pass running or in line, and "startsByItself" (the decision queues
     it at the next read: no Review now). past(repo name, number): the card's closed session. Nothing of it is on
     GitHub."""
-    found, hands = [], hands_over(config, sessions["active"])
+    found, hands, listed = [], hands_over(config, sessions["active"]), channelsides.listing(config)
     by_name = {repo["name"]: repo for repo in config["repos"]}
     for repo in repos:
         records = selfreview.records(config, repo["name"])
@@ -89,17 +90,19 @@ def cards(config, repos, sessions, past):
                               startsByItself=not (running or queued or current)
                               and starts_by_itself(config, by_name.get(repo["name"]), pr, hands and handed(repo)),
                               rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
-                              channel=channel_of(config, repo["name"], pr["number"])))
+                              channel=channel_of(config, repo["name"], pr["number"], listed)))
     return found
 
 
-def channel_of(config, repo_name, number):
-    """The card's channel (bin/channel.py), with whether the review's session that joined still runs (a new pass in
-    its tmux name is another session)."""
+def channel_of(config, repo_name, number, listed):
+    """The card's channel (bin/channel.py), with each side busy, idle or gone (bin/channelsides.py; listed: Claude
+    Code's session list, read once for all cards), else whether the review's session that joined still runs (a new
+    pass in its tmux name is another session)."""
     found = channel.state_of(config, repo_name, number)
     if found:
         tmux, session = found.pop("tmux"), found.pop("session")
-        if found.get("joined"):
+        found["sides"] = channelsides.of(config, repo_name, number, listed)
+        if found.get("joined") and not found["sides"]:
             found["answering"] = bool(tmux and session) and background.session_at(config, tmux) == session \
                 and background.alive(tmux)
     return found

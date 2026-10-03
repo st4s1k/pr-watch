@@ -920,8 +920,9 @@ class Pages(unittest.TestCase):
                          ["Copy", "Close"])
         self.assertTrue(page.js("document.querySelector('.minecard .chan .clast').textContent")
                         .startswith("review → api: the open findings of the private review of #199 · "))
-        chead = ("(c => { const d = document.createElement('div'); d.innerHTML = channelHtml(Object.assign({}, state.myPrs[0],"
-                 " {channel: Object.assign({name: 'api-199', line: '/open-channel join api-199'}, c)})); return d.querySelector('.chead').textContent; })")
+        drawn = ("(c => { const d = document.createElement('div'); channelUi.draw(d, {when, local: true, onCopy() {}, onClose() {},"
+                 " channel: Object.assign({name: 'api-199', line: '/open-channel join api-199'}, c)}); return d; })")
+        chead = f"(c => {drawn}(c).querySelector('.chead').textContent)"
         self.assertEqual([page.js(f"{chead}({c})") for c in (
             "{joined: 'open session', answering: true}", "{joined: 'reopened', answering: false}",
             "{joined: 'fresh', joinWhy: 'Claude Code no longer has its session', answering: true}",
@@ -930,6 +931,28 @@ class Pages(unittest.TestCase):
              "Channel api-199 open · joined by a new review session with its findings (its own: Claude Code no longer has its session)",
              "Channel api-199 open · nobody joined: tmux or Claude Code is not installed",
              "Channel api-199 open · the review is joining…", "Channel api-199 closing…"])
+        side = "(alias, state, since) => ({alias, state, since, sessions: []})"
+        self.assertEqual(page.js(f"(s => [{drawn}({{joined: 'reopened', answering: false, sides: [s('review', 'idle'), s('api', 'busy')]}})"
+                                 ".querySelector('.chead').textContent, ...[[s('review', 'idle'), s('api', 'busy')], [s('review', 'busy'),"
+                                 " s('api', 'gone', '2026-10-03T15:40:00Z')], [s('review', 'gone', null), s('api', 'none')]].map(sides =>"
+                                 f" {drawn}({{joined: 'open session', sides}}).querySelector('.csides').textContent)])({side})"),
+                         ["Channel api-199 open · joined by review, reopened with its memory",
+                          "review: idle, listening · api: busy",
+                          "review: busy · api: gone since " + page.js("when('2026-10-03T15:40:00Z')"),
+                          "review: gone · api: no session open there"],
+                         "with Claude Code's session list the sides say who is there, not \"its session has ended\"")
+        # Claude Code's session list in the sandbox HOME: a busy session open in the repo's folder
+        folder = os.path.join(box.home, "Workspace", "api")
+        os.makedirs(folder)
+        sleeper = subprocess.Popen(["sleep", "120"])
+        self.addCleanup(sleeper.kill)
+        os.makedirs(os.path.join(box.home, ".claude", "sessions"))
+        with open(os.path.join(box.home, ".claude", "sessions", f"{sleeper.pid}.json"), "w") as out:
+            json.dump({"pid": sleeper.pid, "sessionId": "id-api-12", "cwd": folder, "name": "API-12", "status": "busy"}, out)
+        page.js("load()")
+        page.wait("/api: busy/.test((document.querySelector('.minecard .csides') || {}).textContent || '')")
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .cside')].find(e => e.textContent.startsWith('api:')).title"),
+                         "Claude session API-12")
         page.click(".minecard [data-chan-close]")
         page.wait("(document.querySelector('.minecard .chead') || {}).textContent === 'Channel api-199 closing…'")
 

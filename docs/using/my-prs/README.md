@@ -58,11 +58,16 @@ shows the channel, without the button.
 - The review joins as the other side: typed into its session while that is still open; else its session reopened
   with its memory; else, when there is nothing to reopen, a new session with the review's findings and the PR's diff.
   The card says which: *"Channel api-199 open · joined by review"*, with the latest message and its time.
+- Under it, each side as Claude Code's own session list shows it: *"review: idle, listening · api: busy"*, or
+  *"api: gone since 18:40"* once no Claude session is open in the repo's folder any more (*"api: no session open
+  there"* when none was). The review's side is its own session; the repo's side is every Claude session open in the
+  repo's folder that pr-watch did not start (the hover names them). Without that list (an older Claude Code) the card
+  shows no sides.
 - That session stays open while the channel is, and closes with it. The channel closes with **Close** on the card,
   when the PR is merged or closed, or after **Channel closes after (h)** (Settings → Reviews, 24 h) with no new
   message: a close message first, then its file goes.
 - The review's session may only edit that channel's file and read; it changes nothing in the repo. A push starts the
-  next private review as always, in a session of its own: the card then says the session on the channel has ended.
+  next private review as always, in a session of its own: the card then says the review's side is gone.
 
 ## Behind main, or conflicts
 

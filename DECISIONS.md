@@ -351,6 +351,12 @@ shipped is in `CHANGELOG.md`.
   else reopened with its memory, else a new session with its record; it stays open while the channel is (held by its
   session id: a new pass is not it), may edit only `channels/CHANNEL-REVIEW-*.md`, and holds no folder. The channel
   closes by Close, by merge or close of the PR, or after `channel_hours` (24) with no message. Only on the Mac.
+  Each side shows busy, idle or gone from Claude Code's own session list (`~/.claude/sessions/<pid>.json`, read only
+  by bin/presence.py): the review's side by its session id, the repo's side as every session open in the repo's
+  folder that pr-watch did not start; messages still go through the file.
+  Why: the messaging trial (`specs/sendmessage-trial.md`): Claude Code's session messaging holds each message for an
+  approval between sessions in other permission modes; the maintainer: "if there's a more efficient way, this is
+  what I want".
   Why: the maintainer: "press open channel and get a line to copy ... the opened channel should contain the
   problems", "terminal sessions die too quickly", "what's the point in opening a channel if nobody joins?".
 - **Each review queue (PR reviews, My PRs) has its own number of workers (sessions at once), 1 to 4, default 1.**
@@ -784,6 +790,8 @@ shipped is in `CHANGELOG.md`.
   and by about 5 KB for What's new's Earlier releases (`ui/whatsnew/`, with the release notes it took out of
   index.html): a component is always served, and the update dialog shows its notes at once; and by about 10 KB for
   the panel's picker menu (`ui/pickmenu/`, `ui/duration/`): a component is always served, and the menu opens at once.
+  And by about 3 KB for the channel box (`ui/channel/`, each side busy, idle or gone): it moved out of index.html as
+  a component, and a component's gallery states are always served.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

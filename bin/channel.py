@@ -7,7 +7,9 @@ from "review" to the repo's short name with every open finding in the neutral fo
 copies the join line (`/open-channel join api-199`) for a session open in the repo; the review's own session joins
 as the other side (bin/background.py join_channel()) and stays open while the channel is. The channel closes (the
 skill's close: a close message, then, CLOSE_WAIT s later, the file and its row) by Close on the card, when the PR is
-merged or closed, or after auto_review.channel_hours with no new message.
+merged or closed, or after auto_review.channel_hours with no new message. Each side shows busy, idle or gone from
+Claude Code's own session list (bin/presence.py): the review by its session id, the repo by the sessions open in its
+folder.
 
     channel.py watch <file>    prints a line each time the file changes, "closed: channel file deleted" when it is
                                gone (the skill's watch, as one command a review session's list allows)

@@ -182,9 +182,11 @@ button.power:hover { filter: brightness(1.08); }
 .card .behind details { flex-basis: 100%; font-weight: 400; color: var(--muted); }   /* Auto-rebase: the check's last lines */
 .card .behind details pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; }
 .card .behind .rbnote, .card .rebased { font-weight: 400; color: var(--muted); }   /* Auto-rebase: what it did, or will do */
+.card .csug { margin: -2px 0 10px; border-left: 2px solid var(--red); padding-left: 10px; }   /* the conflict pass's suggestions */
+.card .csug pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
 .card.minecard > .rebased { margin: 10px 0 2px 17px; font-size: 13px; }
 .findings { margin-top: 12px; }
-.findings .fhead { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0 0 4px; }   /* the review's summary */
+.findings .fhead, .card .csug .fhead { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0 0 4px; }   /* the review's summary */
 .finding .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
 .linkbtn .robot { width: 13px; height: 13px; vertical-align: -2px; margin-left: 4px; }
 .ffile { margin: 16px 0 6px; overflow-wrap: anywhere; line-height: 1.3; }   /* the file name, its folder before it smaller */
@@ -475,7 +477,7 @@ a.item:hover { background: var(--grey-bg); }
 .rulesf .members li > button { font-size: 16px; line-height: 1; padding: 0 4px; }
 .rulesf .gadd { max-width: 320px; }
 .rulesf .gadd [data-g="add"] { flex: 1 1 auto; min-width: 0; }
-.rulesf .ruleline select[data-q="auto_approve"][hidden] { display: none; }
+.rulesf .ruleline select[data-q="auto_approve"][hidden], .rulesf .ruleline select[data-q="suggest_conflicts"][hidden] { display: none; }
 .rulesf .help.warn { color: var(--amber); }
 .rline, .radd { padding: 8px 12px; }
 .rline + .rline, .radd { border-top: 1px solid var(--line); }
@@ -1948,7 +1950,12 @@ function behindHtml(pr) {                               // the branch lacks its 
   const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : `Behind ${b}`, files = conflictFiles(pr);
   return `<div class="behind"><span>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="The repo's Stale main check on GitHub">${what}</a>` : what}${m.conflicts
     ? files.length ? ` in ${esc(files.join(", "))}.` : "." : `${m.main ? ` (${esc(m.main)})` : ""}: the checks do not run on ${b} as it is now.`}</span>`
-    + `<button class="linkbtn" data-rebase="${esc(pr.repo)}#${pr.number}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${rebaseNote(pr)}</div>`;
+    + `<button class="linkbtn" data-rebase="${esc(pr.repo)}#${pr.number}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${rebaseNote(pr)}</div>${suggestHtml(pr)}`;
+}
+function suggestHtml(pr) {                              // the conflict pass's suggestions (bin/conflicts.py): only here, never on GitHub
+  const c = pr.conflict;
+  if (!c || !c.suggestions) return "";
+  return `<div class="csug"><div class="fhead">Suggested resolution · ${esc(when(c.suggestedAt))} · the choice is yours</div><pre>${esc(c.suggestions)}</pre></div>`;
 }
 function rebaseNote(pr) {                               // Auto-rebase on this head: why it skipped (red), or that it comes
   const x = pr.rebase, m = pr.behindMain;
@@ -1966,12 +1973,14 @@ function rebasedHtml(pr) {                              // Auto-rebase made this
 }
 const conflictFiles = pr => {                           // Auto-rebase's try at this head and this main: an older main's files may differ
   const m = pr.behindMain, x = pr.rebase;
-  return m && m.conflicts && m.main && x && x.why === "conflicts" && String(x.main || "").startsWith(m.main) ? x.files || [] : [];
+  if (m && m.conflicts && m.main && x && x.why === "conflicts" && String(x.main || "").startsWith(m.main)) return x.files || [];
+  return m && m.conflicts && pr.conflict ? pr.conflict.files || [] : [];   // the conflict check's trial merge
 };
 function rebasePrompt(pr) {                             // the branch's state only: what to do is the session's (and its person's) call
   const m = pr.behindMain, b = m.branch || "main", files = conflictFiles(pr);
   return `Branch behind ${b}${m.main ? `: ${b} is at ${m.main}${m.forked ? `; the branch's base is ${m.forked}` : ""}` : ""}.`
-    + (m.conflicts ? `\nConflicts with ${b}${files.length ? ` in: ${files.join(", ")}` : ""}.` : "");
+    + (m.conflicts ? `\nConflicts with ${b}${files.length ? ` in: ${files.join(", ")}` : ""}.` : "")
+    + (m.conflicts && pr.conflict && pr.conflict.suggestions ? `\n\nSuggested resolution (pr-watch's conflict pass):\n${pr.conflict.suggestions}` : "");
 }
 const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
 function findingsHtml(pr) {                             // per file: what is wrong, the fix, its line on GitHub, your mark
@@ -2082,18 +2091,23 @@ function lineEntries() {                               // [{pr, running, n}] in 
     : prs.filter(p => p.queued).map(p => [rank(p), p]).sort(([a], [b]) => cmp(a, b)).map(([, p]) => p);
   const n = {};                                         // the server's place in its queue, as on the cards; the rest after
   waiting.forEach(p => { n[queueGroup(p)] = Math.max(n[queueGroup(p)] || 0, p.queued.place || 0); });
+  const fixes = prs.filter(p => p.conflictQueued)       // conflict passes (bin/conflicts.py): after the reviews of their queue
+    .map(p => Object.assign({}, p, {queued: p.conflictQueued, conflictRow: true}));
+  const all = ["theirs", "mine"].flatMap(g => waiting.filter(p => queueGroup(p) === g).concat(fixes.filter(p => queueGroup(p) === g)));
   return running.map(pr => ({pr, running: true}))     // (in your order, one that cannot start yet: "–" in its place)
-    .concat(waiting.map(pr => ({pr, running: false, again: runs(pr), n: pr.queued.place || (ordered ? "–" : ++n[queueGroup(pr)])})));
+    .concat(all.map(pr => ({pr, running: false, again: runs(pr), n: pr.conflictRow ? ++n[queueGroup(pr)] || 1
+      : pr.queued.place || (ordered ? "–" : ++n[queueGroup(pr)])})));
 }
 function lineWhy(pr, running, again) {                  // in the words the card uses
   const parts = [];
   if (running) {
     const b = pr.background, lock = pr.lock || b.progress || {};
-    parts.push("Reviewing now");                       // a private review has no steps: begun (its self-start) is all
+    parts.push(b.conflict ? "Suggesting how to resolve its conflicts" : "Reviewing now");   // a private review has no steps: begun (its self-start) is all
     if (lock.step || !b.begun) parts.push(lock.step ? `step ${lock.step} of ${lock.of}` : "starting");
     if (b.startedAt) parts.push(`since ${when(b.startedAt)}`);
   } else {
     const q = pr.queued, from = ((state.autoReview || {}).hours || {}).from || "the start of the hours";
+    if (q.conflict) parts.push("conflict with main: suggestions");
     if (again) parts.push("again after the pass that runs now");
     if (q.folderBusy) parts.push(`after ${q.folderBusy.replace("#", " #")}: one at a time in its own folder`);
     if (q.quietUntil) parts.push(q.pushes ? `waits until you stop pushing, until ${when(q.quietUntil)}` : `waits for its author until ${when(q.quietUntil)}`);
@@ -2207,7 +2221,7 @@ function renderLine() {
   });
 }
 function lineRow({pr, running, again, n}, i, ends = {}) {   // one row of the line: its place (or the spinner), the PR, why
-  const k = `${pr.repo}#${pr.number}`, group = queueGroup(pr), move = !running && !pr.stub;
+  const k = `${pr.repo}#${pr.number}`, group = queueGroup(pr), move = !running && !pr.stub && !pr.conflictRow;   // a conflict pass: not in your order
   return `<${pr.stub ? "div" : "a"} class="item${running ? " now" : ""}"${pr.stub ? "" : ` href="#${lineHash(pr)}" data-line="${i}" title="Its card"`}`
     + (move ? ` data-qkey="${esc(k)}" data-qgroup="${group}" draggable="false"` : "") + ">"
     + (move ? GRIP : "")
@@ -2221,7 +2235,7 @@ const GRIP = '<span class="grip" title="Drag to reorder" aria-hidden="true">⋮�
 let queueDragging = false;
 const queueGroup = pr => pr.mine || (pr.queued || {}).private ? "mine" : "theirs";   // a private review never goes among theirs
 function queueKeys() {                                  // the queued PRs in the order they start, each group apart
-  const keys = lineEntries().filter(e => !e.running && !e.pr.stub).map(e => [queueGroup(e.pr), `${e.pr.repo}#${e.pr.number}`]);
+  const keys = lineEntries().filter(e => !e.running && !e.pr.stub && !e.pr.conflictRow).map(e => [queueGroup(e.pr), `${e.pr.repo}#${e.pr.number}`]);
   const list = g => [...new Set(keys.filter(([group]) => group === g).map(([, k]) => k))];
   return {theirs: list("theirs"), mine: list("mine")};
 }
@@ -3476,6 +3490,7 @@ const FIELDS = [
   ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional.", "jira"],
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage); a background pass already running finishes (Stop on its card ends it).", "reviews"],
   ["auto_approve", "Auto approve when nothing is outstanding", "checkbox", "Off (manual approve): you stay the one who signs off, pr-watch prepares it. A review that finds nothing outstanding says so in a comment, and its card moves to Ready for your approval, with an Approve button. On: the review approves by itself. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
+  ["suggest_conflicts", "Suggest how to resolve conflicts with main", "checkbox", "A PR in conflict with main gets one comment: per file, what each side changed and a suggested resolution; the author decides. Your own PRs: on their My PRs card, nothing on GitHub. pr-watch finds the conflicts itself when main moves, at no usage; only a conflict starts a short pass, once per conflict, counted toward the daily limit. The comment goes when the conflict does. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
   ["auto_rebase.on", "Auto-rebase my PRs when main moves", "checkbox", "A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on today's main. The cost first: every push reruns CI, and where the repo dismisses approvals on push, it drops them. It skips (in red on its My PRs card) on conflicts, a failed check, someone else's commits, or your local unpushed or uncommitted work; nothing is overwritten. A repo's Auto-rebase check (its ⋯ in Repos & rules) runs before each push. The switch next to My PRs does the same.", "reviews"],
   ["review_level", "What a review may do", "select", "Full review: comments, the short lock while it reviews, and its verdict. Comments only: the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request (for PRs you may not approve). Not reviewed: no review and no Your turn card; the PR shows folded under Not reviewed. This is for every PR; Rules (in Repos & rules) set it per repo or author.", "reviews"],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit.", "reviews"],
@@ -3716,6 +3731,7 @@ $("cfgMain").addEventListener("click", e => {           // More: the rest of the
 // Rules: settings per repo and author (prwatch.pr_settings), most specific wins; groups: named sets of logins
 const RULE_LEVELS = [["", "Level: as above"], ["full", "Full review"], ["comments", "Comments only"], ["none", "Not reviewed"]];
 const RULE_APPROVE = [["", "as above"], ["on", "auto approve"], ["off", "manual approve"]];
+const RULE_CONFLICTS = [["", "conflicts: as above"], ["on", "suggest conflict fixes"], ["off", "no conflict fixes"]];
 const CAN_APPROVE = ["", "full"];                        // the levels that can approve: the approval box shows only on them
 function options(list, value) { return list.map(([v, name]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(name)}</option>`).join(""); }
 function memberLine(login) {                           // one author of a group: the login (the name on hover) and ×
@@ -3743,12 +3759,14 @@ function addMembers(group) {                           // Enter or +: the typed 
 function ruleLine(rule, repos) {
   const repo = rule.repo || "", who = rule.group || rule.author || "";
   const approve = rule.auto_approve === true ? "on" : rule.auto_approve === false ? "off" : "";
+  const fixes = rule.suggest_conflicts === true ? "on" : rule.suggest_conflicts === false ? "off" : "";
   const names = repos.map(r => r.name || (r.repo || "").split("/").pop()).filter(Boolean);
   if (repo && !names.includes(repo)) names.push(repo);  // a rule on a repo written by hand, or no longer watched: kept
   return `<div class="ruleline"><select data-q="repo" aria-label="Repo">${options([["", "Any repo"], ...names.map(n => [n, n])], repo)}</select>`
     + `<input type="text" data-q="who" value="${esc(who)}" placeholder="Anyone (or a login, a group)" aria-label="Author: a login or a group; empty for anyone" list="ruleAuthors">`
     + `<select data-q="review_level" aria-label="What a review may do">${options(RULE_LEVELS, rule.review_level || "")}</select>`
     + `<select data-q="auto_approve" aria-label="Approval: auto approve, manual approve (you approve), or as above"${CAN_APPROVE.includes(rule.review_level || "") ? "" : " hidden"}>${options(RULE_APPROVE, approve)}</select>`
+    + `<select data-q="suggest_conflicts" aria-label="A PR in conflict with main: a short pass suggests the resolution, none, or as above"${rule.review_level === "none" ? " hidden" : ""}>${options(RULE_CONFLICTS, fixes)}</select>`
     + `<button class="linkbtn" data-drop title="Remove this rule">Remove</button></div>`;
 }
 function rulesField(cfg, errors) {
@@ -3777,7 +3795,8 @@ function wireRuleRows(again) {
   document.querySelectorAll("#rulesField [data-drop]").forEach(b => b.onclick = () => { b.closest(".ruleline, .gline").remove(); again(); });
   document.querySelectorAll("#rulesField input, #rulesField select").forEach(el => { el.oninput = el.onchange = again; });
   document.querySelectorAll('#ruleRows [data-q="review_level"]').forEach(el => el.onchange = () => {   // the approval box only where it can approve
-    el.parentElement.querySelector('[data-q="auto_approve"]').hidden = !CAN_APPROVE.includes(el.value); again();
+    el.parentElement.querySelector('[data-q="auto_approve"]').hidden = !CAN_APPROVE.includes(el.value);
+    el.parentElement.querySelector('[data-q="suggest_conflicts"]').hidden = el.value === "none"; again();   // Not reviewed: nothing
   });
   document.querySelectorAll("#groupRows .gline").forEach(group => {
     const add = () => { addMembers(group); wireMembers(group, again); group.querySelector('[data-g="add"]').focus(); again(); };
@@ -3817,6 +3836,7 @@ function readRules() {                                  // {groups, rules} as Sa
     if (who) rule[Object.prototype.hasOwnProperty.call(groups, who) ? "group" : "author"] = who;
     if (get("review_level")) rule.review_level = get("review_level");
     if (get("auto_approve") && CAN_APPROVE.includes(get("review_level"))) rule.auto_approve = get("auto_approve") === "on";   // Comments only, Not reviewed: never approve
+    if (get("suggest_conflicts") && get("review_level") !== "none") rule.suggest_conflicts = get("suggest_conflicts") === "on";
     return rule;
   });
   return {groups, rules};
@@ -3826,7 +3846,7 @@ function ruleWarnings() {                              // a login in two groups 
   rules.forEach(rule => {
     if (!rule.group) return;
     const place = rule.repo || "any repo";
-    (groups[rule.group] || []).forEach(login => ["review_level", "auto_approve"].filter(k => k in rule).forEach(k => {
+    (groups[rule.group] || []).forEach(login => ["review_level", "auto_approve", "suggest_conflicts"].filter(k => k in rule).forEach(k => {
       const key = [place, login.toLowerCase(), k].join("\n"), before = seen[key];
       if (before && before !== rule.group) said.add(`${login} is in ${before} and ${rule.group} (${place}): the lower rule wins`);
       seen[key] = rule.group;
@@ -4623,7 +4643,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each. With automatic review on they are reviewed in their own queue, once you stop pushing or editing; Review now does not wait, Go first moves one ahead. Copy as prompt copies the findings; Open channel lets the review answer the session that fixes them; a branch behind main says so in red; Auto-rebase, next to the title, rebases and pushes it by itself."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each. With automatic review on they are reviewed in their own queue, once you stop pushing or editing; Review now does not wait, Go first moves one ahead. Copy as prompt copies the findings; Open channel lets the review answer the fixing session; red: behind main, or a conflict with a suggested fix; Auto-rebase, next to the title, rebases and pushes it by itself."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why. Drag a row's handle (or Move up / down) for your own order.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},
@@ -4633,7 +4653,7 @@ const TOUR = [[
   {settings: "list", phone: true, at: ['#cfgNav [data-sec="general"]', '#cfgNav [data-sec="checking"]'], title: "The sections.", text: "Settings is a list of sections, each with a line of what is set there now. A tap opens one; ‹ Settings goes back to the list."},
   {settings: "general", at: ".field:has(#f_me)", title: "General.", text: "Your name on this page, the theme, and the GitHub account. Your login matters most: reviews post under it, and Save checks it with gh."},
   {settings: "checking", at: ".field:has(#f_check_interval)", title: "Checking.", text: "How often pr-watch looks at GitHub, the working hours, and when it notifies you. Check PRs every is the pace the status chip's menu sets too."},
-  {settings: "reviews", at: ".field:has(#f_auto_approve)", title: "Reviews.", text: "What a review does by itself, with which model, and how much of your plan it may use. Auto approve is off by default: a review with nothing outstanding says so, and you approve from its card."},
+  {settings: "reviews", at: ".field:has(#f_auto_approve)", title: "Reviews.", text: "What a review does by itself, with which model, and how much of your plan it may use. Auto approve is off by default: a review with nothing outstanding says so, and you approve from its card. A PR in conflict with main gets a short pass that comments a suggested resolution, unless you turn that off."},
   {settings: "repos", at: "#rulesField", title: "Repos & rules.", text: "The repos you watch, each with its own Auto review switch, and team presets that add a team's repos at once. Rules set what a review may do per repo or author: Full review, Comments only, or Not reviewed."},
   {settings: "jira", at: ".field:has(#f_reference_repos)", title: "Jira & references.", text: "Where the review skills read tickets, and the reference repos they read for decisions and contracts, always at their latest main."},
   {settings: "updates", at: ".field:has(#f_auto_update)", title: "Updates.", text: "How new releases come in: installed by themselves when it is safe, or with the Update button. Also how often it looks, and What's new after an update."},

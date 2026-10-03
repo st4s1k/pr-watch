@@ -226,7 +226,7 @@ class Dashboard(unittest.TestCase):
         self.assertEqual((code, answer["ok"]), (200, True), answer)
         wrong = [({"review_level": "maybe"}, "review_level", "Full review, Comments only or Not reviewed"),
                  ({"rules": [{"group": "nobody", "review_level": "none"}]}, "rules", "rule 1: no group named nobody"),
-                 ({"rules": [{"author": "lena"}]}, "rules", "rule 1: set what it changes (review level or approval)"),
+                 ({"rules": [{"author": "lena"}]}, "rules", "rule 1: set what it changes (review level, approval or conflicts)"),
                  ({"rules": [{"review_level": "none"}]}, "rules", "rule 1: pick a repo, a login or a group (for everyone, use the settings above)"),
                  ({"groups": {"empty": []}}, "groups", "group empty: add at least one login")]
         for change, field, said in wrong:

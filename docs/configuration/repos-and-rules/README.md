@@ -39,12 +39,13 @@ See [How team presets work](#how-team-presets-work) below.
 
 For PRs you may not approve, or authors whose PRs you do not review, e.g. another team's PRs in a shared repo. A
 rule on a repo, an author (a login or a group) or both sets **what a review may do** (Full review, Comments only,
-Not reviewed) and the approval (auto approve, manual approve, or as above). The approval box shows only where a
-review can approve. The most specific rule wins: repo and author, then author, then repo, then the settings in
+Not reviewed), the approval (auto approve, manual approve, or as above) and the conflict suggestions (suggest
+conflict fixes, no conflict fixes, or as above). The approval box shows only where a review can approve; the
+conflicts box not on Not reviewed. The most specific rule wins: repo and author, then author, then repo, then the settings in
 [Reviews](../reviews/README.md); of two at the same level, the lower one. A login in two groups whose rules clash
 is named under the rules.
 
-Key `rules`, default `[]`. Each rule is `{repo?, author? or group?, review_level?, auto_approve?}`; `repo` is its
+Key `rules`, default `[]`. Each rule is `{repo?, author? or group?, review_level?, auto_approve?, suggest_conflicts?}`; `repo` is its
 short name. An approval on a Comments only or Not reviewed rule is dropped on Save.
 
 Making one: **Add rule**, pick the repo (or Any repo), type a login or a group (empty: anyone), pick the level.

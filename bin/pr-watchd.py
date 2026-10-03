@@ -130,6 +130,7 @@ AUTO = {"today": 0, "background": False}               # automatic reviews today
 WAITS = []                                             # (repo, pr, lines, "auto"|"hours"|None, line) for step 4
 MINE = []                                              # (repo, pr, head, lines, text): your own PRs, for step 4
 REBASE = {}                                            # repo name -> (repo, [your own PRs]): Auto-rebase (bin/rebase.py)
+CONFLICTS = {}                                         # repo name -> (repo, [open PRs]): the conflict check (bin/conflicts.py)
 FULL_LIST = set()                                      # repos whose PR list came back full: older PRs may be missing
 LOGINS = {}                                            # host -> (login or None, error or None), once per cycle
 HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
@@ -195,10 +196,18 @@ def watch(repo, reported):
             number, head, size, *more = line.split()[2:]
             if AUTO["background"]:
                 MINE.append((repo, int(number), head, int(size), more[3] if len(more) >= 4 else None))
+            CONFLICTS.setdefault(repo["name"], (repo, []))[1].append(
+                {"number": int(number), "head": head, "lines": int(size), "base": more[0] if more else None,
+                 "author": repo["me"], "mine": True})
             if len(more) >= 3:                         # base, branch, same|fork
                 REBASE.setdefault(repo["name"], (repo, []))[1].append(
                     {"number": int(number), "head": head, "base": more[0], "branch": more[1] if more[1] != "-" else None,
                      "cross": more[2] == "fork"})
+        elif line.startswith("# other "):                # someone else's open PR: the conflict check
+            number, head, size, base, author, *draft = line.split()[2:8]
+            CONFLICTS.setdefault(repo["name"], (repo, []))[1].append(
+                {"number": int(number), "head": head, "lines": int(size), "base": base, "author": author,
+                 "draft": draft == ["draft"]})
         elif line.startswith("# unreachable "):          # a PR's read gave up on the host: the other repos give up
             host, error = line.split(" ", 3)[2:]
             prwatch.give_up(host, error)
@@ -575,6 +584,7 @@ def check_prs():
     if not dry_run and not off_meanwhile():
         tidy_once()
         prwatch.sweep_temp(STATE)                      # what a read stopped mid-write left
+    run_conflicts()
     run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})
     run_rebases()
     log_recoveries()
@@ -620,6 +630,39 @@ def run_background(current):
                                 "again. It is tried again at the next check.", state_dir=STATE, at=now(), recovers=True)
         return
     background.tell(CONFIG, said)
+
+
+def run_conflicts():
+    """The conflict check (bin/conflicts.py), after the check's reads and before the review starts: each open PR on
+    main trial-merged into main in pr-watch's own clone, in code; a new conflict is one event line and, decided as an
+    event, a conflict pass in line. A suggestion comment is deleted only where gh posts as you. Not shut down. Never
+    stops the cycle: a failure is one error record."""
+    if dry_run or off_meanwhile():
+        return
+    import conflicts                                   # loaded only by this step
+    settings = prwatch.reread(CONFIG)
+
+    def queue(repo, number, lines, why, conflict, private):
+        if AUTO["background"] or not why:
+            said = background.queue(settings, repo, number, lines, why, private=private, conflict=conflict)
+            background.tell(CONFIG, said)
+
+    for repo in CONFIG["repos"]:
+        name = repo["name"]
+        if f"{name} watch" not in RAN_OK:
+            continue
+        prs = CONFLICTS.get(name, (repo, []))[1]
+        repo = prwatch.reread(CONFIG, repo)[1] or repo   # its Auto review and rules as they are now
+        try:
+            for line in conflicts.look(settings, repo, prs, AUTO["background"], posts=f"{name} login" in RAN_OK,
+                                       forget=name not in FULL_LIST, queue=queue, log=lambda text: append("events.log", text)):
+                prwatch.log_action(STATE, line)
+            prwatch.recovered(conflicts.SOURCE, f"{name}: conflict check failed", state_dir=STATE, repo=name)
+        except Exception as failure:                   # one record while it goes on, closed once it works again
+            prwatch.report(conflicts.SOURCE, "warning", f"{name}: conflict check failed",
+                           detail=f"{prwatch.one_line(failure)}\n{traceback.format_exc()}", fix_hint="Nothing was "
+                           "posted; reviews go on. It is tried again at the next check.", state_dir=STATE, at=now(),
+                           repo=name, recovers=True)
 
 
 def run_rebases():

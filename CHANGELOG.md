@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A conflict with main gets a short pass that suggests the resolution
+- **Added** When main moves, the watcher's check tries each open PR's merge into main itself, in pr-watch's own
+  clone (`git merge-tree`, no Claude, never your folder). Only a PR in conflict gets a short pass, after the full
+  reviews in its queue, once per conflict: main moving again with the same conflict starts nothing.
+- **Added** The pass posts one comment on the PR: per file, what each side changed and a suggested resolution; the
+  author decides. No lock, approval, change request or triage note. The comment is replaced when the conflicting
+  files change, and deleted when the conflict is gone.
+- **Added** Your own PRs get the suggestions on their My PRs card, under the red Conflicts line, and in Copy as
+  prompt; nothing goes to GitHub.
+- **Added** Settings → Reviews: Suggest how to resolve conflicts with main, on by default; rules set it per repo or
+  author. A Not reviewed PR gets nothing. It counts toward the daily limit; the size limit reads only the
+  conflicting files' diff.
+- **Changed** The review queue lists conflict passes as rows of their own; Review now and Go first never move them.
+
 ## v1.57.0 · 2026-10-03
 
 ### Open channel: the review that found the problems talks to the session that fixes them

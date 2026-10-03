@@ -2371,7 +2371,7 @@ class Pages(unittest.TestCase):
             "general": ["title", "themeField", "github_host", "me"],
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
                          "notifications", "errors.still_failing_minutes"],
-            "reviews": ["auto_review.enabled", "auto_approve", "auto_rebase.on", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
+            "reviews": ["auto_review.enabled", "auto_approve", "suggest_conflicts", "auto_rebase.on", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
                         "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
                         "auto_review.at_once.mine", "auto_review.background",
                         "auto_review.session_minutes",
@@ -2383,7 +2383,7 @@ class Pages(unittest.TestCase):
             "phone": ["phoneField"],
             "advanced": ["state_dir", "label", "update_branch"]})
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm [data-key]')].filter(el => !el.closest('.cfgsec > .field')).length"
-                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,37,37",
+                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,38,38",
                          "every field once, each in a section")
         shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
         current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"

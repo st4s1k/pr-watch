@@ -5,7 +5,7 @@ What a review does by itself, and how much of your Claude plan it may use. Back 
 [Reviews with Claude Code](../../reviews/README.md).
 
 Open it with ⚙, or the link `#settings/reviews`. Rules in [Repos & rules](../repos-and-rules/README.md#rules)
-change Auto approve and What a review may do per repo or author.
+change Auto approve, Suggest how to resolve conflicts and What a review may do per repo or author.
 
 ![Settings, Reviews](settings-reviews.png)
 
@@ -24,6 +24,18 @@ the card waits under Ready for your approval with **Approve**, which approves on
 (auto approve): the review approves by itself.
 
 Key `auto_approve`, default `false`.
+
+### Suggest how to resolve conflicts with main
+
+A PR in conflict with main gets one comment: per file, what each side changed and a suggested resolution, with a
+snippet; the author decides. Your own PRs get it on their My PRs card, nothing on GitHub. When main moves, pr-watch
+tries each open PR's merge into main itself, in its own clone, at no usage; only a PR in conflict gets a short pass
+(the review queue's, after the full reviews), once per conflict: main moving again with the same conflict starts
+nothing. No lock, approval or change request. The comment is replaced when the conflicting files change, and deleted
+when the conflict is gone. It counts toward the daily limit; the size limit counts only the PR's diff in the
+conflicting files. A Not reviewed PR gets nothing.
+
+Key `suggest_conflicts`, default `true`; rules may set it per repo or author.
 
 ### Auto-rebase my PRs when main moves
 

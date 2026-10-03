@@ -381,6 +381,16 @@ shipped is in `CHANGELOG.md`.
   outstanding gets the short pass that checks only the rebase.
   Why: right after Auto-rebase shipped, its pushes of two PRs started two full private reviews of identical code,
   and every move of main would do it again: the token cost the maintainer keeps asking to cut.
+- **A conflict with main gets a short pass that suggests the resolution; finding it is code.** When main moves, the
+  check trial-merges each open PR on main in pr-watch's own clone (`git merge-tree`, no Claude, never your folder);
+  only a conflict queues a short session, after the full reviews in its queue, once per (PR head, set of conflicting
+  files). It posts ONE comment (per file what each side changed and a suggested resolution; the author decides),
+  replaced when the files change and deleted when the conflict is gone; your own PRs: on the card, nothing on GitHub.
+  No lock, approval, change request or triage note. Counted toward the daily limit; the size limit reads only the
+  conflicting files' diff. `suggest_conflicts`, on by default, global and per repo or author; Not reviewed: nothing.
+  The first look at a repo only notes what conflicts.
+  Why: the maintainer, on a pass that trial-merged a PR and showed both sides: "at least it assesses conflicts", then
+  "how about running it but only if there are conflicts, it may comment suggestions and solutions".
 - **My PRs: a colour and a word per state, what needs you first, every card folds.** Amber findings, red behind main
   or conflicts, blue reviewing, grey queued or not reviewed, green clean, on the card's edge and in a word on its
   first line. The ones that need you come first and open; the rest are one line. A click on the first line opens or

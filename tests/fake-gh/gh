@@ -424,6 +424,14 @@ def write(method, path, fields, stdin, expr):
             comments.setdefault(comment.group(2), []).append(answer)
             save(repo_path(comment.group(1)), data)
         return emit(answer, expr)
+    gone = re.match(r"^repos/([^/]+/[^/]+)/issues/comments/(\d+)$", path)
+    if gone and method == "DELETE":                    # an issue comment deleted: the next GET no longer lists it
+        with Locked():
+            data = repo(gone.group(1))
+            for part in data.get("issue_comments", {}).values():
+                part[:] = [c for c in part if str(c.get("id")) != gone.group(2)]
+            save(repo_path(gone.group(1)), data)
+        return emit({}, expr)
     found = re.match(r"^repos/([^/]+/[^/]+)/pulls/(\d+)/reviews(?:/(\d+))?(/dismissals)?$", path)
     if not found:
         return emit({}, expr)

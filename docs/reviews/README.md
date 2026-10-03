@@ -220,6 +220,21 @@ makes theirs wait, and theirs never make yours wait.
   16:07**. One that runs goes on; a push meanwhile gets one more, after the same wait. **Review now** does not wait.
   `0`: each push starts one at once.
 
+### Conflict passes: a suggested resolution
+
+When main moves, the watcher's check tries each open PR's merge into main in pr-watch's own clone
+(`git merge-tree`, `bin/conflicts.py`): no Claude, no usage, nothing checked out, never your folder. A PR in conflict
+is one event (*"conflicts with main after #12 merged: app.py"*) and, with Suggest how to resolve conflicts with main
+on, one short pass in its queue (PR reviews, or My PRs for yours), after the full reviews there:
+
+- Its session may run only `watch-prs.py conflict-start` (per file: the PR's change, main's change since the PR's
+  base, the merge's conflict hunks) and `conflict-end`, and read; it writes one file in its own folder.
+- `conflict-end` posts it as ONE PR comment, per file what each side changed and a suggested resolution, the
+  earlier one deleted; on your own PR it keeps it for the My PRs card, nothing on GitHub. No lock, approval, change
+  request or triage note.
+- Once per (PR head, set of conflicting files). The comment is deleted by the check when the conflict is gone. The
+  first look at a repo only notes what conflicts; a pass comes when main or the PR moves.
+
 ## A session you open *(without background sessions)*
 
 While a session runs, it follows the watcher live with a background monitor on `<state_dir>/events.log` and

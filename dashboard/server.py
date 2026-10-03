@@ -261,6 +261,7 @@ import phone  # noqa: E402
 import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
+import conflicts  # noqa: E402
 import rebase  # noqa: E402
 import refs  # noqa: E402
 import selfreview  # noqa: E402
@@ -1353,7 +1354,7 @@ def status(fresh=False):
         for pr in repo.get("prs", []):
             key = f"{repo['name']}#{pr['number']}"
             pr = with_level(config, entry, pr, marks.get(str(pr["number"])))
-            pr = with_progress(dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key),
+            pr = with_progress(dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key), conflictQueued=sessions.get("conflicts", {}).get(key),
                                     past=past_of(config, reopened, repo["name"], pr["number"], sessions)))
             ended = after_pass(pr, repo.get("readFrom") or repo.get("fetchedAt"))
             if ended:
@@ -1421,9 +1422,13 @@ def my_prs(config, repos, sessions, reopened=None):
         rebased = rebase.results(config, repo["name"])
         for pr in repo.get("mine") or []:
             key, record = f"{repo['name']}#{pr['number']}", records.get(pr["number"])
-            found.append(dict(pr, repo=repo["name"], review=record, background=sessions["sessions"].get(key),
+            conflict = conflicts.card(config, repo["name"], pr["number"], pr["head"])   # the conflict check's
+            if conflict and not pr.get("behindMain"):    # trial merge: in conflict before GitHub says so
+                pr = dict(pr, behindMain={"branch": conflict["branch"], "main": conflict["main"], "forked": None,
+                                          "conflicts": True, "url": None})
+            found.append(dict(pr, repo=repo["name"], conflict=conflict, review=record, background=sessions["sessions"].get(key),
                               past=past_of(config, reopened or {}, repo["name"], pr["number"], sessions),
-                              queued=sessions["queue"].get(key), stale=bool(repo.get("stale")),
+                              queued=sessions["queue"].get(key), conflictQueued=sessions.get("conflicts", {}).get(key), stale=bool(repo.get("stale")),
                               current=selfreview.current(record, pr["head"])
                               and not selfreview.edited(record, pr["head"]),
                               edited=selfreview.edited(record, pr["head"]),
@@ -2444,6 +2449,8 @@ def rule_text(rule):
     parts = [prwatch.LEVEL_NAMES[rule["review_level"]]] if rule.get("review_level") in prwatch.LEVEL_NAMES else []
     if isinstance(rule.get("auto_approve"), bool):
         parts.append("auto approve" if rule["auto_approve"] else "manual approve")
+    if isinstance(rule.get("suggest_conflicts"), bool):
+        parts.append("suggest conflict fixes" if rule["suggest_conflicts"] else "no conflict fixes")
     return ", ".join(parts) or "nothing"
 
 

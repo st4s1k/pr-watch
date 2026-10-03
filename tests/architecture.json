@@ -1,14 +1,14 @@
 {
   "clock_reads": 51,
   "css_colours": 42,
-  "dashboard_bytes": 445530,
+  "dashboard_bytes": 454021,
   "gh_runs": 8,
   "lines": {
     "app/PRWatch.swift": 1170,
     "bin/background.py": 2654,
     "bin/conflicts.py": 457,
     "bin/pr-watchd.py": 770,
-    "bin/prwatch.py": 3106,
+    "bin/prwatch.py": 3088,
     "bin/refs.py": 467,
     "bin/review-status.py": 845,
     "bin/selfreview.py": 460,
@@ -16,8 +16,8 @@
     "bin/skillsync.py": 520,
     "bin/update.py": 1237,
     "bin/watch-prs.py": 1382,
-    "dashboard/index.html": 4836,
-    "dashboard/server.py": 4024,
+    "dashboard/index.html": 4797,
+    "dashboard/server.py": 4019,
     "dashboard/setup.html": 782
   }
 }

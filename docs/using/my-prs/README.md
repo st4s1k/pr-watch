@@ -78,9 +78,11 @@ once Auto-rebase or the conflict check has tried it).
 
 ## Auto-rebase
 
-The **Auto-rebase** switch next to the **My PRs** title (off by default; also in Settings → Reviews) rebases a PR of
-yours that is behind main and pushes it, by itself, at each check: when main moves, and also one that was behind
-already. The cost first: every push reruns CI, and where the repo dismisses approvals on push, it drops them.
+The **Auto-rebase** switch next to the **My PRs** title (off by default; also in Settings → Reviews, and as
+**Auto-rebase my PRs** in the menu-bar panel) rebases a PR of yours that is behind main and pushes it, by itself, at
+each check: when main moves, and also one that was behind already. The cost first: every push reruns CI, and where
+the repo dismisses approvals on push, it drops them. Each repo has its own **Auto-rebase** switch too, in Repos and in
+Settings → Repos & rules (on unless you turn it off there).
 
 - Only your own PRs whose base is main, from a branch of the repo (not a fork); never while its private review runs;
   inside the working hours, not while shut down.
@@ -97,3 +99,25 @@ already. The cost first: every push reruns CI, and where the repo dismisses appr
   last lines under **details**), commits by someone else, your local branch with commits not on GitHub, or your
   checkout of it with uncommitted changes. One warning in Errors, one line in the actions log. It tries again only
   once main or the branch moves.
+- Your own branch follows: when the repo has a **Local folder** and your branch there sits at the head that was
+  rebased, with nothing uncommitted in its checkout, it moves to the new head (fetched from GitHub, as a fetch of
+  yours would). Anywhere else it is left alone.
+
+## Rebase now
+
+**Rebase now** on a card behind main (and on its row in the menu-bar panel) runs the same steps once, now, whatever
+the switches, the working hours or Manual say. It asks first, with what it will do:
+
+```
+Rebase api #199 on main?
+Pushes   feature/x 4f1a2b3 → (new head) with --force-with-lease
+Main     302518f (3 commits ahead of the branch)
+Then     CI reruns · approvals by lena may be dismissed
+Check    make test before the push
+```
+
+**Rebase all behind (3)**, next to the title (and in the panel's my PRs caption), shows while two or more of your PRs
+are behind main: one question lists them all, then they are rebased one after another. The card says **Rebasing…**
+while it runs, then what it did or why not; a line under the title sums the run up for an hour ("1 rebased, 1 not:
+conflicts with main in a.txt (api #147)"). Not for a PR whose private review runs now, a fork's branch or another
+base. Only one Rebase now runs at a time; the automatic one waits for it.

@@ -35,10 +35,11 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
   on one shows its PRs under it; it opens nothing.
 - **One line a PR**: repo, title, and its number, failing check, step ("step 3/6"), place ("next", "2nd") or the
   state of its private review ("2 findings", "behind main"). On hover, its card's buttons: **Review now**, **Go
-  first**, **Approve**, **Stop**, **End session**, **Copy prompt**, and **GitHub ↗**. A click on the row opens the PR
+  first**, **Approve**, **Stop**, **End session**, **Copy prompt**, **Rebase now**, and **GitHub ↗**. A click on the row opens the PR
   on GitHub. Past 5, "+3 more" opens the dashboard. The queued list can be dragged, as on the dashboard.
 - A new release, with **Update**.
-- **Switches**: **Automatic review**, **Notifications**. A click anywhere on the row flips it.
+- **Switches**: **Automatic review**, **Notifications**, **Auto-rebase my PRs**. A click anywhere on the row flips it.
+- **Rebase all behind (2)** in the my PRs caption, while two or more of yours are behind main; it asks in its rows.
 - **Menu**: **Open the dashboard** (⌘D), **Logs**, **Errors** (the open ones, inside the panel: **Acknowledge**,
   **Copy details**, **‹ Back**), **Settings…** (⌘,), and, in the app, a red **Quit** (⌘Q).
 - Shut down: only the green power button, the state and the menu.

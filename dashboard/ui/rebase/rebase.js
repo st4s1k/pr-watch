@@ -1,0 +1,110 @@
+// ---------- Rebase: Auto-rebase and Rebase now on My PRs (bin/rebase.py, bin/rebasenow.py) ----------
+// A card behind main: Rebase now (Rebasing… while it runs), why Auto-rebase or Rebase now skipped it, when Auto-rebase
+// comes, what a rebase did, the branch's state as a prompt. The heading's and the panel caption's Rebase all behind,
+// the last run's summary, the switches (data-rebase-switch: next to My PRs, the panel's row). RebaseAsk: the question
+// before a push, in the Shut down dialog's technical layout. The page's esc, when, ICON, state, ask, act and toast.
+const rebaseUi = (() => {
+  const {html, render} = htmPreact;
+  const short = key => key.replace("#", " #");
+  const keyOf = pr => `${pr.repo}#${pr.number}`;
+  const run = () => (state.autoRebase || {}).running || [];
+
+  function RebaseAsk({prs}) {                           // prs: the answer's facts, {key, branch, head, main, behind, approvals, check}
+    const [p] = prs;
+    if (prs.length === 1) return html`<div class="rbask">
+      <span class="k">Pushes</span><span><code>${p.branch}</code> ${p.head} → (new head) with --force-with-lease</span>
+      <span class="k">Main</span><span>${`${p.main} (${p.behind} commit${p.behind === 1 ? "" : "s"} ahead of the branch)`}</span>
+      <span class="k">Then</span><span>${["CI reruns", p.approvals.length && `approvals by ${p.approvals.join(", ")} may be dismissed`].filter(Boolean).join(" · ")}</span>
+      ${p.check && html`<span class="k">Check</span><span><code>${p.check}</code> before the push</span>`}
+    </div>`;
+    return html`<div class="rbask">
+      ${prs.map(q => html`<span class="k">${short(q.key)}</span><span><code>${q.branch}</code>${` · behind ${q.behind}`
+        + (q.approvals.length ? ` · drops ${q.approvals.join(", ")}` : "") + (q.check ? " · check first" : "")}</span>`)}
+      <span class="k">Then</span><span>one after another, each with --force-with-lease · CI reruns on each</span>
+    </div>`;
+  }
+
+  const draw = (el, props) => render(html`<${RebaseAsk} ...${props}/>`, el);
+
+  // Rebase now (one key) or Rebase all (several): asks first with what it would do, read from GitHub now; a push
+  // may drop approvals, so the answer is a red Rebase and the focus stays on Cancel
+  async function press(keys, button) {
+    if (button) button.disabled = true;
+    const asked = await api.post("/api/action", {action: "rebase-now", prs: keys, ask: true})
+      .catch(() => ({ok: false, message: "Not rebased: the dashboard did not answer"}));
+    if (button) button.disabled = false;
+    if (!asked.ok) return toast(asked.message || "Not rebased", true);
+    const prs = asked.prs, left = (asked.refused || []).length ? `Left alone: ${asked.refused.join("; ")}` : "";
+    const title = prs.length === 1 ? `Rebase ${short(prs[0].key)} on ${prs[0].base}?` : `Rebase ${prs.length} PRs on main?`;
+    const buttons = [{label: "Cancel", value: "cancel"}, {label: prs.length === 1 ? "Rebase" : "Rebase all", value: "go", danger: true}];
+    let shown;
+    if (PANEL) shown = ask({title, buttons, sub: [...prs.map(p => `${short(p.key)} · ${p.branch} · behind ${p.behind}`
+      + (p.approvals.length ? ` · drops ${p.approvals.join(", ")}` : "")), "CI reruns; pushed with --force-with-lease", left].filter(Boolean).map(esc).join("<br>")});
+    else { shown = ask({title, sub: esc(left), body: '<div id="rbaskBody"></div>', buttons, focus: "cancel"}); draw($("rbaskBody"), {prs}); }
+    if (await shown === "go") act("rebase-now", null, {prs: prs.map(p => p.key)});
+  }
+
+  const able = pr => pr.behindMain && pr.behindMain.main && !pr.fork;   // on the default branch, not a fork's
+  function nowButton(pr, panel) {                       // a card behind main, and its row in the panel
+    if (!able(pr)) return "";
+    if (run().includes(keyOf(pr))) return `<span class="rbnow">${ICON.spinner}Rebasing…</span>`;
+    const busy = pr.background && pr.background.phase === "reviewing";
+    return `<button class="${panel ? "" : "linkbtn"}" data-rebasenow="${esc(keyOf(pr))}"${busy ? " disabled" : ""} title="${busy
+      ? "Its private review runs now: rebase it once that is done" : "Rebase the branch on main and push it, now (asks first): CI reruns, approvals may drop"}">Rebase now</button>`;
+  }
+  function allButton(prs) {                             // two or more behind main: all of them, one after another
+    const behind = prs.filter(pr => able(pr) && !run().includes(keyOf(pr)));
+    return behind.length < 2 ? "" : `<button class="linkbtn rball" data-rebaseall="${esc(behind.map(keyOf).join(" "))}"`
+      + ` title="Rebase each of your PRs behind main on it and push them, one after another (asks first)">Rebase all behind (${behind.length})</button>`;
+  }
+  function summary() {                                  // the last run's line, for an hour
+    const s = (state.autoRebase || {}).summary;
+    return s && Date.now() - Date.parse(s.at) < 3600e3 ? `<p class="rbsum">Rebase now · ${esc(when(s.at))}: ${esc(s.text)}</p>` : "";
+  }
+
+  function note(pr) {                                   // on this head: why it was not rebased (red), or that Auto-rebase comes
+    const x = pr.rebase, ar = state.autoRebase || {}, repo = (state.repos || []).find(r => r.name === pr.repo) || {};
+    if (x && x.state === "skipped") return `<span class="rbskip">Not rebased: ${esc(x.text.replace(/^not rebased: /, ""))} (${esc(when(x.at))})</span>${x.detail
+      ? `<details><summary>details</summary><pre>${esc(x.detail)}</pre></details>` : ""}`;
+    if (!ar.on || repo.autoRebase === false || !able(pr) || run().includes(keyOf(pr))) return "";   // never by itself
+    const w = state.watcher || {}, hours = (state.autoReview || {}).hours || {};
+    const comes = w.off ? "once you power on" : hours.active === false ? `when the working hours start${hours.from ? ` (${hours.from})` : ""}`
+      : Number(w.interval) === 0 ? "at the next Check now" : "at the next check";
+    return `<span class="rbnote">Auto-rebase is on: rebased ${esc(comes)}.</span>`;
+  }
+  function done(pr) {                                   // a rebase made this head: what it did
+    const x = pr.rebase;
+    return x && x.state === "rebased" ? `<div class="rebased">${esc(x.text.replace(/^rebased/, "Rebased"))} · ${esc(when(x.at))}${x.detail ? ` · ${esc(x.detail)}` : ""}</div>` : "";
+  }
+  function conflictFiles(pr) {                          // the rebase's try at this head and this main: an older main's files may differ
+    const m = pr.behindMain, x = pr.rebase;
+    if (m && m.conflicts && m.main && x && x.why === "conflicts" && String(x.main || "").startsWith(m.main)) return x.files || [];
+    return m && m.conflicts && pr.conflict ? pr.conflict.files || [] : [];   // the conflict check's trial merge
+  }
+  function prompt(pr) {                                 // the branch's state only: what to do is the session's (and its person's) call
+    const m = pr.behindMain, b = m.branch || "main", files = conflictFiles(pr);
+    return `Branch behind ${b}${m.main ? `: ${b} is at ${m.main}${m.forked ? `; the branch's base is ${m.forked}` : ""}` : ""}.`
+      + (m.conflicts ? `\nConflicts with ${b}${files.length ? ` in: ${files.join(", ")}` : ""}.` : "")
+      + (m.conflicts && pr.conflict && pr.conflict.suggestions ? `\n\nSuggested resolution (pr-watch's conflict pass):\n${pr.conflict.suggestions}` : "");
+  }
+
+  const buttons = {                                     // bindButtons' data-<name>: what each does
+    rebase: b => { const pr = (state.myPrs || []).find(p => keyOf(p) === b.dataset.rebase); if (pr && pr.behindMain) copyText(prompt(pr), "the prompt"); },
+    rebasenow: b => press([b.dataset.rebasenow], b),
+    rebaseall: b => press(b.dataset.rebaseall.split(" "), b),
+  };
+  function switches() {                                 // every Auto-rebase switch on the page shows the state, and flips it
+    document.querySelectorAll("[data-rebase-switch]").forEach(box => {
+      box.checked = !!(state.autoRebase || {}).on;
+      box.onchange = () => { const on = box.checked;    // shown at once; the answer carries the state
+        act(on ? "auto-rebase-on" : "auto-rebase-off", box.closest(".switch"), {}, () => state.autoRebase = Object.assign({}, state.autoRebase, {on})); };
+    });
+  }
+
+  const fact = (key, more = {}) => Object.assign({key, branch: "feature/x", head: "4f1a2b3", base: "main", main: "302518f", behind: 3, approvals: [], check: ""}, more);
+  return Object.assign(part("rebase", {draw, frame: "panel rbask-frame", states: {
+    "one, approvals and a check": {prs: [fact("api#199", {approvals: ["lena", "james"], check: "tests/run.sh"})]},
+    "one, nothing else": {prs: [fact("api#199", {behind: 1})]},
+    "all behind": {prs: [fact("api#199", {approvals: ["lena"]}), fact("orders#147", {branch: "a-very-long-branch-name-for-the-fix-of-the-week", behind: 12, check: "make test"})]},
+  }}), {press, nowButton, allButton, summary, note, done, conflictFiles, prompt, buttons, switches});
+})();

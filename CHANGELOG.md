@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch
+- **Added** **Rebase now** on a My PRs card behind main, and on its row in the menu-bar panel: rebases the branch on
+  main and pushes it once, now, whatever the switches, the working hours or Manual say. It asks first, with what it
+  will do: the branch and its head, main and how far behind, that CI reruns, the approvals that may drop, the check.
+  The card says Rebasing… while it runs, then what it did or why not. One runs at a time; the automatic rebase
+  leaves its turn to the next check meanwhile.
+- **Added** **Rebase all behind (N)** next to the My PRs title and in the panel's my PRs caption, while two or more of
+  your PRs are behind main: one question, then one PR after another, and one line under the title that sums it up.
+- **Added** Each repo has its own **Auto-rebase** switch, in Repos next to Auto review and in Settings → Repos &
+  rules (on unless you turn it off there). The panel has an **Auto-rebase my PRs** row after Notifications.
+- **Added** After a rebase's push, your own branch in the repo's Local folder moves to the new head when it sat clean
+  at the old one. A rebase of that branch you are running in your checkout is never touched: it skips.
+- **Changed** A skip on the card reads "Not rebased: …", as it may come from Rebase now too.
+
 ## v1.63.0 · 2026-10-03
 
 ### An update waits only when it changes what a running job uses

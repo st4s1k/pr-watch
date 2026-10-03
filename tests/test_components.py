@@ -118,8 +118,10 @@ class Components(unittest.TestCase):
         rows = page.js("repoList.slice([{name: 'a', url: 'u', prs: [{}, {}], asOf: '2026-10-03T12:00:00Z'},"
                        " {name: 'b', error: 'HTTP 502', stale: true, asOf: '2026-10-03T12:00:00Z', autoReview: false}],"
                        " null, iso => 'at ' + iso.slice(11, 16))")
-        self.assertEqual(rows, [{"name": "b", "url": "", "error": "HTTP 502", "open": 0, "asOf": "at 12:00", "autoReview": False},
-                                {"name": "a", "url": "u", "error": "", "open": 2, "asOf": "", "autoReview": True}])
+        self.assertEqual(rows, [{"name": "b", "url": "", "error": "HTTP 502", "open": 0, "asOf": "at 12:00", "autoReview": False,
+                                 "autoRebase": True, "rebasing": False},
+                                {"name": "a", "url": "u", "error": "", "open": 2, "asOf": "", "autoReview": True,
+                                 "autoRebase": True, "rebasing": False}])
         self.assertEqual(page.js("repoList.slice([{name: 'a'}, {name: 'b'}], 'b', String).map(r => r.name)"), ["b"])
 
     def best(self, page, code):

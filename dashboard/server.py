@@ -50,8 +50,9 @@ keeps it up while someone looks at it.
                            panel's Logs folder; not from the phone), or
                            {"action": "support-bundle"}: a zip of the logs, errors, state files and config.json,
                            tokens blanked out (prwatch.support_bundle), in <state_dir>/support/, shown in Finder, or
-                           {"action": "repo-auto-review-on|repo-auto-review-off", "repo": "<short name>"}
-                           -> pr-watch-ctl.sh, or
+                           {"action": "repo-auto-review-on|-off|repo-auto-rebase-on|-off", "repo": "<short name>"}
+                           -> pr-watch-ctl.sh, or {"action": "rebase-now", "prs": ["api#199", …], "ask": true}:
+                           Rebase now (bin/rebasenow.py; ask: what it would do, for its dialog), or
                            {"action": "review-stop|review-close", "repo": "<short name>", "pr": <number>}: a
                            background review session (bin/background.py): Stop ends a running pass (its claim
                            released, its lock dismissed), Close closes a finished pass's window now (DRY_RUN=1:
@@ -271,6 +272,7 @@ import support  # noqa: E402
 import conflicts  # noqa: E402
 import looks  # noqa: E402
 import rebase  # noqa: E402
+import rebasenow  # noqa: E402
 import refs  # noqa: E402
 import selfreview  # noqa: E402
 import setup  # noqa: E402
@@ -293,7 +295,8 @@ ACTIONS = {"run": "run", "shutdown": "shutdown", "power-on": "power-on",
            "notify-on": "notify-on", "notify-off": "notify-off",
            "auto-review-on": "auto-review-on", "auto-review-off": "auto-review-off",
            "auto-rebase-on": "auto-rebase-on", "auto-rebase-off": "auto-rebase-off"}
-REPO_ACTIONS = {"repo-auto-review-on": "auto-review-on", "repo-auto-review-off": "auto-review-off"}
+REPO_ACTIONS = {"repo-auto-review-on": "auto-review-on", "repo-auto-review-off": "auto-review-off",
+                "repo-auto-rebase-on": "auto-rebase-on", "repo-auto-rebase-off": "auto-rebase-off"}
 INTERVAL_PRESETS = (0, 60, 300, 900, 1800, 3600)    # the header's Manual (0) 1m 5m 15m 30m 1h
 PLIST_KEYS = ("label", "state_dir", "check_interval")   # the settings the watcher's plist is made of (render_plist)
 SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
@@ -1407,7 +1410,7 @@ def status(fresh=False):
             prs.append(dict(pr, review=decision(config, entry, pr, done_today), turn=turn,
                             reason=reason_of(pr, turn), since=since, repo=repo["name"],
                             claim=claims.get((repo["name"], pr["number"]))))
-        repos.append(dict(repo, prs=prs, autoReview=bool(entry.get("auto_review", True))))
+        repos.append(dict(repo, prs=prs, autoReview=bool(entry.get("auto_review", True)), autoRebase=rebase.repo_on(entry)))
     if last_end and cache["began"] < last_end:           # a pass ended after the last read began: its PR's GitHub
         threading.Thread(target=refresh, daemon=True).start()   # facts follow within seconds, not at the next read
     data["repos"] = repos
@@ -1417,7 +1420,7 @@ def status(fresh=False):
         report("background reviews", "warning", f"The channels' turn failed: {failure}", traceback.format_exc())
     data["myPrs"] = my_prs(config, repos, sessions, reopened)
     settings = config["auto_review"]
-    data["autoRebase"] = {"on": rebase.on(config)}
+    data["autoRebase"] = dict(rebasenow.state(config), on=rebase.on(config))   # and Rebase now's run
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
                           "hours": dict(prwatch.working_hours(config), afterEvery=prwatch.after_hours_every(config))}
@@ -1474,7 +1477,7 @@ def my_prs(config, repos, sessions, reopened=None):
                               current=selfreview.current(record, pr["head"])
                               and not selfreview.edited(record, pr["head"]),
                               edited=selfreview.edited(record, pr["head"]),
-                              rebase=rebase_of(rebased.get(pr["number"]), pr["head"]),
+                              rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
                               channel=channel_of(config, repo["name"], pr["number"])))
     return found
 
@@ -1535,18 +1538,6 @@ def join_channel(config, name, number):
         channel.joined(config, name, number, None, None, f"the join failed: {prwatch.one_line(failure, 160)}")
         report("background reviews", "error", f"Open channel: the review of {name} #{number} did not join: {failure}",
                traceback.format_exc(), "Close the channel on its card and open it again.")
-
-
-def rebase_of(result, head):
-    """What Auto-rebase did to this PR at its head, for its card: a push that made this head, or a skip of this head
-    (bin/rebase.py); None for anything older or a PR already on main."""
-    if not isinstance(result, dict) or not head:
-        return None
-    if result.get("state") == "rebased" and result.get("newHead") == head:
-        return {key: result.get(key) for key in ("state", "text", "at", "main", "base", "head", "newHead", "detail")}
-    if result.get("state") == "skipped" and result.get("head") == head:
-        return {key: result.get(key) for key in ("state", "why", "text", "at", "main", "base", "detail", "files")}
-    return None
 
 
 def mark_finding(request):
@@ -3684,6 +3675,10 @@ class Handler(BaseHTTPRequestHandler):
                     report("background job", "error", f"Run it from here failed: {failure}", traceback.format_exc(),
                            "Press Run it from here again. If it fails again: ⚙ Settings → Re-run setup → Install.")
             self.send(200 if ok else 500, {"ok": ok, "message": message, "status": status()})
+            return
+        if action == "rebase-now":
+            answer = rebasenow.press(settings_now(), request)
+            self.send(200 if answer["ok"] else 400, dict(answer, status=status()))
             return
         if action == "mark-finding":
             ok, message = mark_finding(request)

@@ -1,0 +1,14 @@
+/* Rebase: Auto-rebase and Rebase now on My PRs (ui/rebase/rebase.js). Flat selectors: the app's lowest macOS (13.0)
+   has no CSS nesting before Safari 16.5 */
+@layer components {
+  .card .behind details { flex-basis: 100%; font-weight: 400; color: var(--muted); }   /* the check's last lines */
+  .card .behind details pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; }
+  .card .behind .rbnote, .card .behind .rbnow, .card .rebased { font-weight: 400; color: var(--muted); }   /* what it did, or will do */
+  .card.minecard > .rebased { margin: 10px 0 2px 17px; font-size: 13px; }
+  .rbsum { margin: 0 0 var(--space-s); color: var(--muted); font-size: var(--text-s); }   /* the last Rebase now's line */
+  .pcap .rball { font-size: inherit; padding: 0; }      /* the panel's my PRs caption */
+  .band.mine > h2 .rball { margin-left: var(--space-m); font-size: 13px; font-weight: 500; letter-spacing: 0; }
+  .rbask { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-s) var(--space-m); align-items: baseline; margin: var(--space-xs) 0 var(--space-m); overflow-wrap: anywhere; }
+  .rbask .k { color: var(--muted); white-space: nowrap; }
+  .rbask-frame { padding: var(--space-s) var(--space-m); max-width: 560px; }   /* the gallery's frame */
+}

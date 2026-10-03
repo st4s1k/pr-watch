@@ -14,7 +14,7 @@ As a command (used by the shell scripts):
     prwatch.py folders                   each repo a Claude session may sit in: <name> <tab> <folder>, one per line
     prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
-    prwatch.py set-auto-rebase <true|false>   Auto-rebase (bin/rebase.py) on/off
+    prwatch.py set-auto-rebase <true|false> [<name>]   Auto-rebase (bin/rebase.py) on/off: everywhere, or for one repo
     prwatch.py set-auto-review-hours <from> <to> | on | off   the working hours, local time, 24 h ("08:00 19:00"),
                                          or their switch (off: always working; the times stay)
     prwatch.py auto-review               one line on automatic review: on/off, hours, limits, today's count
@@ -359,7 +359,7 @@ def expand(raw):
 def reread(config, repo=None):
     """`config` with its switches read again from config.json, as they are now: a check takes a while, and a switch
     may have changed since `config` was read. Only the switches: automatic review's settings, Auto-rebase, the working hours,
-    the review level, Approve by itself, the groups and the rules, and each repo's Auto review (a repo no longer there is left out); the rest (the state folder, a repo's names)
+    the review level, Approve by itself, the groups and the rules, and each repo's Auto review and Auto-rebase (a repo no longer there is left out); the rest (the state folder, a repo's names)
     stays as the cycle began with it. As it was when config.json does not read (gone, half written). With repo:
     (config, that repo's entry, by its name, or None when it is no longer watched)."""
     try:
@@ -367,7 +367,7 @@ def reread(config, repo=None):
     except (SystemExit, Exception):
         now = config
     switches = {entry["name"]: entry.get("auto_review", True) for entry in now["repos"]}
-    own = {entry["name"]: {key: entry.get(key) for key in RULE_KEYS} for entry in now["repos"]}
+    own = {entry["name"]: {key: entry.get(key) for key in RULE_KEYS + ("auto_rebase",)} for entry in now["repos"]}
     fresh = dict(config, auto_review=now["auto_review"], working_hours=now["working_hours"], auto_rebase=now["auto_rebase"],
                  **{key: now.get(key) for key in RULE_KEYS + ("groups", "rules")},
                  repos=[dict(entry, auto_review=switches[entry["name"]], **own[entry["name"]])
@@ -3010,30 +3010,12 @@ def main():
         raw = read_raw()
         raw["session_list"] = sys.argv[2] == "true"
         save_config(raw)
-    elif action == "set-auto-review":
-        value = sys.argv[2] == "true"
+    elif action in ("set-auto-review", "set-auto-rebase"):
+        import switches                                # the switches the pages flip (bin/switches.py)
         raw = read_raw()
-        if len(sys.argv) > 3:
-            name = sys.argv[3]
-            hits = [r for r in raw["repos"] if r.get("name") == name or r["repo"] == name]
-            if not hits:
-                sys.exit(f"unknown repo {name}")
-            if value:
-                hits[0].pop("auto_review", None)          # on is the default
-            else:
-                hits[0]["auto_review"] = False
-            save_config(raw)
-            print(f"Automatic review {'on' if value else 'off'} for {name}")
-        else:
-            raw["auto_review"] = dict(raw.get("auto_review") or {}, enabled=value)
-            save_config(raw)
-            print(f"Automatic review {'on' if value else 'off'}")
-    elif action == "set-auto-rebase":
-        value = sys.argv[2:3] == ["true"]
-        raw = read_raw()
-        raw["auto_rebase"] = dict(raw.get("auto_rebase") if isinstance(raw.get("auto_rebase"), dict) else {}, on=value)
+        said = switches.flip(raw, action, sys.argv[2:3] == ["true"], sys.argv[3] if len(sys.argv) > 3 else None)
         save_config(raw)
-        print("Auto-rebase on: your PRs behind main are rebased at the next check" if value else "Auto-rebase off")
+        print(said)
     elif action == "set-auto-review-hours":
         switch = sys.argv[2:] in (["on"], ["off"])
         if len(sys.argv) != 4 and not switch:

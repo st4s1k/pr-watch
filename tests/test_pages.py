@@ -281,6 +281,7 @@ class Pages(unittest.TestCase):
         proc, base, token = cls.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         cls.base, cls.token = base, token
         cls.url = f"{base}/?t={token}"
+        Sandbox.settled(base, token)                      # no read the server's own start announces meets a test
 
     def setUp(self):                                      # the theme a test picked is kept by pr-watch: not the next test's
         with contextlib.suppress(FileNotFoundError):
@@ -1307,22 +1308,14 @@ class Pages(unittest.TestCase):
                                   " afterHours: {every: 3600, next: null, from: '08:00'}}")[0], "Manual · press Check now · no check yet",
                          "Manual keeps its rule")
 
-        def due(watcher):                                 # does the page refresh in 5 s, not 10?
-            return page.js("(at => refreshDue(Object.assign({running: true, interval: 60}, " + watcher + ")))"
-                           "(s => new Date(Date.now() - s * 1000).toISOString())")
-        self.assertTrue(due("{checking: true, lastEnd: at(65)}"), "a check runs: its end shows at once")
-        self.assertFalse(due("{checking: false, lastEnd: at(5)}"), "a check just finished")
-        self.assertTrue(due("{checking: false, lastEnd: at(64)}"), "the next one is due: it lands any moment")
-        self.assertFalse(due("{running: false, checking: true, lastEnd: at(5)}"), "the watcher is not loaded")
-        self.assertFalse(due("{interval: 0, checking: false, lastEnd: at(3600)}"), "Manual: nothing lands by itself")
-        self.assertTrue(due("{interval: 0, checking: true, lastEnd: at(3600)}"), "Check now runs")
         pressed = page.js("post = () => new Promise(() => {}); state.health = {level: 'green', kind: 'ok', text: 'OK'};"
                           " Object.assign(state.watcher, {running: true, paused: null, interval: 60, checking: true, asked: false});"
                           " checkNow(); $('chipText').textContent")
         self.assertEqual(pressed, "checking now · again right after", "Check now during a check: said at once")
-        # no check runs in this sandbox: the 5 s refresh, which goes on while Check now waits, says so; the press is
-        # still out, so the chip still says it checks
-        page.wait("$('chipText').textContent !== 'checking now · again right after'", timeout=8)
+        # no check runs in this sandbox: the read an event of the server brings, also while Check now waits, says so;
+        # the press is still out, so the chip still says it checks
+        page.js("readSoon()")
+        page.wait("$('chipText').textContent !== 'checking now · again right after'")
         self.assertEqual(page.js("$('chipText').textContent"), "checking now")
         self.assertEqual(page.errors(), [])
 
@@ -1820,7 +1813,7 @@ class Pages(unittest.TestCase):
                                  " return hoursShort({on: true, from, to}); })"), ["08–19", "08:30–19:00", ""], "all day: no times")
         page.click("#everyBtn")
         page.wait("!document.getElementById('everyMenu').hidden")
-        page.js("load()")                                 # the 10 s refresh leaves a field being typed in alone
+        page.js("load()")                                 # a read of the page leaves a field being typed in alone
         page.js("document.getElementById('hoursFrom').focus(); document.getElementById('hoursFrom').value = '09:'")
         page.js("load()")
         self.assertEqual(page.js("document.getElementById('hoursFrom').value"), "09:")
@@ -1976,7 +1969,7 @@ class Pages(unittest.TestCase):
         second = page.js("[...document.querySelectorAll('#timeline [data-at]')].map(e => e.dataset.at)")
         self.assertEqual(len(second), min(5, total - 5))
         self.assertLess(second[0], times[-1])
-        page.js("load()")                                 # the 10 s refresh
+        page.js("load()")                                 # a read of the page
         self.assertEqual(page.js("document.querySelector('#pager [aria-current=\"page\"]').textContent"), "2")
         self.assertEqual(page.js("[...document.querySelectorAll('#timeline [data-at]')].map(e => e.dataset.at)"), second)
         page.click('[data-tab="web"]')                    # a repo tab filters the same list, from page 1
@@ -3978,7 +3971,7 @@ class Pages(unittest.TestCase):
         page.click("#errResolved .eitem summary")
         [opened] = page.js("[...document.querySelectorAll('#errList details[open][data-err-details]')].map(d => d.dataset.errDetails)")
         prwatch.report("setup", "error", "Install failed: no output", state_dir=box.state)
-        page.js("load()")                                   # what the page does every 10 s: the open panel follows
+        page.js("load()")                                   # what the page does at an event: the open panel follows
         page.wait("document.querySelectorAll('#errList .eitem').length === 5")
         self.assertEqual(page.js(self.ROWS)[0], ["Error", "setup", "Install failed: no output"])
         self.assertEqual(page.js("$('errorsBtn').textContent"), "Errors1")
@@ -4210,8 +4203,9 @@ class Pages(unittest.TestCase):
 
     def test_the_reviewing_card_follows_the_pass_live(self):
         """The maintainer: "UI was out of date showing your turn, and not showing same steps in sync with github lock
-        progress". A pass that starts is Reviewing now within one 3 s refresh, not the next 10 s one; its step, detail,
-        actions and what it waits for come from its status file, as the lock's do, and follow each change."""
+        progress". A pass that starts is Reviewing now as the server's event stream says so; its step, detail, actions
+        and what it waits for come from its status file, as the lock's do, and follow each change: only its card is
+        drawn again, with no read of the whole page."""
         box = Sandbox()                                   # its own server: nothing runs when the page opens
         self.addCleanup(box.close)
         box.background_on()
@@ -4219,8 +4213,8 @@ class Pages(unittest.TestCase):
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
         page.wait("state.background.active")
-        # only the 3 s refresh may load the page from here on: the 10 s one does nothing
-        page.js("(real => { load = () => /loadLive/.test(new Error().stack) ? real() : Promise.resolve(); })(load)")
+        # only the stream's events may load the page from here on: the safety read does nothing
+        page.js("window.loads = 0; (real => { load = () => /readHeard/.test(new Error().stack) ? (loads++, real()) : Promise.resolve(); })(load)")
         self.assertNotIn("reviewing", page.js("document.getElementById('pr-api-209').className"))
         name = "pr-watch-api-209"
         own = os.path.join(box.state, "background", name)
@@ -4235,14 +4229,16 @@ class Pages(unittest.TestCase):
                               "startedAt": at}}, out)
         box_text = "(b => b && [b.querySelector('.what').textContent, [...b.querySelectorAll('.meta')].map(e => e.textContent)," \
                    " (b.querySelector('.waiting') || {}).textContent || ''])(document.querySelector('#pr-api-209.reviewing .lockbox'))"
-        what, meta, waiting = page.wait(box_text, timeout=5)
+        what, meta, waiting = page.wait(box_text)
+        loads = page.js("loads")
         self.assertEqual(what, "Reviewing · 3/6 Code")
         self.assertIn("reading the code, 9 of 19 files · 15 actions", meta)
         self.assertEqual(waiting, "")
         with open(os.path.join(own, "status"), "w") as out:   # the next step: no count until the lock has one
             out.write("4 looking for problems\nthe architecture check\n")
-        what, meta, waiting = page.wait(f"(r => r && r[0] !== {json.dumps(what)} && r)({box_text})", timeout=5)
+        what, meta, waiting = page.wait(f"(r => r && r[0] !== {json.dumps(what)} && r)({box_text})")
         self.assertEqual((what, waiting), ("Reviewing · 4/6 Find", "Waiting for: the architecture check"))
+        self.assertEqual(page.js("loads"), loads, "the status file's event redraws the card, no read of the page")
         self.assertIn("looking for problems", meta)
         self.assertEqual(page.errors(), [])
 
@@ -4856,7 +4852,7 @@ class Pages(unittest.TestCase):
         page.wait("[...document.querySelectorAll('#errList .emsg')].some(e => e.textContent === 'gh on github.com: not logged in')")
         page.key("Escape", 27)
         page.wait("!errorsOpen()")
-        page.js("load()")                                   # the 10 s refresh: what was announced since, as a toast
+        page.js("load()")                                   # a read of the page: what was announced since, as a toast
         self.assertEqual(page.wait("document.querySelector('#toast.show') && [$('toastText').textContent,"
                                    " $('toast').className]"), ["gh on github.com: not logged in", "toast show bad"])
         page.click("#toastClose")
@@ -4936,7 +4932,7 @@ class Pages(unittest.TestCase):
         self.assertTrue(page.js("(async () => { const c = (await (await fetch('/api/config' + Q)).json()).config;"
                                 " return (await post('/api/config', {config: Object.assign(c, {title: 'Other title'})})).ok; })()"),
                         "a Settings save")
-        page.js("load()")                                   # the open panel follows the 10 s refresh
+        page.js("load()")                                   # the open panel follows a read of the page
         page.wait("document.querySelectorAll('#actList .item').length === 1")
         self.assertEqual(page.js(self.ACTS), ["Settings changed: title: Test PR watch → Other title (dashboard: Settings)"])
         page.click("#actList [data-act-open='settings']")   # a change of Settings opens them
@@ -5053,7 +5049,7 @@ class Pages(unittest.TestCase):
         v1.10.0+12 (a copy of main, 12 commits after release v1.10.0: the widest version) with auto-update on and no
         update waiting, nobody watching, and two functions: one sets the release the Update button offers (None: no
         button), whether auto-update is on and the version here, the other the watch owner (a name in OWNERS), as
-        the status would; the 10 s refresh keeps both. The second checks the owner line."""
+        the status would; a read of the page keeps both. The second checks the owner line."""
         page = self.page()
         page.js("$('chipText').textContent = 'OK · 12 min ago'; $('chipNext').textContent = 'next in 45 s';"
                 " renderChip = () => {}; window.offer = null; window.auto = true; window.version = 'v1.10.0+12';"

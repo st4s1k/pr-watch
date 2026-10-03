@@ -44,7 +44,7 @@ When to push:
     60 s, + 10 s per check running, + 30 s while a Maven build runs here, at most 180 s.
     More checks or a build means a longer step, so fewer refreshes are needed to show it moving.
 The loop looks every 5 s (PR_WATCH_STATUS_POLL: other seconds; local files only) and writes the running step's
-count into <status-file>.steps.json ("shown") as soon as it changes: the dashboard's card reads it every 3 s.
+count into <status-file>.steps.json ("shown") as soon as it changes: the dashboard's card follows it as it changes.
 Stops by itself when the PR is CLOSED or MERGED. DRY_RUN=1 prints the body once and exits.
 
 --final pushes the finished body once, every step done, one line with the rest folded, prints the time it
@@ -695,7 +695,7 @@ def load_starts():
 def save_starts(starts, shown=None):
     """`shown`: {step, actions} the running lock shows now; the dashboard's reviewing card reads it, so the page and
     the lock count the same."""
-    try:                                    # whole or not at all: the dashboard reads it every 3 s
+    try:                                    # whole or not at all: the dashboard reads it at each change
         with open(status + ".steps.json.tmp", "w") as out:
             json.dump(dict({"log": transcript, "starts": starts}, **({"shown": shown} if shown else {})), out)
         os.replace(status + ".steps.json.tmp", status + ".steps.json")

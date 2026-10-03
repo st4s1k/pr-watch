@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Push, not poll: the page, the panel and the app hear changes the moment they happen
+- **Changed** The dashboard, the menu-bar panel and the phone hear each change as it happens, from one event stream
+  of the dashboard (`GET /api/stream`, Server-Sent Events, no library): a check that starts or ends, a review's
+  step, a new error, a press in another page, a new release, a settings save. Their reads every 3, 5 and 10 s are
+  gone; a read after a dropped stream connects again and one safety read a minute stay.
+- **Changed** A review's step on its card, the Errors badge and the "data from" time change in place, without a
+  read of the whole page.
+- **Changed** The menu-bar icon follows the same stream, in place of its read every 30 s and its look at a file every
+  2 s; the 30 s read runs only while the stream is down. The icon alone never makes the dashboard read GitHub, and a
+  hidden panel stops listening.
+- **Changed** The app is built from several Swift files (`app/*.swift`); the look the pages keep moved to
+  `dashboard/looks.py`.
+
 ## v1.60.0 · 2026-10-03
 
 ### The foundation: components, CSS per component, and guard tests for clean code

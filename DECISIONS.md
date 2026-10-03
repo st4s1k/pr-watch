@@ -291,7 +291,7 @@ shipped is in `CHANGELOG.md`.
   to check before making any changes if a newer session is active and inform the user, and suggest to close the
   terminal and reopen it", and "if the user needs the history of that old session there should be an export button".
 - **A pass run on this Mac shows on its card from its own files, not from GitHub.** Its step, detail, action count
-  and what it waits for come from the status file and steps.json the lock is made from, read every 3 s; a pass run
+  and what it waits for come from the status file and steps.json the lock is made from, sent to the page the moment they change; a pass run
   by hand elsewhere shows from its lock on GitHub.
   Why: the maintainer: "UI was out of date showing your turn, and not showing same steps in sync with github lock
   progress"; the GitHub data is read every 20 s or slower, the local files at no cost.
@@ -491,7 +491,8 @@ shipped is in `CHANGELOG.md`.
   indicator in the corner of the main icon", and "the icon shouldn't follow the theme, but the os theme, cause if the
   menu bar is white, I want the icon to be black independent of what theme I've chosen".
   It changes at once with a press that changes what it shows (Shut down, Power on, Check now, the
-  interval, the hours), from any page on this Mac; the 30 s read stays as the fallback. Why: the maintainer: "the menu
+  interval, the hours), from any page on this Mac, and with any other change (the server's event stream); the 30 s
+  read stays while the stream is down. Why: the maintainer: "the menu
   button still shows paused after unpause".
 - **Uninstall leaves nothing of PR Watch running, and keeps your settings unless you untick Keep my settings.** It
   stops the watcher, the review sessions, every dashboard of this install and the app, removes the login item, and
@@ -705,6 +706,17 @@ shipped is in `CHANGELOG.md`.
   JS and CSS (today about 440 KB, the goal 120 KB) may only shrink; a build that makes a budget worse needs a line
   here, then `python3 tests/test_architecture.py --raise <count>`.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
+- **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
+  Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files
+  the pages show every 0.25 s while someone listens (`dashboard/watched.py` names them; nothing while nobody does)
+  and adds its own (a press, a read of GitHub). An event of a kind with a slice (a review's steps, the Errors badge,
+  a read's times) patches only that; any other makes one read of the page. The polls are gone: a read after a
+  reconnect, and one safety read every 60 s; the app reads its summary every 30 s only while the stream is down. A
+  file a read of the page writes is never watched (each read would announce the next). While a page listens, the
+  server reads GitHub every 20 s as before; the app's icon is no page (it needs no GitHub read), a hidden panel stops
+  listening, and a phone's stream ends when phone access does.
+  Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat"; most of
+  the page's reads every 3, 5 and 10 s found nothing new.
 - **A component gallery: `/gallery` shows every component in each of its states**, side by side, in the theme of
   `?theme=`; `?only=<part>` shows one. Only on the Mac. Each component gives its named states (fixture props); a
   test renders the gallery in every theme and fails on an error, a cut text or a colour too faint to read. A new

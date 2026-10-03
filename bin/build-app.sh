@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the desktop app (app/PRWatch.swift, compiled with swiftc; no Xcode project) and, for a release, its DMG.
+# Builds the desktop app (app/*.swift, compiled with swiftc; no Xcode project) and, for a release, its DMG.
 #   bin/build-app.sh [--version vX.Y.Z] [--out DIR] [--arch "arm64 x86_64"] [--no-dmg]
 #       the app of a release: <out>/PR Watch.app (out: dist/ by default) with this copy's runtime files (bin,
 #       dashboard, launchd, skills, ...) in Contents/Resources/pr-watch, its version in the VERSION file there and the
@@ -56,7 +56,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # 1. The binary: one swiftc per CPU, side by side, then one file for both
 pids=(); binaries=()
 for arch in $ARCHS; do
-  "$SWIFTC" -O -swift-version 5 -target "$arch-apple-macos13.0" -o "$WORK/PRWatch-$arch" "$REPO_DIR/app/PRWatch.swift" &
+  "$SWIFTC" -O -swift-version 5 -target "$arch-apple-macos13.0" -o "$WORK/PRWatch-$arch" "$REPO_DIR"/app/*.swift &
   pids+=($!); binaries+=("$WORK/PRWatch-$arch")
 done
 for pid in "${pids[@]}"; do wait "$pid" || fail "swiftc failed (the lines above)"; done

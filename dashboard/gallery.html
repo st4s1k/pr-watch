@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} · components</title>
+<style>
+/*{{TOKENS_CSS}}*/
+@layer base {
+/*{{COMMON_CSS}}*/
+.gallery { padding: 20px 16px 40px; }
+.gallery h2 { font-size: 15px; margin: 22px 0 8px; }
+.gstates { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.gstate { margin: 0; width: 340px; }
+.gstate figcaption { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+}
+/*{{UI_CSS}}*/
+</style>
+<script>/*{{COMMON_JS}}*/</script>
+<script>/*{{UI_JS}}*/</script>
+</head>
+<body>
+<main class="gallery" id="gallery" aria-label="Components"></main>
+<script>
+// Every component in each of its states (parts.js), side by side: for mockups, docs pictures and the page tests.
+// ?theme=<id> shows one theme (common.js); ?only=<component> shows one component.
+(() => {
+  const only = new URLSearchParams(location.search).get("only");
+  for (const [name, spec] of Object.entries(parts)) {
+    if (only && name !== only) continue;
+    const section = document.createElement("section");
+    section.dataset.part = name;
+    const heading = document.createElement("h2"); heading.textContent = name;
+    const row = document.createElement("div"); row.className = "gstates";
+    section.append(heading, row);
+    for (const [state, props] of Object.entries(spec.states)) {
+      const figure = document.createElement("figure"); figure.className = "gstate"; figure.dataset.state = state;
+      const caption = document.createElement("figcaption"); caption.textContent = state;
+      const frame = document.createElement("div"); frame.className = spec.frame;
+      figure.append(caption, frame); row.append(figure);
+      spec.draw(frame, props);
+    }
+    document.getElementById("gallery").append(section);
+  }
+})();
+</script>
+</body>
+</html>

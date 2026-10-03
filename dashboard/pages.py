@@ -1,0 +1,37 @@
+"""The pages the dashboard serves, put together. Each HTML file gets the tokens (ui/tokens.css), the shared style and
+script (common.css, common.js), and, where it asks for them, the components: the third-party code (vendor/), then
+every file of dashboard/ui/ in the order below, inlined (the page's policy runs inline code only). Then the saved
+theme, so the page paints in it, and the title."""
+import json
+import os
+from html import escape
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks and htm (MIT, Apache-2.0): ~5 KB gzip
+UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones before it
+         "ui/repos/repos.js")
+UI_CSS = ("ui/repos/repos.css",)
+
+
+def read(name):
+    with open(os.path.join(HERE, name), encoding="utf-8") as source:
+        return source.read()
+
+
+def joined(names):
+    return "\n".join(f"/* {name} */\n{read(name)}" for name in names)
+
+
+def page(name, ui, title):
+    """The page `name` (index.html, setup.html, logs.html, gallery.html) as served. ui: ui.json's keys ({"theme": …});
+    title: the dashboard's title."""
+    html = read(name)
+    for mark, text in (("/*{{TOKENS_CSS}}*/", lambda: read("ui/tokens.css")),
+                       ("/*{{COMMON_CSS}}*/", lambda: read("common.css")),
+                       ("/*{{COMMON_JS}}*/", lambda: read("common.js")),
+                       ("/*{{UI_CSS}}*/", lambda: joined(UI_CSS)),
+                       ("/*{{UI_JS}}*/", lambda: joined(VENDORED + UI_JS))):
+        if mark in html:
+            html = html.replace(mark, text())
+    html = html.replace("/*{{UI}}*/null", json.dumps(ui))   # the saved theme, before the page paints
+    return html.replace("{{TITLE}}", escape(title))

@@ -1,6 +1,6 @@
 # Development
 
-The tests, trying the pages by hand, the pictures, building the app, and releases.
+The tests, how the code is laid out, trying the pages by hand, the pictures, building the app, and releases.
 Back to the [README](../../README.md).
 
 > Working on pr-watch itself? Start with [`WORK.md`](../../WORK.md): status, queue and rules, so any session can
@@ -33,6 +33,31 @@ TEST_JOBS=1 tests/run.sh          # one job at a time (about 7 min)
   as soon as it holds and give up only after 60 s; `box.within(check, seconds)` is for "nothing happens in that
   time". A test that changes the page's state drops a read still on its way (`acted++`); config edits are written
   whole, as pr-watch writes them. A Chrome that dies while it starts is started once more.
+
+## How the code is laid out
+
+The rules are in [`DECISIONS.md`](../../DECISIONS.md) ("How we build"); the guard tests hold them.
+
+- **The dashboard's components** live in `dashboard/ui/<part>/`: `<part>.js` (one Preact component, written with htm:
+  `${value}`, never `{value}`) and `<part>.css` (in `@layer components`, colours as `var(--…)` only). Preact and htm
+  are one vendored file, `dashboard/vendor/preact-htm.js` (about 5 KB gzip); no npm, no build step.
+- **`dashboard/ui/api.js`** is the page's one way to the server (`api.get`, `api.post`); **`store.js`** holds what
+  each component shows, one slice each: the page's read puts the slices, and a component renders again only when
+  its own slice changed. **`tokens.css`** holds every theme's colours, the spaces and the radii.
+- **`dashboard/pages.py`** puts each page together: the tokens, `common.css`, `common.js`, then `vendor/preact-htm.js`
+  and the `ui/` files in the order it lists. A new file in `ui/` goes into that list.
+- **The gallery**: `/gallery` on the dashboard shows every component in each of its states (the `states` it gives
+  `part()`), side by side; `&theme=cosmic` in another theme, `&only=repos` one component. Only on the Mac. A new
+  component is not done without its states there; `tests/test_components.py` renders the gallery in every theme and
+  fails on an error, a cut text or a colour too faint to read.
+- **The guard tests** (`tests/test_architecture.py`): the big files only shrink; `gh` is started only by
+  `prwatch.gh_run`; the time is read through `prwatch.clock()`; colours stay in the tokens; the page loads no more
+  code than before. Each count is a ratchet in `tests/architecture.json`: when a change brings one down, run
+  `python3 tests/test_architecture.py --lower` and commit the lower baseline with it. A new source file stays within
+  400 lines.
+- **The budgets** (`tests/test_components.py`): the dashboard's render ≤ 150 ms, a change to one component ≤ 16 ms,
+  the panel's render ≤ 80 ms; the always-loaded third-party code ≤ 15 KB gzip. The terminal's xterm.js loads only
+  when a terminal opens.
 
 ## Trying the pages by hand
 

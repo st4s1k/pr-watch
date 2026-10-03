@@ -1,0 +1,113 @@
+/* The tokens: every colour of every theme, and the spaces and radii, as custom properties. The only CSS with colour
+   values (the guard test counts them everywhere else); components and pages use var(--…) only.
+   Themes: Light, Dark, Ocean Breeze, Cosmic, Steampunk, Spring, Spring Night, and Auto (no data-theme, or "auto":
+   Light or Dark as macOS is set). <html data-theme> is set by common.js before the page paints. Every theme
+   defines the same tokens; the tests check that, the contrast of each text/background pair, and that both copies
+   of Dark stay equal.
+   --on-* is the text on a filled colour (buttons, badges); --hl is the highlight (current preset, page).
+   The layers, in the order they win: base (the pages' own CSS, common.css), components (ui/<part>/<part>.css),
+   themes (these tokens). */
+@layer base, components, themes;
+@layer themes {
+/* the same in every theme */
+:root {
+  --space-xs: 4px; --space-s: 8px; --space-m: 14px;
+  --radius-s: 6px; --radius-m: 10px; --radius-l: 14px;
+  --text-s: 12.5px;
+}
+/* theme: light */
+:root {
+  color-scheme: light;
+  --bg: #f4f5f7; --panel: #ffffff; --line: #e3e6ea; --text: #16181d; --muted: #646b78;
+  --blue: #2563eb; --blue-bg: #edf2ff; --amber: #b45309; --amber-bg: #fff4e0;
+  --green: #15803d; --green-bg: #ebf8f0; --red: #c2261d; --red-bg: #fde8e7;
+  --me: #c2410c; --me-bg: #fff0e6; --focus: #2563eb; --hl: #1d4ed8; --hl-bg: #e8efff;
+  --grey: #646b78; --grey-bg: #eef0f3; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+  --primary-bg: #2563eb; --primary-ink: #2563eb; --on-primary: #ffffff;
+  --on-green: #ffffff; --on-red: #ffffff; --on-me: #ffffff; --scrim: rgba(8,10,14,.45);
+}
+:root:not([data-theme]), :root[data-theme="auto"] { color-scheme: light dark; }
+@media (prefers-color-scheme: dark) {
+  /* theme: dark (auto) */
+  :root:not([data-theme]), :root[data-theme="auto"] {   /* Auto only: no other theme turns dark on a dark Mac */
+    --bg: #0f1115; --panel: #171a21; --line: #262a33; --text: #e7e9ee; --muted: #8b93a1;
+    --blue: #7aa2ff; --blue-bg: #1b2540; --amber: #f5b454; --amber-bg: #33260f;
+    --green: #5fd38a; --green-bg: #12301f; --red: #ff7b72; --red-bg: #3a1716;
+    --me: #ff8a4c; --me-bg: #3a2113; --focus: #7aa2ff; --hl: #7aa2ff; --hl-bg: #1b2540;
+    --grey: #9aa3b2; --grey-bg: #222630; --shadow: 0 1px 2px rgba(0,0,0,.4);
+    --primary-bg: #7aa2ff; --primary-ink: #7aa2ff; --on-primary: #0b1020;
+    --on-green: #06170d; --on-red: #1f0605; --on-me: #1f0d03; --scrim: rgba(0,0,0,.55);
+  }
+}
+/* theme: dark */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1115; --panel: #171a21; --line: #262a33; --text: #e7e9ee; --muted: #8b93a1;
+  --blue: #7aa2ff; --blue-bg: #1b2540; --amber: #f5b454; --amber-bg: #33260f;
+  --green: #5fd38a; --green-bg: #12301f; --red: #ff7b72; --red-bg: #3a1716;
+  --me: #ff8a4c; --me-bg: #3a2113; --focus: #7aa2ff; --hl: #7aa2ff; --hl-bg: #1b2540;
+  --grey: #9aa3b2; --grey-bg: #222630; --shadow: 0 1px 2px rgba(0,0,0,.4);
+  --primary-bg: #7aa2ff; --primary-ink: #7aa2ff; --on-primary: #0b1020;
+  --on-green: #06170d; --on-red: #1f0605; --on-me: #1f0d03; --scrim: rgba(0,0,0,.55);
+}
+/* theme: ocean */
+:root[data-theme="ocean"] {
+  color-scheme: light;
+  --bg: #eef6fb; --panel: #ffffff; --line: #d3e6f2; --text: #0b2540; --muted: #4a6379;
+  --blue: #0369a1; --blue-bg: #e3f1fa; --amber: #a15c07; --amber-bg: #fff3dc;
+  --green: #047857; --green-bg: #e3f6ee; --red: #b42318; --red-bg: #fdecea;
+  --me: #ad3d0d; --me-bg: #ffede3; --focus: #1d63ed; --hl: #0f766e; --hl-bg: #ddf4f2;
+  --grey: #4a6379; --grey-bg: #eaf2f8;
+  --shadow: 0 0 0 1px #d3e6f2, 0 1px 2px rgba(11,37,64,.05), 0 6px 18px rgba(0,98,160,.07);
+  --primary-bg: linear-gradient(135deg, #0077b8, #1d63ed); --primary-ink: #0077b8; --on-primary: #ffffff;
+  --on-green: #ffffff; --on-red: #ffffff; --on-me: #ffffff; --scrim: rgba(11,37,64,.42);
+}
+/* theme: cosmic */
+:root[data-theme="cosmic"] {
+  color-scheme: dark;
+  --bg: #121428; --panel: #1b1e38; --line: #2e3256; --text: #e9eaf6; --muted: #a6a9c9;
+  --blue: #a9b0ee; --blue-bg: #262a55; --amber: #eccd7e; --amber-bg: #372e1e;
+  --green: #86d8b9; --green-bg: #183437; --red: #efa0ae; --red-bg: #3d2236;
+  --me: #d9a6dc; --me-bg: #362447; --focus: #95cfe6; --hl: #a3def0; --hl-bg: #1b3447;
+  --grey: #adb0d0; --grey-bg: #282b50;
+  --shadow: 0 0 0 1px rgba(169,176,238,.11), 0 10px 30px rgba(3,4,14,.5);
+  --primary-bg: linear-gradient(135deg, #5b63c9, #715cb4); --primary-ink: #5b63c9; --on-primary: #ffffff;
+  --on-green: #07151a; --on-red: #1d0612; --on-me: #1d0620; --scrim: rgba(6,3,20,.62);
+}
+/* theme: steampunk */
+:root[data-theme="steampunk"] {
+  color-scheme: dark;
+  --bg: #1e2326; --panel: #2a3135; --line: #3b4449; --text: #e6ecef; --muted: #b0bec5;
+  --blue: #d89841; --blue-bg: #3a3222; --amber: #e2b066; --amber-bg: #3a3222;
+  --green: #8fb59a; --green-bg: #26312b; --red: #e59a86; --red-bg: #3a2622;
+  --me: #e0955f; --me-bg: #3d2a20; --focus: #d89841; --hl: #d89841; --hl-bg: #3a3222;
+  --grey: #b0bec5; --grey-bg: #343c40;
+  --shadow: 0 0 0 1px #3b4449, 0 8px 24px rgba(0,0,0,.45);
+  --primary-bg: linear-gradient(135deg, #d89841, #c9853a); --primary-ink: #c9853a; --on-primary: #15191b;
+  --on-green: #15191b; --on-red: #15191b; --on-me: #15191b; --scrim: rgba(12,15,17,.66);
+}
+/* theme: spring */
+:root[data-theme="spring"] {
+  color-scheme: light;
+  --bg: #eef4f3; --panel: #ffffff; --line: #d9e9e9; --text: #191e1e; --muted: #505e5b;
+  --blue: #0766b8; --blue-bg: #e6f1fb; --amber: #9a5a06; --amber-bg: #fff3dc;
+  --green: #2f7a17; --green-bg: #e8f5e0; --red: #b42318; --red-bg: #fdecea;
+  --me: #ad3d0d; --me-bg: #ffede3; --focus: #3f8a1f; --hl: #2f7a17; --hl-bg: #e3f3d8;
+  --grey: #505e5b; --grey-bg: #e9f0ef;
+  --shadow: 0 0 0 1px #d9e9e9, 0 1px 2px rgba(25,30,30,.05), 0 6px 18px rgba(25,30,30,.06);
+  --primary-bg: linear-gradient(135deg, #6db33f, #5fa134); --primary-ink: #5fa134; --on-primary: #0d1a08;
+  --on-green: #ffffff; --on-red: #ffffff; --on-me: #ffffff; --scrim: rgba(25,30,30,.45);
+}
+/* theme: springnight */
+:root[data-theme="springnight"] {
+  color-scheme: dark;
+  --bg: #1b1f23; --panel: #23292d; --line: #343c41; --text: #e8eded; --muted: #a2adb0;
+  --blue: #6cb8ff; --blue-bg: #1a2c3d; --amber: #f0b95a; --amber-bg: #352a14;
+  --green: #86d66a; --green-bg: #1d3320; --red: #ff8a80; --red-bg: #3b1c1b;
+  --me: #ff9a5c; --me-bg: #3a2517; --focus: #80ea6e; --hl: #8fdc6f; --hl-bg: #1f3521;
+  --grey: #a8b3b6; --grey-bg: #2b3237;
+  --shadow: 0 0 0 1px #2b3237, 0 8px 24px rgba(0,0,0,.4);
+  --primary-bg: linear-gradient(135deg, #6db33f, #5fa134); --primary-ink: #6db33f; --on-primary: #0d1a08;
+  --on-green: #0d1a08; --on-red: #1f0605; --on-me: #1f0d03; --scrim: rgba(8,10,12,.62);
+}
+}

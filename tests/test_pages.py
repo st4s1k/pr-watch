@@ -1,4 +1,4 @@
-"""The pages themselves. Every theme's colours are checked from common.css (no browser). The rest runs the dashboard
+"""The pages themselves. Every theme's colours are checked from ui/tokens.css (no browser). The rest runs the dashboard
 and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
 fake launchctl), the header's chip and watch owner, the automatic-review hours, Buy me a coffee, Recent's pages,
 Settings with an older config, its Save after a change and its fields that break a rule, the team presets (the
@@ -36,6 +36,7 @@ import prwatch  # noqa: E402
 from sandbox import Sandbox, local_zone  # noqa: E402
 
 CSS = os.path.join(REPO, "dashboard", "common.css")
+TOKENS = os.path.join(REPO, "dashboard", "ui", "tokens.css")   # every theme's colours
 STORAGE_OFF = ("Object.defineProperty(window, 'localStorage', {configurable: true,"
                " get() { throw new DOMException('The operation is insecure.', 'SecurityError'); }});")
 
@@ -45,8 +46,8 @@ STORAGE_OFF = ("Object.defineProperty(window, 'localStorage', {configurable: tru
 def themes():
     """{"light": {"--bg": "#f4f5f7", ...}, "dark (auto)": ..., "dark": ..., "ocean": ..., "cosmic": ...,
     "steampunk": ..., "spring": ..., "springnight": ...}, from the blocks that follow a "/* theme: <name> */"
-    comment in common.css."""
-    with open(CSS) as source:
+    comment in ui/tokens.css."""
+    with open(TOKENS) as source:
         text = source.read()
     found = {}
     for name, block in re.findall(r"/\* theme: ([a-z ()]+) \*/\s*[^{]*\{([^}]*)\}", text):

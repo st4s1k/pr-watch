@@ -20,6 +20,10 @@
 #   pages       the pages themselves: the dashboard and the setup page in headless Chrome (tests/browser.py), and
 #               the README pictures (docs/development/make-screenshots.sh); that part is skipped without Google
 #               Chrome
+#   architecture the guard tests: the big files only shrink, gh and the clock through their module, colours in the
+#               tokens, components through ui/api.js, small vendored libraries (no browser)
+#   components  the dashboard's components in headless Chrome: the gallery in every theme, the Repos list, the
+#               render budgets
 #   harness     the harness itself: nothing left behind, the parallel runner, each sandbox's own ports
 # Nothing reaches GitHub or launchd: tests/fake-gh holds a fake gh (answers from tests/fixtures, records every
 # change in the sandbox's ~/.fake-gh/mutations.log instead of sending it) and fake launchctl, osascript,

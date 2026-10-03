@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{TITLE}}</title>
 <style>
+/*{{TOKENS_CSS}}*/
+@layer base {                                            /* the page's own CSS, until it moves into ui/ */
 /*{{COMMON_CSS}}*/
 .chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px;
   background: var(--panel); box-shadow: var(--shadow); font-weight: 600; font-variant-numeric: tabular-nums; cursor: default; }
@@ -292,13 +294,6 @@ svg.spin { width: 1em; height: 1em; flex: none; vertical-align: -0.15em; margin-
 .coverbox [hidden] { display: none; }
 .empty { text-align: center; padding: 40px 10px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); color: var(--muted); }
 .side > section { margin-bottom: 20px; }
-.repos { padding: 4px 0; }
-.repo-line { display: flex; align-items: center; gap: 8px; padding: 8px 14px; flex-wrap: wrap; }
-.repo-line + .repo-line { border-top: 1px solid var(--line); }
-.repo-line .name { font-weight: 700; color: var(--text); text-decoration: none; }
-.repo-line .name:hover { color: var(--blue); }
-.repo-line .err { color: var(--red); font-weight: 700; }
-.repo-line .count { color: var(--muted); font-size: 12.5px; }
 .timeline { padding: 6px 0; }
 .rline { padding: 6px 0; }
 .rline .pos { flex: none; min-width: 16px; text-align: right; color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -829,8 +824,11 @@ body.panel.perr .perrview { display: block; }
   width: 230px; padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--panel); font-size: 12px;
   font-weight: 450; line-height: 1.4; text-align: left; box-shadow: 0 6px 20px rgba(0,0,0,.25); z-index: 5; }
 .qhelp:hover .qtip, .qhelp:focus-visible .qtip, .qhelp.show .qtip { display: block; }
+}
+/*{{UI_CSS}}*/
 </style>
 <script>/*{{COMMON_JS}}*/</script>
+<script>/*{{UI_JS}}*/</script>
 </head>
 <body>
 <div class="wrap" id="page">
@@ -1029,19 +1027,6 @@ body.panel.perr .perrview { display: block; }
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAct" hidden></button><button id="toastClose" aria-label="Close">✕</button></div>
 
 <script>
-const TOKEN = (() => {                                  // on the phone: out of the address and its history, kept in this tab
-  const given = new URLSearchParams(location.search).get("t");
-  if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return given;
-  try {
-    if (given) {
-      sessionStorage.setItem("pr-watch-token", given);
-      const url = new URL(location.href); url.searchParams.delete("t");
-      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
-    }
-    return given || sessionStorage.getItem("pr-watch-token");
-  } catch (e) { return given; }                         // storage off: the address keeps it
-})();
-const Q = "?t=" + encodeURIComponent(TOKEN);
 const LOCAL_PAGE = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // the page on the Mac itself, not the phone
 const PANEL = location.pathname === "/panel";           // this page in the menu-bar icon's panel (the desktop app)
 const $ = id => document.getElementById(id);
@@ -2061,21 +2046,6 @@ async function reviewMine(button) {
   renderPrs();
 }
 
-function renderRepos() {
-  const repos = (state.repos || []).filter(r => tab === "all" || tab === MINE_TAB || r.name === tab);
-  const ordered = [...repos].sort((a, b) => (b.error ? 1 : 0) - (a.error ? 1 : 0));
-  $("repoList").innerHTML = ordered.map(r => `<div class="repo-line">
-      <a class="name" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>
-      ${r.error ? `<span class="err" title="${esc(r.error)}">!</span>` : ""}
-      <span class="count">${(r.prs || []).length} open${r.stale && r.asOf ? " · as of " + esc(when(r.asOf)) : ""}</span>
-      <span class="spacer"></span>
-      <label class="switch small" title="Automatic review for ${esc(r.name)}">
-        <input type="checkbox" data-auto-repo="${esc(r.name)}" ${r.autoReview !== false ? "checked" : ""}><span class="track"></span>Auto review</label>
-    </div>`).join("") || '<div class="repo-line meta">No repos</div>';
-  document.querySelectorAll("input[data-auto-repo]").forEach(box => box.onchange = e =>
-    act(e.target.checked ? "repo-auto-review-on" : "repo-auto-review-off", e.target.closest(".switch"), {repo: box.dataset.autoRepo}));
-}
-
 // ---------- The review queue: PR reviews and My PRs, each its number at once (bin/background.py); running, then queued ----------
 function lineEntries() {                               // [{pr, running, n}] in the order the passes start; no GitHub read
   const prs = allPrs().concat((state.myPrs || []).map(p => Object.assign({}, p, {mine: true})));
@@ -2365,7 +2335,7 @@ function renderPager(view) {
 function render() {
   if (!state) return;
   const saved = remember();                             // a re-render must not drop the keyboard focus
-  document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderLine(); renderRepos(); renderTimeline();
+  document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderLine(); store.put("repos", repoList.slice(state.repos || [], tab === "all" || tab === MINE_TAB ? null : tab, when)); renderTimeline();
   renderCover(); if (tourShown()) tourExample();
   if (termNow) termNewer();
   keepFocus(saved);
@@ -2512,7 +2482,8 @@ function remember() {                                   // the focused element, 
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
 }
 function keepFocus(saved) {                            // after a re-render: the twin of what had the focus
-  if (!saved || !saved.key || document.contains(saved.el)) return;
+  const dropped = !document.activeElement || document.activeElement === document.body;   // a moved element loses it
+  if (!saved || !saved.key || (document.contains(saved.el) && !dropped)) return;
   const twin = document.querySelector(saved.key);
   if (twin && !twin.disabled && !twin.closest("[inert]")) twin.focus({preventScroll: true});
 }
@@ -2604,7 +2575,7 @@ function loadXterm() {                                  // xterm.js (MIT, dashbo
   if (!xtermReady) xtermReady = Promise.all(["xterm.js", "addon-fit.js", "xterm.css"].map(name => fetch(`/vendor/${name}${Q}`)
     .then(answer => { if (!answer.ok) throw new Error(`${name}: HTTP ${answer.status}`); return answer.text(); })))
     .then(([xterm, fit, css]) => {                      // the page's policy runs inline code only: added as such
-      const style = document.createElement("style"); style.textContent = css; document.head.append(style);
+      const style = document.createElement("style"); style.textContent = `@layer base {\n${css}\n}`; document.head.append(style);
       for (const code of [xterm, fit]) { const s = document.createElement("script"); s.textContent = code; document.head.append(s); }
     }).catch(failure => { xtermReady = null; throw failure; });
   return xtermReady;
@@ -2700,12 +2671,6 @@ $("termClose").onclick = closeTerminal;
 window.addEventListener("resize", () => { if (termNow && termNow.fit) termNow.fit.fit(); });
 
 // ---------- actions ----------
-async function post(path, body) {
-  const answer = await fetch(path + Q, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
-  let data = {};
-  try { data = await answer.json(); } catch (e) { data = {ok: false, message: "HTTP " + answer.status}; }
-  return data;
-}
 // early: the change as the page shows it at once (Shut down, Power on, an interval preset); the server's answer, with the
 // state after the change, then replaces it, and an answer without one puts back what the server says
 // Each control is busy only for its own request (the power button, a switch, one card's Review now): the others stay
@@ -3004,7 +2969,7 @@ function closeErrors() {
   giveBack(errorsReturn); errorsReturn = null;
 }
 async function loadErrors() {
-  try { showErrors(await (await fetch("/api/errors" + Q, {cache: "no-store"})).json()); }
+  try { showErrors(await api.get("/api/errors")); }
   catch (failure) {
     if (errorsData) return;
     $("errList").innerHTML = '<div class="errempty">The dashboard did not answer.</div>';
@@ -3087,7 +3052,7 @@ function copyError(id) {                                // the row as text; with
 let healthData = null;
 async function loadHealth(fresh) {                      // the self-check; what it reports shows in the list below it
   try {
-    const data = await (await fetch("/api/health" + Q + (fresh ? "&fresh=1" : ""), {cache: "no-store"})).json();
+    const data = await api.get("/api/health", fresh ? {fresh: 1} : {});
     if (!healthData || JSON.stringify(data.checks) !== JSON.stringify(healthData.checks)) {
       healthData = data;
       $("healthList").innerHTML = (data.checks || []).map(healthRow).join("");
@@ -3462,6 +3427,8 @@ if (PANEL) {
   new ResizeObserver(panelSize).observe($("page"));
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !panelHidden) window.panelShown(true); });
 }
+repoList.mount($("repoList"), (repo, on, control) =>   // a switch the server refused (or did not take) goes back
+  act(on ? "repo-auto-review-on" : "repo-auto-review-off", control, {repo}).then(body => { if (!body || !body.ok) store.redraw("repos"); }));
 load();
 
 // ---------- Settings: every key of config.json ----------
@@ -3862,7 +3829,7 @@ function ruleWarnings() {                              // a login in two groups 
 // Open on your phone: the address on this Mac's Wi-Fi and its QR code, and each state in one plain line
 let phoneNow = null, phoneBusy = false;
 async function loadPhone() {
-  try { phoneNow = await (await fetch("/api/phone" + Q, {cache: "no-store"})).json(); }
+  try { phoneNow = await api.get("/api/phone"); }
   catch (failure) { phoneNow = null; }
   drawPhone();
 }
@@ -4021,7 +3988,7 @@ $("cfgForm").addEventListener("keydown", e => {         // Enter in a one-line f
 // "Apply a team preset…": the team chooser, the changes, then the normal Save
 let teams = {presets: [], error: null};
 async function loadTeams() {
-  try { teams = await (await fetch("/api/presets" + Q, {cache: "no-store"})).json(); }
+  try { teams = await api.get("/api/presets"); }
   catch (failure) { teams = {presets: [], error: null}; }
   drawTeams();
   if (presetsOpen() && !presetEdit) drawPresets();
@@ -4227,7 +4194,7 @@ $("presetsPanel").addEventListener("click", e => { if (e.target.id === "presetsP
 // the saved reference repos under their field: "fetched 5 min ago · main at abc1234" each, and Fetch now
 let refRepos = [], refBusy = false;
 async function loadRefs() {
-  try { refRepos = (await (await fetch("/api/refs" + Q, {cache: "no-store"})).json()).repos || []; }
+  try { refRepos = (await api.get("/api/refs")).repos || []; }
   catch (failure) { refRepos = []; }
   drawRefs();
 }

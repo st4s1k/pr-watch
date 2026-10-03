@@ -1498,14 +1498,9 @@ function renderVersion() {                             // short, so the header k
   const up = $("updBtn");
   if (u.behind > 0) {                                   // "Update" alone, whatever the versions' length: the release in the tooltip
     up.innerHTML = `${ICON.update}Update`;
-    up.title = `A new version is available: ${u.newVersion}` + (autoWaitLine(u) ? `\n${autoWaitLine(u)}` : "");
+    up.title = `A new version is available: ${u.newVersion}` + (updateJobs.waitLine(u, when) ? `\n${updateJobs.waitLine(u, when)}` : "");
     if (!up.classList.contains("show")) up.classList.add("show");
   } else up.classList.remove("show");
-}
-
-function autoWaitLine(u) {                              // why auto-update did not install the release offered (yet)
-  const w = u.autoWait;
-  return w ? `Not installed by itself: ${w.why} · next try ${when(w.next)}` : "";
 }
 
 // ---------- tabs ----------
@@ -4504,7 +4499,7 @@ function showUpdate() {
   else if (u.ahead > 0) body = `<div class="warnbox bad">This copy has ${u.ahead} local commit(s) that are not in ${esc(u.newVersion)}. Only a fast-forward is safe, so the update will be refused.</div>` + body;
   else if (notNow) body = `<div class="warnbox">Not installed at once: ${esc(notNow)}.</div>` + body;
   if (u.autoResult && !u.autoResult.ok) body = `<div class="warnbox">${esc(u.autoResult.message)}</div>` + body;
-  if (autoWaitLine(u)) body = `<div class="warnbox">${esc(autoWaitLine(u))}</div>` + body;
+  if (updateJobs.waitLine(u, when)) body = `<div class="warnbox">${esc(updateJobs.waitLine(u, when))}</div>` + body;
   ask({title: "Update available", sub: updateSub(u), body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Update now", primary: true, onclick: runUpdate}], focus: "cancel"});
 }
 
@@ -4515,7 +4510,7 @@ function updateSub(u) {
 function installFound() {                               // Check for updates with auto-update on: Update now, at once
   const u = state.update;
   ask({title: `Installing ${u.newVersion}…`, sub: updateSub(u), buttons: []});
-  runUpdate();
+  runUpdate("wait");                                    // a release a running job uses waits: said, not asked
 }
 
 function progress(rows) {
@@ -4523,21 +4518,27 @@ function progress(rows) {
     `<li><span class="icon ${colour}">${ICON[icon]}</span><span>${text}</span></li>`).join("")}</ul>`;
 }
 
-async function runUpdate() {
+async function runUpdate(jobs = "ask") {               // jobs: when it changes what a running job uses (update.py hold())
   dialogBusy = true;
   $("dlgFoot").innerHTML = '<span class="left">Please keep this page open.</span>';
   const u = (state && state.update) || {};
   $("dlgBody").innerHTML = progress([["blue", "spinner", u.app ? "Downloading the new version and checking it…" : "Fetching the new version and fast-forwarding…"]]);
   let result;
   try {
-    const answer = await fetch("/api/update" + Q, {method: "POST"});
-    result = await answer.json();
+    result = await api.post("/api/update", {jobs});
   } catch (failure) {
     const release = u.newVersion || "<release>";
     result = {ok: false, message: u.app ? `The dashboard did not answer. Try again, or download ${release} from ${u.releaseUrl || "its release page"}`
                                         : `The dashboard did not answer. Try again, or by hand: git fetch --tags && git merge --ff-only ${release} && ./install.sh`};
   }
   const closeButton = () => { $("dlgFoot").innerHTML = PANEL ? '<button id="dlgClose" class="mi">Close<kbd>↵</kbd></button>' : '<button id="dlgClose" class="primary">Close</button>'; $("dlgClose").onclick = () => finish("close"); $("dlgClose").focus(); };
+  if (result.ask || result.waits) {                     // a running job uses what it changes: ask, or say why it waits
+    dialogBusy = false;
+    if (result.waits) { finish("close"); toast(result.message); return load(); }
+    const choice = await updateJobs.choose(result.ask, {ask, esc, panel: PANEL});
+    if (choice) ask({title: `Installing ${result.ask.release}…`, buttons: []});
+    return choice ? runUpdate(choice) : load();
+  }
   if (!result.ok || !result.updated) {
     dialogBusy = false;
     $("dlgTitle").textContent = "Update available";       // not "Installing …" any more
@@ -4581,7 +4582,7 @@ async function checkForUpdates() {
     const u = body.update || {};
     notNow = u.dirty && u.dirty.length || u.ahead > 0 ? null : body.notNow || null;   // those the dialog says itself
     if (state && body.ok && body.install && u.behind > 0) { $("toast").className = "toast"; installFound(); return; }
-    toast(body.ok ? (u.behind > 0 ? `Update available: ${u.newVersion}${notNow ? ` · not installed now: ${notNow}` : ""}`
+    toast(body.ok ? (u.behind > 0 ? (notNow ? body.message : `Update available: ${u.newVersion}`)
                                   : u.newVersion ? "You have the latest version" : `No release on ${u.ref} yet`)
                   : body.message || "Check failed", !body.ok);
   } catch (failure) {
@@ -4642,7 +4643,7 @@ const TOUR = [[
   {at: ["#eventsLog", "#actionsLog"], title: "The logs.", text: "Events log: what the watcher saw on GitHub. Actions log: what pr-watch did under your name. Both open in the Logs window."},
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},
   {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name: review passes, updates, settings changes."},
-  {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on. The app then restarts by itself within seconds: the page says so first, and what came after."},
+  {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on; one that changes the review machinery waits while a review runs, and Update asks first: finish on the old files, or stop. The app then restarts by itself within seconds: the page says so first, and what came after."},
   {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what each release changed; after an update it opens by itself."},
   {at: "#themeBtn", title: "Themes.", text: "Light, Dark, Auto (follows your Mac) and the colour themes. Your pick is kept: the app, the panel and the phone show it, also after a restart."},
   {at: "#coffeeBtn", title: "Support.", text: "How to thank the person who builds PR Watch; a click shows the details."},

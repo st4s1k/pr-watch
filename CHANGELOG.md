@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### An update waits only when it changes what a running job uses
+- **Changed** A release that changes only the app (the dashboard, the app itself) installs at once, also while
+  reviews run; the cards show each review's step again after the restart. Only a release that changes the review
+  machinery (bin/, skills/, launchd/) waits while a job runs: a review, a private review, a conflict pass, a recheck,
+  an open channel, a review run by hand.
+- **Added** Update asks first when it changes what a running review uses: Changes, Running, then finish on the old
+  version (default: the update installs now, the review ends on the old files, kept in the state folder until then)
+  or stop (as Stop on the card). The menu-bar panel asks the same in its rows.
+- **Changed** With auto-update on, Check for updates says at once why such a release waits ("v1.57.0 found · not
+  installed now: it changes the review machinery while the review of api #212 runs · it installs when that ends, or
+  press Update"), and the Update button's hover says when it installs by itself.
+- **Changed** Each background session calls pr-watch's scripts through a link of its own in the state folder
+  (jobs/), so an update can keep a running review on the version it started with; links and kept versions go once
+  their sessions end.
+
 ## v1.62.1 · 2026-10-03
 
 ### Red buttons look like Power

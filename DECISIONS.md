@@ -560,10 +560,23 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "I wanna see the update what's new page open when app restarts from an update", then "allow
   to check a box in the what's new to "don't show anymore" or something like that".
 - **With auto-update on, Check for updates installs what it finds at once**, on the Update button's safe path. When
-  that is not safe now (a review or another update runs, local changes, diverged) it says why and the Update button
-  stays.
+  that is not safe now (it changes what a running job uses, another update runs, local changes, diverged) it says why
+  in its own line and the Update button stays.
   Why: the maintainer: "if I press check updates with autoupdate on, I want it to autoupdate, not show the update
-  button".
+  button"; the exception: "check for updates should not auto update in that case, if it stops running jobs, it
+  should inform the user why".
+- **An update waits only when it changes what a running job uses.** Job files are `bin/`, `skills/`, `launchd/`
+  (`bin/jobfiles.py`, one list, a test holds every tracked file to one group); the rest is the app's. App files only:
+  it installs at once, also while reviews run. Job files while a job runs (a pass, a private review, a conflict pass,
+  a recheck, an open channel, a review run by hand): the automatic update and Check for updates wait and say why;
+  **Update** asks first, finish (default: the jobs end on the old version, kept in `<state_dir>/app-old/<version>/`)
+  or stop (as Stop on the card). Each background session calls pr-watch's scripts through a link of its own,
+  `<state_dir>/jobs/<session id>/`, which the update points at the kept copy (the simpler of the spec's two ways: no
+  prompt or list changes after a session starts). A review run by hand and a channel's watch call the installed
+  files: their row says they go on with the new ones.
+  Why: the maintainer: "if the update is affecting the background job, show update button, if it is desktop app
+  improvement only, and the app can pick up the jobs again and display their status/progress, then it's ok to
+  restart", then "unclear what will happen if I press update during that edge case".
 - **With auto-update on, a new release is never announced as "Update available"; one that waits says why.** The
   automatic update sends the one notification (updated, or refused and why). One that cannot install now (a review
   runs, a download that failed its checks) says why on Update's tooltip and dialog with its next try, writes one
@@ -724,7 +737,8 @@ shipped is in `CHANGELOG.md`.
   JS and CSS (today about 440 KB, the goal 120 KB) may only shrink; a build that makes a budget worse needs a line
   here, then `python3 tests/test_architecture.py --raise <count>`.
   Raised once by about 3 KB for the Mac app's feel (`native.js`, `native.css`: every page, also the logs and the
-  setup), which is what that item is.
+  setup), which is what that item is; and by about 5 KB for the Update dialog that names the running jobs
+  (`ui/updatejobs/`): a component is always served (the gallery shows it), and the dialog must open at once.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

@@ -1,0 +1,10 @@
+/* Update jobs: what Update does to the jobs that run (ui/updatejobs/updatejobs.js). Flat selectors: the app's lowest
+   macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .ujobs { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-s) var(--space-m); align-items: baseline; margin: var(--space-xs) 0 var(--space-m); }
+  .ujobs .k { color: var(--muted); }
+  .ujobs label.k { color: var(--text); display: flex; align-items: baseline; gap: var(--space-s); white-space: nowrap; }
+  .ujobs .line { display: block; }
+  .ujobs .meta { color: var(--muted); font-size: var(--text-s); }
+  .ujobs-frame { padding: var(--space-s) var(--space-m); max-width: 560px; }   /* the gallery's frame */
+}

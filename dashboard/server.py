@@ -155,12 +155,14 @@ keeps it up while someone looks at it.
     POST /api/update/check fetches the upstream branch and its release tags now (bin/update.py check) and returns
                            the update info; a new release found this way needs no notification (the person saw
                            it). With auto_update on and a newer release: "install": true (the page then
-                           installs it through POST /api/update), or "notNow": why not now (a review or an update
-                           runs, local changes, diverged), and the Update button stays. The server also looks once when it starts, unless update_check_interval is 0 (in
+                           installs it through POST /api/update), or "notNow": why not now (it changes what a running
+                           job uses, an update runs, local changes, diverged), and the Update button stays. The server also looks once when it starts, unless update_check_interval is 0 (in
                            Manual too); the watcher announces what that finds, at its next start (also in
                            Manual).
     POST /api/update       fast-forwards this repo to the newest release (bin/update.py apply; the desktop app:
-                           swaps in the release's app), then restarts on the same port and token
+                           swaps in the release's app), then restarts on the same port and token. {"jobs": what to do
+                           when it changes what a running job uses: "ask" (default: "ask" in the answer, what the page
+                           asks), "wait", "finish" (they end on the old files) or "stop" (the passes stopped as by Stop first)}
     GET  /api/setup/state  what the wizard needs: checks, gh hosts, current config, paths,
                            "app": true in the desktop app (it has no Desktop app to build), "watcherElsewhere": the
                            job of this config's LaunchAgent when it runs another copy (Install moves it here), and in
@@ -352,6 +354,7 @@ cache_lock = threading.Lock()
 refreshing = threading.Lock()
 START_HEAD = None                                    # the commit (the app: the version) this server's code came from
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
+UPDATE_JOBS = ("ask", "wait", "finish", "stop")         # POST /api/update: when it changes what a running job uses
 LOCAL_ONLY = ("/setup", "/api/setup/", "/api/update",   # never from the phone: the setup, uninstall and update,
               "/api/terminal/", "/api/config/rollback",   # a review session's terminal, Undo last save,
               "/gallery")                              # and the component gallery
@@ -3590,24 +3593,13 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"ok": False, "errors": {"_": str(failure)[:200]}}
             self.send(200 if result.get("ok") else 400, result)
             return
-        if path == "/api/update/check":
-            install, later = False, None
+        if path == "/api/update/check":                 # a look also with a config.json that does not parse, no install
             try:
-                config = settings_now()             # a look also with a config.json that does not parse, no install
-                info = update.check(config, write=not DRY_RUN, seen=True)
-                ok, message = not info.get("error"), info.get("error") or (
-                    f"{info['newVersion']} is available" if info.get("behind")
-                    else "up to date" if info.get("newVersion") else f"no release on {info.get('ref')} yet")
-                if ok and info.get("behind") and config.get("auto_update"):   # the page installs it at once
-                    broken = prwatch.config_broken()   # its setup step after the swap reads config.json
-                    later = f"{broken}: Undo last save first" if broken else update.not_now(config, info)
-                    install = not later
-                    message += f"; not installed now: {later}" if later else "; installing it now"
+                answer = update.look_now(settings_now(), prwatch.config_broken(), write=not DRY_RUN)
             except Exception as failure:
-                ok, message = False, f"check failed: {str(failure)[:200]}"
+                answer = {"ok": False, "message": f"check failed: {str(failure)[:200]}", "install": False, "notNow": None}
                 report("updates", "error", f"Update check failed: {failure}", traceback.format_exc())
-            self.send(200 if ok else 500, {"ok": ok, "message": message, "install": install, "notNow": later,
-                                           "update": update_info()})
+            self.send(200 if answer["ok"] else 500, dict(answer, update=update_info()))
             return
         if path == "/api/refs/fetch":
             try:
@@ -3639,7 +3631,7 @@ class Handler(BaseHTTPRequestHandler):
             broken = prwatch.config_broken()
             try:
                 result = {"ok": False, "message": f"Not updated: {broken}. Undo last save first."} if broken \
-                    else update.apply(prwatch.load())
+                    else update.apply(prwatch.load(), jobs=request["jobs"] if request.get("jobs") in UPDATE_JOBS else "ask")
             except Exception as failure:
                 result = {"ok": False, "message": f"update failed: {str(failure)[:200]}"}
                 report("updates", "error", f"Update failed: {failure}", traceback.format_exc())

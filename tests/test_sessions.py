@@ -1450,12 +1450,14 @@ class Background(unittest.TestCase):
         prompt, session = run["args"][0], run["args"][run["args"].index("--session-id") + 1]
         self.assertTrue(prompt.startswith("Review PR 215 of acme/api (https://github.com/acme/api/pull/215) with the "
                                           "pr-review skill: one pass, then stop."), prompt)
-        self.assertIn(f"Start the pass in one call: {REPO}/bin/watch-prs.py start-pass api 215 {session} (", prompt)
-        self.assertIn(f"End it in one call: {REPO}/bin/watch-prs.py end-pass api 215 {session} <the head start-pass "
+        here = os.path.join(self.box.state, "jobs", session, os.path.basename(REPO), "bin")   # its link (jobfiles)
+        self.assertEqual(os.path.realpath(here), os.path.realpath(os.path.join(REPO, "bin")))
+        self.assertIn(f"Start the pass in one call: {here}/watch-prs.py start-pass api 215 {session} (", prompt)
+        self.assertIn(f"End it in one call: {here}/watch-prs.py end-pass api 215 {session} <the head start-pass "
                       "printed>", prompt)
-        self.assertIn(f"{REPO}/bin/watch-prs.py release api 215 {session}. That tells pr-watch", prompt)
-        self.assertIn(f"pr-watch's scripts, written exactly so in each call: {REPO}/bin/watch-prs.py, "
-                      f"{REPO}/bin/review-status.py and {REPO}/bin/refs.py.", prompt)
+        self.assertIn(f"{here}/watch-prs.py release api 215 {session}. That tells pr-watch", prompt)
+        self.assertIn(f"pr-watch's scripts, written exactly so in each call: {here}/watch-prs.py, "
+                      f"{here}/review-status.py and {here}/refs.py.", prompt)
         self.assertIn(f"Write files only in {self.box.home}/tickets (the review record) and "
                       f"{self.box.state}/background/pr-watch-api-215 (the status file", prompt)
         self.assertEqual(run["args"][run["args"].index("--permission-mode") + 1], "dontAsk", "off the list: refused")
@@ -1467,13 +1469,13 @@ class Background(unittest.TestCase):
         self.assertEqual([tool for tool in tools if tool.startswith("Bash(rm ")],
                          [f"Bash(rm {self.box.state}/background/pr-watch-api-215/*)"], "and deleting only there")
         self.assertFalse([tool for tool in tools if tool.startswith("Bash(") and not tool.startswith(
-            ("Bash(gh ", "Bash(git ", f"Bash({REPO}/bin/", f"Bash({self.box.home}/.claude/skills/",
+            ("Bash(gh ", "Bash(git ", f"Bash({here}/", f"Bash({self.box.home}/.claude/skills/",
              "Bash(~/.claude/skills/", "Bash(rm "))], tools)
         self.assertIn(f"the status file, {self.box.state}/background/pr-watch-api-215/status,", prompt)
         self.assertIn("each call is one command with its values written in", prompt)
         self.assertIn('Every Bash description is "<what it does> — to <why>", the why being what you want to know, '
                       "never what you found", prompt, "said where the session reads it first, not deep in the skill")
-        hook = {"type": "command", "command": f"{REPO}/bin/background.py why"}
+        hook = {"type": "command", "command": f"{here}/background.py why"}
         self.assertEqual(json.loads(run["args"][run["args"].index("--settings") + 1]),
                          {"hooks": {"PreToolUse": [{"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit", "hooks": [hook]}]}})
         mine = os.path.join(self.box.home, ".claude", "settings.json")
@@ -3726,7 +3728,7 @@ class SelfReviewRecord(unittest.TestCase):
     def test_the_list_lets_it_read_github_and_write_only_its_findings(self):
         import selfreview
         state = "/Users/me/Library/Application Support/PR Watch/state"
-        rules = selfreview.allowed_tools({"state_dir": state}, "api", background.spelled)
+        rules = selfreview.allowed_tools({"state_dir": state}, "api", background.spelled, "/x/bin")
         bash = [rule[5:-1] for rule in rules if rule.startswith("Bash(")]
         allowed = lambda command: any(fnmatch.fnmatchcase(command, rule) for rule in bash)
         for command in ("gh pr view 199 -R acme/api", "gh pr diff 199 -R acme/api", "gh pr checks 199 -R acme/api",
@@ -4146,14 +4148,14 @@ class SessionSteps(unittest.TestCase):
 
     def test_the_list_has_the_skills_spellings_and_rm_only_in_its_own_folder(self):
         own = "/Users/me/Library/Application Support/PR Watch/state/background/pr-watch-api-215"
-        tools = background.allowed_tools({"tickets_dir": "/Users/me/tickets"}, own)
+        tools = background.allowed_tools({"tickets_dir": "/Users/me/tickets"}, own, "/x/bin")
         skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
         for rule in (f"Bash({skills}/pr-review/config.sh *)", "Bash(~/.claude/skills/pr-review/config.sh *)",
                      f"Bash({skills}/jira-ticket/*)", "Bash(~/.claude/skills/jira-ticket/*)"):
             self.assertIn(rule, tools)
         self.assertEqual([tool for tool in tools if tool.startswith("Bash(rm")],
                          [f"Bash(rm '{own}'/*)", f'Bash(rm "{own}"/*)'], "its own folder, as a shell spells it")
-        plain = background.allowed_tools({"tickets_dir": "/t"}, "/state/background/pr-watch-web-7")
+        plain = background.allowed_tools({"tickets_dir": "/t"}, "/state/background/pr-watch-web-7", "/x/bin")
         self.assertEqual([tool for tool in plain if tool.startswith("Bash(rm")],
                          ["Bash(rm /state/background/pr-watch-web-7/*)"])
         self.assertFalse([tool for tool in tools if tool in ("Bash(rm *)", "Bash(*)", "Bash", "Edit", "Write")])
@@ -4228,7 +4230,7 @@ class SessionSteps(unittest.TestCase):
         self.assertIn("never `ls` or `find`", background_part[:2000])
         self.assertNotRegex(text, r"`(ls|find)` before", "no step tells a session to list a folder with ls")
         self.assertIn("a record of this head: the Grep tool", background_part[:3000], "not the shell grep of a glob")
-        self.assertNotIn("Bash(ls", " ".join(background.allowed_tools({"tickets_dir": "/t"}, "/state/b")))
+        self.assertNotIn("Bash(ls", " ".join(background.allowed_tools({"tickets_dir": "/t"}, "/state/b", "/x/bin")))
 
     def test_each_step_is_on_the_list_as_the_prompt_spells_its_paths(self):
         """The desktop app's paths have a space: a script path a session builds from a folder ('<bin>'/refs.py)
@@ -4236,10 +4238,9 @@ class SessionSteps(unittest.TestCase):
         app = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
         own = "/Users/me/Library/Application Support/PR Watch/state/background/pr-watch-api-215"
         config = {"tickets_dir": "/Users/me/tickets", "auto_review": {"session_minutes": 30, "stay_open_minutes": 30}}
-        with mock.patch.object(background, "HERE", app):
-            prompt = background.prompt_of(config, {"name": "api", "repo": "acme/api", "host": "github.com"}, 215,
-                                          "b1b2b3b4-0000-4000-8000-000000000215", own)
-            rules = [tool[5:-1] for tool in background.allowed_tools(config, own) if tool.startswith("Bash(")]
+        prompt = background.prompt_of(config, {"name": "api", "repo": "acme/api", "host": "github.com"}, 215,
+                                      "b1b2b3b4-0000-4000-8000-000000000215", own, app)
+        rules = [tool[5:-1] for tool in background.allowed_tools(config, own, app) if tool.startswith("Bash(")]
         given = {f"<{name}>": f"'{app}/{name}'" for name in ("watch-prs.py", "review-status.py", "refs.py")}
         given["<status-file>"] = f"'{own}'/status"
         for key, path in given.items():

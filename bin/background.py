@@ -153,6 +153,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import channel  # noqa: E402
 import conflicts  # noqa: E402
+import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 import refs  # noqa: E402
 import selfreview  # noqa: E402
@@ -693,18 +694,13 @@ def spelled(path):
     return [path] if quoted == path else [quoted, f'"{path}"']
 
 
-def scripts():
-    """pr-watch's scripts a session runs: watch-prs.py, review-status.py and refs.py."""
-    return [os.path.join(HERE, name) for name in ("watch-prs.py", "review-status.py", "refs.py")]
-
-
-def allowed_tools(config, own):
-    """The fixed list a session may use without asking: the skill, reading files, gh, git, pr-watch's own scripts,
-    the skills' helpers (also as ~/.claude/skills/..., as the skills write them), writing only in the review record
-    folder (tickets_dir) and the session's own folder, and rm only there (the skill stops its status loop so)."""
+def allowed_tools(config, own, here):
+    """The fixed list a session may use without asking: the skill, reading files, gh, git, pr-watch's own scripts (in
+    `here`, its link's bin: jobfiles.link()), the skills' helpers (also as ~/.claude/skills/..., as the skills write
+    them), writing only in the review record folder (tickets_dir) and the session's own folder, and rm only there."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob", "TaskStop", "Bash(gh *)", "Bash(git *)"]
-            + [f"Bash({start} *)" for path in scripts() + [f"{skills}/pr-review/config.sh"] for start in spelled(path)]
+            + [f"Bash({start} *)" for path in jobfiles.scripts(here) + [f"{skills}/pr-review/config.sh"] for start in spelled(path)]
             + ["Bash(~/.claude/skills/pr-review/config.sh *)"]
             + [f"Bash({folder}/jira-ticket/*)" for folder in (skills, "~/.claude/skills")]
             + [f"Bash(rm {start}/*)" for start in spelled(own)]
@@ -731,10 +727,10 @@ def why_refusal(call):
     return "" if what.strip() and why and why[0].strip().lower() != "to" else prwatch.WHY_REFUSED
 
 
-def hook_settings():
-    """--settings for a session: its PreToolUse hook (`background.py why`), for this session only: on Bash (a why
-    in each description) and on every edit (no change while a newer review of its PR runs: newer_refusal())."""
-    hook = {"type": "command", "command": shlex.quote(os.path.join(HERE, "background.py")) + " why"}
+def hook_settings(here):
+    """--settings for a session: its PreToolUse hook (`background.py why`, in `here`), for this session only: on Bash
+    (a why in each description) and on every edit (no change while a newer review of its PR runs: newer_refusal())."""
+    hook = {"type": "command", "command": shlex.quote(os.path.join(here, "background.py")) + " why"}
     return json.dumps({"hooks": {"PreToolUse": [{"matcher": "|".join(("Bash",) + EDITS), "hooks": [hook]}]}})
 
 
@@ -765,16 +761,17 @@ def start(config, repo, entry, where, now, session=None):
         kill(name)
     private = bool(entry.get("private"))                  # your own PR: nothing goes to GitHub
     conflict = entry.get("conflict") if isinstance(entry.get("conflict"), dict) else None   # conflicts.py's short pass
-    prompt = conflicts.prompt(config, repo, number, session, name, own, private, limit, stay) if conflict \
-        else selfreview.prompt(config, repo, number, session, name, limit, stay) if private \
-        else prompt_of(config, repo, number, session, own)
-    tools = conflicts.allowed_tools(own, spelled) if conflict \
-        else selfreview.allowed_tools(config, repo["name"], spelled) if private else allowed_tools(config, own)
+    here = jobfiles.link(config, session)                 # its scripts: the version installed now, through an update
+    prompt = conflicts.prompt(config, repo, number, session, name, own, private, limit, stay, here) if conflict \
+        else selfreview.prompt(config, repo, number, session, name, limit, stay, here) if private \
+        else prompt_of(config, repo, number, session, own, here)
+    tools = conflicts.allowed_tools(own, spelled, here) if conflict \
+        else selfreview.allowed_tools(config, repo["name"], spelled, here) if private else allowed_tools(config, own, here)
     done = tmux("new-session", "-d", "-s", name, "-c", where, "-e", f"PR_WATCH_BACKGROUND={name}",
                 "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}", "-e", NO_BYTECODE,
                 claude, prompt, "--session-id", session,
                 "--name", f"{'conflict pass' if conflict else 'private review' if private else 'review'} {repo['name']} #{number}",
-                "--permission-mode", "dontAsk", "--settings", hook_settings(), *chosen(config), "--allowedTools", *tools,
+                "--permission-mode", "dontAsk", "--settings", hook_settings(here), *chosen(config), "--allowedTools", *tools,
                 *(["--disallowedTools", *selfreview.denied_tools()] if private and not conflict else []),
                 ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
     # claude can end; a session that ends keeps its last screen and exit status for settle() (last_screen())
@@ -798,10 +795,10 @@ def chosen(config):
     return given
 
 
-def prompt_of(config, repo, number, session, own):
-    """The session's prompt. A path with a space (the desktop app's) is quoted as in a shell, the scripts' as the list
-    spells them (spelled()): a session that writes them as given is not refused."""
-    watch, review_status, refs_py = (shlex.quote(path) for path in scripts())
+def prompt_of(config, repo, number, session, own, here):
+    """The session's prompt, its scripts in `here`. A path with a space (the desktop app's) is quoted as in a shell,
+    the scripts' as the list spells them (spelled()): a session that writes them as given is not refused."""
+    watch, review_status, refs_py = (shlex.quote(path) for path in jobfiles.scripts(here))
     return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session,
                          name=session_name(repo["name"], number), repo=repo["name"], watch=watch,
                          review_status=review_status, refs=refs_py, tickets=shlex.quote(config["tickets_dir"]),
@@ -1019,7 +1016,9 @@ def tick(config, needs, now=None, fresh=None):
         if json.dumps(sessions, sort_keys=True) != before:
             save_sessions(config, sessions)
         said += settle_reopened(config, now) if tool("tmux") else []
-        if (sessions or load(home(config, "reopened.json"), {})) and tool("tmux"):
+        reopened = load(home(config, "reopened.json"), {})    # the links of the sessions gone, the versions kept
+        jobfiles.prune(config, [*sessions.values(), *reopened.values()], now)
+        if (sessions or reopened) and tool("tmux"):
             keep_timer()
     with locked(home(config, "start")):                   # one start at a time: a cycle's, or Review now's; the
         return said + start_next(prwatch.reread(config), needs, now)   # switches as they are now, not at the check's start
@@ -1753,13 +1752,13 @@ def reopen(config, repo_name, number, now=None, first=None):
             kill(name)
         own = home(config, record.get("name") or session_name(repo_name, number))
         os.makedirs(own, exist_ok=True)
-        private = bool(record.get("private"))
-        tools = selfreview.allowed_tools(config, repo["name"], spelled) if private else allowed_tools(config, own)
+        private, here = bool(record.get("private")), jobfiles.link(config, record["session"])   # the version now
+        tools = selfreview.allowed_tools(config, repo["name"], spelled, here) if private else allowed_tools(config, own, here)
         done = tmux("new-session", "-d", "-s", name, "-c", record["where"], "-e", f"PR_WATCH_BACKGROUND={name}",
                     "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}",
                     "-e", NO_BYTECODE, claude, *([first] if first else []), "--resume", record["session"],
                     "--permission-mode", "dontAsk",
-                    "--settings", hook_settings(), *chosen(config), "--allowedTools", *tools,
+                    "--settings", hook_settings(here), *chosen(config), "--allowedTools", *tools,
                     *(["--disallowedTools", *selfreview.denied_tools()] if private else []))
         if done.returncode != 0:
             raise Nothing("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
@@ -1946,11 +1945,12 @@ def fresh_session(config, repo_name, number, prompt, now=None):
     if server_of(name):
         close_reopened(config, name) or kill(name)
     session = str(uuid.uuid4())
+    here = jobfiles.link(config, session)
     done = tmux("new-session", "-d", "-s", name, "-c", where, "-e", f"PR_WATCH_BACKGROUND={name}",
                 "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}", "-e", NO_BYTECODE,
                 claude, prompt, "--session-id", session, "--name", f"review {repo_name} #{int(number)} · channel",
-                "--permission-mode", "dontAsk", "--settings", hook_settings(), *chosen(config),
-                "--allowedTools", *selfreview.allowed_tools(config, repo_name, spelled),
+                "--permission-mode", "dontAsk", "--settings", hook_settings(here), *chosen(config),
+                "--allowedTools", *selfreview.allowed_tools(config, repo_name, spelled, here),
                 "--disallowedTools", *selfreview.denied_tools())
     if done.returncode != 0:
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))

@@ -39,6 +39,7 @@ def section(version, day, *changes):
 
 V100 = section("v1.0.0", "2030-01-01", ("The first release", "The start."))
 V110 = section("v1.1.0", "2030-01-02", ("A test change", "A thing for the test."))
+BY_HAND = "it changes the review machinery while a review run by hand runs"   # a release that changes job files
 V120 = section("v1.2.0", "2030-01-03", ("Another change", "One more thing."), ("A third change", "And another."))
 NEXT = section(None, None, ("Not released yet", "Something on main only."))
 
@@ -67,10 +68,14 @@ class Copies(unittest.TestCase):
     def git(self, where, *args):
         return subprocess.run(GIT + ["-C", where, *args], check=True, capture_output=True, text=True).stdout.strip()
 
-    def commit(self, message, *sections, tag=None, push=False):
-        """A commit in src whose CHANGELOG.md has these sections on top of the ones from before releases."""
+    def commit(self, message, *sections, tag=None, push=False, jobs=False):
+        """A commit in src whose CHANGELOG.md has these sections on top of the ones from before releases; `jobs`: it
+        changes a job file too (bin/, bin/jobfiles.py), not only the app's."""
         with open(os.path.join(self.src, "CHANGELOG.md"), "w") as out:
             out.write(HEADER + "".join(sections) + OLD)
+        if jobs:
+            with open(os.path.join(self.src, "bin", "jobs-marker.txt"), "w") as out:
+                out.write(message + "\n")
         self.git(self.src, "add", "-A")
         self.git(self.src, "commit", "-q", "-m", message)
         if tag:
@@ -112,7 +117,7 @@ class ReviewLoops(unittest.TestCase):
     """What counts as a review running, for the automatic update: only a status loop, never a process that names it."""
 
     def test_only_python_running_the_status_script_counts(self):
-        import update
+        import jobfiles
         app = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
         prompt = f"Review PR 7 ... keep the lock current with {app}/review-status.py ... --name review web #7"
         listing = "\n".join([
@@ -124,14 +129,14 @@ class ReviewLoops(unittest.TestCase):
             "/usr/bin/python3 /Users/me/pr-watch/bin/review-status.py acme/api 3 9002 /tmp/s2",
             "/usr/bin/python3 /Users/me/pr-watch/bin/watch-prs.py check",
         ])
-        loops = update.review_loops(listing)
+        loops = jobfiles.review_loops(listing)
         self.assertEqual([line.split()[-3] for line in loops], ["7", "3"])
-        self.assertEqual(update.review_loops(listing.replace("review-status.py acme", "watch-prs.py acme")), [])
+        self.assertEqual(jobfiles.review_loops(listing.replace("review-status.py acme", "watch-prs.py acme")), [])
 
     def test_a_pattern_matches_the_start_of_a_command(self):
-        import update
+        import jobfiles
         listing = "/bin/sleep 97531\n/bin/zsh -c sleep 97531\n/usr/bin/sleep 1"
-        self.assertEqual(update.review_loops(listing, "sleep 97531"), ["/bin/sleep 97531"])
+        self.assertEqual(jobfiles.review_loops(listing, "sleep 97531"), ["/bin/sleep 97531"])
 
 
 def untagged(text):
@@ -205,7 +210,7 @@ class AutoUpdate(Copies):
 
     def setUp(self):
         super().setUp()
-        self.v11 = self.commit("v2", V110, V100, tag="v1.1.0")
+        self.v11 = self.commit("v2", V110, V100, tag="v1.1.0", jobs=True)
         self.head = self.commit("after v2", NEXT, V110, V100, push=True)
         self.box.edit_config(lambda c: c.update(update_check_interval=300))
 
@@ -368,9 +373,9 @@ class AutoUpdate(Copies):
         self.assertNotIn("update available", self.box.state_file("events.log"))
         waits = [line for line in self.box.state_file("actions.log").splitlines() if "not now" in line]
         self.assertEqual([line.split(" ", 1)[1] for line in waits],
-                         ["pr-watch auto-update of v1.1.0 not now: a review is running"], "written once")
+                         [f"pr-watch auto-update of v1.1.0 not now: {BY_HAND}"], "written once")
         wait = self.update_py("status")["autoWait"]
-        self.assertEqual((wait["release"], wait["why"]), ("v1.1.0", "a review is running"))
+        self.assertEqual((wait["release"], wait["why"], wait["jobs"]), ("v1.1.0", BY_HAND, ["a review run by hand"]))
         with open(self.box.config) as source:
             every = json.load(source)["check_interval"]
         self.assertEqual((datetime.strptime(wait["next"], "%Y-%m-%dT%H:%M:%SZ")
@@ -580,7 +585,9 @@ class AutoUpdate(Copies):
             review.kill()
             review.wait()
         self.assertEqual((code, answer["install"], answer["notNow"], answer["message"]),
-                         (200, False, "a review is running", "v1.1.0 is available; not installed now: a review is running"))
+                         (200, False, BY_HAND, f"v1.1.0 found · not installed now: {BY_HAND} · it installs when that ends, "
+                                               "or press Update"))
+        self.assertEqual(answer["update"]["autoWait"]["jobs"], ["a review run by hand"], "the Update button's hover")
         self.assertEqual(answer["update"]["behind"], 1, "the Update button stays")
         code, answer = Client(base, token).call("/api/update/check", {})
         self.assertEqual((code, answer["install"], answer["notNow"], answer["message"]),
@@ -699,6 +706,88 @@ class AutoUpdate(Copies):
         pid = self.box.wait_for(restarted)
         os.killpg(pid, signal.SIGTERM)
         self.box.wait_for(lambda: not alive(pid))
+
+class JobsUpdate(Copies):
+    """An update waits only when it changes what a running job uses (bin/jobfiles.py). The remote has v1.1.0, the
+    installed copy runs v1.0.0, and a review runs here by hand (its status loop: PR_WATCH_REVIEW_PATTERN)."""
+    PATTERN = "sleep 97541"
+
+    def setUp(self):
+        super().setUp()
+        self.box.edit_config(lambda c: c.update(update_check_interval=300, auto_update=True))
+        review = subprocess.Popen(["/bin/sleep", "97541"])
+        self.addCleanup(lambda: (review.kill(), review.wait()))
+
+    def release(self, jobs):
+        self.v11 = self.commit("v2", V110, V100, tag="v1.1.0", push=True, jobs=jobs)
+
+    def head(self):
+        return self.git(self.installed, "rev-parse", "HEAD")
+
+    def test_a_release_of_app_files_only_installs_while_a_review_runs(self):
+        """The maintainer: "if it is desktop app improvement only ... then it's ok to restart"."""
+        self.release(jobs=False)
+        self.cycle(PR_WATCH_REVIEW_PATTERN=self.PATTERN)
+        self.assertEqual(self.head(), self.v11, self.box.state_file("actions.log"))
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, "app-old")), "nothing kept: nothing it uses changed")
+        _, base, token = self.box.start_server(repo=self.installed, env={"PR_WATCH_REVIEW_PATTERN": self.PATTERN})
+        self.assertIsNone(Client(base, token).call("/api/status")[1]["update"].get("autoWait"))
+
+    def test_check_for_updates_installs_a_release_of_app_files_only_while_a_review_runs(self):
+        self.release(jobs=False)
+        _, base, token = self.box.start_server(repo=self.installed, env={"PR_WATCH_REVIEW_PATTERN": self.PATTERN})
+        code, answer = Client(base, token).call("/api/update/check", {})
+        self.assertEqual((code, answer["install"], answer["notNow"]), (200, True, None), answer)
+
+    def test_update_asks_first_then_installs_and_the_review_ends_on_the_old_files(self):
+        """Update while a review runs and the release changes the review machinery: the answer is what the page asks;
+        "finish" installs, keeps v1.0.0 in the state folder and points the running sessions' links at it; once their
+        sessions are gone, the links and the kept copy go."""
+        self.release(jobs=True)
+        link = os.path.join(self.box.state, "jobs", "s1", "installed")      # a session's, as jobfiles.link() makes it
+        os.makedirs(os.path.dirname(link))
+        os.symlink(self.installed, link)
+        os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)
+        with open(os.path.join(self.box.state, "background", "sessions.json"), "w") as out:   # its pass runs
+            json.dump({"pr-watch-api-212": {"name": "pr-watch-api-212", "repo": "api", "pr": 212, "session": "s1"}}, out)
+        proc, base, token = self.box.start_server(repo=self.installed, env={"PR_WATCH_REVIEW_PATTERN": self.PATTERN,
+                                                                            "PR_WATCH_APPLY_DRY": "1"})
+        client = Client(base, token)
+        code, answer = client.call("/api/update", {})
+        self.assertEqual((code, answer["ask"]), (409, {"release": "v1.1.0", "from": "v1.0.0",
+                                                       "changes": ["review machinery (bin/, skills/)", "app"],
+                                                       "running": ["api #212 · review", "by hand · review run by hand"
+                                                                   " · goes on with the new files"]}), answer)
+        self.assertEqual(self.head(), self.v1, "asked, nothing installed")
+        code, answer = client.call("/api/update", {"jobs": "finish"})
+        self.assertEqual((code, answer["to"], answer["restarting"]), (200, "v1.1.0", True), answer)
+        proc.wait(timeout=30)
+        kept = os.path.join(self.box.state, "app-old", "v1.0.0", "installed")
+        self.assertEqual((self.head(), os.readlink(link)), (self.v11, kept), "the running session: the old version")
+        self.assertTrue(os.path.isfile(os.path.join(self.installed, "bin", "jobs-marker.txt")))
+        self.assertFalse(os.path.exists(os.path.join(link, "bin", "jobs-marker.txt")), "its scripts: v1.0.0's")
+        through = self.box.run(["/usr/bin/python3", "-c", f"import sys; sys.path.insert(0, {os.path.join(link, 'bin')!r});"
+                                " import prwatch; print(prwatch.REPO_DIR, prwatch.APP)"]).stdout.split()
+        self.assertEqual(through, [link, "None"], "a script run through the link is that copy")
+        sys.path.insert(0, os.path.join(REPO, "bin"))
+        import jobfiles
+        later = datetime.now(timezone.utc) + timedelta(seconds=jobfiles.SETTLE + 60)
+        jobfiles.prune({"state_dir": self.box.state}, [{"session": "s1"}], later)
+        self.assertEqual(os.readlink(link), kept, "its session runs: kept")
+        jobfiles.prune({"state_dir": self.box.state}, [], later)
+        self.assertEqual([os.path.exists(path) for path in (os.path.dirname(link), kept)], [False, False])
+        self.box.wait_for(lambda: self.restarted(proc))
+        os.killpg(self.restarted(proc), signal.SIGTERM)
+
+    def restarted(self, proc):
+        """The pid of the dashboard the update started, once it runs."""
+        try:
+            with open(os.path.join(self.box.state, ".dashboard.json")) as run:
+                pid = json.load(run)["pid"]
+        except (OSError, ValueError, KeyError):
+            return None
+        return pid if pid != proc.pid else None
+
 
 class SkillSync(unittest.TestCase):
     """The installed skills (bin/skillsync.py): a copy of each in the state folder, linked from ~/.claude/skills, and
@@ -1123,7 +1212,7 @@ class InManual(Copies):
 
     def setUp(self):
         super().setUp()
-        self.v11 = self.commit("v2", V110, V100, tag="v1.1.0", push=True)
+        self.v11 = self.commit("v2", V110, V100, tag="v1.1.0", push=True, jobs=True)
         self.box.edit_config(lambda c: c.update(update_check_interval=21600))
         self.label = f"gui/{os.getuid()}/test.pr-watch.{self.box.id}"
         self.launchctl = self.box.env["PR_WATCH_LAUNCHCTL"]         # the fake one
@@ -1186,7 +1275,7 @@ class InManual(Copies):
             review.kill()
             review.wait()
         self.assertEqual((self.head(), self.texts(), self.saved()["autoWait"]["why"]),
-                         (self.v1, [], "a review is running"))
+                         (self.v1, [], BY_HAND))
         self.cycle(PR_WATCH_NOW=self.at(0.1))             # the next start, 5 min later: no full look due
         self.assertEqual(self.head(), self.v11)
         self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])

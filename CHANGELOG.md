@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.69.0 · 2026-10-04
 
 ### A channel never leaves a side waiting on nobody: leaving and closing are said in it and acknowledged
 - **Fixed** A new private review of your PR no longer ends the review session that joined its channel without a word:

@@ -1617,6 +1617,17 @@ class Pages(unittest.TestCase):
         self.assertEqual(reported[0][1], "dashboard")
         self.assertNotIn("page-started", told)
 
+    def test_a_page_whose_frame_cannot_draw_still_says_so(self):
+        """The page's frame is a component (ui/shell/): when the components' script fails, there is no cover to put the
+        line on; the start guard puts it alone at the top of the page, with Reload, and reports it."""
+        broken = "Object.defineProperty(window, 'pageShell', {value: 0, writable: false, configurable: false});"
+        page = self.page(before=self.START_FAKES + broken, ready="!!document.getElementById('startFailed')")
+        line, button, reported = page.js("[document.getElementById('startFailed').firstChild.textContent,"
+                                         " document.getElementById('startReload').textContent, reported.map(r => r.message)]")
+        self.assertTrue(line.startswith("The page could not start: "), line)
+        self.assertEqual((button, len(reported)), ("Reload", 1))
+        self.assertIsNone(page.js("document.getElementById('cover')"))
+
     def test_a_first_render_that_fails_keeps_the_start_line(self):
         """Its data came, and drawing it threw: the line stays, also when the cover's own timer draws it again."""
         page = self.page(before=self.START_FAKES + "window.badStatus = true;", ready="document.readyState === 'complete'")

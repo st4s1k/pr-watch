@@ -766,8 +766,8 @@ shipped is in `CHANGELOG.md`.
 - **Speed and weight are budgets, measured by tests.** Third-party code only vendored, each library ≤ 10 KB gzip and
   ≤ 15 KB together of what always loads; a bigger one loads only when it is used. The store tells a component only
   about its own slice, and it renders again only when that changed. The dashboard's render of its data ≤ 150 ms, a
-  change to one component ≤ 16 ms, the panel's render ≤ 80 ms (`tests/test_components.py`). The page's always-loaded
-  JS and CSS (today about 440 KB, the goal 120 KB) may only shrink; a build that makes a budget worse needs a line
+  change to one component ≤ 16 ms, the panel's render ≤ 80 ms (`tests/test_components.py`). The page as served, its
+  always-loaded JS, CSS and markup (today about 490 KB, the goal 120 KB), may only shrink; a build that makes a budget worse needs a line
   here, then `python3 tests/test_architecture.py --raise <count>`.
   Raised once by about 3 KB for the Mac app's feel (`native.js`, `native.css`: every page, also the logs and the
   setup), which is what that item is; and by about 5 KB for the Update dialog that names the running jobs
@@ -777,6 +777,9 @@ shipped is in `CHANGELOG.md`.
   and by about 5 KB for What's new's Earlier releases (`ui/whatsnew/`, with the release notes it took out of
   index.html): a component is always served, and the update dialog shows its notes at once; and by about 10 KB for
   the panel's picker menu (`ui/pickmenu/`, `ui/duration/`): a component is always served, and the menu opens at once.
+  The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
+  since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
+  14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

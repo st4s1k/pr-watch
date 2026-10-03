@@ -222,10 +222,11 @@ class Docs(unittest.TestCase):
             self.assertEqual(at, sorted(at), "in the overview's order")
 
     def test_every_control_of_the_header_is_named_on_its_page(self):
-        """Each button and switch of the header and the controls row (index.html, from <header> to the end of the
-        controls row) is named in bold on docs/using/header/README.md: a new control needs its words there."""
-        page = read("dashboard/index.html")
-        top = page.split("<header>", 1)[1].split('<div class="strip off"', 1)[0]
+        """Each button and switch of the header and the controls row (the page shell, ui/shell/shell.js, from
+        <header> to the end of the controls row) is named in bold on docs/using/header/README.md: a new control needs
+        its words there."""
+        page = read("dashboard/ui/shell/shell.js")
+        top = page.split("<header>", 1)[1].split("const notices = ", 1)[0]
         found = re.findall(r'<(?:button|label)\b[^>]*\bid="(\w+)"', top)
         self.assertEqual(sorted(found), sorted(HEADER), "a control with no words in HEADER, or one gone")
         text = read("docs/using/header/README.md")

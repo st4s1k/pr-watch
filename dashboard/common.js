@@ -179,6 +179,11 @@ const TIME_PRESETS = {                                  // [seconds, name in the
   update: [[0, "Off", "Off: no look by itself; Check for updates still works"], [300, "5 min", "Every 5 minutes"], [1800, "30 min", "Every 30 minutes"],
            [3600, "1 h", "Every hour"], [21600, "6 h", "Every 6 hours"], [86400, "1 day", "Once a day"]],
 };
+function leastBroken(rule, text) {                      // a number field's rule (setup.py RULES' least / off / most) it breaks, or ""
+  const number = Number(text);
+  return Number.isInteger(number) && (number >= rule.least || (rule.off && number === 0))
+    && (rule.most === undefined || number <= rule.most) ? "" : rule.rule;
+}
 function timeShown(seconds) {                           // {number, unit}: whole hours in h, else min to 0.1 (exact: no rounding)
   if (seconds >= 3600 && seconds % 3600 === 0) return {number: seconds / 3600, unit: 3600, exact: true};
   const minutes = Math.round(seconds / 6) / 10;

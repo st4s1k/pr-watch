@@ -696,14 +696,6 @@ body.panel .chip .next { display: inline-block; max-width: 100%; margin-left: 5p
 body.panel .every, body.panel #everyBtn { flex: none; white-space: nowrap; }   /* line 1 never wraps: buttons only */
 body.panel #everyBtn { font-weight: 550; }
 body.panel .ptool { position: relative; } body.panel .every { position: static; }   /* the menu: under the line, inside 300 px */
-/* the panel's menu: narrow, right-aligned under the joined shape, each interval list on one line ("manual 1m 5m …") */
-body.panel #everyMenu { left: auto; right: 10px; top: calc(100% - 2px); width: 236px; padding: 6px 8px 8px; border-radius: 8px; }
-body.panel #everyMenu .msec { padding: 4px 2px 2px; font-size: 10.5px; }
-body.panel #everyMenu .hours { gap: 6px; padding: 2px 2px 6px; align-items: center; }
-body.panel #everyMenu .ilist { display: flex; flex-wrap: nowrap; gap: 1px; padding: 0; }
-body.panel #everyMenu .ilist button { padding: 2px 6px; font-size: 11.5px; font-weight: 500; border-radius: 5px; }
-body.panel #everyMenu input { width: 40px !important; font-size: 11px !important; padding: 1px 0 !important; }
-body.panel #everyMenu .switch .track { transform: scale(.8); }
 body.panel #runBtn { flex: none; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 body.panel #runBtn svg { width: 11px; height: 11px; margin-right: 4px; }
 body.panel #runBtn[aria-disabled="true"] { background: var(--grey-bg); border-color: var(--grey-bg); color: var(--muted); filter: none; }
@@ -1356,7 +1348,7 @@ addEventListener("resize", () => { if (state) fitPower(); });
 
 function showHours(force) {                           // in the check menu; the from / to fields keep what is typed in them until it is saved
   const h = (state.autoReview || {}).hours;
-  if (!h) return;
+  if (!h || PANEL) return;                               // the panel's menu: ui/pickmenu
   const on = h.on !== false;                             // off: always working; the times are kept for when it goes on
   [["hoursFrom", h.from], ["hoursTo", h.to]].forEach(([id, value]) => { if (force || document.activeElement !== $(id)) $(id).value = value; });
   $("hoursOn").checked = on;
@@ -1375,14 +1367,17 @@ const hoursWait = () => {                              // outside the hours: "un
   const h = (state.autoReview || {}).hours || {};
   return h.on !== false && h.active === false ? String(h.text || "").replace(/^waits /, "") : "";
 };
-async function saveHours(e) {                          // on change (Enter or leaving the field, or the switch); a wrong time is refused
-  const on = $("hoursOn").checked;
-  const early = e && e.target === $("hoursOn") ? () => {  // the switch: shown at once, the server's answer follows
+function saveHours(e) {                                // on change (Enter or leaving the field, or the switch)
+  return putHours({from: $("hoursFrom").value.trim(), to: $("hoursTo").value.trim(), on: $("hoursOn").checked}, !!e && e.target === $("hoursOn"));
+}
+async function putHours(hours, switched) {             // the dashboard's menu or the panel's; a wrong time is refused
+  const early = switched ? () => {                     // the switch: shown at once, the server's answer follows
     const h = (state.autoReview || {}).hours;
-    if (h) Object.assign(h, {on}, on ? {text: ""} : {active: true, text: "always", window: "always"});   // on: its state follows
+    if (h) Object.assign(h, {on: hours.on}, hours.on ? {text: ""} : {active: true, text: "always", window: "always"});   // on: its state follows
   } : null;
-  const body = await act("hours", $("autoHours"), {from: $("hoursFrom").value.trim(), to: $("hoursTo").value.trim(), on}, early);
-  if (body && !body.ok && state) showHours(true);      // back to the hours in force
+  const body = await act("hours", PANEL ? $("everyMenu") : $("autoHours"), hours, early);
+  if (body && !body.ok && state) showHours(true);      // back to the hours in force (the panel's fields: ui/pickmenu)
+  return body;
 }
 
 function everyText(seconds) {                           // the chip's pill: "manual", "every 1m", "every 2m" (120 s from Settings), "every 1h"
@@ -1398,9 +1393,8 @@ function hoursShort(h) {                               // the pill's hours: "08�
   return /:00$/.test(h.from) && /:00$/.test(h.to) ? `${h.from.slice(0, 2)}–${h.to.slice(0, 2)}` : `${h.from}–${h.to}`;
 }
 function everyListsHtml(hours, every, after) {          // Working hours on: "inside" and "outside" lists, else one; each its own in force lit
-  const short = (s, name) => PANEL && s ? everyText(s).replace("every ", "") : name;   // the panel: "1m", one line a list
   const items = (isAfter, value) => EVERY.map(([s, name, title]) => `<button role="menuitem" tabindex="${s === value ? 0 : -1}" data-every="${s}"`   // Tab: each list's own
-    + `${isAfter ? ' data-after="1"' : ""}${s === value ? ' class="sel" aria-current="true"' : ""}${title ? ` title="${esc(title)}"` : ""}>${esc(short(s, name))}</button>`).join("");
+    + `${isAfter ? ' data-after="1"' : ""}${s === value ? ' class="sel" aria-current="true"' : ""}${title ? ` title="${esc(title)}"` : ""}>${esc(name)}</button>`).join("");
   const list = (id, head, isAfter, value) => `<div class="msec" id="${id}">${head}</div>`
     + `<div class="ilist" role="menu" aria-labelledby="${id}">${items(isAfter, value)}</div>`;
   if (!hoursShort(hours)) return list("everyOne", "check every", false, every);   // never outside the hours: one list
@@ -1421,6 +1415,7 @@ function renderPresets() {                             // the chip's pill says t
     + "\nThe menu sets the working hours too";
   $("everyBtn").setAttribute("aria-label", (night ? `After hours${until}: ` : "") + (shown ? `Check PRs ${everyText(shown)}` : "Manual checking")
     + (short && !night ? `, working hours ${hours.window}` : "") + ", change");
+  if (PANEL) { store.put("pickmenu", pickMenu.slice(hours, !!short, every, after, w.intervalRules)); return; }   // ui/pickmenu
   const lists = everyListsHtml(hours, every, after);
   if ($("everyLists").dataset.drawn !== lists) { $("everyLists").innerHTML = lists; $("everyLists").dataset.drawn = lists; }
 }
@@ -3347,6 +3342,7 @@ if (PANEL) {
   seg.className = "seg";                                // joined shape: the picker, then Check now at the far right edge
   seg.append($("everyPick"), $("runBtn"));
   $("panelTool").append($("powerBtn"), seg);
+  pickMenu.mount($("everyMenu"), putHours, (seconds, after) => { closeEveryMenu(true); setEvery(seconds, after); });
   $("panelStatus").append($("chip"));                   // line 2: the state in full
   $("dialog").className = "pask";                       // a question: inline under line 1, not the dashboard's dialog
   $("dialog").removeAttribute("aria-modal");
@@ -3862,10 +3858,7 @@ function broken(el) {                                   // the rule the field's 
   const text = given || String(getKey(cfgDefaults, el.dataset.key) ?? "");
   if (!text) return rule.required ? rule.rule : "";      // empty: its default, which is checked instead
   if (rule.match) return new RegExp(rule.match).test(text) ? "" : rule.rule;
-  if (rule.least === undefined) return "";
-  const number = Number(text);
-  return Number.isInteger(number) && (number >= rule.least || (rule.off && number === 0))
-    && (rule.most === undefined || number <= rule.most) ? "" : rule.rule;
+  return rule.least === undefined ? "" : leastBroken(rule, text);
 }
 function markField(el, text) {                          // its rule or what the server said, right under the field; "": fixed
   const box = el.closest(".field"), err = box.querySelector(".err");

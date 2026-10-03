@@ -271,6 +271,7 @@ function steps() {                                      // [name, draw] in order
 }
 function at(draw) { return steps().findIndex(([, d]) => d === draw); }   // a step's place (its number is one more)
 function render() {
+  const typing = document.activeElement, caret = typing && typing.id && typing.selectionStart;
   $("stepper").innerHTML = steps().map(([name], i) => `<button class="${i === step ? "on" : i < step ? "done" : ""}" data-step="${i}"><span class="n">${i < step ? "✓" : i + 1}</span>${esc(name)}</button>`).join("");
   document.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { if (!installing) { step = Number(b.dataset.step); render(); } });
   $("back").style.visibility = step === 0 || installing ? "hidden" : "visible";
@@ -278,6 +279,10 @@ function render() {
   $("uninstall").style.display = S.installed ? "" : "none";
   $("cancel").style.display = S.configured ? "" : "none";
   steps()[step][1]();
+  if (typing && typing.id && !typing.isConnected && $(typing.id)) {   // the field you type in, drawn again (the repos
+    $(typing.id).focus();                                              // list landing): still yours, caret kept
+    if (typeof caret === "number") $(typing.id).setSelectionRange(caret, caret);
+  }
 }
 function row(entry) {
   const later = ["setup", "install"].includes(entry.action);       // this wizard does it in a later step
@@ -397,7 +402,7 @@ function stepRepos() {
   };
   $("me").oninput = e => { a.me = e.target.value.trim(); };
   $("me").onchange = () => render();
-  $("filter").oninput = e => { window.repoQuery = e.target.value; const pos = e.target.selectionStart; render(); const f = $("filter"); f.focus(); f.setSelectionRange(pos, pos); };
+  $("filter").oninput = e => { window.repoQuery = e.target.value; render(); };
   document.querySelectorAll("[data-pick]").forEach(box => box.onchange = () => toggleRepo(box.dataset.pick, box.checked));
   document.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => toggleRepo(b.dataset.drop, false));
   $("addBtn").onclick = () => { const v = $("addName").value.trim(); if (/^[\w.-]+\/[\w.-]+$/.test(v)) toggleRepo(v, true); else toast("owner/name, e.g. acme/api", true); };

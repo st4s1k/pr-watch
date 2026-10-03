@@ -398,13 +398,13 @@ class OldRule(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.box.state, "phone.json")))
         self.box.stop(self.proc)
         self.proc, self.base, self.token = self.box.start_server(env=self.env)
-        self.box.wait_for(lambda: False, timeout=2)
+        self.box.within(lambda: False, 2)
         self.assertEqual(len(self.calls()), 2, "once")
 
     def test_a_rule_of_someone_elses_stays(self):
         self.start("http://127.0.0.1:9")
         self.assertTrue(self.box.wait_for(lambda: not self.config()["phone_access"], timeout=20))
-        self.box.wait_for(lambda: False, timeout=1)
+        self.box.within(lambda: False, 1)
         self.assertEqual(self.calls(), [["serve", "status", "--json"]])
 
 

@@ -492,19 +492,24 @@ def claim(config, repo, number, head, session, now=None):
             other = os.path.join(folder, name)
             if other != path and not prwatch.fresh(load(other), "at", prwatch.CLAIM_TTL, now):
                 os.remove(other)
-        for _ in range(3):
-            try:
-                handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-            except FileExistsError:
-                held = load(path)
-                if held.get("session") != session and prwatch.fresh(held, "at", prwatch.CLAIM_TTL, now):
-                    return False, held, None
-                taken = held if held.get("session") != session else None
-                os.remove(path)                           # expired (or ours again): take it over
-                continue
-            with os.fdopen(handle, "w") as out:
-                json.dump(mine, out)
-            return True, mine, taken
+        # written whole first, beside the folder: a reader never sees an empty claim, nor this copy
+        whole = os.path.join(os.path.dirname(folder), f".claim-{os.getpid()}.new")
+        with open(whole, "w") as out:
+            json.dump(mine, out)
+        try:
+            for _ in range(3):
+                try:
+                    os.link(whole, path)                  # fails when the file is there, as O_EXCL does
+                except FileExistsError:
+                    held = load(path)
+                    if held.get("session") != session and prwatch.fresh(held, "at", prwatch.CLAIM_TTL, now):
+                        return False, held, None
+                    taken = held if held.get("session") != session else None
+                    os.remove(path)                       # expired (or ours again): take it over
+                    continue
+                return True, mine, taken
+        finally:
+            os.remove(whole)
     raise SystemExit(f"could not write {path}")
 
 

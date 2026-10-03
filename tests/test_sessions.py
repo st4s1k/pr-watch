@@ -657,6 +657,12 @@ class ReviewLevels(unittest.TestCase):
     def posted(self):
         return [m for m in self.box.mutations() if m["method"] != "AUTH"]
 
+    def changed(self):
+        """What the pass changed on GitHub, without the status loop's refreshes of its lock (they come when they
+        come: on a busy Mac the first may land at any moment)."""
+        return [m for m in self.posted() if not (m["method"] == "PUT" and re.fullmatch(r".*/reviews/\d+", m["path"])
+                                                 and "reviewed:" not in m["fields"].get("body", ""))]
+
     def rules(self, **top):
         self.box.edit_config(lambda c: c.update(groups={"dotnet": ["Lena", "mia"]}, **top, rules=[
             {"repo": "acme/api", "group": "dotnet", "review_level": "comments"}]))
@@ -761,11 +767,11 @@ class ReviewLevels(unittest.TestCase):
         started = self.watch("start-pass", "api", "215", "session-a")
         self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
         self.assertIn("verdict: Approve by itself is off (set by global)", started.stdout)
-        before = len(self.posted())
+        before = len(self.changed())
         refused = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
         self.assertEqual(refused.returncode, 4, refused.stdout + refused.stderr)
         self.assertIn("Approve by itself is off (set by global)", refused.stdout)
-        self.assertEqual(len(self.posted()), before, "nothing posted, the lock still on")
+        self.assertEqual(len(self.changed()), before, "nothing posted, the lock still on")
         ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment")
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
         self.assertFalse([m for m in self.posted() if m["fields"].get("event") == "APPROVE"], "never an approval")
@@ -3412,8 +3418,8 @@ class NoSecondEntry(unittest.TestCase):
 
     def test_a_push_to_the_head_someone_else_s_pass_reads_is_not_shown(self):
         self.cycle(FAKE_CLAUDE="hang")                  # api #215's pass claims HEAD and waits
-        self.assertTrue(self.box.wait_for(lambda: os.listdir(os.path.join(self.box.state, "claims")), timeout=20,
-                                          step=0.1))
+        self.assertTrue(self.box.wait_for(lambda: self.python("prwatch.live_claims(config) and 1"), step=0.1),
+                        "its claim, written whole")         # the file comes a moment before what it holds
         line = f"PR 215 (2 lines): pushed 0000000 -> {HEAD[:7]}"
         said = self.python(f"background.queue(config, repo, 215, 2, 'auto', event={line!r})")
         self.assertEqual(said, [["api PR 215: pushed 2150000: the running review already reads it", None]])

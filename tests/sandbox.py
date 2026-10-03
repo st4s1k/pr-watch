@@ -41,6 +41,8 @@ import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 
+import browser                                        # its PATIENCE: how long any wait of a test may take
+
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 FAKE_BIN = os.path.join(TESTS, "fake-gh")
@@ -185,14 +187,22 @@ class Sandbox:
         if proc.stdout:
             proc.stdout.close()
 
-    def wait_for(self, check, timeout=30, step=0.25):
-        end = time.time() + timeout
-        while time.time() < end:
+    def wait_for(self, check, timeout=None, step=0.25):
+        """The check's first truthy value, as soon as it holds. A busy Mac (the suite at TEST_JOBS=6 and a build
+        beside it) runs everything slower, so a wait for something to happen gives up only after browser.PATIENCE
+        seconds, also when the test names less (a longer timeout counts); None then. Only within() says that
+        something did not happen in a time."""
+        return self.within(check, max(timeout or 0, browser.PATIENCE), step)
+
+    @staticmethod
+    def within(check, seconds, step=0.25):
+        """The check's first truthy value within exactly `seconds`, else None: for "nothing happens in that time"."""
+        end = time.time() + seconds
+        while True:
             value = check()
-            if value:
-                return value
+            if value or time.time() >= end:
+                return value or None
             time.sleep(step)
-        return None
 
     # ---------- reference repos: a local bare "remote" and a clone of it, as a person would have one ----------
     def git(self, folder, *args):
@@ -303,8 +313,9 @@ class Sandbox:
         with open(self.config) as source:
             data = json.load(source)
         change(data)
-        with open(self.config, "w") as out:
-            json.dump(data, out, indent=2)
+        with open(self.config + ".test.tmp", "w") as out:   # whole or not at all, as pr-watch saves it (under another
+            json.dump(data, out, indent=2)                # name): a dashboard or a watcher reading never sees half a file
+        os.replace(self.config + ".test.tmp", self.config)
 
     def background_on(self):
         """Background review sessions on: auto_review.background, and a pr-review skill in ~/.claude/skills (a stub:

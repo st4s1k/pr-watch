@@ -2363,7 +2363,7 @@ class BackgroundSessions(unittest.TestCase):
                          ("reviewing", 4, "reviewing"))
         before = pr(cards(stamp(utc(read) - timedelta(minutes=1))), "api", 214)   # the read is newer: GitHub's wins
         self.assertEqual((before["turn"], before["lock"]["step"]), ("reviewing", 4))
-        self.assertFalse(self.box.wait_for(      # the stamps are to the second: a read asked for would show by now
+        self.assertFalse(self.box.within(        # the stamps are to the second: a read asked for would show by now
             lambda: self.api.call("/api/status")[1]["fetchedAt"] != first["fetchedAt"], 2.5, 0.25), "no read asked for")
         ended = stamp(datetime.now(timezone.utc))               # now: after the read began
         data = cards(ended)

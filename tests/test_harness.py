@@ -8,12 +8,15 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
+import browser  # noqa: E402
 import parallel  # noqa: E402
 import sandbox  # noqa: E402
 from sandbox import Sandbox, alive  # noqa: E402
@@ -216,6 +219,63 @@ class Ports(unittest.TestCase):
         self.addCleanup(installed.close)
         _, base, _ = installed.start_server(env={"PR_WATCH_DASH_PORTS": ""})
         self.assertGreaterEqual(int(base.rsplit(":", 1)[1]), 49152)
+
+
+class BusyMac(unittest.TestCase):
+    """The queue item "the tests that fail only when the Mac is busy pass every time": what the harness itself does
+    so a test holds while the suite runs at TEST_JOBS=6 beside a build."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+
+    def test_a_config_edit_is_never_half_a_file_to_a_reader(self):
+        """A dashboard or a watcher of the test reads config.json whenever it likes: an edit that truncated, then
+        wrote, showed it an empty file now and then ("config.json does not parse" in Errors, settings gone)."""
+        seen, done = [], threading.Event()
+
+        def read():
+            while not done.is_set():
+                with open(self.box.config) as source:
+                    seen.append(source.read())
+
+        reader = threading.Thread(target=read)
+        reader.start()
+        try:
+            for n in range(300):
+                self.box.edit_config(lambda c: c.update(title="x" * (n % 50)))
+        finally:
+            done.set()
+            reader.join()
+        self.assertTrue(seen)
+        self.assertEqual([text for text in seen if not text.strip().endswith("}")], [], "only whole files")
+
+    def test_within_says_nothing_happened_in_its_time_and_wait_for_waits_longer(self):
+        started = time.time()
+        self.assertIsNone(self.box.within(lambda: False, 0.3, 0.05))
+        self.assertLess(time.time() - started, 5)
+        self.assertEqual(self.box.within(lambda: "now", 0.3), "now")
+        self.assertEqual(self.box.wait_for(lambda: "at once", timeout=1), "at once")
+        with mock.patch.object(browser, "PATIENCE", 0.4):   # a wait that names 0.1 s still waits PATIENCE
+            started = time.time()
+            self.assertIsNone(self.box.wait_for(lambda: False, timeout=0.1, step=0.05))
+            self.assertGreaterEqual(time.time() - started, 0.4)
+
+    @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
+    def test_a_chrome_that_dies_while_it_starts_is_started_again(self):
+        """Seen: "Chrome closed the pipe" in Browser() itself, three tests of one part in a row, on a busy Mac."""
+        tries = os.path.join(self.box.home, "chrome-tries")
+        fake = os.path.join(self.box.home, "chrome")
+        with open(fake, "w") as out:                      # the first start dies at once, the second is Chrome
+            out.write(f'#!/bin/sh\necho start >> "{tries}"\n[ "$(wc -l < "{tries}")" -gt 1 ] || exit 1\n'
+                      f'exec "{browser.CHROME}" "$@"\n')
+        os.chmod(fake, 0o755)
+        with mock.patch.object(browser, "CHROME", fake):
+            page = browser.Browser(self.box)
+        self.addCleanup(page.close)
+        self.assertEqual(page.js("1 + 1"), 2)
+        with open(tries) as source:
+            self.assertEqual(len(source.read().splitlines()), 2)
 
 
 if __name__ == "__main__":

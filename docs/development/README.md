@@ -29,6 +29,10 @@ TEST_JOBS=1 tests/run.sh          # one job at a time (about 7 min)
 - **The app**: `tests/test_app.py` builds the real app with `/usr/bin/swiftc` (skipped without it).
 - **The pages**: `tests/test_pages.py` runs the dashboard pages in headless Google Chrome (its own profile folder, a
   mock keychain); without Chrome they are skipped.
+- **A busy Mac**: a test waits for what it checks, never for a time. `box.wait_for(...)` and `page.wait(...)` return
+  as soon as it holds and give up only after 60 s; `box.within(check, seconds)` is for "nothing happens in that
+  time". A test that changes the page's state drops a read still on its way (`acted++`); config edits are written
+  whole, as pr-watch writes them. A Chrome that dies while it starts is started once more.
 
 ## Trying the pages by hand
 

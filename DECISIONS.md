@@ -602,6 +602,12 @@ shipped is in `CHANGELOG.md`.
   section gets its stop.
   Why: the maintainer: "dont forget to update the tour while adding/removing features"; parts shipped without a stop.
   Then: "the walkthrough guide needs to do the same" (cover the settings).
+- **A test waits for what it checks, never for a time, and holds on a busy Mac.** `box.wait_for` and `page.wait`
+  give up only after 60 s; `box.within` is the one way to say "nothing happens in that time"; files a running
+  dashboard or watcher reads are written whole; a test that sets the page's state drops a read on its way. A failed
+  suite names each failed test and its first error line in queue.log.
+  Why: 39 suite runs in two days needed a rerun of about 10 min each, all for tests that passed alone (the maintainer
+  agreed to fix them, 2026-10-03).
 - **Full test runs happen in a frozen copy (`../pr-watch-test`); building goes on in `../pr-watch-dev`.**
   Why: the full run takes minutes; the build should not wait for it, and edits must not change the files under test.
 - **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.

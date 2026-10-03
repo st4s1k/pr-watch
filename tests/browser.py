@@ -26,46 +26,69 @@ class BrowserError(RuntimeError):
     pass
 
 
+# A busy Mac (the suite at TEST_JOBS=6 and a build beside it) answers slower: Chrome gets this long for one answer
+# and a page this long for what a test waits for. Both return as soon as they have it; only a failure waits it out.
+ANSWER = 90
+PATIENCE = 60
+STARTS = 2
+
+
 class Browser:
     def __init__(self, box, width=1240, height=900, gpu=True):
         """gpu=False draws without the GPU: the same pixels every time (the README pictures)."""
-        self.box, self.next_id, self.buffer, self.session = box, 0, b"", None
+        self.box, self.size, self.gpu = box, (width, height), gpu
+        self.proc = self.writer = self.reader = None
+        for tries_left in reversed(range(STARTS)):        # a busy Mac: Chrome may die or stay mute while it starts
+            try:
+                self.start()
+                return
+            except BrowserError:
+                self.close()
+                if not tries_left:
+                    raise
+            except BaseException:
+                self.close()
+                raise
+
+    def start(self):
+        """One Chrome with one page, attached; BrowserError when it does not come up."""
+        self.next_id, self.buffer, self.session = 0, b"", None
+        width, height = self.size
         to_chrome, self.writer = os.pipe()                # Chrome reads commands on its fd 3 ...
         self.reader, from_chrome = os.pipe()              # ... and answers on its fd 4
         args = [CHROME, "--headless=new", "--remote-debugging-pipe", "--use-mock-keychain", "--password-store=basic",
-                f"--user-data-dir={tempfile.mkdtemp(prefix='chrome-', dir=box.home)}", "--no-first-run",
+                f"--user-data-dir={tempfile.mkdtemp(prefix='chrome-', dir=self.box.home)}", "--no-first-run",
                 "--no-default-browser-check", "--disable-default-apps", "--disable-extensions", "--disable-sync",
                 "--disable-background-networking", "--disable-component-update", "--metrics-recording-only",
                 "--force-prefers-reduced-motion", "--force-device-scale-factor=1", "--hide-scrollbars",
-                f"--window-size={width},{height}", *([] if gpu else ["--disable-gpu"]),
+                f"--window-size={width},{height}", *([] if self.gpu else ["--disable-gpu"]),
                 "about:blank"]
         # the shell puts the two pipe ends on fd 3 and 4, then becomes Chrome
         self.proc = subprocess.Popen(["/bin/sh", "-c", f'exec "$@" 3<&{to_chrome} 4>&{from_chrome}', "chrome", *args],
-                                     pass_fds=(to_chrome, from_chrome), env=box.env, stdin=subprocess.DEVNULL,
+                                     pass_fds=(to_chrome, from_chrome), env=self.box.env, stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        box.processes.append(self.proc)                   # the sandbox stops it too, also after a Ctrl-C
+        self.box.processes.append(self.proc)              # the sandbox stops it too, also after a Ctrl-C
         os.close(to_chrome)
         os.close(from_chrome)
-        try:
-            target = self.call("Target.createTarget", {"url": "about:blank"})["targetId"]
-            self.session = self.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
-            self.call("Page.enable")
-            self.call("Runtime.enable")
-            # every page records its uncaught errors, so a test can say none happened
-            self.call("Page.addScriptToEvaluateOnNewDocument", {"source": "window.__errors = [];"
-                      "addEventListener('error', e => window.__errors.push(String(e.message)));"
-                      "addEventListener('unhandledrejection', e => window.__errors.push(String(e.reason)));"})
-        except BaseException:
-            self.close()
-            raise
+        target = self.call("Target.createTarget", {"url": "about:blank"})["targetId"]
+        self.session = self.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+        self.call("Page.enable")
+        self.call("Runtime.enable")
+        # every page records its uncaught errors, so a test can say none happened
+        self.call("Page.addScriptToEvaluateOnNewDocument", {"source": "window.__errors = [];"
+                  "addEventListener('error', e => window.__errors.push(String(e.message)));"
+                  "addEventListener('unhandledrejection', e => window.__errors.push(String(e.reason)));"})
 
     # ---------- the pipe ----------
-    def call(self, method, params=None, timeout=30, browser=False):
+    def call(self, method, params=None, timeout=ANSWER, browser=False):
         self.next_id += 1
         message = {"id": self.next_id, "method": method, "params": params or {}}
         if self.session and not browser:
             message["sessionId"] = self.session
-        os.write(self.writer, json.dumps(message).encode() + b"\0")
+        try:
+            os.write(self.writer, json.dumps(message).encode() + b"\0")
+        except OSError as failure:                        # Chrome died before it read it
+            raise BrowserError(f"Chrome closed the pipe ({failure})") from failure
         end = time.time() + timeout
         while True:
             answer = self.receive(end)
@@ -87,7 +110,7 @@ class Browser:
         return json.loads(raw)
 
     # ---------- what the tests use ----------
-    def js(self, expression, timeout=30):
+    def js(self, expression, timeout=ANSWER):
         """The value of a JavaScript expression in the page (promises are awaited)."""
         result = self.call("Runtime.evaluate", {"expression": expression, "returnByValue": True, "awaitPromise": True},
                            timeout=timeout)
@@ -96,7 +119,7 @@ class Browser:
             raise BrowserError((details.get("exception") or {}).get("description") or details.get("text"))
         return result["result"].get("value")
 
-    def wait(self, expression, timeout=30):
+    def wait(self, expression, timeout=PATIENCE):
         """Waits until the expression is truthy; returns its value."""
         end = time.time() + timeout
         while True:
@@ -143,25 +166,28 @@ class Browser:
         return self.js("window.__errors") or []
 
     def close(self):
-        if self.proc.poll() is None:
+        proc = self.proc
+        if proc and proc.poll() is None:
             try:
                 self.call("Browser.close", timeout=5, browser=True)
             except (BrowserError, OSError):
                 pass
             try:
-                self.proc.wait(timeout=10)
+                proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
-                self.proc.kill()
-                self.proc.wait(timeout=10)
-        try:                                              # a helper that outlived the browser would write into
-            os.killpg(self.proc.pid, signal.SIGKILL)      # the sandbox after it is deleted
-        except (ProcessLookupError, PermissionError):
-            pass
+                proc.kill()
+                proc.wait(timeout=10)
+        if proc:
+            try:                                          # a helper that outlived the browser would write into
+                os.killpg(proc.pid, signal.SIGKILL)       # the sandbox after it is deleted
+            except (ProcessLookupError, PermissionError):
+                pass
         for fd in (self.writer, self.reader):
             try:
                 os.close(fd)
-            except OSError:
+            except (OSError, TypeError):
                 pass
+        self.writer = self.reader = None
 
     def __enter__(self):
         return self

@@ -77,14 +77,13 @@ def colours(css):
 def measure():
     """Every ratcheted count, as the baseline keeps them."""
     big = {path: lines(path) for path in sources() if lines(path) > MAX_LINES}
-    served = pages.page("index.html", {}, "PR Watch")
-    always = sum(len(part.encode()) for part in re.findall(r"<(?:script|style)>(.*?)</(?:script|style)>", served, re.S))
+    served = pages.page("index.html", {}, "PR Watch")   # all of it: markup a component takes over moves, never adds
     return {
         "lines": big,
         "gh_runs": sum(len(GH_RUN.findall(read(path))) for path in python_files()),
         "clock_reads": sum(len(CLOCK.findall(read(path))) for path in python_files()),
         "css_colours": sum(colours(css) for css in styles().values()),
-        "dashboard_bytes": always,
+        "dashboard_bytes": len(served.encode()),
     }
 
 
@@ -124,7 +123,7 @@ class Ratchet(unittest.TestCase):
 
     def test_the_dashboard_loads_no_more_code_than_before(self):
         self.assertLessEqual(self.now["dashboard_bytes"], self.kept["dashboard_bytes"],
-                             "the page's always-loaded JS and CSS grew: load the new part only when it is used, or say why in "
+                             "the page's always-loaded JS, CSS and markup grew: load the new part only when it is used, or say why in "
                              "DECISIONS.md and --raise dashboard_bytes")
 
 

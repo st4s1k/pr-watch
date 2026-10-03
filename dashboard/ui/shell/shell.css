@@ -1,0 +1,32 @@
+/* The page shell (ui/shell/shell.js): the header row's two sides, the tabs row and the two columns. The panel hides
+   the tabs row and the columns: it shows its own pieces of the frame. Flat selectors: the app's lowest macOS (13.0)
+   has no CSS nesting before Safari 16.5 */
+@layer components {
+  .titlebox { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  /* the right-hand group takes what the first row leaves, its buttons to the right. A window too narrow for one row
+     puts the whole group on a second row of its own, full width, and the first row stays as it was */
+  .hright { flex: 1 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-s); flex-wrap: wrap; }
+
+  /* the repo tabs, and the links at the other end of their row (Events log, Actions log, Check for updates, Activity,
+     Errors), so the controls row above keeps to one line. With more tabs than leave them room the links move together
+     to a line of their own, at its right end */
+  .tabrow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px var(--space-m); margin: 0 0 16px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; padding: var(--space-xs); background: var(--panel);
+    border-radius: 12px; box-shadow: var(--shadow); width: fit-content; max-width: 100%; }
+  .tabrow .links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-xs) var(--space-m); margin-left: auto; max-width: 100%; }
+  .tabrow .linkbtn { white-space: nowrap; }
+  .tab { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 9px;
+    font-weight: 600; color: var(--muted); border: 0; background: none; }
+  .tab:hover { background: var(--grey-bg); color: var(--text); }
+  .tab.on { background: var(--primary-bg); color: var(--on-primary); }
+  .tab.on .badge { box-shadow: 0 0 0 1.5px var(--on-primary); }
+
+  /* the PRs, and the side column (Review queue, Repos, Recent); one column on a narrow window, where a wide card never
+     widens the page. The cover sits over both */
+  .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; position: relative; }
+  @media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .prsbox { min-width: 0; }
+  .side > section { margin-bottom: 20px; }
+
+  body.panel .tabrow, body.panel .grid { display: none; }
+}

@@ -18,6 +18,12 @@
   function reload() { location.reload(); }
 
   function show(line) {                                // the cover's box, or the panel's banner
+    if (!document.getElementById("cover")) {            // the page's frame never drew (ui/shell): the line alone, on top
+      const box = element("div", line + " ", {className: "banner show", id: "startFailed"});
+      box.append(element("button", "Reload", {id: "startReload", onclick: reload}));
+      document.body.prepend(box);
+      return;
+    }
     if (PANEL) {
       const banner = document.getElementById("banner");
       banner.className = "banner show";
@@ -34,6 +40,7 @@
     button.onclick = reload;
   }
   function hide() {
+    if (!document.getElementById("cover")) return;
     if (PANEL) { const banner = document.getElementById("banner"); if (banner.querySelector("#startReload")) banner.className = "banner"; return; }
     const button = document.getElementById("coverReload");   // the cover itself: the page's own (renderCover) from now on
     if (button) button.hidden = true;

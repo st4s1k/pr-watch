@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The page shell is a component
+- **Changed** The dashboard's frame (the header row, the controls, the tabs row and the two columns, with the panel's
+  pieces) is drawn by a component (`dashboard/ui/shell/`), and the repo tabs are its live part. Nothing looks
+  different; a tab you click keeps its focus. A page whose frame cannot draw still says "The page could not start",
+  with Reload, at its top.
+
 ## v1.67.0 · 2026-10-03
 
 ### The panel's picker menu gets the dashboard's pieces

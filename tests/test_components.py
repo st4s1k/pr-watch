@@ -25,8 +25,10 @@ PROBLEMS = """[...document.querySelectorAll('.gstate')].flatMap(figure => {
   const rgb = text => (text.match(/[\\d.]+/g) || []).map(Number);
   const lum = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
     .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const under = el => { for (; el; el = el.parentElement) { const c = rgb(getComputedStyle(el).backgroundColor);
-    if (c.length === 3 || c[3] > 0) return c; } return [255, 255, 255]; };
+  const under = el => { for (; el; el = el.parentElement) { const style = getComputedStyle(el), c = rgb(style.backgroundColor);
+    if (c.length === 3 || c[3] > 0) return c;
+    const stop = style.backgroundImage.match(/rgba?\\([^)]*\\)/);   // a gradient (a theme's --primary-bg): its first colour
+    if (stop) return rgb(stop[0]); } return [255, 255, 255]; };
   for (const el of figure.querySelectorAll('div *, div')) {
     const style = getComputedStyle(el);
     if (style.display !== 'inline' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
@@ -123,6 +125,37 @@ class Components(unittest.TestCase):
                                 {"name": "a", "url": "u", "error": "", "open": 2, "asOf": "", "autoReview": True,
                                  "autoRebase": True, "rebasing": False}])
         self.assertEqual(page.js("repoList.slice([{name: 'a'}, {name: 'b'}], 'b', String).map(r => r.name)"), ["b"])
+
+    def test_the_page_shell_draws_the_frame_and_its_tabs(self):
+        """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's
+        order, with the page's title; the tabs are its live part: an unchanged slice draws nothing, a click chooses a
+        tab and keeps its button (and the focus), only the classes move."""
+        page = self.dashboard()
+        self.assertEqual(page.js("[...$('page').children].map(e => e.id || e.className)"),
+                         ["", "controls", "offStrip", "pauseNote", "banner", "panelTool", "panelStatus", "poffline",
+                          "panelBody", "panelErrView", "tabrow", "grid", "panelFoot"])
+        self.assertEqual(page.js("[$('page').firstElementChild.tagName, $('title').textContent === document.title]"), ["HEADER", True])
+        name = page.js("state.repos[0].name")
+        selector = f'[data-tab="{name}"]'
+        self.assertEqual(page.js(f"window.tabDraws = 0; store.subscribe('tabs', () => tabDraws++); tabDraws = 0; render();"
+                                 f" const same = tabDraws, button = document.querySelector({selector!r}); button.focus(); button.click();"
+                                 f" [same, tab, button.isConnected, document.activeElement === button, button.className,"
+                                 f" document.querySelector('[data-tab=\"all\"]').className, location.hash]"),
+                         [0, name, True, True, "tab on", "tab", "#" + name])
+
+    def test_the_tabs_slice(self):
+        """All first, then the repos with an error before the others, then My PRs (none in the panel); each with its
+        count of your turn, an error's mark, My PRs its findings."""
+        page = self.page("/gallery?only=shell", "document.querySelectorAll('.gstate').length > 0")
+        tabs = page.js("pageShell.slice({repos: [{name: 'a', prs: [{turn: 'me'}, {turn: 'them'}]}, {name: 'b', error: 'HTTP 502'}],"
+                       " all: [{turn: 'me'}], chosen: 'a', mineTab: ':mine', findings: 2})"
+                       ".map(t => [t.key, t.label, t.on, t.err, t.mine, t.findings])")
+        self.assertEqual(tabs, [["all", "All ", False, True, 1, 0], ["b", "b ", False, True, 0, 0], ["a", "a ", True, False, 1, 0],
+                                [":mine", "My PRs ", False, False, 0, 2]])
+        self.assertEqual(page.js("pageShell.slice({repos: [], all: [], chosen: 'all', mineTab: '', findings: 0}).map(t => t.key)"),
+                         ["all"], "the panel: no My PRs")
+        self.assertEqual(page.js("[...document.querySelectorAll('.gstate[data-state=\"an error\"] .tab')].map(t => t.textContent)"),
+                         ["All !2", "web !", "api ", "My PRs"])
 
     def best(self, page, code):
         """The fastest of TRIES runs of code, in ms, each its own call: a busy moment of the Mac misses only some."""

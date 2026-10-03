@@ -173,3 +173,13 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
 - **Write a story label exactly as Jira shows it.** `ABC-013`, not the spoken `ABC-13`: someone who searches the
   short form finds nothing. Same for every label and key in a PR, Jira or Slack text. **Why:** 2026-10-02, in a PR
   review: "The description says ABC-13. The story is ABC-013. A search for ABC-13 finds nothing."
+
+- **When our work overlaps a colleague's, state the plan, don't ask for permission.** "ABC-042 will not add a
+  second copy of the rule", not "ok to keep the rule in #68?". Say what each side does and when. **Why:** 2026-10-03,
+  a Slack draft to a colleague asked "ok to keep that rule in #68?"; the maintainer: "as a statement don't make him
+  guess what you mean".
+- **On someone else's PR, write only what the author must change.** Our own plan, what our PRs add, and what
+  already works on their side go in our PR description, Jira or Slack, never in their threads or triage note. A
+  finding that shrank because our work covers part of it is edited in place to the part still theirs. **Why:**
+  2026-10-03, a reply on a colleague's PR explained that our PR adds one metric and that the rule stays in theirs; the
+  maintainer: "leave only parts that require change on his part, we don't want to confuse the author".

@@ -82,7 +82,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -94,6 +94,7 @@ REPO_DIR = prwatch.REPO_DIR
 APP = prwatch.APP                                      # the desktop app this copy sits in, or None
 MAX_TITLES = 10
 RETRY = 1800                                           # a look that failed is tried again after this long at most
+NOT_READY = "its download is not on the release yet"   # listed at the look, its DMG gone by the install
 ETAG_FILE = ".release-etag"                            # the release list's ETag at the last quick look (quick_check)
 RELEASE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 # CHANGELOG.md headings: a release, the changes not released yet, a section from before releases, one change
@@ -635,10 +636,11 @@ def check(config, write=True, seen=False):
     if failure:                                    # offline, no access, no upstream: record, never raise
         info = dict(previous, error=failure)
     info["checkedAt"] = now()
-    for key in ("autoTried", "autoRetry", "autoResult", "notified", "installing"):   # each release is tried and notified
-        if key in previous:                                # once: keep the record, or a refusal would be retried
-            info.setdefault(key, previous[key])            # (and notified) after every check; a look while an
-                                                           # update installs keeps its mark
+    # Each release is tried and notified once: keep the record, or a refusal would be retried (and notified) after
+    # every check; a wait keeps its reason; a look while an update installs keeps its mark.
+    for key in ("autoTried", "autoRetry", "autoResult", "autoWait", "notified", "installing"):
+        if key in previous:
+            info.setdefault(key, previous[key])
     if seen and info.get("behind"):
         info["notified"] = info.get("newVersion")
     if write:
@@ -714,6 +716,9 @@ def status(config):
     info["showWhatsNew"] = config.get("update_show_whats_new") is not False   # What's new opens after an update
     for key in ("autoResult", "autoTried", "notified"):
         info[key] = saved.get(key)
+    wait = saved.get("autoWait") or {}             # why the release offered now did not install by itself
+    shown = info["autoUpdate"] and info.get("behind") and not prwatch.off_state(config)   # shut down: nothing tries
+    info["autoWait"] = wait if shown and wait.get("release") == info.get("newVersion") else None
     info["installing"] = saved.get("installing") if installing_now(config) else None   # {version, app, at}
     return info
 
@@ -755,6 +760,8 @@ def apply(config, how="updated"):
             return {"ok": False, "retry": True, "message": f"could not fetch the update: {failure}"}
         if info.get("error"):
             return {"ok": False, "message": info["error"]}
+        if APP and not dry:                        # this look's releases: one whose DMG went is no update now
+            remember(config, **info)
         release = info["newVersion"]
         if not release:
             return {"ok": True, "message": f"no release on {info['ref']} yet", "steps": [], "old": info["local"],
@@ -870,13 +877,32 @@ def first_change(commit="HEAD"):
     return re.sub(r"^\*\*(Added|Changed|Fixed|Removed|Security)\*\*\s*", "", line).replace("`", "")
 
 
+def next_look(config):
+    """Seconds to the watcher's next try of a waiting automatic update: its next PR check, or its next start that
+    looks for a release alone (every RELEASE_LOOK: Manual, after hours), whichever comes first."""
+    return min(prwatch.check_every(config) or prwatch.RELEASE_LOOK, prwatch.RELEASE_LOOK)
+
+
+def wait_auto(config, release, why, after=None):
+    """An automatic update of `release` that does not install now and is tried again by itself: update.json's
+    autoWait {release, why, at, next} (the Update button and its dialog say it; an older result is spent), and one
+    actions.log line the first time per release and reason. `after`: seconds to the next try (default: next_look)."""
+    saved = read_state(config).get("autoWait") or {}
+    if (saved.get("release"), saved.get("why")) != (release, why):
+        log_action(config, f"auto-update of {release} not now: {why}")
+    later = datetime.now(timezone.utc) + timedelta(seconds=after or next_look(config))
+    remember(config, autoResult=None, autoWait={"release": release, "why": why, "at": now(),
+                                                "next": later.strftime("%Y-%m-%dT%H:%M:%SZ")})
+
+
 def auto(config):
     """One automatic update attempt. Returns {"action": "none"|"deferred"|"busy"|"updated"|"unfinished"|"refused",
-    "message"}.
-    Tries each release once: a refusal (local changes, diverged) is not retried until a newer release, and the
-    Update button stays, with the reason. A failure that may pass by itself (a fetch, the app's download or its
-    checks) sends no notification and is tried again after RETRY. "busy": another update (Update on the
-    dashboard) holds the lock: it installs, and says how it went; nothing is recorded or sent here."""
+    "message"}. Tries each release once: a refusal (local changes, diverged) is not retried until a newer release,
+    and the Update button stays, with the reason. "deferred": not now, tried again by itself, with no notification:
+    a review runs, or a failure that may pass by itself (a fetch, the app's download or its checks; again after
+    RETRY), its reason in autoWait (wait_auto); or its DMG went after the look (no update until a look finds it
+    whole). "busy": another update (Update on the dashboard) holds the lock: it installs, and says how it went;
+    nothing is recorded or sent here."""
     if not config.get("auto_update"):
         return {"action": "none", "message": "auto_update is off"}
     try:
@@ -892,6 +918,7 @@ def auto(config):
     if later.get("release") == release and age(later["at"]) < RETRY:
         return {"action": "deferred", "message": f"{release} is tried again {RETRY // 60} min after the last try"}
     if review_running():
+        wait_auto(config, release, "a review is running")
         return {"action": "deferred", "message": "a review is running; trying again at the next check"}
     result = apply(config, how="auto-updated")
     if result.get("busy"):
@@ -906,17 +933,23 @@ def auto(config):
         release = result["to"]                             # notifies (no second notification here)
         message = f"Updated to {release}, but it did not finish: see Errors"
         log_action(config, f"auto-update not finished: {result['message']}")
-        remember(config, autoTried=release, notified=release, autoResult={"ok": False, "message": message, "at": now()})
+        remember(config, autoTried=release, notified=release, autoWait=None,
+                 autoResult={"ok": False, "message": message, "at": now()})
         return {"action": "unfinished", "message": message}
-    elif result.get("ok"):                                 # nothing to do after all (someone updated by hand)
-        return {"action": "none", "message": result.get("message")}
+    elif result.get("ok"):
+        if not APP or app_version() == release or os.environ.get("DRY_RUN") == "1":   # nothing to do after all
+            return {"action": "none", "message": result.get("message")}                # (someone updated by hand)
+        # Listed at the look, its DMG gone by the install (being replaced): no update now (apply kept its look), so
+        # nothing is offered or said on the page; the look that finds it whole tries again.
+        log_action(config, f"auto-update of {release} not now: {NOT_READY}")
+        remember(config, autoWait=None)
+        return {"action": "deferred", "message": f"{release}: {NOT_READY}; trying again at the next look"}
     elif result.get("retry"):                              # e.g. the workflow still replaces the DMG: again later
         reason = result.get("message", "").replace("not updated: ", "")
-        message = f"Update not installed yet: {reason}; trying again in {RETRY // 60} min"[:220]
-        log_action(config, f"auto-update not installed yet: {reason}")
-        remember(config, autoRetry={"release": release, "at": now()},
-                 autoResult={"ok": False, "message": message, "at": now()})
-        return {"action": "deferred", "message": message}
+        wait_auto(config, release, reason, after=RETRY)
+        remember(config, autoRetry={"release": release, "at": now()})
+        return {"action": "deferred",
+                "message": f"Update not installed yet: {reason}; trying again in {RETRY // 60} min"[:220]}
     else:
         reason = result.get("message", "refused").replace("not updated: ", "")
         text = f"Update not installed: {reason}"[:220]
@@ -924,7 +957,8 @@ def auto(config):
         log_action(config, f"auto-update refused: {reason}")
         prwatch.report("updates", "warning", f"Automatic update not installed: {reason}", state_dir=config["state_dir"],
                        fix_hint="Open Update on the dashboard: it says what to fix first.")
-    remember(config, autoTried=release, notified=release, autoResult={"ok": done, "message": message, "at": now()})
+    remember(config, autoTried=release, notified=release, autoWait=None,
+             autoResult={"ok": done, "message": message, "at": now()})
     if not os.environ.get("DRY_RUN") == "1" and not prwatch.after_hours(config):   # at night: the dialog says it
         prwatch.notify(dict(config, title=title), text, group="pr-watch-update",
                        subtitle=None if done else "Use Update on the dashboard")

@@ -9,7 +9,9 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
 ## The parts
 
 - **Update**, green, in the header: shows only when a new release is out (its tooltip names it), with one
-  notification. A click shows what changed in every release after yours, then **Update now** or **Cancel**.
+  notification. A click shows what changed in every release after yours, then **Update now** or **Cancel**. With
+  auto-update on, a release that waits to install by itself says why: "Not installed by itself: a review is running
+  · next try 03:09".
 - **Check for updates**, at the right of the tabs row: looks now. With auto-update on it installs what it finds at
   once, when that is safe; when not (a review or another update runs), it says why and the Update button stays.
 - **The version** in the header (`v1.50.0`): a click shows **What's new** in it. A dot after it: auto-update is on.
@@ -20,7 +22,8 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
 ## When it looks
 
 When the dashboard starts, then every 6 hours, and a quick look every 5 minutes and right after the Mac wakes. A new
-release shows within 5 minutes. Manual stops the PR checks, never updates.
+release shows within 5 minutes. Manual stops the PR checks only: updates still look every 5 min and install by
+themselves when auto-update is on.
 
 ## The restart
 

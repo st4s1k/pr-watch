@@ -40,13 +40,15 @@ Each cycle, for every repo, for every open PR into the default branch that is no
    look asks GitHub for the release list with the ETag of the last answer (update.quick_check): unchanged is a
    304, tiny and not counted against the API limit (with a gh login); a changed list runs the full look at
    once. A release newer than this copy's, found by any, is announced once, at the next cycle: with auto_update,
-   `update.py auto` installs it and sends the one notification; otherwise, or while that waits for a review to end
-   (it tries again each cycle), one notification ("Update available: v1.2.0") and one line in events.log. A
-   failing fetch is recorded in update.json and errors.log (the Errors panel, as is a refused automatic update),
-   is tried again after 30 min at most, and never stops the PR checks. Manual stops the PR checks, never this
-   step: in Manual (check_interval 0) on each start Check now did not ask for (the LaunchAgent starts one every
-   5 min), the watcher runs step 3 alone. An update posts nothing on GitHub. A pause an older version left counts
-   as Manual (prwatch.check_interval_now) until the dashboard, an update or Install makes it Manual for good.
+   `update.py auto` installs it and sends the one notification (a refusal: "Update not installed"); one that cannot
+   install now is not announced: while a review runs the Update button says why, and each start tries again; one
+   whose DMG went after the look is no update until a look finds it whole. Without auto_update: one notification
+   ("Update available: v1.2.0") and one line in events.log. A failing fetch is recorded in update.json and
+   errors.log (the Errors panel, as is a refused automatic update), is tried again after 30 min at most, and never
+   stops the PR checks. Manual stops the PR checks, never this step: in Manual (check_interval 0) on each start
+   Check now did not ask for (the LaunchAgent starts one every 5 min), the watcher runs step 3 alone. An update
+   posts nothing on GitHub. A pause an older version left counts as Manual (prwatch.check_interval_now) until the
+   dashboard, an update or Install makes it Manual for good.
 
 Working hours ("working_hours", local time): outside them a start checks only after_hours_interval after the end
 of the last check (Off: none until the hours start, whose first check comes at once), and runs step 3 alone between
@@ -719,11 +721,9 @@ def check_for_update():
         if not waiting(info):
             return
         release = info["newVersion"]
-        if CONFIG.get("auto_update") and info.get("autoTried") != release:
-            automatic = run_auto_update()
-            if automatic and automatic.get("action") in ("updated", "unfinished", "refused", "busy"):
-                return                                 # update.py auto sent the one notification, or another
-                                                       # install (Update on the dashboard) runs and says it
+        if CONFIG.get("auto_update"):                  # update.py auto sends the one notification, or says on the
+            run_auto_update()                          # Update button why not now (tried again at the next look)
+            return
         if info.get("notified") != release and not prwatch.after_hours(CONFIG):   # else when the hours start
             line = f"pr-watch update available: {release}"
             if dry_run:
@@ -742,29 +742,28 @@ def check_for_update():
 
 
 def waiting(info):
-    """True when a look found a release newer than this copy that is not announced yet: not notified, or (with
-    auto_update) not tried by the automatic update, which then sends the one notification."""
+    """True when a look found a release newer than this copy that is not done with yet: with auto_update, not
+    tried by the automatic update (one that waits is tried at each look); without, not notified."""
     release = info.get("newVersion")
-    return bool(info.get("behind") and release) and (
-        info.get("notified") != release or (bool(CONFIG.get("auto_update")) and info.get("autoTried") != release))
+    return bool(info.get("behind") and release) and \
+        info.get("autoTried" if CONFIG.get("auto_update") else "notified") != release
 
 
 def run_auto_update():
     """update.py auto in its own session: reloading this LaunchAgent (a changed plist) stops this process,
-    not the update. Returns its answer, or None."""
+    not the update. It says how it went itself (a notification, update.json, errors.log)."""
     if dry_run:
         print("UPDATE auto: would run update.py auto (same safe path as the Update button)")
-        return None
+        return
     err = ""
     try:
         child = subprocess.Popen([sys.executable, os.path.join(HERE, "update.py"), "auto"], stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, text=True, start_new_session=True)
         out, err = child.communicate(timeout=300)
-        return json.loads(out.strip().splitlines()[-1])
+        json.loads(out.strip().splitlines()[-1])        # its answer; none when it broke
     except Exception as failure:                       # never break the PR checks
         prwatch.report("updates", "error", f"Automatic update failed: {failure}", detail=err or traceback.format_exc(),
                        fix_hint="Use Update on the dashboard: it says what stands in the way.", state_dir=STATE)
-        return None
 
 
 if __name__ == "__main__":

@@ -353,8 +353,8 @@ class AutoUpdate(Copies):
         self.assertEqual(len(refused), 1, refused)
 
     def test_a_review_holds_it_back_and_it_installs_after(self):
-        """While a review runs here the automatic update waits, tried again each cycle, with one notification;
-        then it installs."""
+        """While a review runs here the automatic update waits, tried again each cycle; it is not announced (it will
+        install by itself), its reason is written once and on the Update button; then it installs."""
         self.box.edit_config(lambda c: c.update(auto_update=True))
         review = subprocess.Popen(["/bin/sleep", "97531"])
         try:
@@ -364,10 +364,42 @@ class AutoUpdate(Copies):
             review.kill()
             review.wait()
         self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v1)
-        self.assertEqual(self.texts(), ["Update available: v1.1.0"])
+        self.assertEqual(self.texts(), [], "no \"Update available\"")
+        self.assertNotIn("update available", self.box.state_file("events.log"))
+        waits = [line for line in self.box.state_file("actions.log").splitlines() if "not now" in line]
+        self.assertEqual([line.split(" ", 1)[1] for line in waits],
+                         ["pr-watch auto-update of v1.1.0 not now: a review is running"], "written once")
+        wait = self.update_py("status")["autoWait"]
+        self.assertEqual((wait["release"], wait["why"]), ("v1.1.0", "a review is running"))
+        with open(self.box.config) as source:
+            every = json.load(source)["check_interval"]
+        self.assertEqual((datetime.strptime(wait["next"], "%Y-%m-%dT%H:%M:%SZ")
+                          - datetime.strptime(wait["at"], "%Y-%m-%dT%H:%M:%SZ")).total_seconds(), min(every, 300),
+                         "the next PR check, or the next look on its own")
+        with open(prwatch.off_path({"state_dir": self.box.state}), "w") as out:
+            json.dump({"since": "2030-01-01T10:00:00Z", "by": "shut down"}, out)
+        self.assertIsNone(self.update_py("status")["autoWait"], "shut down: nothing tries, nothing said")
+        os.remove(prwatch.off_path({"state_dir": self.box.state}))
         self.cycle()
         self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v11, self.texts())
-        self.assertEqual(self.texts(), ["Update available: v1.1.0", "PR watch updated to v1.1.0: A thing for the test."])
+        self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])
+        self.assertIsNone(self.saved()["autoWait"])
+
+    def test_a_waiting_update_is_announced_once_auto_update_is_off(self):
+        """A release the automatic update waits with is not announced; turned off, the next start announces it, once."""
+        self.box.edit_config(lambda c: c.update(auto_update=True))
+        review = subprocess.Popen(["/bin/sleep", "97534"])
+        try:
+            self.cycle(PR_WATCH_REVIEW_PATTERN="sleep 97534")
+            self.assertEqual(self.texts(), [])
+            self.box.edit_config(lambda c: c.update(auto_update=False))
+            self.cycle(PR_WATCH_REVIEW_PATTERN="sleep 97534")
+            self.cycle(PR_WATCH_REVIEW_PATTERN="sleep 97534")
+        finally:
+            review.kill()
+            review.wait()
+        self.assertEqual(self.texts(), ["Update available: v1.1.0"])
+        self.assertIsNone(self.update_py("status")["autoWait"], "auto-update off: no reason shown")
 
     def test_it_names_the_release_it_installs(self):
         """A release that came out after the look (e.g. while a review ran): the update installs the newest, and
@@ -1140,6 +1172,25 @@ class InManual(Copies):
         done = [prwatch.activity(line.split(" ", 1)[1]) for line in self.box.state_file("actions.log").splitlines()]
         self.assertEqual([said["short"] for said in done if said and said["kind"] == "update"],
                          ["Updated by itself v1.0.0 → v1.1.0"], "in the Activity panel")
+
+    def test_in_manual_a_waiting_update_installs_at_the_next_start(self):
+        """Item: in Manual, a release the automatic update could not install at once (a review ran) was announced
+        and then sat there. Now the 5-min start that runs the update step alone tries it again and installs it,
+        with no "Update available" before."""
+        self.box.edit_config(lambda c: c.update(auto_update=True))
+        self.manual()
+        review = subprocess.Popen(["/bin/sleep", "97533"])
+        try:
+            self.cycle(PR_WATCH_REVIEW_PATTERN="sleep 97533")
+        finally:
+            review.kill()
+            review.wait()
+        self.assertEqual((self.head(), self.texts(), self.saved()["autoWait"]["why"]),
+                         (self.v1, [], "a review is running"))
+        self.cycle(PR_WATCH_NOW=self.at(0.1))             # the next start, 5 min later: no full look due
+        self.assertEqual(self.head(), self.v11)
+        self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])
+        self.no_pr_check()
 
     def test_in_manual_without_auto_update_it_only_looks(self):
         """auto_update off: a look and one notification, nothing installed; the next look after 6 h."""

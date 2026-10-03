@@ -10,8 +10,11 @@ Open it with ⚙, or the link `#settings/updates`.
 ### Install updates automatically
 
 Keeps PR Watch up to date without you: a new release installs by itself when it is safe (no review or other update
-running), and you get a notification with what changed. With it on, **Check for updates** installs what it finds
-at once. Off: the header offers **Update**.
+running), and you get a notification with what changed. Manual stops the PR checks only: updates still look every
+5 min and install by themselves. A release whose download is not attached yet is no update until it is. One that
+cannot install now is not announced: **Update** says why in its tooltip and dialog ("Not installed by itself: a
+review is running · next try 03:09"), and the next check, within 5 min, tries again. With it on, **Check for updates** installs what it finds at once.
+Off: the header offers **Update**.
 
 Key `auto_update`, default `false`.
 

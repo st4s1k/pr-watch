@@ -1518,9 +1518,14 @@ function renderVersion() {                             // short, so the header k
   const up = $("updBtn");
   if (u.behind > 0) {                                   // "Update" alone, whatever the versions' length: the release in the tooltip
     up.innerHTML = `${ICON.update}Update`;
-    up.title = `A new version is available: ${u.newVersion}`;
+    up.title = `A new version is available: ${u.newVersion}` + (autoWaitLine(u) ? `\n${autoWaitLine(u)}` : "");
     if (!up.classList.contains("show")) up.classList.add("show");
   } else up.classList.remove("show");
+}
+
+function autoWaitLine(u) {                              // why auto-update did not install the release offered (yet)
+  const w = u.autoWait;
+  return w ? `Not installed by itself: ${w.why} · next try ${when(w.next)}` : "";
 }
 
 // ---------- tabs ----------
@@ -3506,7 +3511,7 @@ const FIELDS = [
   ["auto_review.model", "Review with", "select", "The Claude model background reviews run with. Sonnet: cheaper and faster, fine for most PRs. Opus: uses more of your plan, for large or tricky ones. Default: the model Claude Code uses when you open it.", "reviews"],
   ["auto_review.effort", "Effort", "select", "How hard Claude thinks before it answers. Lower: faster and uses less of your plan. Higher: finds more in tricky PRs, and uses more. Default: Claude Code's own.", "reviews"],
   ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address.", "claude"],
-  ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe; you get a notification with what changed.", "updates"],
+  ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe, also in Manual (Manual stops the PR checks only); you get a notification with what changed. One that cannot install yet (a review runs) says why on Update and is tried again at the next check, within 5 min.", "updates"],
   ["update_show_whats_new", "Show What's new after an update", "checkbox", "Opens the list of changes once after each update. Off: a short note instead.", "updates"],
   ["update_check_interval", "Look for updates every", "time", "How often the watcher looks for a new release of this tool (also in Manual); the dashboard also looks once when it starts. Off turns both off (Check for updates still works). Default 6 h; a value saved in config.json stays until you change it.", "updates"],
   ["state_dir", "State folder", "text", "Change it only to keep pr-watch's logs and review state somewhere else. A new folder starts empty; the watcher reloads.", "advanced"],
@@ -4537,6 +4542,7 @@ function showUpdate() {
   else if (u.ahead > 0) body = `<div class="warnbox bad">This copy has ${u.ahead} local commit(s) that are not in ${esc(u.newVersion)}. Only a fast-forward is safe, so the update will be refused.</div>` + body;
   else if (notNow) body = `<div class="warnbox">Not installed at once: ${esc(notNow)}.</div>` + body;
   if (u.autoResult && !u.autoResult.ok) body = `<div class="warnbox">${esc(u.autoResult.message)}</div>` + body;
+  if (autoWaitLine(u)) body = `<div class="warnbox">${esc(autoWaitLine(u))}</div>` + body;
   ask({title: "Update available", sub: updateSub(u), body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Update now", primary: true, onclick: runUpdate}], focus: "cancel"});
 }
 

@@ -5449,6 +5449,29 @@ class Pages(unittest.TestCase):
                          "Not installed at once: a review is running.")
         self.assertEqual(page.errors(), [])
 
+    def test_an_automatic_update_that_waits_says_why_on_the_update_button(self):
+        """Item: an automatic update that did not install said nothing. Its reason and the next try show in the
+        Update button's hover and on top of the update dialog; nothing while it does not wait."""
+        page = self.page()
+        page.js("window.next = new Date(Date.now() + 300000).toISOString();"
+                " (plain => { renderVersion = function () { state.update = Object.assign({}, state.update, {"
+                " version: 'v1.0.0', release: 'v1.0.0', newVersion: 'v1.1.0', behind: 1, ahead: 0, dirty: [],"
+                " ref: 'origin/main', autoUpdate: true, autoResult: null, changes: [], error: null,"
+                " commits: [{sha: 'def5678', title: 'Release v1.1.0'}], autoWait: window.wait === undefined"
+                " ? {release: 'v1.1.0', why: 'a review is running', at: new Date().toISOString(),"
+                " next: window.next} : window.wait}); plain(); }; })(renderVersion); renderVersion()")
+        line = "Not installed by itself: a review is running · next try " + page.js("when(window.next)")
+        self.assertRegex(line, r"next try \d\d:\d\d$")
+        self.assertEqual(page.js("document.getElementById('updBtn').title"),
+                         "A new version is available: v1.1.0\n" + line)
+        page.click("#updBtn")
+        self.assertEqual(page.wait("document.getElementById('dialog').classList.contains('open')"
+                                   " && document.querySelector('#dlgBody .warnbox').textContent"), line)
+        page.key("Escape", 27)
+        page.js("window.wait = null; renderVersion()")
+        self.assertEqual(page.js("document.getElementById('updBtn').title"), "A new version is available: v1.1.0")
+        self.assertEqual(page.errors(), [])
+
     def test_the_update_dialog_shows_every_release_with_its_changes(self):
         """Two releases behind: the dialog goes from the version here to the newest release and shows both releases,
         each with its changes (the ### sections of CHANGELOG.md). What's new still shows a section from before

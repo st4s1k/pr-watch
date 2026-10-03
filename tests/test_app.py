@@ -14,6 +14,7 @@ import signal
 import subprocess
 import sys
 import unittest
+from datetime import datetime, timedelta
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -700,6 +701,12 @@ class Built(unittest.TestCase, App):
         attach(*assets)
         with open(state) as source:
             saved = json.load(source)
+        wait = saved["autoWait"]
+        self.assertEqual((wait["release"], wait["why"]), ("v1.1.0", "the DMG of v1.1.0 does not match its SHA-256; "
+                                                                    "nothing was changed"))
+        stamp = "%Y-%m-%dT%H:%M:%SZ"
+        self.assertEqual(datetime.strptime(wait["next"], stamp) - datetime.strptime(wait["at"], stamp),
+                         timedelta(minutes=30), "the Update button says it: next try in 30 min")
         self.assertNotIn("autoTried", saved)
         saved["autoRetry"]["at"] = "2020-01-01T00:00:00Z"   # 30 min later
         with open(state, "w") as out:
@@ -709,6 +716,39 @@ class Built(unittest.TestCase, App):
         self.assertEqual((record["severity"], record.get("notice")), ("error", None),
                          "in the Errors panel, not announced: it is tried again by itself")
         self.assertEqual(self.box.notifications(), [])
+        self.assertEqual(json.loads(self.py("update.py", "auto").stdout)["action"], "updated")
+        self.assertEqual((self.version(), len(self.box.notifications())), ("v1.1.0", 1))
+
+    def test_a_dmg_that_goes_after_the_look_waits_for_the_next_look(self):
+        """Item: v1.56.1 was found and announced, then the automatic update skipped it without a word (the workflow
+        was replacing its DMG). Now the install's own look sees the DMG gone: no update offered, nothing announced,
+        its reason written once; once the DMG is back the next look installs it."""
+        self.configure(auto_update=True)
+        listing = self.listing()
+        with open(listing) as source:
+            entries = json.load(source)
+        assets = entries[0]["assets"]
+
+        def attach(*files):
+            entries[0]["assets"] = list(files)
+            with open(listing, "w") as out:
+                json.dump(entries, out)
+        self.assertEqual(json.loads(self.py("update.py", "check").stdout)["behind"], 1)
+        attach()                                           # the workflow takes the DMG off to replace it
+        tried = json.loads(self.py("update.py", "auto").stdout)
+        self.assertEqual(tried, {"action": "deferred", "message": "v1.1.0: its download is not on the release yet; "
+                                                                  "trying again at the next look"})
+        self.assertEqual(json.loads(self.py("update.py", "auto").stdout), {"action": "none", "message": "up to date"},
+                         "that look is kept: nothing to install until the next look finds it whole")
+        status = json.loads(self.py("update.py", "status").stdout)
+        self.assertEqual((status["behind"], status["autoWait"], status["autoTried"]), (0, None, None),
+                         "no Update button for a release that cannot install")
+        actions = self.box.read("Library", "Application Support", "PR Watch", "state", "actions.log").splitlines()
+        self.assertEqual([line.split(" ", 1)[1] for line in actions],
+                         ["pr-watch auto-update of v1.1.0 not now: its download is not on the release yet"])
+        self.assertEqual((self.box.notifications(), self.errors()), ([], {}))
+        attach(*assets)
+        self.assertEqual(json.loads(self.py("update.py", "check").stdout)["behind"], 1)
         self.assertEqual(json.loads(self.py("update.py", "auto").stdout)["action"], "updated")
         self.assertEqual((self.version(), len(self.box.notifications())), ("v1.1.0", 1))
 

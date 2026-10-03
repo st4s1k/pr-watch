@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### An automatic update that does not install says why, and tries again at the next look
+- **Fixed** With auto-update on, a release that could not install at once was announced as "Update available" and
+  then sat there without a word. Now it is not announced: the automatic update sends the one notification (updated,
+  or why it was refused).
+- **Added** A release that waits to install by itself (a review runs, a download that failed its checks) says why on
+  the Update button's tooltip and dialog: "Not installed by itself: a review is running · next try 03:09"; actions.log
+  has one line per release and reason. The next check (within 5 min, also in Manual and after hours) tries again.
+- **Fixed** A release whose DMG went between the look and the install (the release workflow replaces it) is no
+  update until a look finds it whole: no Update button for it, and it installs at that look.
+- **Changed** Settings → Updates and the docs say it: Manual stops the PR checks only; updates still look every 5 min
+  and install by themselves.
+
 ## v1.58.0 · 2026-10-03
 
 ### A conflict with main gets a short pass that suggests the resolution

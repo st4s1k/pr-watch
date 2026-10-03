@@ -179,12 +179,8 @@ button.power.on { color: var(--green); background: var(--green-bg); border-color
   font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }   /* My PRs: behind main, conflicts; Copy as prompt after it */
 .card .behind a { color: inherit; }
 .card .behind .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
-.card .behind details { flex-basis: 100%; font-weight: 400; color: var(--muted); }   /* Auto-rebase: the check's last lines */
-.card .behind details pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; }
-.card .behind .rbnote, .card .rebased { font-weight: 400; color: var(--muted); }   /* Auto-rebase: what it did, or will do */
 .card .csug { margin: -2px 0 10px; border-left: 2px solid var(--red); padding-left: 10px; }   /* the conflict pass's suggestions */
 .card .csug pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
-.card.minecard > .rebased { margin: 10px 0 2px 17px; font-size: 13px; }
 .findings { margin-top: 12px; }
 .findings .fhead, .card .csug .fhead { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0 0 4px; }   /* the review's summary */
 .finding .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
@@ -910,8 +906,7 @@ body.panel.perr .perrview { display: block; }
     </div>
   </div>
   <div class="pmenu" id="panelFoot" role="group" aria-label="More">
-    <div class="pgroup" id="panelSwitches">
-    </div>
+    <div class="pgroup" id="panelSwitches"><label class="switch" id="panelRebaseSw" title="On: a PR of yours that falls behind main is rebased on it and pushed by itself, at each check"><input type="checkbox" data-rebase-switch aria-label="Auto-rebase my PRs"><span class="track"></span>Auto-rebase my PRs</label></div>
     <div class="pgroup">
       <a class="mi" id="panelDash">Open the dashboard<kbd>⌘D</kbd></a>
       <button class="mi" id="panelLogs" data-logs="events" title="What the watcher saw and what pr-watch did, in the Logs window">Logs</button>
@@ -1782,8 +1777,8 @@ function renderMine() {
     [count(s => s.kind === "clean"), "clean"]].filter(([c]) => c).map(([c, w]) => `${c} ${w}`);
   const rebasing = !!(state.autoRebase || {}).on;      // the maintainer: "yes, put it next to My PRs"
   $("prs").innerHTML = `<div class="band mine"><h2>My PRs <span class="n">${prs.length || ""}</span>`
-    + `<label class="switch small" id="rebaseSw" title="On: a PR of yours that falls behind main is rebased on it and pushed by itself, at each check. Each push reruns CI, and drops approvals where the repo dismisses them on push. Skips (conflicts, a failed check, someone else's commits, your local unpushed work) show in red on the card."><input type="checkbox" id="autoRebase" aria-label="Auto-rebase"${rebasing ? " checked" : ""}><span class="track"></span>Auto-rebase</label></h2>`
-    + `<p class="bandnote">${parts.join(" · ")}`
+    + `<label class="switch small" id="rebaseSw" title="On: a PR of yours that falls behind main is rebased on it and pushed by itself, at each check. Each push reruns CI, and drops approvals where the repo dismisses them on push. Skips (conflicts, a failed check, someone else's commits, your local unpushed work) show in red on the card."><input type="checkbox" id="autoRebase" data-rebase-switch aria-label="Auto-rebase"${rebasing ? " checked" : ""}><span class="track"></span>Auto-rebase</label>${rebaseUi.allButton(prs)}</h2>`
+    + rebaseUi.summary() + `<p class="bandnote">${parts.join(" · ")}`
     + `<span class="priv">${parts.length ? " · p" : "P"}${rebasing ? "rivate reviews; Auto-rebase pushes rebased branches" : "rivate, nothing goes to GitHub"}</span></p>`
     + (prs.length ? shown.map(x => mineCard(x.pr, x.s)).join("") : '<div class="clear">No open PRs of yours in the watched repos</div>') + "</div>";
   document.querySelectorAll(".minecard > .top").forEach(top => top.onclick = e => {   // the whole first line folds it,
@@ -1795,8 +1790,7 @@ function renderMine() {
     renderPrs();
     if (keys) $(card.id).querySelector(".caret").focus();   // Enter or Space on ›: the focus stays on it
   });
-  $("autoRebase").onchange = e => { const on = e.target.checked;   // shown at once; the answer carries the state
-    act(on ? "auto-rebase-on" : "auto-rebase-off", $("rebaseSw"), {}, () => state.autoRebase = {on}); };
+  rebaseUi.switches();
   bindButtons(document);
   document.querySelectorAll("select[data-mark]").forEach(box => box.onchange = () => markFinding(box));
   document.querySelectorAll("[data-chan-open]").forEach(button => button.onclick = () => openChannel(button));
@@ -1804,10 +1798,6 @@ function renderMine() {
   document.querySelectorAll("[data-chan-close]").forEach(button => button.onclick = () => {
     const [repo, pr] = button.dataset.chanClose.split("#");
     act("channel-close", button, {repo, pr: Number(pr)});
-  });
-  document.querySelectorAll("[data-rebase]").forEach(button => button.onclick = () => {
-    const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.rebase);
-    if (pr && pr.behindMain) copyText(rebasePrompt(pr), "the prompt");
   });
   document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
     d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
@@ -1859,7 +1849,7 @@ function mineCard(pr, s = mineState(pr)) {
     <div class="top"><button class="caret" aria-expanded="${open}" title="${open ? "Fold" : "Open"} this card">${ICON.chevron}</button><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>
       <span class="state ${s.colour}">${s.word}</span><span class="mwhen">${whenText}</span>${button ? `<span class="acts">${button}</span>` : ""}</div>${open
-    ? `<div class="byline">${byline}</div>${behindHtml(pr)}${rebasedHtml(pr)}${said}${bgHtml(pr)}${channelHtml(pr)}${findings}${hint || copyAll ? `<div class="foot">${hint}${copyAll ? `<span class="footacts">${copyAll}</span>` : ""}</div>` : ""}` : ""}</div>`;
+    ? `<div class="byline">${byline}</div>${behindHtml(pr)}${rebaseUi.done(pr)}${said}${bgHtml(pr)}${channelHtml(pr)}${findings}${hint || copyAll ? `<div class="foot">${hint}${copyAll ? `<span class="footacts">${copyAll}</span>` : ""}</div>` : ""}` : ""}</div>`;
 }
 function channelHtml(pr) {                             // Open channel: who answers, the latest message, the join line, Close
   const c = pr.channel;
@@ -1923,40 +1913,15 @@ function pushNext(pr, what) {                          // what a push (or an edi
 function behindHtml(pr) {                               // the branch lacks its base's head: a red line and a prompt; nothing goes to GitHub
   const m = pr.behindMain;
   if (!m) return "";
-  const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : `Behind ${b}`, files = conflictFiles(pr);
+  const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : `Behind ${b}`, files = rebaseUi.conflictFiles(pr);
   return `<div class="behind"><span>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="The repo's Stale main check on GitHub">${what}</a>` : what}${m.conflicts
     ? files.length ? ` in ${esc(files.join(", "))}.` : "." : `${m.main ? ` (${esc(m.main)})` : ""}: the checks do not run on ${b} as it is now.`}</span>`
-    + `<button class="linkbtn" data-rebase="${esc(pr.repo)}#${pr.number}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${rebaseNote(pr)}</div>${suggestHtml(pr)}`;
+    + `<button class="linkbtn" data-rebase="${esc(pr.repo)}#${pr.number}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${rebaseUi.nowButton(pr)}${rebaseUi.note(pr)}</div>${suggestHtml(pr)}`;
 }
 function suggestHtml(pr) {                              // the conflict pass's suggestions (bin/conflicts.py): only here, never on GitHub
   const c = pr.conflict;
   if (!c || !c.suggestions) return "";
   return `<div class="csug"><div class="fhead">Suggested resolution · ${esc(when(c.suggestedAt))} · the choice is yours</div><pre>${esc(c.suggestions)}</pre></div>`;
-}
-function rebaseNote(pr) {                               // Auto-rebase on this head: why it skipped (red), or that it comes
-  const x = pr.rebase, m = pr.behindMain;
-  if (x && x.state === "skipped") return `<span class="rbskip">Auto-rebase skipped it: ${esc(x.text.replace(/^not rebased: /, ""))} (${esc(when(x.at))})</span>${x.detail
-    ? `<details><summary>details</summary><pre>${esc(x.detail)}</pre></details>` : ""}`;
-  if (!(state.autoRebase || {}).on || !m.main || pr.fork) return "";   // another base, a fork: never by itself
-  const w = state.watcher || {}, hours = (state.autoReview || {}).hours || {};
-  const when_ = w.off ? "once you power on" : hours.active === false ? `when the working hours start${hours.from ? ` (${hours.from})` : ""}`
-    : Number(w.interval) === 0 ? "at the next Check now" : "at the next check";
-  return `<span class="rbnote">Auto-rebase is on: rebased ${esc(when_)}.</span>`;
-}
-function rebasedHtml(pr) {                              // Auto-rebase made this head: what it did
-  const x = pr.rebase;
-  return x && x.state === "rebased" ? `<div class="rebased">${esc(x.text.replace(/^rebased/, "Rebased"))} · ${esc(when(x.at))}${x.detail ? ` · ${esc(x.detail)}` : ""}</div>` : "";
-}
-const conflictFiles = pr => {                           // Auto-rebase's try at this head and this main: an older main's files may differ
-  const m = pr.behindMain, x = pr.rebase;
-  if (m && m.conflicts && m.main && x && x.why === "conflicts" && String(x.main || "").startsWith(m.main)) return x.files || [];
-  return m && m.conflicts && pr.conflict ? pr.conflict.files || [] : [];   // the conflict check's trial merge
-};
-function rebasePrompt(pr) {                             // the branch's state only: what to do is the session's (and its person's) call
-  const m = pr.behindMain, b = m.branch || "main", files = conflictFiles(pr);
-  return `Branch behind ${b}${m.main ? `: ${b} is at ${m.main}${m.forked ? `; the branch's base is ${m.forked}` : ""}` : ""}.`
-    + (m.conflicts ? `\nConflicts with ${b}${files.length ? ` in: ${files.join(", ")}` : ""}.` : "")
-    + (m.conflicts && pr.conflict && pr.conflict.suggestions ? `\n\nSuggested resolution (pr-watch's conflict pass):\n${pr.conflict.suggestions}` : "");
 }
 const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
 function findingsHtml(pr) {                             // per file: what is wrong, the fix, its line on GitHub, your mark
@@ -2321,7 +2286,7 @@ function renderPager(view) {
 function render() {
   if (!state) return;
   const saved = remember();                             // a re-render must not drop the keyboard focus
-  document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderLine(); store.put("repos", repoList.slice(state.repos || [], tab === "all" || tab === MINE_TAB ? null : tab, when)); renderTimeline();
+  document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderLine(); store.put("repos", repoList.slice(state.repos || [], tab === "all" || tab === MINE_TAB ? null : tab, when, !!(state.autoRebase || {}).on)); renderTimeline(); rebaseUi.switches();
   renderCover(); if (tourShown()) tourExample();
   if (termNow) termNewer();
   keepFocus(saved);
@@ -2780,7 +2745,7 @@ async function setEvery(seconds, after) {              // a preset: rewrites and
 
 function bindButtons(root) {                            // a card's or a panel row's buttons, by their data-<name>
   const run = {bg: endSession, term: openTerminal, revnow: reviewNow, revmine: reviewMine, approve: approvePr, copy: copyPrompt,
-    export: b => exportSession(b.dataset.export, b.dataset.session)};
+    export: b => exportSession(b.dataset.export, b.dataset.session), ...rebaseUi.buttons};
   for (const name in run) root.querySelectorAll(`[data-${name}]`).forEach(b => b.onclick = () => run[name](b));
 }
 async function endSession(button) {                     // Stop asks first: the pass is lost; End session does not
@@ -3267,7 +3232,7 @@ function panelLists() {                                 // the four tiles' lists
     const copy = open ? `<button data-copy="${esc(key(pr))}" title="The open findings as text, to paste into a session open in this repo">Copy prompt</button>`
       : pr.behindMain ? `<button data-rebase="${esc(key(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy prompt</button>` : "";
     return panelPr(pr, {html: s.word.replace(/^(<svg[\s\S]*?<\/svg>)?(.)/, (m, svg, c) => (svg || "") + c.toLowerCase()), colour: s.colour},
-      copy + mineButton(pr, s, false).replace(/class="linkbtn /g, 'class="').replace("data-bg-act=", "data-mine data-bg-act=") + endRow(pr));
+      copy + rebaseUi.nowButton(pr, true) + mineButton(pr, s, false).replace(/class="linkbtn /g, 'class="').replace("data-bg-act=", "data-mine data-bg-act=") + endRow(pr));
   };
   return {
     me: {name: "your turn", list: me, row: meRow, cap: `Your turn · ${me.length}`, hint: "click a row: GitHub"},
@@ -3275,7 +3240,7 @@ function panelLists() {                                 // the four tiles' lists
     queued: {name: "queued", list: queued, row: queuedRow, cap: `Queued · ${queued.length}`, hint: "next first",
       notes: [queued.length ? lineNote() : "", lineToday()].filter(Boolean), reset: queuePlaced()},
     mine: {name: "my PRs", list: mine, row: mineRow, cap: `My PRs · ${mine.length} · private reviews`, hint: "nothing goes to GitHub",
-      more: "my-prs"},
+      more: "my-prs", act: rebaseUi.allButton(state.myPrs || [])},
   };
 }
 function panelUpdate() {                                // a new release: its first change, and the page's Update
@@ -3310,7 +3275,7 @@ function renderPanel() {
       + tile("queued", "", "What reviews next, in order: its list here")
       + tile("mine", findings ? "blue" : "", findings ? `${findings} with open findings` : "Your open PRs and their private review: their list here")
       + "</div>"
-      + (pick.list.length ? `<div class="pcap"><span>${esc(pick.cap)}</span><span>${esc(pick.hint)}</span></div>`
+      + (pick.list.length ? `<div class="pcap"><span>${esc(pick.cap)}</span><span>${pick.act || esc(pick.hint)}</span></div>`
         + `<div class="plist" role="tabpanel">${pick.list.slice(0, PANEL_ROWS).map(pick.row).join("")}`
         + (more > 0 ? `<a class="pmore" href="${panelAt(pick.more)}" title="All of them, on the dashboard">+${more} more</a>` : "")
         + "</div>" : "")
@@ -3324,10 +3289,6 @@ function renderPanel() {
       row.onkeydown = e => { if (e.key === "Enter" && e.target === row) window.open(row.dataset.url, "_blank", "noopener"); };
     });
     bindButtons(body);
-    body.querySelectorAll("[data-rebase]").forEach(button => button.onclick = () => {
-      const pr = (state.myPrs || []).find(p => `${p.repo}#${p.number}` === button.dataset.rebase);
-      if (pr && pr.behindMain) copyText(rebasePrompt(pr), "the prompt");
-    });
     if ($("panelUpd")) $("panelUpd").onclick = showUpdate;
   }
   renderErrorsBtn();                                    // the menu's Errors: the page's button, its badge too
@@ -3396,7 +3357,7 @@ if (PANEL) {
   const dot = document.createElement("span");
   dot.className = "pdot"; dot.id = "panelDot"; dot.setAttribute("aria-hidden", "true");
   $("chip").insertBefore(dot, $("chipText"));
-  [$("autoSw"), $("notifySw")].forEach(sw => { sw.classList.add("mi"); $("panelSwitches").append(sw); });
+  [$("autoSw"), $("notifySw"), $("panelRebaseSw")].forEach(sw => { sw.classList.add("mi"); $("panelSwitches").append(sw); });
   $("panelDash").href = panelAt();
   $("panelErrAll").href = panelAt("errors");
   $("panelSettings").href = panelAt("settings");
@@ -3416,8 +3377,8 @@ if (PANEL) {
   new ResizeObserver(panelSize).observe($("page"));
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !panelHidden) window.panelShown(true); });
 }
-repoList.mount($("repoList"), (repo, on, control) =>   // a switch the server refused (or did not take) goes back
-  act(on ? "repo-auto-review-on" : "repo-auto-review-off", control, {repo}).then(body => { if (!body || !body.ok) store.redraw("repos"); }));
+repoList.mount($("repoList"), (kind, repo, on, control) =>   // a switch the server refused (or did not take) goes back
+  act(`repo-auto-${kind}-${on ? "on" : "off"}`, control, {repo}).then(body => { if (!body || !body.ok) store.redraw("repos"); }));
 wake();
 load();
 
@@ -4244,7 +4205,7 @@ function repoLine(r, err, host) {                       // host: the default one
     value="${esc(value || "")}" placeholder="${esc(placeholder)}" aria-describedby="${id}_err"${where === key ? ' class="bad" aria-invalid="true"' : ""}>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
   return `<div class="rline ${err ? "bad" : ""}" data-repo="${esc(r.repo || "")}">
     <div class="rrow"><div class="rid"><b class="rname"></b><span class="rtag" hidden>local folder</span><div class="rfull"></div></div>
-      <div class="rsw"><label class="switch small"><input type="checkbox" data-r="auto_review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span>Auto review</label></div>
+      <div class="rsw"><label class="switch small"><input type="checkbox" data-r="auto_review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span>Auto review</label><label class="switch small" title="Auto-rebase my PRs when main moves, here, while Auto-rebase (next to My PRs) is on"><input type="checkbox" data-r="auto_rebase_on" ${(r.auto_rebase || {}).on !== false ? "checked" : ""}><span class="track"></span>Auto-rebase</label></div>
       <button type="button" class="rmore" aria-expanded="${!!where}" aria-controls="${id}_d">⋯</button><button type="button" class="rundo" hidden>Undo</button></div>
     <div class="rdetails" id="${id}_d" ${where ? "" : "hidden"}>
       ${input("name", "Short name", (r.repo || "").split("/").pop(), "On cards, tabs and notifications.")}
@@ -4365,8 +4326,8 @@ function readForm() {
     if (get("auto_review").checked) delete entry.auto_review; else entry.auto_review = false;
     const host = get("host").value.trim(); if (host) entry.host = host; else delete entry.host;
     const folder = get("folder").value.trim(); if (folder) entry.folder = folder; else delete entry.folder;
-    const check = get("rebase_check") ? get("rebase_check").value.trim() : "";   // Auto-rebase: before its push
-    if (check) entry.auto_rebase = Object.assign({}, entry.auto_rebase, {check}); else delete entry.auto_rebase;
+    const rb = Object.assign({}, entry.auto_rebase, {check: get("rebase_check") ? get("rebase_check").value.trim() : "", on: get("auto_rebase_on").checked ? "" : false});
+    Object.keys(rb).forEach(k => rb[k] === "" && delete rb[k]); if (Object.keys(rb).length) entry.auto_rebase = rb; else delete entry.auto_rebase;   // Auto-rebase
     return entry;
   }).filter(r => r.repo || r.name);
   return cfg;
@@ -4612,7 +4573,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first, open, the rest one line each. With automatic review on they are reviewed in their own queue, once you stop pushing or editing; Review now does not wait, Go first moves one ahead. Copy as prompt copies the findings; Open channel lets the review answer the fixing session; red: behind main, or a conflict with a suggested fix; Auto-rebase, next to the title, rebases and pushes it by itself."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word on each card say its state; what needs you comes first. With automatic review on they are reviewed in their own queue once you stop pushing; Review now does not wait, Go first moves one ahead. Copy as prompt copies the findings; Open channel lets the review answer the fixing session; red: behind main, or a conflict with a suggested fix; Rebase now rebases and pushes it, asking first; Auto-rebase, next to the title, by itself."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why. Drag a row's handle (or Move up / down) for your own order.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},
@@ -4635,7 +4596,7 @@ const TOUR = [[
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},
   {at: "#autoHours", menu: true, title: "Working hours.", text: "In the check menu of the status chip. Off: it works at any hour. On: inside the hours it checks at your pace, notifies and reviews; outside them it checks slower, keeps reviews for the morning and notifies only of critical errors. What you press runs at any hour."},
   {at: "#tabs", title: "One tab per repo.", text: "All shows every repo you watch; a repo's tab shows only its PRs."},
-  {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switch for automatic review. A whole team's repos come in at once with a team preset, in Settings under Repos & rules."},
+  {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switches for automatic review and Auto-rebase. A whole team's repos come in at once with a team preset, in Settings under Repos & rules."},
   {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first.",
     example: {say: "nothing happened lately.", in: "#timeline", empty: () => !$("timeline").querySelector(".item:not(.tourex) .what"),
       draw: () => timelineItem({kind: "push", text: "payments #123 · new push", at: new Date(Date.now() - 300e3).toISOString(),

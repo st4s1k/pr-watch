@@ -14,6 +14,8 @@ it. Each row has:
 
 - **Auto review**: Claude reviews its PRs by itself. Off: that repo only notifies, also with automatic review on.
   Switching it off takes its PRs out of the queue at once; a running pass finishes.
+- **Auto-rebase**: your PRs there that fall behind main are rebased and pushed by themselves, while Auto-rebase (next
+  to My PRs) is on. On unless you turn it off here.
 - **⋯** opens its details:
   - **Short name**: on cards, tabs and notifications. Empty: the repo's name.
   - **Host**: only for a repo on another host than the one in General.
@@ -24,7 +26,7 @@ it. Each row has:
   - **Stop watching**: takes it off the list at the next Save; **Undo** brings it back.
 
 Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_review?, auto_rebase?}`; `"auto_review": false` keeps
-it notify-only; `"auto_rebase": {"check": "make test"}` is its Auto-rebase check. Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
+it notify-only; `"auto_rebase": {"check": "make test", "on": false}` is its Auto-rebase check and its own Auto-rebase switch (on is not written). Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
 guard pr-watch had before) is ignored and dropped on the next Save. Your login and at least one repo are required.
 
 ### Team presets

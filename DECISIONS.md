@@ -329,8 +329,8 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "need a smarter debounce, I set it to 0 now cause it kept PRs waiting, debounce only when
   there are unaddressed comments"; before, every PR waited 5 min after each event, also a new one. The first wait
   came from "is there a way to be more conservative on the token usage?" (three passes in ten minutes on one PR).
-- **Your own PRs get a private review on My PRs: nothing of it goes to GitHub** (Auto-rebase's push and its comment,
-  below, are the one exception; the review itself still posts nothing). No claim, lock, comment, approval or
+- **Your own PRs get a private review on My PRs: nothing of it goes to GitHub** (a rebase's push and its comment,
+  by Auto-rebase or Rebase now, below, are the one exception; the review itself still posts nothing). No claim, lock, comment, approval or
   status; its session may only read GitHub (gh pr view/diff/checks, git's reading commands, no option of git that
   runs a command or writes a file) and writes only its findings into `<state_dir>/self-review/`. It takes the same
   limits, in a queue of its own (My PRs, below); with automatic review on, every PR of yours
@@ -379,8 +379,9 @@ shipped is in `CHANGELOG.md`.
   hash counts as unchanged. A finding about them shows under "The PR description". Others' PRs: unchanged.
   Why: the maintainer: "pushed changes but still my prs show outdated suggestions" (both findings were about the
   description, fixed by editing it; the head stayed, so nothing was new).
-- **A My PRs card that needs work on the branch gives a line and a prompt; it changes nothing on GitHub unless
-  Auto-rebase is on: then My PRs rebases and pushes a PR of yours that fell behind main.** A branch behind main (its
+- **A My PRs card that needs work on the branch gives a line and a prompt; it changes nothing on GitHub unless you
+  press Rebase now, or Auto-rebase is on for that repo: then My PRs rebases and pushes a PR of yours that fell behind
+  main.** A branch behind main (its
   Stale main check red, or main's head not in it) or in conflict with main says so in red, with Copy as prompt; that
   text states the branch's state only (main's sha, the branch's base, the files in conflict), no rebase or push step.
   Why: the maintainer chose "only prompts ... or at least a message visible in UI red" over an Update branch button;
@@ -396,6 +397,23 @@ shipped is in `CHANGELOG.md`.
   (main head, PR head). The check command is set only on the Mac, never from the phone.
   Why: the maintainer: "it should be togglable", "yes, put it next to My PRs"; each push reruns CI and may drop
   approvals, so it is opt-in; a command run on the Mac is risky from the phone, as the terminal is.
+- **Each repo has its own Auto-rebase switch, on unless turned off there; the switch next to My PRs turns all off.**
+  In Repos next to Auto review, in Settings → Repos & rules (`repos[].auto_rebase.on`, written only when false), and
+  the panel's "Auto-rebase my PRs" row is the global one. Every flip is a settings.log line.
+  Why: the maintainer asked for a per-repo switch next to Auto review; on by default as Auto review is, so the global
+  switch, on since part 1, keeps rebasing every repo it rebased.
+- **Rebase now and Rebase all behind ask first; the automatic rebase never asks.** The question, in the Shut down
+  dialog's technical layout, says what the push does (branch, head, --force-with-lease), main and how far behind, that
+  CI reruns, the approvals that may drop, the check; Cancel has the focus, Rebase is red; the panel asks in its rows.
+  Rebase now runs the same steps once, whatever the switches, the working hours or Manual say (never where gh is
+  logged in as someone else); one run at a time: a check that meets one running leaves its rebases to the next
+  check, and a PR it just rebased is not rebased again from the head it replaced.
+  Why: the maintainer (2026-10-03) agreed a force-push that can drop approvals is destructive; "and a button to rebase
+  if it is off", "each or all".
+- **After a rebase's push, your local branch follows only when it is safe.** In repos[].folder, a branch that sits at
+  the head that was rebased, in a clean checkout (or none), moves to the new head (fetched from origin; git reset
+  --keep where checked out, else update-ref); anything else is left alone.
+  Why: the spec's point 5; pr-watch writes nothing else into your repos.
 - **A rebase that changes no patch keeps its review.** Auto-rebase's own push with the patches unchanged (`git
   range-diff`) moves the private review to the new head (findings and marks kept, lines moved with main's changes,
   "carried over" on the card): no event, no pass. Changed patches: a push as always, whose pass reads only what
@@ -738,7 +756,8 @@ shipped is in `CHANGELOG.md`.
   here, then `python3 tests/test_architecture.py --raise <count>`.
   Raised once by about 3 KB for the Mac app's feel (`native.js`, `native.css`: every page, also the logs and the
   setup), which is what that item is; and by about 5 KB for the Update dialog that names the running jobs
-  (`ui/updatejobs/`): a component is always served (the gallery shows it), and the dialog must open at once.
+  (`ui/updatejobs/`): a component is always served (the gallery shows it), and the dialog must open at once; and
+  by about 8 KB for Rebase now (`ui/rebase/`: its question, Rebase all, the panel's row), the same reasons.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

@@ -62,7 +62,7 @@ opens a small panel: the controls, four counts and their PRs, each with its butt
 | Choose what reviews next | Drag a queued row by its handle (⋮⋮), or **Move up** / **Move down**: your order wins; **Reset to automatic order** goes back. |
 | Ask the review about its findings | **Open channel** on a My PRs card: copies `/open-channel join <name>` for a session open in the repo; the review that found the problems joins and answers there until the channel closes (Close, a merge, or a day with no message). |
 | Conflicts with main | When main moves, pr-watch tries each open PR's merge itself (no usage); only a PR in conflict gets a short pass that comments a suggested resolution per file (your own PRs: on the My PRs card). Once per conflict; the comment goes when the conflict does. On by default. |
-| Keep your PRs on main | **Auto-rebase** next to the **My PRs** title: a PR of yours behind main is rebased and pushed by itself (with lease, after the repo's check); a skip stays red on its card; a rebase that changes no patch keeps its private review. Off by default; each push reruns CI. |
+| Keep your PRs on main | **Auto-rebase** next to the **My PRs** title: a PR of yours behind main is rebased and pushed by itself (with lease, after the repo's check); a skip stays red on its card; a rebase that changes no patch keeps its private review. Off by default, and per repo; each push reruns CI. **Rebase now** on a card (or **Rebase all behind**) does it once, asking first. |
 | Watch a review that runs | **Open terminal** on its card: the Claude session, in the page. |
 | Ask a finished review about what it found | **Reopen terminal** on its card: its session again, with its memory. |
 | Change a setting | ⚙ **Settings**: every setting, checked as you type. |

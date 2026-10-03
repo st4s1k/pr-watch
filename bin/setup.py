@@ -682,10 +682,10 @@ def validate(raw, remote=True):
         for key in ("auto_approve", "suggest_conflicts"):
             if isinstance(entry.get(key), bool):
                 cleaned[key] = entry[key]
-        check_command = str((entry.get("auto_rebase") or {}).get("check") or "").strip() \
-            if isinstance(entry.get("auto_rebase"), dict) else ""
-        if check_command:                                     # Auto-rebase: run before its push (bin/rebase.py)
-            cleaned["auto_rebase"] = {"check": check_command}
+        rebasing = entry.get("auto_rebase") if isinstance(entry.get("auto_rebase"), dict) else {}
+        rebasing = {"check": str(rebasing.get("check") or "").strip(), "on": False if rebasing.get("on") is False else ""}
+        if rebasing["check"] or rebasing["on"] is False:     # Auto-rebase: its check, run before its push, and its
+            cleaned["auto_rebase"] = {key: value for key, value in rebasing.items() if value != ""}   # switch (on: unwritten)
         folder = str(entry.get("folder", "") or "").strip()
         if folder:                                            # where its background reviews run; optional
             cleaned["folder"] = folder

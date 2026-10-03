@@ -737,7 +737,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.wait(f"(l => l && l[0].startsWith('Conflicts') && l)({line})"), ["Conflicts with main.", None])
         self.assertEqual(page.js("document.querySelector('#mine-api-199 .state').textContent"), "Conflicts")
         conflicts = ("(r => { const pr = Object.assign({}, state.myPrs[0], {rebase: r}), d = document.createElement('div');"
-                     " d.innerHTML = behindHtml(pr); return [d.querySelector('span').textContent, rebasePrompt(pr)]; })")
+                     " d.innerHTML = behindHtml(pr); return [d.querySelector('span').textContent, rebaseUi.prompt(pr)]; })")
         self.assertEqual(page.js(f"{conflicts}(null)")[1], f"Branch behind main: main is at a0a0a0a; the branch's base is "
                          f"{'f' * 7}.\nConflicts with main.", "compare was asked for this head: its base too")
         met = ("{state: 'skipped', why: 'conflicts', text: 'not rebased: conflicts with main in a.py, b.py', files: ['a.py', 'b.py'],"
@@ -812,7 +812,7 @@ class Pages(unittest.TestCase):
         reread = lambda: page.js("fetch('/api/status' + Q + '&fresh=1', {cache: 'no-store'}).then(() => load()); 0")
         reread()
         skip = "document.querySelector('#mine-api-199 .behind .rbskip')"
-        self.assertTrue(page.wait(f"{skip} && {skip}.textContent.startsWith('Auto-rebase skipped it: the check failed (make test) (')"))
+        self.assertTrue(page.wait(f"{skip} && {skip}.textContent.startsWith('Not rebased: the check failed (make test) (')"))
         self.assertEqual(page.js("document.querySelector('#mine-api-199 .behind details pre').textContent"), "Test x failed")
         self.assertIsNone(page.js("document.querySelector('#mine-api-199 .rbnote')"), "a skip says why, not that it comes")
         new = "1992000000000000000000000000000000000199"
@@ -832,6 +832,59 @@ class Pages(unittest.TestCase):
         self.assertTrue(box.wait_for(lambda: rebasing() == {"on": False}))
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors(), [])
+
+    def test_rebase_now_asks_first_and_the_switches_per_repo_and_in_the_panel(self):
+        """Item: "Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch". Rebase now on a card
+        behind main asks first (the push, main, what follows, the check; Cancel focused, a red Rebase), then sends the
+        press; the card says Rebasing… while it runs. Two behind: Rebase all behind (2) in the title. A repo's own
+        switch in Repos saves repos[].auto_rebase.on. The panel: Auto-rebase my PRs after Notifications, Rebase now on
+        the row."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        head = "1990000000000000000000000000000000000199"
+        box.repo("acme/api", lambda d: (d.update(behind={head: 2}), next(p for p in d["prs"] if p["number"] == 199).update(
+            headRefName="feature/x", latestReviews=[{"author": {"login": "lena"}, "state": "APPROVED"}])))
+        box.edit_config(lambda c: c["repos"][0].update(auto_rebase={"check": "make test"}))
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('#mine-api-199 .behind')")
+        page.click("#mine-api-199 [data-rebasenow]")
+        page.wait("$('dialog').classList.contains('open') && !!document.querySelector('#rbaskBody .rbask')")
+        self.assertEqual(page.js("[...document.querySelectorAll('#rbaskBody .rbask > span')].map(e => e.textContent)"),
+                         ["Pushes", "feature/x 1990000 → (new head) with --force-with-lease", "Main",
+                          "a0a0a0a (2 commits ahead of the branch)", "Then", "CI reruns · approvals by lena may be dismissed",
+                          "Check", "make test before the push"])
+        self.assertEqual(page.js("[$('dlgTitle').textContent, document.activeElement.textContent, $('dlgB1').textContent,"
+                                 " $('dlgB1').classList.contains('danger')]"), ["Rebase api #199 on main?", "Cancel", "Rebase", True])
+        page.js("window.sent = []; window.realPost = api.post;"
+                " api.post = async (path, body) => (sent.push(body), {ok: true, message: 'Rebasing api #199…'}); 0")
+        page.click("#dlgB1")
+        page.wait("sent.length === 1")
+        self.assertEqual(page.js("sent[0]"), {"action": "rebase-now", "prs": ["api#199"]})
+        page.js("api.post = realPost; 0")
+        self.assertEqual(page.js("state.autoRebase.running = ['api#199'], renderPrs(),"
+                                 " document.querySelector('#mine-api-199 .rbnow').textContent"), "Rebasing…")
+        self.assertIsNone(page.js("document.querySelector('#mine-api-199 [data-rebasenow]')"))
+        self.assertEqual(page.js("state.autoRebase.running = [], state.myPrs.push(Object.assign({}, state.myPrs[0], {number: 300})),"
+                                 " state.autoRebase.summary = {at: new Date().toISOString(), text: '1 rebased'}, renderPrs(),"
+                                 " [document.querySelector('.band.mine h2 [data-rebaseall]').textContent,"
+                                 " document.querySelector('.band.mine h2 [data-rebaseall]').dataset.rebaseall,"
+                                 " document.querySelector('.band.mine .rbsum').textContent.replace(/· .*:/, '· t:')]"),
+                         ["Rebase all behind (2)", "api#199 api#300", "Rebase now · t: 1 rebased"])
+        page.click('#repoList input[data-rebase-repo="api"]')
+        repo = lambda: json.loads(box.read("config.json"))["repos"][0]
+        self.assertTrue(box.wait_for(lambda: repo().get("auto_rebase") == {"check": "make test", "on": False}), repo())
+        self.assertTrue(box.wait_for(lambda: "repos.api.auto_rebase" in box.state_file("settings.log")
+                                     and "(dashboard: Repos switch)" in box.state_file("settings.log")), box.state_file("settings.log"))
+        panel = self.page(f"{base}/panel?t={token}", box=box, ready="document.querySelectorAll('#panelBody .ptile').length === 4")
+        self.assertEqual(panel.js("[...$('panelSwitches').children].map(e => e.id)"), ["autoSw", "notifySw", "panelRebaseSw"])
+        self.assertEqual(panel.js("$('panelRebaseSw').textContent.trim()"), "Auto-rebase my PRs")
+        self.assertTrue(panel.js("panelPick = 'mine', renderPanel(), !!document.querySelector('#panelBody [data-rebasenow]')"))
+        panel.click("#panelRebaseSw input")
+        self.assertTrue(box.wait_for(lambda: json.loads(box.read("config.json")).get("auto_rebase") == {"on": True}))
+        self.assertIn("auto_rebase.on: false → true (panel: Auto-rebase switch)", box.state_file("settings.log"))
+        self.assertEqual(box.mutations(), [])
+        self.assertEqual(page.errors() + panel.errors(), [])
 
     def test_open_channel_on_a_my_prs_card_shows_its_join_line_who_joined_and_close(self):
         """The maintainer: "press open channel and get a line to copy with copy button, and already copied when I
@@ -2798,8 +2851,8 @@ class Pages(unittest.TestCase):
                         " [...l.querySelectorAll('.rsw label')].map(s => s.textContent.trim()),"
                         " Math.round(l.querySelector('[data-r=auto_review]').getBoundingClientRect().x)])")
         self.assertEqual([line[:4] for line in lines],
-                         [["api", "acme/api", True, ["Auto review"]],
-                          ["web", "acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", True, ["Auto review"]]])
+                         [["api", "acme/api", True, ["Auto review", "Auto-rebase"]],
+                          ["web", "acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", True, ["Auto review", "Auto-rebase"]]])
         self.assertEqual(len({line[4] for line in lines}), 1, "the switches line up")
         self.assertEqual(page.js("document.getElementById('repoCount').textContent"), "2 watched")
 
@@ -6104,7 +6157,7 @@ class Pages(unittest.TestCase):
         self.assertLessEqual(page.js("Math.max(...[...document.querySelectorAll('.pr')].map(r => r.offsetHeight))"), 26, "one line a row")
         self.assertEqual(page.js("[...document.querySelectorAll('#panelFoot .mi')].filter(e => e.getClientRects().length)"
                                  ".map(e => e.textContent.trim().replace(/\\s+/g, ' ').replace(/\\d+$/, ''))"),
-                         ["Automatic review", "Notifications", "Open the dashboard⌘D", "Logs", "Errors", "Settings…⌘,"])
+                         ["Automatic review", "Notifications", "Auto-rebase my PRs", "Open the dashboard⌘D", "Logs", "Errors", "Settings…⌘,"])
         self.assertTrue(page.js("$('panelQuitRow').hidden"), "a browser has no app to quit")
         self.assertEqual(page.js("[$('panelDash').getAttribute('href'), $('panelSettings').getAttribute('href')]"),
                          [f"/?t={self.token}", f"/?t={self.token}#settings"])

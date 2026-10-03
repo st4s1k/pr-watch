@@ -303,6 +303,158 @@ class KeepsReview(unittest.TestCase):
         self.assertEqual(self.record()["head"], self.head, "nothing carried")
 
 
+class RebaseNow(unittest.TestCase):
+    """Item: "Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch": a repo's own switch, the
+    turn a Rebase now and the watcher share, your local branch following the push, and Rebase now itself."""
+    pr = staticmethod(Rebase.pr)
+    setUp, branch, remote_head, cycle, results, comments = (
+        Rebase.setUp, Rebase.branch, Rebase.remote_head, Rebase.cycle, Rebase.results, Rebase.comments)
+
+    def test_a_repo_whose_own_switch_is_off_is_left_alone_and_the_switch_keeps_its_check(self):
+        """Item: "Auto-rebase: Rebase now, per-repo switches". Global on, the repo's switch off: nothing rebases."""
+        flip = lambda *args: self.box.run(["/usr/bin/python3", os.path.join(REPO, "bin", "prwatch.py"), "set-auto-rebase", *args])
+        self.box.edit_config(lambda c: c["repos"][0].update(auto_rebase={"check": "true"}))
+        self.assertEqual(flip("false", "api").stdout.strip(), "Auto-rebase off for api")
+        repo = lambda: json.loads(self.box.read("config.json"))["repos"][0]
+        self.assertEqual(repo()["auto_rebase"], {"check": "true", "on": False})
+        self.box.push_to("acme/api", {"other.txt": "x\n"})
+        self.cycle()
+        self.assertEqual((self.remote_head(), self.comments(), self.results()), (self.head, [], {}))
+        flip("true", "api")
+        self.assertEqual(repo()["auto_rebase"], {"check": "true"}, "on is the default: not written")
+        self.cycle()
+        self.assertNotEqual(self.remote_head(), self.head)
+
+    def test_a_settings_save_keeps_a_repo_s_switch_off_and_its_check_and_drops_on(self):
+        code = ("import json, sys; sys.path.insert(0, 'bin'); import prwatch, setup; raw = prwatch.read_raw();"
+                " raw['repos'] = [dict(raw['repos'][0], auto_rebase={'on': False, 'check': ' make test '}),"
+                " dict(raw['repos'][0], name='api2', auto_rebase={'on': True}),"
+                " dict(raw['repos'][0], name='api3', auto_rebase={'on': False})];"
+                " errors, clean = setup.validate(raw); print(json.dumps([errors, [r.get('auto_rebase') for r in clean['repos']]]))")
+        result = self.box.run(["/usr/bin/python3", "-c", code])
+        self.assertEqual(json.loads(result.stdout or "null"), [{}, [{"check": "make test", "on": False}, None, {"on": False}]],
+                         result.stderr)
+
+    def test_the_watcher_waits_while_a_rebase_now_holds_the_turn(self):
+        import fcntl
+        self.box.push_to("acme/api", {"other.txt": "x\n"})
+        os.makedirs(os.path.join(self.box.state, "rebase"), exist_ok=True)
+        with open(os.path.join(self.box.state, "rebase", ".turn"), "w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            self.cycle()
+            self.assertEqual((self.remote_head(), self.comments()), (self.head, []), "the next check")
+        self.cycle()
+        self.assertNotEqual(self.remote_head(), self.head)
+
+    def local_checkout(self, on_feature=True):
+        """Your own clone (repos[].folder) with the branch at the PR's head; checked out there, or not."""
+        box, mine = self.box, self.mine
+        box.edit_config(lambda c: c["repos"][0].update(folder=mine))
+        box.git(mine, "fetch", "-q", "origin")
+        box.git(mine, "branch", "-q", "feature", "origin/feature")
+        if on_feature:
+            box.git(mine, "checkout", "-q", "feature")
+        return mine
+
+    def test_your_clean_local_branch_at_the_old_head_moves_to_the_new_head(self):
+        for on_feature in (True, False):
+            with self.subTest(checked_out=on_feature):
+                self.setUp()
+                mine = self.local_checkout(on_feature)
+                self.box.push_to("acme/api", {"other.txt": "x\n"})
+                self.cycle()
+                new = self.remote_head()
+                self.assertNotEqual(new, self.head)
+                self.assertEqual(self.box.git(mine, "rev-parse", "feature"), new)
+                self.assertEqual(self.box.git(mine, "status", "--porcelain", "--untracked-files=no"), "")
+                self.assertEqual(self.box.git(mine, "rev-parse", "--abbrev-ref", "HEAD"), "feature" if on_feature else "main")
+                self.assertEqual(self.results()["199"]["local"], "moved")
+                self.assertTrue(self.results()["199"]["text"].endswith(", your local branch moved to it"))
+
+    def test_a_rebase_of_your_own_in_your_checkout_skips_and_your_branch_stays(self):
+        mine = self.local_checkout(on_feature=True)
+        stopped = self.box.run(["git", "-C", mine, "rebase", "-q", "--exec", "false", "HEAD~1"])   # stops mid-way
+        self.assertNotEqual(stopped.returncode, 0)
+        self.box.push_to("acme/api", {"other.txt": "x\n"})
+        self.cycle()
+        self.assertEqual((self.remote_head(), self.results()["199"]["text"]),
+                         (self.head, "not rebased: you are rebasing feature in your checkout"))
+        self.assertEqual(self.box.git(mine, "rev-parse", "feature"), self.head, "your branch stays")
+
+    def test_a_local_branch_elsewhere_is_left_alone(self):
+        mine = self.local_checkout(on_feature=False)
+        self.box.git(mine, "branch", "-q", "-f", "feature", "origin/main")   # an older place, not the PR's head
+        self.box.push_to("acme/api", {"other.txt": "x\n"})
+        self.cycle()
+        self.assertNotEqual(self.remote_head(), self.head)
+        self.assertEqual(self.results()["199"].get("local"), None)
+        self.assertNotEqual(self.box.git(mine, "rev-parse", "feature"), self.remote_head())
+
+    def press(self, request):
+        code = ("import json, sys; sys.path.insert(0, 'bin'); import prwatch, rebasenow; "
+                f"print(json.dumps(rebasenow.press(prwatch.load(), {request!r})))")
+        result = self.box.run(["/usr/bin/python3", "-c", code])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout.strip().splitlines()[-1])
+
+    def test_rebase_now_asks_with_what_it_would_do_then_rebases_whatever_the_switches_say(self):
+        """Rebase now: the dialog's facts read now (branch, head, main, how far behind, the approvals, the check), the
+        ones it leaves alone named; then the run, with Auto-rebase off everywhere: pushed, commented, summed up."""
+        box = self.box
+        box.edit_config(lambda c: (c.update(auto_rebase={"on": False}), c["repos"][0].update(auto_rebase={"on": False, "check": "true"})))
+        main = box.push_to("acme/api", {"other.txt": "x\n"}, "Add other (#12)")
+        box.repo("acme/api", lambda d: (d.update(main_sha=main, behind={self.head: 1}), self.pr(d).update(latestReviews=[
+            {"author": {"login": "lena"}, "state": "APPROVED"}, {"author": {"login": "james"}, "state": "COMMENTED"}])))
+        asked = self.press({"prs": ["api#199", "nope#1"], "ask": True})
+        self.assertEqual(asked["prs"], [{"key": "api#199", "repo": "api", "number": 199, "branch": "feature",
+                                         "head": self.head[:7], "base": "main", "main": main[:7], "behind": 1,
+                                         "approvals": ["lena"], "check": "true"}])
+        self.assertEqual(asked["refused"], [], "a repo not watched is not asked about")
+        self.assertEqual(self.remote_head(), self.head, "asking pushes nothing")
+        result = box.run(["/usr/bin/python3", os.path.join(REPO, "bin", "rebasenow.py"), "api#199"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        new = self.remote_head()
+        self.assertEqual(box.git(self.remote, "rev-parse", f"{new}^"), main)
+        self.assertEqual(self.results()["199"]["state"], "rebased")
+        self.assertEqual(len(self.comments()), 1)
+        now = json.loads(box.state_file(os.path.join("rebase", "now.json")))
+        self.assertEqual((now["running"], now["summary"]["prs"]), ([], ["api#199"]))
+        self.assertEqual(now["summary"]["text"], f"api #199: rebased on main {main[:7]}, patches unchanged, check passed")
+        self.assertIn(f"Rebase now: api #199: rebased on main {main[:7]}", box.state_file("actions.log"))
+        box.repo("acme/api", lambda d: self.pr(d).update(headRefOid=new))
+        result = box.run(["/usr/bin/python3", os.path.join(REPO, "bin", "rebasenow.py"), "api#199"])
+        self.assertEqual(json.loads(box.state_file(os.path.join("rebase", "now.json")))["summary"]["text"],
+                         "api #199: already on main")
+        self.assertEqual((self.remote_head(), len(self.comments())), (new, 1), "on main: left alone")
+
+    def test_rebase_now_never_pushes_where_gh_is_someone_else(self):
+        self.box.push_to("acme/api", {"other.txt": "x\n"})
+        self.box.hosts(lambda h: h["github.com"].update(login="other-user"))
+        self.assertEqual(self.press({"prs": ["api#199"], "ask": True})["refused"],
+                         ["api #199: gh is logged in as other-user, not octo-reviewer: nothing pushed on github.com"])
+        result = self.box.run(["/usr/bin/python3", os.path.join(REPO, "bin", "rebasenow.py"), "api#199"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.remote_head(), self.comments()), (self.head, []))
+
+    def test_rebase_now_leaves_a_fork_or_another_base_alone_and_runs_one_at_a_time(self):
+        for change, why in (({"author": {"login": "mia"}}, "not one of your open PRs"),
+                            ({"isCrossRepository": True}, "its branch is in a fork"),
+                            ({"baseRefName": "release"}, "its base is release, not main")):
+            with self.subTest(why=why):
+                self.box.repo("acme/api", lambda d: self.pr(d).update(dict({"isCrossRepository": False, "baseRefName": "main", "author": {"login": "octo-reviewer"}}, **change)))
+                self.assertEqual(self.press({"prs": ["api#199"], "ask": True}),
+                                 {"ok": False, "prs": [], "refused": [f"api #199: {why}"], "message": f"api #199: {why}"})
+        self.box.repo("acme/api", lambda d: self.pr(d).update(isCrossRepository=False, baseRefName="main", author={"login": "octo-reviewer"}))
+        os.makedirs(os.path.join(self.box.state, "rebase"), exist_ok=True)
+        with open(os.path.join(self.box.state, "rebase", "now.json"), "w") as out:
+            json.dump({"pid": os.getpid(), "running": ["api#199"]}, out)   # a live process
+        self.assertEqual(self.press({"prs": ["api#199"]})["message"], "a Rebase now runs already: its results show on the cards")
+        with open(os.path.join(self.box.state, "rebase", "now.json"), "w") as out:
+            json.dump({"pid": 99999999, "running": ["api#199"]}, out)     # gone: not running
+        self.assertEqual(self.press({"prs": ["x"]}), {"ok": False, "message": "which PR?"})
+        self.assertEqual(self.press({"prs": ["api#199"], "ask": True})["prs"][0]["key"], "api#199", "that one ended")
+
+
 class LineMap(unittest.TestCase):
     """A carried finding's line follows main's changes: lines added or removed above it move it; a line main
     changed or removed goes to the start of that change."""

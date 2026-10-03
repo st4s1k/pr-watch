@@ -12,7 +12,7 @@
 #                   auto-review-on [repo] | auto-review-off [repo]   automatic review by a coding agent
 #                   auto-review-hours <from> <to>|on|off the working hours, local time, 24 h (08:00 19:00),
 #                                                        or their switch (off: always working)
-#                   auto-rebase-on | auto-rebase-off     Auto-rebase (bin/rebase.py): your PRs behind main rebased
+#                   auto-rebase-on [repo] | auto-rebase-off [repo]   Auto-rebase (bin/rebase.py): your PRs behind main rebased
 #                                        and pushed by the watcher's check; on starts a check at once (not while
 #                                        off, nor in Manual)
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
@@ -173,8 +173,8 @@ case "$1" in
   run)         run_now ;;
   auto-review-on)  "$PY" "$HERE/prwatch.py" set-auto-review true ${2:+"$2"} ;;
   auto-review-off) "$PY" "$HERE/prwatch.py" set-auto-review false ${2:+"$2"} ;;
-  auto-rebase-on)  "$PY" "$HERE/prwatch.py" set-auto-rebase true && rebase_soon ;;
-  auto-rebase-off) "$PY" "$HERE/prwatch.py" set-auto-rebase false ;;
+  auto-rebase-on)  "$PY" "$HERE/prwatch.py" set-auto-rebase true ${2:+"$2"} && rebase_soon ;;
+  auto-rebase-off) "$PY" "$HERE/prwatch.py" set-auto-rebase false ${2:+"$2"} ;;
   auto-review-hours) "$PY" "$HERE/prwatch.py" set-auto-review-hours ${2:+"$2"} ${3:+"$3"} ;;
   review-stop) "$PY" "$HERE/background.py" stop ${2:+"$2"} ${3:+"$3"} ;;
   review-now)  "$PY" "$HERE/background.py" review-now ${2:+"$2"} ${3:+"$3"} ;;

@@ -8,4 +8,5 @@
   .repo-line .name:hover { color: var(--blue); }
   .repo-line .err { color: var(--red); font-weight: 700; }
   .repo-line .count { color: var(--muted); font-size: var(--text-s); }
+  .repo-line .switch.dim { color: var(--muted); }         /* its Auto-rebase while Auto-rebase is off */
 }

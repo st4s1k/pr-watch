@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.60.1 · 2026-10-03
 
 ### Push, not poll: the page, the panel and the app hear changes the moment they happen
 - **Changed** The dashboard, the menu-bar panel and the phone hear each change as it happens, from one event stream

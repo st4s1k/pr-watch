@@ -98,6 +98,12 @@ often on someone else's branch with unpushed work; the other session cuts its ow
      stage what you changed (`git add <files>`), and say so in the channel: per finding id what you changed, with
      the staged diff (`git diff --cached -- <files>`), and the tests' result. Never commit, never push: both stay
      your user's.
+   Fixed in your checkout and not pushed (either way): say `<you> → review: fixed locally: <ids>`. The review reads
+   your work there itself (read only, against the PR head it reviewed), answers per finding, and says
+   `ready to push` once nothing is left open; tell your user so. Fix more locally until then: one push, when it is
+   ready. A push of exactly the change it read needs no new review; anything else pushed is reviewed again. New files
+   count only once `git add`ed. **Why:** the maintainer: "fix locally until the reviewer is satisfied", so as not to
+   push multiple times into the PR.
    A finding you think is wrong, or will not do: say so in the channel with your reason. The review agrees, or
    answers once with its case; if you still say no, your word wins and it is not raised again. A mark your user sets
    on the PR Watch card is final; pr-watch says so in the channel. **Why:** the maintainer: "I don't want to

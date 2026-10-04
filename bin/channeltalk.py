@@ -71,6 +71,11 @@ def nothing_left(review):
     findings = [item for item in (review or {}).get("findings") or [] if isinstance(item, dict)]
     if not head or any(not item.get("mark") for item in findings):
         return ""
+    import selfreview                                     # here, not at the top: it imports channelauto, which imports this
+    local = [str(item.get("id")) for item in findings if item.get("mark") == selfreview.LOCALLY]
+    if local:
+        return (f"ready to push: {', '.join(local)} fixed locally against {head}, nothing left open; a push of exactly "
+                "that change needs no new review")
     return (f"every finding is marked done or not relevant at {head}" if findings
             else f"all fixed at {head}" if review.get("fixed") else f"nothing open at {head}")
 

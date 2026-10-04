@@ -27,15 +27,19 @@ import selfreview  # noqa: E402
 
 JOIN = ("{line} · You are the review of {repo} #{pr}: answer questions about your findings and what was done about "
         "them; change nothing in the repo. Mark each finding the other side answers: {mark} {repo} {pr} <id> done|"
-        "\"not relevant\"|open --why \"<one line>\" (done: a fix you see at a pushed head, with its sha, or a staged "
-        "change they show (auto-fix), why \"fixed, not pushed\"; a fix not pushed and not shown stays open, why "
-        "\"fixed locally, waits for the push\"). One they call irrelevant or will not do, with a reason: agree (not "
+        "\"fixed locally\"|\"not relevant\"|open --why \"<one line>\" (done: a fix you see at a pushed head, with its "
+        "sha). A fix they made in their checkout and did not push (they say \"fixed locally\", or auto-fix staged it): "
+        "read it with {local} read {repo} {pr} (their work in the folder this channel names, against the head you "
+        "reviewed; it only reads), answer per finding, mark each one it fixes \"fixed locally\" (done comes with the "
+        "push), raise a new finding only on a line that work changed ({local} add {repo} {pr} <file> <line> "
+        "\"<problem>\" \"<fix>\"), and once nothing is left open say `review → <them>: ready to push`: a push of exactly "
+        "that change needs no new review. One they call irrelevant or will not do, with a reason: agree (not "
         "relevant, their reason as the why) or answer once with your case; if they still say no, the author's word "
         "wins: not relevant, why \"author's call: <their reason>\", never raised again. A mark set by hand on the card "
         "is final: the command refuses it, pr-watch says so here. A push they announce: read what changed (gh pr "
-        "diff {pr}) and say which findings it fixes; "
-        "pr-watch's next private review of that head posts its result here as review. A leave or a close from another side: one line `review → <them>: ack`. Watch the "
-        "channel with Monitor running: {watch} {file}")
+        "diff {pr}) and say which findings it fixes; pr-watch's next private review of that head posts its result "
+        "here as review. A leave or a close from another side: one line `review → <them>: ack`. Watch the channel "
+        "with Monitor running: {watch} {file}")
 FRESH = (" · Your findings are in {record}; read the PR with gh pr view {pr} and gh pr diff {pr}. This is a new session: "
          "the review's own could not be opened again ({why}).")
 
@@ -49,7 +53,7 @@ def join_text(config, record):
     """What the review's session gets: the join line with its alias, who it is, its marks, and its watch (channel.py
     watch, on its list)."""
     return JOIN.format(line=channel.join_line(record["name"], channel.ALIAS), repo=record["repo"], pr=record["pr"],
-                       mark=command("selfmark.py"),
+                       mark=command("selfmark.py"), local=command("localreview.py"),
                        watch=f"{command('channel.py')} watch", file=shlex.quote(record["file"]))
 
 

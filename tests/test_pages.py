@@ -486,6 +486,16 @@ class Pages(unittest.TestCase):
                    "main: '3'.repeat(40), base: 'main'}})})); return d.querySelector('.byline').textContent; })()")
         self.assertTrue(page.js(carried).endswith(" · carried over from 2222222 after a rebase on main 3333333"),
                         "Auto-rebase with the patches unchanged: the review moved to the new head")
+        local = ("(() => { const pr = state.myPrs[0], f = pr.review.findings.map((x, i) => i < 2 ? Object.assign({}, x, "
+                 "{mark: 'fixed locally'}) : x), d = document.createElement('div'), p = Object.assign({}, pr, {review: "
+                 "Object.assign({}, pr.review, {findings: f, carried: {from: '2'.repeat(40), local: true}})});"
+                 " d.innerHTML = mineCard(p); return [d.querySelector('.state').textContent,"
+                 " d.querySelector('.byline').textContent, d.querySelector('.pushhint').textContent,"
+                 " d.querySelector('.finding select').value]; })()")
+        self.assertEqual(page.js(local), ["Ready to push", "11 lines · reviewed at 1990000: 3 findings, 0 open, 2 fixed "
+                                          "locally · since 1111111: 1 fixed, 1 new · reviewed before the push",
+                                          "A push of what the review read locally needs no new review.", "fixed locally"],
+                         "read in your checkout before the push (bin/localreview.py), and a push that held it")
         self.assertRegex(page.js("document.querySelector('.minecard .mwhen').textContent"), r"^#199 · \S")
         self.assertEqual(page.js("[...document.querySelectorAll('.findings > .ffile')].map(e => e.textContent)"),
                          ["src/retry.py", "tests/test_retry.py"])

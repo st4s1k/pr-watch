@@ -228,6 +228,18 @@ def joined(config, repo_name, number, how, tmux=None, why=None, session=None):
         save(config, data)
 
 
+def told(config, repo_name, number, folder):
+    """pr-watch's hook told a session in `folder` about this PR's channel (bin/channelhint.py): a folder the side that
+    fixes may sit in, kept newest first (bin/localreview.py reads its work there, read only)."""
+    with locked(config):
+        data = records(config)
+        record = data.get(key_of(repo_name, number))
+        if record is None or record.get("closing") or record.get("closed"):
+            return
+        record["folders"] = [folder, *[kept for kept in record.get("folders") or [] if kept != folder]][:5]
+        save(config, data)
+
+
 def left(config, repo_name, number, session, now):
     """The review side's session (its Claude Code session id) ended: nobody answers until Open channel brings it back
     (the card says so). True for the one turn that saw it first (the timer's and the dashboard's run side by side)."""

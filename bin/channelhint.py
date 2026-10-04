@@ -95,6 +95,7 @@ def line(config, session, folder, now=None):
     count = sum(1 for item in review.get("findings") or [] if isinstance(item, dict) and not item.get("mark"))
     if not count or not first_time(config, record, session, now or prwatch.clock()):
         return ""                                         # nothing left open: the channel's turn closes it
+    channel.told(config, repo["name"], record["pr"], folder)   # where the review may read your fixes before a push
     return (f"{repo['name']} #{record['pr']}: {count} open finding{'' if count == 1 else 's'} of the private review "
             f"in channel {record['name']}; join it with {channel.join_line(record['name'], repo['name'])} · "
             f"{AUTO_FIX[auto_fix(config)]} (from pr-watch; the open-channel skill says what to do)")

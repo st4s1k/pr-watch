@@ -18,6 +18,7 @@ import channelsend  # noqa: E402
 import channelsides  # noqa: E402
 import channeltalk  # noqa: E402
 import conflicts  # noqa: E402
+import localreview  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import selfmark  # noqa: E402
@@ -80,6 +81,7 @@ def cards(config, repos, sessions, past):
         rebased = rebase.results(config, repo["name"])
         for pr in repo.get("mine") or []:
             key, record = f"{repo['name']}#{pr['number']}", records.get(pr["number"])
+            record = localreview.record_at(config, by_name.get(repo["name"]), pr["number"], pr["head"], record)
             conflict = conflicts.card(config, repo["name"], pr["number"], pr["head"])   # the conflict check's
             if conflict and not pr.get("behindMain"):    # trial merge: in conflict before GitHub says so
                 pr = dict(pr, behindMain={"branch": conflict["branch"], "main": conflict["main"], "forked": None,

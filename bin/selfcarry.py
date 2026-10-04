@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """A private review that holds after pr-watch's own rebase of your PR (bin/rebase.py): its record (bin/selfreview.py)
 moves to the new head when the patches are unchanged (carry()), or keeps what the rebase did so the next pass reads
-only what changed (rebased(); selfreview.after_rebase() says it at self-start)."""
+only what changed (rebased(); selfreview.after_rebase() says it at self-start). move() is the record's move to a new
+head with no pass, also for a push of the work the review read before it (bin/localreview.py)."""
 import os
 import sys
 
@@ -22,22 +23,33 @@ def carry(config, repo, number, old, new, main, base, moved):
         record = selfreview.read(config, repo["name"], number)
         if not record or not record.get("head") or not old.startswith(record["head"]):
             return False
-        for item in record.get("findings") or []:
-            if not isinstance(item, dict) or not item.get("file"):
-                continue
-            if item.get("line"):
-                try:
-                    item["line"] = moved(item["file"], int(item["line"])) or item["line"]
-                except Exception:                     # its old line stays: a link a little off beats none
-                    pass
-            item["link"] = selfreview.line_link(repo, new, item["file"], item.get("line") or 0)
-        record.pop("rebase", None)
-        record.update(head=new, carried={"from": old, "main": main, "base": base,
-                                         "at": prwatch.clock().strftime(prwatch.STAMP)})
+        for item in record.get("findings") or []:      # what the review read in your checkout was against `old`
+            if isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY:
+                item["mark"] = ""
+                item.pop("why", None)
+        record.pop("local", None)
+        move(repo, record, new, lambda item: moved(item["file"], int(item["line"])),
+             {"from": old, "main": main, "base": base})
         prwatch.write_json(path, record)
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review of {old[:7]} carried over "
                        f"to {new[:7]} (rebased on {base} {main[:7]}, patches unchanged): no new review")
     return True
+
+
+def move(repo, record, head, moved, carried):
+    """The record holds for `head` with no pass: each finding's line where moved(finding) puts it, its link at `head`;
+    the rebase note goes, and `carried` ({"from", …}) says how it came, with the time."""
+    for item in record.get("findings") or []:
+        if not isinstance(item, dict) or not item.get("file"):
+            continue
+        if item.get("line"):
+            try:
+                item["line"] = moved(item) or item["line"]
+            except Exception:                         # its old line stays: a link a little off beats none
+                pass
+        item["link"] = selfreview.line_link(repo, head, item["file"], item.get("line") or 0)
+    record.pop("rebase", None)
+    record.update(head=head, carried=dict(carried, at=prwatch.clock().strftime(prwatch.STAMP)))
 
 
 def rebased(config, repo, number, result):

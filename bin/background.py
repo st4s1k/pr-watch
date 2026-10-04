@@ -28,7 +28,7 @@ Usage:
                                          first); the dashboard's My PRs page has the same button. With
                                          automatic review on, every PR of yours gets one by itself (a draft too),
                                          and again after each push (the watcher's check, decided as an event:
-                                         pushed_mine), once your pushes stop (the wait below, no threads read)
+                                         bin/mineevent.py), once your pushes stop (the wait below, no threads read)
     background.py order <repo> <pr> [<repo> <pr> ...]
                                          your own order of the queue (the dashboard's drag, Move up / down): the
                                          PRs named go in that order, each group apart (the passes on other people's
@@ -157,6 +157,7 @@ import localreview  # noqa: E402
 import prwatch  # noqa: E402
 import refs  # noqa: E402
 import reviewsteps  # noqa: E402
+import selfdescribe  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
 
@@ -367,7 +368,7 @@ PUSH_TO = re.compile(r": pushed [0-9a-f]+ -> ([0-9a-f]{7,40})$")   # an event li
 
 
 def queue(config, repo, number, lines, why, retried=False, asked=False, event=None, private=False, pushed=False,
-          head=None, text=None, conflict=None):
+          head=None, text=None, conflict=None, text_only=False):
     """Puts one PR in line for a background pass: why "auto" (decided and counted) or "hours" (it came outside the
     working hours; decided when they start). A newer event of the same PR replaces its entry; one with why None
     (notify only: over the size, the daily limit, its repo off) takes it off the queue. asked: Review now (it goes
@@ -380,8 +381,9 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
     private review the title-and-description hash) it is for; an event line's push names its head. A push to the
     head the pass of that PR that runs now reads is kept, never shown (shown(): it runs only if that pass records
     nothing). conflict: a conflict pass (bin/conflicts.py: {head, main, files, after}; True with why None to take one
-    off), an entry of its own next to the PR's review. Returns what to log: a wait that starts, or ends at this event,
-    or that the running pass reads it."""
+    off), an entry of its own next to the PR's review. text_only: a private pass on the title and description alone
+    (bin/selfdescribe.py), unless its entry in line reads more. Returns what to log: a wait that starts, or ends at
+    this event, or that the running pass reads it."""
     path = home(config, "queue.json")
     if not why and not os.path.exists(path):
         return []
@@ -421,6 +423,7 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
                          **({"front": True} if front else {}),
                          **({"placed": rank} if rank is not None else {}),
                          **({"private": True} if private else {}),
+                         **({selfdescribe.KEY: True} if text_only and all(e.get(selfdescribe.KEY) for e in old) else {}),
                          **({"conflict": conflict} if isinstance(conflict, dict) else {}),
                          **({"head": head} if head else {}), **({"text": text} if head and text else {}))
             if pushed and not asked and not retried and prwatch.quiet_minutes(config):   # you push: one pass once
@@ -748,8 +751,9 @@ def start(config, repo, entry, where, now, session=None):
     private = bool(entry.get("private"))                  # your own PR: nothing goes to GitHub
     conflict = entry.get("conflict") if isinstance(entry.get("conflict"), dict) else None   # conflicts.py's short pass
     here = jobfiles.link(config, session)                 # its scripts: the version installed now, through an update
+    kind = "description" if entry.get(selfdescribe.KEY) else "full"   # a private pass on the text alone, or all
     prompt = conflicts.prompt(config, repo, number, session, name, own, private, limit, stay, here) if conflict \
-        else selfreview.prompt(config, repo, number, session, name, limit, stay, here) if private \
+        else selfreview.prompt(config, repo, number, session, name, limit, stay, here, kind) if private \
         else prompt_of(config, repo, number, session, own, here)
     tools = conflicts.allowed_tools(own, spelled, here) if conflict \
         else selfreview.allowed_tools(config, repo["name"], spelled, here) if private else allowed_tools(config, own, here)
@@ -768,6 +772,7 @@ def start(config, repo, entry, where, now, session=None):
                 **({"retried": True} if entry.get("retried") else {}),   # its second try, after its time limit
                 **({"asked": True} if entry.get("asked") else {}),       # Review now: its retry too, repo off or not
                 **({"private": True} if private else {}),                # My PRs: no claim, no lock
+                **({selfdescribe.KEY: True} if private and kind != "full" else {}),   # self-start reads it
                 **({"conflict": conflict} if conflict else {}))          # a conflict pass: no claim, no lock
 
 
@@ -1396,7 +1401,8 @@ def settle_one(config, sessions, name, now):
             then, more = "It is tried once more at the next Check now.", "; one more try at the next Check now"
         if again:
             queue(config, repo, int(record["pr"]), record.get("lines"), "auto", retried=True,
-                  asked=bool(record.get("asked")), private=bool(record.get("private")), conflict=record.get("conflict"))
+                  asked=bool(record.get("asked")), private=bool(record.get("private")), conflict=record.get("conflict"),
+                  text_only=bool(record.get(selfdescribe.KEY)))
         over = OVER.format(tag=tag, what=what, limit=record["limit"])
         failed(config, record, "warning", over, f"tmux {name}{note}",
                OVER_HINT.format(off=POSTED_NOTHING if private or record.get("conflict") else CAME_OFF, then=then))
@@ -2122,38 +2128,6 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
         prwatch.count_auto(config)
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review asked for from {by}")
         return (True, *next_start(config, key, short, first))
-
-
-def pushed_mine(config, repo, number, head, lines, text=None):
-    """The watcher, or the dashboard's read (dashboard/mine.py, text None), saw `head` on a PR of yours: one never
-    reviewed here (new), or reviewed at another head (a push, unless of the work its review read before it:
-    bin/localreview.py) or with another title or description (`text`: an edit) goes in line, decided as an event (the
-    hours, the size and daily limits, its repo's Auto review), counted when "auto" (once in line). Once per head; a new
-    one whose review runs or was asked for is left as it is, one in line takes the new head."""
-    if not active(config)[0]:
-        return []
-    what = localreview.news(config, repo, number, head, text)
-    if not what:
-        return []
-    key, tag = f"{repo['name']}#{number}", f"{repo['name']} PR {number}"
-    event = "title or description edited" if what == "edited" else f"pushed {head[:7]}"
-    waiting = (found := listing(config))["queue"].get(key)
-    if what == "new":
-        if (waiting or {}).get("asked") or (found["sessions"].get(key) or {}).get("phase") == "reviewing":
-            return []
-        event = event if waiting else "new PR"
-    read = already_read(reads_now(config, repo["name"], number), head, text)   # kept, never shown (shown()): it
-    auto, words = prwatch.review_decision(config, repo, lines)                 # runs only if that pass records nothing
-    if auto:
-        if (waiting or {}).get("why") != "auto":         # pushes into the entry in line: one pass, counted once
-            prwatch.count_auto(config)
-        said = queue(config, repo, number, lines, "auto", private=True, pushed=True, head=head, text=text)
-        return [(f"{tag}: {event}: " + ("the running review already reads it" if read else "private review queued"),
-                 None)] + said
-    if words.startswith(prwatch.OUTSIDE):                 # a push at 07:58 and one at 08:02: one pass
-        queue(config, repo, number, lines, "hours", private=True, pushed=True, head=head, text=text)
-        return [(f"{tag}: {event}: private review when the working hours start", None)]
-    return [(f"{tag}: {event}: no private review: {why_not(config, repo, lines, words)}", None)]
 
 
 def ahead(entry):

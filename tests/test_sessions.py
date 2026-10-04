@@ -3058,7 +3058,8 @@ class PrivateReview(unittest.TestCase):
         self.assertTrue(self.record().get("text"), "the review keeps the title and description it read")
         self.edit_at(41, "Fixes ABC-1.", FAKE_CLAUDE="hang")
         self.assertEqual(self.started(), ["pr-watch-api-199"], "it waits as after a push")
-        self.assertIn("api PR 199: title or description edited: private review queued", self.box.state_file("actions.log"))
+        self.assertIn("api PR 199: title or description edited: short pass on the title and description queued",
+                      self.box.state_file("actions.log"))
         self.set_clock(minutes=46)
         self.cycle(FAKE_CLAUDE="hang")
         self.assertEqual(self.started(), ["pr-watch-api-199"] * 2, "5 min after the edit: one pass")
@@ -3086,6 +3087,77 @@ class PrivateReview(unittest.TestCase):
         self.edit_at(43, "Fixes ABC-1.", FAKE_CLAUDE="hang")
         self.assertEqual(self.box.state_file("actions.log").count("description edited"), 1)
 
+    def test_an_edit_of_the_text_alone_gets_a_short_pass_that_keeps_the_code_findings(self):
+        """Seen 2026-10-03: 8 full private reviews in one afternoon came from description edits alone, the head
+        unchanged; the maintainer: "be more conservative on the token usage". The code was read at that head: the
+        edit gets a short pass on the title and description, and the code's finding stays as it was."""
+        self.reviewed_once(minutes=0)
+        code = self.record()["findings"]
+        text = [{"where": "description", "problem": "It names no test for the retry limit.", "fix": "Tests: test_limit."}]
+        self.edit_at(41, "Fixes ABC-1.", FAKE_FINDINGS=json.dumps(text))
+        self.assertTrue(self.box.wait_for(lambda: len(self.record()["findings"]) == 2, timeout=20, step=0.1),
+                        self.box.lines("claude.log"))
+        prompt = self.claude_args()[-1][0]
+        self.assertTrue(prompt.startswith("Check the title and description of your own PR 199 "), prompt[:120])
+        self.assertIn("Read only what a claim needs: no skill, no review of the code.", prompt)
+        self.assertNotIn("pr-review skill", prompt)
+        record = self.record()
+        self.assertEqual(record["findings"][0], dict(code[0], since="earlier"), "the code's finding, as it was")
+        self.assertEqual([(f["id"], f.get("where"), f["since"]) for f in record["findings"][1:]],
+                         [("f2", "description", "new")])
+        self.assertEqual((record["head"], record["fixed"]), (MINE, []))
+        said = self.box.state_file("actions.log")
+        self.assertIn("api PR 199: title or description edited: short pass on the title and description queued", said)
+        self.assertIn("api PR 199: private review of the title and description at 1990000: 2 findings (1 new, 0 fixed)",
+                      said)
+        self.assertEqual(self.box.mutations(), [], "nothing goes to GitHub")
+
+    def test_a_push_after_an_edit_makes_its_short_pass_a_full_review(self):
+        """A push still gets the full review, also one that comes while the short pass waits in the queue."""
+        self.reviewed_once()
+        self.edit_at(41, "Fixes ABC-1.", FAKE_CLAUDE="hang")
+        [entry] = json.loads(self.box.state_file("background/queue.json"))
+        self.assertTrue(entry.get("textOnly"), entry)
+        self.push_at(43, FAKE_CLAUDE="hang")
+        [entry] = json.loads(self.box.state_file("background/queue.json"))
+        self.assertNotIn("textOnly", entry, "the push reads more than the text")
+        self.set_clock(minutes=48)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-199"] * 2)
+        self.assertTrue(self.claude_args()[-1][0].startswith("Review your own PR 199 "))
+        self.assertNotIn("textOnly", self.sessions()["pr-watch-api-199"])
+
+    def test_a_short_pass_at_a_head_that_moved_is_refused_and_queues_the_full_review(self):
+        """A push that lands while the short pass starts: its entry left the queue at that start, so self-start
+        refuses to read only the text and puts the full review in line in its place, not counted again."""
+        self.reviewed_once()
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid="2" * 40, body="Fixes ABC-1.") for pr in data["prs"]
+                                                if pr["number"] == 199])
+        counted = self.box.state_file("review-count.json")
+        refused = self.box.run(WATCH + ["self-start", "api", "199", "s1", "--text"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(refused.returncode, 3, refused.stdout + refused.stderr)
+        self.assertIn("the head moved from 1990000 to 2222222 since the last review: the push gets a full review",
+                      refused.stdout)
+        self.assertFalse(self.box.state_file("self-review/api/199.start.json"), "nothing to record")
+        [entry] = json.loads(self.box.state_file("background/queue.json"))
+        self.assertEqual((entry["pr"], entry["head"], entry.get("private"), entry.get("textOnly")),
+                         (199, "2" * 40, True, None))
+        self.assertEqual(self.box.state_file("review-count.json"), counted, "its event was counted already")
+        usage = self.box.run(WATCH + ["self-start", "api", "199", "s1", "--none"])
+        self.assertIn("usage: watch-prs.py self-start <repo> <pr> <session> [--text]", usage.stderr)
+
+    def test_a_short_pass_stopped_at_its_time_limit_is_tried_once_more_as_a_short_pass(self):
+        self.reviewed_once(minutes=0)
+        self.edit_at(41, "Fixes ABC-1.", FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("begun"), step=0.1))
+        self.assertTrue(self.sessions()["pr-watch-api-199"]["textOnly"])
+        self.set_clock(minutes=72)
+        self.cycle(FAKE_CLAUDE="hang")                                      # stopped, in line again, and started
+        self.assertIn("api PR 199: private review stopped: over its 30 min limit", self.box.state_file("actions.log"))
+        self.assertEqual(self.started(), ["pr-watch-api-199"] * 3)
+        self.assertTrue(self.claude_args()[-1][0].startswith("Check the title and description of your own PR 199 "))
+        self.assertTrue(self.sessions()["pr-watch-api-199"]["textOnly"], "its one more try reads the text alone too")
+
     def test_review_now_after_an_edit_of_the_description_starts_and_an_unchanged_one_stays_refused(self):
         self.reviewed_once()
         again = self.review_mine()
@@ -3107,7 +3179,8 @@ class PrivateReview(unittest.TestCase):
         self.assertEqual(json.loads(self.box.state_file("background/queue.json") or "[]"), [])
         self.assertTrue(self.record().get("text"), "it keeps the text it saw")
         self.edit_at(50, "Changed after the update.", FAKE_CLAUDE="hang")
-        self.assertIn("api PR 199: title or description edited: private review queued", self.box.state_file("actions.log"))
+        self.assertIn("api PR 199: title or description edited: short pass on the title and description queued",
+                      self.box.state_file("actions.log"))
 
     def test_review_now_does_not_wait_for_your_pushes_to_stop(self):
         self.reviewed_once()
@@ -3464,7 +3537,7 @@ class NoSecondEntry(unittest.TestCase):
     def python(self, code):
         """Runs `code` with prwatch, background, config and repo (api) at hand; returns what it printed, as JSON."""
         result = self.box.run(["/usr/bin/python3", "-c", "import json, sys; sys.path.insert(0, 'bin'); import prwatch, "
-                               "background; config = prwatch.load(); [repo] = [r for r in config['repos'] if "
+                               "background, mineevent; config = prwatch.load(); [repo] = [r for r in config['repos'] if "
                                f"r['name'] == 'api']; print(json.dumps({code}))"], env={"PR_WATCH_NOW": self.clock})
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
@@ -3496,7 +3569,7 @@ class NoSecondEntry(unittest.TestCase):
     def test_a_push_to_the_head_a_private_review_reads_is_not_shown(self):
         """Kept in queue.json, never shown: it runs after the pass only if that pass records nothing."""
         self.running_private()
-        said = self.python(f"background.pushed_mine(config, repo, 199, {MINE!r}, 4)")
+        said = self.python(f"mineevent.seen(config, repo, 199, {MINE!r}, 4)")
         self.assertEqual(said[0], ["api PR 199: pushed 1990000: the running review already reads it", None])
         self.assertEqual((self.queued(), self.listed()), ([199], []))
         self.edit_json("background/sessions.json",            # the pass died: nothing recorded at MINE
@@ -3508,23 +3581,45 @@ class NoSecondEntry(unittest.TestCase):
     def test_a_stop_takes_the_hidden_entry_with_it(self):
         """A Stop you press is not tried again: the push it read does not start a new pass behind it."""
         self.running_private()
-        self.python(f"background.pushed_mine(config, repo, 199, {MINE!r}, 4)")
+        self.python(f"mineevent.seen(config, repo, 199, {MINE!r}, 4)")
         self.assertEqual(self.queued(), [199])
         Background.stop(self, 199)
         self.assertEqual(self.queued(), [])
         self.assertIn("api PR 199: its push of 1990000 leaves the queue with the stopped review",
                       self.box.state_file("actions.log"))
 
+    def test_an_edit_alone_queues_a_short_pass_and_a_push_into_it_makes_it_full(self):
+        """bin/selfdescribe.py: an edit of the title or description at the head reviewed queues a pass on the text
+        alone (another edit keeps it short; its retry after a time limit too); a push into its entry, a full one."""
+        self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 215]))
+        os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
+        with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
+            json.dump({"repo": "api", "pr": 199, "head": MINE, "text": "t1", "findings": [], "fixed": []}, out)
+        short = "[e.get('textOnly') for e in json.load(open(background.home(config, 'queue.json')))]"
+        said = self.python(f"mineevent.seen(config, repo, 199, {MINE!r}, 4, 't2')")
+        self.assertEqual(said[0][0], "api PR 199: title or description edited: short pass on the title and "
+                                     "description queued")
+        self.assertEqual(self.python(short), [True])
+        self.python(f"mineevent.seen(config, repo, 199, {MINE!r}, 4, 't3')")
+        self.assertEqual(self.python(short), [True], "another edit: still short")
+        self.python("background.queue(config, repo, 199, 4, 'auto', retried=True, private=True, text_only=True)")
+        self.assertEqual(self.python(short), [True], "its retry after a time limit: short too")
+        said = self.python("mineevent.seen(config, repo, 199, 'c' * 40, 4, 't3')")
+        self.assertEqual(said[0][0], "api PR 199: pushed ccccccc: private review queued")
+        self.assertEqual(self.python(short), [None], "a push: the full review")
+        self.python(f"mineevent.seen(config, repo, 199, {MINE!r}, 4, 't4')")
+        self.assertEqual(self.python(short), [None], "an edit into a full one in line: it stays full")
+
     def test_a_push_to_a_newer_head_than_the_private_review_reads_is_queued(self):
         self.running_private()
         newer = "c" * 40
-        said = self.python(f"background.pushed_mine(config, repo, 199, {newer!r}, 4)")
+        said = self.python(f"mineevent.seen(config, repo, 199, {newer!r}, 4)")
         self.assertEqual(said[0], ["api PR 199: pushed ccccccc: private review queued", None], "a newer head: queued")
         self.assertEqual((self.queued(), self.listed()), ([199], ["api#199"]))
 
     def test_an_edit_the_running_private_review_did_not_read_is_queued(self):
         self.running_private()
-        said = self.python(f"background.pushed_mine(config, repo, 199, {MINE!r}, 4, 'another text')")
+        said = self.python(f"mineevent.seen(config, repo, 199, {MINE!r}, 4, 'another text')")
         self.assertEqual(said[0][0], "api PR 199: pushed 1990000: private review queued", "not the text it read")
         self.assertEqual(self.listed(), ["api#199"])
 
@@ -3822,6 +3917,55 @@ class SelfReviewRecord(unittest.TestCase):
         self.assertEqual(new["text"], "abc")
         later = selfreview.merge(self.REPO, 5, new, {"head": "b" * 40, "findings": []}, "")
         self.assertEqual([(f["id"], f.get("where")) for f in later["fixed"]], [("f1", "description"), ("f2", None)])
+
+    def test_a_pass_on_the_text_alone_keeps_the_code_findings_and_adds_only_text_ones(self):
+        """bin/selfdescribe.py: the code was not read again, so its findings stay as they are (a mark, "fixed
+        locally" too, and the work read before the push); only the text's are named again, fixed or new."""
+        import selfreview
+        old = {"head": "a" * 40, "local": {"patch": "p1"}, "summary": "the retry never stops", "findings": [
+            {"id": "f1", "file": "a.py", "line": 1, "problem": "one", "mark": "fixed locally", "since": "new",
+             "link": "https://x/a.py#L1"},
+            {"id": "f3", "where": "description", "file": "", "line": None, "problem": "names ABC-2", "mark": "",
+             "since": "new"},
+            {"id": "f4", "where": "title", "file": "", "line": None, "problem": "too long", "mark": "", "since": "new"}]}
+        new = selfreview.merge(self.REPO, 5, old, {"head": "a" * 40, "findings": [
+            {"where": "description", "problem": "still names ABC-2", "earlier": "f3"},
+            {"where": "description", "problem": "claims a test that is not there", "earlier": "f1"}],
+            "summary": "the text is right now"}, "", True)
+        self.assertEqual(new["findings"][0], dict(old["findings"][0], since="earlier"), "the code's, as it was")
+        self.assertEqual([(f["id"], f["since"]) for f in new["findings"]], [("f1", "earlier"), ("f3", "earlier"),
+                                                                            ("f5", "new")], "never a code finding's id")
+        self.assertEqual([item["id"] for item in new["fixed"]], ["f4"], "the title's, fixed by the edit")
+        self.assertEqual((new["local"], new["previousHead"], new["summary"]), ({"patch": "p1"}, "a" * 40,
+                                                                               "the retry never stops"))
+        with self.assertRaisesRegex(ValueError, "only the title and description"):
+            selfreview.merge(self.REPO, 5, old, {"head": "a" * 40, "findings": [{"file": "b.py", "problem": "two"}]},
+                             "", True)
+        full = selfreview.merge(self.REPO, 5, old, {"head": "a" * 40, "findings": []}, "")
+        self.assertEqual([item["id"] for item in full["fixed"]], ["f1", "f3", "f4"], "a full pass reads them all")
+
+    def test_a_pass_on_the_text_alone_needs_the_head_reviewed_and_says_so_in_its_prompt(self):
+        import selfdescribe
+        import selfreview
+        record = {"head": "a" * 40}
+        self.assertIsNone(selfdescribe.refusal(record, {"headRefOid": "a" * 40}))
+        self.assertIn("the head moved from aaaaaaa to bbbbbbb", selfdescribe.refusal(record, {"headRefOid": "b" * 40}))
+        self.assertIn("never reviewed in private", selfdescribe.refusal({}, {"headRefOid": "a" * 40}))
+        config = {"state_dir": "/tmp/state"}
+        short, full = (selfreview.prompt(config, self.REPO, 5, "s1", "pr-watch-api-5", 30, 30, "/h", kind)
+                       for kind in ("description", "full"))
+        self.assertTrue(short.startswith("Check the title and description of your own PR 5 of acme/api "))
+        self.assertIn("its findings stay as they are", short)
+        self.assertNotIn("pr-review skill", short)
+        self.assertTrue(full.startswith("Review your own PR 5 of acme/api "))
+        self.assertIn("Start the pass in one call: /h/watch-prs.py self-start api 5 s1 --text (it prints", short)
+        self.assertIn("Start the pass in one call: /h/watch-prs.py self-start api 5 s1 (it prints", full)
+        lines = selfdescribe.start_lines({"head": "a" * 40, "findings": [
+            {"id": "f1", "file": "a.py", "line": 1, "problem": "one"}, {"id": "f2", "where": "title", "problem": "two"}]},
+            {"title": "Retry", "body": "Fixes ABC-1.\r\nTests: test_limit."}, lambda item: f"  {item['id']}")
+        self.assertEqual(lines, ["title: Retry", "description:\nFixes ABC-1.\nTests: test_limit.",
+                                 "the code, reviewed at aaaaaaa: its findings stay as they are (pr-watch keeps them; "
+                                 "for reference, never name them):", "  f1"], "the text's own: self-start's list")
 
     def test_current_compares_the_head_and_the_text_it_has(self):
         import selfreview

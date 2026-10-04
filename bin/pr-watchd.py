@@ -71,7 +71,7 @@ the hours.
    in actions.log: "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...".
    Your own PRs (My PRs): one never reviewed in private (bin/selfreview.py), or reviewed before and pushed (or its
    title or description edited) since, goes in line for a private review, once per head (and per edit), decided as an
-   event (background.pushed_mine), once your pushes stop
+   event (bin/mineevent.py; an edit alone gets a short pass on the text), once your pushes stop
    (quiet_minutes with no new push, or 3 x quiet_minutes after the first); nothing of it goes to GitHub.
 
 Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for
@@ -122,6 +122,7 @@ if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prw
     sys.exit()                                         # nothing due: it ends here, every 10 s, loading nothing more
 
 import background  # noqa: E402
+import mineevent  # noqa: E402
 import update  # noqa: E402
 
 dry_run = os.environ.get("DRY_RUN") == "1"
@@ -615,8 +616,7 @@ def run_background(current):
             said += background.queue(CONFIG, repo, number, lines, why, event=line)
         for repo, number, head, lines, text in MINE:   # My PRs: one never reviewed in private, or pushed or its
             settings, now_repo = prwatch.reread(CONFIG, repo)   # description edited since
-            if now_repo:
-                said += background.pushed_mine(settings, now_repo, number, head, lines, text)
+            said += mineevent.seen(settings, now_repo, number, head, lines, text) if now_repo else []
         background.tell(CONFIG, said)                  # a wait for the author that starts or ends
         if off_meanwhile():                         # no pass starts; the time keeper watches the running ones
             return

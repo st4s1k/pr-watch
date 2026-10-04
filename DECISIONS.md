@@ -455,7 +455,7 @@ shipped is in `CHANGELOG.md`.
   one PR in 15 minutes, one per push, each on a head already left behind.
 - **A PR of yours is queued at the first look that sees it: the watcher's check or the dashboard's read.** The
   dashboard's read of GitHub (every 20 s) hands a new PR or a push of yours to the watcher's decision
-  (`background.pushed_mine`: once per head, the same switches, limits and wait); the other's later look adds nothing.
+  (`mineevent.seen`: once per head, the same switches, limits and wait); the other's later look adds nothing.
   Not in Manual or while shut down. Until then its card says "Starts by itself", with no Review now. Pushes into an
   entry already queued count once against the daily limit: they make one pass.
   Why: the maintainer: "there was a review now button, so why didn't it autoreview? why do I have to do it
@@ -465,6 +465,14 @@ shipped is in `CHANGELOG.md`.
   hash counts as unchanged. A finding about them shows under "The PR description". Others' PRs: unchanged.
   Why: the maintainer: "pushed changes but still my prs show outdated suggestions" (both findings were about the
   description, fixed by editing it; the head stayed, so nothing was new).
+- **An edit of only the title or description gets a short pass on the text, not a full review.** At the head already
+  reviewed, the pass reads the new text against the review it has, checks the claims it makes (tests, commits, the
+  ticket's acceptance criteria), marks the findings about the text fixed or open, and adds findings about the text
+  only; the code's findings stay as they are. One event toward the daily limit. A push still gets the full review,
+  also one that comes before the short pass starts (its queue entry becomes a full one) or after (self-start refuses
+  it and queues the full review in its place); Review now on a PR with nothing queued is a full review.
+  Why: on 2026-10-03, 8 full private reviews in one afternoon came from description edits alone, the head unchanged;
+  the maintainer: "I wish to automate what can be automated" and "be more conservative on the token usage".
 - **A My PRs card that needs work on the branch gives a line and a prompt; it changes nothing on GitHub unless you
   press Rebase now, or Auto-rebase is on for that repo: then My PRs rebases and pushes a PR of yours that fell behind
   main.** A branch behind main (its

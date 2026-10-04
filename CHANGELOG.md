@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### An edit of only the title or description gets a short pass on the description, not a full review
+- **Changed** On your own PRs, an edit of only the title or description, at the head already reviewed in private,
+  gets a short pass on the text, not a full review: it reads the new title and description against the review it
+  has, checks the claims they make (the tests and commits they name, the ticket's acceptance criteria they say are
+  met), marks the earlier findings about them fixed or still open, and may add findings about the text only. The
+  code's findings stay as they are, with their marks. It waits and counts as one event, as a push does; actions.log
+  says "short pass on the title and description queued".
+- **Changed** A push still gets the full review: one before the short pass starts makes its queue entry a full one;
+  one after it started stops it at its start and queues the full review in its place.
+
 ## v1.72.0 · 2026-10-04
 
 ### A review session with nothing left to answer ends by itself

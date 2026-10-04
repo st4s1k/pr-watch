@@ -1,13 +1,16 @@
 """`watch-prs.py self-start`: the start of a private review of your own PR (bin/selfreview.py), printed for its session:
 the PR's head, base and ticket (bin/ticketkey.py: with none named, there is no ticket to read), what pr-watch's own
-rebase changed since the last review, and the earlier findings. The head, the title-and-description hash, the branch,
-the title and "noTicket" go into <pr>.start.json, which self-end records."""
+rebase changed since the last review, and the earlier findings; for a pass on the title and description alone
+(bin/selfdescribe.py), the new text in their place. The head, the title-and-description hash, the branch, the title,
+"noTicket" and "textOnly" go into <pr>.start.json, which self-end records."""
 import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
+import localreview  # noqa: E402
+import selfdescribe  # noqa: E402
 import selfreview  # noqa: E402
 import ticketkey  # noqa: E402
 
@@ -26,8 +29,9 @@ def after_rebase(old, head):
     return f"{moved}; git range-diff could not compare them: a full review"
 
 
-def start_info(config, repo, number):
-    """`watch-prs.py self-start`: what the pass needs, printed; exit 3 when the PR is not open or not yours."""
+def start_info(config, repo, number, text_only=False):
+    """`watch-prs.py self-start`: what the pass needs, printed; exit 3 when the PR is not open or not yours, or (a pass
+    on the title and description alone: text_only) not at the head reviewed, its full review queued in its place."""
     what = f"{repo['name']} PR {number}"
     try:
         pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
@@ -42,6 +46,14 @@ def start_info(config, repo, number):
     if (pr.get("author") or {}).get("login") != repo["me"]:
         print(f"refused: {what} is not yours: a private review is for your own PRs")
         return 3
+    old = selfreview.read(config, repo["name"], number) or {}
+    if text_only:                                         # a push of the work read before it: the record moves first
+        old = localreview.record_at(config, repo, number, pr["headRefOid"], old) or {}
+        why = selfdescribe.refusal(old, pr)
+        if why:
+            selfdescribe.instead(config, repo, number, pr, selfreview.text_hash(pr))
+            print(f"refused: {what}: {why}; it is queued")
+            return 3
     os.makedirs(selfreview.folder(config, repo["name"]), exist_ok=True)
     draft = selfreview.draft_path(config, repo["name"], number)
     if os.path.exists(draft):
@@ -49,7 +61,8 @@ def start_info(config, repo, number):
     words, ticket = selfreview.text_hash(pr), ticketkey.in_pr(config, pr)
     prwatch.write_json(selfreview.start_path(config, repo["name"], number), dict(
         {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title")},
-        **({} if ticket else {"noTicket": True})))       # the card says "no ticket" after the pass
+        **({} if ticket else {"noTicket": True}),        # the card says "no ticket" after the pass
+        **({selfdescribe.KEY: True} if text_only else {})))
     print(f"PR {number}: {pr.get('title')} · {pr.get('url')}")
     print(f"head: {pr['headRefOid']} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files")
@@ -60,22 +73,29 @@ def start_info(config, repo, number):
             print(f"{key}: {config[key]} (read only)")
     print("reference_repos: " + (", ".join(config.get("reference_repos") or []) or "none"))
     print(f"findings file: {draft}")
-    old = selfreview.read(config, repo["name"], number) or {}
-    rebase = after_rebase(old, pr["headRefOid"])
-    if rebase:
-        print(rebase)
-    if old.get("text") and old["text"] != words:
-        print("title or description: changed since the last review (gh pr view shows them): check each earlier "
-              "finding about them against the new text")
-    findings = old.get("findings") or []
-    if not findings:
-        print("earlier findings: none" + (f" (reviewed at {old['head'][:7]})" if old.get("head") else ""))
+    findings, earlier = old.get("findings") or [], "earlier findings"
+    if text_only:                                         # the new text and the code's findings, kept as they are
+        print("\n".join(selfdescribe.start_lines(old, pr, finding_line)))
+        findings, earlier = [item for item in findings if selfdescribe.is_text(item)], f"{earlier} about the text"
     else:
-        print(f"earlier findings, at {str(old.get('head'))[:7]} (id, file:line, mark, problem): name each one still "
+        rebase = after_rebase(old, pr["headRefOid"])
+        if rebase:
+            print(rebase)
+        if old.get("text") and old["text"] != words:
+            print("title or description: changed since the last review (gh pr view shows them): check each earlier "
+                  "finding about them against the new text")
+    if not findings:
+        print(f"{earlier}: none" + (f" (reviewed at {old['head'][:7]})" if old.get("head") else ""))
+    else:
+        print(f"{earlier}, at {str(old.get('head'))[:7]} (id, file:line, mark, problem): name each one still "
               "there as the \"earlier\" of its finding, and each one fixed in \"fixed\"; one marked not relevant was "
               "left as is on purpose: never raise it as a new finding")
         for item in findings:
-            place = f"the PR {item['where']}" if item.get("where") else f"{item.get('file')}:{item.get('line') or ''}"
-            print(f"  {item.get('id')} {place} {item.get('mark') or 'open'} "
-                  f"{prwatch.one_line(item.get('problem') or '', 160)}")
+            print(finding_line(item))
     return 0
+
+
+def finding_line(item):
+    """An earlier finding as self-start prints it: id, where, mark, problem."""
+    place = f"the PR {item['where']}" if item.get("where") else f"{item.get('file')}:{item.get('line') or ''}"
+    return f"  {item.get('id')} {place} {item.get('mark') or 'open'} {prwatch.one_line(item.get('problem') or '', 160)}"

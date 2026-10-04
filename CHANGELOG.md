@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.70.0 · 2026-10-04
 
 ### Review before the push: the reviewer reads your local changes through the channel, you push once
 - **Added** When the session that fixes your PR says "fixed locally" in its channel (or Auto-fix staged the fix), the

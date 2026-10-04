@@ -27,6 +27,7 @@ sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 import channelfile  # noqa: E402
 import filelock  # noqa: E402
+import jobwait  # noqa: E402
 
 ALIAS = "review"                                       # the review's side of every channel pr-watch opens
 ACK_WAIT = 30                                          # s at most from the close message to the file's removal
@@ -261,7 +262,8 @@ def once(config, repo_name, number, still, changes):
 
 def close(config, repo_name, number, why, now=None):
     """The skill's close, its first half: the close message to all; due() removes the file and its row once every
-    participant acked it, ACK_WAIT s at most. True when there was a channel to close."""
+    participant acked it, ACK_WAIT s at most. Its job is over: an update that waited for it tries now (jobwait). True
+    when there was a channel to close."""
     now = now or prwatch.clock()
     with locked(config):
         data = records(config)
@@ -277,6 +279,7 @@ def close(config, repo_name, number, why, now=None):
         record["closing"], record["closeWhy"] = stamp(now), why
         save(config, data)
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: channel {record['name']} closed: {why}")
+    jobwait.ended(config)
     return True
 
 

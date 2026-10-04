@@ -692,8 +692,12 @@ shipped is in `CHANGELOG.md`.
   runs, a download that failed its checks) says why on Update's tooltip and dialog with its next try, writes one
   actions.log line per release and reason, and is tried again at the next check (within 5 min, also in Manual and
   after hours). A release whose DMG went after the look is no update until a look finds it whole.
+  One that waits for jobs names the jobs that run at that moment, never the list kept when it began, and is tried
+  again the moment one of them ends (a pass's end, Stop, a session gone, a channel closed); with none left, Update
+  says "Nothing runs now: installing" and installs.
   Why: the maintainer: "I didn't know manual repo check stops the autoupdates" (v1.56.1 was announced in Manual,
-  then skipped by the automatic update without a word).
+  then skipped by the automatic update without a word). Then, after closing both channels: "closed channels, still
+  get this message" (the dialog named them until the next look, 5 min later).
 - **A review shows on the PR what it did.** The lock's status names the six steps ("Step 4 of 6") and counts what the
   review did in each as actions ("done, 14 actions"); a folded "What the review did" lists them per step in a table
   whose counts add up (the review's own words for each command, files read, searches, one row for pr-watch's
@@ -889,6 +893,8 @@ shipped is in `CHANGELOG.md`.
   cut to fit, and "1 commit of feature/x (#72) is not in this branch"): the words of every card behind its base.
   And by about 0.04 KB for "no ticket" on a My PRs card whose PR names no ticket: a word of that card, always served
   until it moves out (its own item).
+  And by about 0.4 KB for an update whose jobs all ended (`ui/updatejobs/`: the hover's "Nothing it waited for runs
+  now" and Update installing at once): the Update button and its dialog must say it at once.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

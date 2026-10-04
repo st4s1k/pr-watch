@@ -4248,6 +4248,7 @@ async function showWhatsNew({auto, at} = {}) {
 function showUpdate() {
   const u = (state && state.update) || {};
   if (!(u.behind > 0)) { showWhatsNew(); return; }
+  if (updateJobs.nothingRuns(u)) return installFound("Nothing runs now: installing ");
   const entries = u.changes || [];
   const fallback = (u.commits || []).map(c => `<li><span><span class="sha">${esc(c.sha)}</span> ${esc(c.title)}</span></li>`).join("");
   let body = entries.length                             // the desktop app has release notes only, no commits
@@ -4266,9 +4267,8 @@ function updateSub(u) {
   return `<span class="sha">${esc(u.version)}</span> → <span class="sha">${esc(u.newVersion)}</span> · the newest release on ${esc(u.ref)}`;
 }
 
-function installFound() {                               // Check for updates with auto-update on: Update now, at once
-  const u = state.update;
-  ask({title: `Installing ${u.newVersion}…`, sub: updateSub(u), buttons: []});
+function installFound(why = "") {                       // Update now, at once: Check for updates found it, or no job left
+  ask({title: `Installing ${state.update.newVersion}…`, sub: why + updateSub(state.update), buttons: []});
   runUpdate("wait");                                    // a release a running job uses waits: said, not asked
 }
 
@@ -4402,7 +4402,7 @@ const TOUR = [[
   {at: ["#eventsLog", "#actionsLog"], title: "The logs.", text: "Events log: what the watcher saw on GitHub. Actions log: what pr-watch did under your name. Both open in the Logs window."},
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},
   {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name: review passes, updates, settings changes."},
-  {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on; one that changes the review machinery waits while a review runs, and Update asks first: finish on the old files, or stop. The app then restarts by itself within seconds: the page says so first, and what came after."},
+  {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on; one that changes the review machinery waits while a review runs and installs the moment it ends; Update asks first: finish on the old files, or stop. The app then restarts by itself within seconds: the page says so first, and what came after."},
   {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what it changed, and Earlier releases the ones before; after an update it opens by itself with every release since you last looked. An update's row in Recent opens its release."},
   {at: "#themeBtn", title: "Themes.", text: "Light, Dark, Auto (follows your Mac) and the colour themes. Your pick is kept: the app, the panel and the phone show it, also after a restart."},
   {at: "#coffeeBtn", title: "Support.", text: "How to thank the person who builds PR Watch; a click shows the details."},

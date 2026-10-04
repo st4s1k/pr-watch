@@ -5932,6 +5932,26 @@ class Pages(unittest.TestCase):
                          "A new version is available: v1.1.0\nChanges the review machinery; installs by itself when the review "
                          "of api #212 ends, or press Update to install now (the running review finishes on the old version's files)")
 
+    def test_an_update_whose_jobs_all_ended_installs_when_update_is_pressed(self):
+        """Item: "closed channels, still get this message". The jobs it waits for are the ones that ran at the page's
+        last read, never the list kept when it began; with none left the hover says so, and Update says "nothing runs
+        now: installing" and installs on the safe path (wait), with no question."""
+        page = self.page()
+        page.js("window.posts = []; load = () => {}; api.post = (path, body) => { posts.push(body.jobs); return new Promise(() => {}); };"
+                " (plain => { renderVersion = function () { state.update = Object.assign({}, state.update, {"
+                " version: 'v1.0.0', release: 'v1.0.0', newVersion: 'v1.1.0', behind: 1, ahead: 0, dirty: [],"
+                " ref: 'origin/main', autoUpdate: true, autoResult: null, changes: [], error: null, commits: [],"
+                " autoWait: {release: 'v1.1.0', why: 'nothing it waited for runs now', jobs: [],"
+                " at: new Date().toISOString(), next: new Date().toISOString()}}); plain(); }; })(renderVersion); renderVersion()")
+        self.assertEqual(page.js("document.getElementById('updBtn').title"), "A new version is available: v1.1.0\n"
+                         "Nothing it waited for runs now: it installs by itself, or press Update")
+        page.click("#updBtn")
+        page.wait("posts.length === 1")
+        self.assertEqual(page.js("[posts, $('dlgTitle').textContent, $('dlgSub').textContent]"),
+                         [["wait"], "Installing v1.1.0…", "Nothing runs now: installing v1.0.0 → v1.1.0 · the newest release on "
+                                                         "origin/main"])
+        self.assertEqual(page.errors(), [])
+
     def test_an_automatic_update_that_waits_says_why_on_the_update_button(self):
         """Item: an automatic update that did not install said nothing. Its reason and the next try show in the
         Update button's hover and on top of the update dialog; nothing while it does not wait."""

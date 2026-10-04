@@ -36,11 +36,15 @@ const updateJobs = (() => {
     return await shown === "update" ? body.querySelector('input[name="ujobs"]:checked').value : null;
   }
 
+  // The automatic update waited for jobs and none runs now (bin/jobwait.py): Update installs at once
+  const nothingRuns = u => !!(u.autoWait && u.autoWait.jobs && !u.autoWait.jobs.length);
+
   // The Update button's hover while the automatic update waits (update.json's autoWait): for the running jobs, or why;
   // when(iso) says a time as the page does
   function waitLine(u, when) {
     const w = u.autoWait;
     if (!w) return "";
+    if (nothingRuns(u)) return "Nothing it waited for runs now: it installs by itself, or press Update";
     return w.jobs ? `Changes the review machinery; installs by itself when ${w.jobs.join(", ")} ${w.jobs.length === 1 ? "ends" : "end"}, `
       + "or press Update to install now (the running review finishes on the old version's files)"
       : `Not installed by itself: ${w.why} · next try ${when(w.next)}`;
@@ -51,5 +55,5 @@ const updateJobs = (() => {
     "one review": asked(["api #212 · step 4/6 Find"]),
     "two jobs": asked(["api #212 · step 4/6 Find", "web #77 · private review"], ["review machinery (bin/, skills/)"]),
     "by hand": asked(["by hand · review run by hand"]),
-  }}), {choose, waitLine});
+  }}), {choose, waitLine, nothingRuns});
 })();

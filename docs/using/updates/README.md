@@ -11,7 +11,10 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
 - **Update**, green, in the header: shows only when a new release is out (its tooltip names it), with one
   notification. A click shows what changed in every release after yours, then **Update now** or **Cancel**. With
   auto-update on, a release that waits to install by itself says why: "Changes the review machinery; installs by
-  itself when the review of api #212 ends, or press Update to install now".
+  itself when the review of api #212 ends, or press Update to install now". It names the jobs that run at that
+  moment, never the ones that ran when it began to wait, and installs the moment the last one ends (a pass ends, a
+  Stop, a channel closed), not at the next look. With none left, **Update** says "Nothing runs now: installing" and
+  installs.
 - **Check for updates**, at the right of the tabs row: looks now. With auto-update on it installs what it finds at
   once, when that is safe; when not, it says why and the Update button stays: "v1.57.0 found · not installed now: it
   changes the review machinery while the review of api #212 runs · it installs when that ends, or press Update".

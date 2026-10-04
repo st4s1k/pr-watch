@@ -66,10 +66,9 @@ At the end of each cycle, tick():
     or its next event, starts another. A Stop you pressed, and a session that failed, are not tried again;
   - a pass with no claim 3 min after its start may be waiting for an answer (a question Claude Code asks before it
     works in a new folder): its card and a notification say so, once;
-  - at the end of a pass (its release, a stop, a failure) and when its window closes, the session's own log
-    (<claude config>/projects/<folder>/<session id>.jsonl) is read for steps Claude Code refused ("Permission to use
-    Bash has been denied"): each one goes to errors.log once, as a warning with the command, so a gap in the list
-    below is seen;
+  - at the end of a pass (its release, a stop, a failure) and when its window closes, the session's own log (<claude
+    config>/projects/<folder>/<session id>.jsonl) is read for steps Claude Code refused ("Permission to use Bash has
+    been denied"): each one goes to errors.log once, as a warning with the command, so a gap in the list below is seen;
   - before a queued PR starts, its line is checked again (`watch-prs.py check <repo> <pr>`): a PR marked meanwhile
     at the same head with nothing new since (a pass that ended just after a check read the marks) does not start
     ("already reviewed at 7a39580", once in actions.log) and leaves the queue;
@@ -79,19 +78,17 @@ At the end of each cycle, tick():
     end-pass --no-mark); a pass that records drops it at its start; one stopped (Stop, its time limit twice) or that
     died takes it off with it (not tried again). A newer head is queued and shown, again after that pass;
   - queued PRs that no longer need a pass (marked, merged, closed) are dropped, and so is the whole queue while
-    background sessions are off (automatic review off, auto_review.background false, tmux, claude or the skill
-    missing);
+    background sessions are off (automatic review off, auto_review.background false, tmux, claude or the skill missing);
   - two queues, PR reviews (other people's PRs) and My PRs (private reviews of yours), each run up to
-    auto_review.at_once[prs|mine] passes side by side (1 to 4, default 1; a lower number stops none that runs): while
-    a queue has a free slot, its smallest queued PR starts, unless one waited auto_review.max_wait (15 min) or longer
-    (counted while it could start): those go first, oldest first; one queue never waits for the other. A repo with
-    its own folder (repos[].folder) takes one pass at a time there (its other PRs wait for it; another repo's start),
-    in its working hours, with automatic review and its repo on
-    (a PR that waited for the hours is decided again then: size and daily limit, and counted). Those switches are
-    read again from config.json at that moment, and once more just before the session starts (after the clone,
-    the fetch and the check): one turned off meanwhile starts no pass, and the PR leaves the queue with one line
-    ("not started: Auto review is off for web since 17:43"). A PR asked for with Review now starts with its repo's
-    Auto review off (you asked for it); automatic review off stops it too. The session:
+    auto_review.at_once[prs|mine] passes side by side (1 to 4, default 1; a lower number stops none that runs): while a
+    queue has a free slot, its smallest queued PR starts, unless one waited auto_review.max_wait (15 min) or longer
+    (counted while it could start): those go first, oldest first; one queue never waits for the other. A repo with its
+    own folder (repos[].folder) takes one pass at a time there (its other PRs wait for it; another repo's start), in its
+    working hours, with automatic review and its repo on (a PR that waited for the hours is decided again then: size and
+    daily limit, and counted). Those switches are read again from config.json at that moment, and once more just before
+    the session starts (after the clone, the fetch and the check): one turned off meanwhile starts no pass, and the PR
+    leaves the queue with one line ("not started: Auto review is off for web since 17:43"). A PR asked for with Review
+    now starts with its repo's Auto review off (you asked for it); automatic review off stops it too. The session:
         tmux new-session -d -s pr-watch-<repo>-<pr> -c <folder> -e ... claude "<prompt>" --session-id <uuid>
             --name "review <repo> #<pr>" --permission-mode dontAsk [--model <auto_review.model>]
             [--effort <auto_review.effort>] --allowedTools <the fixed list: gh, git,
@@ -117,17 +114,16 @@ session pr-watch-timer, does the same every minute (PR_WATCH_BEAT: other seconds
 the close after the time open for questions, a session that ended. It ends when no session is left. A turn that
 fails (a tmux call that hangs) is reported and the next one runs; the dashboard's health check starts a keeper that is
 missing while sessions are left (revive_timer).
-State in <state_dir>/background/: queue.json, sessions.json (one record per tmux session), failing.json (why the
-last start failed: "" for every PR, else per repo), and a folder per session for the files of its pass (the
-status file of review-status.py). Actions go to actions.log:
-"web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...", "... failed: ...",
-"... asked for from the dashboard" (Review now).
+State in <state_dir>/background/: queue.json, sessions.json (one record per tmux session), failing.json (why the last
+start failed: "" for every PR, else per repo), and a folder per session for the files of its pass (the status file of
+review-status.py). Actions go to actions.log: "web PR 77: background review started (tmux pr-watch-web-77)",
+"... finished; ...", "... stopped: ...", "... failed: ...", "... asked for from the dashboard" (Review now).
 What fails also goes to errors.log (prwatch.report, source "background reviews": the dashboard's Errors panel), with a
 fix hint: tmux, Claude Code or the skill missing while background sessions are wanted, a start that fails (not logged
 in, tmux, a folder, clone or fetch), a pass stopped at its time limit, a session that died, a lock left on a PR, a
-step Claude Code refused. Each
-is marked recovered when that works again: the missing tool is there (or background sessions are off), a PR of that
-repo (any repo, for a start that failed for every PR) starts, a pass of that repo finishes.
+step Claude Code refused. Each is marked recovered when that works again: the missing tool is there (or background
+sessions are off), a PR of that repo (any repo, for a start that failed for every PR) starts, a pass of that repo
+finishes.
 The paths in the session's command and prompt are quoted for a shell: the desktop app's have spaces
 ("/Applications/PR Watch.app/Contents/Resources/pr-watch", "~/Library/Application Support/PR Watch/state").
 PR_WATCH_TMUX and PR_WATCH_CLAUDE replace tmux and claude (the tests point one at nothing: a Mac without it);
@@ -155,6 +151,7 @@ import channel  # noqa: E402
 import conflicts  # noqa: E402
 from filelock import locked  # noqa: E402
 import jobfiles  # noqa: E402
+import jobwait  # noqa: E402
 import localreview  # noqa: E402
 import prwatch  # noqa: E402
 import refs  # noqa: E402
@@ -873,11 +870,10 @@ def repo_of(config, record):
 
 def ended(config, session, now=None, head=None):
     """`watch-prs.py release` calls this: when `session` is a background session, its pass is over, and its window
-    stays open for questions. head: the one its claim held (what a reopened session says it reviewed)."""
+    stays open for questions. head: the one its claim held (what a reopened session says it reviewed). Then, also
+    for a pass run by hand, an update that waited for the pass tries now (jobwait.ended())."""
     path = home(config, "sessions.json")
-    if not os.path.exists(path + ".lock"):               # no background session was ever started here
-        return
-    with locked(path):
+    with locked(path) if os.path.exists(path + ".lock") else contextlib.nullcontext():   # none: no session started yet
         sessions = load(path, {})
         for record in sessions.values():
             if record.get("session") == session and not record.get("passEndedAt"):
@@ -885,7 +881,8 @@ def ended(config, session, now=None, head=None):
                 if head:
                     record["head"] = head
                 save_sessions(config, sessions)
-                return
+                break
+    jobwait.ended(config)
 
 
 def begun(config, session):
@@ -1539,6 +1536,7 @@ def keep_time():
                     save_sessions(config, sessions)
             step = "saying what it did"
             tell(config, said)
+            jobwait.ended(config)                         # a pass stopped or a session gone: a waiting update tries
             if failed_before:
                 prwatch.recovered(SOURCE, TIMER_FAILED, state_dir=config["state_dir"], prefix=True)
                 failed_before = False
@@ -1980,6 +1978,7 @@ def end(config, repo_name, number, by="the dashboard"):
     drop_copy(config, record)
     if record.get("passEndedAt"):
         note = recheck_ended(config, record)
+        jobwait.ended(config)                             # its recheck is over: an update that waited for it tries now
         if note is None:
             return True, f"{repo_name} #{number}: session closed"
         prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: background review closed from {by} while a "
@@ -1987,6 +1986,7 @@ def end(config, repo_name, number, by="the dashboard"):
         return True, f"{repo_name} #{number}: session closed, its recheck stopped" + note
     running = reads_now(config, repo_name, number, {name: record})   # before its claim goes
     note = end_pass(config, record, "stopped")
+    jobwait.ended(config)                                 # its status loop is stopped: an update that waited tries now
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {noun(record)} stopped from {by}{note}")
     for line, _ in drop_hidden(config, running, repo_name, number):
         prwatch.log_action(config["state_dir"], line)

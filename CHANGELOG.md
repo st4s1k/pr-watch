@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The Review now card test passes every time
+- **Fixed** The test of Review now's words on a card failed now and then on a busy Mac. It wrote the review queue
+  without pr-watch's lock while the start of the review it had just asked for was still writing that file, and
+  that write put back the queue it had read before. Tests now write a state file under pr-watch's own lock and
+  whole (`box.put_state`). Also, the test's started review now keeps its one worker to the end, so nothing starts
+  the PR whose queue line it reads. Nothing changes in the app.
+
 ## v1.72.2 · 2026-10-04
 
 ### A late read no longer puts back older cards

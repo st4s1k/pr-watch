@@ -48,6 +48,8 @@ import browser                                        # its PATIENCE: how long a
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+import filelock  # noqa: E402                         # pr-watch's own lock on a state file: put_state() takes it too
 FAKE_BIN = os.path.join(TESTS, "fake-gh")
 FIXTURES = os.path.join(TESTS, "fixtures")
 PLACEHOLDER = re.compile(r"\{\{(now|hhmm)(?:-(\d+)([smh]))?\}\}")
@@ -336,6 +338,17 @@ class Sandbox:
         with open(self.config + ".test.tmp", "w") as out:   # whole or not at all, as pr-watch saves it (under another
             json.dump(data, out, indent=2)                # name): a dashboard or a watcher reading never sees half a file
         os.replace(self.config + ".test.tmp", self.config)
+
+    def put_state(self, name, data):
+        """A JSON file of the state folder written as pr-watch writes it: under its lock (bin/filelock.py), then whole.
+        For a file pr-watch changes under <file>.lock (background/queue.json, background/sessions.json): a running
+        dashboard or watcher that reads, changes and writes it meanwhile (a start step taking its PR off the queue)
+        never writes back what it read before the test's data, and a reader never sees half of it."""
+        path = os.path.join(self.state, name)
+        with filelock.locked(path):
+            with open(path + ".test.tmp", "w") as out:
+                json.dump(data, out)
+            os.replace(path + ".test.tmp", path)
 
     def background_on(self):
         """Background review sessions on: auto_review.background, and a pr-review skill in ~/.claude/skills (a stub:

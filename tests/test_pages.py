@@ -4481,9 +4481,8 @@ class Pages(unittest.TestCase):
             json.dump({"pr-watch-api-209": dict(record, name="pr-watch-api-209", repo="api", pr=209),
                        "pr-watch-web-77": dict(record, name="pr-watch-web-77", repo="web", pr=77, session="s-77",
                                                passEndedAt=at(2))}, out)
-        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
-            json.dump([{"repo": "api", "pr": 215, "lines": 2, "why": "auto", "at": at(1)},
-                       {"repo": "web", "pr": 80, "lines": 52, "why": "hours", "at": at(1)}], out)
+        box.put_state("background/queue.json", [{"repo": "api", "pr": 215, "lines": 2, "why": "auto", "at": at(1)},
+                                                {"repo": "web", "pr": 80, "lines": 52, "why": "hours", "at": at(1)}])
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
 
@@ -4658,7 +4657,9 @@ class Pages(unittest.TestCase):
         self.addCleanup(box.close)
         box.background_on()
         box.edit_config(lambda c: c["auto_review"].update(max_lines=1))
-        proc, base, token = box.start_server()
+        # 215's pass, once started, holds the one worker to the end: a pass that ended would free it, and a start step
+        # would then start 209, whose notes this test reads
+        proc, base, token = box.start_server(env={"FAKE_CLAUDE": "hang"})
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-215') !== null")
         buttons = "[...document.querySelectorAll('[data-revnow]')].map(b => b.closest('.card').id)"
         self.assertEqual(page.js(buttons), ["pr-api-215", "pr-api-209"], "on the Your turn cards only")
@@ -4690,28 +4691,26 @@ class Pages(unittest.TestCase):
                             " getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))")
             self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, theme)
         just = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # 209 waits in line
-            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": just}], out)
+        box.put_state("background/queue.json", [{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": just}])  # 209 waits in line
         page.js("load()")
         page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === 'review: next in the background'")
         self.assertEqual(page.js("[...document.querySelectorAll('[data-revnow]')].map(b => b.textContent)"), ["Go first"],
                          "a card already in line: Go first")
         waited = (datetime.now(timezone.utc) - timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # in line 20 min: it goes first
-            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": just, "since": waited}], out)
+        box.put_state("background/queue.json",   # in line 20 min: it goes first
+                      [{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": just, "since": waited}])
         page.js("load()")
         page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === "
                   "'review: next in the background · waited 20 min, goes first'")
-        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # 209's event waits for the hours
-            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "hours", "at": "2026-09-25T22:00:00Z"}], out)
+        box.put_state("background/queue.json",   # 209's event waits for the hours
+                      [{"repo": "api", "pr": 209, "lines": 291, "why": "hours", "at": "2026-09-25T22:00:00Z"}])
         page.js("load()")
         page.wait("((document.querySelector('#pr-api-209 .pills .note') || {}).textContent || '').startsWith('review: at ')")
         self.assertEqual(page.js(buttons), ["pr-api-209"], "Review now does not wait for the hours")
         box.edit_config(lambda c: c["auto_review"].update(quiet_minutes=5))   # 209's last event 2 min ago
         last = datetime.now(timezone.utc) - timedelta(minutes=2, seconds=5)
-        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
-            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": last.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                        "wait": {"since": last.strftime("%Y-%m-%dT%H:%M:%SZ"), "unanswered": 2, "open": 3}}], out)
+        box.put_state("background/queue.json", [{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": last.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                                 "wait": {"since": last.strftime("%Y-%m-%dT%H:%M:%SZ"), "unanswered": 2, "open": 3}}])
         page.js("load()")
         by = (last + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
         page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === "
@@ -4722,9 +4721,8 @@ class Pages(unittest.TestCase):
         manual = f"(was => {{ state.watcher.interval = 0; const t = quietText('{by}', 2, 3); state.watcher.interval = was; return t; }})(state.watcher.interval)"
         self.assertEqual(page.js(manual), page.js(f"'waits: 2 of your 3 comments unanswered · starts at a Check now once all are answered, or from ' + when('{by}')"), "Manual")
         soon = datetime.now(timezone.utc) - timedelta(minutes=5) + timedelta(seconds=3)   # its wait ends in 3 s
-        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
-            json.dump([{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": soon.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                        "wait": {"since": soon.strftime("%Y-%m-%dT%H:%M:%SZ"), "unanswered": 2, "open": 3}}], out)
+        box.put_state("background/queue.json", [{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": soon.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                                 "wait": {"since": soon.strftime("%Y-%m-%dT%H:%M:%SZ"), "unanswered": 2, "open": 3}}])
         page.js("load()")                                 # the page's clock moves it, also between two reads
         page.wait("document.querySelector('#pr-api-209 .pills .note').textContent === 'review: next in the background'")
         box.edit_config(lambda c: c["auto_review"].update(enabled=False))
@@ -4803,9 +4801,8 @@ class Pages(unittest.TestCase):
                        "pr-watch-api-198": {"session": "s-198", "limit": 30, "stay": 30, "startedAt": now,
                                             "name": "pr-watch-api-198", "repo": "api", "pr": 198, "private": True}},
                       out)                                # each queue's one slot busy
-        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
-            json.dump([{"repo": "api", "pr": 215, "lines": 2, "why": "auto", "at": now},
-                       {"repo": "api", "pr": 199, "lines": 6, "why": "auto", "at": now, "private": True}], out)
+        box.put_state("background/queue.json", [{"repo": "api", "pr": 215, "lines": 2, "why": "auto", "at": now},
+                                                {"repo": "api", "pr": 199, "lines": 6, "why": "auto", "at": now, "private": True}])
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-215') !== null")
         buttons = "[...document.querySelectorAll('#prs .acts .revnow')].map(b => [b.closest('.card').id, b.textContent, b.disabled])"
@@ -4880,14 +4877,12 @@ class Pages(unittest.TestCase):
             self.assertEqual(page.js(line), said)
             self.assertEqual(page.js(notes), [], "in line: its queue line alone says what next")
             page.js("state = JSON.parse(kept); renderPrs()")
-        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:   # web #81 asked for first: 215 is 2nd
-            json.dump(entry + [dict(entry[0], repo="web", pr=81, at="2000-01-01T00:00:00Z")], out)
+        box.put_state("background/queue.json",   # web #81 asked for first: 215 is 2nd
+                      entry + [dict(entry[0], repo="web", pr=81, at="2000-01-01T00:00:00Z")])
         page.js("load()")
         self.assertEqual(page.wait(f"{line}.includes('2nd') && {line}"), "Review queued · 2nd · starts after web #81")
-        with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:   # nothing runs: it starts
-            json.dump({}, out)
-        with open(os.path.join(box.state, "background", "queue.json"), "w") as out:
-            json.dump(entry, out)
+        box.put_state("background/sessions.json", {})   # nothing runs: it starts
+        box.put_state("background/queue.json", entry)
         page.js("load()")
         self.assertEqual(page.wait(f"{line} === 'Review starting…' && {line}"), "Review starting…")
         self.assertEqual(page.js("document.querySelectorAll('#pr-api-215 .bgline.queued svg.spin').length"), 1)

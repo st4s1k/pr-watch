@@ -635,7 +635,9 @@ class TicketKey(unittest.TestCase):
         self.assertIn('Its "ticket" line names the PR\'s ticket; with none there is no ticket to read: review the PR '
                       "against its description.", background.PROMPT)
         self.assertIn("(it prints the head, the base, the ticket, the earlier findings and the file to write). With no "
-                      "ticket named there is no ticket to read: review the PR against its description.", selfreview.PROMPT)
+                      "ticket named there is no ticket to read: review the PR against its description.",
+                      selfreview.prompt({"state_dir": "/s"}, {"name": "api", "repo": "acme/api", "host": "github.com"},
+                                        5, "s1", "pr-watch-api-5", 30, 30, "/h"))
 
 
 class Turns(unittest.TestCase):

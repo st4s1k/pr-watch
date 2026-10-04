@@ -19,6 +19,7 @@ import channel  # noqa: E402
 import channelhint  # noqa: E402
 import channeltalk  # noqa: E402
 import localreview  # noqa: E402
+import mineevent  # noqa: E402
 import prwatch  # noqa: E402
 import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
@@ -224,7 +225,7 @@ class ThePush(Base):
     def test_the_watcher_asks_through_the_read(self):
         with mock.patch.object(background, "active", return_value=(True, "")), \
                 mock.patch.object(localreview, "news", return_value=None) as news:
-            self.assertEqual(background.pushed_mine(self.config, self.repo, 199, "b" * 40, 10), [])
+            self.assertEqual(mineevent.seen(self.config, self.repo, 199, "b" * 40, 10), [])
         news.assert_called_once_with(self.config, self.repo, 199, "b" * 40, None)
 
     def test_a_recheck_that_still_finds_one_fixed_locally_opens_it_again(self):

@@ -233,6 +233,13 @@ makes theirs wait, and theirs never make yours wait.
   3 × `quiet_minutes` after the first push at most. The card says **Queued · waits until you stop pushing · starts
   16:07**. One that runs goes on; a push meanwhile gets one more, after the same wait. **Review now** does not wait.
   `0`: each push starts one at once.
+- An edit of only the title or description, at the head already reviewed, gets a short pass on the text, not a full
+  review (`bin/selfdescribe.py`): it reads the new title and description against the review it has, checks the claims
+  they make (the tests and commits they name, the ticket's acceptance criteria they say are met), marks the earlier
+  findings about them fixed or still open, and may add findings about the text only. The code's findings stay as they
+  are. It waits and counts as one event, as a push does; actions.log says "short pass on the title and description
+  queued". A push before it starts makes it a full review; a push after it started makes `self-start` refuse it
+  and queue the full review in its place.
 
 ### Conflict passes: a suggested resolution
 

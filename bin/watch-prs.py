@@ -90,7 +90,7 @@ Usage:
                                               pid, heartbeat}.
     watch-prs.py owner <session>              the same answer, but writes nothing: exit 0 when the watch is
                                               free or held by <session>, 3 and the owner otherwise.
-    watch-prs.py self-start <repo> <pr> <session>
+    watch-prs.py self-start <repo> <pr> <session> [--text]
                                               the start of a private review of your own PR (My PRs; nothing goes
                                               to GitHub): exit 3 when it is not open or not yours; else it prints
                                               the head, base and ticket, the earlier findings and the findings file
@@ -1247,12 +1247,12 @@ def pass_main(config, action, args):
 
 def self_main(config, action, args):
     """self-start and self-end: a private review of your own PR (bin/selfreview.py)."""
-    if len(args) not in (3, 4) or (action == "self-start" and len(args) != 3) \
-            or (len(args) == 4 and args[3] != "--none"):
-        sys.exit(f"usage: watch-prs.py {action} <repo> <pr> <session>" + (" [--none]" if action == "self-end" else ""))
+    flag = "--none" if action == "self-end" else "--text"     # --text: a pass on the title and description alone
+    if len(args) not in (3, 4) or (len(args) == 4 and args[3] != flag):
+        sys.exit(f"usage: watch-prs.py {action} <repo> <pr> <session> [{flag}]")
     (repo, number), session = pr_args(config, args), session_arg(args[2])
     if action == "self-start":
-        code = selfstart.start_info(config, repo, number)
+        code = selfstart.start_info(config, repo, number, len(args) == 4)
         if code == 0:
             background.begun(config, session)
         sys.exit(code)

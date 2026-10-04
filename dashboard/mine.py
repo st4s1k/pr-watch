@@ -2,7 +2,7 @@
 
 The page reads GitHub every 20 s; the watcher checks every interval from the end of its last check. A PR of yours
 that needs a private review (new, or pushed since its last one) goes to the watcher's own decision
-(background.pushed_mine: once per head, the same switches, limits and wait) at the first read that sees it, so it is
+(bin/mineevent.py: once per head, the same switches, limits and wait) at the first read that sees it, so it is
 queued at once and starts when a slot is free; the watcher's later sight of that head is nothing new. An edit of the
 title or description stays the watcher's: this read never reads the descriptions. Not while shut down or in Manual:
 there only Check now finds PRs.
@@ -19,6 +19,7 @@ import channelsides  # noqa: E402
 import channeltalk  # noqa: E402
 import conflicts  # noqa: E402
 import localreview  # noqa: E402
+import mineevent  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import selfmark  # noqa: E402
@@ -50,7 +51,7 @@ def hand_over(config, repos):
             continue
         settings, repo = prwatch.reread(config, {"name": read["name"]})
         for pr in read["mine"] if repo else []:
-            said += background.pushed_mine(settings, repo, pr["number"], pr["head"], pr["lines"])
+            said += mineevent.seen(settings, repo, pr["number"], pr["head"], pr["lines"])
     return said
 
 

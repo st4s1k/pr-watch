@@ -43,14 +43,14 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 import channelauto  # noqa: E402
 import prwatch  # noqa: E402
+import selfdescribe  # noqa: E402
 from filelock import locked  # noqa: E402
 
 FOLDER = "self-review"
 LOCALLY = "fixed locally"                              # read in your checkout, not pushed (bin/localreview.py)
 MARKS = ("", "done", "not relevant", LOCALLY)
 WHERE = ("description", "title")                       # a finding not in a file: about the PR's own text
-PROMPT = """Review your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass, then stop. \
-pr-watch started this session in the background (tmux session {name}); its session id is {session}.
+PROMPT = """{task} pr-watch started this session in the background (tmux session {name}); its session id is {session}.
 Private mode: nothing goes to GitHub. No claim, no lock, no comment, no review, no approval, no status: the person \
 reads the findings on the My PRs page of the dashboard. Only read-only GitHub commands are allowed (gh pr view, gh \
 pr diff, gh pr checks), git, and reading files.
@@ -59,14 +59,12 @@ its values written in: no ;, &&, $(...) or VAR=value.
 Every Bash description is "<what it does> — to <why>", the why being what you want to know, never what you found: \
 "Read the error handler at the PR head — to see how errors map to HTTP status"; a description without " — to <why>" \
 is refused. pr-watch's scripts need none.
-Start the pass in one call: {watch} self-start {repo} {pr} {session} (it prints the head, the base, the ticket, the \
-earlier findings and the file to write). With no ticket named there is no ticket to read: review the PR against its \
-description.
+Start the pass in one call: {watch} self-start {repo} {pr} {session}{flag} (it prints {prints}). {read}
 Write the findings to {draft}, and nothing else anywhere: one JSON object, {{"head": the head self-start printed, \
 "summary": one line, "findings": [{{"file", "line", "problem" (plain words, one problem), "fix" (a small snippet), \
 "earlier" (the id of the earlier finding it is, when one is still there)}}], "fixed": [the ids of the earlier \
 findings this head fixed]}}. A finding about the PR's description or title has "where": "description" (or "title") \
-in place of "file" and "line", and its "fix" is the text to put there.
+in place of "file" and "line", and its "fix" is the text to put there.{rule}
 End it in one call: {watch} self-end {repo} {pr} {session} (it reads that file into the record). Every early stop \
 ends the pass too: {watch} self-end {repo} {pr} {session} --none. That tells pr-watch the pass is over.
 The pass has {limit} minutes; then pr-watch stops this session.
@@ -74,6 +72,14 @@ When it is done, say so in one line and wait: the person may attach (tmux -L pr-
 questions. \
 With no finding left open (none found, or each one marked) this window closes at once; else {stay} minutes after the \
 end, or once the last one is marked."""
+KINDS = {                                              # what a pass reads: the whole PR, or only its text
+    "full": {"task": "Review your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass, then "
+                     "stop.",
+             "flag": "", "prints": "the head, the base, the ticket, the earlier findings and the file to write",
+             "read": "With no ticket named there is no ticket to read: review the PR against its description.",
+             "rule": ""},
+    "description": selfdescribe.KIND,                  # an edit of the title or description alone: bin/selfdescribe.py
+}
 GIT_READS = ("diff", "log", "show", "status", "blame", "rev-parse", "merge-base", "ls-files", "cat-file", "range-diff")
 # git options that run a command or write a file: refused even after an allowed start (`git diff --output=~/x`)
 GIT_DENIED = ("--output", "--upload-pack", "--open-files-in-pager", "--ext-diff", "--textconv")
@@ -153,8 +159,10 @@ def text(value, limit):
     return str(value if value is not None else "").strip()[:limit]
 
 
-def merge(repo, number, old, draft, now):
-    """The new record from the earlier one and what the pass wrote. Raises ValueError for a draft that is not one."""
+def merge(repo, number, old, draft, now, text_only=False):
+    """The new record from the earlier one and what the pass wrote. text_only: a pass on the title and description
+    alone (bin/selfdescribe.py): the code's findings stay as they are, and each of its own is about the text. Raises
+    ValueError for a draft that is not one."""
     if not isinstance(draft, dict) or not isinstance(draft.get("findings", []), list):
         raise ValueError("not a findings file: an object with a findings list")
     head = text(draft.get("head"), 40)
@@ -163,6 +171,8 @@ def merge(repo, number, old, draft, now):
     old = old or {}
     earlier = {item.get("id"): item for item in old.get("findings") or [] if isinstance(item, dict)}
     used = {int(key[1:]) for key in earlier if isinstance(key, str) and key[1:].isdigit()}
+    as_is = selfdescribe.kept(earlier) if text_only else []
+    earlier = {key: item for key, item in earlier.items() if not text_only or selfdescribe.is_text(item)}
     count, findings, kept = max(used, default=0), [], set()
     for item in draft["findings"]:
         if not isinstance(item, dict) or not text(item.get("problem"), 10):
@@ -177,6 +187,8 @@ def merge(repo, number, old, draft, now):
             key, mark, since, kept_too = f"f{count}", "", "new", {}
         where = text(item.get("where"), 20).lower()
         where = where if where in WHERE else ""
+        if text_only and not where:
+            raise ValueError(selfdescribe.ONLY_TEXT)
         path = "" if where else text(item.get("file"), 300).lstrip("/")
         try:
             line = 0 if where else max(0, int(item.get("line") or 0))
@@ -190,7 +202,9 @@ def merge(repo, number, old, draft, now):
               if key not in ("link", "where") or item.get(key)}
              for key, item in earlier.items() if key not in kept]
     return {"repo": repo["name"], "pr": int(number), "head": head, "reviewedAt": now,
-            "summary": text(draft.get("summary"), 300), "findings": findings, "fixed": fixed,
+            "summary": text(old.get("summary") if text_only else draft.get("summary"), 300),   # the code's, then
+            "findings": as_is + findings, "fixed": fixed,
+            **({key: old[key] for key in ("local", "carried") if old.get(key)} if text_only else {}),   # the code's
             "previousHead": old.get("head"), "pushSeen": old.get("pushSeen"),
             **{key: text(draft[key], 300) for key in ("text", "branch", "title") if draft.get(key)},
             **({"noTicket": True} if draft.get("noTicket") is True else {}),
@@ -222,13 +236,13 @@ def end(config, repo, number, none=False):
     given = str(found.get("head") or "").strip().lower() if isinstance(found, dict) else ""
     if given and not (re.fullmatch(r"[0-9a-f]{7,40}", given) and head.startswith(given)):
         return 1, f"{draft}: head {given} is not {head}, the head self-start printed (fix it and run self-end again)"
-    path = record_path(config, repo["name"], number)
+    path, text_only = record_path(config, repo["name"], number), bool(begun.get(selfdescribe.KEY))
     with locked(path):
         try:
             record = merge(repo, number, read(config, repo["name"], number),   # the head self-start read, whole
                            dict(found, head=head, **{key: begun.get(key) for key in ("text", "branch", "title", "noTicket")})
                            if isinstance(found, dict) else found,
-                           prwatch.clock().strftime(prwatch.STAMP))
+                           prwatch.clock().strftime(prwatch.STAMP), text_only)
         except ValueError as failure:
             return 1, f"{draft}: {failure} (fix it and run self-end again)"
         prwatch.write_json(path, record)
@@ -237,7 +251,8 @@ def end(config, repo, number, none=False):
     channelauto.reviewed(config, repo, number, record)   # the PR's channel hears it, or opens (bin/channelauto.py)
     fixed = len(record["fixed"]) if record["previousHead"] else 0
     new = sum(1 for item in record["findings"] if item["since"] == "new")
-    prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review at {record['head'][:7]}: "
+    what = "private review of the title and description" if text_only else "private review"
+    prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: {what} at {record['head'][:7]}: "
                        f"{len(record['findings'])} finding{'' if len(record['findings']) == 1 else 's'}"
                        + (f" ({new} new, {fixed} fixed)" if record["previousHead"] else ""))
     return 0, (f"recorded {len(record['findings'])} findings for {repo['name']} PR {number} at {record['head'][:7]}"
@@ -294,12 +309,13 @@ def unseen(config, repo_name, number, head):
         return "new"
 
 
-def prompt(config, repo, number, session, name, limit, stay, here):
-    """The session's prompt, its scripts in `here`; paths quoted as in a shell (the desktop app's have spaces)."""
-    watch = shlex.quote(os.path.join(here, "watch-prs.py"))
-    return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, name=name,
-                         repo=repo["name"], watch=watch, draft=shlex.quote(draft_path(config, repo["name"], number)),
-                         limit=limit, stay=stay)
+def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
+    """The session's prompt, its scripts in `here`; paths quoted as in a shell (the desktop app's have spaces). kind:
+    one of KINDS, what the pass reads."""
+    values = dict(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, name=name,
+                  repo=repo["name"], watch=shlex.quote(os.path.join(here, "watch-prs.py")),
+                  draft=shlex.quote(draft_path(config, repo["name"], number)), limit=limit, stay=stay)
+    return PROMPT.format(**values, **{part: words.format(**values) for part, words in KINDS[kind].items()})
 
 
 def allowed_tools(config, repo_name, spelled, here):

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.72.3 · 2026-10-05
 
 ### The Review now card test passes every time
 - **Fixed** The test of Review now's words on a card failed now and then on a busy Mac. It wrote the review queue

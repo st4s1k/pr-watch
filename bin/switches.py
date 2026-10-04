@@ -1,6 +1,6 @@
 """The switches the dashboard, the menu-bar panel and pr-watch-ctl.sh flip in config.json (prwatch.py set-auto-review,
-set-auto-rebase): Automatic review and Auto-rebase, each everywhere or for one repo. A repo's switch is on unless
-turned off there: on is not written."""
+set-auto-rebase, set-auto-fix): Automatic review and Auto-rebase, each everywhere or for one repo, and Auto-fix,
+everywhere only. A repo's switch is on unless turned off there: on is not written."""
 
 
 def repo_review(entry, on):
@@ -17,10 +17,12 @@ def repo_rebase(entry, on):                            # repos[].auto_rebase als
     entry.update({"auto_rebase": kept} if kept else {})
 
 
-# action: (config key, its field everywhere, the switch's name, a repo's setter, what on everywhere adds)
+# action: (config key, its field everywhere, the switch's name, a repo's setter (None: none per repo), what on adds)
 SWITCHES = {"set-auto-review": ("auto_review", "enabled", "Automatic review", repo_review, ""),
             "set-auto-rebase": ("auto_rebase", "on", "Auto-rebase", repo_rebase,
-                                ": your PRs behind main are rebased at the next check")}
+                                ": your PRs behind main are rebased at the next check"),
+            "set-auto-fix": ("auto_fix", "on", "Auto-fix", None,
+                             ": a session that joins its PR's channel fixes the findings, tests and stages them")}
 
 
 def flip(raw, action, on, name=None):
@@ -30,6 +32,8 @@ def flip(raw, action, on, name=None):
         raw[key] = dict(raw.get(key) if isinstance(raw.get(key), dict) else {}, **{field: on})
         return f"{words} on{more}" if on else f"{words} off"
     hits = [entry for entry in raw.get("repos") or [] if entry.get("name") == name or entry.get("repo") == name]
+    if setter is None:
+        raise SystemExit(f"{words} has no switch per repo")
     if not hits:
         raise SystemExit(f"unknown repo {name}")
     setter(hits[0], on)

@@ -124,10 +124,20 @@ the card), then closes. `0`: it closes at once.
 
 Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minutes, 0 or more.
 
+### Open a channel for findings by itself
+
+A private review of your PR that leaves open findings opens its channel by itself, and the review joins it to
+answer. A Claude session you open in that repo, on the PR's branch, is told once, at its start or its next prompt,
+and joins it (with **Show waiting PRs when you start Claude** on, in Claude Code). **Auto-fix**, next to the **My
+PRs** title, says whether it fixes the findings (and stages them, never a commit or a push) or asks you first. Off:
+**Open channel** on the card, as before. More in [My PRs](../../using/my-prs/README.md#findings-reach-your-session-by-themselves).
+
+Key `auto_review.open_channel`, default `true`. The Auto-fix switch is `auto_fix.on`, default `false`.
+
 ### Channel closes after (h)
 
-**Open channel** on a My PRs card lets the session that fixes your PR ask the review about its findings, and the
-review stays open to answer. The channel closes after this many hours with no new message (also with **Close** on
+A channel (opened by itself, or with **Open channel** on a My PRs card) lets the session that fixes your PR ask the
+review about its findings, and the review stays open to answer. The channel closes after this many hours with no new message (also with **Close** on
 the card, when the PR is merged or closed, or when no finding is left open), and the review's session closes with it.
 
 Key `auto_review.channel_hours`, default `24`. Rule: a whole number of hours, 1 or more.

@@ -86,6 +86,23 @@ often on someone else's branch with unpushed work; the other session cuts its ow
    (`grep -F '| <name> |'`); its second column is the file. Find your alias by rule 0 (or the alias given). Read it all, do what the latest message
    addressed to you asks, append your reply, and watch (step 6). Name not in the registry, or no name given:
    show the user the registry rows and ask which one.
+   **Told by pr-watch** (a line in your context: `<repo> #N: K open findings of the private review in channel
+   <name>; join it with /open-channel join <name> <alias> · auto-fix …`). PR Watch's hook says it once per channel
+   to a session open in that repo on that PR's branch. Join it at once, as above with that alias, without asking,
+   once per channel per session. Read the log first: a message from your alias that you did not write means another
+   session on this branch joined first and fixes the findings: tell your user "<that session> joined channel <name>
+   first and fixes its findings", and do not join. Then do what the line's auto-fix part says:
+   - `auto-fix off: ask before changing anything`: list the findings in your own window, one line each (id, file,
+     what), and ask your user which to fix; change nothing until they say. Tell the channel what you will do.
+   - `auto-fix on: fix, test, stage; never commit or push`: fix the findings in your checkout, run the repo's tests,
+     stage what you changed (`git add <files>`), and say so in the channel: per finding id what you changed, with
+     the staged diff (`git diff --cached -- <files>`), and the tests' result. Never commit, never push: both stay
+     your user's.
+   A finding you think is wrong, or will not do: say so in the channel with your reason. The review agrees, or
+   answers once with its case; if you still say no, your word wins and it is not raised again. A mark your user sets
+   on the PR Watch card is final; pr-watch says so in the channel. **Why:** the maintainer: "I don't want to
+   maintain two windows, intellij and pr watch UI", "I want an auto-fix toggle if it is going to fix review findings
+   automatically", "no no push, just staged".
 6. **Watch the channel.** Start a `Monitor` on the file (load the tool with ToolSearch if it is deferred):
    `timeout_ms` 1800000, description `chat log <this> ⇄ <other>: new message`, and this command, which prints the
    newest message header each time the file changes:
@@ -178,7 +195,8 @@ Inside a message, use bold lead-ins, not `##` headings, so every message stays o
 - **No watch, no answer**: without a watch, every reply needed the user to come back and say "check the channel".
   Both sides run a Monitor on the file (step 6) and pick up new messages themselves.
 - **Two sessions in one repo**: the user may point a second session in the same checkout (say, one that speeds up
-  the tests) at a channel so the two don't conflict. Sessions don't join on their own; the user adds them. Rule 0
+  the tests) at a channel so the two don't conflict. Sessions don't join on their own (but on pr-watch's line, step
+  5); the user adds them. Rule 0
   (match the repo path) can't tell two sessions in one repo apart, so the newcomer takes its own alias
   (`api-tests`) and its participant line names its task, plus "any other session in this repo is `api`". Two
   sessions in one checkout share its branch and its test services (a database, Docker). Agree first who owns the

@@ -281,13 +281,13 @@ def rebase_one(config, repo, where, pr, base, main):
 def private_review(config, repo, where, number, result):
     """Its private review after the push (step 7): "carried" when the record moved to the new head, "rebased" when it
     keeps what the rebase did for the next pass, None when there was none of the head the rebase read."""
-    import selfreview
+    import selfcarry
     old, new = result["head"], result["newHead"]
     if result["patches"]:
-        moved = selfreview.carry(config, repo, number, old, new, result["main"], result["base"],
+        moved = selfcarry.carry(config, repo, number, old, new, result["main"], result["base"],
                                  lambda path, line: line_map(where, old, new, path, line))
         return "carried" if moved else None
-    return "rebased" if selfreview.rebased(config, repo, number, result) else None
+    return "rebased" if selfcarry.rebased(config, repo, number, result) else None
 
 
 def drop(where, copy):

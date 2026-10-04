@@ -15,6 +15,7 @@ As a command (used by the shell scripts):
     prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
     prwatch.py set-auto-rebase <true|false> [<name>]   Auto-rebase (bin/rebase.py) on/off: everywhere, or for one repo
+    prwatch.py set-auto-fix <true|false>   Auto-fix on/off: a session that joins its PR's channel fixes and stages
     prwatch.py set-auto-review-hours <from> <to> | on | off   the working hours, local time, 24 h ("08:00 19:00"),
                                          or their switch (off: always working; the times stay)
     prwatch.py auto-review               one line on automatic review: on/off, hours, limits, today's count
@@ -149,10 +150,10 @@ DEFAULTS = {
     "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (bin/conflicts.py)
     "groups": {},                                       # {name: [login, ...]}: named sets of authors, used in rules
     "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]
-    "auto_rebase": {"on": False},                       # My PRs behind main rebased and pushed (bin/rebase.py)
+    "auto_rebase": {"on": False}, "auto_fix": {"on": False},   # My PRs: rebased (bin/rebase.py), findings fixed
 }
 AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,
-                 "stay_open_minutes": 30, "quiet_minutes": 5, "max_wait": 900, "model": "",
+                 "stay_open_minutes": 30, "quiet_minutes": 5, "max_wait": 900, "model": "", "open_channel": True,
                  "effort": "", "channel_hours": 24, "at_once": {"prs": 1, "mine": 1}}   # model, effort: "": Claude Code's
 AT_ONCE_MOST = 4                                       # auto_review.at_once: passes at once per queue, 1 to this
 AT_ONCE_QUEUES = {"prs": "PR reviews", "mine": "My PRs"}   # prs: other people's PRs; mine: your private reviews
@@ -2988,8 +2989,7 @@ def main():
         print(repo["name"])
         return
     if action == "get":
-        key = sys.argv[2]
-        value = REPO_DIR if key == "repo_dir" else config[key]
+        value = REPO_DIR if sys.argv[2] == "repo_dir" else config[sys.argv[2]]
         if isinstance(value, list) and all(isinstance(item, str) for item in value):
             for item in value:
                 print(item)
@@ -3010,7 +3010,7 @@ def main():
         raw = read_raw()
         raw["session_list"] = sys.argv[2] == "true"
         save_config(raw)
-    elif action in ("set-auto-review", "set-auto-rebase"):
+    elif action in ("set-auto-review", "set-auto-rebase", "set-auto-fix"):
         import switches                                # the switches the pages flip (bin/switches.py)
         raw = read_raw()
         said = switches.flip(raw, action, sys.argv[2:3] == ["true"], sys.argv[3] if len(sys.argv) > 3 else None)

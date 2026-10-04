@@ -1,0 +1,4 @@
+/* Auto-fix: the switch next to My PRs' title (ui/autofix/autofix.js); the heading's .switch style places it */
+@layer components {
+  .autofix-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
+}

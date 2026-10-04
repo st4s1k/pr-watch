@@ -49,11 +49,36 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   review off: *"After a push, Review now starts the next private review."*). The review reads GitHub, so a fix only
   on your Mac is one it cannot see.
 
+## Findings reach your session by themselves
+
+A private review that leaves open findings opens the PR's channel by itself (below: as **Open channel** does), and
+the review that found them joins it once its pass has ended. Nothing to copy:
+
+- A Claude session you open in a clone of that repo, on that PR's branch, is told at its start or at its next prompt,
+  once: *"api #199: 2 open findings of the private review in channel api-199; join it with /open-channel join
+  api-199 api · auto-fix off: ask before changing anything"*. The open-channel skill has it join. A session on
+  another branch hears nothing; two on the branch both hear it, and the first to join fixes.
+- pr-watch finds that session with nothing to set: its folder's git origin is the repo, its branch the PR. It needs
+  **Show waiting PRs when you start Claude** (Settings → Claude Code: one hook in `~/.claude/settings.json`, at a
+  session's start and at each prompt). Off: the card's join line, as with **Open channel**.
+- **Auto-fix**, next to **Auto-rebase** on the **My PRs** title (off by default), says what that session does. Off:
+  it lists the findings in its own window and asks you before it changes anything. On: it fixes them in your
+  checkout, runs the repo's tests, stages the change (`git add`) and says so in the channel with the staged diff. It
+  never commits or pushes: both stay yours.
+- The debate settles in the channel. A finding the session calls irrelevant, with a reason: the review agrees (Not
+  relevant, the reason under it) or answers once with its case; if the session still says no, the author's word wins:
+  Not relevant, *"author's call: <reason>"*, never raised again. A finding it fixed is Done once the review sees the
+  fix: at a pushed head, or in the staged diff Auto-fix shows (*"fixed, not pushed"*).
+- The card's box stays for when you settle one yourself: a mark you set there is final. The review cannot change it,
+  and pr-watch tells the channel.
+- Off in Settings → Reviews (**Open a channel for findings by itself**): only **Open channel** opens one.
+
 ## Open channel
 
 **Open channel**, next to **Copy all as prompt**, lets the session that fixes your PR talk to the review that found
-the problems: it asks about a finding, or says what it did, and the review answers. Only on the Mac itself; the phone
-shows the channel, without the button.
+the problems: it asks about a finding, or says what it did, and the review answers. It is how a channel opens when
+none opened by itself (the setting off, or one closed since). Only on the Mac itself; the phone shows the channel,
+without the button.
 
 - A press writes the channel (the open-channel skill's file, in pr-watch's `channels` folder), named after the PR
   (`api-199`; taken: `api-199-2`). Its first message, from `review` to the repo, holds the PR, the head reviewed and

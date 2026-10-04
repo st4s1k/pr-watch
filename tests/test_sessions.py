@@ -1710,6 +1710,35 @@ class Background(unittest.TestCase):
             result = self.box.run(START + ["--watched-only"], stdin=json.dumps({"session_id": "session-a"}), cwd=folder)
             self.assertEqual(("This session: session-a" in result.stdout, result.returncode), (speaks, 0), folder)
 
+    def test_a_prompt_on_the_prs_branch_hears_its_channel_once_and_nothing_else(self):
+        clone = os.path.join(self.box.home, "code", "api")
+        self.box.git(self.box.home, "init", "-q", clone)
+        self.box.git(clone, "remote", "add", "origin", "git@github.com:acme/api.git")
+        self.box.git(clone, "checkout", "-q", "-b", "feature/retry")
+        self.box.git(clone, "commit", "-q", "--allow-empty", "-m", "work")
+        self.box.edit_config(lambda c: c.update(session_list=True))
+        os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
+        with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
+            json.dump({"repo": "api", "pr": 199, "head": "a" * 40, "branch": "feature/retry", "findings": [
+                {"id": "f1", "file": "a.py", "line": 1, "problem": "p", "mark": ""}]}, out)
+        os.makedirs(os.path.join(self.box.state, "channels"), exist_ok=True)
+        with open(os.path.join(self.box.state, "channels", "pr-channels.json"), "w") as out:
+            json.dump({"api#199": {"name": "api-199", "file": "/nowhere", "repo": "api", "pr": 199}}, out)
+
+        def hook(session, event, **env):
+            return self.box.run(START + ["--watched-only"], env=env, cwd=self.box.home, stdin=json.dumps(
+                {"session_id": session, "cwd": clone, "hook_event_name": event})).stdout
+        line = ("api #199: 1 open finding of the private review in channel api-199; join it with /open-channel join "
+                "api-199 api · auto-fix off: ask before changing anything (from pr-watch; the open-channel skill says "
+                "what to do)\n")
+        self.assertEqual(hook("s1", "UserPromptSubmit"), line, "a prompt hears only the channel's line")
+        self.assertEqual(hook("s1", "UserPromptSubmit"), "", "once per channel per session")
+        started = hook("s2", "SessionStart")
+        self.assertIn("This session: s2", started)
+        self.assertTrue(started.endswith(line), "a session's start says it after the list")
+        self.assertEqual(hook("s2", "UserPromptSubmit"), "")
+        self.assertEqual(hook("s3", "UserPromptSubmit", PR_WATCH_BACKGROUND="pr-watch-api-199"), "", "never pr-watch's own")
+
     def test_the_hook_asks_no_session_to_watch(self):
         hook = self.box.run(START, stdin=json.dumps({"session_id": "session-a"}))
         self.assertIn("Automatic review runs in background sessions: the watcher starts one per PR, in tmux", hook.stdout)
@@ -4262,6 +4291,46 @@ class OpenChannel(unittest.TestCase):
             json.dump([], out)
         self.assertEqual(self.py(turn).returncode, 0)
         self.assertTrue(self.channel().get("closing"))
+
+
+class ChannelByItself(unittest.TestCase):
+    """Findings reach your Claude session in the repo by themselves (bin/channelauto.py): a private review with open
+    findings opens its channel, and the next turn has the review join it, in a process of its own: the cycle's turn
+    holds the sessions' lock, which the join takes too. The maintainer: "I don't want to maintain two windows, intellij
+    and pr watch UI"."""
+    cycle, set_clock, sessions, review_mine, reviewed, record = (
+        Background.cycle, Background.set_clock, Background.sessions, PrivateReview.review_mine, PrivateReview.reviewed,
+        PrivateReview.record)
+    channel = OpenChannel.channel
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.box.background_on()
+        self.box.edit_config(lambda c: c["auto_review"].update(open_channel=True))
+        self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 215]))
+        self.clock = os.path.join(self.box.tmp, "now")
+        self.set_clock()
+
+    def test_a_review_with_findings_opens_its_channel_and_the_next_cycle_has_it_joined_without_a_press(self):
+        findings = [{"file": "src/app.py", "line": 3, "problem": "The retry never stops.", "fix": "for _ in range(3):"}]
+        self.review_mine(FAKE_FINDINGS=json.dumps(findings))
+        self.assertTrue(self.reviewed(MINE), self.box.lines("claude.log"))
+        self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("passEndedAt"), step=0.1))
+        record = self.channel()
+        self.assertEqual((record["name"], record["auto"], "joined" in record), ("api-199", True, False),
+                         "opened at the end of the pass; nobody joined yet")
+        self.set_clock(minutes=1)
+        self.cycle()
+        done = "api PR 199: the review joined its channel (open session, tmux pr-watch-api-199-channel)"
+        self.assertTrue(self.box.wait_for(lambda: done in self.box.state_file("actions.log")),
+                        self.box.state_file("actions.log"))
+        self.assertEqual(self.channel()["joined"], "open session")
+        typed = [args for args in self.box.tmux() if args[:1] == ["send-keys"]]
+        self.assertTrue(typed[0][4].startswith("/open-channel join api-199 review · You are the review of api #199"))
+        self.set_clock(minutes=2)
+        self.cycle()
+        self.assertEqual(len([args for args in self.box.tmux() if args[:1] == ["send-keys"]]), len(typed), "once")
 
 
 class ChannelFile(unittest.TestCase):

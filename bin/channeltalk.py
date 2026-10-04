@@ -3,6 +3,8 @@
 
 - result(): every private review of a PR whose channel is open posts its result there, as review → <the repo>: new,
   fixed and still open, each by id, in the words of Copy as prompt (selfreview.end()).
+- marked(): a finding you mark on the card is final; the open channel hears it from pr-watch, so the review never
+  marks it again and the other side knows.
 - turn(): the channels' turn (channeljoin.settle_channels()): a review side whose session ended gets its leave line
   ("review → all: leave"), and the card says so; a message to the review with no answer for NO_ANSWER min gets one
   line from pr-watch, which the card shows; a channel whose PR has no open finding left is closed (the close line,
@@ -51,6 +53,16 @@ def result(config, repo_name, number, record, now=None):
     what = f"private review at {head}: {len(new)} new, {len(fixed)} fixed, {len(left)} still open"
     return append(ours["file"], now or prwatch.clock(), channel.ALIAS, ours["repo"], what,
                   "\n\n".join(parts) or "Nothing left open.")
+
+
+def marked(config, repo_name, number, finding, mark, now=None):
+    """A mark set by hand on the card into the PR's open channel, from pr-watch to all. False when none is open."""
+    ours = channel.opened(config, repo_name, number)
+    if not ours or ours.get("closing"):
+        return False
+    what = f"{finding} marked {mark} on the card by the person: final" if mark else f"{finding} open again, set on the card"
+    return append(ours["file"], now or prwatch.clock(), channelfile.CLOSER, "all", what,
+                  "A mark set by hand is final: the review does not change it. (Written by pr-watch.)" if mark else "")
 
 
 def nothing_left(review):

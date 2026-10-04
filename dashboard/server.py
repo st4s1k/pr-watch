@@ -355,8 +355,8 @@ SERVER = None
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
 RESTART = {"requested": threading.Event(), "handed_over": threading.Event(), "once": threading.Lock()}
 last_request = time.time()
-cache = {"at": 0.0, "began": 0.0, "data": None, "reading": None}   # at: the last read's end, began: its start;
-                                                     # reading: when the read that runs now began (None: none runs)
+cache = {"at": 0.0, "began": 0.0, "data": None, "reading": None, "reads": 0}   # at: the last read's end, began: its start;
+                                                     # reading: when the read that runs now began (None: none runs); reads: how many began
 cache_lock = threading.Lock()
 refreshing = threading.Lock()
 START_HEAD = None                                    # the commit (the app: the version) this server's code came from
@@ -937,12 +937,7 @@ def cards_path():
 def load_last_good():
     """The last good cards of each repo, as saved by the previous server (so a restart while GitHub is down
     still shows them, greyed, "as of 14:01")."""
-    try:
-        with open(cards_path()) as saved:
-            data = json.load(saved)
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return background.load(cards_path(), {})
 
 
 def kept_cards():
@@ -1267,13 +1262,18 @@ def log_entries(name, after=None, before=None, limit=LOG_LIMIT):
     return answer
 
 
-def refresh():
-    """Fetches GitHub data once; only one fetch runs at a time."""
-    if not refreshing.acquire(blocking=False):
+def refresh(wait=False):
+    """Fetches GitHub data once; only one fetch runs at a time. `wait`: one that runs is waited for, then one more,
+    unless one that began after the ask ended meanwhile (two fresh asks at once make one read)."""
+    asked = cache["reads"]                               # the reads begun so far
+    if not refreshing.acquire(blocking=wait):
         return
+    if wait and cache["reads"] > asked:
+        return refreshing.release()
     began = time.time()
     with cache_lock:
         cache["reading"], before = began, (cache["data"], cache.get("error"))
+        cache["reads"] += 1
     HUB.publish("read")
     try:
         try:
@@ -1380,7 +1380,7 @@ HUB = stream.Hub(lambda: watched.sources(settings_now()), tick=read_when_due, be
 def status(fresh=False):
     """Answers at once from the cache; a stale cache is refreshed in the background. `fresh` waits."""
     if fresh:
-        refresh()
+        refresh(wait=True)                               # a read already running began before the ask: not fresh
     elif time.time() - cache["at"] > CACHE_SECONDS:
         threading.Thread(target=refresh, daemon=True).start()
     with cache_lock:

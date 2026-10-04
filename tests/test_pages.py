@@ -3306,6 +3306,12 @@ class Pages(unittest.TestCase):
     TOUR_NOW = ("[$('tour').hidden, $('tourCount').textContent, $('tourTitle').textContent, $('tourNext').textContent,"
                 " $('tourMore').hidden, $('tourBack').disabled]")
 
+    TOUR_LIT = ("(() => { const h = $('tourHole').getBoundingClientRect(), c = $('tourCard').getBoundingClientRect();"
+                " const t = tourTargets(tourSteps[tourAt]).map(e => e.getBoundingClientRect());"
+                " return [t.every(r => r.left >= h.left && r.right <= h.right && r.top >= h.top && r.bottom <= h.bottom),"
+                " c.left >= 0 && c.right <= innerWidth && c.top >= 0 && c.bottom <= innerHeight,"
+                " c.bottom <= h.top || c.top >= h.bottom || c.right <= h.left || c.left >= h.right]; })()")
+
     def test_the_tour_lights_one_element_at_a_time_and_walks_by_keys(self):
         """Item: a guided tour. #tour (the first setup's way to the dashboard, the app's Take the Tour) dims the page
         and lights one element, a card next to it: the 9 essentials, "1 of 10", then an optional More part. Next, Back,
@@ -3328,11 +3334,7 @@ class Pages(unittest.TestCase):
         self.assertIn("team preset", page.js("TOUR[1].find(s => s.title === 'Repos.').text"), "they live in Settings: named, not lit")
         self.assertEqual(page.js(self.TOUR_NOW), [False, "1 of 10", "The watcher's pulse.", "Next", True, True])
         self.assertEqual(page.js("location.hash"), "", "the tour starts once from the address")
-        lit = ("(() => { const h = $('tourHole').getBoundingClientRect(), c = $('tourCard').getBoundingClientRect();"
-               " const t = tourTargets(tourSteps[tourAt]).map(e => e.getBoundingClientRect());"
-               " return [t.every(r => r.left >= h.left && r.right <= h.right && r.top >= h.top && r.bottom <= h.bottom),"
-               " c.left >= 0 && c.right <= innerWidth && c.top >= 0 && c.bottom <= innerHeight,"
-               " c.bottom <= h.top || c.top >= h.bottom || c.right <= h.left || c.left >= h.right]; })()")
+        lit = self.TOUR_LIT
         self.assertEqual(page.js(lit), [True, True, True], "lit, the card in the window and beside it")
         self.assertTrue(page.js("$('page').inert && document.activeElement === $('tourNext')"))
         page.key("ArrowRight", 39)
@@ -3413,6 +3415,20 @@ class Pages(unittest.TestCase):
                 with self.subTest(width=width, step=page.js("$('tourTitle').textContent")):
                     self.assertEqual(page.js(lit), [True, True, True])
             page.key("Escape", 27)
+        page.call("Emulation.clearDeviceMetricsOverride", {})
+        self.assertEqual(page.errors(), [])
+
+    def test_the_tour_card_never_covers_what_it_lights_on_a_phone(self):
+        """At 320 px the card of a long stop (My PRs.) is taller than the room left above or below its tab once the
+        header takes a line more (a longer chip text, a note): the tab goes up, the card under it. Seen as a flake: the
+        tour test failed there whenever the header was taller."""
+        page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 320, "height": 760, "deviceScaleFactor": 1, "mobile": False})
+        page.js("new Promise(done => { const wait = () => innerWidth === 320"
+                " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+        page.js("$('page').style.marginTop = '60px'; scrollTo(0, 0); tourAt = tourSteps.findIndex(s => s.title === 'My PRs.'); showTourStep(); 0")
+        self.assertEqual(page.js("$('tourTitle').textContent"), "My PRs.")
+        self.assertEqual(page.js(self.TOUR_LIT), [True, True, True], "lit, the card in the window and beside it")
         page.call("Emulation.clearDeviceMetricsOverride", {})
         self.assertEqual(page.errors(), [])
 
@@ -4512,10 +4528,14 @@ class Pages(unittest.TestCase):
         box.background_on()
         os.remove(os.path.join(box.state, "watch-owner.json"))
         proc, base, token = box.start_server()
+        Sandbox.settled(base, token)                      # no read the server's own start announces meets the page
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
-        page.wait("state.background.active")
-        # only the stream's events may load the page from here on: the safety read does nothing
-        page.js("window.loads = 0; (real => { load = () => /readHeard/.test(new Error().stack) ? (loads++, real()) : Promise.resolve(); })(load)")
+        page.wait("state.background.active && !state.loading")
+        # only the stream's events may load the page from here on (the safety read does nothing), until `held`;
+        # asked counts the reads the page asks for, from the stream or from a read that came back older than a patch
+        page.js("Object.assign(window, {loads: 0, loaded: 0, asked: 0, held: false});"
+                " (real => { load = () => /readHeard/.test(new Error().stack) && !held ? (loads++, real().finally(() => loaded++)) : Promise.resolve(); })(load);"
+                " (real => { readSoon = () => { asked++; real(); }; })(readSoon); 0")
         self.assertNotIn("reviewing", page.js("document.getElementById('pr-api-209').className"))
         name = "pr-watch-api-209"
         own = os.path.join(box.state, "background", name)
@@ -4530,8 +4550,10 @@ class Pages(unittest.TestCase):
                               "startedAt": at}}, out)
         box_text = "(b => b && [b.querySelector('.what').textContent, [...b.querySelectorAll('.meta')].map(e => e.textContent)," \
                    " (b.querySelector('.waiting') || {}).textContent || ''])(document.querySelector('#pr-api-209.reviewing .lockbox'))"
-        what, meta, waiting = page.wait(box_text)
-        loads = page.js("loads")
+        # drawn by the read the pass's start asked for; no read left running, the page knows the pass: from here on
+        # reads are held (one asked before is not drawn) and only the stream's patch can move the card
+        what, meta, waiting = page.wait(f"(r => r && (held = true, asked = 0, r))(loads === loaded"
+                                        f" && (state.background.running || []).includes('api#209') && {box_text})")
         self.assertEqual(what, "Reviewing · 3/6 Code")
         self.assertIn("reading the code, 9 of 19 files · 15 actions", meta)
         self.assertEqual(waiting, "")
@@ -4539,8 +4561,32 @@ class Pages(unittest.TestCase):
             out.write("4 looking for problems\nthe architecture check\n")
         what, meta, waiting = page.wait(f"(r => r && r[0] !== {json.dumps(what)} && r)({box_text})")
         self.assertEqual((what, waiting), ("Reviewing · 4/6 Find", "Waiting for: the architecture check"))
-        self.assertEqual(page.js("loads"), loads, "the status file's event redraws the card, no read of the page")
+        self.assertEqual(page.js("asked"), 0, "the status file's event redraws the card, no read of the page")
         self.assertIn("looking for problems", meta)
+        self.assertEqual(page.errors(), [])
+
+    def test_a_read_asked_before_the_stream_moved_a_card_reads_again(self):
+        """A read of the page asked before the stream moved a reviewing card's step, and drawn after it, would put the
+        card back a step until its next change (the live card test's "never true" on a busy Mac): the page reads once
+        more, and only once."""
+        page = self.page()
+        # every read waits for the test; again counts the ones the page asks for itself (readSoon), never the safety
+        # read; done, the answers given. No event of the server's own, no read it had asked for
+        page.js("Object.assign(window, {held: [], again: 0, done: 0}); listening.stop(); clearTimeout(rereading);"
+                " (real => { fetch = (...args) => String(args[0]).startsWith('/api/status')"
+                " ? (again += /readHeard/.test(new Error().stack), new Promise(go => held.push(() => go(real(...args).then(r => (done++, r))))))"
+                " : real(...args); })(fetch); 0")
+        reviewing = "allPrs().find(p => p.turn === 'reviewing')"
+        self.assertTrue(page.js(f"!!{reviewing}"), "the fixtures have a card in review")
+        page.js("load(); 0")
+        page.wait("held.length >= 1")
+        page.js(f"again = 0; (pr => HEARD.session({{running: (state.background || {{}}).running || [], cards: {{[pr.repo + '#' + pr.number]:"
+                f" {{lock: Object.assign({{}}, pr.lock, {{step: (pr.lock.step || 1) % 6 + 1}}), reason: pr.reason}}}}}}))({reviewing}); 0")
+        page.js("held.splice(0).forEach(go => go()); 0")
+        page.wait("again >= 1 && held.length >= 1")
+        page.js("held.splice(0).forEach(go => go()); 0")   # asked after the patch: drawn, and no read more
+        page.wait("done >= 2")
+        self.assertIsNone(Sandbox.within(lambda: page.js("again") > 1, 1), "once")
         self.assertEqual(page.errors(), [])
 
     def test_review_now_on_a_card_says_what_happens(self):
@@ -7006,6 +7052,10 @@ class Pages(unittest.TestCase):
                         "its \"data from\" after the words, whole")
         self.assertEqual(page.errors(), [])
 
+    # the panel opened by a test: no event of the server's own (its read of GitHub makes the data fresh) and no read it
+    # had asked for; its 3 s from now on, as a busy Mac takes longer between two steps (a test sets them out itself)
+    PANEL_HELD = "listening.stop(); clearTimeout(rereading); panelOpened = Date.now() + 60000; 0"
+
     def test_opening_the_panel_says_updating_never_old_data(self):
         """Opening the panel: "Updating…" with the spinner until the read it starts comes back, never an old "data
         from"; then the fresh state. No answer within 3 s: the stale note as before."""
@@ -7017,7 +7067,7 @@ class Pages(unittest.TestCase):
                 " ? new Promise(go => { reads++; held.push(old => go(real(...args).then(r => r.json()).then(d => {"
                 " if (old) d.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); return new Response(JSON.stringify(d)); }))); })"
                 " : real(...args); })(fetch); 0")
-        page.js("panelShown(true); 0")
+        page.js(f"panelShown(true); {self.PANEL_HELD}")
         self.assertEqual(page.js("[$('chipText').textContent, $('chipNext').textContent, $('ring').getAttribute('class'),"
                                  " getComputedStyle($('ring')).display !== 'none']"), ["Updating…", "", "ring checking", True])
         page.wait("held.length >= 1")
@@ -7026,9 +7076,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[$('chipText').textContent, $('chipNext').textContent]"), ["Updating…", ""], "never the old data")
         page.js("held.splice(0).forEach(go => go(false)); 0")
         page.wait("$('chipText').textContent !== 'Updating…'")
-        self.assertRegex(page.js("$('chipText').textContent"), r"^(Checking|just now|\d+ (s|min) ago)$")
+        self.assertRegex(page.js("$('chipText').textContent"), r"^(Checking|just now|\d+ (s|min) ago|no check yet)$")
         self.assertEqual(page.js("$('chipNext').textContent"), "", "fresh: no stale note")
-        page.js("panelShown(false); state.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); panelShown(true); 0")
+        page.js(f"panelShown(false); state.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); panelShown(true); {self.PANEL_HELD}")
         page.wait("held.length >= 1")
         self.assertEqual(page.js("$('chipText').textContent"), "Updating…")
         page.js("panelOpened = Date.now() - 3001; renderChip(); 0")   # 3 s and no answer: the stale note, as before

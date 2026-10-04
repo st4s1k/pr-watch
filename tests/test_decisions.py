@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -32,7 +33,7 @@ import prwatch  # noqa: E402
 import refs  # noqa: E402
 import server  # noqa: E402
 import setup  # noqa: E402
-from sandbox import local_zone  # noqa: E402
+from sandbox import Sandbox, local_zone  # noqa: E402
 
 ME = {"name": "web", "repo": "acme/web", "host": "github.com", "me": "octo"}
 
@@ -1994,6 +1995,46 @@ class PageRequestFails(unittest.TestCase):
         handler.do_GET()
         self.assertEqual(sent, [(400, {"error": "bad address"})])
         self.assertEqual(prwatch.read_errors(server.WATCH_DIR), [])
+
+
+class FreshRead(unittest.TestCase):
+    """?fresh=1 (the grey page's Retry, a press, a test that waits for the server's own start) answers with a read
+    that began after it was asked: one already running is waited for, then one more runs, one for all the asks that
+    waited. The reads in the background still never wait: one that meets a read running leaves it alone."""
+
+    def test_a_fresh_read_waits_for_the_one_that_runs_then_one_more_reads_for_all(self):
+        began, release, reads, threads = threading.Event(), threading.Event(), [], []
+
+        def github():
+            reads.append(len(reads) + 1)
+            if len(reads) == 1:
+                began.set()
+                release.wait(60)
+            return {"repos": [], "fetchedAt": f"read {len(reads)}"}
+
+        def finish():                                     # also after a failure: no read left on the stand-ins
+            release.set()
+            for thread in threads:
+                thread.join(60)
+        for target, name, stand_in in ((server, "github", github), (server, "hand_over", lambda data: None),
+                                       (server.HUB, "publish", lambda kind: None)):
+            patch = mock.patch.object(target, name, stand_in)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.addCleanup(server.cache.update, dict(server.cache))
+        self.addCleanup(finish)
+        threads.append(threading.Thread(target=server.refresh, daemon=True))
+        threads[0].start()
+        self.assertTrue(began.wait(60))
+        server.refresh()                                  # a read in the background: the one that runs is enough
+        threads += [threading.Thread(target=server.refresh, kwargs={"wait": True}, daemon=True) for _ in range(2)]
+        for fresh in threads[1:]:
+            fresh.start()
+        self.assertIsNone(Sandbox.within(lambda: any(not fresh.is_alive() for fresh in threads[1:]), 1),
+                          "both wait for the read that runs")
+        finish()
+        self.assertEqual(reads, [1, 2], "one more read for both")
+        self.assertEqual(server.cache["data"]["fetchedAt"], "read 2", "their answer comes from a read begun after them")
 
 
 class IntervalWords(unittest.TestCase):

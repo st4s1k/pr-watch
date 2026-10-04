@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The tests that failed more than once on 2026-10-03 pass every time
+- **Fixed** A reviewing card could step back (Reviewing · 3/6 after 4/6) and stay there until the review's next
+  change: a read of the page that comes back after the card's step moved now reads once more.
+- **Fixed** On a phone, the tour's card for a long stop (My PRs) covered what it pointed at when the header took one
+  line more: the page scrolls that part up and the card sits under it.
+- **Fixed** Retry on the grey page, and the page's answer after Approve, came from a read of GitHub already running
+  before the press: they now wait for it and read once more, one read for presses that come together.
+- **Fixed** Tests that failed on a busy Mac wait for what they check: the kept cards (test_native), a read of the page
+  (test_stream), the live reviewing card, the panel's "Updating…", the tour at 320 px; 10 of 10 runs passed, four of
+  them beside a run of five test modules at load 55 to 115. The panel menu test (hours that ended at 22:00) was fixed
+  on 2026-10-03; the gallery, docs and app tests had found real bugs of the items they tested.
+
 ## v1.70.0 · 2026-10-04
 
 ### Review before the push: the reviewer reads your local changes through the channel, you push once

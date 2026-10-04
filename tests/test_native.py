@@ -8,7 +8,6 @@ import os
 import re
 import subprocess
 import sys
-import time
 import unittest
 import urllib.request
 
@@ -174,14 +173,15 @@ class Kept(unittest.TestCase):
         box.stop(first)
         box.hosts(lambda hosts: [host.update(slow=30) for host in hosts.values() if isinstance(host, dict)])
         second, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-        status = json.loads(urllib.request.urlopen(f"{base}/api/status?t={token}", timeout=browser.PATIENCE).read())
+
+        def read():
+            return json.loads(urllib.request.urlopen(f"{base}/api/status?t={token}", timeout=browser.PATIENCE).read())
+        status = read()
         self.assertFalse(status["loading"])
         self.assertEqual([repo["name"] for repo in status["repos"]], list(saved))
         self.assertEqual(status["fetchedAt"], min(repo["fetchedAt"] for repo in saved.values()))
         self.assertTrue(any(repo["prs"] for repo in status["repos"]))
-        time.sleep(0.5)                                   # the read began in the background, and still runs
-        status = json.loads(urllib.request.urlopen(f"{base}/api/status?t={token}", timeout=browser.PATIENCE).read())
-        self.assertTrue(status["reading"])
+        self.assertTrue(box.wait_for(lambda: read()["reading"]), "the read began in the background, and still runs")
         box.stop(second)                                  # one dashboard per install
         cards = os.path.join(box.state, "dashboard-cards.json")
         for kept in ({"api": saved["api"]}, dict(saved, web="not a repo")):   # a repo added since, a damaged file

@@ -878,6 +878,9 @@ shipped is in `CHANGELOG.md`.
   a component, and a component's gallery states are always served.
   And by about 0.3 KB for review before the push: the card's Ready to push, its "fixed locally" mark and count, and
   "reviewed before the push" are words of the My PRs card, which is always served until it moves out (its own item).
+  And by about 0.5 KB for two of the page's own races that flaky tests showed: a read that comes back older than a
+  reviewing card's step reads again, and the tour lifts what it lights when its card has no room beside it (a phone);
+  both live where the page reads and where the tour places its card, always served until the tour moves out.
   And by about 2 KB for Send to channel (`ui/channel/`: its buttons and the press that copies a join line at once):
   the buttons are on every My PRs card, and the clipboard must be written inside the click.
   And by about 3 KB for the Auto-fix switch (`ui/autofix/`, its gallery states) and Settings' "Open a channel for

@@ -2126,7 +2126,7 @@ async function load() {
     const data = await answer.json(); serverDown = false; lastOk = Date.now();
     if (themeFollow(data.ui, asked)) renderThemePickers();      // chosen in another page (the panel, the phone)
     if (seen !== acted || busy) return;
-    state = data;
+    state = data; if (patchedAt >= asked) readSoon();   // a card moved by the stream meanwhile: this answer may be older
     // the panel just opened: an answer from the server's old cache keeps "Updating…" (its read of GitHub runs), asked again
     if (panelUpdating() && dataStale()) setTimeout(() => { if (!asleep() && !busy && !dialogBusy && !runBusy) load(); }, 1000);
     else panelOpened = 0;
@@ -2969,7 +2969,7 @@ const HEARD = {
       if (!card || pr.turn !== "reviewing" || (facts(card.lock) === facts(pr.lock) && card.reason === pr.reason)) return;
       pr.lock = card.lock; pr.reason = card.reason; moved = true;
     }));
-    if (moved) { const saved = remember(); renderPrs(); renderLine(); keepFocus(saved); }
+    if (moved) { patchedAt = Date.now(); const saved = remember(); renderPrs(); renderLine(); keepFocus(saved); }
   },
   errors: e => {
     Object.assign(state, {errors: e.errors, notices: e.notices}); PANEL ? renderPanel() : renderErrorsBtn(); toastNotices();
@@ -2977,7 +2977,7 @@ const HEARD = {
   },
   read: e => { Object.assign(state, {fetchedAt: e.fetchedAt || state.fetchedAt, readAt: e.readAt, reading: e.reading}); renderChip(); renderCover(); },
 };
-let rereading = 0, opens = 0;
+let rereading = 0, opens = 0, patchedAt = 0;            // patchedAt: when the stream last moved a reviewing card
 function readSoon() {                                   // events in a row: one read
   clearTimeout(rereading);
   rereading = setTimeout(function readHeard() {
@@ -4522,10 +4522,8 @@ function showTourStep() {
   if (tourSteps[tourAt].settings && cfgDrawn && $("settings").matches(".open.broken")) { tourDropSettings(); return; }   // config.json does not read
   tourExample(); tourMenu(tourSteps[tourAt]); tourSettings(tourSteps[tourAt]);
   const step = tourSteps[tourAt], first = tourTargets(step)[0], last = tourAt === tourSteps.length - 1;
-  if (first) {                                          // in Settings: in view in its scrolling part
-    const r = first.getBoundingClientRect(), box = first.closest("#cfgMain") ? $("cfgMain").getBoundingClientRect() : {top: 0, bottom: innerHeight};
-    if (r.top < Math.max(box.top, 0) || r.bottom > Math.min(box.bottom, innerHeight)) first.scrollIntoView({block: step.settings ? "start" : "center"});
-  }
+  const r = first && first.getBoundingClientRect(), box = first && first.closest("#cfgMain") ? $("cfgMain").getBoundingClientRect() : {top: 0, bottom: innerHeight};
+  if (first && (r.top < Math.max(box.top, 0) || r.bottom > Math.min(box.bottom, innerHeight))) first.scrollIntoView({block: step.settings ? "start" : "center"});   // in Settings: in its scrolling part
   const own = tourSteps.filter(s => !s.settings === !step.settings);   // Settings' stops counted on their own
   $("tourCount").textContent = `${tourPart ? "More · " : step.settings ? "Settings · " : ""}${own.indexOf(step) + 1} of ${own.length}`;
   $("tourTitle").textContent = step.title; $("tourText").textContent = step.text;
@@ -4533,6 +4531,8 @@ function showTourStep() {
   $("tourMore").hidden = !(last && !tourPart && TOUR[1].some(tourHas));
   $("tourNext").textContent = last ? "Done" : "Next";
   placeTour();
+  const hole = $("tourHole").getBoundingClientRect(), card = $("tourCard").getBoundingClientRect();   // no room beside it (a phone):
+  if (first && !step.settings && card.top < hole.bottom && card.bottom > hole.top) { scrollBy(0, hole.top); placeTour(); }   // it goes up
   $("tourNext").focus();
 }
 function placeTour() {

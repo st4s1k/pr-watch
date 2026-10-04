@@ -11,7 +11,8 @@ State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a
                                      and "minimized"),
                                      review_comments, "error" (makes every call on it fail), behind {"<head sha>": N} (compare
                                      <main>...<head>: behind_by, else 0), merge_base {"<head sha>": sha}
-                                     (its merge_base_commit, else main), pr_commits {"<pr>": [commits as
+                                     (its merge_base_commit, else main), branches {"<name>": head sha}
+                                     (branches/<name>: else main_sha), pr_commits {"<pr>": [commits as
                                      pulls/<pr>/commits lists them]} (else none),
                                      review_threads {"<pr>": [GraphQL thread nodes: id, isResolved,
                                      resolvedBy {login} or null, path, comments {nodes [{author {login}}]}]},
@@ -287,7 +288,7 @@ def api():
                      "private": data.get("private", True)}, expr)
     branch = re.match(r"^/branches/(.+)$", rest)
     if branch:
-        return emit({"name": branch.group(1), "commit": {"sha": data["main_sha"]}}, expr)
+        return emit({"name": branch.group(1), "commit": {"sha": data.get("branches", {}).get(branch.group(1), data["main_sha"])}}, expr)
     compare = re.match(r"^/compare/([0-9a-f]+)\.\.\.([0-9a-f]+)$", rest)
     if compare:                                        # "behind": {"<head sha>": commits of main it lacks}, else 0
         behind = data.get("behind", {}).get(compare.group(2), 0)

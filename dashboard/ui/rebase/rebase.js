@@ -1,8 +1,9 @@
 // ---------- Rebase: Auto-rebase and Rebase now on My PRs (bin/rebase.py, bin/rebasenow.py) ----------
-// A card behind main: Rebase now (Rebasing… while it runs), why Auto-rebase or Rebase now skipped it, when Auto-rebase
-// comes, what a rebase did, the branch's state as a prompt. The heading's and the panel caption's Rebase all behind,
-// the last run's summary, the switches (data-rebase-switch: next to My PRs, the panel's row). RebaseAsk: the question
-// before a push, in the Shut down dialog's technical layout. The page's esc, when, ICON, state, ask, act and toast.
+// A card behind its base: its word and red line, Rebase now (Rebasing… while it runs), why Auto-rebase or Rebase now
+// skipped it, when Auto-rebase comes, what a rebase did, the branch's state as a prompt. The heading's and the panel
+// caption's Rebase all behind, the last run's summary, the switches (data-rebase-switch: next to My PRs, the panel's
+// row). RebaseAsk: the question before a push, in the Shut down dialog's technical layout. The page's esc, when, ICON,
+// state, ask, act and toast.
 const rebaseUi = (() => {
   const {html, render} = htmPreact;
   const short = key => key.replace("#", " #");
@@ -81,6 +82,28 @@ const rebaseUi = (() => {
     if (m && m.conflicts && m.main && x && x.why === "conflicts" && String(x.main || "").startsWith(m.main)) return x.files || [];
     return m && m.conflicts && pr.conflict ? pr.conflict.files || [] : [];   // the conflict check's trial merge
   }
+  function word(m) {                                    // {word, title}: Conflicts, or Behind and its base, cut to 24
+    const b = m.branch || "main", cut = b.length > 24 ? b.slice(0, 23) + "…" : b;
+    return m.conflicts ? {word: "Conflicts"} : {word: esc(`Behind ${cut}`), title: cut === b ? "" : `Behind ${b}`};
+  }
+  function lacking(m) {                                 // what behind means: "1 commit of feature/x (#72) is not in this branch"
+    const of = `${m.branch || "main"}${m.pr ? ` (#${m.pr})` : ""}`;
+    return m.behind > 0 ? `${m.behind} commit${m.behind === 1 ? ` of ${of} is` : `s of ${of} are`} not in this branch`
+      : `${of} has commits that are not in this branch`;
+  }
+  function line(pr) {                                   // the red line, Copy as prompt; nothing goes to GitHub
+    const m = pr.behindMain;
+    if (!m) return "";
+    const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : `Behind ${b}`, files = conflictFiles(pr);
+    return `<div class="behind"><span>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="The repo's Stale main check on GitHub">${what}</a>` : what}${m.conflicts
+      ? files.length ? ` in ${esc(files.join(", "))}.` : "." : `${m.main ? ` (${esc(m.main)})` : ""}: ${esc(lacking(m))}.`}</span>`
+      + `<button class="linkbtn" data-rebase="${esc(keyOf(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${nowButton(pr)}${note(pr)}</div>${suggested(pr)}`;
+  }
+  function suggested(pr) {                              // the conflict pass's (bin/conflicts.py), never on GitHub
+    const c = pr.conflict;
+    if (!c || !c.suggestions) return "";
+    return `<div class="csug"><div class="fhead">Suggested resolution · ${esc(when(c.suggestedAt))} · the choice is yours</div><pre>${esc(c.suggestions)}</pre></div>`;
+  }
   function prompt(pr) {                                 // the branch's state only: what to do is the session's (and its person's) call
     const m = pr.behindMain, b = m.branch || "main", files = conflictFiles(pr);
     return `Branch behind ${b}${m.main ? `: ${b} is at ${m.main}${m.forked ? `; the branch's base is ${m.forked}` : ""}` : ""}.`
@@ -106,5 +129,5 @@ const rebaseUi = (() => {
     "one, approvals and a check": {prs: [fact("api#199", {approvals: ["lena", "james"], check: "tests/run.sh"})]},
     "one, nothing else": {prs: [fact("api#199", {behind: 1})]},
     "all behind": {prs: [fact("api#199", {approvals: ["lena"]}), fact("orders#147", {branch: "a-very-long-branch-name-for-the-fix-of-the-week", behind: 12, check: "make test"})]},
-  }}), {press, nowButton, allButton, summary, note, done, conflictFiles, prompt, buttons, switches});
+  }}), {press, word, line, nowButton, allButton, summary, note, done, conflictFiles, prompt, buttons, switches});
 })();

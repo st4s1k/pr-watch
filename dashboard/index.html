@@ -913,7 +913,7 @@ const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"],
   released: ["green", "unlock"], failed: ["red", "error"],
   recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
-let state = null, busy = 0, acted = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
+let state = null, busy = 0, acted = 0, readNo = 0, drawnRead = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
 let uninstalling = false;                               // Uninstall PR Watch… runs, or ran: the page reads nothing more (its server stops)
 const OPEN_SETTINGS = /^#settings(\/|$)/.test(location.hash);   // #settings, or #settings/<section or field key>
 let tab = "all";
@@ -2104,21 +2104,20 @@ function render() {
 
 async function load() {
   if (uninstalling) return;                            // the uninstall stops the server: nothing to read
-  const seen = acted;                                  // a control pressed meanwhile: its answer is newer than this one
-  const asked = Date.now();
+  const seen = acted, asked = Date.now(), nth = ++readNo;   // a press or later read drawn meanwhile: this answer is older
   try {
     const answer = await fetch("/api/status" + Q, {cache: "no-store"});
     if (!answer.ok) throw new Error("HTTP " + answer.status);
     const data = await answer.json(); serverDown = false; lastOk = Date.now();
     if (themeFollow(data.ui, asked)) renderThemePickers();      // chosen in another page (the panel, the phone)
-    if (seen !== acted || busy) return;
-    state = data; if (patchedAt >= asked) readSoon();   // a card moved by the stream meanwhile: this answer may be older
-    // the panel just opened: an answer from the server's old cache keeps "Updating…" (its read of GitHub runs), asked again
+    if (seen !== acted || busy || nth < drawnRead) return;
+    state = data; drawnRead = nth; if (patchedAt >= asked) readSoon();   // a card the stream moved meanwhile: this answer may be older
+    // the panel just opened: an answer from the old cache keeps "Updating…", asked again
     if (panelUpdating() && dataStale()) setTimeout(() => { if (!asleep() && !busy && !dialogBusy && !runBusy) load(); }, 1000);
     else panelOpened = 0;
     if (state.configured === false && PANEL) { renderPanel(); pageStarted(); return; }   // the panel says so, and links the setup
     if (state.configured === false) { location.href = "/setup" + Q; return; }
-    const local = state.update && state.update.local;       // new code on disk (e.g. an automatic update): reload
+    const local = state.update && state.update.local;       // new code on disk (an update): reload
     if (local && !firstLocal) firstLocal = local;
     else if (local && local !== firstLocal && !dialogBusy && !$("dialog").classList.contains("open")
              && !$("settings").classList.contains("open") && !errorsOpen() && !activityOpen() && !tourShown()) { location.reload(); return; }

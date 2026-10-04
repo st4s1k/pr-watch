@@ -301,6 +301,16 @@ class Pages(unittest.TestCase):
         return page
 
     @staticmethod
+    def hold_read(page, more="{}"):
+        """A read of the page whose answer (its data with `more` over it) is held until `letGo = true`, then lands
+        after whatever was drawn meanwhile, as a slow read does on a busy Mac; `heldDone` once load() is through with
+        it. The stream's reads are dropped meanwhile, so nothing else lands after it."""
+        page.js("(more => { Object.assign(window, {heldDone: false, letGo: false, plainFetch: fetch, plainSoon: readSoon});"
+                " readSoon = () => {}; fetch = (url, how) => plainFetch(url, how).then(a => a.json()).then(d => new Promise(go => {"
+                " const wait = () => letGo ? go(new Response(JSON.stringify(Object.assign(d, more)))) : setTimeout(wait, 50);"
+                f" wait(); }})); load().then(() => {{ heldDone = true; readSoon = plainSoon; }}); fetch = plainFetch; return 0; }})({more})")
+
+    @staticmethod
     def pick(page, seconds):
         """The interval from the chip's pill: open its menu, pick one."""
         page.click("#everyBtn")
@@ -1015,8 +1025,11 @@ class Pages(unittest.TestCase):
                          "Send to channel next to Copy as prompt on each open finding")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fwhy')].map(e => e.textContent)"),
                          ["left as is: IDE formatting wins"], "the why under a finding the channel's review marked")
+        self.hold_read(page)                               # a read asked before the press lands after its answer
         page.click(".minecard [data-chan-open]")
         page.wait("!!document.querySelector('.minecard .chan')")
+        page.js("letGo = true; 0")
+        page.wait("heldDone")
         self.assertEqual(page.js("document.querySelector('.minecard .chan code').textContent"), "/open-channel join api-199 api")
         self.assertEqual(page.js("document.querySelectorAll('.minecard [data-chan-open]').length"), 0, "open: no second one")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .chan .linkbtn')].map(b => b.textContent)"),
@@ -1328,6 +1341,17 @@ class Pages(unittest.TestCase):
         self.pick(page, 0)
         page.wait("document.getElementById('toastText').textContent === 'refused'")
         page.wait("document.getElementById('everyBtn').textContent === 'every 15m▾'")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_read_that_lands_after_a_newer_one_is_dropped(self):
+        """On a busy Mac a read of the page can come back after one asked later (seen: a My PRs card lost a channel's
+        side the newer read had just drawn). The page keeps what the newer one drew."""
+        page = self.page()
+        self.hold_read(page, "{title: 'older'}")
+        page.js("load().then(() => letGo = true); 0")
+        page.wait("heldDone")
+        self.assertEqual(page.js("[state.title, $('title').textContent].filter(t => t === 'older')"), [],
+                         "the older answer is dropped")
         self.assertEqual(page.errors(), [])
 
     def test_a_pause_from_before_is_said_once_with_a_way_back(self):

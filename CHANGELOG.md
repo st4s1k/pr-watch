@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.72.1 · 2026-10-04
 
 ### An edit of only the title or description gets a short pass on the description, not a full review
 - **Changed** On your own PRs, an edit of only the title or description, at the head already reviewed in private,

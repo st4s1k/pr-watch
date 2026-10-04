@@ -1,5 +1,6 @@
 """The test harness cleans up after itself: no temp folder is left once a test is done (tests/run.sh also fails
 when one is). tests/run.sh runs the tests side by side (tests/parallel.py), and no test takes another's ports."""
+import json
 import os
 import re
 import shutil
@@ -16,7 +17,10 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
 import browser  # noqa: E402
+import filelock  # noqa: E402
+import prwatch  # noqa: E402
 import parallel  # noqa: E402
 import sandbox  # noqa: E402
 from sandbox import Sandbox, alive  # noqa: E402
@@ -249,6 +253,25 @@ class BusyMac(unittest.TestCase):
             reader.join()
         self.assertTrue(seen)
         self.assertEqual([text for text in seen if not text.strip().endswith("}")], [], "only whole files")
+
+    def test_a_state_file_the_test_puts_waits_for_pr_watchs_own_writer(self):
+        """test_review_now_on_a_card_says_what_happens: Review now's start step takes its PR off queue.json (it reads,
+        changes and writes the file under its lock) while the test puts a queue of its own there. Written past the
+        lock, the test's queue was lost now and then, and its card never said "review: next in the background".
+        put_state() takes the same lock: pr-watch's write lands first, then the test's."""
+        path = os.path.join(self.box.state, "background", "queue.json")
+        self.box.put_state("background/queue.json", [{"repo": "api", "pr": 215}])
+        put = threading.Thread(target=self.box.put_state, args=("background/queue.json", [{"repo": "api", "pr": 209}]))
+        with filelock.locked(path):                       # pr-watch's writer (bin/background.py queue()): it has read
+            with open(path) as source:
+                kept = [entry for entry in json.load(source) if entry["pr"] != 215]
+            put.start()
+            self.assertIsNone(self.box.within(lambda: not put.is_alive(), 0.5), "the test's write waits for the lock")
+            prwatch.write_json(path, kept)                # then writes back what it read, 215 taken off
+        put.join()
+        with open(path) as source:
+            self.assertEqual(json.load(source), [{"repo": "api", "pr": 209}])
+        self.assertEqual([name for name in os.listdir(os.path.dirname(path)) if name.endswith(".tmp")], [], "whole")
 
     def test_within_says_nothing_happened_in_its_time_and_wait_for_waits_longer(self):
         started = time.time()

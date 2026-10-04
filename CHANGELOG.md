@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.71.1 · 2026-10-04
 
 ### A PR on another PR's branch never says "Behind main"
 - **Fixed** A PR of yours whose base is another PR's branch no longer says "Behind main" on its My PRs card: the

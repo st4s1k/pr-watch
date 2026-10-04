@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.71.0 · 2026-10-04
 
 ### A PR with no ticket never shows "reading the ticket"
 - **Fixed** A review of a PR whose branch, title and description name no ticket key said "step 2 of 6, Ticket ·

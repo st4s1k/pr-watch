@@ -18,6 +18,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import background  # noqa: E402
 import channel  # noqa: E402
+import channelauto  # noqa: E402
 import channelsides  # noqa: E402
 import channeltalk  # noqa: E402
 import jobfiles  # noqa: E402
@@ -26,9 +27,13 @@ import selfreview  # noqa: E402
 
 JOIN = ("{line} · You are the review of {repo} #{pr}: answer questions about your findings and what was done about "
         "them; change nothing in the repo. Mark each finding the other side answers: {mark} {repo} {pr} <id> done|"
-        "\"not relevant\"|open --why \"<one line>\" (done: a fix you see at a pushed head, with its sha; a fix not "
-        "pushed yet stays open, why \"fixed locally, waits for the push\"; one left as is: not relevant, with their "
-        "reason). A push they announce: read what changed (gh pr diff {pr}) and say which findings it fixes; "
+        "\"not relevant\"|open --why \"<one line>\" (done: a fix you see at a pushed head, with its sha, or a staged "
+        "change they show (auto-fix), why \"fixed, not pushed\"; a fix not pushed and not shown stays open, why "
+        "\"fixed locally, waits for the push\"). One they call irrelevant or will not do, with a reason: agree (not "
+        "relevant, their reason as the why) or answer once with your case; if they still say no, the author's word "
+        "wins: not relevant, why \"author's call: <their reason>\", never raised again. A mark set by hand on the card "
+        "is final: the command refuses it, pr-watch says so here. A push they announce: read what changed (gh pr "
+        "diff {pr}) and say which findings it fixes; "
         "pr-watch's next private review of that head posts its result here as review. A leave or a close from another side: one line `review → <them>: ack`. Watch the "
         "channel with Monitor running: {watch} {file}")
 FRESH = (" · Your findings are in {record}; read the PR with gh pr view {pr} and gh pr diff {pr}. This is a new session: "
@@ -188,7 +193,9 @@ def pending(config, repo_name, number):
 def settle_channels(config, now, gone=()):
     """The channels' turn: what pr-watch says in them by itself (channeltalk.turn(): a review side that ended, a
     message with no answer, a channel with nothing left open), then channel.due() (a quiet one, or one whose PR is
-    gone, gone: "<repo>#<PR>" keys, is closed), and a closed one's session closes with it. Returns what to log."""
+    gone, gone: "<repo>#<PR>" keys, is closed), the review's join of a channel that opened by itself
+    (channelauto.due_joins(): in a process of its own), and a closed one's session closes with it. Returns what to
+    log."""
     said = []
     channelsides.observe(config, now)
     try:
@@ -196,6 +203,7 @@ def settle_channels(config, now, gone=()):
             config, now, lambda record: answering(config, record), lambda *pr: selfreview.read(config, *pr),
             lambda *pr: pending(config, *pr))]
         removed = channel.due(config, now, gone)
+        said += [(line, None) for line in channelauto.due_joins(config, now)]   # after the closes: none for a merged PR
     except Exception as failure:                          # a channel must never stop the sessions' turn
         prwatch.report(background.SOURCE, "warning", f"The channels' turn failed: {prwatch.one_line(failure, 200)}",
                        detail=traceback.format_exc(), state_dir=config["state_dir"])

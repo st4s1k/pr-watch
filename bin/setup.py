@@ -11,8 +11,8 @@ Usage:
     setup.py examples                exit 1 (and say which) when config.json still has the example values
     setup.py logins                  exit 1 when gh is not logged in, or logged in as someone else than "me"
     setup.py readable                exit 1 when a watched repo cannot be read with gh
-    setup.py hook [--dry-run]        add pr-watch's one SessionStart hook to ~/.claude/settings.json (backup first,
-                                     into <state_dir>/backups/); it lists the waiting PRs in a clone of a watched repo
+    setup.py hook [--dry-run]        add pr-watch's one hook to ~/.claude/settings.json (backup first, into <state_dir>/
+                                     backups/): in a clone of a watched repo, the waiting PRs and a channel's line
     setup.py unhook [--dry-run]      take that hook out again
     setup.py clean-repos [--dry-run] [--no-hook]   take what older versions wrote into the repos' folders out (their
                                      hook in .claude/settings.local.json, its backups); with such a hook, session_list
@@ -619,7 +619,8 @@ def validate(raw, remote=True):
     else:
         errors["approval_skip_checks"] = "check names, one per line"
     review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
-    cleaned_review = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background")}
+    cleaned_review = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background",
+                                                                                       "open_channel")}
     for key in ("session_minutes", "stay_open_minutes", "quiet_minutes", "max_wait", "channel_hours"):
         cleaned_review[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS)
     at_once = review.get("at_once") if isinstance(review.get("at_once"), dict) else {}
@@ -637,8 +638,8 @@ def validate(raw, remote=True):
     clean["review_level"] = level
     clean["auto_approve"] = bool(given("auto_approve"))
     clean["suggest_conflicts"] = given("suggest_conflicts") is not False   # on by default
-    rebasing = raw.get("auto_rebase") if isinstance(raw.get("auto_rebase"), dict) else {}
-    clean["auto_rebase"] = {"on": rebasing.get("on") is True}   # off by default
+    for key in ("auto_rebase", "auto_fix"):                 # My PRs' switches: off by default
+        clean[key] = {"on": isinstance(raw.get(key), dict) and raw[key].get("on") is True}
     groups, rules, problem = review_rules(raw)
     clean["groups"], clean["rules"] = groups, rules
     if problem:
@@ -1197,6 +1198,9 @@ def hook_command():
             " --watched-only")
 
 
+HOOK_EVENTS = ("SessionStart", "UserPromptSubmit")   # a session's start, and each prompt (a channel's line, once)
+
+
 def our_hook(hook):
     """True for a hook entry pr-watch wrote (this copy or an older one, in any folder): its command runs pr-watch's
     bin/session-start.sh."""
@@ -1252,34 +1256,29 @@ def read_settings(path):
 
 
 def drop_ours(settings):
-    """Takes pr-watch's SessionStart hooks out of `settings` (in place), and what is left empty by it. Returns how
-    many it took out."""
-    hooks = settings.get("hooks")
-    starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
-    if not isinstance(starts, list):
-        return 0
-    taken = 0
-    for group in list(starts):
-        inner = group.get("hooks") if isinstance(group, dict) else None
-        if not isinstance(inner, list):
-            continue
-        kept = [hook for hook in inner if not our_hook(hook)]
-        taken += len(inner) - len(kept)
-        if len(kept) != len(inner):
-            if kept:
-                group["hooks"] = kept
-            else:
-                starts.remove(group)
-    if taken and not starts:
-        del hooks["SessionStart"]
-        if not hooks:
-            del settings["hooks"]
+    """Takes pr-watch's hooks (HOOK_EVENTS) out of `settings` (in place), and what that leaves empty: how many."""
+    hooks, taken = settings.get("hooks"), 0
+    for event in HOOK_EVENTS if isinstance(hooks, dict) else ():
+        groups, before = hooks.get(event), taken
+        for group in list(groups) if isinstance(groups, list) else []:
+            inner = group.get("hooks") if isinstance(group, dict) else None
+            kept = [hook for hook in inner if not our_hook(hook)] if isinstance(inner, list) else inner
+            taken += len(inner) - len(kept) if isinstance(inner, list) else 0
+            if isinstance(inner, list) and len(kept) != len(inner):
+                if kept:
+                    group["hooks"] = kept
+                else:
+                    groups.remove(group)
+        if taken > before and not groups:
+            del hooks[event]
+    if taken and not hooks:
+        del settings["hooks"]
     return taken
 
 
 def merge_hook(dry=False, remove=False, config=None):
-    """Puts pr-watch's SessionStart hook in ~/.claude/settings.json once ("Show waiting PRs when you start Claude in
-    one of these repos"), or with `remove` takes it out; the rest of the file stays as it was. The hook itself finds
+    """Puts pr-watch's hook in ~/.claude/settings.json once per HOOK_EVENTS ("Show waiting PRs when you start Claude
+    in one of these repos"), or with `remove` takes it out; the rest of the file stays as it was. The hook itself finds
     the repo by the session folder's git origin, so nothing is written in a repo. Returns (status, path, backup)
     with status "added", "present", "removed", "absent", "would add", "would remove" or "failed: <why>"; a file
     that is not a JSON object is left alone."""
@@ -1288,27 +1287,28 @@ def merge_hook(dry=False, remove=False, config=None):
     if why:
         return f"failed: {why}", path, None
     hooks = settings.get("hooks", {})
-    starts = hooks.get("SessionStart", []) if isinstance(hooks, dict) else None
-    if not isinstance(starts, list):
+    if not isinstance(hooks, dict) or any(not isinstance(hooks.get(event, []), list) for event in HOOK_EVENTS):
         return f"failed: {path} has hooks that are not shaped as Claude Code's settings", path, None
     command = hook_command()
-    found = [hook for group in starts if isinstance(group, dict) and isinstance(group.get("hooks"), list)
-             for hook in group["hooks"] if our_hook(hook)]
+    found = {event: [hook for group in hooks.get(event, []) if isinstance(group, dict)
+                     and isinstance(group.get("hooks"), list) for hook in group["hooks"] if our_hook(hook)]
+             for event in HOOK_EVENTS}
     if remove:
-        if not found:
+        if not any(found.values()):
             return "absent", path, None
         if dry:
             return "would remove", path, None
         drop_ours(settings)
         status = "removed"
     else:
-        if len(found) == 1 and found[0].get("command") == command:
+        if all(len(ours) == 1 and ours[0].get("command") == command for ours in found.values()):
             return "present", path, None
         if dry:
             return "would add", path, None
-        drop_ours(settings)                                # an older path, or two of them: one, pointing here
-        settings.setdefault("hooks", {}).setdefault("SessionStart", []).append(
-            {"hooks": [{"type": "command", "command": command}]})
+        drop_ours(settings)                                # an older path, two of them, or an event missing: one each
+        for event in HOOK_EVENTS:                          # its own group in each: the rest stays as it was
+            settings.setdefault("hooks", {}).setdefault(event, []).append(
+                {"hooks": [{"type": "command", "command": command}]})
         status = "added"
     try:
         backup = write_settings(path, settings, config)

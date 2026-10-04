@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Findings reach your Claude session in the repo by themselves: no copying from PR Watch.
+Review before the push: the reviewer reads your local changes through the channel, you push once.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,44 +43,7 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Findings reach your Claude session in the repo by themselves: no copying from PR Watch.** *(M · feature)* The
-   maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij and pr
-   watch UI". Today a private review's findings reach the session that fixes them only by a press (Open channel, or
-   Copy as prompt) and a copied join line. Now: a private review that leaves open findings opens the channel by
-   itself (as Open channel does; one per PR, the channel item keeps it alive and closes it when nothing is left);
-   pr-watch's one hook in ~/.claude/settings.json (nothing in your repos) also runs on UserPromptSubmit, and a Claude
-   session in a clone of that repo, on that PR's branch, gets one line at its start or its next prompt: "<repo> #N:
-   K open findings of the private review in channel <name>; join it with /open-channel join <name> <alias>" and the
-   skill's rule that such a session joins it (once per channel per session; a session on another branch hears
-   nothing). How it finds the session, with no names to set: the hook gets the session's folder, takes its git origin
-   (the repo) and its branch (the PR whose head that is), as the PR list hook does today; two sessions on that branch
-   both hear it, the first to join is the fixer and the other is told it has joined. Hook off (setup's "Show waiting
-   PRs when you start Claude"): the card's join line as today. The maintainer asked "how will PR Watch know to what
-   session to connect? will this work on other people's Macs as well?": nothing here may depend on this Mac's setup
-   (any Claude Code front-end, a repo folder or none). Open channel on the card stays for a PR whose review found nothing.
-   An Auto-fix switch decides what a session that joins does with the findings (the maintainer: "I want an auto-fix
-   toggle if it is going to fix review findings automatically"): next to Auto-rebase and Auto review on the My PRs
-   title, `auto_fix.on`, off by default. Off: the session joins, lists the findings in its own window and asks you
-   before it changes anything. On: it fixes them in your checkout, runs the repo's tests, stages the change (git add),
-   says so in the channel, and stops there: no commit, no push (the maintainer: "no no push, just staged"; both stay
-   yours, as with any change in your repo). The line the
-   hook gives says which ("auto-fix off: ask before changing anything" / "auto-fix on: fix, test, stage; never commit
-   or push"). Each switch flip is a settings.log line; DECISIONS gets the rule. Settings → Reviews: "Open a channel
-   for findings by itself", on by default. DECISIONS: "Open channel on a My PRs card" gains the automatic way and
-   the hook. Tests: a pass with findings opens the channel without a press; the hook's line comes once to a session
-   on that branch and never to one on another branch; a clean pass opens none.
-   The debate settles there, not by clicks (the maintainer: "in github I can answer in comments why something is
-   irrelevant ... here I have to click on Not relevant, but I want to connect My PR sessions to their development
-   sessions where the debate can happen and settle, so that I won't have to do it manually every time, only if I see
-   it fit"). When the development session says a finding is irrelevant or won't be done, with a reason, the review
-   either agrees (Not relevant, the reason under the finding) or answers once with its case; if the development
-   session still says no, the author's word wins, as resolving a thread does on others' PRs: Not relevant, "author's
-   call: <reason>", never raised again at later heads. A finding the development session says it fixed is Done once
-   the review sees the fix (at a pushed head, or staged with Auto-fix: "fixed, not pushed"). The card's box stays for
-   when you want to settle one yourself; a mark you set by hand is final and the channel is told. It goes right after
-   the channel fix, ahead of its size (a foundation for how My PRs is used: the maintainer's ask to stop doing it by
-   hand every time).
-2. **Review before the push: the reviewer reads your local changes through the channel, you push once.** *(M · feature)*
+1. **Review before the push: the reviewer reads your local changes through the channel, you push once.** *(M · feature)*
    The maintainer: "maybe we don't need to check PRs if my session can tell the reviewer where the local repo is, so
    that I won't have to push multiple times into the PR, but fix locally until the reviewer is satisfied". The
    channel's participants already carry the development session's folder. When that session says "fixed locally"
@@ -93,7 +56,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    recheck. The folder is the one the channel names, never another; it is not written to. Tests: "fixed locally" in
    the channel makes the session run only the allowed git -C reads and mark the finding; a push with the reviewed
    diff queues no pass; a push with more in it queues a recheck.
-3. **The tests that failed more than once on 2026-10-03 pass every time.** *(S · bug)* Each failed suite costs a rerun
+2. **The tests that failed more than once on 2026-10-03 pass every time.** *(S · bug)* Each failed suite costs a rerun
    of its modules alone (up to 45 min for test_pages under load) and, when the rerun fails, a fix session. Failed on
    2026-10-03 (queue.log): test_app.Unbuilt.test_nothing_it_runs_writes_into_the_app (4 times),
    test_native.Kept.test_a_page_opened_before_the_first_read_gets_the_last_cards (2: JSONDecodeError, an empty file
@@ -105,7 +68,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    find each one's race, fix it for the right reason (a file written whole, a wait for the state it checks), and show
    10 of 10 passes beside a full suite at TEST_JOBS=6; a failure that is the code's, not the test's, is fixed in the
    code.
-4. **A PR with no ticket never shows "reading the ticket".** *(S · bug)* The maintainer, on accounts #158 ("fix(chart):
+3. **A PR with no ticket never shows "reading the ticket".** *(S · bug)* The maintainer, on accounts #158 ("fix(chart):
    spread replicas across nodes", no ticket key anywhere): the lock said "reviewing: step 2 of 6, Ticket · reading
    the ticket", "2. Ticket: Reads the story and its acceptance criteria · working, 0 actions so far", for a PR that
    names no story; the final status only said "4 steps done, 2 skipped". Now start-pass (and self-start for a private
@@ -115,7 +78,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    and to review against the description, and the finished table says why each step was skipped ("no ticket"), never
    a bare "skipped". The card says "no ticket" too. Tests: a PR with no key has step 2 skipped with the reason in the
    first status and in the final one; a key only in the branch name counts.
-5. **A PR on another PR's branch never says "Behind main".** *(S · bug)* The maintainer, on billing #73 (base
+4. **A PR on another PR's branch never says "Behind main".** *(S · bug)* The maintainer, on billing #73 (base
    feature/API-3894, the branch of #72): "I didn't press anything": the card turned red with "Behind main" in its
    first line, while its own red line said "Behind feature/API-3894" (#72 got 03bd572; #73 is 1 behind it). The
    first line's word is fixed text in mineState() ("Behind main"); it takes the base's name as the red line does
@@ -123,7 +86,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    do not run on feature/API-3894 as it is now" says plainly what it means: "1 commit of feature/API-3894 (#72) is
    not in this branch". Tests: a PR whose base is another branch shows that branch in the first line and the red line,
    never "main".
-6. **An update that waits for jobs says the jobs running now, and installs the moment they end.** *(S · bug)* The
+5. **An update that waits for jobs says the jobs running now, and installs the moment they end.** *(S · bug)* The
    maintainer, after closing both channels: "closed channels, still get this message": the Update dialog still said
    "installs by itself when the channel of orders #149, the channel of billing #74 end". update.json autoWait was
    written at 19:26:25 with those two jobs; the channels were closed on their cards at 19:26:37 and 19:26:40; the
@@ -132,7 +95,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    a channel closed, a session ended) triggers the waiting update's next try at once, not at the next look; with no
    job left the dialog says "nothing runs now: installing" and does. Tests: autoWait with a channel that has closed
    since shows no channel and installs; closing the last channel starts the install without waiting for a look.
-7. **A review session with nothing left to answer ends by itself.** *(S · behaviour)* The maintainer: "I wish to
+6. **A review session with nothing left to answer ends by itself.** *(S · behaviour)* The maintainer: "I wish to
    automate what can be automated ... I don't want to maintain two windows, intellij and pr watch UI, making sure I
    don't forget to close a session or whatever". Today a finished review's window stays open for questions 30 min
    (stay_open_minutes), and a clean card hides it behind a fold with End session. Now: a review whose card is clean
@@ -141,7 +104,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    (the channel item). An ended window says so on the card in one muted line ("session ended: nothing to answer"),
    with Reopen terminal as today. actions.log names each end and why. Tests: a clean pass ends its session at once;
    marking the last finding ends it; a session a channel holds stays.
-8. **An edit of only the title or description gets a short pass on the description, not a full review.** *(S · behaviour)*
+7. **An edit of only the title or description gets a short pass on the description, not a full review.** *(S · behaviour)*
    Seen 2026-10-03: 8 full private reviews in one afternoon came from description edits alone, the head
    unchanged (billing #72 four times, #73 three, orders #149 once; #73 at 17:55 and again at 18:00). The code had
    been read at that head already. An edit with the same head starts a short pass (as the conflict pass is short):
@@ -151,7 +114,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    gets the full review. The maintainer's ask: "I wish to automate what can be automated" and the long-standing "be
    more conservative on the token usage". Tests: a description edit at the same head queues a short pass whose
    prompt names only the description; a push queues the full one.
-9. **A push the channel's review reads counts as that head's review.** *(S · behaviour)* Left out of "A channel never
+8. **A push the channel's review reads counts as that head's review.** *(S · behaviour)* Left out of "A channel never
    leaves a side waiting on nobody": the item asked that the session answering on a PR's channel record its reading
    of a pushed head as that head's private review (fixed, new and open findings, as a pass's end does), and that the
    queued pass for that head leave the queue ("already read in channel <name>"). Not built: the channel's session
@@ -159,25 +122,25 @@ item says its size and kind after its title; a new item goes in by the same rule
    other's draft). Needs its own start file per session, and the queue to drop a pass whose head the channel's
    session recorded. Today the session reads the push (gh pr diff) and marks findings; the next private review posts
    its result into the channel.
-10. **The first private review goes through the ticket criterion by criterion, critical first.** *(S · behaviour)* The
-    maintainer: "convergence is preferable, but I would hope all the critical issues related to the ticket would be
-    caught in the first review run". Today private mode reads the ticket only when its files are already in
-    tickets_dir (never fetched) and skips the skill's §8, so the "Ticket vs PR" table (each AC: met / partly / missed /
-    out of scope) is never made, and nothing makes the first pass cover every AC before details (a PR of the
-    maintainer's: an AC's max-age setting gap came on the 4th pass). Now the first private review of a PR: gets the
-    ticket and its parent (the jira-ticket skill's fetch, its exact command on the allowed list; no ticket key in the
-    branch or title: says so on the card); writes the AC table into the findings file, each row with where in the
-    code and the test it is met, shown on the card folded under the findings ("AC 6 of 7 met · 1 partly"); every AC
-    partly or missed is a finding marked critical; then wrong logic or flow, data loss, races, security (critical); a
-    log line's format or a metric's name, type and labels that differ from what the ticket asks for (critical: they
-    must match character for character); a description that misstates the code, the tests or the merge risk
-    (minor). Style, formatting, naming and wording are not findings at all (the pr-review skill's "What to raise",
-    2026-10-03: "only logic and flow stuff ... log format matches the ticket requested format, as well as metrics, but
-    other namings/wordings, not as critical"); DECISIONS gets that rule. Each finding carries critical or minor; the
-    card lists critical first and its word counts them ("2 findings · 1 critical"). Rechecks keep the table up to date for the ACs the change touches. Tests: the first pass's
-    prompt asks for the table and severities; a findings file with the table shows it on the card; a missed AC is a
-    critical finding.
-11. **After the first private review, a pass on your PR is a recheck, as on others' PRs: it converges.** *(S · behaviour)*
+9. **The first private review goes through the ticket criterion by criterion, critical first.** *(S · behaviour)* The
+   maintainer: "convergence is preferable, but I would hope all the critical issues related to the ticket would be
+   caught in the first review run". Today private mode reads the ticket only when its files are already in
+   tickets_dir (never fetched) and skips the skill's §8, so the "Ticket vs PR" table (each AC: met / partly / missed /
+   out of scope) is never made, and nothing makes the first pass cover every AC before details (a PR of the
+   maintainer's: an AC's max-age setting gap came on the 4th pass). Now the first private review of a PR: gets the
+   ticket and its parent (the jira-ticket skill's fetch, its exact command on the allowed list; no ticket key in the
+   branch or title: says so on the card); writes the AC table into the findings file, each row with where in the
+   code and the test it is met, shown on the card folded under the findings ("AC 6 of 7 met · 1 partly"); every AC
+   partly or missed is a finding marked critical; then wrong logic or flow, data loss, races, security (critical); a
+   log line's format or a metric's name, type and labels that differ from what the ticket asks for (critical: they
+   must match character for character); a description that misstates the code, the tests or the merge risk
+   (minor). Style, formatting, naming and wording are not findings at all (the pr-review skill's "What to raise",
+   2026-10-03: "only logic and flow stuff ... log format matches the ticket requested format, as well as metrics, but
+   other namings/wordings, not as critical"); DECISIONS gets that rule. Each finding carries critical or minor; the
+   card lists critical first and its word counts them ("2 findings · 1 critical"). Rechecks keep the table up to date for the ACs the change touches. Tests: the first pass's
+   prompt asks for the table and severities; a findings file with the table shows it on the card; a missed AC is a
+   critical finding.
+10. **After the first private review, a pass on your PR is a recheck, as on others' PRs: it converges.** *(S · behaviour)*
     The maintainer: "how come in github it is easy to reach the nothing outstanding stage from the pr
     watch, but for my prs after I fix something it always finds something else to fix". Others' PRs: after the first
     pass, the pr-review skill rechecks (what changed since its last pass, and whether its comments were answered; a
@@ -195,7 +158,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     findings checked against the ones settled: a Not relevant one stays settled), and by itself when the PR changed
     a lot since its last full review (40 % of its lines or more). The card says "recheck since 3b57126". Tests: a second pass's
     prompt names the range and the recheck rule; a first pass's does not; self-start prints the range.
-12. **Review now on every PR card, always: a press runs a full review, on others' PRs and on yours.** *(M · feature)*
+11. **Review now on every PR card, always: a press runs a full review, on others' PRs and on yours.** *(M · feature)*
     The maintainer: "I want a review button everywhere, so that I could manually trigger a full review, for others'
     and mine PRs, on the PR card". Today Review now shows only when something is new since the last pass and refuses
     otherwise ("Review now follows the rules of an event", DECISIONS). Now every PR card (each repo's tab, All, My PRs,
@@ -209,7 +172,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     review", with the maintainer's words; the tour and docs follow. Tests: a card reviewed at its head with nothing new
     shows Review now; pressing it queues a pass marked full; the pass's prompt is the full one, not the recheck; My PRs
     and others' cards both.
-13. **A reviewing card shows the review's steps and what it did, live, as the GitHub status does.** *(S · feature)* The
+12. **A reviewing card shows the review's steps and what it did, live, as the GitHub status does.** *(S · feature)* The
     maintainer: "it's also weird that I don't see the review steps in the UI except some colored pills", then "yep" to
     the mockup (`~/Workspace/pr-watch-tools/specs/cardsteps-accepted.png`, right). Today the card has "Reviewing · 2/6
     Ticket", the six-segment bar and an action count; the steps table and "What the review did" exist only in the
@@ -223,7 +186,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     tour's reviewing-card stop names the list. Tests: a running pass's card shows six rows with the current one
     spinning and counts that match steps.json; a private review's card shows them too; the finished card folds to its
     one line; a skipped step shows its reason.
-14. **PR cards newest first, in every band, not by repo.** *(S · feature)* The maintainer: "sort pr cards by recency,
+13. **PR cards newest first, in every band, not by repo.** *(S · feature)* The maintainer: "sort pr cards by recency,
     newest on top, not by tab order". Today renderPrs() keeps the server's order (repo by repo, the tabs' order) in
     Reviewing now, Ready for your approval, Author's turn, Quiet and Not reviewed, and sorts Your turn smallest first.
     Now every band, on All and on each repo's tab, lists its cards by their last activity, newest on top: the latest
@@ -232,7 +195,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     (its colour groups) and orders each group the same way. The review queue keeps its own order (it is what starts
     next, not what changed). Tests: two repos' PRs in one band interleave by last activity; a push moves a card to the
     top of its band; My PRs' groups stay, newest first inside each.
-15. **Model and effort per kind of review, in Settings; a trial of Sonnet for your PRs' rechecks.** *(S · feature)* The
+14. **Model and effort per kind of review, in Settings; a trial of Sonnet for your PRs' rechecks.** *(S · feature)* The
     maintainer, worried about usage: "I am worried about using Sonnet 5.5 does it use less tokens? what are the
     risks?", then "yes and I want it configurable in settings" to: Sonnet only where a miss is cheap and visible,
     Opus everywhere else, measured for a week. Today Settings → Reviews has one `auto_review.model` and one
@@ -247,7 +210,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     Builds of pr-watch itself are not part of this (they stay Opus). Tests: a recheck of your PR starts with --model
     sonnet and the others with opus by default; changing a row changes the next session's flags; the old single key
     still applies where no row is set.
-16. **Sessions and channels: every session PR Watch starts and every open channel, live or ended, and any rogue one.** *(M · feature)* The
+15. **Sessions and channels: every session PR Watch starts and every open channel, live or ended, and any rogue one.** *(M · feature)* The
     maintainer: "I want to keep track / log of all sessions, to see if there are any rogue ones active and which ones
     have been closed and what was their job and so on". A Sessions sheet (a tab of the Logs sheet when that item
     ships, else beside Activity; the panel gets a count): one row per Claude session PR Watch started (a review pass,
@@ -269,7 +232,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     from the channel presence item), the last message and its time, unanswered messages in amber, and Close (as the
     card's). Closed channels of the last 4 weeks below, with why they closed. Moved up from its place by size: it is
     where the maintainer checks nothing runs that should not.
-17. **Your own rebase that changes no patch keeps the private review, as Auto-rebase's does.** *(S · behaviour)* Seen
+16. **Your own rebase that changes no patch keeps the private review, as Auto-rebase's does.** *(S · behaviour)* Seen
     2026-10-03 17:44: the maintainer's session rebased billing #73 onto #72's new head (03bd572), head 6bc7a0c ->
     b538b40, right after a clean review of 6bc7a0c; the push queued and started a full private review of the same
     patches (and its start ended the review session still open for questions). Today only Auto-rebase's own push
@@ -278,7 +241,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     the card), no pass, one actions.log line; changed patches -> a push as always. The maintainer's ask: "I wish to
     automate what can be automated". Tests: a hand rebase with unchanged patches queues nothing and the card says
     carried over; a rebase that also changes a patch queues a pass.
-18. **My PRs gets its own Auto review switch, next to Auto-rebase.** *(S · feature)* The maintainer: "need an autoreview
+17. **My PRs gets its own Auto review switch, next to Auto-rebase.** *(S · feature)* The maintainer: "need an autoreview
     toggle near auto rebase for my prs". A switch "Auto review" next to the My PRs title, beside Auto-rebase, and a row
     "Auto-review my PRs" in the menu-bar panel next to "Auto-rebase my PRs" (`auto_review.mine.on`, on unless off, so
     today's behaviour stays). Off: no private review starts by itself (a new PR, a push, an edit of the title or
@@ -288,7 +251,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     Reviews shows it; DECISIONS: "Your own PRs get a private review" says "with automatic review on and My PRs' Auto
     review on"; the tour and docs (My PRs, the panel) follow. Tests: off, a new own PR and a push queue nothing and
     the queued one leaves; Review now still runs; on again, the next push is reviewed.
-19. **Up to 8 workers per review queue; above 4 the question says what each one costs.** *(S · feature)* The
+18. **Up to 8 workers per review queue; above 4 the question says what each one costs.** *(S · feature)* The
     maintainer: "also why is max workers 4?" (no reason was written down: the builder chose 1 to 4 in the spec on
     2026-10-02 as a cautious cap), then "want that" to: up to 8, and above 4 the raise question also says roughly what
     each extra worker costs. `auto_review.at_once.prs` and `.mine`: 1 to 8 (setup.RULES; the ring's ▲ greys at 8
@@ -302,19 +265,19 @@ item says its size and kind after its title; a new item goes in by the same rule
     one arc per worker up to 8. The queue-preempt dialog's "Add a worker" follows the same cap. DECISIONS: "Each review
     queue ... 1 to 4" becomes 1 to 8, with the maintainer's words. Tests: 8 accepted, 9 refused with the rule; a raise
     from 4 to 5 asks even in the quiet time and shows the cost line; the ring draws 8 arcs.
-20. **Move-out: the health chip and the interval menu become a component.** *(S · polish)* No visible change. ui/chip/, out of index.html's "header" and "the interval". Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (2).
-21. **Move-out: Recent becomes a component.** *(S · polish)* No visible change. ui/recent/: the timeline and its pages. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (6).
-22. **Move-out: the grey cover becomes a component.** *(S · polish)* No visible change. ui/cover/: why the cards are grey. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (7).
-23. **Move-out: toasts and dialogs become components.** *(S · polish)* No visible change. ui/toast/ and ui/dialog/; ask() keeps its name. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (8).
-24. **Move-out: the terminal sheet becomes a component.** *(S · polish)* No visible change. ui/terminal/; xterm.js still loads only when a terminal opens. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (9).
-25. **Move-out: the Settings sheet's frame becomes a component.** *(S · polish)* No visible change. ui/settings/: the sheet, sidebar, search and Save bar. Parent of the Settings sections. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (11).
-26. **Move-out: Updates and What's new become a component.** *(S · polish)* No visible change. ui/updates/. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (13).
-27. **Move-out: the Errors sheet becomes a component.** *(S · polish)* No visible change. ui/errors/, with the Health lines. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (14).
-28. **Move-out: the tour becomes a component.** *(S · polish)* No visible change. ui/tour/: TOUR and its walker. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (15).
-29. **Move-out: bin/clock.py, the one place that reads the time.** *(S · polish)* No visible change. Out of prwatch.py: now, parse_stamp, clock, the day and span words; the ages in server.py go through it. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (17).
-30. **Move-out: bin/health.py.** *(S · polish)* No visible change. Out of prwatch.py's and server.py's health sections. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (20).
-31. **Conditional GitHub reads: an unchanged answer is a 304.** *(M · behaviour)* The rest of "Push, not poll" (the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat"): the watcher's and the dashboard's REST reads of GitHub (a PR's reviews, the repo, main's head) send If-None-Match with the ETag of the last answer, through prwatch.gh (the one place that starts gh), kept per address in the state folder; a 304 reuses the kept answer and is not counted against the API limit. GraphQL has no ETag: unchanged. The fake gh learns ETags. Spec: `~/Workspace/pr-watch-tools/specs/pushnotpoll.md` (the ETag bullet).
-32. **A rule's "as above" says what it follows and the value it gets.** *(S · polish)* The maintainer, on the rule
+19. **Move-out: the health chip and the interval menu become a component.** *(S · polish)* No visible change. ui/chip/, out of index.html's "header" and "the interval". Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (2).
+20. **Move-out: Recent becomes a component.** *(S · polish)* No visible change. ui/recent/: the timeline and its pages. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (6).
+21. **Move-out: the grey cover becomes a component.** *(S · polish)* No visible change. ui/cover/: why the cards are grey. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (7).
+22. **Move-out: toasts and dialogs become components.** *(S · polish)* No visible change. ui/toast/ and ui/dialog/; ask() keeps its name. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (8).
+23. **Move-out: the terminal sheet becomes a component.** *(S · polish)* No visible change. ui/terminal/; xterm.js still loads only when a terminal opens. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (9).
+24. **Move-out: the Settings sheet's frame becomes a component.** *(S · polish)* No visible change. ui/settings/: the sheet, sidebar, search and Save bar. Parent of the Settings sections. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (11).
+25. **Move-out: Updates and What's new become a component.** *(S · polish)* No visible change. ui/updates/. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (13).
+26. **Move-out: the Errors sheet becomes a component.** *(S · polish)* No visible change. ui/errors/, with the Health lines. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (14).
+27. **Move-out: the tour becomes a component.** *(S · polish)* No visible change. ui/tour/: TOUR and its walker. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (15).
+28. **Move-out: bin/clock.py, the one place that reads the time.** *(S · polish)* No visible change. Out of prwatch.py: now, parse_stamp, clock, the day and span words; the ages in server.py go through it. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (17).
+29. **Move-out: bin/health.py.** *(S · polish)* No visible change. Out of prwatch.py's and server.py's health sections. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (20).
+30. **Conditional GitHub reads: an unchanged answer is a 304.** *(M · behaviour)* The rest of "Push, not poll" (the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat"): the watcher's and the dashboard's REST reads of GitHub (a PR's reviews, the repo, main's head) send If-None-Match with the ETag of the last answer, through prwatch.gh (the one place that starts gh), kept per address in the state folder; a 304 reuses the kept answer and is not counted against the API limit. GraphQL has no ETag: unchanged. The fake gh learns ETags. Spec: `~/Workspace/pr-watch-tools/specs/pushnotpoll.md` (the ETag bullet).
+31. **A rule's "as above" says what it follows and the value it gets.** *(S · polish)* The maintainer, on the rule
     "auth · dotnet · Comments only · conflicts: as above": "what does as above mean". It means the rule leaves that
     setting to the more general level (the repo's rule, else Settings → Reviews), but nothing above it on the screen
     says so or shows the value. Every inheriting choice in a rule (conflicts, approval, and any later one) reads
@@ -323,8 +286,8 @@ item says its size and kind after its title; a new item goes in by the same rule
     ("Settings → Reviews → Suggest how to resolve conflicts with main", or "the auth rule"). DECISIONS: "The approval is said in two words" keeps auto
     approve / manual approve, its "as above" becomes this. Tests: a rule with conflicts inherited shows the global
     value; changing the global changes the rule's text; an author rule under a repo rule names the repo rule.
-33. **Move-out: dashboard/setup_api.py.** *(S · polish)* No visible change. Out of server.py's "setup wizard". Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (24).
-34. **The rebase comment says only what the PR's readers need.** *(S · polish)* The maintainer: "Auto-rebase by
+32. **Move-out: dashboard/setup_api.py.** *(S · polish)* No visible change. Out of server.py's "setup wizard". Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (24).
+33. **The rebase comment says only what the PR's readers need.** *(S · polish)* The maintainer: "Auto-rebase by
     pr-watch, for the PR's author. is a redundant line, no need for it", then "just a message about the rebase and if
     anything else important as well, but not the apps status and stuff". bin/rebasewords.py comment() keeps: what
     the branch was rebased onto and why ("Rebased on main 1a2b3c4 after #72 merged"), the new head and the old one,
@@ -333,7 +296,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     passed ("`mvn -q verify` passed after the rebase"). Out: the footer line, "No check command set for this repo.",
     tool names in brackets ("git range-diff"). The same for Rebase now. Docs and pictures that show the comment follow.
     Tests: the body has no footer, no line about pr-watch's settings, and names the files when the patches changed.
-35. **Auto-rebase has one switch, not one per repo.** *(S · polish)* The maintainer, after v1.64.0: "no need for
+34. **Auto-rebase has one switch, not one per repo.** *(S · polish)* The maintainer, after v1.64.0: "no need for
     autorebase per repo", "just my prs autorebase that's it, cause I can rebase only my prs, at least I have the right
     only for that" (it never touched others' PRs; a switch per repo read as if it might). Take out each repo's Auto-rebase switch (Repos next to Auto review, Settings → Repos & rules,
     `repos[].auto_rebase`): the switch next to the My PRs title (and the panel's "Auto-rebase my PRs" row) alone turns
@@ -343,8 +306,8 @@ item says its size and kind after its title; a new item goes in by the same rule
     (Repos, Settings → Repos & rules, My PRs) and their pictures follow. Tests: no Auto-rebase switch in Repos or in
     Settings; a config with `repos[].auto_rebase.on: false` is rebased when the global switch is on, and the key is
     gone after a Save.
-36. **Move-out: bin/reopen.py.** *(S · polish)* No visible change. Out of background.py: a closed session, opened again. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (27).
-37. **One reader of GitHub: the page shows what the check read.** *(M · behaviour)* The maintainer: "what is reading
+35. **Move-out: bin/reopen.py.** *(S · polish)* No visible change. Out of background.py: a closed session, opened again. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (27).
+36. **One reader of GitHub: the page shows what the check read.** *(M · behaviour)* The maintainer: "what is reading
     github and how it differs from check? isn't check reading github pr states?", then "ok" to one reader. Today two
     readers read the same PRs: the watcher's check (every interval, page open or not; it decides: notifications,
     queued reviews, Auto-rebase, conflicts) and the dashboard's own read (every 20 s while a page listens; it draws
@@ -359,19 +322,19 @@ item says its size and kind after its title; a new item goes in by the same rule
     is the one place that decides. DECISIONS: the 20 s read in "Push, not poll" and "Grey cards always say why" follow.
     Tests: with a page open and the watcher stopped, no gh call comes from the dashboard; a check's end redraws the
     cards through the stream; the cover's words come from the check's state.
-38. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
+37. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
     overhaul btw, it shouldn't be a separate window, inconsistent with other logs", then "I like the log events view for
     now". The Logs window goes; one sheet like Errors with tabs Events and Activity (the Actions tab was the same log as
     Activity); Errors stays apart; no focus ring on sheet titles. Look: `~/Workspace/pr-watch-tools/specs/logs-accepted-events.png`.
     Spec: `~/Workspace/pr-watch-tools/specs/logsheet.md`.
-39. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+38. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
     be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
     confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
     sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it
     does; Undo last save lists only what it changes (old → new) and asks with a red button. Spec:
     `~/Workspace/pr-watch-tools/specs/settingsfoot.md`.
 
-40. **A failing test check gets a short pass that investigates and suggests a fix.** *(M · feature)* The maintainer: "if
+39. **A failing test check gets a short pass that investigates and suggests a fix.** *(M · feature)* The maintainer: "if
     tests fail, comment with an investigation result and fix suggestion". Like the conflict pass (finding it is code,
     the session is short): when the check finds a required test check red at a PR's head (others' PRs and yours), it
     queues one short session per (head, check), after the full reviews in its queue. The session reads the failing
@@ -394,7 +357,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     A failing check that is not required (trivy in audit mode) gets the same reading, said as "does not block the merge".
     Tests: a red required check queues one pass per head; a green rerun deletes the comment; a flaky red
     (attempt 2 green) says flaky and suggests no code change; a private one writes to the card only.
-41. **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.** *(M · feature)* The maintainer: "I want
+40. **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.** *(M · feature)* The maintainer: "I want
     to see merged branches in Quiet section, with an expiration period configurable in settings, default 1d, but also
     with a delete button", "and in my prs as well, want to see merged PRs", "not branches", "I see it as violet/purple
     shade like github", then "I want a separate Delete remote branch button in the card title, when it's merged,
@@ -425,24 +388,24 @@ item says its size and kind after its title; a new item goes in by the same rule
     Tests add: the button shows only for a merged PR whose branch exists in the repo; Cancel deletes nothing; Delete
     makes one DELETE call to that ref and the card says "branch deleted"; a branch that is another open PR's base gets
     no button; a fork's branch gets none.
-42. **Buy me a coffee keeps its words while the header has room.** *(S · polish)* The maintainer: "why is buy me a
+41. **Buy me a coffee keeps its words while the header has room.** *(S · polish)* The maintainer: "why is buy me a
     coffee button small? doesn't it have enough space?" (a window about 1000 px wide, half the header row empty, the
     button a bare cup). index.html shrinks it to its icon at a fixed width (`@media (max-width: 1239px)`), and also
     whenever the Update button shows or in Manual, whatever room is left. Now it shrinks only when its words would not
     fit on the header's one row (measured: a ResizeObserver on the header, or a container query on the header's own
     width), with the same rule for the Update button's words; the hover keeps the full label. Tests: at 1000 px with
     the update button shown the words show when they fit; at 700 px the icon alone.
-43. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
+42. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
     notifications to the button in the header, and move auto review to the repos title aligned with other autoreview
     buttons". Notifications becomes a bell button next to ⚙ (slashed when off); the Automatic review switch sits on the
     Repos heading in the same column and words as each repo's Auto review. The interval picker moves into the control bar (with delimiters); the status stays in the header. Also the seven pieces from the dropped status pill (after hours, Manual, shut down, the picker's menu, the area names).
     Look:
     `~/Workspace/pr-watch-tools/specs/switches-accepted.png`. Spec: `~/Workspace/pr-watch-tools/specs/switchesmove.md`.
 
-44. **Move-out: the PR cards become a component.** *(M · polish)* No visible change. ui/card/, out of index.html's "cards" (~210 lines), with the lock box and the checks' pills. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (3).
-45. **Move-out: the My PRs cards become a component.** *(M · polish)* No visible change. ui/mycard/, out of index.html's "My PRs" (~300 lines). Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (4).
-46. **Move-out: the review queue becomes a component.** *(M · polish)* No visible change. ui/queue/: the queue, your own order (drag, Move up / down) and the workers ring. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (5).
-47. **Moving a PR to the front of a full queue pauses a running review and starts it.** *(M · feature)* The maintainer:
+43. **Move-out: the PR cards become a component.** *(M · polish)* No visible change. ui/card/, out of index.html's "cards" (~210 lines), with the lock box and the checks' pills. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (3).
+44. **Move-out: the My PRs cards become a component.** *(M · polish)* No visible change. ui/mycard/, out of index.html's "My PRs" (~300 lines). Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (4).
+45. **Move-out: the review queue becomes a component.** *(M · polish)* No visible change. ui/queue/: the queue, your own order (drag, Move up / down) and the workers ring. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (5).
+46. **Moving a PR to the front of a full queue pauses a running review and starts it.** *(M · feature)* The maintainer:
     "moving an item higher in the review queue should pause the currently running worker and start a new worker for
     the higher item, in case when I want to move something from waiting for review into being reviewed quicker".
     Then: "if a job in the queue has no free worker to pick it up, and automatically it started reviewing a less
@@ -476,18 +439,18 @@ item says its size and kind after its title; a new item goes in by the same rule
     an event" change their "never stopped". Tests: with 1 worker busy, Go first on a queued PR pauses the running one
     (Esc sent, status Paused, lock kept) and starts the moved one; when it ends, the paused one goes on in its own
     session; a press during end-pass waits for it.
-48. **Move-out: the menu-bar panel becomes a component.** *(M · polish)* No visible change. ui/panel/: /panel's tiles, rows and questions. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (10).
-49. **Move-out: the Settings sections become components.** *(M · polish)* No visible change. ui/settings-<section>/, after the Settings frame: fields from RULES, repos and rules, team presets, phone. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (12).
-50. **Move-out: bin/github.py, the one place that starts gh.** *(M · polish)* No visible change. Out of prwatch.py: gh_env, gh_run, gh, gh_text, gh_login, gh_path and what a review of ours is; review-status.py and update.py call it. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (16).
-51. **Move-out: bin/errors.py.** *(M · polish)* No visible change. Out of prwatch.py: report(), the records, and announcing them. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (18).
-52. **Move-out: bin/schedule.py.** *(M · polish)* No visible change. Out of prwatch.py: the watcher's schedule, the old Pause, shut down, the working hours. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (19).
-53. **Move-out: dashboard/cards.py.** *(M · polish)* No visible change. Out of server.py's "what each card says" (~640 lines), in two modules. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (21).
-54. **Move-out: dashboard/presets.py.** *(M · polish)* No visible change. Out of server.py's two team-preset sections. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (22).
-55. **Move-out: dashboard/settings_api.py.** *(M · polish)* No visible change. Out of server.py: Settings' validate, save and undo, and the interval presets. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (23).
-56. **Move-out: bin/queue.py.** *(M · polish)* No visible change. Out of background.py: the queue and Review now (order, Go first, your own order). Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (25).
-57. **Move-out: bin/session.py and bin/tmux.py.** *(M · polish)* No visible change. Out of background.py: one session, Stop and Close; the tmux calls apart. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (26).
+47. **Move-out: the menu-bar panel becomes a component.** *(M · polish)* No visible change. ui/panel/: /panel's tiles, rows and questions. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (10).
+48. **Move-out: the Settings sections become components.** *(M · polish)* No visible change. ui/settings-<section>/, after the Settings frame: fields from RULES, repos and rules, team presets, phone. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (12).
+49. **Move-out: bin/github.py, the one place that starts gh.** *(M · polish)* No visible change. Out of prwatch.py: gh_env, gh_run, gh, gh_text, gh_login, gh_path and what a review of ours is; review-status.py and update.py call it. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (16).
+50. **Move-out: bin/errors.py.** *(M · polish)* No visible change. Out of prwatch.py: report(), the records, and announcing them. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (18).
+51. **Move-out: bin/schedule.py.** *(M · polish)* No visible change. Out of prwatch.py: the watcher's schedule, the old Pause, shut down, the working hours. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (19).
+52. **Move-out: dashboard/cards.py.** *(M · polish)* No visible change. Out of server.py's "what each card says" (~640 lines), in two modules. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (21).
+53. **Move-out: dashboard/presets.py.** *(M · polish)* No visible change. Out of server.py's two team-preset sections. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (22).
+54. **Move-out: dashboard/settings_api.py.** *(M · polish)* No visible change. Out of server.py: Settings' validate, save and undo, and the interval presets. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (23).
+55. **Move-out: bin/queue.py.** *(M · polish)* No visible change. Out of background.py: the queue and Review now (order, Go first, your own order). Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (25).
+56. **Move-out: bin/session.py and bin/tmux.py.** *(M · polish)* No visible change. Out of background.py: one session, Stop and Close; the tmux calls apart. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (26).
 
-58. **Themes by family with Light · Dark · Auto, and a GitHub theme.** *(M · polish)* The maintainer: "add a github
+57. **Themes by family with Light · Dark · Auto, and a GitHub theme.** *(M · polish)* The maintainer: "add a github
     theme somewhere in the queue, dark light, and segregate colored themes by dark and light, or maybe have them in
     the picker same row, for the same theme with different modes", picked B, then for Settings "figure out an elegant
     solution ... don't take too much vertical space, don't stack them vertically", then "ok, but its big change and
@@ -504,6 +467,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     picker has two groups" change with these words; the theme preview picture and themes.png gain GitHub. Tests: every
     family and mode in the gallery's contrast check; Auto follows the OS for each family; an old ui.json id still
     loads; no cut tile name at 600 px.
+
 ## Later (parked, not in the queue)
 
 - **Public copy on the maintainer's public GitHub.** A separate public repository with no mention of internal

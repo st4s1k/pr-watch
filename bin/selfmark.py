@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """A finding of your own PR's private review marked done or not relevant, or open again, with one line saying why
 (bin/selfreview.py's record): the card's box on My PRs, and the command the review that answers on the PR's channel
-runs when the other side answers (bin/channeljoin.py). The card shows the why under the finding.
+runs when the other side answers (bin/channeljoin.py). The card shows the why under the finding. A mark you set on the
+card is final ("markBy": "you"): the review's command never changes it, and the PR's open channel is told.
 
     selfmark.py <repo> <pr> <id> done|"not relevant"|open [--why "<one line>"]
 """
@@ -18,9 +19,9 @@ from filelock import locked  # noqa: E402
 WORDS = {"done": "done", "not relevant": "not relevant", "open": ""}   # the command's word: the record's mark
 
 
-def mark(config, repo_name, number, finding, value, why=""):
-    """Marks one finding ("" takes the mark off); why: one line, shown under it ("" keeps none). Returns (ok,
-    message)."""
+def mark(config, repo_name, number, finding, value, why="", by_hand=False):
+    """Marks one finding ("" takes the mark off); why: one line, shown under it ("" keeps none); by_hand: from the
+    card, final for the review. Returns (ok, message)."""
     if value not in selfreview.MARKS:
         return False, f"not a mark: {value!r}"
     path = selfreview.record_path(config, repo_name, number)
@@ -29,8 +30,13 @@ def mark(config, repo_name, number, finding, value, why=""):
         found = next((item for item in (record or {}).get("findings") or [] if item.get("id") == finding), None)
         if not found:
             return False, f"{repo_name} #{number}: no finding {finding}"
+        if found.get("markBy") == "you" and not by_hand:
+            return False, f"{repo_name} #{number}: {finding} was marked {found['mark']} on the card by the person: final"
         found["mark"] = value
         found.pop("why", None)
+        found.pop("markBy", None)
+        if by_hand and value:
+            found["markBy"] = "you"
         if str(why or "").strip():
             found["why"] = selfreview.text(prwatch.one_line(why), 300)
         prwatch.write_json(path, record)

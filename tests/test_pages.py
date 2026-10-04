@@ -636,7 +636,7 @@ class Pages(unittest.TestCase):
                           ["4", "Queued", "s-grey"], ["5", "Not reviewed yet", "s-grey"], ["6", "Nothing found", "s-green"]],
                          "what needs you first and open; reviewing, queued, not reviewed, then the clean ones, folded")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 6Auto-rebase", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
+                         ["My PRs 6Auto-rebaseAuto-fix", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
         self.assertEqual(page.js("getComputedStyle(document.querySelector('.band.mine > h2')).textTransform"), "none")
         folded = "[...document.querySelectorAll('.minecard:not(.open)')].map(c => [...c.children].map(e => e.className))"
         self.assertEqual(page.js(f"setMine(), {folded}"), [["top"]] * 4, "folded: one line")
@@ -784,6 +784,29 @@ class Pages(unittest.TestCase):
         self.assertEqual(len(compares()), 3, "no compare for a base that is not the default branch")
         self.assertEqual(box.mutations(), [])
         self.assertEqual(box.unhandled(), [])
+        self.assertEqual(page.errors(), [])
+
+    def test_my_prs_auto_fix_switch_next_to_the_title_saves_at_once_and_logs_the_flip(self):
+        """Item: "Findings reach your Claude session in the repo by themselves". Auto-fix (off by default) sits next
+        to Auto-rebase on the My PRs title; a flip saves auto_fix.on at once, one settings.log line."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('[data-autofix-switch]')")
+        box_js = "document.querySelector('[data-autofix-switch]')"
+        self.assertEqual(page.js(f"[{box_js}.checked, {box_js}.closest('h2') === $('rebaseSw').parentElement,"
+                                 f" {box_js}.closest('.switch').textContent, !!{box_js}.closest('.switch').title]"),
+                         [False, True, "Auto-fix", True], "off by default, next to Auto-rebase, its hover says what it does")
+        fixing = lambda: json.loads(box.read("config.json")).get("auto_fix")   # noqa: E731
+        page.click("[data-autofix-switch]")
+        self.assertEqual(box.wait_for(fixing), {"on": True}, page.js("$('toastText').textContent"))
+        page.wait("state.autoFix.on && !locks.size")
+        self.assertIn("auto_fix.on: false → true (dashboard: Auto-fix switch)", box.state_file("settings.log"))
+        self.assertTrue(page.js(f"{box_js}.checked"))
+        page.click("[data-autofix-switch]")
+        self.assertTrue(box.wait_for(lambda: fixing() == {"on": False}))
+        self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the_card(self):
@@ -1050,7 +1073,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelector('.tab.on').textContent.trim(), document.querySelector('.tab.on .badge').title]"),
                          ["My PRs 2", "PRs with open findings"], "two PRs with 2 and 1 open findings: 2")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 2Auto-rebase", "2 need you · private, nothing goes to GitHub"])
+                         ["My PRs 2Auto-rebaseAuto-fix", "2 need you · private, nothing goes to GitHub"])
         heading = "document.querySelector('#mine-api-199 .ffile a')"
         self.assertEqual(page.js(f"[{heading}.querySelector('.fdir').textContent, {heading}.querySelector('.fname').textContent, {heading}.title]"),
                          [path[:path.rindex("/") + 1], "DoubleChargeGuardService.java", path])
@@ -2621,7 +2644,7 @@ class Pages(unittest.TestCase):
                         "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
                         "auto_review.at_once.mine", "auto_review.background",
                         "auto_review.session_minutes",
-                        "auto_review.stay_open_minutes", "auto_review.channel_hours", "auto_review.model", "auto_review.effort"],
+                        "auto_review.stay_open_minutes", "auto_review.open_channel", "auto_review.channel_hours", "auto_review.model", "auto_review.effort"],
             "repos": ["repoField", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
             "updates": ["auto_update", "update_show_whats_new", "update_check_interval"],
@@ -2629,7 +2652,7 @@ class Pages(unittest.TestCase):
             "phone": ["phoneField"],
             "advanced": ["state_dir", "label", "update_branch"]})
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm [data-key]')].filter(el => !el.closest('.cfgsec > .field')).length"
-                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,38,38",
+                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,39,39",
                          "every field once, each in a section")
         shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
         current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"
@@ -4813,9 +4836,10 @@ class Pages(unittest.TestCase):
             ["why", "What Claude follows to review a PR the pr-watch way. Edits you or Claude make in them stay: "
                     "an update merges them with the new release."],
             ["detail", "A copy of each in pr-watch's state folder (skills/), linked from ~/.claude/skills."],
-            ["why", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. "
-                    "Nothing is written in the repo."],
-            ["detail", "Adds one hook to ~/.claude/settings.json; it finds the repo by its GitHub address."],
+            ["why", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you, "
+                    "and on your PR's branch it hears when that PR's review opened a channel. Nothing is written in the repo."],
+            ["detail", "Adds one hook to ~/.claude/settings.json, at a session's start and at each prompt; it finds the repo "
+                       "by its GitHub address and the PR by the branch."],
             ["why", "Lets Claude read the ticket behind a PR. Needs your Jira site and a token."]],
                          "each option: what it gives first, the paths after")
         state = setup.js("tilde(S.stateDir)")

@@ -5,7 +5,7 @@ reading files, and writing only its findings into <state_dir>/self-review/<repo>
 
 Files, per PR, in <state_dir>/self-review/<repo>/:
     <pr>.start.json the head `watch-prs.py self-start` printed and the PR's title and description it read
-                    ({"head", "text"}: text_hash()): self-end records them, the head whole
+                    ({"head", "text": text_hash(), "branch", "title"}): self-end records them, the head whole
     <pr>.new.json   what a pass writes: {"head", "summary", "findings": [{"file", "line", "where" ("description" or
                     "title": a finding about the PR's description or title, no file or line), "problem", "fix",
                     "earlier" (the id of the earlier finding it is, when one is still there)}], "fixed": [ids of the
@@ -14,18 +14,21 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     the title and description it read; none in a record from before: unchanged), "reviewedAt",
                     "summary", "findings": [{"id", "file", "line", "where", "problem", "fix", "link" (the line on
                     GitHub at that head; the PR for one about its description), "since": "new"|"earlier", "mark":
-                    ""|"done"|"not relevant"}], "fixed": [the earlier findings this head fixed: id, file, line, where,
+                    ""|"done"|"not relevant", "why" (one line under it), "markBy": "you" (set on the card: final)}],
+                    "branch" and "title" (the PR's head branch and title it read: bin/channelhint.py finds the PR of a
+                    session's branch), "fixed": [the earlier findings this head fixed: id, file, line, where,
                     problem, link (at the last head that named it)],
                     "previousHead", "pushSeen" (the newest head the watcher put in line for a pass: once per head),
                     "textSeen" (the newest title and description hash it put in line for a pass, at the same head;
                     kept by a pass of that head that read an older one),
                     "carried" ({"from", "main", "base", "at"}: pr-watch's Auto-rebase moved the PR with its patches
-                    unchanged, and the record with it: carry()), "rebase" ({"from", "to", "main", "base", "oldBase",
-                    "patches"}: its rebase changed the patches, or could not compare them: the next pass reads only
-                    what changed: rebased())}
+                    unchanged, and the record with it: selfcarry.carry()), "rebase" ({"from", "to", "main", "base",
+                    "oldBase", "patches"}: its rebase changed the patches, or could not compare them: the next pass
+                    reads only what changed: selfcarry.rebased())}
     <pr>.seen.json  {"head"}: the newest head the watcher saw on a PR of yours never reviewed here (once per head)
 An earlier finding the pass does not name again (neither "earlier" of a finding nor in "fixed") counts as fixed: the
-review did not find it at this head. A finding that is still there keeps its id and your mark.
+review did not find it at this head. A finding that is still there keeps its id and your mark. A pass that leaves
+open findings opens the PR's channel by itself (bin/channelauto.py).
 With automatic review on, every PR of yours (a draft too) is reviewed here, and again after each push or edit of its
 title or description (news()):
 decided as an event (the working hours, the size and daily limits, its repo's Auto review), and counted then.
@@ -38,7 +41,7 @@ import shlex
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-import channeltalk  # noqa: E402
+import channelauto  # noqa: E402
 import prwatch  # noqa: E402
 from filelock import locked  # noqa: E402
 
@@ -163,11 +166,12 @@ def merge(repo, number, old, draft, now):
             raise ValueError("each finding needs a problem")
         before = earlier.get(item.get("earlier")) if isinstance(item.get("earlier"), str) else None
         if before and before["id"] not in kept:
-            key, mark, since, why = before["id"], before.get("mark") or "", "earlier", before.get("why")
+            key, mark, since = before["id"], before.get("mark") or "", "earlier"
+            kept_too = {field: before[field] for field in ("why", "markBy") if before.get(field)}   # markBy: yours, final
             kept.add(key)
         else:
             count += 1
-            key, mark, since, why = f"f{count}", "", "new", None
+            key, mark, since, kept_too = f"f{count}", "", "new", {}
         where = text(item.get("where"), 20).lower()
         where = where if where in WHERE else ""
         path = "" if where else text(item.get("file"), 300).lstrip("/")
@@ -177,7 +181,7 @@ def merge(repo, number, old, draft, now):
             line = 0
         findings.append({"id": key, "file": path, "line": line or None, **({"where": where} if where else {}),
                          "problem": text(item.get("problem"), 2000), "fix": text(item.get("fix"), 4000),
-                         "since": since, "mark": mark, **({"why": why} if why else {}),
+                         "since": since, "mark": mark, **kept_too,
                          "link": line_link(repo, head, path, line) if path else prwatch.pr_url(repo, number)})
     fixed = [{key: item.get(key) for key in ("id", "file", "line", "where", "problem", "link")
               if key not in ("link", "where") or item.get(key)}
@@ -185,51 +189,8 @@ def merge(repo, number, old, draft, now):
     return {"repo": repo["name"], "pr": int(number), "head": head, "reviewedAt": now,
             "summary": text(draft.get("summary"), 300), "findings": findings, "fixed": fixed,
             "previousHead": old.get("head"), "pushSeen": old.get("pushSeen"),
-            **({"text": draft["text"]} if draft.get("text") else {}),
+            **{key: text(draft[key], 300) for key in ("text", "branch", "title") if draft.get(key)},
             **({"textSeen": old["textSeen"]} if old.get("textSeen") and head == old.get("head") else {})}
-
-
-def carry(config, repo, number, old, new, main, base, moved):
-    """pr-watch's Auto-rebase pushed `new` for `old` with the PR's patches unchanged (git range-diff): the review of
-    `old` holds for `new`. The record moves there: same findings and marks, each line where main's changes put it
-    (moved(path, line)), its link at the new head; the watcher sees the head it expects and queues nothing. Only a
-    record of `old` moves (one of an older head still has its pass to come). Returns True when it moved."""
-    path = record_path(config, repo["name"], number)
-    with locked(path):
-        record = read(config, repo["name"], number)
-        if not record or not record.get("head") or not old.startswith(record["head"]):
-            return False
-        for item in record.get("findings") or []:
-            if not isinstance(item, dict) or not item.get("file"):
-                continue
-            if item.get("line"):
-                try:
-                    item["line"] = moved(item["file"], int(item["line"])) or item["line"]
-                except Exception:                     # its old line stays: a link a little off beats none
-                    pass
-            item["link"] = line_link(repo, new, item["file"], item.get("line") or 0)
-        record.pop("rebase", None)
-        record.update(head=new, carried={"from": old, "main": main, "base": base,
-                                         "at": prwatch.clock().strftime(prwatch.STAMP)})
-        prwatch.write_json(path, record)
-    prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review of {old[:7]} carried over "
-                       f"to {new[:7]} (rebased on {base} {main[:7]}, patches unchanged): no new review")
-    return True
-
-
-def rebased(config, repo, number, result):
-    """pr-watch's Auto-rebase pushed result["newHead"] for result["head"] with the patches changed (or not compared):
-    the record of that head keeps what the rebase did, so the private review the push gets reads only what changed
-    (start_info()). Returns True when it was kept."""
-    path = record_path(config, repo["name"], number)
-    with locked(path):
-        record = read(config, repo["name"], number)
-        if not record or not record.get("head") or not result["head"].startswith(record["head"]):
-            return False
-        record["rebase"] = {"from": result["head"], "to": result["newHead"], "main": result["main"],
-                            "base": result["base"], "oldBase": result.get("oldBase"), "patches": result["patches"]}
-        prwatch.write_json(path, record)
-    return True
 
 
 def after_rebase(old, head):
@@ -267,7 +228,8 @@ def start_info(config, repo, number):
     if os.path.exists(draft):
         os.remove(draft)                                  # an older pass's, never read
     words = text_hash(pr)
-    prwatch.write_json(start_path(config, repo["name"], number), {"head": pr["headRefOid"], "text": words})
+    prwatch.write_json(start_path(config, repo["name"], number), {"head": pr["headRefOid"], "text": words,
+                                                                  "branch": pr.get("headRefName"), "title": pr.get("title")})
     print(f"PR {number}: {pr.get('title')} · {pr.get('url')}")
     print(f"head: {pr['headRefOid']} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files")
@@ -327,14 +289,15 @@ def end(config, repo, number, none=False):
     with locked(path):
         try:
             record = merge(repo, number, read(config, repo["name"], number),   # the head self-start read, whole
-                           dict(found, head=head, text=begun.get("text")) if isinstance(found, dict) else found,
+                           dict(found, head=head, **{key: begun.get(key) for key in ("text", "branch", "title")})
+                           if isinstance(found, dict) else found,
                            prwatch.clock().strftime(prwatch.STAMP))
         except ValueError as failure:
             return 1, f"{draft}: {failure} (fix it and run self-end again)"
         prwatch.write_json(path, record)
     os.remove(draft)
     os.remove(started)
-    channeltalk.result(config, repo["name"], number, record)   # the PR's open channel hears it (bin/channeltalk.py)
+    channelauto.reviewed(config, repo, number, record)   # the PR's channel hears it, or opens (bin/channelauto.py)
     fixed = len(record["fixed"]) if record["previousHead"] else 0
     new = sum(1 for item in record["findings"] if item["since"] == "new")
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review at {record['head'][:7]}: "

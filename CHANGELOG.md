@@ -8,6 +8,23 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Findings reach your Claude session in the repo by themselves: no copying from PR Watch
+- **Added** A private review of your PR that leaves open findings opens the PR's channel by itself, as Open channel
+  does (one per PR), and the review that found them joins it once its pass has ended. Settings → Reviews: "Open a
+  channel for findings by itself", on by default.
+- **Added** A Claude session you have open in a clone of that repo, on that PR's branch, is told once, at its start
+  or its next prompt: "api #199: 2 open findings of the private review in channel api-199; join it with
+  /open-channel join api-199 api", and the open-channel skill has it join. A session on another branch hears
+  nothing; nothing to set: the hook finds the repo by the folder's git origin and the PR by the branch.
+- **Added** Auto-fix, next to Auto-rebase on the My PRs title (off by default): off, the session that joins lists the
+  findings and asks you before it changes anything; on, it fixes them, runs the repo's tests and stages the change.
+  It never commits or pushes.
+- **Added** The debate settles in the channel: a finding the session calls irrelevant, with a reason, is agreed or
+  answered once; a second no is "author's call", never raised again. A fix shown staged by Auto-fix is "fixed, not
+  pushed". A mark you set on the card is final: the review cannot change it, and the channel is told.
+- **Changed** pr-watch's one hook in ~/.claude/settings.json ("Show waiting PRs when you start Claude") also runs at
+  each prompt; it says nothing there unless a channel is open for the branch. An update adds it by itself.
+
 ### Send to channel on a My PRs finding, next to Copy as prompt
 - **Added** Send to channel on each open finding of a My PRs card, next to Copy as prompt, and Send all to channel
   at the card's foot, next to Copy all as prompt (on the Mac only). The finding goes into the PR's channel as one

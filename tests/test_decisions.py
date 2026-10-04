@@ -1495,7 +1495,7 @@ class Config(unittest.TestCase):
         self.assertEqual(config["auto_review"], {"enabled": True, "max_lines": 400, "max_per_day": None, "background": True,
                                                  "session_minutes": 30, "stay_open_minutes": 30, "quiet_minutes": 5,
                                                  "max_wait": 900, "model": "", "effort": "", "channel_hours": 24,
-                                                 "at_once": {"prs": 1, "mine": 1}})
+                                                 "at_once": {"prs": 1, "mine": 1}, "open_channel": True})
 
     def test_example_values_are_found(self):
         with open(os.path.join(REPO, "config.example.json")) as source:
@@ -1772,6 +1772,22 @@ class Hook(unittest.TestCase):
         self.assertEqual(setup.merge_hook(remove=True, config=self.config)[0], "removed")
         self.assertEqual(self.settings(), mine, "only pr-watch's hook goes")
         self.assertEqual(setup.merge_hook(remove=True, config=self.config)[0], "absent")
+
+    def test_the_one_hook_also_runs_at_each_prompt_and_an_older_install_gets_it(self):
+        os.makedirs(os.path.dirname(self.path))
+        theirs = {"hooks": {"SessionStart": [{"hooks": [dict(OLD_HOOK, command=setup.hook_command())]}],
+                            "UserPromptSubmit": [{"matcher": "", "hooks": [THEIRS]}]}}
+        with open(self.path, "w") as out:
+            json.dump(theirs, out)
+        self.assertEqual(setup.merge_hook(config=self.config)[0], "added", "a version before had only SessionStart")
+        hooks = self.settings()["hooks"]
+        for event in ("SessionStart", "UserPromptSubmit"):
+            ours = [hook["command"] for group in hooks[event] for hook in group["hooks"] if setup.our_hook(hook)]
+            self.assertEqual(ours, [setup.hook_command()], event)
+        self.assertEqual(hooks["UserPromptSubmit"][0], {"matcher": "", "hooks": [THEIRS]}, "yours stays as it was")
+        self.assertEqual(setup.merge_hook(config=self.config)[0], "present")
+        self.assertEqual(setup.merge_hook(remove=True, config=self.config)[0], "removed")
+        self.assertEqual(self.settings(), {"hooks": {"UserPromptSubmit": [{"matcher": "", "hooks": [THEIRS]}]}})
 
     def test_an_older_path_is_pointed_here_and_a_broken_file_left_alone(self):
         os.makedirs(os.path.dirname(self.path))

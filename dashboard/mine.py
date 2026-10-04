@@ -16,6 +16,7 @@ import background  # noqa: E402
 import channel  # noqa: E402
 import channelsend  # noqa: E402
 import channelsides  # noqa: E402
+import channeltalk  # noqa: E402
 import conflicts  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
@@ -115,8 +116,12 @@ def channel_of(config, repo_name, number, listed):
 
 
 def mark_finding(config, request):
-    """mark-finding: a finding's box on its card (selfmark.mark()); (ok, message)."""
+    """mark-finding: a finding's box on its card (selfmark.mark(), by hand: final), and the PR's open channel told
+    (channeltalk.marked()); (ok, message)."""
     name, number, finding = str(request.get("repo") or ""), request.get("pr"), str(request.get("id") or "")
     if not any(repo["name"] == name for repo in config["repos"]) or not isinstance(number, int):
         return False, "which PR?"
-    return selfmark.mark(config, name, number, finding, request.get("mark"))
+    ok, message = selfmark.mark(config, name, number, finding, request.get("mark"), by_hand=True)
+    if ok:
+        channeltalk.marked(config, name, number, finding, request.get("mark"))
+    return ok, message

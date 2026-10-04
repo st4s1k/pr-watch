@@ -15,6 +15,8 @@
 #                   auto-rebase-on [repo] | auto-rebase-off [repo]   Auto-rebase (bin/rebase.py): your PRs behind main rebased
 #                                        and pushed by the watcher's check; on starts a check at once (not while
 #                                        off, nor in Manual)
+#                   auto-fix-on | auto-fix-off           Auto-fix: a session that joins its PR's channel (bin/channelhint.py)
+#                                        fixes, tests and stages the findings; never commits or pushes
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
 #                                        pass now (claim released, lock dismissed), or closes its finished window
 #                   review-now <repo> <pr>               puts that PR in the queue for a background review pass,
@@ -175,6 +177,8 @@ case "$1" in
   auto-review-off) "$PY" "$HERE/prwatch.py" set-auto-review false ${2:+"$2"} ;;
   auto-rebase-on)  "$PY" "$HERE/prwatch.py" set-auto-rebase true ${2:+"$2"} && rebase_soon ;;
   auto-rebase-off) "$PY" "$HERE/prwatch.py" set-auto-rebase false ${2:+"$2"} ;;
+  auto-fix-on)     "$PY" "$HERE/prwatch.py" set-auto-fix true ;;
+  auto-fix-off)    "$PY" "$HERE/prwatch.py" set-auto-fix false ;;
   auto-review-hours) "$PY" "$HERE/prwatch.py" set-auto-review-hours ${2:+"$2"} ${3:+"$3"} ;;
   review-stop) "$PY" "$HERE/background.py" stop ${2:+"$2"} ${3:+"$3"} ;;
   review-now)  "$PY" "$HERE/background.py" review-now ${2:+"$2"} ${3:+"$3"} ;;

@@ -359,6 +359,34 @@ shipped is in `CHANGELOG.md`.
   what I want".
   Why: the maintainer: "press open channel and get a line to copy ... the opened channel should contain the
   problems", "terminal sessions die too quickly", "what's the point in opening a channel if nobody joins?".
+  The automatic way: a private review that leaves open findings opens the channel by itself (as the press does, one
+  per PR, `auto_review.open_channel`, on by default: Settings → Reviews "Open a channel for findings by itself"), and
+  the review joins it once its pass has ended. pr-watch's one hook in `~/.claude/settings.json` also runs at each
+  prompt (UserPromptSubmit): a Claude session in a clone of that repo (its git origin) on that PR's branch (the head
+  branch the review read) gets one line, once per channel per session, at its start or its next prompt, and the
+  open-channel skill has it join; a session on another branch hears nothing; two on the branch both hear it, the
+  first to join fixes and the other is told it joined. Nothing depends on this Mac: any Claude Code front-end, any
+  folder of the clone. Hook off ("Show waiting PRs when you start Claude"): the card's join line as before. Open
+  channel on the card stays.
+  Why: the maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij
+  and pr watch UI", "how will PR Watch know to what session to connect? will this work on other people's Macs as
+  well?".
+- **Auto-fix, next to Auto-rebase on the My PRs title, decides what a session of yours that joins does with the
+  findings; off by default.** `auto_fix.on`, each flip a settings.log line. Off: it lists the findings in its own
+  window and asks you before it changes anything. On: it fixes them in your checkout, runs the repo's tests, stages
+  the change (git add), says so in the channel with the staged diff, and stops: no commit, no push. The hook's line
+  says which ("auto-fix off: ask before changing anything" / "auto-fix on: fix, test, stage; never commit or push").
+  Why: the maintainer: "I want an auto-fix toggle if it is going to fix review findings automatically", "no no push,
+  just staged" (both stay yours, as with any change in your repo).
+- **A finding's debate settles in the channel; the author's word wins.** When the session that fixes says a finding
+  is irrelevant or will not be done, with a reason, the review agrees (not relevant, that reason under it) or answers
+  once with its case; a second no is the author's call: not relevant, "author's call: <reason>", never raised again
+  at later heads, as a resolved thread is on others' PRs. One it says it fixed is done once the review sees the fix:
+  at a pushed head, or as the staged diff Auto-fix shows ("fixed, not pushed"). A mark you set on the card is final
+  (`markBy`): the review's `selfmark.py` refuses to change it, and pr-watch tells the channel.
+  Why: the maintainer: "in github I can answer in comments why something is irrelevant ... I want to connect My PR
+  sessions to their development sessions where the debate can happen and settle, so that I won't have to do it
+  manually every time, only if I see it fit".
 - **Send to channel on a My PRs finding sends it, by id, from the review; a finding sent waits for an answer.** Next
   to Copy as prompt (Send all to channel next to Copy all as prompt), on the Mac only: one message from `review` in
   the words of Copy as prompt; with no channel open it opens one with only what was sent and copies the join line.
@@ -836,6 +864,8 @@ shipped is in `CHANGELOG.md`.
   a component, and a component's gallery states are always served.
   And by about 2 KB for Send to channel (`ui/channel/`: its buttons and the press that copies a join line at once):
   the buttons are on every My PRs card, and the clipboard must be written inside the click.
+  And by about 3 KB for the Auto-fix switch (`ui/autofix/`, its gallery states) and Settings' "Open a channel for
+  findings by itself": the switch sits on the My PRs title and must flip at once.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

@@ -55,12 +55,15 @@ Set it up (the setup page's Extras step does the same):
 ### The list of waiting PRs in your sessions
 
 `--session-list` (config `session_list`, the Extras switch **Show waiting PRs when you start Claude**) adds one
-SessionStart hook to `~/.claude/settings.json`.
+hook to `~/.claude/settings.json`, at a session's start (SessionStart) and at each prompt (UserPromptSubmit).
 
 - A copy of the old file goes to `<state_dir>/backups/` first; `--dry-run` says what it would do.
 - It runs in every Claude session you start, and speaks only when the session's folder is a clone of a watched repo:
   its git `origin`, https or ssh, on github.com or your Enterprise host; a subfolder or a worktree counts. Anywhere else
   it prints nothing.
+- At each prompt it says only one thing, once per channel: on the branch of a PR of yours whose private review has a
+  channel open, one line telling the session to join it (`bin/channelhint.py`; [My PRs](../using/my-prs/README.md#findings-reach-your-session-by-themselves)).
+  Otherwise nothing. pr-watch's own review sessions never hear it.
 - Nothing is ever written in a repo. An update takes out the per-repo hooks and backups an older version left in
   `.claude/` (only its own; never a file git tracks), and pr-watch's own copies keep `.claude/` out of git
   (`.git/info/exclude`).

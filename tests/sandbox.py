@@ -340,10 +340,11 @@ class Sandbox:
     def background_on(self):
         """Background review sessions on: auto_review.background, and a pr-review skill in ~/.claude/skills (a stub:
         the fake claude does the pass). No wait for a quiet PR (quiet_minutes 0): a pass starts at the check that
-        queued it; the tests of the wait set it. Your own api #199 counts as seen at its fixture head (its first private
+        queued it; the tests of the wait set it. No channel opens by itself for a private review's findings
+        (open_channel false): the tests of it turn it on. Your own api #199 counts as seen at its fixture head (its first private
         review was decided already: bin/selfreview.py's <pr>.seen.json), so no private pass runs beside the others;
         the tests of that first review take it away (mine_unseen())."""
-        self.edit_config(lambda c: c["auto_review"].update(background=True, quiet_minutes=0))
+        self.edit_config(lambda c: c["auto_review"].update(background=True, quiet_minutes=0, open_channel=False))
         seen = os.path.join(self.state, "self-review", "api")
         os.makedirs(seen, exist_ok=True)
         with open(os.path.join(seen, "199.seen.json"), "w") as out:

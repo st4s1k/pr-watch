@@ -10,8 +10,10 @@ Open it with ⚙, or the link `#settings/claude`.
 ### Show waiting PRs when you start Claude
 
 A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you, so you can say
-"review the first one". Nothing is written in the repo: one hook in `~/.claude/settings.json` finds the repo by its
-GitHub address. More in [Reviews](../../reviews/README.md#the-list-of-waiting-prs-in-your-sessions).
+"review the first one". On the branch of a PR of yours whose private review opened a channel, it is told once, at
+its start or its next prompt, and joins it ([My PRs](../../using/my-prs/README.md#findings-reach-your-session-by-themselves)).
+Nothing is written in the repo: one hook in `~/.claude/settings.json`, at a session's start and at each prompt, finds
+the repo by its GitHub address and the PR by the branch. More in [Reviews](../../reviews/README.md#the-list-of-waiting-prs-in-your-sessions).
 
 Key `session_list`, default `false`.
 

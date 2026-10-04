@@ -265,7 +265,8 @@ class Dashboard(unittest.TestCase):
                                                            "background": True,
                                                            "session_minutes": 30, "stay_open_minutes": 30,
                                                            "quiet_minutes": 5, "max_wait": 900, "model": "", "effort": "",
-                                                           "channel_hours": 24, "at_once": {"prs": 1, "mine": 1}})
+                                                           "channel_hours": 24, "at_once": {"prs": 1, "mine": 1},
+                                                           "open_channel": True})
         self.assertEqual((answer["config"]["working_hours"], answer["config"]["after_hours_interval"]),
                          ({"on": False, "from": "08:00", "to": "19:00"}, 3600), "empty hours: the defaults, off")
         spelled = dict(saved["config"], check_interval="600", update_check_interval=3600.0,

@@ -575,8 +575,8 @@ function stepExtras() {
         <span class="detail">A copy of each in pr-watch's state folder (skills/), linked from ~/.claude/skills.</span></div></div>
     <div class="opt"><label class="switch"><input type="checkbox" id="oSessions" ${a.sessionList ? "checked" : ""}><span class="track"></span></label>
       <div class="text"><b>Show waiting PRs when you start Claude in one of these repos</b>
-        <span class="why">A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you. Nothing is written in the repo.</span>
-        <span class="detail">Adds one hook to ~/.claude/settings.json; it finds the repo by its GitHub address.</span></div></div>
+        <span class="why">A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you, and on your PR's branch it hears when that PR's review opened a channel. Nothing is written in the repo.</span>
+        <span class="detail">Adds one hook to ~/.claude/settings.json, at a session's start and at each prompt; it finds the repo by its GitHub address and the PR by the branch.</span></div></div>
     <div class="opt"><label class="switch"><input type="checkbox" id="oJira" ${a.jiraOn ? "checked" : ""}><span class="track"></span></label>
       <div class="text"><b>Jira</b>
         <span class="why">Lets Claude read the ticket behind a PR. Needs your Jira site and a token.</span>

@@ -1,7 +1,7 @@
 {
   "clock_reads": 51,
   "css_colours": 41,
-  "dashboard_bytes": 498431,
+  "dashboard_bytes": 501175,
   "gh_runs": 8,
   "lines": {
     "app/PRWatch.swift": 1161,
@@ -11,7 +11,7 @@
     "bin/prwatch.py": 3088,
     "bin/refs.py": 467,
     "bin/review-status.py": 845,
-    "bin/selfreview.py": 439,
+    "bin/selfreview.py": 402,
     "bin/setup.py": 1672,
     "bin/skillsync.py": 520,
     "bin/update.py": 1216,

@@ -5,7 +5,9 @@
 # (PR_WATCH_SESSION when run by hand; characters outside A-Za-z0-9._- become _) and its folder (cwd): only one live
 # session follows the events (the watch owner, <state_dir>/watch-owner.json); an open session waits in the
 # background and takes over when the owner stops.
-# This hook only reads the owner file: bin/watch-events.sh writes it.
+# This hook only reads the owner file: bin/watch-events.sh writes it. It also runs at each prompt (UserPromptSubmit):
+# then it says only, once per channel, that the private review of the PR on this folder's branch has a channel open
+# (bin/channelhint.py); a session's start says it too, after the list.
 # While the watcher starts the review sessions itself (bin/background.py active), no session follows the events:
 # a session opened by hand reviews only when asked, and a background session (PR_WATCH_BACKGROUND, the tmux
 # session's name) only the PR its prompt names.
@@ -13,10 +15,14 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SHOWN=$(printf '%q' "$HERE")                           # as a command to copy: a space in the path escaped
 PY=/usr/bin/python3
 export PATH="$(dirname "$(command -v gh 2>/dev/null || echo /opt/homebrew/bin/gh)"):/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-SESSION= CWD=
-[ -t 0 ] || { read -r SESSION; read -r CWD; } < <("$PY" -c 'import json, sys
+SESSION= CWD= EVENT=
+[ -t 0 ] || { read -r SESSION; read -r CWD; read -r EVENT; } < <("$PY" -c 'import json, sys
 hook = json.load(sys.stdin)
-print(str(hook.get("session_id") or "").replace("\n", " ")); print(str(hook.get("cwd") or "").replace("\n", " "))' 2>/dev/null)
+for key in ("session_id", "cwd", "hook_event_name"): print(str(hook.get(key) or "").replace("\n", " "))' 2>/dev/null)
+if [ "$EVENT" = UserPromptSubmit ]; then             # each prompt: only the channel's line, and never in pr-watch's own
+  [ -n "${PR_WATCH_BACKGROUND:-}" ] || "$PY" -B "$HERE/channelhint.py" "${SESSION:-pid-$PPID}" "${CWD:-$PWD}" 2>/dev/null
+  exit 0
+fi
 # Run as the user-level hook (~/.claude/settings.json, --watched-only), it starts every Claude session: it speaks only
 # in a clone of a watched repo (its git origin; the hook's cwd, else this folder), with "Show waiting PRs when you
 # start Claude" on; anywhere else, or when that cannot be told, it prints nothing.
@@ -70,3 +76,4 @@ echo "Before a pass: $SHOWN/watch-prs.py claim <repo> <pr> <head> $SESSION (exit
 echo "any other failure: stop and tell the person)."
 echo "After a pass: $SHOWN/watch-prs.py mark <repo> <pr> <head the pass read>, then release <repo> <pr> $SESSION."
 echo "A pass that stops early after its claim (merged, closed, another pass found) releases too."
+"$PY" -B "$HERE/channelhint.py" "$SESSION" "${CWD:-$PWD}" 2>/dev/null

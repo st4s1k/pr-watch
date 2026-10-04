@@ -160,6 +160,14 @@ that PR, with the claim and release steps and the session's id.
 - A pass still running after `session_minutes` (30) is stopped, and put back in the queue once, behind the PRs that wait.
   Stopped there a second time, it only notifies, and **Review now** on its card starts another.
 - After its pass, a session stays open `stay_open_minutes` (30) for your questions, then closes.
+- A private review of your own PR with nothing left to answer ends its session by itself: one that found nothing, or
+  whose findings are all fixed or marked (done, not relevant, fixed locally), closes within a minute of its end, and
+  one with open findings at once when you mark the last one on its card (else within a minute). It waits while you
+  have its terminal open (it closes within a minute after you close it) and while its PR's channel is open (it ends
+  with the channel). Its card then says "session ended: nothing to answer", with **Reopen terminal** as before.
+  Other people's PRs keep their 30 min: you may want to ask a pass ready for your approval why.
+- Each end is a line in actions.log with its why: "nothing to answer (nothing open at 3b57126)", "its 30 min open for
+  questions are over", "closed from the dashboard" (End session), "its Claude Code ended", "its window was closed".
 - Between two checks (Manual, after hours) a small time keeper, tmux session `pr-watch-timer`, does this. It ends when no
   session is left. A turn that fails (a tmux call that hangs) is a warning in Errors, and the next turn runs; a time
   keeper that is gone while sessions are open is started again by the health check, within 5 min, and said in Errors.

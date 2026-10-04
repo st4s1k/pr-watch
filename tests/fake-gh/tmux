@@ -17,6 +17,8 @@
     send-keys -t [=]NAME[:] [-l] KEYS ...
                                  keys typed into a session that runs (only logged), else "can't find session"
     list-sessions -F FORMAT      the sessions' names, one per line
+    list-clients -t [=]NAME [-F FORMAT]
+                                 one line per attach-session to NAME that still runs, else nothing
     rename-session -t [=]NAME NEW
                                  the session goes on as NEW (its output and exit status keep their files)
     [-u] attach-session -t [=]NAME
@@ -201,6 +203,8 @@ def attach():
         pids.write(f"{os.getpid()}\n")
     with open(os.path.join(ROOT, "attached"), "a") as attached:   # the tests look whether it still runs
         attached.write(f"{os.getpid()}\n")
+    with open(os.path.join(ROOT, "clients"), "a") as clients:      # list-clients
+        clients.write(f"{name} {os.getpid()}\n")
 
     def say(text):
         os.write(1, f"[fake tmux] {text}\r\n".encode())
@@ -226,6 +230,18 @@ def attach():
             line, typed = typed.split(b"\n", 1)
             say("got: " + line.decode("utf-8", "replace"))
     say("session ended")
+
+
+def list_clients():
+    """The attach-session calls to the target that still run, one line each."""
+    try:
+        with open(os.path.join(ROOT, "clients")) as clients:
+            found = [line.split() for line in clients if line.strip()]
+    except FileNotFoundError:
+        found = []
+    for name, pid in found:
+        if name == target() and runs(int(pid)):
+            print(f"client-{pid}")
 
 
 def main():
@@ -265,6 +281,8 @@ def main():
             found = load().get(target())
             if not there(found) or not runs(found["pid"]):
                 sys.exit(f"can't find session: {target()}")
+        elif command == "list-clients":
+            list_clients()
         elif command in ("list-sessions", "ls"):
             names = [name for name, found in load().items() if there(found)]
             if not names:

@@ -72,7 +72,8 @@ ends the pass too: {watch} self-end {repo} {pr} {session} --none. That tells pr-
 The pass has {limit} minutes; then pr-watch stops this session.
 When it is done, say so in one line and wait: the person may attach (tmux -L pr-watch attach -t {name}) and ask \
 questions. \
-This window closes {stay} minutes after the end."""
+With no finding left open (none found, or each one marked) this window closes at once; else {stay} minutes after the \
+end, or once the last one is marked."""
 GIT_READS = ("diff", "log", "show", "status", "blame", "rev-parse", "merge-base", "ls-files", "cat-file", "range-diff")
 # git options that run a command or write a file: refused even after an allowed start (`git diff --output=~/x`)
 GIT_DENIED = ("--output", "--upload-pack", "--open-files-in-pager", "--ext-diff", "--textconv")

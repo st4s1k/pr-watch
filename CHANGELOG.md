@@ -6,6 +6,26 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A review session with nothing left to answer ends by itself
+
+- **Changed** A private review of your own PR whose card is clean (nothing found, or every finding fixed, done, not
+  relevant or fixed locally) ends its session at the review timer's next turn, within a minute of its end, not
+  30 min later; one with open findings stays open for your questions as before and ends once its last finding is
+  marked, at once for a mark on its card. It waits while you have its terminal open (it ends within a minute after
+  you close it) and while its PR's channel is open: a session the channel holds, or one about to join it, ends with
+  the channel. A pass that recorded nothing keeps its time; other people's PRs keep their 30 min (a pass ready for
+  your approval may be asked why).
+- **Added** The card of a session that ended so says "session ended: nothing to answer", with Reopen terminal and
+  Export as before; reopening it takes the note away.
+- **Added** actions.log names each end of a finished pass's window and why: "nothing to answer (nothing open at
+  3b57126)", "its 30 min open for questions are over", "closed from the dashboard" (End session), "its window was
+  closed", "its Claude Code ended".
+- **Changed** The private review's prompt says when its window closes; Settings' help for Open for questions, the
+  tour's My PRs stop and the docs (Reviews, Settings → Reviews, My PRs) say the rule. New module bin/sessionend.py;
+  the card's closed-session view moved there from dashboard/server.py. The tests' fake tmux answers list-clients.
+
 ## v1.71.2 · 2026-10-04
 
 ### An update that waits for jobs says the jobs running now, and installs the moment they end

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.71.2 · 2026-10-04
 
 ### An update that waits for jobs says the jobs running now, and installs the moment they end
 - **Fixed** An automatic update that waits for running jobs names the jobs that run at that moment on the Update

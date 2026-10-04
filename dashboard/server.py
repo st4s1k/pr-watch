@@ -270,6 +270,7 @@ import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
 sys.path.insert(0, HERE)
+import behind  # noqa: E402
 import pages  # noqa: E402
 import support  # noqa: E402
 import looks  # noqa: E402
@@ -374,9 +375,6 @@ COOKIE = "pr-watch-token"                              # the token on the phone,
 LAST_GOOD = {}                                       # repo name -> its last good data (kept when GitHub fails)
 FAILED_AT = {}                                       # repo name -> when its reads began to fail (this server)
 CARDS_FILE = "dashboard-cards.json"                  # LAST_GOOD on disk: a restarted server still has it
-BEHIND = {}                                          # (repo, head, main sha) -> {behind: commits of main the head lacks, base}
-BEHIND_LOCK = threading.Lock()
-BEHIND_FAILED, BEHIND_RETRY = {}, 600                # (repo, head, main sha) -> when its compare failed; asked again after
 LOCK_SEEN = {}                                       # (repo, pr, review id) -> (body, when the body last changed)
 check_running = threading.Lock()
 
@@ -835,7 +833,7 @@ def repo_data(config, pool):
     repo, host, read_from = config["repo"], config["host"], stamp()
     listing = pool.submit(prwatch.open_prs, host, repo,
                           "number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,"
-                          "baseRefName,statusCheckRollup,isCrossRepository", config["name"], None, gh)
+                          "baseRefName,headRefName,statusCheckRollup,isCrossRepository", config["name"], None, gh)
     branch = gh(host, "api", f"repos/{repo}", "--jq", "{b: .default_branch}")["b"]
     head = pool.submit(gh, host, "api", f"repos/{repo}/branches/{branch}", "--jq", "{sha: .commit.sha}")
     listed = listing.result()[0]
@@ -851,8 +849,9 @@ def repo_data(config, pool):
     authors_of = {pr["author"]["login"]: pr["author"] for pr in others}
     names = {login: pool.submit(author_name, host, author) for login, author in authors_of.items()}
     main = head.result()["sha"]
-    behind = {pr["number"]: pool.submit(behind_by, config, pr["head"], main) for pr in mine   # red Stale main: for the base
-              if pr["base"] == branch and (not pr["staleMain"] or pr["staleMain"].get("state") == "red")}
+    known = behind.tips(listed, branch, main)          # the base's head: main's, or the PR whose branch it is
+    lacks = {pr["number"]: pool.submit(behind.lacks, config, pr["base"], known.get(pr["base"]), pr["head"])
+             for pr in mine if behind.wanted(pr)}
     remember_authors(config["name"], others)
     reasons = pending.result()
     open_threads = my_open_threads(config["name"])
@@ -869,65 +868,11 @@ def repo_data(config, pool):
             "myOpenThreads": open_threads.get(pr["number"], 0),
         }))
     for pr in mine:
-        lacks = behind[pr["number"]].result() if pr["number"] in behind else {}
-        pr["behindMain"] = behind_main(pr, branch, main, lacks.get("behind", 0), lacks.get("base"))
+        lacked = lacks[pr["number"]].result() if pr["number"] in lacks else {}
+        pr["behindMain"] = behind.behind_main(pr, branch, main, lacked.get("behind", 0), lacked.get("base"), lacked.get("pr"))
     return {"name": config["name"], "repo": repo, "host": host, "url": f"https://{host}/{repo}/pulls",
             "branch": branch, "main": main[:7], "prs": prs, "mine": mine, "error": None, "stale": False,
             "readFrom": read_from, "fetchedAt": stamp()}
-
-
-def behind_by(config, head, main):
-    """How many commits of main a branch lacks and where it left main (compare main...head: {"behind", "base": the
-    merge base's sha}), for an own PR on the default branch without the Stale main workflow or with it red; kept per
-    head and main sha, so a read
-    asks GitHub only after a push or a move of main. Only a hint: one try of 10 s at most (never the retries nor the
-    host's out-of-reach mark of the reads the cards need), and a failure is behind 0 (no line) for BEHIND_RETRY
-    seconds, then asked again."""
-    key = (config["repo"], head, main)
-    with BEHIND_LOCK:
-        if key in BEHIND:
-            return BEHIND[key]
-        if time.time() - BEHIND_FAILED.get(key, -BEHIND_RETRY) < BEHIND_RETRY:
-            return {"behind": 0, "base": None}
-    try:
-        read = gh_once(config["host"], "api", f"repos/{config['repo']}/compare/{main}...{head}?per_page=1",
-                       "--jq", "{behind: .behind_by, base: .merge_base_commit.sha}")
-        behind = {"behind": int(read["behind"] or 0), "base": read.get("base") or None}
-    except Exception:
-        with BEHIND_LOCK:
-            BEHIND_FAILED[key] = time.time()
-        return {"behind": 0, "base": None}
-    with BEHIND_LOCK:
-        BEHIND[key] = behind
-        BEHIND_FAILED.pop(key, None)
-        for kept in (BEHIND, BEHIND_FAILED):
-            while len(kept) > 500:                     # the oldest go first
-                kept.pop(next(iter(kept)))
-    return behind
-
-
-def gh_once(host, *args, timeout=10):
-    """One gh call, parsed JSON, no retry: for a hint the page can do without. Raises on any failure."""
-    done = subprocess.run(["gh", *args], capture_output=True, text=True, env=prwatch.gh_env(host), timeout=timeout)
-    if done.returncode:
-        raise RuntimeError(prwatch.one_line(done.stderr))
-    return json.loads(done.stdout)
-
-
-def behind_main(pr, branch, main, behind, forked=None):
-    """An own PR whose branch lacks its base's head, for its My PRs line and prompt: {"branch": the base, "main": the
-    default branch's short sha (None for another base), "forked": the short sha the branch left it at (when compare
-    was asked), "conflicts", "url": the Stale main run}, or None.
-    Behind: the repo's Stale main check is red, or (without that workflow) the default branch's head is not in the
-    branch; conflicts: GitHub says the PR conflicts with its base."""
-    stale = pr.get("staleMain") or {}
-    base = pr.get("base") or branch
-    conflicts = pr.get("mergeable") == "CONFLICTING"
-    if not (conflicts or stale.get("state") == "red" or behind > 0):
-        return None
-    return {"branch": base, "main": main[:7] if base == branch else None,
-            "forked": forked[:7] if forked and base == branch else None, "conflicts": conflicts,
-            "url": stale.get("url") if stale.get("state") == "red" else None}
 
 
 def cards_path():

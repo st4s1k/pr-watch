@@ -885,6 +885,8 @@ shipped is in `CHANGELOG.md`.
   the buttons are on every My PRs card, and the clipboard must be written inside the click.
   And by about 3 KB for the Auto-fix switch (`ui/autofix/`, its gallery states) and Settings' "Open a channel for
   findings by itself": the switch sits on the My PRs title and must flip at once.
+  And by about 0.8 KB for a My PRs card behind another PR's branch (`ui/rebase/`: its base by name on the first line,
+  cut to fit, and "1 commit of feature/x (#72) is not in this branch"): the words of every card behind its base.
   And by about 0.04 KB for "no ticket" on a My PRs card whose PR names no ticket: a word of that card, always served
   until it moves out (its own item).
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:

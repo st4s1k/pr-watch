@@ -29,6 +29,7 @@ os.environ["PYTHONDONTWRITEBYTECODE"] = "1"        # a child python writes no ca
 os.environ["PR_WATCH_CONFIG"] = os.path.join(UNIT_HOME, "config.json")
 NOTIFIED = os.path.join(UNIT_HOME, "notifications.log")
 os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED     # an error's notification is a line there, never on the screen
+import behind  # noqa: E402
 import prwatch  # noqa: E402
 import refs  # noqa: E402
 import server  # noqa: E402
@@ -844,9 +845,9 @@ class StaleMain(unittest.TestCase):
 
 
 class MineBehindMain(unittest.TestCase):
-    """An own PR whose branch lacks main's head: its My PRs card gets a red line and a prompt to rebase (nothing goes to
-    GitHub). The repo's Stale main check says so; a repo without that workflow is asked compare main...head once per
-    head and main. The maintainer: "no action I can take here from UI"."""
+    """An own PR whose branch lacks its base's head: its My PRs card gets a red line and a prompt to rebase (nothing
+    goes to GitHub). The repo's Stale main check says so; a repo without that workflow is asked compare <base
+    head>...head once per head and base head. The maintainer: "no action I can take here from UI"."""
     RED = StaleMain.RED
 
     def own(self, rollup=None, **kw):
@@ -854,24 +855,51 @@ class MineBehindMain(unittest.TestCase):
                      "staleMain": server.stale_main_of(rollup)}, **kw)
 
     def test_the_stale_main_check_red_or_main_not_in_the_branch_or_conflicts(self):
-        self.assertEqual(server.behind_main(self.own([self.RED]), "main", MAIN, 0),
-                         {"branch": "main", "main": MAIN[:7], "forked": None, "conflicts": False, "url": self.RED["targetUrl"]})
-        self.assertEqual(server.behind_main(self.own(), "main", MAIN, 3, "b" * 40),
-                         {"branch": "main", "main": MAIN[:7], "forked": "b" * 7, "conflicts": False, "url": None},
+        line = lambda **kw: dict({"branch": "main", "main": MAIN[:7], "forked": None, "behind": 0, "pr": None,
+                                  "conflicts": False, "url": None}, **kw)
+        self.assertEqual(behind.behind_main(self.own([self.RED]), "main", MAIN, 0), line(url=self.RED["targetUrl"]))
+        self.assertEqual(behind.behind_main(self.own(), "main", MAIN, 3, "b" * 40), line(forked="b" * 7, behind=3),
                          "a repo without the workflow: compare also says where the branch left main")
-        self.assertEqual(server.behind_main(self.own(mergeable="CONFLICTING"), "main", MAIN, 0),
-                         {"branch": "main", "main": MAIN[:7], "forked": None, "conflicts": True, "url": None})
-        self.assertIsNone(server.behind_main(self.own(), "main", MAIN, 0), "up to date")
-        self.assertIsNone(server.behind_main(self.own([dict(self.RED, state="SUCCESS")]), "main", MAIN, 0))
-        self.assertIsNone(server.behind_main(self.own([dict(self.RED, state="PENDING")]), "main", MAIN, 0),
+        self.assertEqual(behind.behind_main(self.own(mergeable="CONFLICTING"), "main", MAIN, 0), line(conflicts=True))
+        self.assertIsNone(behind.behind_main(self.own(), "main", MAIN, 0), "up to date")
+        self.assertIsNone(behind.behind_main(self.own([dict(self.RED, state="SUCCESS")]), "main", MAIN, 0))
+        self.assertIsNone(behind.behind_main(self.own([dict(self.RED, state="PENDING")]), "main", MAIN, 0),
                           "the check still runs: no line yet")
-        self.assertEqual(server.behind_main(self.own([self.RED], base="release"), "develop", MAIN, 0),
-                         {"branch": "release", "main": None, "forked": None, "conflicts": False, "url": self.RED["targetUrl"]},
+        self.assertEqual(behind.behind_main(self.own([self.RED], base="release"), "develop", MAIN, 0),
+                         line(branch="release", main=None, url=self.RED["targetUrl"]),
                          "another base: named, and the default branch's sha is not its")
-        self.assertEqual(server.behind_main(self.own(mergeable="CONFLICTING"), "develop", MAIN, 0)["branch"], "main",
+        self.assertEqual(behind.behind_main(self.own(mergeable="CONFLICTING"), "develop", MAIN, 0)["branch"], "main",
                          "the PR's own base, not the repo's default branch")
+        self.assertEqual(behind.behind_main(self.own([self.RED], base="feature/x-1"), "main", MAIN, 1, "d" * 40, 72),
+                         line(branch="feature/x-1", main=None, forked="d" * 7, behind=1, pr=72, url=self.RED["targetUrl"]),
+                         "a PR on another PR's branch: how many of that branch's commits it lacks, and that PR")
 
-    def test_the_compare_is_asked_once_per_head_and_main_and_a_failure_is_kept_a_while(self):
+    def test_the_base_head_comes_from_the_read_main_or_the_pr_whose_branch_it_is(self):
+        listed = [{"number": 72, "headRefName": "feature/x-1", "headRefOid": "d" * 40},
+                  {"number": 73, "headRefName": "feature/x-2", "headRefOid": "c" * 40},
+                  {"number": 80, "headRefName": "fork-branch", "headRefOid": "e" * 40, "isCrossRepository": True},
+                  {"number": 81, "headRefName": "main", "headRefOid": "f" * 40, "isCrossRepository": True}]
+        self.assertEqual(behind.tips(listed, "main", MAIN),
+                         {"feature/x-1": {"sha": "d" * 40, "pr": 72}, "feature/x-2": {"sha": "c" * 40, "pr": 73},
+                          "main": {"sha": MAIN, "pr": None}}, "a fork's branch is not a branch of this repo")
+        calls, config = [], {"repo": "acme/web", "host": "github.com"}
+
+        def gh_once(host, *args):
+            calls.append(args[1])
+            return {"sha": "9" * 40} if "/branches/" in args[1] else {"behind": 1, "base": "8" * 40}
+        with mock.patch.multiple(behind, gh_once=gh_once, KEPT={}, FAILED={}):
+            self.assertEqual(behind.lacks(config, "feature/x-1", {"sha": "d" * 40, "pr": 72}, "c" * 40),
+                             {"behind": 1, "base": "8" * 40, "pr": 72})
+            self.assertEqual(calls, [f"repos/acme/web/compare/{'d' * 40}...{'c' * 40}?per_page=1"], "no read of the branch")
+            self.assertEqual(behind.lacks(config, "release/2.0", None, "c" * 40), {"behind": 1, "base": "8" * 40, "pr": None})
+            self.assertEqual(calls[1:], ["repos/acme/web/branches/release/2.0",
+                                         f"repos/acme/web/compare/{'9' * 40}...{'c' * 40}?per_page=1"],
+                             "a base no PR names: its head read first, then the compare")
+        self.assertTrue(behind.wanted(self.own()), "no Stale main workflow")
+        self.assertTrue(behind.wanted(self.own([self.RED])))
+        self.assertFalse(behind.wanted(self.own([dict(self.RED, state="SUCCESS")])), "the check says it is up to date")
+
+    def test_the_compare_is_asked_once_per_head_and_base_head_and_a_failure_is_kept_a_while(self):
         calls, config, now = [], {"repo": "acme/web", "host": "github.com"}, [1000.0]
 
         def gh_once(host, *args):
@@ -880,16 +908,18 @@ class MineBehindMain(unittest.TestCase):
                 raise RuntimeError("HTTP 504")
             return {"behind": 2, "base": "b" * 40}
         two, none = {"behind": 2, "base": "b" * 40}, {"behind": 0, "base": None}
-        with mock.patch.multiple(server, gh_once=gh_once, BEHIND={}, BEHIND_FAILED={}), \
-                mock.patch.object(server.time, "time", lambda: now[0]):
-            self.assertEqual([server.behind_by(config, "c" * 40, MAIN) for _ in range(2)], [two, two])
+        with mock.patch.multiple(behind, gh_once=gh_once, KEPT={}, FAILED={}), \
+                mock.patch.object(behind.time, "time", lambda: now[0]):
+            self.assertEqual([behind.behind_by(config, "c" * 40, MAIN) for _ in range(2)], [two, two])
             self.assertEqual(calls, [f"repos/acme/web/compare/{MAIN}...{'c' * 40}?per_page=1"])
-            self.assertEqual(server.behind_by(config, "c" * 40, "d" * 40), two, "main moved: asked again")
-            self.assertEqual([server.behind_by(config, "bad", MAIN) for _ in range(2)], [none, none])
+            self.assertEqual(behind.behind_by(config, "c" * 40, "d" * 40), two, "the base moved: asked again")
+            self.assertEqual([behind.behind_by(config, "bad", MAIN) for _ in range(2)], [none, none])
             self.assertEqual(len(calls), 3, "a failure is kept: the next read does not wait on it again")
-            now[0] += server.BEHIND_RETRY
-            self.assertEqual(server.behind_by(config, "bad", MAIN), none)
-            self.assertEqual(len(calls), 4, "asked again after BEHIND_RETRY")
+            self.assertEqual([behind.lacks(config, "bad-base", None, "c" * 40) for _ in range(2)], [dict(none, pr=None)] * 2)
+            self.assertEqual(len(calls), 4, "a failed read of a base's head is kept too")
+            now[0] += behind.RETRY
+            self.assertEqual(behind.behind_by(config, "bad", MAIN), none)
+            self.assertEqual(len(calls), 5, "asked again after RETRY")
 
     def test_one_try_only_and_a_short_wait(self):
         """A hint the page can do without: no retries, no out-of-reach mark on the host, 10 s at most."""
@@ -898,9 +928,9 @@ class MineBehindMain(unittest.TestCase):
         def run(args, **kw):
             seen.append((args, kw["timeout"]))
             return subprocess.CompletedProcess(args, 1, "", "HTTP 502: Bad Gateway")
-        with mock.patch.object(server.subprocess, "run", run):
+        with mock.patch.object(behind.subprocess, "run", run):
             with self.assertRaises(RuntimeError):
-                server.gh_once("github.com", "api", "repos/acme/web/compare/a...b")
+                behind.gh_once("github.com", "api", "repos/acme/web/compare/a...b")
         self.assertEqual(seen, [(["gh", "api", "repos/acme/web/compare/a...b"], 10)])
         self.assertNotIn("github.com", prwatch.UNREACHED)
 

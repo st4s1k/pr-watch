@@ -1605,8 +1605,8 @@ function mineState(pr) {                                // {kind, word, colour, 
     when: `${n} · ${mineLineText(q).replace(/^Queued · /, "")}`};
   if (open || local) return {kind: "findings", word: open ? `${open} finding${open === 1 ? "" : "s"}` : "Ready to push", colour: "amber", rank: 0, needs: true,
     when: `${n} · ${when(r.reviewedAt)}`};
-  if (m) return {kind: "behind", word: m.conflicts ? "Conflicts" : "Behind main", colour: "red", rank: 1, needs: true,
-    when: r ? `${n} · ${when(r.reviewedAt)}` : n};
+  if (m) return Object.assign({kind: "behind", colour: "red", rank: 1, needs: true, when: r ? `${n} · ${when(r.reviewedAt)}` : n},
+    rebaseUi.word(m));                                  // "Behind feature/x": its base by name
   if (!r || !pr.current) return pr.startsByItself ? {kind: "queued", word: "Starts by itself", colour: "grey", rank: 3, when: n}
     : {kind: "unreviewed", word: "Not reviewed yet", colour: "grey", rank: 4, when: n};
   return {kind: "clean", word: (r.findings || []).length ? "Nothing open" : "Nothing found", colour: "green", rank: 5,
@@ -1706,8 +1706,8 @@ function mineCard(pr, s = mineState(pr)) {
   return `<div class="card minecard s-${s.colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">
     <div class="top"><button class="caret" aria-expanded="${open}" title="${open ? "Fold" : "Open"} this card">${ICON.chevron}</button><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>
-      <span class="state ${s.colour}">${s.word}</span><span class="mwhen">${whenText}</span>${button ? `<span class="acts">${button}</span>` : ""}</div>${open
-    ? `<div class="byline">${byline}</div>${behindHtml(pr)}${rebaseUi.done(pr)}${said}${bgHtml(pr)}${pr.channel ? `<div class="chan" data-chan="${esc(pr.repo)}#${pr.number}"></div>` : ""}${findings}${hint || copyAll ? `<div class="foot">${hint}${copyAll ? `<span class="footacts">${copyAll}</span>` : ""}</div>` : ""}` : ""}</div>`;
+      <span class="state ${s.colour}"${s.title ? ` title="${esc(s.title)}"` : ""}>${s.word}</span><span class="mwhen">${whenText}</span>${button ? `<span class="acts">${button}</span>` : ""}</div>${open
+    ? `<div class="byline">${byline}</div>${rebaseUi.line(pr)}${rebaseUi.done(pr)}${said}${bgHtml(pr)}${pr.channel ? `<div class="chan" data-chan="${esc(pr.repo)}#${pr.number}"></div>` : ""}${findings}${hint || copyAll ? `<div class="foot">${hint}${copyAll ? `<span class="footacts">${copyAll}</span>` : ""}</div>` : ""}` : ""}</div>`;
 }
 function mineButton(pr, s, open) {                     // its card's button: Review now, Go first or Stop (the panel's row too)
   const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, bg = state.background || {};
@@ -1729,19 +1729,6 @@ function pushNext(pr, what) {                          // what a push (or an edi
   if (!(state.background || {}).active || ar.maxLines && pr.lines > ar.maxLines || ar.maxPerDay && ar.today >= ar.maxPerDay)
     return "The next private review reads what is on GitHub.";
   return repo.autoReview === false ? `After ${what}, <b>Review now</b> starts the next private review.` : `The next private review starts after ${what}.`;
-}
-function behindHtml(pr) {                               // the branch lacks its base's head: a red line and a prompt; nothing goes to GitHub
-  const m = pr.behindMain;
-  if (!m) return "";
-  const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : `Behind ${b}`, files = rebaseUi.conflictFiles(pr);
-  return `<div class="behind"><span>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="The repo's Stale main check on GitHub">${what}</a>` : what}${m.conflicts
-    ? files.length ? ` in ${esc(files.join(", "))}.` : "." : `${m.main ? ` (${esc(m.main)})` : ""}: the checks do not run on ${b} as it is now.`}</span>`
-    + `<button class="linkbtn" data-rebase="${esc(pr.repo)}#${pr.number}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${rebaseUi.nowButton(pr)}${rebaseUi.note(pr)}</div>${suggestHtml(pr)}`;
-}
-function suggestHtml(pr) {                              // the conflict pass's suggestions (bin/conflicts.py): only here, never on GitHub
-  const c = pr.conflict;
-  if (!c || !c.suggestions) return "";
-  return `<div class="csug"><div class="fhead">Suggested resolution · ${esc(when(c.suggestedAt))} · the choice is yours</div><pre>${esc(c.suggestions)}</pre></div>`;
 }
 const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
 function findingsHtml(pr) {                             // per file: what is wrong, the fix, its line on GitHub, your mark
@@ -4384,7 +4371,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on they are reviewed in their own queue once you stop pushing; Review now does not wait, Go first moves one ahead. Findings open a channel by itself: a Claude session on that branch is told and joins; Auto-fix, next to the title, lets it fix and stage them. Red: behind main, or a conflict; Rebase now pushes, asking first; Auto-rebase, by itself."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on they are reviewed in their own queue once you stop pushing; Review now does not wait, Go first moves one ahead. Findings open a channel by itself: a Claude session on that branch is told and joins; Auto-fix, next to the title, lets it fix and stage them. Red: behind its base (main, or the PR it builds on), or a conflict; Rebase now pushes, asking first; Auto-rebase, by itself."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why. Drag a row's handle (or Move up / down) for your own order.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},

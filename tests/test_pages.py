@@ -708,11 +708,13 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_says_a_branch_behind_main_with_a_prompt_that_states_it(self):
-        """An own PR whose branch lacks main's head: a red line under the status ("Behind main (a0a0a0a): the checks
-        do not run on main as it is now."; "Behind main" links the repo's Stale main run), and Copy as prompt, whose
+        """An own PR whose branch lacks its base's head: a red line under the status ("Behind main (a0a0a0a): 3 commits
+        of main are not in this branch."; "Behind main" links the repo's Stale main run), and Copy as prompt, whose
         text states the branch's state only: no fetch, rebase, test or push step. Conflicts say so (with the files
         Auto-rebase met); a repo without the workflow is asked compare main...head, which also gives the branch's base;
-        an up-to-date PR has no line. Nothing goes to GitHub. The maintainer: "no action I can take here from UI",
+        an up-to-date PR has no line. A PR on another PR's branch names that branch and that PR, never main ("1 commit
+        of feature/x-1 (#212) is not in this branch"). Nothing goes to GitHub. The maintainer: "no action I can take
+        here from UI",
         "only prompts ... or at least a message visible in UI red", then "copy as prompt shouldn't instruct to do
         anything dangerous, it's up to the individual user's session"."""
         box = Sandbox()
@@ -726,7 +728,8 @@ class Pages(unittest.TestCase):
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         line = "(e => e && [e.querySelector('span').textContent, (e.querySelector('a') || {}).href || null])(document.querySelector('#mine-api-199 .behind'))"
-        self.assertEqual(page.js(line), ["Behind main (a0a0a0a): the checks do not run on main as it is now.", run])
+        self.assertEqual(page.js(line), ["Behind main (a0a0a0a): main has commits that are not in this branch.", run],
+                         "the check says so, compare counts none: no number")
         self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-199'))")[1:3],
                          ["byline", "behind"], "under the byline, before the rest")
         self.assertEqual(page.js("(c => [c.className, c.querySelector('.state').textContent])(document.getElementById('mine-api-199'))"),
@@ -760,7 +763,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.wait(f"(l => l && l[0].startsWith('Conflicts') && l)({line})"), ["Conflicts with main.", None])
         self.assertEqual(page.js("document.querySelector('#mine-api-199 .state').textContent"), "Conflicts")
         conflicts = ("(r => { const pr = Object.assign({}, state.myPrs[0], {rebase: r}), d = document.createElement('div');"
-                     " d.innerHTML = behindHtml(pr); return [d.querySelector('span').textContent, rebaseUi.prompt(pr)]; })")
+                     " d.innerHTML = rebaseUi.line(pr); return [d.querySelector('span').textContent, rebaseUi.prompt(pr)]; })")
         self.assertEqual(page.js(f"{conflicts}(null)")[1], f"Branch behind main: main is at a0a0a0a; the branch's base is "
                          f"{'f' * 7}.\nConflicts with main.", "compare was asked for this head: its base too")
         met = ("{state: 'skipped', why: 'conflicts', text: 'not rebased: conflicts with main in a.py, b.py', files: ['a.py', 'b.py'],"
@@ -777,7 +780,7 @@ class Pages(unittest.TestCase):
         own(lambda pr: pr.update(mergeable="MERGEABLE", headRefOid=new_head))
         reread()
         self.assertEqual(page.wait(f"(l => l && l[0].startsWith('Behind') && l)({line})"),
-                         ["Behind main (a0a0a0a): the checks do not run on main as it is now.", None])
+                         ["Behind main (a0a0a0a): 3 commits of main are not in this branch.", None])
         page.click("#mine-api-199 .behind [data-rebase]")
         self.assertEqual(page.wait("copied.length > 1 && copied[1]"),
                          "Branch behind main: main is at a0a0a0a; the branch's base is 3f2c1d0.")
@@ -795,7 +798,31 @@ class Pages(unittest.TestCase):
         for text in page.js("copied"):
             for step in ("Fix", "fetch", "Fetch", "rebase", "run the tests", "commit", "push", "--force"):
                 self.assertNotIn(step, text, "the branch's state only")
-        self.assertEqual(len(compares()), 3, "no compare for a base that is not the default branch")
+        self.assertIn(["api", "repos/acme/api/branches/release", "--jq", "{sha: .commit.sha}"],
+                      [c.get("args") for c in box.calls()], "another base is compared too, at its own head")
+        self.assertEqual(len(compares()), 3, "its head is main's here: the compare already kept")
+        stacked = "2120000000000000000000000000000000000212"     # billing #73 on #72's branch, 1 behind it
+        box.repo("acme/api", lambda d: (next(p for p in d["prs"] if p["number"] == 212).update(headRefName="feature/x-1"),
+                                        d.update(behind={new_head: 1})))
+        own(lambda pr: pr.update(mergeable="MERGEABLE", baseRefName="feature/x-1", statusCheckRollup=[
+            {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE", "targetUrl": run}]))
+        reread()
+        word = "(s => [s.textContent, s.title])(document.querySelector('#mine-api-199 .state'))"
+        self.assertEqual(page.wait(f"(l => l && l[0].includes('feature/x-1') && l)({line})"),
+                         ["Behind feature/x-1: 1 commit of feature/x-1 (#212) is not in this branch.", run])
+        self.assertEqual(page.js(word), ["Behind feature/x-1", ""], "the first line names the base, never main")
+        self.assertNotIn("main", page.js("document.querySelector('#mine-api-199 .behind').textContent"))
+        self.assertIn(f"/compare/{stacked}...{new_head}", " ".join(" ".join(c.get("args") or []) for c in compares()),
+                      "compared with #212's head, read with the PR list")
+        long = "a-very-long-branch-name-for-the-fix-of-the-week"
+        box.repo("acme/api", lambda d: d.update(branches={long: "4" * 40}))
+        own(lambda pr: pr.update(baseRefName=long))
+        reread()
+        self.assertEqual(page.wait(f"(w => w[0] !== 'Behind feature/x-1' && w)({word})"),
+                         ["Behind a-very-long-branch-name…", f"Behind {long}"], "cut to fit, whole in its hover")
+        self.assertEqual(page.js(line)[0], f"Behind {long}: 1 commit of {long} is not in this branch.",
+                         "no PR's branch: its head read from GitHub, and no number")
+        self.assertIn(f"/compare/{'4' * 40}...{new_head}", " ".join(" ".join(c.get("args") or []) for c in compares()))
         self.assertEqual(box.mutations(), [])
         self.assertEqual(box.unhandled(), [])
         self.assertEqual(page.errors(), [])

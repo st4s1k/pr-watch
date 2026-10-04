@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A PR on another PR's branch never says "Behind main"
+- **Fixed** A PR of yours whose base is another PR's branch no longer says "Behind main" on its My PRs card: the
+  first line names its base ("Behind feature/x", a long name cut, whole in its hover), and so does its row in the
+  menu-bar panel.
+- **Changed** The red line says plainly what behind means: "1 commit of feature/x (#72) is not in this branch", or
+  "3 commits of main are not in this branch", in place of "the checks do not run on … as it is now". The count comes
+  from GitHub's compare of the base's head with the branch, now for any base: the head of the open PR whose branch
+  the base is, else the branch itself.
+
 ## v1.71.0 · 2026-10-04
 
 ### A PR with no ticket never shows "reading the ticket"

@@ -9,9 +9,9 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 
 ## A card
 
-- One colour, on its left edge and in a word on its first line: amber **2 findings**, red **Behind main** or
-  **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by itself** or **Not reviewed yet**, green **Nothing
-  found**.
+- One colour, on its left edge and in a word on its first line: amber **2 findings**, red **Behind main** (or the
+  base it lacks, by name: **Behind feature/x**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by
+  itself** or **Not reviewed yet**, green **Nothing found**.
 - The ones that need you come first, open; the rest are one line each. A click on the first line (or its **›**)
   opens or folds a card; it stays so until the card's word changes.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
@@ -126,9 +126,11 @@ without the button.
 
 ## Behind main, or conflicts
 
-A branch behind main says so in red: *"Behind main (a718468): the checks do not run on main as it is now."* (the
-repo's Stale main check is red, or main's head is not in the branch), or *"Conflicts with main."* (with the files,
-once Auto-rebase or the conflict check has tried it).
+A branch behind its base says so in red: *"Behind main (a718468): 3 commits of main are not in this branch."* (the
+repo's Stale main check is red, or the base's head is not in the branch), or *"Conflicts with main."* (with the files,
+once Auto-rebase or the conflict check has tried it). A PR on another PR's branch names that branch and that PR,
+never main: *"Behind feature/x: 1 commit of feature/x (#72) is not in this branch."*; its first line says **Behind
+feature/x** (a long name cut, whole in its hover).
 
 - **Suggested resolution**: when main moves and the branch conflicts with it, a short pass reads both sides and
   writes, per file, what each changed and a suggested resolution, under the red line (Settings → Reviews: Suggest
@@ -138,7 +140,7 @@ once Auto-rebase or the conflict check has tried it).
 - Its **Copy as prompt** copies the branch's state only: *"Branch behind main: main is at a718468; the branch's base
   is 3f2c1d0."*, and *"Conflicts with main in: ..."* when there are, with the suggested resolution when there is
   one. No fetch, rebase or push steps.
-- The line goes at the next read once the branch has main's head.
+- The line goes at the next read once the branch has its base's head.
 
 ## Auto-rebase
 

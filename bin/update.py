@@ -38,21 +38,21 @@ Usage:
     update.py summary                one line for `pr-watch-ctl.sh status`
     update.py place <git remote url>  host/owner/repo of a GitHub remote (bin/release.sh and bin/build-app.sh
                                      write it into the app as its UPSTREAM); exit 1 for a local folder
-    update.py auto                   automatic update (config "auto_update": true), started by the watcher
-                                     once a check found a new release: the same safe path as the Update
-                                     button, once per release, never while a job here uses what it changes; one
-                                     notification with what changed, or with why it was refused (a fetch or
-                                     a download that fails, or a DMG that fails its checks, is tried again
-                                     30 min later, with no notification)
+    update.py auto                   automatic update (config "auto_update": true), started by the watcher once a check
+                                     found a new release, and at once when a job it waited for ends (bin/jobwait.py):
+                                     the same safe path as the Update button, once per release, never while a job here
+                                     uses what it changes; one notification with what changed, or with why it was
+                                     refused (a fetch or a download that fails, or a DMG that fails its checks, is tried
+                                     again 30 min later, with no notification)
 
 The version of a copy: its release tag when HEAD is one ("v1.2.0"); after a release, that tag and how many
 commits HEAD is past it ("v1.2.0+3", e.g. a checkout of main); with no release in its history, the short commit.
 
-CHANGELOG.md: the changes since the last release sit on top under "## Unreleased", one "### <title>" each with
-its bullets; bin/release.sh turns that heading into "## vX.Y.Z · YYYY-MM-DD". The sections from before
-releases, "## <date> · [<short sha> · ]<title>" with bullets, stay as they are. An update shows the release
-sections after the release this copy runs, up to the one it installs (two releases behind: both); when there
-are none, the commit titles stand in.
+CHANGELOG.md: the changes since the last release sit on top under "## Unreleased", one "### <title>" each with its
+bullets; bin/release.sh turns that heading into "## vX.Y.Z · YYYY-MM-DD". The sections from before releases,
+"## <date> · [<short sha> · ]<title>" with bullets, stay as they are. An update shows the release sections after the
+release this copy runs, up to the one it installs (two releases behind: both); when there are none, the commit titles
+stand in.
 
     DRY_RUN=1            apply changes nothing: it says what it would do
     PR_WATCH_APPLY_DRY=1 apply fast-forwards git, but only reports the app / LaunchAgent / skills steps
@@ -64,11 +64,10 @@ are none, the commit titles stand in.
     PR_WATCH_REVIEW_PATTERN   a review runs by hand while a process's command line starts with this (the tests;
                          bin/jobfiles.py: what a running job uses)
 
-The upstream branch is config "update_branch" ("main" = <remote>/main, or "origin/main"); empty means the
-current branch's upstream. Only a fast-forward is ever done: local changes to tracked files, or local
-commits that are not in the new release, make `apply` refuse with the reason. Changes to skill files are the
-exception: the ones the release changes are kept in <state_dir>/skill-edits/<time>/ and undone first; the others
-stay as they are.
+The upstream branch is config "update_branch" ("main" = <remote>/main, or "origin/main"); empty means the current
+branch's upstream. Only a fast-forward is ever done: local changes to tracked files, or local commits that are not in
+the new release, make `apply` refuse with the reason. Changes to skill files are the exception: the ones the release
+changes are kept in <state_dir>/skill-edits/<time>/ and undone first; the others stay as they are.
 """
 import fcntl
 import hashlib
@@ -87,6 +86,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import jobfiles  # noqa: E402
+import jobwait  # noqa: E402
 from notes import cut, sections  # noqa: E402  (CHANGELOG.md's text)
 import prwatch  # noqa: E402
 import skillsync  # noqa: E402
@@ -659,7 +659,7 @@ def report_look(config, info, previous, detail=None):
 
 
 def status(config):
-    """update.json as last written, with the local part recomputed (a manual pull shows at once)."""
+    """update.json as last written, its local part (a pull by hand shows at once) and the jobs a wait names as now."""
     saved = read_state(config)
     try:
         info = local_state(config)
@@ -671,11 +671,10 @@ def status(config):
     info["checkInterval"] = int(config.get("update_check_interval") or 0)
     info["autoUpdate"] = bool(config.get("auto_update"))
     info["showWhatsNew"] = config.get("update_show_whats_new") is not False   # What's new opens after an update
-    for key in ("autoResult", "autoTried", "notified"):
-        info[key] = saved.get(key)
+    info.update({key: saved.get(key) for key in ("autoResult", "autoTried", "notified")})
     wait = saved.get("autoWait") or {}             # why the release offered now did not install by itself
     shown = info["autoUpdate"] and info.get("behind") and not prwatch.off_state(config)   # shut down: nothing tries
-    info["autoWait"] = wait if shown and wait.get("release") == info.get("newVersion") else None
+    info["autoWait"] = jobwait.live(config, wait) if shown and wait.get("release") == info.get("newVersion") else None
     info["installing"] = saved.get("installing") if installing_now(config) else None   # {version, app, at}
     return info
 
@@ -883,14 +882,15 @@ def next_look(config):
 def wait_auto(config, release, why, after=None, jobs=None):
     """An automatic update of `release` that does not install now and is tried again by itself: update.json's
     autoWait {release, why, at, next, jobs} (the Update button and its dialog say it; an older result is spent), and
-    one actions.log line the first time per release and reason. `after`: seconds to the next try (default:
-    next_look); `jobs`: the running jobs it waits for, by name (jobfiles.named)."""
+    one actions.log line the first time per release and reason. `after`: seconds to the next try (default: next_look);
+    `jobs`: the running jobs it waits for, by name (jobfiles.named): one that ended meanwhile tries again now."""
     saved = read_state(config).get("autoWait") or {}
     if (saved.get("release"), saved.get("why")) != (release, why):
         log_action(config, f"auto-update of {release} not now: {why}")
     later = datetime.now(timezone.utc) + timedelta(seconds=after or next_look(config))
     remember(config, autoResult=None, autoWait={"release": release, "why": why, "at": now(), "jobs": jobs,
                                                 "next": later.strftime("%Y-%m-%dT%H:%M:%SZ")})
+    jobwait.ended(config)
 
 
 def auto(config):

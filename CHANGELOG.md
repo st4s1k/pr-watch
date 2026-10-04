@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### An update that waits for jobs says the jobs running now, and installs the moment they end
+- **Fixed** An automatic update that waits for running jobs names the jobs that run at that moment on the Update
+  button's hover and in its dialog, never the list kept when it began to wait: a channel closed since is no longer
+  named ("closed channels, still get this message").
+- **Changed** A job's end tries the waiting update again at once, not at the next look up to 5 min later: a pass's
+  end (also one run by hand), Stop or End session, a pass stopped or a session gone between two checks, a channel
+  closed. It installs, or names the jobs still running. Two jobs that end together try one after the other.
+- **Changed** With no job left, Update says "Nothing runs now: installing" and installs on the safe path; the hover
+  says "Nothing it waited for runs now: it installs by itself, or press Update".
+- **Fixed** A try that fails in its own process goes to the Errors panel, as the watcher's does; nothing tries
+  while shut down, with auto-update off, or while an uninstall ends the sessions.
+
 ## v1.71.1 · 2026-10-04
 
 ### A PR on another PR's branch never says "Behind main"

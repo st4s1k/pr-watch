@@ -29,6 +29,10 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   comment, no approval, no status.
 - A PR whose branch, title and description name no ticket (no Jira key) has no ticket to read: the review reads it
   against its description, and the card says **no ticket**.
+- A review with nothing left to answer ends its session by itself: one that found nothing within a minute of its end,
+  one with open findings when you mark the last one (else it stays open 30 min for your questions, as before). Not
+  while you have its terminal open, nor while the PR's channel is open: it ends with the channel. The card then says
+  *"session ended: nothing to answer"*, with **Reopen terminal**.
 
 ## Findings
 

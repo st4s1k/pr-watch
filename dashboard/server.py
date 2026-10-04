@@ -269,6 +269,7 @@ import phone  # noqa: E402
 import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
+import sessionend  # noqa: E402
 sys.path.insert(0, HERE)
 import behind  # noqa: E402
 import pages  # noqa: E402
@@ -1265,20 +1266,6 @@ def read_when_due():
         threading.Thread(target=refresh, daemon=True).start()
 
 
-def past_of(config, reopened, repo_name, number, sessions):
-    """A PR's latest review session once its window has closed (Open terminal reopens it): {at (its pass's end, or
-    its start), head, open (reopened now), why (nothing to reopen: why, else None)}; None while its pass's window is
-    open, or when it never had a session."""
-    if sessions["sessions"].get(f"{repo_name}#{number}"):
-        return None
-    record = background.latest(config, repo_name, number)
-    if not record:
-        return None
-    return {"at": record.get("passEndedAt") or record.get("startedAt"), "head": (record.get("head") or "")[:7] or None,
-            "session": record.get("session"), "open": background.reopened_name(repo_name, number) in reopened,
-            "why": background.reopenable(config, record) or None}
-
-
 def head_now(repo_name, number):
     """The PR's head as the last read of GitHub saw it (others' PRs: its first 7), or None."""
     with cache_lock:
@@ -1351,7 +1338,7 @@ def status(fresh=False):
             key = f"{repo['name']}#{pr['number']}"
             pr = with_level(config, entry, pr, marks.get(str(pr["number"])))
             pr = with_progress(dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key), conflictQueued=sessions.get("conflicts", {}).get(key),
-                                    past=past_of(config, reopened, repo["name"], pr["number"], sessions)))
+                                    past=sessionend.past(config, reopened, repo["name"], pr["number"], sessions)))
             ended = after_pass(pr, repo.get("readFrom") or repo.get("fetchedAt"))
             if ended:
                 pr, last_end = ended, max(last_end, utc(pr["background"]["endedAt"]).timestamp())
@@ -1370,7 +1357,7 @@ def status(fresh=False):
     except Exception as failure:
         report("background reviews", "warning", f"The channels' turn failed: {failure}", traceback.format_exc())
     data["myPrs"] = mine.cards(config, repos, sessions,
-                               lambda name, number: past_of(config, reopened, name, number, sessions))
+                               lambda name, number: sessionend.past(config, reopened, name, number, sessions))
     settings = config["auto_review"]
     data["autoRebase"] = dict(rebasenow.state(config), on=rebase.on(config))   # and Rebase now's run
     data["autoFix"] = {"on": channelhint.auto_fix(config)}   # what a session that joins a channel does (bin/channelhint.py)

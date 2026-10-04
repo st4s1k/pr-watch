@@ -289,6 +289,15 @@ shipped is in `CHANGELOG.md`.
   its session early. Nothing changes on GitHub." On its card, its panel row and in its terminal (whose Close only
   closes the terminal); a recheck running there gets Stop, which asks first.
   Why: the maintainer (2026-10-03) agreed that "Close" on a card whose review is done read like closing the PR.
+- **A private review with nothing left to answer ends its session by itself.** A pass of your own PR whose card is
+  clean (nothing found, or every finding fixed or marked) ends at the review timer's next turn, within a minute;
+  one with open findings stays `stay_open_minutes` as before and ends once its last finding is marked (at once for a
+  mark on the card). It waits while someone has its window open (its terminal) and while its PR's channel is open: a
+  session the channel holds, or one about to join it, ends with the channel. The card then says "session ended:
+  nothing to answer", with Reopen terminal; actions.log names each end of a finished pass's window and why
+  (bin/sessionend.py). Other people's PRs keep their time open: a pass ready for your approval may be asked why.
+  Why: the maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij
+  and pr watch UI, making sure I don't forget to close a session or whatever".
 - **A closed review session reopens with its memory; a new head always gets a new session.** Open terminal on a PR
   whose pass's window has closed starts its latest session again (`claude --resume`, in that pass's own folder, with
   the same list and hook; Reopen terminal on the card); nothing is typed into it, its top line says how far the PR

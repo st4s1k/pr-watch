@@ -4388,6 +4388,8 @@ class Pages(unittest.TestCase):
             json.dump({"api#209": [{"session": "s-old", "name": "pr-watch-api-209", "repo": "api", "pr": 209,
                                     "where": box.home, "head": "a" * 40, "startedAt": started,
                                     "passEndedAt": started}]}, out)
+        with open(os.path.join(box.state, "background", "ended.json"), "w") as out:   # it ended with nothing to answer
+            json.dump({"api#209": {"session": "s-old", "at": started}}, out)
         log = os.path.join(box.home, ".claude", "projects", "-x", "s-old.jsonl")
         os.makedirs(os.path.dirname(log))
         with open(log, "w") as out:
@@ -4396,6 +4398,8 @@ class Pages(unittest.TestCase):
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
         self.assertEqual(page.js("[...document.querySelectorAll('#pr-api-209 .bgline button')].map(b => b.textContent)"),
                          ["Reopen terminal", "Export"])
+        self.assertEqual(page.js("document.querySelector('#pr-api-209 .bgline .meta + .dot + .meta').textContent"),
+                         "session ended: nothing to answer", "one muted line, before Reopen terminal")
         screen = "(document.querySelector('#termScreen .xterm-rows') || {}).textContent || ''"
         page.click("#pr-api-209 [data-term]")
         self.assertEqual(page.wait(f"({screen}).includes('attached to pr-watch-api-209-reopened') && "
@@ -4409,6 +4413,9 @@ class Pages(unittest.TestCase):
                          "The review is done; this ends its session early. Nothing changes on GitHub.", "a done review's session: End session in the terminal too")
         self.assertEqual(page.js("(b => [b.textContent, b.title])(document.querySelector('#pr-api-209 [data-bg]'))"),
                          ["End session", "The review is done; this ends its session early. Nothing changes on GitHub."], "the reopened session's card")
+        self.assertNotIn("session ended", page.js("document.querySelector('#pr-api-209 .bgline').textContent"))
+        with open(os.path.join(box.state, "background", "ended.json")) as kept:
+            self.assertEqual(json.load(kept), {}, "reopened: once closed again, it does not say it ended so")
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         with open(os.path.join(box.state, "background", "sessions.json"), "w") as out:
             json.dump({"pr-watch-api-209": {"session": "s-new", "limit": 30, "stay": 30, "startedAt": now,

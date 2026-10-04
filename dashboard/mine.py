@@ -23,6 +23,7 @@ import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
+import sessionend  # noqa: E402
 
 
 def hands_over(config, active):
@@ -119,11 +120,13 @@ def channel_of(config, repo_name, number, listed):
 
 def mark_finding(config, request):
     """mark-finding: a finding's box on its card (selfmark.mark(), by hand: final), and the PR's open channel told
-    (channeltalk.marked()); (ok, message)."""
+    (channeltalk.marked()), and its finished review's window ended when that left nothing open (sessionend.now());
+    (ok, message)."""
     name, number, finding = str(request.get("repo") or ""), request.get("pr"), str(request.get("id") or "")
     if not any(repo["name"] == name for repo in config["repos"]) or not isinstance(number, int):
         return False, "which PR?"
     ok, message = selfmark.mark(config, name, number, finding, request.get("mark"), by_hand=True)
     if ok:
         channeltalk.marked(config, name, number, finding, request.get("mark"))
+        sessionend.now(config, name, number)              # its last open finding: the review's window ends now
     return ok, message

@@ -56,8 +56,9 @@ A private review of your own PR from a push waits the same way until your pushes
 goes on; the next waits); Review now does not wait.
 At the end of each cycle, tick():
   - a pass is over when its session runs `watch-prs.py end-pass` or `release` with its session id (the prompt asks
-    for that on every stop). Its window stays open stay_open_minutes (default 30) for questions, then its tmux session closes;
-    a pass you asked for in that window (a recheck) that still holds a claim then is ended as a Stop ends one;
+    for that on every stop). Its window stays open stay_open_minutes (default 30) for questions, then closes (a
+    private review with nothing left to answer: at its next turn, bin/sessionend.py); a recheck you asked for there
+    that still holds a claim then is ended as a Stop ends one;
   - a pass still running after session_minutes (default 30) is stopped ("stopped: over its 30 min limit"), and a
     session that ended before its pass did (Claude exited, or someone closed it) is "failed": either way its claim
     is released and its lock dismissed and folded away, so the PR is not left blocked (the lock stays when another
@@ -157,6 +158,7 @@ import prwatch  # noqa: E402
 import refs  # noqa: E402
 import reviewsteps  # noqa: E402
 import selfreview  # noqa: E402
+import sessionend  # noqa: E402
 
 SOURCE = "background reviews"                          # in the Errors panel
 PREFIX = "pr-watch-"
@@ -1340,23 +1342,19 @@ def settle_one(config, sessions, name, now):
     how = dead(name, server) if server else None         # its command ended; its window kept its screen
     up = server is not None and how is None
     if record.get("passEndedAt"):
-        said = []
+        said, why = [], sessionend.close_why(config, record, name, server, up, now, tmux)   # "": it stays open
         if not record.get("told"):
-            said.append((f"{tag}: {noun(record)} finished; tmux {name} stays open {record['stay']} min for "
-                         "questions", None))
+            said.append((sessionend.finished(tag, noun(record), name, record, why), None))
             record["told"] = True
             refused(config, record)
             for message in (DIED, OVER):                  # the passes of this repo work again
                 for kind in ("background review", "private review", "conflict pass"):
                     mended(config, message.format(tag=tag, what=kind, limit=record["limit"]), record["repo"])
-        if not up or now >= prwatch.parse_stamp(record["passEndedAt"]) + timedelta(minutes=int(record["stay"])) \
-                and not channel.holds(config, name, record.get("session")):   # the other side of an open channel stays
+        if why:
             if server:                                    # also a window whose Claude Code has ended
                 kill(name)
             refused(config, record)                       # also what it was asked while open for questions
-            note = recheck_ended(config, record)
-            if note is not None:
-                said.append((f"{tag}: background review closed while a recheck ran (tmux {name}){note}", None))
+            said += sessionend.ended(config, name, record, why, now, tag, noun(record), recheck_ended(config, record))
             drop_copy(config, record)
             del sessions[name]
         return said
@@ -1766,6 +1764,7 @@ def reopen(config, repo_name, number, now=None, first=None):
         records.pop(key, None)
         records[name] = dict(fields, tmux=name, openedAt=stamp(now), lastInput=stamp(now))
         prwatch.write_json(path, records)
+    sessionend.forget(config, repo_name, number)          # reopened: its card no longer says it ended
     with locked(home(config, "sessions.json")):
         keep_timer()                                      # it closes the reopened window in time
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: review session {record['session'][:8]} "
@@ -1979,11 +1978,10 @@ def end(config, repo_name, number, by="the dashboard"):
     if record.get("passEndedAt"):
         note = recheck_ended(config, record)
         jobwait.ended(config)                             # its recheck is over: an update that waited for it tries now
-        if note is None:
-            return True, f"{repo_name} #{number}: session closed"
-        prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: background review closed from {by} while a "
-                           f"recheck ran (tmux {name}){note}")
-        return True, f"{repo_name} #{number}: session closed, its recheck stopped" + note
+        prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: " + (
+            f"{noun(record)} session ended: closed from {by} (tmux {name})" if note is None
+            else f"background review closed from {by} while a recheck ran (tmux {name}){note}"))
+        return True, f"{repo_name} #{number}: session closed" + ("" if note is None else ", its recheck stopped" + note)
     running = reads_now(config, repo_name, number, {name: record})   # before its claim goes
     note = end_pass(config, record, "stopped")
     jobwait.ended(config)                                 # its status loop is stopped: an update that waited tries now

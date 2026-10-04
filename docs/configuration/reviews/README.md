@@ -119,8 +119,10 @@ Key `auto_review.session_minutes`, default `30`. Rule: a whole number of minutes
 
 ### Open for questions (min)
 
-After its pass a background session stays open this long, so you can ask it about what it found (its terminal on
-the card), then closes. `0`: it closes at once.
+After its pass a review session stays open this long, so you can ask it about what it found (its terminal on the
+card), then closes. A private review of your own PR with no finding left open (none found, or each one fixed or
+marked) has nothing to answer: it closes at once, and when you mark its last open finding. `0`: every one closes at
+once.
 
 Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minutes, 0 or more.
 

@@ -51,10 +51,14 @@ item says its size and kind after its title; a new item goes in by the same rule
    test_docs.Docs.test_every_control_of_the_header_is_named_on_its_page (2),
    test_components.Components.test_the_gallery_shows_every_state_of_every_component_in_every_theme (2), and once
    each test_stream.Server.test_a_read_of_the_page_announces_nothing..., test_pages.Pages.test_the_panel_menu_s_times
-   _and_duration_save. Per DECISIONS ("A test waits for what it checks, never for a time, and holds on a busy Mac"):
+   _and_duration_save. Since then: test_pages.Pages.test_the_reviewing_card_follows_the_pass_live (4 times from
+   2026-10-03 17:01 to 2026-10-04 15:27, "never true: ... Reviewing · 3/6 Code" or "1 != 0: the status file's event
+   redraws the card, no read"; on 2026-10-04 it failed alone 1 of 3 and parked a finished item),
+   test_pages.Pages.test_opening_the_panel_says_updating_never_old_data (2), and the test_native one again. Per
+   DECISIONS ("A test waits for what it checks, never for a time, and holds on a busy Mac"; "A flaky test is a bug"):
    find each one's race, fix it for the right reason (a file written whole, a wait for the state it checks), and show
-   10 of 10 passes beside a full suite at TEST_JOBS=6; a failure that is the code's, not the test's, is fixed in the
-   code.
+   10 of 10 passes beside a full suite at TEST_JOBS=4; a failure that is the code's, not the test's, is fixed in the
+   code; one that cannot be made to hold is rewritten or deleted.
 2. **A PR with no ticket never shows "reading the ticket".** *(S · bug)* The maintainer, on accounts #158 ("fix(chart):
    spread replicas across nodes", no ticket key anywhere): the lock said "reviewing: step 2 of 6, Ticket · reading
    the ticket", "2. Ticket: Reads the story and its acceptance criteria · working, 0 actions so far", for a PR that

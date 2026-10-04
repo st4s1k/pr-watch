@@ -2,7 +2,7 @@
 // Its name and who joined, each side busy, idle or gone (Claude Code's own session list, bin/presence.py), the latest
 // message, the join line with Copy and Close; once closed, why. The card leaves an empty .chan box with data-chan.
 // Open channel, Send to channel on a finding and Send all to channel at the card's foot (bin/channelsend.py): a press
-// that opens a channel copies its join line at once. The page's esc, when, state, render, toast and copyText.
+// that opens a channel copies its join line at once. The page's esc, when, state, acted, render, toast and copyText.
 const channelUi = (() => {
   const {html, render: paint} = htmPreact;   // render(): the page's, after a press
   const JOINED = {"open session": () => "joined by review", "reopened": () => "joined by review, reopened with its memory",
@@ -64,7 +64,7 @@ const channelUi = (() => {
   async function press(button) {
     const key = button.dataset.chanOpen || button.dataset.chanSend, [repo, pr] = key.split("#");
     if (button.disabled) return;
-    button.disabled = true;
+    button.disabled = true; acted++;
     const id = button.dataset.id, sending = !!button.dataset.chanSend;
     const card = (state.myPrs || []).find(p => keyOf(p) === key) || {}, copies = !sending || opens(card.channel);
     const asked = api.post("/api/action", {action: sending ? "channel-send" : "channel-open", repo, pr: Number(pr), ...(id ? {id} : {})});

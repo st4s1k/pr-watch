@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A late read no longer puts back older cards
+- **Fixed** On a busy Mac a read of the page could come back after one asked later and draw its older cards over
+  the newer ones until the next read (seen: a My PRs card lost a channel's side it had just shown). The page now
+  numbers its reads and drops an answer older than the one it drew.
+- **Fixed** Open channel and Send to channel on a My PRs card: a read asked before the press no longer lands after
+  its answer and takes the channel's box away, as the other buttons already ensured.
+
 ## v1.72.1 · 2026-10-04
 
 ### An edit of only the title or description gets a short pass on the description, not a full review

@@ -35,15 +35,13 @@ Usage:
                                               model turn): exit 3, nothing posted, when the PR is not open, is your
                                               own, is Not reviewed (a rule), is claimed by another session, or has
                                               your live lock at its head;
-                                              else it claims the head, posts the lock, writes the status file
-                                              ("2 reading the ticket") and starts review-status.py on it, detached,
-                                              and prints the lock id, the review level and the verdicts it allows
-                                              (Comments only locks too; prwatch.pr_settings), the status file, the
-                                              settings a pass needs
-                                              (me, tickets_dir, repo_dir, reference_repos, ...), the PR's head and
-                                              base, its reviews and its threads. The status file is
-                                              <state_dir>/background/pr-watch-<repo>-<pr>/status (the one a
-                                              background session's prompt names); <status>.pass.json keeps the lock
+                                              else it claims the head, posts the lock, writes the status file ("2
+                                              reading the ticket"; no ticket named: Ticket skipped, "3 reading the
+                                              code"), starts review-status.py on it, detached, and prints the lock id,
+                                              the review level and the verdicts it allows, the status file, the settings
+                                              a pass needs, the PR's head, base and ticket, its reviews and threads. The
+                                              status file is <state_dir>/background/pr-watch-<repo>-<pr>/status (the one
+                                              a background session's prompt names); <status>.pass.json keeps the lock
                                               and the loop for end-pass.
     watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment|none] [--note <file>]
                                              [--conflicts <file,file>]
@@ -95,8 +93,8 @@ Usage:
     watch-prs.py self-start <repo> <pr> <session>
                                               the start of a private review of your own PR (My PRs; nothing goes
                                               to GitHub): exit 3 when it is not open or not yours; else it prints
-                                              the head, the base, the earlier findings and the findings file to
-                                              write (bin/selfreview.py).
+                                              the head, base and ticket, the earlier findings and the findings file
+                                              to write (bin/selfstart.py).
     watch-prs.py self-end <repo> <pr> <session> [--none]
                                               its end: the findings file read into the record the My PRs page
                                               shows (exit 1 and why, when it does not read: fix it and run it
@@ -151,6 +149,9 @@ import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import refs  # noqa: E402
 import selfreview  # noqa: E402
+import reviewsteps  # noqa: E402
+import selfstart  # noqa: E402
+import ticketkey  # noqa: E402
 
 
 def load(path):
@@ -601,9 +602,9 @@ def release_pass(config, repo, number, session):
 # Each action of a pass is a model turn (tokens and time); about 20 of one pass's were pr-watch's own steps.
 STATUS_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "review-status.py")
 LOCK_OFF = "Lock off: this review no longer holds the merge."
-SIDECARS = (".pass.json", ".steps.json", ".workflows", ".agents.json", ".interval", ".log")
+SIDECARS = (".pass.json", ".steps.json", reviewsteps.SKIPPED, ".workflows", ".agents.json", ".interval", ".log")
 TRIAGE = re.compile(r"\s*\*\*Triage\b")
-PR_FIELDS = "number,title,state,isDraft,author,headRefOid,headRefName,baseRefName,additions,deletions,changedFiles,url"
+PR_FIELDS = "number,title,body,state,isDraft,author,headRefOid,headRefName,baseRefName,additions,deletions,changedFiles,url"
 
 
 def pass_status(config, repo, number):
@@ -621,11 +622,12 @@ def status_args(repo, number, marker, status, folder):
     return [f"{repo['host']}/{repo['repo']}", str(number), str(marker), status] + ([folder] if folder else [])
 
 
-def remove(path):
-    try:
-        os.remove(path)
-    except OSError:
-        pass
+def remove(*paths):
+    for path in paths:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
 
 def after_update(repo, pr, mark, where=None):
@@ -719,21 +721,18 @@ def start_pass(config, repo, number, session):
         release(config, repo, number, session)
         print(f"not started: {prwatch.one_line(failure)}; claim released{left}")
         return 1
-    status = pass_status(config, repo, number)
-    os.makedirs(os.path.dirname(status), exist_ok=True)
+    status, ticket = pass_status(config, repo, number), ticketkey.in_pr(config, pr)
     prwatch.stop_status_loops(status)                    # an older pass's loop on this file, if one was left
-    for left in [status] + [status + suffix for suffix in SIDECARS]:
-        remove(left)
-    prwatch.write_text(status, "2 reading the ticket\n")   # whole: its loop and the dashboard read it
+    remove(status, *(status + suffix for suffix in SIDECARS))
+    reviewsteps.begin(status, ticketkey.skips(ticket))   # "2 reading the ticket"; no ticket named: Ticket skipped
     folder = session_folder(session)
     try:
         with open(status + ".log", "a") as log:
             loop = subprocess.Popen([sys.executable, STATUS_SCRIPT] + status_args(repo, number, marker, status, folder),
                                     stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                                     start_new_session=True)
-        running = f"running (pid {loop.pid})" + ("" if folder else ", without action counts: no log of this session "
-                                                                  "in ~/.claude/projects")
-        pid = loop.pid
+        running, pid = f"running (pid {loop.pid})" + ("" if folder else ", without action counts: no log of this "
+                                                                       "session in ~/.claude/projects"), loop.pid
     except OSError as failure:
         running, pid = f"not started: {prwatch.one_line(failure)}", None
     prwatch.write_json(status + ".pass.json", {"session": session, "repo": repo["name"], "pr": number, "head": head,
@@ -747,6 +746,7 @@ def start_pass(config, repo, number, session):
     print(f"head: {head} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files · draft: {'yes' if pr.get('isDraft') else 'no'}")
     print(f"repo: {full} ({repo['name']}) on {host} · me: {repo['me']}")
+    print(ticketkey.ticket_line(ticket, steps=True))
     held = load(prwatch.review_state_file(config, repo)).get(str(number)) or {}
     if (held.get("held") or held.get("clean")) and held.get("head") and held["head"] != head:
         line = after_update(repo, pr, held)
@@ -1095,7 +1095,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                     print(said[-1])
             except Exception as failure:
                 failed(f"final status not pushed: {prwatch.one_line(failure)}", "status", STATUS_HINT, "warning")
-        remove(status)
+        remove(status, status + reviewsteps.SKIPPED)
         if marker:
             try:
                 dismissed = prwatch.dismiss_reviews(repo, number, [{"id": marker}], LOCK_OFF)
@@ -1250,10 +1250,9 @@ def self_main(config, action, args):
     if len(args) not in (3, 4) or (action == "self-start" and len(args) != 3) \
             or (len(args) == 4 and args[3] != "--none"):
         sys.exit(f"usage: watch-prs.py {action} <repo> <pr> <session>" + (" [--none]" if action == "self-end" else ""))
-    repo, number = pr_args(config, args)
-    session = session_arg(args[2])
+    (repo, number), session = pr_args(config, args), session_arg(args[2])
     if action == "self-start":
-        code = selfreview.start_info(config, repo, number)
+        code = selfstart.start_info(config, repo, number)
         if code == 0:
             background.begun(config, session)
         sys.exit(code)

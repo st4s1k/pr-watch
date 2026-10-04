@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """A private review that holds after pr-watch's own rebase of your PR (bin/rebase.py): its record (bin/selfreview.py)
 moves to the new head when the patches are unchanged (carry()), or keeps what the rebase did so the next pass reads
-only what changed (rebased(); selfreview.after_rebase() says it at self-start). move() is the record's move to a new
+only what changed (rebased(); selfstart.after_rebase() says it at self-start). move() is the record's move to a new
 head with no pass, also for a push of the work the review read before it (bin/localreview.py)."""
 import os
 import sys
@@ -55,7 +55,7 @@ def move(repo, record, head, moved, carried):
 def rebased(config, repo, number, result):
     """pr-watch's Auto-rebase pushed result["newHead"] for result["head"] with the patches changed (or not compared):
     the record of that head keeps what the rebase did, so the private review the push gets reads only what changed
-    (selfreview.start_info()). Returns True when it was kept."""
+    (selfstart.start_info()). Returns True when it was kept."""
     path = selfreview.record_path(config, repo["name"], number)
     with locked(path):
         record = selfreview.read(config, repo["name"], number)

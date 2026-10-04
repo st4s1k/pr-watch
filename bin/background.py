@@ -158,6 +158,7 @@ import jobfiles  # noqa: E402
 import localreview  # noqa: E402
 import prwatch  # noqa: E402
 import refs  # noqa: E402
+import reviewsteps  # noqa: E402
 import selfreview  # noqa: E402
 
 SOURCE = "background reviews"                          # in the Errors panel
@@ -177,7 +178,8 @@ its values written in: no ;, &&, $(...) or VAR=value (the skill's "In a backgrou
 pr-watch's scripts, written exactly so in each call: {watch}, {review_status} and {refs}.
 Start the pass in one call: {watch} start-pass {repo} {pr} {session} (it claims the head, posts the lock, starts \
 the status loop and prints what the pass needs; exit 3: another session has it, or the PR is not for a pass: stop, \
-nothing was posted). Its "review level" and "verdict" lines say what this pass may post: keep to them.
+nothing was posted). Its "review level" and "verdict" lines say what this pass may post: keep to them. Its \
+"ticket" line names the PR's ticket; with none there is no ticket to read: review the PR against its description.
 End it in one call: {watch} end-pass {repo} {pr} {session} <the head start-pass printed> [--verdict \
 approve|request|comment, as its verdict line says] [--note <triage note file>] (the lock off, the verdict, the note, \
 the mark and the release).
@@ -2331,25 +2333,23 @@ def start_now(config):
 # ---------- what the dashboard shows ----------
 
 def progress(config, name):
-    """What a running pass's lock says, read here from the files it is made of (review-status.py): {step, of, name,
-    detail, waiting, actions (the running step's count the lock shows, or None), changedAt (when the status file or
-    the lock last changed here)}; None before the pass wrote its status file, or while it is half written."""
+    """What a running pass's lock says, read from the files it is made of: reviewsteps.card() with actions (the running
+    step's count the lock shows, or None) and changedAt (when the status file or the lock last changed here); None
+    before the pass wrote its status file, or while it is half written."""
     status = home(config, name, "status")
     try:                                                  # written while read, or gone at a new pass: nothing shown
-        step, detail, waiting = prwatch.read_review_status(status)
+        said = reviewsteps.card(status)
         changed = os.path.getmtime(status)
         shown = load(status + ".steps.json", {}).get("shown")
         if isinstance(shown, dict):
             changed = max(changed, os.path.getmtime(status + ".steps.json"))
     except (OSError, ValueError):
         return None
-    if step is None and not detail:
+    if not said:
         return None
-    actions = shown.get("actions") if isinstance(shown, dict) and step is not None and shown.get("step") == step else None
-    return {"step": step, "of": len(prwatch.REVIEW_STEPS), "name": prwatch.REVIEW_STEPS[step - 1][0] if step else None,
-            "detail": detail[:120], "waiting": waiting[:120] or None,
-            "actions": actions if isinstance(actions, int) else None,
-            "changedAt": stamp(datetime.fromtimestamp(changed, timezone.utc))}
+    count = shown.get("actions") if isinstance(shown, dict) and shown.get("step") == said["step"] else None
+    return dict(said, actions=count if isinstance(count, int) and said["step"] is not None else None,
+                changedAt=stamp(datetime.fromtimestamp(changed, timezone.utc)))
 
 
 def listing(config):

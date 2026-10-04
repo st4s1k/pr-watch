@@ -206,7 +206,7 @@ class PassCommands(unittest.TestCase):
             self.assertIn(said, out)
         self.assertEqual(self.claim_files(), ["api.215.2150000.json"])
         with open(self.status) as source:
-            self.assertEqual(source.read(), "2 reading the ticket\n")
+            self.assertEqual(source.read(), "3 reading the code\n", "no ticket named: its step is skipped")
         loop = subprocess.run(["ps", "-o", "command=", "-p", str(kept["pid"])], capture_output=True, text=True).stdout
         self.assertIn(f"review-status.py github.com/acme/api 215 {kept['marker']} {self.status} "
                       f"{self.box.home}/.claude/projects/-work-api/session-a", loop, "detached, with the session's log")
@@ -243,10 +243,53 @@ class PassCommands(unittest.TestCase):
                      "released api PR 215"):
             self.assertIn(said, ended.stdout)
 
+    def lock_bodies(self, marker):
+        return [m["fields"]["body"] for m in self.posted()
+                if m["method"] == "PUT" and m["path"] == f"repos/acme/api/pulls/215/reviews/{marker}"]
+
+    def test_a_pr_that_names_no_ticket_never_shows_reading_the_ticket(self):
+        """The maintainer, on a PR with no ticket key anywhere: the lock said "step 2 of 6, Ticket · reading the
+        ticket", and the finished one "4 steps done, 2 skipped". Its Ticket step is skipped, with why, from the first
+        status on, and the finished table says why each step was skipped."""
+        none = "no ticket named in the branch, title or description"
+        self.box.repo("acme/api", lambda d: next(p for p in d["prs"] if p["number"] == 215).update(
+            headRefName="readme-typo", body="Fixes a typo. UTF-8 only, SHA-256 sums unchanged."))
+        out, kept = self.start()
+        self.assertIn(f"ticket: none, {none}: there is no ticket to read; review the PR against its description", out)
+        with open(self.status) as source:
+            self.assertEqual(source.read(), "3 reading the code\n")
+        with open(self.status + ".skipped.json") as source:
+            self.assertEqual(json.load(source), {"2": {"short": "no ticket", "why": none}})
+        first = self.box.wait_for(lambda: self.lock_bodies(kept["marker"]))
+        self.assertTrue(first, "the loop pushed the lock")
+        self.assertIn("reviewing: step 3 of 6, Code\n\n\U0001F7E9\U0001F7E9\U0001F7E8\u2B1C\u2B1C\u2B1C reading the code",
+                      first[0], "the bar counts the skipped step as done")
+        self.assertIn(f"| 2. Ticket | Reads the story and its acceptance criteria | $\\color{{gray}}{{\\textsf{{skipped: "
+                      f"{none}}}}}$ |", first[0])
+        self.assertNotIn("reading the ticket", first[0])
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--no-mark")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        [final] = [body for body in self.lock_bodies(kept["marker"]) if "reviewed:" in body]
+        self.assertIn("| 2. Ticket | Reads the story and its acceptance criteria | $\\color{gray}{\\textsf{skipped: "
+                      "no ticket}}$ |", final)
+        self.assertNotIn("{skipped}", final, "never a bare skipped")
+
+    def test_a_ticket_key_only_in_the_branch_counts(self):
+        self.box.edit_config(lambda c: c.update(jira_team="ABC-Owls"))
+        self.box.repo("acme/api", lambda d: next(p for p in d["prs"] if p["number"] == 215).update(
+            headRefName="feature/abc-12-readme", body="No key here."))
+        out, _ = self.start()
+        self.assertIn("ticket: ABC-12 (named in the branch)", out)
+        with open(self.status) as source:
+            self.assertEqual(source.read(), "2 reading the ticket\n")
+        self.assertFalse(os.path.exists(self.status + ".skipped.json"))
+
     def test_the_running_step_s_count_moves_on_the_card_at_once_and_on_the_lock_at_most_every_20_s(self):
         """The maintainer: "it is usually 0 actions so far or done N actions, doesn't show intermediary in process
         states". The card reads steps.json: it follows every look of the loop; the lock follows a count alone at most
         every 20 s, a new step at once."""
+        self.box.repo("acme/api", lambda d: next(p for p in d["prs"] if p["number"] == 215).update(
+            headRefName="ABC-12-readme"))                   # a ticket named: the pass starts at step 2
         now = os.path.join(self.box.tmp, "now")
         with open(now, "w") as out:
             out.write(at()["PR_WATCH_NOW"])
@@ -718,7 +761,7 @@ class ReviewLevels(unittest.TestCase):
         self.assertEqual((lock["path"], lock["fields"]["event"], lock["fields"]["body"], lock["fields"]["commit_id"]),
                          ("repos/acme/api/pulls/215/reviews", "REQUEST_CHANGES", "reviewing: starting.", HEAD))
         [refresh] = [m for m in self.posted() if m["method"] == "PUT" and m["path"] == lock_path][:1]
-        self.assertIn("reviewing: step 2 of 6", refresh["fields"]["body"])
+        self.assertIn("reviewing: step 3 of 6", refresh["fields"]["body"])
         before = len(self.posted())
         for verdict in ("approve", "request"):
             refused = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", verdict)
@@ -3811,6 +3854,30 @@ class SelfReviewRecord(unittest.TestCase):
                 done, said = selfreview.end(config, repo, 199)
             self.assertEqual(done, code, said)
         self.assertEqual(selfreview.read(config, "api", 199)["head"], MINE)
+
+    def test_self_start_says_when_the_pr_names_no_ticket_and_the_record_keeps_it(self):
+        """A private review of a PR that names no ticket is told there is none to read (review it against its
+        description); the record keeps it, for the card's "no ticket". A key in the title is the ticket."""
+        import selfreview
+        box = Sandbox()
+        self.addCleanup(box.close)
+        config, repo = {"state_dir": box.state}, dict(self.REPO, me="octo-reviewer")
+
+        def review():
+            started = box.run(WATCH + ["self-start", "api", "199", "session-a"])
+            self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+            prwatch.write_json(selfreview.draft_path(config, "api", 199), {"head": MINE, "findings": []})
+            with mock.patch.object(prwatch, "log_action"):
+                self.assertEqual(selfreview.end(config, repo, 199)[0], 0)
+            return started.stdout, selfreview.read(config, "api", 199)
+        said, record = review()
+        self.assertIn("ticket: none, no ticket named in the branch, title or description: there is no ticket to "
+                      "read; review the PR against its description", said)
+        self.assertIs(record.get("noTicket"), True)
+        box.repo("acme/api", lambda d: next(p for p in d["prs"] if p["number"] == 199).update(title="ABC-7: mine"))
+        said, record = review()
+        self.assertIn("ticket: ABC-7 (named in the title)", said)
+        self.assertNotIn("noTicket", record)
 
     def test_the_list_lets_it_read_github_and_write_only_its_findings(self):
         import selfreview

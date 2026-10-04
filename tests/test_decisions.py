@@ -398,6 +398,47 @@ class WhatTheReviewDid(unittest.TestCase):
             self.assertEqual(background.listing(dict(config, repos=[], auto_review={}))["running"], ["api#7"],
                              "a status file it cannot read never hides the pass")
 
+    def test_a_skipped_step_says_why_from_the_first_status_to_the_finished_table(self):
+        """A PR that names no ticket: its Ticket step is skipped from the start (start-pass, bin/ticketkey.py), grey
+        with why on the running lock, counted as done in the bar, "no ticket" on the card; the finished table says why
+        each step was skipped, never a bare "skipped" (the maintainer: the lock said "reading the ticket" for a PR
+        with no ticket, the finished one only "4 steps done, 2 skipped")."""
+        import background
+        import reviewsteps
+        import ticketkey
+        state, name = self.folder, "pr-watch-api-7"
+        self.folder = os.path.join(state, "background", name)
+        os.makedirs(self.folder)
+        calls, starts = self.calls()
+        starts = {3: starts[3], 4: starts[4], 6: starts[6]}            # no Ticket step, no Comments step
+        session, status = self.pass_log(calls[:4] + calls[6:13] + calls[15:], {3: 4, 4: 9, 6: 11})
+        reviewsteps.begin(status, ticketkey.skips(ticketkey.find("readme-typo", "Fix a typo", "UTF-8 only")))
+        with open(status) as source:
+            self.assertEqual(source.read(), "3 reading the code\n")
+        none = "no ticket named in the branch, title or description"
+        self.assertEqual(reviewsteps.skipped(status), {2: {"short": "no ticket", "why": none}})
+        body = status_body(status, session)
+        self.assertIn("### \U0001F7E1 reviewing: step 3 of 6, Code\n\n\U0001F7E9\U0001F7E9\U0001F7E8\u2B1C\u2B1C\u2B1C "
+                      "reading the code", body)
+        self.assertIn(f"| \u26AA | 2. Ticket | Reads the story and its acceptance criteria | "
+                      f"$\\color{{gray}}{{\\textsf{{skipped: {none}}}}}$ |", body)
+        card = background.progress({"state_dir": state}, name)
+        self.assertEqual((card["step"], card["name"], card["detail"]), (3, "Code", "no ticket · reading the code"))
+        with open(status, "w") as out:
+            out.write("2 reading the description\n")                  # the session wrote 2 all the same
+        self.assertEqual(reviewsteps.read(status)[0], 3, "a skipped step is never the one it is on")
+        self.assertIn("reviewing: step 3 of 6, Code", status_body(status, session))
+        with open(status, "w") as out:
+            out.write("6 posting the verdict\n")
+        final = status_body(status, session, final=True)
+        self.assertTrue(final.startswith("### \U0001F7E2 reviewed: 4 steps done, 2 skipped · Finished"), final)
+        self.assertIn("| 2. Ticket | Reads the story and its acceptance criteria | "
+                      "$\\color{gray}{\\textsf{skipped: no ticket}}$ |", final)
+        self.assertIn("| 5. Comments | Posts one comment per problem, on its line, with a fix | "
+                      "$\\color{gray}{\\textsf{skipped: nothing posted}}$ |", final)
+        self.assertNotIn("{skipped}", final, "never a bare skipped")
+        self.assertIn("$\\color{green}{\\textsf{done, 4 actions}}$", final, "the lock step, before the loop began")
+
     def test_an_earlier_pass_in_the_same_session_is_not_counted(self):
         """A session a person opened may review one PR after another: step 1 begins after the last pass's end."""
         before = [("Read", {"file_path": os.path.join(self.checkout, "before.java")}),
@@ -555,6 +596,45 @@ class WhatTheReviewDid(unittest.TestCase):
             self.assertTrue(prwatch.is_finished_lock(body))
         self.assertFalse(prwatch.is_finished_lock("### \U0001F7E1 reviewing: step 2 of 6, Ticket"))
         self.assertFalse(prwatch.is_finished_lock("I reviewed: the footer breaks."))
+
+
+class TicketKey(unittest.TestCase):
+    """Which ticket a PR names (bin/ticketkey.py): a Jira key in its branch, title or description, the team's own
+    first; none: the review has no ticket to read."""
+
+    def test_the_team_s_key_first_in_any_case_then_any_jira_key(self):
+        import ticketkey
+        named = ticketkey.find
+        self.assertEqual(ticketkey.team_key("ABC-Owls"), "ABC")
+        self.assertIsNone(ticketkey.team_key(" Owls "), "a team name with no key in it")
+        self.assertIsNone(ticketkey.team_key("Platform team"))
+        self.assertIsNone(ticketkey.team_key(""))
+        self.assertEqual(named("feature/abc-3894-spread", "Spread replicas", "", "ABC-Owls"), ("ABC-3894", "branch"),
+                         "a key only in the branch counts, lower case too")
+        self.assertEqual(named("fix", "OPS-7: spread replicas (ABC-12)", "", "ABC-Owls"), ("ABC-12", "title"),
+                         "the team's own key before another")
+        self.assertEqual(named("fix", "Spread replicas", "Story: OPS-7", "ABC-Owls"), ("OPS-7", "description"))
+        self.assertEqual(named("feature/ops-12-fix", "Spread replicas", ""), ("OPS-12", "branch"),
+                         "a lower-case key where a part of the branch starts, with no team set")
+        self.assertEqual(named("ops-12", "Spread replicas", "", "ABC-Owls"), ("OPS-12", "branch"))
+        for branch in ("renovate/node-18.x", "fix-2-typo", "release-1.4", "hotfix/java-21", "spread-replicas-2"):
+            self.assertIsNone(named(branch, "Spread replicas", ""), branch)
+        self.assertIsNone(named("fix/chart", "fix(chart): spread replicas across nodes; upgrade to JDK-21 (JEP-444)",
+                                "UTF-8 output, SHA-256 sums, RFC-7231, CVE-2024-1234, GHSA-4374-p667-p6c8, GH-123, PR-12. "
+                                "ABC-12x is no key.", ""), "ids of other things")
+        self.assertEqual(named(None, None, None), None)
+        self.assertEqual(ticketkey.in_pr({"jira_team": "ABC-Owls"}, {"headRefName": "x/abc-9", "title": "t", "body": None}),
+                         ("ABC-9", "branch"))
+        self.assertEqual(ticketkey.ticket_line(("ABC-9", "branch")), "ticket: ABC-9 (named in the branch)")
+        self.assertEqual((ticketkey.skips(("ABC-9", "branch")), list(ticketkey.skips(None))), ({}, ["Ticket"]))
+
+    def test_the_sessions_prompts_say_what_to_do_without_a_ticket(self):
+        import background
+        import selfreview
+        self.assertIn('Its "ticket" line names the PR\'s ticket; with none there is no ticket to read: review the PR '
+                      "against its description.", background.PROMPT)
+        self.assertIn("(it prints the head, the base, the ticket, the earlier findings and the file to write). With no "
+                      "ticket named there is no ticket to read: review the PR against its description.", selfreview.PROMPT)
 
 
 class Turns(unittest.TestCase):

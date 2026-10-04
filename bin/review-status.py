@@ -16,6 +16,7 @@ Usage (run in the background, keep the task id):
                         at every change; rm it to stop. The number picks the row of REVIEW_STEPS marked working;
                         rows before it are done, rows after it waiting.
 <status-file>.interval  optional: seconds between heartbeats, overrides the computed value.
+<status-file>.skipped.json  optional: the steps the pass skips from its start, with why (bin/reviewsteps.py).
 <status-file>.agents.json  optional: {"<agent label>": ["short name", "what it does"]}, written by the
                         session when it launches a workflow. Labels "verify:<lens>:<n>" and "critic"
                         get a description without an entry. Never put a finding's text here: the
@@ -69,6 +70,8 @@ no_lock = marker == "-"                                 # a pass without a lock 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
+import reviewsteps  # noqa: E402
+from reviewsteps import REVIEW_STEPS, DONE, WORKING, coloured, plural, step_state  # noqa: E402
 if repo.count("/") == 2:
     os.environ["GH_HOST"], repo = repo.split("/", 1)
 else:
@@ -86,7 +89,6 @@ wf_dir = os.path.join(session_dir, "subagents", "workflows") if session_dir else
 transcript = session_dir + ".jsonl" if session_dir else None
 dry_run = os.environ.get("DRY_RUN") == "1"
 
-REVIEW_STEPS = prwatch.REVIEW_STEPS
 PHASE_NAMES = {"Find": "Looking for problems", "Verify": "Checking each finding", "Critic": "Looking for gaps"}
 
 
@@ -374,14 +376,6 @@ def fold(summary, inner, is_open=False):
             f"</dd></dl>\n</details>")
 
 
-def step_state(number, steps, current):
-    """The words of a step's state: "done, 11 actions", "working, 6 actions so far"."""
-    count = len(steps.get(number, []))
-    if number == current:
-        return f"working, {plural(count, 'action')} so far"
-    return f"done, {plural(count, 'action')}"
-
-
 def actions_fold(steps, current=None, limit=MAX_ROWS):
     """The folded "What the review did": one fold per step that had actions, the running step's open."""
     parts = []
@@ -402,44 +396,6 @@ def within_limit(build):
         if len(body) <= BODY_LIMIT:
             return body
     return body
-
-
-def read_status():
-    """Line 1: "<step number> <what is happening>". Line 2, optional: what the pass is waiting for."""
-    return prwatch.read_review_status(status)
-
-
-DONE, WORKING, WAITING = "\U0001F7E2", "\U0001F7E1", "\u26AA"          # green, yellow, white circles
-BAR_DONE, BAR_WORKING, BAR_WAITING = "\U0001F7E9", "\U0001F7E8", "\u2B1C"  # green, yellow, white squares
-
-
-def coloured(text, colour):
-    """Real coloured text: GitHub strips style/color HTML but renders math, and \\color works in math."""
-    return f"$\\color{{{colour}}}{{\\textsf{{{text}}}}}$"
-
-
-def steps_table(current, steps):
-    """The six steps while a pass runs; `steps`: per_step() of the session log so far ({} without one)."""
-    lines = ["| | Step | What it does | State |", "|---|---|---|---|"]
-    for number, (name, what) in enumerate(REVIEW_STEPS, start=1):
-        if number < current:
-            state = step_state(number, steps, current) if number in steps else "done"
-            lines.append(f"| {DONE} | {number}. {name} | {what} | {coloured(state, 'green')} |")
-        elif number == current:
-            state = step_state(number, steps, current) if number in steps else "working"
-            lines.append(f"| {WORKING} | **{number}. {name}** | **{what}** | {coloured(state, 'orange')} |")
-        else:
-            lines.append(f"| {WAITING} | {number}. {name} | {what} | {coloured('waiting', 'gray')} |")
-    return "\n".join(lines)
-
-
-def headline(current, detail, waiting=""):
-    wait_line = f"\n\n\u23F3 **Waiting for:** {waiting}" if waiting else ""
-    if current is None:
-        return f"### {WORKING} reviewing: {detail}{wait_line}"
-    name = REVIEW_STEPS[current - 1][0]
-    bar = BAR_DONE * (current - 1) + BAR_WORKING + BAR_WAITING * (len(REVIEW_STEPS) - current)
-    return f"### {WORKING} reviewing: step {current} of {len(REVIEW_STEPS)}, {name}\n\n{bar} {detail}{wait_line}"
 
 
 def attached_runs():
@@ -703,10 +659,6 @@ def save_starts(starts, shown=None):
         pass
 
 
-def plural(count, word):
-    return f"{count} {word}" if count == 1 else f"{count} {word}s"
-
-
 def final_body(moment):
     """One line, the rest folded: the steps table, and under it the folded "What the review did"."""
     began = load_starts()
@@ -714,30 +666,19 @@ def final_body(moment):
     log = SessionLog(transcript)
     calls_now = log.calls()
     try:
-        current, _, _ = read_status()       # the step the session is on now, even if the loop missed it
+        current, _, _ = reviewsteps.read(status)   # the step the session is on now, even if the loop missed it
         if current is not None and current not in began:
             began[current] = calls_now
     except OSError:
         pass
-    first_seen = min(began, default=len(REVIEW_STEPS) + 1)
     steps = per_step(log.listed, began, log.refused) if transcript and saved else {}
-    rows = ["| | Step | What it does | State |", "|---|---|---|---|"]
-    for number, (name, what) in enumerate(REVIEW_STEPS, start=1):
-        if number in steps:
-            state = step_state(number, steps, None)
-        elif number < first_seen or number in began:
-            state = "done"          # happened before the loop started, or no session log to count in
-        else:
-            state = "skipped"       # this pass never entered the step
-        rows.append(f"| {DONE if state != 'skipped' else WAITING} | {number}. {name} | {what} | "
-                    f"{coloured(state, 'green' if state != 'skipped' else 'gray')} |")
-    skipped = sum("skipped" in row for row in rows)
+    table, skipped = reviewsteps.final_table(steps, began, reviewsteps.skipped(status))
     title = (f"all {len(REVIEW_STEPS)} steps done" if not skipped
              else f"{len(REVIEW_STEPS) - skipped} steps done, {skipped} skipped")
     total = sum(len(done) for done in steps.values())
     summary = f"<b>Steps and what the review did</b> ({plural(total, 'action')})" if total else "<b>Steps</b>"
     return within_limit(lambda limit: f"### {DONE} reviewed: {title} · Finished {clock(moment)}\n\n" + fold(
-        summary, "\n".join(rows) + (f"\n\n{actions_fold(steps, None, limit)}" if total else "")))
+        summary, table + (f"\n\n{actions_fold(steps, None, limit)}" if total else "")))
 
 
 if final:
@@ -753,14 +694,14 @@ if final:
         print(f"final status pushed; finished {moment:%Y-%m-%dT%H:%M:%SZ}")
     sys.exit(0)
 
-session_log = SessionLog(transcript)
+session_log, skips = SessionLog(transcript), reviewsteps.skipped(status)
 calls_at_start = load_starts()                  # a restarted loop keeps the counts of the steps before it
 last_key, next_at, last_push, pushed_shown, saved_shown, tables_at = None, 0.0, None, None, False, 0.0
 limit = quiet_limit()
 quiet, looked, last_moved, misses, retry_at = 0.0, prwatch.clock().timestamp(), activity(), 0, 0.0
 while os.path.exists(status):
     try:
-        current, detail, waiting = read_status()
+        current, detail, waiting = reviewsteps.read(status)
     except OSError:
         break
     calls_now = session_log.calls()
@@ -794,9 +735,9 @@ while os.path.exists(status):
                             or now >= next_at or (shown != pushed_shown and since >= COUNT_PUSH)):
 
         def running_body(limit):
-            body = headline(current, detail, waiting)
+            body = reviewsteps.headline(current, detail, waiting, skips)
             if current is not None:
-                body += "\n\n" + steps_table(current, steps)
+                body += "\n\n" + reviewsteps.steps_table(current, steps, skips)
                 done = actions_fold(steps, current, limit)
                 body += f"\n\n{done}" if done else ""
             if workflows:

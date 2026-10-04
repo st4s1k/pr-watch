@@ -62,7 +62,8 @@ user is leaving themselves comments".
   findings are carried over to the new head.) When the title or description changed since the last review, it says
   so: check each earlier finding about them against the new text (`gh pr view`).
 - **Method:** §3 and §4 as in a normal pass: read the ticket (the files already in `tickets_dir`; nothing is
-  written there), then the whole files; find, disprove, check it is not a decision already taken. Skip §1 (the
+  written there; self-start's `ticket: none` line: the PR names no ticket, so there is none to read: review it
+  against its description), then the whole files; find, disprove, check it is not a decision already taken. Skip §1 (the
   gates are for others' PRs), §2, §5 to §8: no posting, no verdict, no record in `tickets_dir`.
 - **Write one file, the findings file self-start named** (the Write tool), and nothing else anywhere:
 
@@ -294,7 +295,9 @@ The start, in one call. First a record of this head: the Grep tool, pattern `PR 
 `**/WORK.md` (not the shell `grep` of §1). Then `start-pass`: the gates (not open, your own: exit 3), the claim
 (exit 3: another session holds it), the second guard (your live lock at this head: exit 3), the lock, the status
 file (`2 reading the ticket`) and its loop, started by itself. It prints what the pass needs: `<head>` (the whole `head:` value, for end-pass), `<marker-id>`,
-the status file, your login, `tickets_dir`, `reference_repos`, the PR's branch, base and size, its reviews (your
+the status file, your login, `tickets_dir`, `reference_repos`, the PR's branch, base and size, its `ticket:` (the
+key the branch, title or description names; `none`: there is no ticket to read, step 2 is skipped from the start
+and the status file says `3 reading the code`: never write `2`, and review the PR against its description), its reviews (your
 stale change requests among them, §7) and its threads. Exit 3: stop, nothing was posted; any other non-zero exit:
 stop and say why. The re-check before every post is a call of its own; post only after it printed `OPEN`. Then the
 reference repos and the ticket.
@@ -452,7 +455,8 @@ power-on | notify-on | notify-off | notify-test | events | log`.
 
 ## 3. Read the ticket, then the whole files
 
-Use the `jira-ticket` skill for the ticket and its parent. Sub-task descriptions usually export
+Use the `jira-ticket` skill for the ticket and its parent; start-pass's `ticket:` line names it (`none`: no ticket to
+read, step 2 skipped). Sub-task descriptions usually export
 empty; scope comes from the parent story's ACs. Never infer an AC from a PR title. If Jira is
 unreachable, say so in the record and mark verdicts unknown.
 
@@ -696,7 +700,7 @@ runs.
   "checking each finding section should be smaller").
 
 `start-pass` writes the status file (`$STATUS`: the path it prints, the same one a background session's prompt
-names), `2 reading the ticket`, and starts the loop, detached; rewrite the file with the Write tool at every change.
+names), `2 reading the ticket` (no ticket named: step 2 skipped, `3 reading the code`), and starts the loop, detached; rewrite the file with the Write tool at every change.
 By hand: write it first, then start the loop with `run_in_background` right after the lock and keep its task id. The
 last argument is the session dir (`~/.claude/projects/<project>/<session-id>`: its .jsonl log and workflows):
 

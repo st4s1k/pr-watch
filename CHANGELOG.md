@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.70.1 · 2026-10-04
 
 ### The tests that failed more than once on 2026-10-03 pass every time
 - **Fixed** A reviewing card could step back (Reviewing · 3/6 after 4/6) and stay there until the review's next

@@ -715,6 +715,24 @@ shipped is in `CHANGELOG.md`.
   suite names each failed test and its first error line in queue.log.
   Why: 39 suite runs in two days needed a rerun of about 10 min each, all for tests that passed alone (the maintainer
   agreed to fix them, 2026-10-03).
+- **Words and logic are tested as plain functions; a server, tmux and Chrome only for what needs them.** What a card,
+  a line or a question says, an order, a decision: the test calls the function that makes it, with no install,
+  server, browser or tmux (milliseconds). A browser test only for what only a browser shows (layout, a click, a
+  colour, a theme), and one wiring test per part. Existing tests move down as their part moves out (the move-outs).
+  Why: the maintainer: "gotta fix the flakiness and the speed, there should be some philosophies around app
+  development and testing that focus on that", then "ok" to the test pyramid and "functional core, imperative shell":
+  on 2026-10-04, 993 tests took 8 s each on average, a page test 19 s; nearly every test installed the app and
+  started a server.
+- **The suite has a budget, held by counts, not by the clock.** A full run counts its installs, server starts and
+  Chrome starts; a ratchet in `tests/architecture.json` lets them only go down. Its time goes into queue.log for each
+  run; the goal is 10 min at 4 jobs.
+  Why: the same "ok"; a limit on the clock fails on a busy Mac, a flake of its own; the counts are the same on any
+  Mac.
+- **A flaky test is a bug: queued the same day, then fixed or deleted.** A test that fails in the full run and
+  passes 3 of 3 alone does not block the release (the runner ships and names it in flaky.log) and becomes an S · bug
+  queue item at once; a test flaky a second time is rewritten or deleted, never retried around.
+  Why: the same "ok" (Martin Fowler, "Eradicating Non-Determinism in Tests"): the last five full runs on 2026-10-04
+  failed, mostly on tests that passed alone, and the same tests kept failing.
 - **Full test runs happen in a frozen copy (`../pr-watch-test`); building goes on in `../pr-watch-dev`.**
   Why: the full run takes minutes; the build should not wait for it, and edits must not change the files under test.
 - **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.
@@ -831,9 +849,10 @@ shipped is in `CHANGELOG.md`.
   component is not done without its states there; mockups and docs pictures can come from it.
   Why: the maintainer: "you're fluent in HTML/CSS so previews, mockups, features, are a strong forte here".
 - **The queue runner builds the queue, one fresh session per item** (`~/Workspace/pr-watch-tools/run-queue.sh`, in
-  tmux): a session builds and commits; the script runs the full suite (6 jobs), pushes and releases, without tokens;
+  tmux): a session builds and commits; the script runs the full suite (4 jobs), pushes and releases, without tokens;
   the next item builds while the one before is tested; a lost network waits and retries. Every session and helper
   runs on Opus. A usage gate pauses builds while the week's use runs 15 points ahead of the calendar. Other Claude
   sessions' edits to the installed skills are brought into the repo first, made neutral.
   Why: the maintainer wanted work "done" while away, usage kept down ("more conservative on the token usage"), no
   Sonnet ("I don't trust sonnet"), and edits from other sessions kept ("pay attention to that in the process").
+  4 jobs, not 6, since 2026-10-04 (the maintainer: "yes"): at 6 the load reached 70 and Chrome timed out.

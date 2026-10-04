@@ -14,7 +14,7 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     the title and description it read; none in a record from before: unchanged), "reviewedAt",
                     "summary", "findings": [{"id", "file", "line", "where", "problem", "fix", "link" (the line on
                     GitHub at that head; the PR for one about its description), "since": "new"|"earlier", "mark":
-                    ""|"done"|"not relevant", "why" (one line under it), "markBy": "you" (set on the card: final)}],
+                    ""|"done"|"not relevant"|"fixed locally", "why" (a line under it), "markBy": "you" (final)}],
                     "branch" and "title" (the PR's head branch and title it read: bin/channelhint.py finds the PR of a
                     session's branch), "fixed": [the earlier findings this head fixed: id, file, line, where,
                     problem, link (at the last head that named it)],
@@ -22,16 +22,15 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     "textSeen" (the newest title and description hash it put in line for a pass, at the same head;
                     kept by a pass of that head that read an older one),
                     "carried" ({"from", "main", "base", "at"}: pr-watch's Auto-rebase moved the PR with its patches
-                    unchanged, and the record with it: selfcarry.carry()), "rebase" ({"from", "to", "main", "base",
-                    "oldBase", "patches"}: its rebase changed the patches, or could not compare them: the next pass
-                    reads only what changed: selfcarry.rebased())}
+                    unchanged, and the record with it: selfcarry.carry(); "local": bin/localreview.py, as "local"),
+                    "rebase" ({"from", "to", "main", "base", "oldBase", "patches"}: its rebase changed the patches, or
+                    could not compare them: the next pass reads only what changed: selfcarry.rebased())}
     <pr>.seen.json  {"head"}: the newest head the watcher saw on a PR of yours never reviewed here (once per head)
 An earlier finding the pass does not name again (neither "earlier" of a finding nor in "fixed") counts as fixed: the
-review did not find it at this head. A finding that is still there keeps its id and your mark. A pass that leaves
-open findings opens the PR's channel by itself (bin/channelauto.py).
-With automatic review on, every PR of yours (a draft too) is reviewed here, and again after each push or edit of its
-title or description (news()):
-decided as an event (the working hours, the size and daily limits, its repo's Auto review), and counted then.
+review did not find it at this head. A finding that is still there keeps its id and your mark (fixed locally: open
+again). A pass that leaves open findings opens the PR's channel by itself (bin/channelauto.py). With automatic review
+on, every PR of yours (a draft too) is reviewed here, and again after each push or edit of its title or description
+(news()): decided as an event (the working hours, the size and daily limits, its repo's Auto review), counted then.
 """
 import hashlib
 import json
@@ -46,7 +45,8 @@ import prwatch  # noqa: E402
 from filelock import locked  # noqa: E402
 
 FOLDER = "self-review"
-MARKS = ("", "done", "not relevant")
+LOCALLY = "fixed locally"                              # read in your checkout, not pushed (bin/localreview.py)
+MARKS = ("", "done", "not relevant", LOCALLY)
 WHERE = ("description", "title")                       # a finding not in a file: about the PR's own text
 PROMPT = """Review your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass, then stop. \
 pr-watch started this session in the background (tmux session {name}); its session id is {session}.
@@ -166,8 +166,8 @@ def merge(repo, number, old, draft, now):
             raise ValueError("each finding needs a problem")
         before = earlier.get(item.get("earlier")) if isinstance(item.get("earlier"), str) else None
         if before and before["id"] not in kept:
-            key, mark, since = before["id"], before.get("mark") or "", "earlier"
-            kept_too = {field: before[field] for field in ("why", "markBy") if before.get(field)}   # markBy: yours, final
+            key, mark, since = before["id"], before.get("mark") or "", "earlier"   # fixed locally, still there: open
+            kept_too = {} if mark == LOCALLY else {field: before[field] for field in ("why", "markBy") if before.get(field)}
             kept.add(key)
         else:
             count += 1
@@ -181,7 +181,7 @@ def merge(repo, number, old, draft, now):
             line = 0
         findings.append({"id": key, "file": path, "line": line or None, **({"where": where} if where else {}),
                          "problem": text(item.get("problem"), 2000), "fix": text(item.get("fix"), 4000),
-                         "since": since, "mark": mark, **kept_too,
+                         "since": since, "mark": "" if mark == LOCALLY else mark, **kept_too,
                          "link": line_link(repo, head, path, line) if path else prwatch.pr_url(repo, number)})
     fixed = [{key: item.get(key) for key in ("id", "file", "line", "where", "problem", "link")
               if key not in ("link", "where") or item.get(key)}
@@ -387,12 +387,12 @@ def allowed_tools(config, repo_name, spelled, here):
 def channel_tools(config, spelled):
     """What a review needs to answer on its PR's channel (Open channel on its card: bin/channel.py): editing the
     channel files Open channel writes (CHANNEL-REVIEW-*.md) only, the watch as pr-watch's one command (channel.py
-    watch, run by Monitor: without it no reply reaches the session), the time for a message's header and the marks
-    (selfmark.py), as bin/channeljoin.py spells them."""
+    watch, run by Monitor: without it no reply reaches the session), the time for a message's header, the marks
+    (selfmark.py) and the read of your fixes before the push (localreview.py), as bin/channeljoin.py spells them."""
     here = os.path.dirname(os.path.abspath(__file__))
     channels = os.path.join(config["state_dir"], "channels")
     return (["Monitor", "TaskStop", "ToolSearch", "Bash(date)", "Bash(date *)", f"Edit(/{channels}/CHANNEL-REVIEW-*.md)"]
-            + [f"Bash({start} {what}*)" for script, what in (("channel.py", "watch "), ("selfmark.py", ""))
+            + [f"Bash({start} {what}*)" for script, what in (("channel.py", "watch "), ("selfmark.py", ""), ("localreview.py", ""))
                for start in spelled(os.path.join(here, script))])
 
 

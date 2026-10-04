@@ -8,6 +8,21 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Review before the push: the reviewer reads your local changes through the channel, you push once
+- **Added** When the session that fixes your PR says "fixed locally" in its channel (or Auto-fix staged the fix), the
+  review reads that work in your checkout, against the head it reviewed, and answers per finding: git status, the
+  commits since that head and the diff, read only (nothing written there, not even the index), and only in the folder
+  the channel names: a clone of the repo on the PR's branch, where pr-watch's hook told a session, else the repo's
+  folder from Settings.
+- **Added** A finding the review sees fixed there is marked **Fixed locally** on the card; Done comes with the push. A
+  new finding goes only on a line your work changed. Once nothing is left open the channel closes with "ready to push"
+  and the card says **Ready to push**.
+- **Added** A push of exactly the change the review read needs no new review: the review moves to the new head
+  ("reviewed before the push") and the findings fixed locally are Done, also with automatic review off. A push with
+  anything else in it (more changes, other spacing, a rebase) is reviewed again.
+- **Changed** A new review that still finds a finding marked fixed locally opens it again; so does an Auto-rebase
+  that carries the review over.
+
 ### Findings reach your Claude session in the repo by themselves: no copying from PR Watch
 - **Added** A private review of your PR that leaves open findings opens the PR's channel by itself, as Open channel
   does (one per PR), and the review that found them joins it once its pass has ended. Settings → Reviews: "Open a

@@ -155,6 +155,7 @@ import channel  # noqa: E402
 import conflicts  # noqa: E402
 from filelock import locked  # noqa: E402
 import jobfiles  # noqa: E402
+import localreview  # noqa: E402
 import prwatch  # noqa: E402
 import refs  # noqa: E402
 import selfreview  # noqa: E402
@@ -193,7 +194,7 @@ This window closes {stay} minutes after the release."""
 WHY_LINE = ("Every Bash description is \"<what it does> — to <why>\", the why being what you want to know, never what \
 you found: \"Read the error handler at the PR head — to see how errors map to HTTP status\". They show on the PR \
 under \"What the review did\"; a description without \" — to <why>\" is refused. pr-watch's scripts need none.")
-OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh", "channel.py", "selfmark.py")   # pr-watch's own: a description needs no why
+OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh", "channel.py", "selfmark.py", "localreview.py")   # pr-watch's own: a description needs no why
 
 
 DIED = "{tag}: {what} failed: the session ended before its pass did"         # what: noun(), "private review" too
@@ -2067,7 +2068,7 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
 def reviewed_at(config, repo, number, pr):
     """The head of the last private review of this PR when it is the PR's head and of its title and description as
     they are (gh's headRefOid, title, body), else None."""
-    record = selfreview.read(config, repo["name"], number)
+    record = localreview.record_at(config, repo, number, pr["headRefOid"], selfreview.read(config, repo["name"], number))
     return record["head"] if selfreview.current(record, pr["headRefOid"], selfreview.text_hash(pr)) else None
 
 
@@ -2125,14 +2126,13 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
 
 def pushed_mine(config, repo, number, head, lines, text=None):
     """The watcher, or the dashboard's read (dashboard/mine.py, text None), saw `head` on a PR of yours: one never
-    reviewed in private (a new PR, or one open before), one reviewed before at another head (a push) or with another
-    title or description (`text`, selfreview.text_hash(): an edit, taken as a push) goes in line (with automatic
-    review on), decided as an event: the working hours, the size and daily limits, its repo's Auto review, counted
-    when it is decided "auto" (once while it waits in line). Once per head; one never reviewed whose private review
-    runs or was asked for (Review now) is left as it is, one in line already takes the new head. Returns the log."""
+    reviewed here (new), or reviewed at another head (a push, unless of the work its review read before it:
+    bin/localreview.py) or with another title or description (`text`: an edit) goes in line, decided as an event (the
+    hours, the size and daily limits, its repo's Auto review), counted when "auto" (once in line). Once per head; a new
+    one whose review runs or was asked for is left as it is, one in line takes the new head."""
     if not active(config)[0]:
         return []
-    what = selfreview.news(config, repo, number, head, text)
+    what = localreview.news(config, repo, number, head, text)
     if not what:
         return []
     key, tag = f"{repo['name']}#{number}", f"{repo['name']} PR {number}"

@@ -381,12 +381,26 @@ shipped is in `CHANGELOG.md`.
 - **A finding's debate settles in the channel; the author's word wins.** When the session that fixes says a finding
   is irrelevant or will not be done, with a reason, the review agrees (not relevant, that reason under it) or answers
   once with its case; a second no is the author's call: not relevant, "author's call: <reason>", never raised again
-  at later heads, as a resolved thread is on others' PRs. One it says it fixed is done once the review sees the fix:
-  at a pushed head, or as the staged diff Auto-fix shows ("fixed, not pushed"). A mark you set on the card is final
+  at later heads, as a resolved thread is on others' PRs. One it says it fixed is done once the review sees the fix
+  at a pushed head (fixed locally before that: below). A mark you set on the card is final
   (`markBy`): the review's `selfmark.py` refuses to change it, and pr-watch tells the channel.
   Why: the maintainer: "in github I can answer in comments why something is irrelevant ... I want to connect My PR
   sessions to their development sessions where the debate can happen and settle, so that I won't have to do it
   manually every time, only if I see it fit".
+- **Review before the push: the review reads your fixes in your checkout, read only, so you push once.** When the
+  session that fixes says "fixed locally" (or Auto-fix staged it), the review runs `localreview.py read`: git status,
+  the commits since the head it reviewed and the diff against it, in the folder the channel names (a session the hook
+  told on that branch, newest first, else the repo's folder), only a clone of that repo on the PR's branch with that
+  head, with no optional locks (nothing written, not even the index). One pr-watch command on the review's list, not
+  `git -C` rules: the list is fixed when the session starts, the folder may be told after. It keeps the diff's patch
+  id (`git patch-id --verbatim`, the prefixes fixed: spacing counts); only then may it mark a finding "fixed locally"
+  (done comes with the push), and a new finding goes only on a line that work changed (`localreview.py add`). Nothing
+  left open: the channel closes with "ready to push", the card says Ready to push (amber: it needs your push). A push
+  whose change over the reviewed head has that patch id moves the review to the new head with no pass ("reviewed
+  before the push"; seen by the watcher, the card's read or Review now, automatic review off too); any other push is
+  a recheck, which opens a finding fixed locally again if it is still there; so does an Auto-rebase carry-over.
+  Why: the maintainer: "maybe we don't need to check PRs if my session can tell the reviewer where the local repo
+  is, so that I won't have to push multiple times into the PR, but fix locally until the reviewer is satisfied".
 - **Send to channel on a My PRs finding sends it, by id, from the review; a finding sent waits for an answer.** Next
   to Copy as prompt (Send all to channel next to Copy all as prompt), on the Mac only: one message from `review` in
   the words of Copy as prompt; with no channel open it opens one with only what was sent and copies the join line.
@@ -862,6 +876,8 @@ shipped is in `CHANGELOG.md`.
   finding's why: the card shows them as they come.
   And by about 3 KB for the channel box (`ui/channel/`, each side busy, idle or gone): it moved out of index.html as
   a component, and a component's gallery states are always served.
+  And by about 0.3 KB for review before the push: the card's Ready to push, its "fixed locally" mark and count, and
+  "reviewed before the push" are words of the My PRs card, which is always served until it moves out (its own item).
   And by about 2 KB for Send to channel (`ui/channel/`: its buttons and the press that copies a join line at once):
   the buttons are on every My PRs card, and the clipboard must be written inside the click.
   And by about 3 KB for the Auto-fix switch (`ui/autofix/`, its gallery states) and Settings' "Open a channel for

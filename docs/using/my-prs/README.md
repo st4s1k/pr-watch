@@ -34,7 +34,8 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 - One about the PR's own text shows under **The PR description** (or **The PR title**), with the suggested text.
   Edit it on GitHub: the edit gets the next review, as a push does. Its **Copy as prompt** names the PR description
   in place of a file and line.
-- Mark each **Open**, **Done** or **Not relevant**.
+- Mark each **Open**, **Done** or **Not relevant**. **Fixed locally** shows when the review read your fix in your
+  checkout and you have not pushed it yet (below); the push makes it **Done**.
 - **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: the findings as text, to paste into a
   session already open in that repo. It says only what was found: *"Review finding"*, the place, the problem and the
   suggested fix (several: *"Review findings (2)"*, numbered). It tells the session nothing to do: no fix, test, commit
@@ -68,7 +69,16 @@ the review that found them joins it once its pass has ended. Nothing to copy:
 - The debate settles in the channel. A finding the session calls irrelevant, with a reason: the review agrees (Not
   relevant, the reason under it) or answers once with its case; if the session still says no, the author's word wins:
   Not relevant, *"author's call: <reason>"*, never raised again. A finding it fixed is Done once the review sees the
-  fix: at a pushed head, or in the staged diff Auto-fix shows (*"fixed, not pushed"*).
+  fix at a pushed head.
+- **Review before the push.** Fix in your checkout and push once: when your session says *"fixed locally"* (or
+  Auto-fix staged the fix), the review reads that work in your folder, against the head it reviewed, and answers per
+  finding. It only reads there (`git status`, the commits since that head, `git diff`), and only in the folder the
+  channel names: a clone of the repo on the PR's branch, the one a session the hook told sits in, or the repo's folder
+  from Settings. Each finding it sees fixed is marked **Fixed locally**; a new finding only on a line your work
+  changed. Once nothing is left open the channel says *"ready to push"* and closes, and the card says **Ready to
+  push**. A push of exactly that change needs no new review: the review moves to the new head (*"reviewed before the
+  push"*) and the findings fixed locally are Done. A push with anything else in it (more changes, other spacing, a
+  rebase) is reviewed again. New files count once they are `git add`ed.
 - The card's box stays for when you settle one yourself: a mark you set there is final. The review cannot change it,
   and pr-watch tells the channel.
 - Off in Settings → Reviews (**Open a channel for findings by itself**): only **Open channel** opens one.

@@ -1598,12 +1598,12 @@ function withFindings() {                               // the tab's badge, in P
 function mineState(pr) {                                // {kind, word, colour, rank, needs, when}
   const r = pr.review, b = pr.background, q = pr.queued, m = pr.behindMain;
   const n = `#${pr.number}`;
-  const open = r && pr.current ? (r.findings || []).filter(f => !f.mark).length : 0;
+  const all = r && pr.current ? r.findings || [] : [], open = all.filter(f => !f.mark).length, local = all.some(f => f.mark === "fixed locally");
   if (b && b.phase === "reviewing") return {kind: "reviewing", word: `${ICON.spinner}Reviewing`, colour: "blue", rank: 2,
     needs: !!(b.asking || m), when: `${n} · since ${when(b.startedAt)}`};   // behind main: open, its red line in view
   if (q) return {kind: "queued", word: "Queued", colour: "grey", rank: 3, needs: !!m,
     when: `${n} · ${mineLineText(q).replace(/^Queued · /, "")}`};
-  if (open) return {kind: "findings", word: `${open} finding${open === 1 ? "" : "s"}`, colour: "amber", rank: 0, needs: true,
+  if (open || local) return {kind: "findings", word: open ? `${open} finding${open === 1 ? "" : "s"}` : "Ready to push", colour: "amber", rank: 0, needs: true,
     when: `${n} · ${when(r.reviewedAt)}`};
   if (m) return {kind: "behind", word: m.conflicts ? "Conflicts" : "Behind main", colour: "red", rank: 1, needs: true,
     when: r ? `${n} · ${when(r.reviewedAt)}` : n};
@@ -1678,22 +1678,22 @@ function renderMine() {
   flashCard();
 }
 function mineCard(pr, s = mineState(pr)) {
-  const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, bg = state.background || {};
+  const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued;
   const running = b && b.phase === "reviewing", inLine = q && !running, pushing = inLine && q.pushes && q.quietUntil;
   const short = h => esc(String(h || "").slice(0, 7)), open = mineOpen(pr, s);
   let byline = `${pr.lines} lines${pr.draft ? " · draft" : ""}`, hint = "";
   if (running && b.asking) byline += " · may be waiting for your answer";
   if (r && pr.current) {
-    const all = r.findings || [], left = all.filter(f => !f.mark).length;
+    const all = r.findings || [], left = all.filter(f => !f.mark).length, local = all.filter(f => f.mark === "fixed locally").length;
     byline += ` · reviewed at ${short(r.head)}` + (!all.length ? ": nothing found" : s.kind === "findings" && left === all.length ? ""
-      : `: ${all.length} finding${all.length === 1 ? "" : "s"}${left !== all.length ? `, ${left} open` : ""}`);
+      : `: ${all.length} finding${all.length === 1 ? "" : "s"}${left !== all.length ? `, ${left} open` : ""}${local ? `, ${local} fixed locally` : ""}`);
     if (r.previousHead) {
       const fresh = all.filter(f => f.since === "new").length, fixed = (r.fixed || []).length;
       byline += ` · since ${short(r.previousHead)}: ${fixed} fixed, ${fresh} new`;
     }
-    if (r.carried) byline += ` · carried over from ${short(r.carried.from)} after a rebase on ${esc(r.carried.base || "main")} ${short(r.carried.main)}`;   // Auto-rebase, patches unchanged: no new review
+    if (r.carried) byline += r.carried.local ? " · reviewed before the push" : ` · carried over from ${short(r.carried.from)} after a rebase on ${esc(r.carried.base || "main")} ${short(r.carried.main)}`;
     const onGitHub = all.filter(f => !f.mark).every(f => f.where);   // only the PR's description or title: an edit there, no push
-    if (left) hint = `<span class="pushhint">${pushNext(pr, onGitHub ? "an edit of the PR" : "a push")}</span>`;   // the review reads GitHub, not the Mac
+    if (left || local) hint = `<span class="pushhint">${left ? pushNext(pr, onGitHub ? "an edit of the PR" : "a push") : "A push of what the review read locally needs no new review."}</span>`;
   } else if (r) byline += (pr.edited ? ` · title or description edited since the review of ${short(r.head)}` : ` · pushed since the review of ${short(r.head)}`)
     + (s.kind === "unreviewed" ? `: <b>Review now</b> reviews ${pr.edited ? "it again" : short(pr.head)}` : "");
   const said = reviewMineSaid[key] ? `<div class="bgline refused"><span class="meta">${esc(reviewMineSaid[key])}</span></div>` : "";
@@ -1762,7 +1762,7 @@ function findingsHtml(pr) {                             // per file: what is wro
       + items.map(f => `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><div class="frow">
         <div class="ftext">${f.line ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the head reviewed">L${f.line}</a>` : ""}${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${esc(f.problem)}</span>${f.why ? `<span class="fwhy">${f.mark === "not relevant" ? "left as is: " : ""}${esc(f.why)}</span>` : ""}</div>
         <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${channelUi.sendButton(pr, f, LOCAL_PAGE)}
-          <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${[["", "Open"], ["done", "Done"], ["not relevant", "Not relevant"]]
+          <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${[["", "Open"], ["done", "Done"], ...f.mark === "fixed locally" ? [["fixed locally", "Fixed locally"]] : [], ["not relevant", "Not relevant"]]
             .map(([v, t]) => `<option value="${v}"${(f.mark || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div></div>${f.fix
           ? `<pre${codeShown.has(`${key} ${r.head} ${f.id}`) ? "" : ' class="fold"'}>${esc(f.fix)}</pre><button class="linkbtn fmore" data-code="${esc(key)} ${esc(r.head)} ${esc(f.id)}" aria-expanded="false" hidden>Show all</button>` : ""}</div>`).join("");
   }

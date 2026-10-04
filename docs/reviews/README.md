@@ -268,7 +268,10 @@ While a session runs, it follows the watcher live with a background monitor on `
 **A pass does its bookkeeping in two calls**, so it spends fewer model turns on it:
 
 - `bin/watch-prs.py start-pass <repo> <pr> <session>` claims the PR, posts the reviewing lock, starts its status loop
-  and prints what the pass needs.
+  and prints what the pass needs, its ticket among them: a Jira key in the branch, title or description (the Jira
+  team's own key first). A PR that names none never shows "reading the ticket": its Ticket step is skipped from the
+  first status on, grey on the lock with why ("no ticket named in the branch, title or description"), counted as done
+  in the bar, **no ticket** on the card, and the review reads the PR against its description.
 - `bin/watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment] [--note <file>]`
   `[--conflicts <file,file>]` pushes the finished status, takes the lock off, posts the verdict and the triage note, marks the head and releases
   the claim. A verdict the PR's settings forbid (below) is refused with exit 4, and nothing is done.
@@ -292,7 +295,8 @@ While a session runs, it follows the watcher live with a background monitor on `
 - One line ("reviewed: all 6 steps done · Finished 18:59 UTC"), with the steps and **What the review did** folded
   under it: per step what it read, searched, checked and posted ("done, 14 actions"), each row with why ("read the
   PR's check states | to know if CI is green on this head"). A table with no why in it (an older pass, a step of only
-  pr-watch's bookkeeping) has no Why column.
+  pr-watch's bookkeeping) has no Why column. A step it skipped says why: "skipped: no ticket", "skipped: nothing
+  posted" (no comment to post), "skipped: not entered".
 - The release folds away (GitHub's Hide → Outdated) your older finished locks on that PR, so only the latest pass's
   stays shown, and a stopped pass's lock, while `gh` posts as `me`.
 

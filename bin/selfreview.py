@@ -5,7 +5,8 @@ reading files, and writing only its findings into <state_dir>/self-review/<repo>
 
 Files, per PR, in <state_dir>/self-review/<repo>/:
     <pr>.start.json the head `watch-prs.py self-start` printed and the PR's title and description it read
-                    ({"head", "text": text_hash(), "branch", "title"}): self-end records them, the head whole
+                    ({"head", "text": text_hash(), "branch", "title", "noTicket": no ticket named}: bin/selfstart.py):
+                    self-end records them, the head whole
     <pr>.new.json   what a pass writes: {"head", "summary", "findings": [{"file", "line", "where" ("description" or
                     "title": a finding about the PR's description or title, no file or line), "problem", "fix",
                     "earlier" (the id of the earlier finding it is, when one is still there)}], "fixed": [ids of the
@@ -16,7 +17,7 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     GitHub at that head; the PR for one about its description), "since": "new"|"earlier", "mark":
                     ""|"done"|"not relevant"|"fixed locally", "why" (a line under it), "markBy": "you" (final)}],
                     "branch" and "title" (the PR's head branch and title it read: bin/channelhint.py finds the PR of a
-                    session's branch), "fixed": [the earlier findings this head fixed: id, file, line, where,
+                    session's branch), "noTicket" (true: no ticket named, the card says so), "fixed": [the earlier findings this head fixed: id, file, line, where,
                     problem, link (at the last head that named it)],
                     "previousHead", "pushSeen" (the newest head the watcher put in line for a pass: once per head),
                     "textSeen" (the newest title and description hash it put in line for a pass, at the same head;
@@ -58,8 +59,9 @@ its values written in: no ;, &&, $(...) or VAR=value.
 Every Bash description is "<what it does> — to <why>", the why being what you want to know, never what you found: \
 "Read the error handler at the PR head — to see how errors map to HTTP status"; a description without " — to <why>" \
 is refused. pr-watch's scripts need none.
-Start the pass in one call: {watch} self-start {repo} {pr} {session} (it prints the head, the base, the earlier \
-findings and the file to write).
+Start the pass in one call: {watch} self-start {repo} {pr} {session} (it prints the head, the base, the ticket, the \
+earlier findings and the file to write). With no ticket named there is no ticket to read: review the PR against its \
+description.
 Write the findings to {draft}, and nothing else anywhere: one JSON object, {{"head": the head self-start printed, \
 "summary": one line, "findings": [{{"file", "line", "problem" (plain words, one problem), "fix" (a small snippet), \
 "earlier" (the id of the earlier finding it is, when one is still there)}}], "fixed": [the ids of the earlier \
@@ -190,74 +192,8 @@ def merge(repo, number, old, draft, now):
             "summary": text(draft.get("summary"), 300), "findings": findings, "fixed": fixed,
             "previousHead": old.get("head"), "pushSeen": old.get("pushSeen"),
             **{key: text(draft[key], 300) for key in ("text", "branch", "title") if draft.get(key)},
+            **({"noTicket": True} if draft.get("noTicket") is True else {}),
             **({"textSeen": old["textSeen"]} if old.get("textSeen") and head == old.get("head") else {})}
-
-
-def after_rebase(old, head):
-    """self-start's line for a pass after pr-watch's own rebase changed the patches: what to read, or None."""
-    done = old.get("rebase") or {}
-    if not (done.get("to") == head and done.get("from") and str(done["from"]).startswith(str(old.get("head")))):
-        return None
-    moved = (f"after the rebase: pr-watch's Auto-rebase moved the PR from {done['from'][:7]} onto {done['base']} "
-             f"{str(done['main'])[:7]}, reviewed at {done['from'][:7]}")
-    if done.get("patches") is False and done.get("oldBase"):
-        return (f"{moved}; git range-diff finds its patches changed. Read only what changed: git range-diff "
-                f"{done['oldBase']}..{done['from']} {done['main']}..{head} (a bad revision: git fetch origin first); the "
-                "rest is as reviewed, so keep each earlier finding the rebase did not touch")
-    return f"{moved}; git range-diff could not compare them: a full review"
-
-
-def start_info(config, repo, number):
-    """`watch-prs.py self-start`: what the pass needs, printed; exit 3 when the PR is not open or not yours."""
-    what = f"{repo['name']} PR {number}"
-    try:
-        pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
-                        "number,title,body,state,author,headRefOid,headRefName,baseRefName,additions,deletions,"
-                        "changedFiles,url", timeout=60)
-    except RuntimeError as failure:
-        print(f"not started: {what} not read: {prwatch.one_line(failure)}")
-        return 1
-    if pr["state"] != "OPEN":
-        print(f"refused: {what} is {pr['state']}: no pass on it")
-        return 3
-    if (pr.get("author") or {}).get("login") != repo["me"]:
-        print(f"refused: {what} is not yours: a private review is for your own PRs")
-        return 3
-    os.makedirs(folder(config, repo["name"]), exist_ok=True)
-    draft = draft_path(config, repo["name"], number)
-    if os.path.exists(draft):
-        os.remove(draft)                                  # an older pass's, never read
-    words = text_hash(pr)
-    prwatch.write_json(start_path(config, repo["name"], number), {"head": pr["headRefOid"], "text": words,
-                                                                  "branch": pr.get("headRefName"), "title": pr.get("title")})
-    print(f"PR {number}: {pr.get('title')} · {pr.get('url')}")
-    print(f"head: {pr['headRefOid']} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
-          f"-{pr.get('deletions')} in {pr.get('changedFiles')} files")
-    print(f"repo: {repo['repo']} ({repo['name']}) on {repo['host']} · me: {repo['me']}")
-    for key in ("tickets_dir", "jira_site"):
-        if config.get(key):
-            print(f"{key}: {config[key]} (read only)")
-    print("reference_repos: " + (", ".join(config.get("reference_repos") or []) or "none"))
-    print(f"findings file: {draft}")
-    old = read(config, repo["name"], number) or {}
-    rebase = after_rebase(old, pr["headRefOid"])
-    if rebase:
-        print(rebase)
-    if old.get("text") and old["text"] != words:
-        print("title or description: changed since the last review (gh pr view shows them): check each earlier "
-              "finding about them against the new text")
-    findings = old.get("findings") or []
-    if not findings:
-        print("earlier findings: none" + (f" (reviewed at {old['head'][:7]})" if old.get("head") else ""))
-    else:
-        print(f"earlier findings, at {str(old.get('head'))[:7]} (id, file:line, mark, problem): name each one still "
-              "there as the \"earlier\" of its finding, and each one fixed in \"fixed\"; one marked not relevant was "
-              "left as is on purpose: never raise it as a new finding")
-        for item in findings:
-            place = f"the PR {item['where']}" if item.get("where") else f"{item.get('file')}:{item.get('line') or ''}"
-            print(f"  {item.get('id')} {place} {item.get('mark') or 'open'} "
-                  f"{prwatch.one_line(item.get('problem') or '', 160)}")
-    return 0
 
 
 def end(config, repo, number, none=False):
@@ -289,7 +225,7 @@ def end(config, repo, number, none=False):
     with locked(path):
         try:
             record = merge(repo, number, read(config, repo["name"], number),   # the head self-start read, whole
-                           dict(found, head=head, **{key: begun.get(key) for key in ("text", "branch", "title")})
+                           dict(found, head=head, **{key: begun.get(key) for key in ("text", "branch", "title", "noTicket")})
                            if isinstance(found, dict) else found,
                            prwatch.clock().strftime(prwatch.STAMP))
         except ValueError as failure:

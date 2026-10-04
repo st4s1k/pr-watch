@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A PR with no ticket never shows "reading the ticket"
+- **Fixed** A review of a PR whose branch, title and description name no ticket key said "step 2 of 6, Ticket ·
+  reading the ticket". Now start-pass looks for a Jira key there (the Jira team's own key first, in any case; a
+  lower-case key where a part of the branch starts; ids such as UTF-8 or GHSA-… are none); with none, the Ticket step
+  is skipped from the first status on: grey on the lock with "skipped: no ticket named in the branch, title or
+  description", counted as done in the bar, and the review reads the PR against its description.
+- **Changed** The finished lock says why each step was skipped ("skipped: no ticket", "skipped: nothing posted",
+  "skipped: not entered"), never a bare "skipped".
+- **Added** The reviewing card says "no ticket" next to its step; a private review is told there is no ticket to
+  read, and its My PRs card says "no ticket" too.
+
 ## v1.70.1 · 2026-10-04
 
 ### The tests that failed more than once on 2026-10-03 pass every time

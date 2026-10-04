@@ -2094,17 +2094,6 @@ def is_lock(review):
     return bool(LOCK_HEAD.match((body or "").lstrip()))
 
 
-# The six steps of a review pass: the lock names them (review-status.py) and the reviewing card reads them.
-REVIEW_STEPS = [
-    ("Lock", "Holds the merge while the review runs"),
-    ("Ticket", "Reads the story and its acceptance criteria"),
-    ("Code", "Reads every changed file at the PR head"),
-    ("Find", "Looks for problems and tries to disprove each one"),
-    ("Comments", "Posts one comment per problem, on its line, with a fix"),
-    ("Verdict", "Posts the verdict and takes the lock off"),
-]
-
-
 def stop_status_loops(status):
     """Stops the review-status.py loops that push this status file to a lock (never a --final), and waits until they
     and a gh call each may have started are gone, so none can land over the finished body. A loop start-pass started
@@ -2140,18 +2129,6 @@ def _running(pid, group):
         if len(found) == 3 and int(found[1 if group else 0]) == pid and not found[2].startswith("Z"):
             return True
     return False
-
-
-def read_review_status(path):
-    """A pass's status file: line 1 "<step number> <what is happening>", line 2, optional, what it waits for.
-    (step or None, detail, waiting); raises OSError without the file. The lock and the reviewing card both read it."""
-    with open(path) as status_file:
-        line = status_file.readline().strip().rstrip(".")
-        waiting = status_file.readline().strip()
-    number, _, detail = line.partition(" ")
-    if number.isdigit() and 1 <= int(number) <= len(REVIEW_STEPS):
-        return int(number), detail, waiting
-    return None, line, waiting
 
 
 def by_time(reviews):

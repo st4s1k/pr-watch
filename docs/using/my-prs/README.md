@@ -27,6 +27,8 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 - **Review now** runs one now (once there is a new push or an edited description since the last review); **Go first** moves one ahead of your others. **Stop** ends one that runs.
 - Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings. No lock, no
   comment, no approval, no status.
+- A PR whose branch, title and description name no ticket (no Jira key) has no ticket to read: the review reads it
+  against its description, and the card says **no ticket**.
 
 ## Findings
 

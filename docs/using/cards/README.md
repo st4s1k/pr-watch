@@ -13,7 +13,8 @@ From the top:
   and how long ago that happened (amber after 3 h).
 - **Ready for your approval**: its review found nothing outstanding and Approve by itself is off. The card has
   **Approve**.
-- **Reviewing now**: a review pass runs: its step (**4/6 Find**), since when, and what it waits for.
+- **Reviewing now**: a review pass runs: its step (**4/6 Find**), since when, and what it waits for. A PR whose
+  branch, title and description name no ticket says **no ticket**: its review skips the Ticket step.
 - **Author's turn**: waiting for the author: a change request, a red check, conflicts, or nothing new since your last
   look.
 - **Quiet**, folded: approved by you, or drafts.

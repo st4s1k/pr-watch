@@ -1,0 +1,148 @@
+"""The six steps of a review pass, and what the lock and the reviewing card say of them.
+
+A pass's status file says the step it is on: line 1 "<step number> <what is happening>", line 2, optional, what it
+waits for. <status>.skipped.json names the steps the pass skips from its start, each with why, in a few words and in
+full: {"2": {"short": "no ticket", "why": "no ticket named in the branch, title or description"}} (begin(), by
+start-pass: bin/ticketkey.py). review-status.py makes the lock of them, background.progress() the card."""
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import prwatch  # noqa: E402
+
+REVIEW_STEPS = [
+    ("Lock", "Holds the merge while the review runs"),
+    ("Ticket", "Reads the story and its acceptance criteria"),
+    ("Code", "Reads every changed file at the PR head"),
+    ("Find", "Looks for problems and tries to disprove each one"),
+    ("Comments", "Posts one comment per problem, on its line, with a fix"),
+    ("Verdict", "Posts the verdict and takes the lock off"),
+]
+SKIPPED = ".skipped.json"
+NOT_ENTERED = "not entered"                            # why a step the pass never entered is skipped, by default
+SKIP_WORDS = {"Ticket": "no ticket read", "Comments": "nothing posted"}   # ... and for these steps
+DONE, WORKING, WAITING = "\U0001F7E2", "\U0001F7E1", "\u26AA"          # green, yellow, white circles
+BAR_DONE, BAR_WORKING, BAR_WAITING = "\U0001F7E9", "\U0001F7E8", "\u2B1C"  # green, yellow, white squares
+HEAD = ["| | Step | What it does | State |", "|---|---|---|---|"]
+WORK = {"Lock": "locking", "Ticket": "reading the ticket", "Code": "reading the code", "Find": "looking for problems",
+        "Comments": "posting comments", "Verdict": "posting the verdict"}   # what a step does, as its status says it
+
+
+def begin(status, skips):
+    """The pass's first status after its lock, written whole (its loop and the dashboard read it): the first step it
+    does not skip ("2 reading the ticket"), the skipped ones first into <status>.skipped.json. `skips`: {step name:
+    {"short", "why"}}."""
+    numbers = {name: number for number, (name, _) in enumerate(REVIEW_STEPS, start=1)}
+    if skips:
+        prwatch.write_json(status + SKIPPED, {str(numbers[name]): words for name, words in skips.items()})
+    first = next(number for name, number in numbers.items() if number > 1 and name not in skips)
+    prwatch.write_text(status, f"{first} {WORK[REVIEW_STEPS[first - 1][0]]}\n")
+
+
+def skipped(status):
+    """{step: {"short", "why"}} of the steps the pass skips from its start; {} without the file, or one that does not
+    read."""
+    try:
+        with open(status + SKIPPED) as source:
+            saved = json.load(source)
+        return {int(step): {"short": str(words["short"]), "why": str(words["why"])} for step, words in saved.items()
+                if str(step).isdigit() and 1 <= int(step) <= len(REVIEW_STEPS)}
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        return {}
+
+
+def read(status):
+    """(step or None, detail, waiting) of a pass's status file; raises OSError without it. A step the pass skips counts
+    as the next one it does not: a session that writes "2 …" with its Ticket step skipped is at Code."""
+    with open(status) as status_file:
+        line = status_file.readline().strip().rstrip(".")
+        waiting = status_file.readline().strip()
+    number, _, detail = line.partition(" ")
+    if not (number.isdigit() and 1 <= int(number) <= len(REVIEW_STEPS)):
+        return None, line, waiting
+    step, skips = int(number), skipped(status)
+    while step in skips and step < len(REVIEW_STEPS):
+        step += 1
+    return step, detail, waiting
+
+
+def card(status):
+    """What the reviewing card says of a pass's status file: {step, of, name, detail, waiting}, the steps the pass skips
+    first in the detail ("no ticket · reading the code"); None before it says anything. Raises OSError without it."""
+    step, detail, waiting = read(status)
+    if step is None and not detail:
+        return None
+    detail = " · ".join([words["short"] for words in skipped(status).values()] + ([detail] if detail else []))
+    return {"step": step, "of": len(REVIEW_STEPS), "name": REVIEW_STEPS[step - 1][0] if step else None,
+            "detail": detail[:120], "waiting": waiting[:120] or None}
+
+
+def coloured(text, colour):
+    """Real coloured text: GitHub strips style/color HTML but renders math, and \\color works in math."""
+    return f"$\\color{{{colour}}}{{\\textsf{{{text}}}}}$"
+
+
+def plural(count, word):
+    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+
+
+def step_state(number, steps, current):
+    """The words of a step's state: "done, 11 actions", "working, 6 actions so far"."""
+    count = len(steps.get(number, []))
+    if number == current:
+        return f"working, {plural(count, 'action')} so far"
+    return f"done, {plural(count, 'action')}"
+
+
+def skipped_row(number, why):
+    name, what = REVIEW_STEPS[number - 1]
+    return f"| {WAITING} | {number}. {name} | {what} | {coloured(f'skipped: {why}', 'gray')} |"
+
+
+def steps_table(current, steps, skips):
+    """The six steps while a pass runs; `steps`: the actions per step of the session log so far ({} without one);
+    `skips`: skipped(), each grey with why in full from the first status on."""
+    lines = list(HEAD)
+    for number, (name, what) in enumerate(REVIEW_STEPS, start=1):
+        if number in skips:
+            lines.append(skipped_row(number, skips[number]["why"]))
+        elif number < current:
+            state = step_state(number, steps, current) if number in steps else "done"
+            lines.append(f"| {DONE} | {number}. {name} | {what} | {coloured(state, 'green')} |")
+        elif number == current:
+            state = step_state(number, steps, current) if number in steps else "working"
+            lines.append(f"| {WORKING} | **{number}. {name}** | **{what}** | {coloured(state, 'orange')} |")
+        else:
+            lines.append(f"| {WAITING} | {number}. {name} | {what} | {coloured('waiting', 'gray')} |")
+    return "\n".join(lines)
+
+
+def headline(current, detail, waiting, skips):
+    """The lock's first lines: the step, a bar where a skipped step counts as done, what happens, what it waits for."""
+    wait_line = f"\n\n⏳ **Waiting for:** {waiting}" if waiting else ""
+    if current is None:
+        return f"### {WORKING} reviewing: {detail}{wait_line}"
+    name = REVIEW_STEPS[current - 1][0]
+    bar = "".join(BAR_WORKING if number == current else BAR_DONE if number < current or number in skips
+                  else BAR_WAITING for number in range(1, len(REVIEW_STEPS) + 1))
+    return f"### {WORKING} reviewing: step {current} of {len(REVIEW_STEPS)}, {name}\n\n{bar} {detail}{wait_line}"
+
+
+def final_table(steps, began, skips):
+    """The finished steps table and how many steps it skipped. A step is done (with its count when known), or skipped
+    with why, never a bare "skipped": the pass's own reason from its start (`skips`, in a few words), else what a step
+    never entered means (SKIP_WORDS). `began`: {step: where it began in the log}; a step before the first of them ran
+    before the loop started."""
+    first_seen = min(began, default=len(REVIEW_STEPS) + 1)
+    lines, count = list(HEAD), 0
+    for number, (name, what) in enumerate(REVIEW_STEPS, start=1):
+        if number in skips or not (number in steps or number < first_seen or number in began):
+            lines.append(skipped_row(number, skips[number]["short"] if number in skips
+                                     else SKIP_WORDS.get(name, NOT_ENTERED)))
+            count += 1
+        else:
+            state = step_state(number, steps, None) if number in steps else "done"
+            lines.append(f"| {DONE} | {number}. {name} | {what} | {coloured(state, 'green')} |")
+    return "\n".join(lines), count

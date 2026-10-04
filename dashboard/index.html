@@ -1686,7 +1686,7 @@ function mineCard(pr, s = mineState(pr)) {
   if (r && pr.current) {
     const all = r.findings || [], left = all.filter(f => !f.mark).length, local = all.filter(f => f.mark === "fixed locally").length;
     byline += ` · reviewed at ${short(r.head)}` + (!all.length ? ": nothing found" : s.kind === "findings" && left === all.length ? ""
-      : `: ${all.length} finding${all.length === 1 ? "" : "s"}${left !== all.length ? `, ${left} open` : ""}${local ? `, ${local} fixed locally` : ""}`);
+      : `: ${all.length} finding${all.length === 1 ? "" : "s"}${left !== all.length ? `, ${left} open` : ""}${local ? `, ${local} fixed locally` : ""}`) + (r.noTicket ? " · no ticket" : "");
     if (r.previousHead) {
       const fresh = all.filter(f => f.since === "new").length, fixed = (r.fixed || []).length;
       byline += ` · since ${short(r.previousHead)}: ${fixed} fixed, ${fresh} new`;

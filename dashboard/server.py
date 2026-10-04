@@ -1020,7 +1020,7 @@ def with_progress(pr):
     progress = session.get("progress") if session.get("phase") == "reviewing" else None
     if not progress:
         return pr
-    lock = dict(pr.get("lock") or {"of": len(prwatch.REVIEW_STEPS)})
+    lock = dict(pr.get("lock") or {})                    # "of" comes with the progress
     changed = max(moment for moment in (lock.get("changedAt"), progress["changedAt"]) if moment)
     age = max(0, int((datetime.now(timezone.utc) - utc(changed)).total_seconds()))
     lock.update({key: progress[key] for key in ("step", "of", "name", "detail", "waiting", "actions")},

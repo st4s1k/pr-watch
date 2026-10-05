@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.74.0 · 2026-10-05
 
 ### Tests never write a file a running app reads in place
 - **Fixed** Tests that rewrote the clock file, the fake gh's flaky.json or a fixture in place while the app or the fake

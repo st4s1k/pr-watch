@@ -336,8 +336,9 @@ def cost(pid):
 
 
 def sessions(table):
-    """The runner's own claude -p sessions (each next to its live.py, which names it), every other Claude Code
-    session (claude agents --json), and the installed PR Watch's review windows (its own tmux server)."""
+    """The runner's own claude -p sessions (each next to its live.py, which names it), the other Claude Code sessions
+    in pr-watch's folders (claude agents --json; the rest only counted), and the installed PR Watch's review windows
+    (its own tmux server)."""
     labels = {}
     for pid, ppid, _, command in table:
         m = re.search(r"live\.py (\S+) (\S+)$", command)
@@ -351,12 +352,14 @@ def sessions(table):
     except ValueError:
         agents = []
     home = os.path.expanduser("~")
-    ours, taken = BOARD.pr_watch(BOARD.state_dir(), agents, now)       # PR Watch's own, named from its records
+    sd = BOARD.state_dir()
+    ours, taken = BOARD.pr_watch(sd, agents, now)                      # PR Watch's own, named from its records
+    rest = [a for a in agents if str(a.get("pid", "")) not in mine and a.get("sessionId") not in taken]
     other = [{"name": a.get("name", ""), "folder": (a.get("cwd") or "").replace(home, "~"), "kind": a.get("kind", ""),
               "state": a.get("status") or a.get("state") or "", "pid": str(a.get("pid", "")),
               "minutes": int((now.timestamp() * 1000 - a.get("startedAt", now.timestamp() * 1000)) // 60000)}
-             for a in agents if str(a.get("pid", "")) not in mine and a.get("sessionId") not in taken]
-    return own, other, ours
+             for a in rest if BOARD.related(a.get("cwd"), sd)]
+    return own, other, ours, len(rest) - len(other)
 
 
 def queue(building_item):
@@ -505,7 +508,7 @@ def main():
     durations = [float(m.group(1)) for m in re.finditer(r"Ran \d+ tests in ([\d.]+)s", "\n".join(log))][-3:]
     data["testing"] = testing(table, durations)
     data["rerunning"] = rerunning(table)
-    own, other, reviews = sessions(table) if JSON else ([], [], [])
+    own, other, reviews, elsewhere = sessions(table) if JSON else ([], [], [], 0)
     data["building"] = building(log, table, own)
     last_push = max((i for i, l in enumerate(log) if "pushed " in l), default=-1)
     tested = run("git", "-C", TEST, "rev-parse", "HEAD")[:7] if data["testing"] else ""
@@ -531,7 +534,7 @@ def main():
                                   if stamp(l) and stamp(l) > start]}
     data["usage"] = usage()
     if JSON:
-        data["sessions"] = {"runner": own, "other": other, "reviews": reviews}
+        data["sessions"] = {"runner": own, "other": other, "reviews": reviews, "elsewhere": elsewhere}
         data["queue"] = queue(data["building"]["item"] if data["building"] else None)
         data["releases"] = releases([l for l in log if " released v" in l and stamp(l)][-5:])[::-1]
         data["log"] = [f"{when(stamp(l))} {l[17:240]}" for l in log if stamp(l)][-30:][::-1]

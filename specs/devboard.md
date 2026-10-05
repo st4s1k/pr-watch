@@ -49,8 +49,10 @@ when the maintainer says so ("let's not rush with deleting stuff").
 3. **Being built**: the item, minutes in, its latest note (live.log), the session's cost so far.
 4. **Being tested**: the commit, minutes in, expected end, a failed test the moment it fails.
 5. **Sessions**: every `claude -p` the runner started (build, fix, rebase, doctor) with its label, pid, minutes,
-   cost (from the runner's own records: `claude agents --json` does not list them); every other Claude Code session
-   on this Mac from `claude agents --json` (folder, busy or idle); the installed PR Watch's review sessions
+   cost (from the runner's own records: `claude agents --json` does not list them); the other Claude Code sessions
+   in pr-watch's folders (`~/Workspace/pr-watch`, `pr-watch-*`, PR Watch's state folder) from `claude agents --json`
+   (folder, busy or idle), the rest as one line "+ N other Claude sessions on this Mac" (the maintainer, 2026-10-05:
+   "why does my devboard show sessions unrelated to the pr-watch?"); the installed PR Watch's review sessions
    (`tmux -L pr-watch ls`). An End button only for the runner's own sessions, which asks first (`$.ui.ask`).
 6. **Queue**: the next 5 items of WORK.md on origin/main with size and kind, the inbox, parked items (WORK.md's
    Waiting for the maintainer), flaky tests (flaky.log).

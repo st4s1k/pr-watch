@@ -51,10 +51,10 @@ const RUNNING = {
   sessions: {
     runner: [{ label: 'build', pid: '99104', minutes: 15, cost: 1.03 }],
     other: [
-      { name: 'ORD-20', folder: '~/Workspace/acme-orders', kind: 'interactive', state: 'idle', pid: '18671', minutes: 5311 },
       { name: 'pr-watch-64', folder: '~/Workspace/pr-watch', kind: 'interactive', state: 'busy', pid: '5181', minutes: 3 },
-      { name: 'API-4158', folder: '~/Workspace/acme-trading', kind: 'background', state: 'blocked', pid: '', minutes: 24009 },
+      { name: 'devboard', folder: '~/Workspace/pr-watch-tools', kind: 'background', state: 'blocked', pid: '', minutes: 24009 },
     ],
+    elsewhere: 2,
     reviews: [
       { name: 'review accounts #159', kind: 'review', tmux: 'pr-watch-accounts-159', state: 'idle', detail: 'open for questions until 12:45',
         folder: '~/w/accounts-159', minutes: 15, unsent: '', quiet: 3 },
@@ -352,7 +352,8 @@ test('Show opens the sessions in three groups with End on the runner\'s own; Log
   const ui = await opened($, 140)
   expect(await ui.find({ key: 'end-99104' })).toBeUndefined()
   await ui.press({ key: 'show' })
-  for (const t of ['Runner', 'PR Watch', 'Your Claude sessions']) await has(ui, t)
+  for (const t of ['Runner', 'PR Watch', 'Your pr-watch sessions']) await has(ui, t)
+  await has(ui, /^\+ 2 other Claude sessions on this Mac$/)
   await has(ui, ' review accounts #159')
   await has(ui, '  open for questions until 12:45')
   await has(ui, " PR Watch's review timer")

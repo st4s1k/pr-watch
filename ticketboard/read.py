@@ -216,14 +216,19 @@ def severity(word):
 
 # ---------- the tickets folder ----------
 
-def tickets_dir():
+def config(key):
+    """One value from the pr-watch config, through the open-channel skill's config.sh; '' when it cannot say."""
     try:
-        r = subprocess.run([CONFIG, 'tickets_dir'], capture_output=True, text=True, timeout=20)
+        r = subprocess.run([CONFIG, key], capture_output=True, text=True, timeout=20)
         if r.returncode == 0 and r.stdout.strip():
             return r.stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         pass
-    return os.path.expanduser('~/Workspace/tickets')
+    return ''
+
+
+def tickets_dir():
+    return config('tickets_dir') or os.path.expanduser('~/Workspace/tickets')
 
 
 def find_xml(tickets, key):
@@ -416,6 +421,56 @@ def read_channel(path):
         'sides': plain(sides.group(1)) if sides else '', 'people': people,
         'last': {'day': last[0], 'time': last[1]} if last else None, 'unanswered': open_,
     }
+
+
+def registries(tickets, state):
+    """The channel registries the open-channel skill keeps: pr-watch's, and the older one in the tickets folder."""
+    return ([os.path.join(state, 'channels', 'REGISTRY.md')] if state else []) + \
+        [os.path.join(tickets, '_channels', 'REGISTRY.md')]
+
+
+def registry_file(name, regs):
+    for reg in regs:
+        try:
+            with open(reg) as f:
+                for line in f:
+                    cells = [c.strip() for c in line.strip().strip('|').split('|')]
+                    if len(cells) >= 2 and cells[0] == name:
+                        return cells[1]
+        except OSError:
+            continue
+    return ''
+
+
+def joined_channels(refs, regs, root):
+    """The channels this session joined, opened or wrote to ({file} or {name}, maybe {alias}), each as: its name,
+    sides, which side this session is, the last message, the messages for it since it last wrote, open or not."""
+    out, seen = [], set()
+    for ref in refs:
+        path = ref.get('file') or registry_file(ref.get('name', ''), regs)
+        if not path or path in seen:
+            continue
+        seen.add(path)
+        if not os.path.exists(path):
+            out.append({'name': ref.get('name') or os.path.basename(path)[:-3], 'file': path, 'sides': '', 'me': '',
+                        'last': '', 'new': [], 'state': 'gone'})
+            continue
+        with open(path) as f:
+            text = f.read()
+        c = read_channel(path)
+        msgs = [m.groups() for m in map(MSG.match, text.splitlines()) if m]
+        me = ref.get('alias') or next((a for a, p in c['people'].items()
+                                       if os.path.realpath(p) == os.path.realpath(root)), '')
+        mine = [i for i, m in enumerate(msgs) if m[2] == me]
+        since = mine[-1] + 1 if mine else 0
+        new = [{'from': m[2], 'time': m[1], 'what': plain(m[4])} for m in msgs[since:]
+               if m[2] != me and m[3] in (me, 'all') and m[4].strip().lower() != 'ack'] if me else []
+        closed = any(m[4].strip().lower() == 'close' for m in msgs)
+        left = bool(mine) and msgs[mine[-1]][4].strip().lower() == 'leave'
+        out.append({'name': c['name'], 'file': path, 'sides': c['sides'], 'me': me,
+                    'last': (c['last'] or {}).get('time', ''), 'new': new,
+                    'state': 'closed' if closed else 'left' if left else 'open'})
+    return out
 
 
 def channels(folder):
@@ -816,7 +871,7 @@ def short(key):
     return key.split('-')[-1]
 
 
-def build(cwd, key, tickets, facts, now, pin_head=None):
+def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=()):
     root = facts.root(cwd)
     if not root:
         return {'ok': False, 'why': 'not a git repository: ' + cwd}
@@ -940,6 +995,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None):
         'attention': [pick(p) for p in attention], 'approved': [pick(p) for p in approved],
         'channels': [{'name': c['name'], 'sides': c['sides'], 'file': c['file'],
                       'last': (c['last'] or {}).get('time', ''), 'unanswered': c['unanswered']} for c in chans],
+        'joined': joined_channels(joined, regs, root),
         'buttons': {'work': work_path if work else '', 'channel': newest['file'] if newest else ''},
         'status': status,
     }
@@ -971,13 +1027,17 @@ def main(argv=None):
     p.add_argument('--facts', default='')
     p.add_argument('--now', default='')
     p.add_argument('--fresh', action='store_true', help='ask gh again, not the cache')
+    p.add_argument('--joined', default='[]', help='the channels this session joined: JSON [{file|name, alias?}]')
+    p.add_argument('--state-dir', default=None, help="pr-watch's state folder (its channels registry)")
     a = p.parse_args(argv)
     facts = FakeFacts(a.facts) if a.facts else Facts(a.fresh)
     tickets = os.path.abspath(a.tickets) if a.tickets else tickets_dir()
     if a.probe:
         out = probe(a.cwd, tickets, facts)
     else:
-        out = build(a.cwd, a.key.strip().upper(), tickets, facts, a.now or time.strftime('%H:%M'), a.pin_head)
+        state = a.state_dir if a.state_dir is not None else config('state_dir')
+        out = build(a.cwd, a.key.strip().upper(), tickets, facts, a.now or time.strftime('%H:%M'), a.pin_head,
+                    json.loads(a.joined or '[]'), registries(tickets, state))
     json.dump(out, sys.stdout, ensure_ascii=False, indent=1 if sys.stdout.isatty() else None)
     sys.stdout.write('\n')
 

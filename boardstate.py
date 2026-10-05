@@ -199,13 +199,14 @@ COST = re.compile(r"(build|fix) session: READY ([0-9a-f]{7,40}) .*?· ([\d.]+) M
 def costs(log, repo):
     """{"usual": the middle of the last 10 builds (M units), "by_subject": {commit subject: M units}}: each build and
     fix session's cost, put on the commit it made; a rebase or a replay keeps the subject, so a released commit
-    finds what it cost by its subject. A fix session amends the commit whose suite failed just before it: when it
-    changed the subject, the build's cost moves to the new one."""
+    finds what it cost by its subject. A fix session amends the commit whose check failed just before it (its
+    scripts did not parse; before 2026-10-06 its suite failed): when it changed the subject, the build's cost moves
+    to the new one. <log>: the items' lines (progress.py leaves the tests job's out)."""
     made, failed = [], None
     for l in log:
-        bad = re.search(r"  suite (\w{7})[ :].*fail", l)
+        bad = re.search(r"  (?:suite|quick checks) (\w{7})[ :].*(?i:fail)|  (\w{7}) does not parse", l)   # its check failed
         if bad:
-            failed = bad.group(1)
+            failed = bad.group(1) or bad.group(2)
         m = COST.search(l)
         if m:
             made.append((m.group(1), m.group(2), float(m.group(3)), failed if m.group(1) == "fix" else None))

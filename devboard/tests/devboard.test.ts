@@ -16,24 +16,38 @@ const pane = (columns: number) => ({
   props: { title: 'Dev board', isFocused: false, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 55 }, view: {} },
 }) as const
 
-const stages = (build, tests, push = 'waits', release = 'waits') => [
+const WAITS = (detail, weight = 1) => ({ state: 'waits', value: '–', unit: '', detail, weight })
+const stages = (build, check, push = WAITS('after the check'), release = WAITS('next patch, v1.72.4', 3)) => [
   { name: 'Build', weight: 30, ...build },
-  { name: 'Tests', weight: 35, ...tests },
-  { name: 'Push', state: push, value: '–', unit: '', detail: 'after the tests pass', weight: 1 },
-  { name: 'Release', state: release, value: '–', unit: '', detail: 'next patch, v1.72.4', weight: 3 },
+  { name: 'Check', weight: 1, ...check },
+  { name: 'Push', ...push },
+  { name: 'Release', ...release },
 ]
 const BUILDING_FLIGHT = {
   item: "The tests never show a notification on the Mac's screen", commit: '', units: 1.03, replies: null, release_eta: '12:10',
   size: 'S', kind: 'bug', next: null,
-  stages: stages({ state: 'running', value: '15', unit: 'of ~30 min', fraction: 0.5, detail: 'ready ~11:00' },
-    { state: 'waits', value: '–', unit: '', detail: '~35 min after the build' }),
+  stages: stages({ state: 'running', value: '15', unit: 'of ~30 min', fraction: 0.5, detail: 'ready ~11:00' }, WAITS('seconds after the build')),
 }
-const TESTING_FLIGHT = {
-  ...BUILDING_FLIGHT, commit: '83201e2', units: 8.6, replies: 356, release_eta: '11:58',
+// Built, its scripts parse, pushed, and its release being cut, while the next item builds
+const SHIPPING_FLIGHT = {
+  ...BUILDING_FLIGHT, commit: '83201e2', units: 8.6, replies: 356, release_eta: '11:20',
   stages: stages({ state: 'done', value: '43', unit: 'min', detail: '10:32 – 11:15 · ready', weight: 43 },
-    { state: 'running', value: '10', unit: 'of ~38 min', fraction: 0.28, failed: 0, detail: 'ends 11:53 · none failed · ~1094 tests', weight: 38 }),
+    { state: 'done', value: '11:15', unit: '', detail: 'scripts parse', weight: 1 },
+    { state: 'done', value: '11:16', unit: '', detail: 'to main', weight: 1 },
+    { state: 'running', value: '2', unit: 'of ~4 min', fraction: 0.5, detail: 'v1.72.4 · being cut', weight: 4 }),
   next: { state: 'building', item: 'PR cards newest first, in every band, not by repo', minutes: 4, expected: 56 },
 }
+// The journey's own test: a done build, a long running check (an item's full suite, as before the tests job)
+const JOURNEY = stages({ state: 'done', value: '43', unit: 'min', detail: 'ready', weight: 43 },
+  { state: 'running', value: '10', unit: 'of ~38 min', fraction: 0.28, detail: 'the full suite', weight: 38 })
+
+// The tests job (progress.py's tests_job): running, passed, failed with its bug items, idle, not running
+const JOB = { state: 'idle', tag: 'v1.72.2', minutes: 38, expected: 38, fraction: null, ends: '', since: '', at: 'yesterday 23:59',
+  result: 'passed', failed: [], queued: 0, flaky: 0, tests: 1094, rerunning: null, failing_now: 0, stopped: false, next: '' }
+const JOB_RUNNING = { ...JOB, state: 'running', tag: 'v1.72.3', minutes: 10, fraction: 0.26, ends: '11:43', since: '11:05', at: '', result: null }
+const JOB_FAILED = { ...JOB, state: 'failed', tag: 'v1.72.3', minutes: 41, at: '11:46', result: 'failed', queued: 1,
+  failed: [{ test: 'test_native.Page.test_a_hidden_page_runs_nothing', error: 'AssertionError: never true', queued: true, already: false }] }
+const JOB_OFF = { ...JOB, state: 'off' }
 
 const RUNNING = {
   now: '10:41',
@@ -80,23 +94,21 @@ const RUNNING = {
   stuck: [],
   ship: null,
   flight: BUILDING_FLIGHT,
+  tests_job: JOB,
   log: ['11:15 build session: READY 83201e2 The tests never show a notification', '00:37 watchdog: left for the maintainer: no result line'],
 }
-const TESTING = {
+const SHIPPING = {
   ...RUNNING,
-  testing: { commit: '83201e2', title: "The tests never show a notification on the Mac's screen", minutes: 10, seconds: 640, expected: 2280, ends: '11:53', failed: [] },
-  flight: TESTING_FLIGHT,
+  flight: SHIPPING_FLIGHT,
+  tests_job: JOB_RUNNING,
 }
-const FAILING = {
-  ...TESTING,
-  flight: { ...TESTING_FLIGHT, stages: TESTING_FLIGHT.stages.map((x) => (x.name === 'Tests' ? { ...x, failed: 1, detail: 'ends 11:53 · 1 failed · ~1094 tests' } : x)) },
-  testing: { ...TESTING.testing, failed: [{ test: 'test_native.Page.test_a_hidden_page_runs_nothing', error: 'AssertionError: never true' }] },
-}
+const FAILING = { ...SHIPPING, tests_job: JOB_FAILED }
+const JOB_IDLE_FAILED = { ...SHIPPING, tests_job: { ...JOB_FAILED, state: 'idle' } }
 const STOPPING = {
-  ...TESTING,
+  ...SHIPPING,
   building: null,
   runner: { ...RUNNING.runner, stopping: true },
-  flight: { ...TESTING_FLIGHT, next: { state: 'held', item: 'A push the channel\'s review reads counts as that head\'s review' } },
+  flight: { ...SHIPPING_FLIGHT, next: { state: 'held', item: 'A push the channel\'s review reads counts as that head\'s review' } },
 }
 const STUCK = [
   { key: 'stopped:00:37:x', tone: 'error', what: 'runner stopped: the build session did not finish', since: '00:37', minutes: null },
@@ -113,6 +125,7 @@ const STOPPED = {
     stopped: { item: "The tests never show a notification on the Mac's screen.", why: 'the build session did not finish', said: "You've hit your weekly limit", time: '00:37' },
   },
   failing: [{ test: 'test_pages.Pages.test_uninstall_from_settings', error: 'AssertionError: 1 != 0 : its server stopped' }],
+  tests_job: JOB_OFF,
 }
 
 // The stubs every test needs; `answers` is what progress.py prints, read after read (the last one repeats)
@@ -203,23 +216,26 @@ test('it starts only in an interactive session in pr-watch or pr-watch-tools', a
   expect(calls.registered).toEqual(['devboard'])
 })
 
-test('wide: In flight beside Usage, then Next up, Released and Waiting in three columns', () => {
-  const b = board(TESTING, 140)
-  expect(find(b, 'row-top').children.map((c) => [c.key, c.width])).toEqual([['flight', 92], ['usage', 47]])
+test('wide: In flight beside the Tests job over Usage, then Next up, Released and Waiting in three columns', () => {
+  const b = board(SHIPPING, 140)
+  expect(find(b, 'row-top').children.map((c) => [c.key, c.width])).toEqual([['flight', 92], ['side', 47]])
+  expect(find(b, 'side').children.map((c) => [c.key, c.width, !!c.grow])).toEqual([['tests', 47, false], ['usage', 47, true]])
   expect(find(b, 'row-lists').children.map((c) => [c.key, c.width])).toEqual([['next', 46], ['released', 46], ['waiting', 46]])
-  expect(find(b, 'stages').children.map((c) => c.key)).toEqual(['st-Build', 'st-Tests', 'st-Push', 'st-Release'])
+  expect(find(b, 'stages').children.map((c) => c.key)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])
   expect(WIDE).toBe(110)
 })
 
 test('narrow: one column, the same order, a stage per line and the calm week in one line', () => {
-  const b = board(TESTING, 95)
+  const b = board(SHIPPING, 95)
   expect(find(b, 'row-top')).toBeUndefined()
   expect(b.children.filter((c) => c.k === 'card').map((c) => [c.key, c.width]))
-    .toEqual([['flight', 95], ['next', 95], ['released', 95], ['waiting', 95], ['sessions', 95]])
+    .toEqual([['flight', 95], ['tests', 95], ['next', 95], ['released', 95], ['waiting', 95], ['sessions', 95]])
   const flight = find(b, 'flight')
   const stage = (name) => find(flight, 'st-' + name).segs.filter((x) => !x.paint).map((x) => x.t).join('')
   expect(stage('Build')).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
-  expect(stage('Tests')).toBe(' Tests   10 of ~38 min   ends 11:53 · none failed · ~1094 tests')   // its spinner is a Raster
+  expect(stage('Check')).toBe('✓ Check   11:15           scripts parse')
+  expect(stage('Push')).toBe('✓ Push    11:16           to main')
+  expect(stage('Release')).toBe(' Release 2 of ~4 min     v1.72.4 · being cut')   // its spinner is a Raster
   const week = find(b, 'usage')
   expect(week.k).toBe('line')
   expect(week.segs.find((x) => x.paint === 'bar').columns).toBe(95 - 8 - 61)
@@ -227,9 +243,9 @@ test('narrow: one column, the same order, a stage per line and the calm week in 
 })
 
 test('narrow: the week in full when it runs ahead of the calendar or near the gate', () => {
-  const ahead = { ...TESTING, usage: { ...TESTING.usage, week: 43, calendar: 40, pace: '3 % ahead' } }
+  const ahead = { ...SHIPPING, usage: { ...SHIPPING.usage, week: 43, calendar: 40, pace: '3 % ahead' } }
   expect(find(board(ahead, 95), 'usage').k).toBe('card')
-  const near = { ...TESTING, usage: { ...TESTING.usage, week: 40, calendar: 40, pace: 'on pace', gate_points: 2 } }   // gate at 42 %
+  const near = { ...SHIPPING, usage: { ...SHIPPING.usage, week: 40, calendar: 40, pace: 'on pace', gate_points: 2 } }   // gate at 42 %
   expect(find(board(near, 95), 'usage').k).toBe('card')
 })
 
@@ -278,7 +294,9 @@ test('a wheel tick over Next up moves the queue; anywhere else, or past an end, 
 
 test('every line fits: 60, 80, 110 and 140 columns, every state, folds open and shut', () => {
   for (const cols of [60, 80, 95, 110, 140]) {
-    for (const d of [RUNNING, TESTING, FAILING, STOPPING, STOPPED]) {
+    for (const d of [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null },
+      { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
+        failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } }]) {
       for (const ui of [{}, { sessions: true, log: true }]) fits(board(d, cols, ui), cols)
     fits(board({ ...d, stuck: STUCK }, cols), cols)
     }
@@ -286,7 +304,7 @@ test('every line fits: 60, 80, 110 and 140 columns, every state, folds open and 
 })
 
 test('the journey: one segment per stage by its weight, done full, the running one to its fraction, a now tick', () => {
-  const shape = journeyShape(TESTING_FLIGHT.stages, 88)
+  const shape = journeyShape(JOURNEY, 88)
   const lens = [0, 1, 2, 3].map((s) => shape.filter((c) => c.stage === s).length)
   expect(lens.reduce((a, b) => a + b, 0) + 3).toBe(88)
   expect(lens[0]).toBeGreaterThan(lens[1])                  // 43 against 38
@@ -300,7 +318,7 @@ test('the journey: one segment per stage by its weight, done full, the running o
 
 test('the journey moves: frames change only the running fill, done stays still', () => {
   const p = PALETTES.dark
-  const shape = journeyShape(TESTING_FLIGHT.stages, 88)
+  const shape = journeyShape(JOURNEY, 88)
   const a = journeyCells(shape, p, 2)
   const b = journeyCells(shape, p, 6)
   const changed = a.map((c, i) => (c[1] && b[i][1] && hex(c[1]) !== hex(b[i][1]) ? shape[i].role : null)).filter(Boolean)
@@ -314,7 +332,7 @@ test('the Raster colours follow the theme: light and dark', async ($, on) => {
   expect(paletteFor('dark-daltonized')).toBe(PALETTES.dark)
   const u = RUNNING.usage
   expect(hex(usageCells(u, 40, PALETTES.dark)[0][1])).not.toBe(hex(usageCells(u, 40, PALETTES.light)[0][1]))
-  stubs(on, [TESTING], { theme: 'light' })
+  stubs(on, [SHIPPING], { theme: 'light' })
   const ui = await opened($, 140)
   const journey = await ui.find({ key: 'journey' })
   expect(journey.type).toBe('Raster')
@@ -324,22 +342,28 @@ test('the Raster colours follow the theme: light and dark', async ($, on) => {
 })
 
 test('/devboard reads progress.py --peek --json and draws the cards, in both apps', async ($, on) => {
-  const { calls } = stubs(on, [TESTING])
+  const { calls } = stubs(on, [SHIPPING])
   await start($)
   expect(await $.command.run({ command: 'devboard', args: '' })).toEqual({})
   expect(calls.runs[0]).toEqual(['/usr/bin/python3', TOOLS + '/progress.py', '--peek', '--json'])
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...pane(140), surface })
-    for (const t of ['IN FLIGHT', 'USAGE THIS WEEK', 'NEXT UP', 'RELEASED', 'WAITING ON THE SIDE', 'SESSIONS']) await has(ui, t)
+    for (const t of ['IN FLIGHT', 'TESTS JOB', 'USAGE THIS WEEK', 'NEXT UP', 'RELEASED', 'WAITING ON THE SIDE', 'SESSIONS']) await has(ui, t)
     await has(ui, "The tests never show a notification on the Mac's screen")
     await has(ui, ' 83201e2 ')
     await has(ui, '8.60 M units · 356 replies')
-    await has(ui, 'release ~11:58')
+    await has(ui, 'release ~11:20')
     await has(ui, ' Build')
     await has(ui, '43')
-    await has(ui, ' of ~38 min')
-    await has(ui, 'ends 11:53')
+    await has(ui, ' Check')
+    await has(ui, 'scripts parse')
+    await has(ui, ' of ~4 min')
+    await has(ui, 'v1.72.4')
     await has(ui, ' Next build: ')
+    await has(ui, ' v1.72.3')
+    await has(ui, '  running')
+    await has(ui, ' of ~38 min')
+    await has(ui, 'ends ~11:43 · ~1094 tests')
     await has(ui, '20 %')
     await has(ui, 'on pace · 20 % behind')
     await has(ui, ' builds pause at 45 %')
@@ -350,20 +374,22 @@ test('/devboard reads progress.py --peek --json and draws the cards, in both app
     await has(ui, /^An update says the app/)
     const flight = await ui.find({ key: 'flight' })
     expect(flight.props.borderStyle).toBe('round')
-    expect((await ui.find({ key: 'st-Tests' })).props.borderColor).toBe('permission')
-    expect((await ui.find({ key: 'spin-tests' }))?.type).toBe(surface === 'terminal' ? 'Raster' : undefined)
+    expect((await ui.find({ key: 'st-Release' })).props.borderColor).toBe('permission')
+    expect((await ui.find({ key: 'spin-release' }))?.type).toBe(surface === 'terminal' ? 'Raster' : undefined)
+    expect((await ui.find({ key: 'spin-job' }))?.type).toBe(surface === 'terminal' ? 'Raster' : undefined)
+    expect((await ui.find({ key: 'tests' })).props.borderDimColor).toBe(true)
     await ui.unmount()
   }
-  expect(calls.status.at(-1)).toBe('tests ██▊─────── 10/~38 min · release ~11:58 · week 20 %')
+  expect(calls.status.at(-1)).toBe('release █████───── 2/~4 min · tests v1.72.3 10/~38 min · week 20 %')
 })
 
 test('banners: red when the runner stopped, amber when it stops after this item, none when it runs', async ($, on) => {
   const red = find(board(STOPPED, 80), 'banner')
   expect([red.edge, red.bg]).toEqual(['error', 'diffRemoved'])
   expect(find(board(STOPPING, 80), 'banner').edge).toBe('warning')
-  expect(find(board(TESTING, 80), 'banner')).toBeUndefined()
+  expect(find(board(SHIPPING, 80), 'banner')).toBeUndefined()
   expect(find(board(STOPPED, 80), 'b-f0')).toBeUndefined()            // its failed tests are in Stuck now
-  expect(find(board(TESTING, 80), 'states')).toBeDefined()
+  expect(find(board(SHIPPING, 80), 'states')).toBeDefined()
   const { calls } = stubs(on, [STOPPED])
   const ui = await opened($)
   await has(ui, 'The runner stopped at 00:37.')
@@ -380,15 +406,52 @@ test('stopping: the amber banner and the next build held', async ($, on) => {
   await has(ui, 'The runner stops after this item.')
   await has(ui, ' runner: stopping')
   await has(ui, ' Next build held: ')
-  expect(calls.status.at(-1)).toMatch(/^‖ stops after this item · tests /)
+  expect(calls.status.at(-1)).toMatch(/^‖ stops after this item · release /)
 })
 
-test('a failed test shows at once, in red, in its stage', async ($, on) => {
+test('the tests job: running with its minutes of the last full suite and a bar, the next tag waiting', () => {
+  const card = find(board({ ...SHIPPING, tests_job: { ...JOB_RUNNING, next: 'v1.72.4' } }, 140), 'tests')
+  expect(texts(card).filter((t) => t && t.trim()).join('|'))
+    .toBe('TESTS JOB|  the full suite on each release| v1.72.3|  running|10| of ~38 min|ends ~11:43 · ~1094 tests|v1.72.4 waits')
+  expect(find(card, 't-run').segs[0]).toMatchObject({ paint: 'spin', key: 'spin-job' })
+  expect(find(card, 'job-bar').draw).toMatchObject({ kind: 'journey', live: true })
+  const rerun = find(board({ ...SHIPPING, tests_job: { ...JOB_RUNNING, rerunning: 2 } }, 95), 't-x')
+  expect(rerun.segs.map((x) => [x.t, x.c])).toEqual([['rerunning 2 failed tests alone', 'warning']])
+  const failing = find(board({ ...SHIPPING, tests_job: { ...JOB_RUNNING, failing_now: 1 } }, 95), 't-x')
+  expect(failing.segs.map((x) => [x.t, x.c])).toEqual([['1 failed so far, rerun later', 'error']])
+})
+
+test('the tests job: passed with how long and when; idle waits for the next release; not running in amber', () => {
+  const passed = find(board({ ...RUNNING, tests_job: { ...JOB, state: 'passed', flaky: 2 } }, 95), 'tests')
+  expect(texts(passed).filter((t) => t.trim()).join('|'))
+    .toBe('TESTS JOB|  the full suite on each release|✓| v1.72.2 passed|38 min · yesterday 23:59|1094 tests · 2 flaky tests, in flaky.log')
+  const idle = find(board(RUNNING, 95), 'tests')
+  expect(texts(idle).slice(0, 4).join('|')).toBe('TESTS JOB|  waits for the next release|✓| v1.72.2 passed')
+  const off = find(board(STOPPED, 95), 'tests')
+  expect(off.edge).toBe('warning')
+  expect(texts(off).filter((t) => t.trim()).slice(0, 5).join('|'))
+    .toBe('TESTS JOB|  not running|New releases go untested.|run-queue.sh start| starts it.')
+  const stopped = find(board({ ...RUNNING, tests_job: { ...JOB_OFF, result: null, stopped: true, tag: 'v1.72.3' } }, 95), 't-stop')
+  expect(stopped.segs[0].t).toBe('It stopped during v1.72.3.')
+  const none = find(board({ ...RUNNING, tests_job: { ...JOB, result: null, tag: '' } }, 95), 't-none')
+  expect(none.segs[0].t).toBe('Nothing tested yet.')
+})
+
+test('a failed tests job run shows in red: its tests and the bug items queued, in the status line too', async ($, on) => {
   const { calls } = stubs(on, [FAILING])
   const ui = await opened($, 140)
-  const failed = await ui.find({ type: 'Text', text: /1 failed/ })
+  const failed = await ui.find({ type: 'Text', text: ' v1.72.3 failed' })
   expect(failed.props.color).toBe('error')
-  expect(calls.status.at(-1)).toMatch(/· 1 failed · release ~11:58/)
+  expect((await ui.find({ type: 'Text', text: '1 test → 1 bug item queued' })).props.color).toBe('error')
+  await has(ui, '  test_a_hidden_page_runs_nothing')
+  await has(ui, 'queued')
+  await has(ui, '41 min · 11:46')
+  expect(calls.status.at(-1)).toMatch(/· v1\.72\.3 tests failed · week 20 %$/)
+  const already = { ...JOB_FAILED, queued: 0, failed: [{ ...JOB_FAILED.failed[0], queued: false, already: true },
+    { test: 'test_x.A.test_b', error: '', queued: false, already: false }] }
+  const card = find(board({ ...SHIPPING, tests_job: already }, 95), 'tests')
+  expect(find(card, 't-r2').segs[0].t).toBe('2 tests → 1 bug item queued')
+  expect(find(card, 't-f0').segs.at(-1).t).toBe('already queued')
 })
 
 test('Show opens the sessions in three groups with End on the runner\'s own; Log opens the log', async ($, on) => {
@@ -440,7 +503,7 @@ test('End it on a session that ended meanwhile kills nothing', async ($, on) => 
 })
 
 test('reads: every 30 s closed, every 5 s open; motion by blit only while something runs and the pane is open', async ($, on) => {
-  const { calls, clock } = stubs(on, [TESTING])
+  const { calls, clock } = stubs(on, [SHIPPING])
   await start($)
   await clock.advance(1000)
   expect(calls.runs.length).toBe(1)
@@ -451,7 +514,7 @@ test('reads: every 30 s closed, every 5 s open; motion by blit only while someth
   const ui = await $.ui.mount({ ...pane(140), surface: 'terminal' })
   expect(calls.runs.length).toBe(3)
   await clock.advance(1000)
-  expect(new Set(calls.blits)).toEqual(new Set(['journey', 'spin-tests']))
+  expect(new Set(calls.blits)).toEqual(new Set(['journey', 'spin-release', 'job-bar', 'spin-job']))
   expect(calls.blits.filter((k) => k === 'journey').length).toBe(8)
   await clock.advance(4000)
   expect(calls.runs.length).toBe(4)
@@ -485,12 +548,12 @@ test('the status line says a pause by the gate, and a build as the pane does', (
 })
 
 test('Stuck: one green line when calm; else a card, red first, each with its age', async ($, on) => {
-  expect(find(board(TESTING, 95), 'stuck').segs.map((x) => x.t).join('')).toBe('✓ nothing stuck')
-  const b = board({ ...TESTING, stuck: STUCK }, 95)
+  expect(find(board(SHIPPING, 95), 'stuck').segs.map((x) => x.t).join('')).toBe('✓ nothing stuck')
+  const b = board({ ...SHIPPING, stuck: STUCK }, 95)
   const card = find(b, 'stuck')
   expect(card.edge).toBe('error')
   expect(b.children.findIndex((c) => c.key === 'stuck')).toBeLessThan(b.children.findIndex((c) => c.key === 'flight'))
-  stubs(on, [{ ...TESTING, stuck: STUCK }])
+  stubs(on, [{ ...SHIPPING, stuck: STUCK }])
   const ui = await opened($, 95)
   await has(ui, 'STUCK')
   await has(ui, 'runner stopped: the build session did not finish')
@@ -510,7 +573,7 @@ test('cost: the build so far against the usual build, amber at twice it; each re
   expect(usual).toEqual({ t: '1.03 M of a usual 3.2 M', c: 'inactive' })
   const dear = { ...RUNNING, flight: { ...BUILDING_FLIGHT, units: 7.1 } }
   expect(meta(dear).find((x) => /usual/.test(x.t))).toEqual({ t: '7.10 M of a usual 3.2 M', c: 'warning' })
-  const done = { ...TESTING, usual_build: 3.2 }
+  const done = { ...SHIPPING, usual_build: 3.2 }
   expect(meta(done).filter((x) => /usual/.test(x.t)).map((x) => x.c)).toEqual(['warning'])     // 8.60 M is more than twice
   const rel = find(board(RUNNING, 140), 'r0').segs.at(-1)
   expect(rel).toEqual({ t: '3.20 M units', c: 'inactive' })
@@ -540,6 +603,8 @@ test('toasts come from the 30 s timer even while the pane is open, and say nothi
   await clock.advance(5000)
   expect(calls.toasts).toEqual([])
   await clock.advance(25000)
-  expect(calls.toasts).toEqual(['Test failed: test_a_hidden_page_runs_nothing: AssertionError: never true'])
-  expect(notes(FAILING).map((n) => n.key)).toEqual(['failed:test_native.Page.test_a_hidden_page_runs_nothing', 'release:v1.72.3'])
+  expect(calls.toasts).toEqual(['Tests failed on v1.72.3: test_a_hidden_page_runs_nothing → 1 bug item queued'])
+  expect(notes(FAILING).map((n) => n.key)).toEqual(['release:v1.72.3', 'tests-failed:v1.72.3'])
+  await clock.advance(30000)
+  expect(calls.toasts.length).toBe(1)
 })

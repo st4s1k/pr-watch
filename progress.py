@@ -1,13 +1,16 @@
 #!/usr/bin/python3
-"""progress.py [--since ISO|--all] [--peek] [--json]: the queue runner's progress in a few plain lines, ready to pass on.
+"""progress.py [--since ISO|--all] [--peek] [--json] [--tests-job PATH]: the queue runner's progress in a few plain lines,
+ready to pass on.
 
-Released (since the last call, or --since), being tested (with its expected end), being built (its last note),
-built and waiting, the inbox, usage, and whether the runner runs; a stopped runner says on what and why, and a
-failed test is named with its first error line. Keeps the time of the last call in .progress-seen; --peek leaves it
-as it was. No tokens: answer "how's the progress?" with its output.
+Released (since the last call, or --since), the item in flight (built, its parse check, push and release), being built
+(its last note), the tests job (the full suite on each release, beside the builds: running, passed, or failed with the
+tests it queued as bug items), the inbox, usage, and whether the runner runs; a stopped runner says on what and why.
+Keeps the time of the last call in .progress-seen; --peek leaves it as it was. No tokens: answer "how's the progress?"
+with its output. --tests-job reads another tests-job.json (a check of each state).
 
---json: everything the dev board mod (devboard/) draws, as one object: runner, watchdog, build, test, sessions,
-queue, releases, usage and the log's last lines. The mod only draws it; it fetches main at most once a minute."""
+--json: everything the dev board mod (devboard/) draws, as one object: runner, watchdog, build, flight, tests job,
+sessions, queue, releases, usage and the log's last lines. The mod only draws it; it fetches main at most once a
+minute."""
 import datetime
 import glob
 import importlib.util
@@ -20,7 +23,7 @@ import sys
 
 T = os.path.dirname(os.path.abspath(__file__))
 W = os.path.expanduser("~/Workspace")
-REPO, TEST = f"{W}/pr-watch", f"{W}/pr-watch-test"
+REPO, TEST, REL = f"{W}/pr-watch", f"{W}/pr-watch-test", f"{W}/pr-watch-release"
 SEEN = os.path.join(T, ".progress-seen")
 FETCHED = os.path.join(T, ".progress-fetched")       # --json: the last fetch of main (the pane reads every 5 s)
 USAGE = os.path.join(T, ".progress-usage")          # --json: usage.py's line, kept 30 s
@@ -29,7 +32,7 @@ run = lambda *c: subprocess.run(c, capture_output=True, text=True).stdout.strip(
 now = datetime.datetime.now()
 JSON = "--json" in sys.argv
 STOP = re.compile(r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on")
-SETTLED = re.compile(r"ALL CHECKS PASSED|  pushed \w+ to main|  released v|  parked ")   # failures before it are past
+SETTLED = re.compile(r"ALL CHECKS PASSED|  \w{7} parses|  pushed \w+ to main|  released v|  parked ")   # failures before it are past
 
 
 def load(path):
@@ -40,6 +43,8 @@ def load(path):
 
 
 BOARD = load(os.path.join(T, "boardstate.py")) if JSON else None   # the dev board's other readers (read only)
+TJ = load(os.path.join(T, "testsjob.py"))                           # the tests job: its state file and its log lines
+TESTS_JOB = sys.argv[sys.argv.index("--tests-job") + 1] if "--tests-job" in sys.argv else os.path.join(T, "tests-job.json")
 
 
 def since():
@@ -91,9 +96,38 @@ def ps():
 
 def procs(pattern, where=None, table=None):
     """[(seconds running, command, pid)] of the processes matching <pattern>; with <where>, only those working in that
-    folder (the runner's suite runs in ../pr-watch-test; a build session's own test runs in ../pr-watch-dev are not it)."""
+    folder (the tests job's suite runs in ../pr-watch-test; a build session's own test runs in ../pr-watch-dev are not it)."""
     return [(s, command, pid) for pid, _, s, command in (table or ps())
             if re.search(pattern, command) and (where is None or cwd(pid) == os.path.realpath(where))]
+
+
+def of_job(pid, table):
+    """Whether the process <pid> runs under the tests job (run-queue.sh tests), not under an item's own check (the
+    runner before 2026-10-06 ran the full suite per item, in the same folder)."""
+    parent = {p: (pp, command) for p, pp, _, command in table}
+    for _ in range(10):
+        pid, _ = parent.get(pid, (None, ""))
+        if pid is None or pid in ("0", "1"):
+            return False
+        if re.search(r"run-queue\.sh tests", parent.get(pid, (None, ""))[1]):
+            return True
+    return False
+
+
+def suites(table):
+    """The suite runs in ../pr-watch-test: (an item's, the tests job's), each [(seconds, command, pid)]."""
+    found = procs(r"/bin/bash tests/run\.sh", TEST, table)
+    return [p for p in found if not of_job(p[2], table)], [p for p in found if of_job(p[2], table)]
+
+
+def suite_failures(sha):
+    """The tests failed so far in the full suite of <sha>: [{test, error}], from its log as it is written."""
+    try:
+        with open(os.path.join(T, "sessions", f"suite-{sha[:7]}.log"), errors="replace") as log:
+            return [{"test": f"{k.replace('tests.', '')}.{t}", "error": e[:200]}
+                    for _, t, k, e in load(os.path.join(T, "runner", "failed-tests.py")).failures(log.read().splitlines())]
+    except OSError:
+        return []
 
 
 def cwd(pid):
@@ -128,8 +162,9 @@ def releases(lines):
              "titles": titles(l.split("released ")[1].strip())} for l in lines]
 
 
-def testing(table, durations):
-    full = procs(r"/bin/bash tests/run.sh\s*$", TEST, table)
+def testing(mine, durations):
+    """An item's own full suite (the runner before 2026-10-06); the tests job's is in tests_job()."""
+    full = [p for p in mine if re.search(r"tests/run\.sh\s*$", p[1])]
     if not full:
         return None
     sha = run("git", "-C", TEST, "rev-parse", "--short", "HEAD")
@@ -138,25 +173,46 @@ def testing(table, durations):
     if durations:
         end = now + datetime.timedelta(seconds=max(0, sum(durations) / len(durations) - took) + 90)
         ends = f"{end:%H:%M}"
-    failed = []
-    try:
-        with open(os.path.join(T, "sessions", f"suite-{sha[:7]}.log"), errors="replace") as log:
-            failed = [{"test": f"{k.replace('tests.', '')}.{t}", "error": e[:200]}
-                      for _, t, k, e in load(os.path.join(T, "runner", "failed-tests.py")).failures(log.read().splitlines())]
-    except OSError:
-        pass
     return {"commit": sha, "title": title(run("git", "-C", TEST, "log", "-1", "--format=%s")), "minutes": took // 60,
             "seconds": took, "expected": round(sum(durations) / len(durations)) + 90 if durations else None,
-            "ends": ends, "failed": failed}
+            "ends": ends, "failed": suite_failures(sha)}
 
 
-def rerunning(table):
-    rerun = procs(r"tests/run.sh( test_[\w.]+)+$", TEST, table)          # a class, or the failed tests by name
+def rerunning(mine):
+    rerun = [p for p in mine if re.search(r"tests/run\.sh( test_[\w.]+)+$", p[1])]   # a class, or the failed tests by name
     if not rerun:
         return None
     names = rerun[0][1].split("run.sh ")[1].split()
     what = f"{len(names)} tests" if all(n.count(".") == 2 for n in names) else " ".join(names)   # by name, or classes
     return {"what": what, "minutes": rerun[0][0] // 60}
+
+
+def releasing(table):
+    """bin/release.sh cutting a release now: {version, minutes, seconds}."""
+    found = [p for p in procs(r"bin/release\.sh v\d", None, table)]
+    if not found:
+        return None
+    m = re.search(r"release\.sh (v\S+)", found[0][1])
+    return {"version": m.group(1), "minutes": found[0][0] // 60, "seconds": found[0][0]}
+
+
+def tests_job(log, table, jobs):
+    """The tests job (testsjob.block): its state file, its lines in the log, its process and the suite it runs now."""
+    try:
+        state = json.load(open(TESTS_JOB))
+    except (OSError, ValueError):
+        state = None
+    live = {}
+    if jobs:
+        full = [p for p in jobs if re.search(r"tests/run\.sh\s*$", p[1])]
+        if full:
+            live["failed"] = len(suite_failures(run("git", "-C", TEST, "rev-parse", "--short", "HEAD")))
+        else:
+            live["rerunning"] = len(jobs[0][1].split("run.sh ", 1)[-1].split())
+    latest = next((t for t in run("git", "-C", REPO, "tag", "--sort=-v:refname").splitlines()
+                   if re.match(r"^v\d+\.\d+\.\d+$", t)), "")
+    alive = bool(procs(r"run-queue\.sh tests", table=table))
+    return TJ.block(state, log, now, alive, live, latest)
 
 
 def building(log, table, sessions):
@@ -198,30 +254,35 @@ def size_kind(item, sha=""):
     return "", ""
 
 
-def shipping(log, tested):
-    """The item handed to the suite last: its test, push and release, each waits, running, done or failed."""
-    sha = tested
-    at = None
+CHECKED = re.compile(r"  (\w{7}) (?:parses|does not parse)|  (?:suite|quick checks) (\w{7})")   # an item's check
+
+
+def shipping(log, tested, release_now):
+    """The item handed to its check last: the check (that its scripts parse; before 2026-10-06 the full suite), push
+    and release, each waits, running, done or failed. <log>: the items' lines only (the tests job's left out)."""
+    sha, at = tested, None
     if not sha:
         for i in range(len(log) - 1, -1, -1):
-            m = re.search(r"  (?:suite|quick checks) (\w{7})", log[i])
+            m = CHECKED.search(log[i])
             if m:
-                sha = m.group(1)
+                sha, at = m.group(1) or m.group(2), i
                 break
     if not sha:
         return None
-    at = next((i for i, l in enumerate(log) if re.search(rf"  (?:suite|quick checks) {sha}", l)), len(log))
+    if at is None:
+        at = next((i for i, l in enumerate(log) if re.search(rf"  (?:suite|quick checks) {sha}", l)), len(log))
     after = log[at:]
     has = lambda pattern: any(re.search(pattern, l) for l in after)
     state = {"commit": sha, "title": title(run("git", "-C", REPO, "log", "-1", "--format=%s", sha)),
-             "test": "running" if tested else "waits", "push": "waits", "release": "waits", "version": ""}
+             "check": "running" if tested else "waits", "push": "waits", "release": "waits", "version": "",
+             "checked": log[at][17:].strip() if at < len(log) else "", "checked_at": log[at][11:16] if at < len(log) else ""}
     if not tested:
-        if has(rf"  (suite {sha}: ALL CHECKS PASSED|quick checks {sha})|  flaky: "):
-            state["test"] = "done"
-        elif has(rf"  suite {sha}"):
-            state["test"] = "failed"
+        if has(rf"  ({sha} parses|suite {sha}: ALL CHECKS PASSED|quick checks {sha}: ALL CHECKS PASSED|quick checks {sha} \(text)|  flaky: |  rerun passed"):
+            state["check"] = "done"
+        elif has(rf"  ({sha} does not parse|suite {sha}|quick checks {sha})"):
+            state["check"] = "failed"
     if has(r"  pushed (?!the queue)\w+ to main"):
-        state["push"], state["test"] = "done", "done"
+        state["push"], state["check"] = "done", "done"
     elif has(r"  push failed \(GitHub"):
         state["push"] = "running"
     elif has(r"main moved under|  park: the push failed"):
@@ -229,6 +290,8 @@ def shipping(log, tested):
     m = next((m for l in after for m in [re.search(r"  released (v\S+)|  release (v\S+) failed", l)] if m), None)
     if m:
         state["release"], state["version"] = ("done", m.group(1)) if m.group(1) else ("failed", m.group(2))
+    elif state["push"] == "done" and release_now:
+        state["release"], state["version"] = "running", release_now["version"]
     if has(r"  parked \""):
         state["parked"] = True
     return state
@@ -379,13 +442,13 @@ def queue(building_item):
 
 
 def medians(log):
-    """The middle length, in minutes, of the last 10 pushes (suite passed to pushed) and releases (pushed to
-    released); the tests run in the last suite."""
+    """The middle length, in minutes, of the last 10 pushes (check passed to pushed; before 2026-10-06, the suite) and
+    releases (pushed to released); the tests run in the last suite. <log>: the items' lines only."""
     push, release, passed, pushed = [], [], None, None
     for l in log:
         if not stamp(l):
             continue
-        if re.search(r"  (suite \w+: ALL CHECKS PASSED|quick checks \w+|flaky: )", l):
+        if re.search(r"  (suite \w+: ALL CHECKS PASSED|quick checks \w+|flaky: |\w{7} parses)", l):
             passed = stamp(l)
         elif re.search(r"  pushed (?!the queue)\w+ to main", l):
             if passed:
@@ -413,20 +476,48 @@ def next_version(sha):
     return "patch", f"v{major}.{minor}.{patch + 1}"
 
 
+def check_stage(t, rerun, s, fixing):
+    """The Check stage of an item handed to its check: that its scripts parse (seconds); an item checked before
+    2026-10-06 shows its full suite, as it ran then."""
+    if t:
+        exp = round((t["expected"] or 35 * 60) / 60)
+        failed = len(t["failed"])
+        return {"name": "Check", "state": "running", "value": str(t["minutes"]), "unit": f"of ~{exp} min",
+                "fraction": min(0.95, t["seconds"] / (exp * 60)) if exp else 0, "failed": failed,
+                "detail": "the full suite" + (f" · ends {t['ends']}" if t["ends"] else "") + (f" · {failed} failed" if failed else ""),
+                "weight": max(exp, t["minutes"])}
+    if rerun:
+        return {"name": "Check", "state": "running", "value": str(rerun["minutes"]), "unit": "min", "fraction": 0.5,
+                "detail": f"rerunning {rerun['what']} alone", "weight": 35}
+    line = (s or {}).get("checked", "")
+    suite = re.search(r"suite \w{7}: ALL CHECKS PASSED.*· (\d+) min$", line)
+    if (s or {}).get("check") == "done":
+        if suite:                                    # an item's full suite, before the tests job
+            return {"name": "Check", "state": "done", "value": suite.group(1), "unit": "min",
+                    "detail": f"suite passed {s['checked_at']}", "weight": int(suite.group(1))}
+        return {"name": "Check", "state": "done", "value": s["checked_at"] or "✓", "unit": "",
+                "detail": "scripts parse" if "parses" in line else "checks passed", "weight": 1}
+    bad = re.search(r"does not parse: ?(.*)", line)
+    what = ("does not parse: " + " ".join(os.path.basename(f) for f in bad.group(1).split())) if bad else "failed"
+    return {"name": "Check", "state": "failed", "value": "✕", "unit": "",
+            "detail": what + (" · a fix session works on it" if fixing else ""), "weight": 1}
+
+
 def flight(log, d):
-    """The item furthest along, as four stages (build, tests, push, release), each waits, running, done or failed,
-    with its number, its words and its weight on the journey bar; and the build after it (running, built or held)."""
-    t, b, s, rerun = d["testing"], d["building"], d.get("ship"), d["rerunning"]
-    push_min, release_min, tests = medians(log)
-    suite_min = d.get("suite_minutes") or 35
-    shipping = bool(t or rerun or (s and not s.get("parked") and not all(s[k] == "done" for k in ("test", "push", "release"))))
+    """The item furthest along, as four stages (build, check, push, release), each waits, running, done or failed,
+    with its number, its words and its weight on the journey bar; and the build after it (running, built or held).
+    The check is that the item's scripts parse; the full suite runs in the tests job, on each release. <log>: the
+    items' lines only."""
+    t, b, s, rerun, rel = d["testing"], d["building"], d.get("ship"), d["rerunning"], d.get("releasing")
+    push_min, release_min, _ = medians(log)
+    shipping = bool(t or rerun or (s and not s.get("parked") and not all(s[k] == "done" for k in ("check", "push", "release"))))
     if not (shipping or b):
         return None
     hm = lambda at: f"{at:%H:%M}"
     if shipping:
         sha = (t or s)["commit"][:7]
-        first = next((i for i, l in enumerate(log) if sha in l), len(log) - 1)
-        ready = max((i for i in range(first + 1) if "build session: READY" in log[i]), default=None)
+        at = max((i for i, l in enumerate(log) if CHECKED.search(l) and sha in l), default=len(log) - 1)
+        ready = max((i for i in range(min(at, len(log) - 1) + 1) if "build session: READY" in log[i]), default=None)
         began = max((i for i in range(ready or 0) if " start: " in log[i]), default=None) if ready is not None else None
         item = log[began].split("start: ", 1)[1].split(" (while")[0] if began is not None else (s or t)["title"]
         cost = re.search(r"· ([\d.]+) M units since \S+ \((\d+) replies\)", log[ready]) if ready is not None else None
@@ -434,42 +525,30 @@ def flight(log, d):
         stages = [{"name": "Build", "state": "done", "value": str(built) if built is not None else "✓", "unit": "min" if built is not None else "",
                    "detail": f"{hm(stamp(log[began]))} – {hm(stamp(log[ready]))} · ready" if began is not None else "ready",
                    "weight": built or d.get("build_minutes") or 30}]
-        test_state = s["test"] if s and not t else "running"
-        failed = (t or {}).get("failed") or []
-        suite_line = next((l for l in reversed(log) if re.search(rf"  suite {sha}: ALL CHECKS PASSED", l)), "")
-        took = re.search(r"· (\d+) min$", suite_line)
-        if t:
-            exp = round((t["expected"] or suite_min * 60) / 60)
-            stages.append({"name": "Tests", "state": "running", "value": str(t["minutes"]), "unit": f"of ~{exp} min",
-                           "fraction": min(0.95, t["seconds"] / (exp * 60)) if exp else 0,
-                           "detail": (f"ends {t['ends']} · " if t["ends"] else "") + (f"{len(failed)} failed" if failed else "none failed")
-                           + (f" · ~{tests} tests" if tests else ""),
-                           "failed": len(failed), "weight": max(exp, t["minutes"])})
-        elif rerun:
-            stages.append({"name": "Tests", "state": "running", "value": str(rerun["minutes"]), "unit": "min",
-                           "fraction": 0.5, "detail": f"rerunning {rerun['what']} alone", "weight": suite_min})
-        elif test_state == "done":
-            stages.append({"name": "Tests", "state": "done", "value": took.group(1) if took else "✓",
-                           "unit": "min" if took else "", "detail": f"passed {suite_line[11:16]}" if suite_line else "passed",
-                           "weight": int(took.group(1)) if took else suite_min})
-        else:
-            fixing = any(r["label"] == "fix" for r in (d.get("sessions") or {}).get("runner", []))
-            stages.append({"name": "Tests", "state": "failed", "value": "✕", "unit": "",
-                           "detail": "failed · a fix session works on it" if fixing else "failed", "weight": suite_min})
+        fixing = any(r["label"] == "fix" for r in (d.get("sessions") or {}).get("runner", []))
+        stages.append(check_stage(t, rerun, s, fixing))
         kind, version = next_version(sha)
         p, r = (s or {}).get("push", "waits"), (s or {}).get("release", "waits")
         pushed = next((l for l in reversed(log) if re.search(r"  pushed (?!the queue)\w+ to main", l)), "") if p == "done" else ""
         stages.append({"name": "Push", "state": p, "value": pushed[11:16] if pushed else "–", "unit": "",
-                       "detail": {"waits": "after the tests pass", "running": "GitHub not reachable · retrying",
+                       "detail": {"waits": "after the check", "running": "GitHub not reachable · retrying",
                                   "done": "to main", "failed": "main moved: by hand"}[p], "weight": push_min})
-        stages.append({"name": "Release", "state": r, "value": (s or {}).get("version") or "–", "unit": "",
-                       "detail": {"waits": f"next {kind}, {version}" if version else "after the push", "running": "",
-                                  "done": "released", "failed": "see the release log"}[r], "weight": release_min})
-        ends = t["ends"] if t and t["ends"] else ""
+        if r == "running" and rel:
+            stages.append({"name": "Release", "state": "running", "value": str(rel["minutes"]), "unit": f"of ~{release_min} min",
+                           "fraction": min(0.95, rel["seconds"] / (release_min * 60)),
+                           "detail": f"{rel['version']} · being cut", "weight": max(release_min, rel["minutes"])})
+        else:
+            stages.append({"name": "Release", "state": r, "value": (s or {}).get("version") or "–", "unit": "",
+                           "detail": {"waits": f"next {kind}, {version}" if version else "after the push", "running": "being cut",
+                                      "done": "released", "failed": "see the release log"}[r], "weight": release_min})
         eta = ""
-        if ends:
-            at = datetime.datetime.combine(now.date(), datetime.time(*map(int, ends.split(":"))))
-            eta = f"{at + datetime.timedelta(minutes=push_min + release_min):%H:%M}"
+        if r == "running" and rel:
+            eta = hm(now + datetime.timedelta(minutes=max(0, release_min - rel["minutes"])))
+        elif r == "waits" and t and t["ends"]:
+            at_ = datetime.datetime.combine(now.date(), datetime.time(*map(int, t["ends"].split(":"))))
+            eta = hm(at_ + datetime.timedelta(minutes=push_min + release_min))
+        elif r == "waits" and stages[1]["state"] == "done":
+            eta = hm(now + datetime.timedelta(minutes=(push_min if p != "done" else 0) + release_min))
         subject = {"item": item.rstrip("."), "commit": sha, "units": float(cost.group(1)) if cost else None,
                    "replies": int(cost.group(2)) if cost else None, "release_eta": eta}
     else:
@@ -478,11 +557,10 @@ def flight(log, d):
                    "fraction": min(0.95, b["seconds"] / (exp * 60)),
                    "detail": f"ready ~{now + datetime.timedelta(minutes=max(0, exp - b['minutes'])):%H:%M}",
                    "weight": max(exp, b["minutes"])},
-                  {"name": "Tests", "state": "waits", "value": "–", "unit": "", "detail": f"~{suite_min} min after the build",
-                   "weight": suite_min},
-                  {"name": "Push", "state": "waits", "value": "–", "unit": "", "detail": "after the tests pass", "weight": push_min},
+                  {"name": "Check", "state": "waits", "value": "–", "unit": "", "detail": "seconds after the build", "weight": 1},
+                  {"name": "Push", "state": "waits", "value": "–", "unit": "", "detail": "after the check", "weight": push_min},
                   {"name": "Release", "state": "waits", "value": "–", "unit": "", "detail": "after the push", "weight": release_min}]
-        eta = f"{now + datetime.timedelta(minutes=max(0, exp - b['minutes']) + suite_min + push_min + release_min):%H:%M}"
+        eta = f"{now + datetime.timedelta(minutes=max(0, exp - b['minutes']) + push_min + release_min):%H:%M}"
         subject = {"item": b["item"].rstrip("."), "commit": "", "units": b.get("cost"), "replies": None, "release_eta": eta}
     size, kind_ = size_kind(subject["item"], subject["commit"])
     after = None
@@ -500,27 +578,32 @@ def flight(log, d):
 def main():
     start = since()
     log = open(os.path.join(T, "queue.log")).read().splitlines()
+    _, job = TJ.parse(log)
+    items = [l for i, l in enumerate(log) if i not in job]   # the items' lines: the tests job's interleave with them
     table = ps()
     fetch()
     data = {"now": f"{now:%H:%M}"}
     data["released"] = releases([l for l in log if " released v" in l and stamp(l) and stamp(l) > start])
-    data["settled"] = [l[16:].strip() for l in log if stamp(l) and stamp(l) > start and re.search(r"  (parked \"|flaky: )", l)]
-    durations = [float(m.group(1)) for m in re.finditer(r"Ran \d+ tests in ([\d.]+)s", "\n".join(log))][-3:]
-    data["testing"] = testing(table, durations)
-    data["rerunning"] = rerunning(table)
+    data["settled"] = [l[16:].strip() for l in items if stamp(l) and stamp(l) > start and re.search(r"  (parked \"|flaky: )", l)]
+    durations = [float(m.group(1)) for m in re.finditer(r"Ran \d+ tests in ([\d.]+)s", "\n".join(items))][-3:]
+    mine, jobs = suites(table)
+    data["testing"] = testing(mine, durations)
+    data["rerunning"] = rerunning(mine)
+    data["releasing"] = releasing(table)
     own, other, reviews, elsewhere = sessions(table) if JSON else ([], [], [], 0)
-    data["building"] = building(log, table, own)
-    last_push = max((i for i, l in enumerate(log) if "pushed " in l), default=-1)
+    data["building"] = building(items, table, own)
+    last_push = max((i for i, l in enumerate(items) if "pushed " in l), default=-1)
     tested = run("git", "-C", TEST, "rev-parse", "HEAD")[:7] if data["testing"] else ""
-    waiting = [l for l in log[last_push + 1:] if "build session: READY" in l and l.split("READY ")[1][:7] != tested]
+    waiting = [l for l in items[last_push + 1:] if "build session: READY" in l and l.split("READY ")[1][:7] != tested]
     data["waiting"] = (waiting[-1].split("READY ")[1].split(" ", 1)[1].split(" · ")[0]
                        if waiting and not data["building"] else None)
     data["inbox"] = [open(f).read().split("**")[1] for f in sorted(glob.glob(os.path.join(T, "inbox", "*.item")))]
-    last = log[-1] if log else ""
+    last = items[-1] if items else ""
     running = bool(procs(r"run-queue.sh (loop|push|ship|fix)", table=table))   # a hand restart (push or ship first, then start) runs too
-    data["runner"] = {"running": running, "last": last[11:], "paused": paused(log),
-                      "stopped": None if running else stopped(log)}
-    data["failing"] = failing(log)
+    data["runner"] = {"running": running, "last": last[11:], "paused": paused(items),
+                      "stopped": None if running else stopped(items)}
+    data["failing"] = failing(items)
+    data["tests_job"] = tests_job(log, table, jobs)
     tries = []
     try:
         tries = [int(t) for t in open(os.path.join(T, ".watchdog-tries")).read().split() if t.isdigit()]
@@ -533,19 +616,20 @@ def main():
                         "since": [f"{l[11:].split('watchdog: ', 1)[1]} ({l[11:16]})" for l in said_by
                                   if stamp(l) and stamp(l) > start]}
     data["usage"] = usage()
+    data["runner"]["stopping"] = running and os.path.exists(os.path.join(T, "STOP"))
     if JSON:
         data["sessions"] = {"runner": own, "other": other, "reviews": reviews, "elsewhere": elsewhere}
         data["queue"] = queue(data["building"]["item"] if data["building"] else None)
         data["releases"] = releases([l for l in log if " released v" in l and stamp(l)][-5:])[::-1]
         data["log"] = [f"{when(stamp(l))} {l[17:240]}" for l in log if stamp(l)][-30:][::-1]
-        data["runner"]["stopping"] = running and os.path.exists(os.path.join(T, "STOP"))
-        if data["building"]:
-            data["building"]["expected"] = build_minutes(log)
-            data["building"]["size"], data["building"]["kind"] = size_kind(data["building"]["item"])
-        data["suite_minutes"] = round((sum(durations) / len(durations) + 90) / 60) if durations else None
-        data["ship"] = shipping(log, data["testing"]["commit"] if data["testing"] else "")
-        data["flight"] = flight(log, data)
-        paid = BOARD.costs(log, REPO)                 # what builds cost: the usual one, and what each release shipped
+    if data["building"]:
+        data["building"]["expected"] = build_minutes(items)
+        data["building"]["size"], data["building"]["kind"] = size_kind(data["building"]["item"])
+    data["suite_minutes"] = TJ.suite_minutes(log)
+    data["ship"] = shipping(items, data["testing"]["commit"] if data["testing"] else "", data["releasing"])
+    data["flight"] = flight(items, data)
+    if JSON:
+        paid = BOARD.costs(items, REPO)               # what builds cost: the usual one, and what each release shipped
         data["usual_build"] = paid["usual"]
         for r in data["releases"]:
             prev = run("git", "-C", REPO, "describe", "--tags", "--abbrev=0", f"{r['tag']}^")
@@ -559,22 +643,35 @@ def main():
         open(SEEN, "w").write(now.isoformat(timespec="minutes"))
 
 
+def ship_words(x):
+    """One stage after the build, in a few words: "scripts parse", "pushed 00:31", "release: v1.76.3 · being cut"."""
+    name = x["name"].lower()
+    if x["state"] == "done":
+        return {"check": x["detail"], "push": f"pushed {x['value']}", "release": f"released {x['value']}"}[name]
+    if x["state"] == "running":
+        return f"{name}: {x['detail']}, {x['value']} {x['unit']}".rstrip()
+    if x["state"] == "failed":
+        return f"{name} failed: {x['detail']}"
+    return f"{name} {x['detail']}"
+
+
 def text(d, start):
     lines = [f"Released {r['tag']} ({r['time']}): " + "; ".join(r["titles"]) for r in d["released"]]
     if not d["released"]:
         lines.append(f"Nothing released since {start:%H:%M}.")
     lines += [("Parked (waits for you in WORK.md): " if "parked" in l else "Shipped past a flaky test: ") + l
               for l in d["settled"]]                  # what the runner settled by itself: say it, it waits for you
-    if d["testing"]:
-        t = d["testing"]
-        lines.append(f"Being tested: {t['title']} ({t['commit']}), {t['minutes']} min in{', ends about ' + t['ends'] if t['ends'] else ''}.")
-    if d["rerunning"] and not d["testing"]:
-        lines.append(f"Rerunning failed tests alone: {d['rerunning']['what']} ({d['rerunning']['minutes']} min in).")
+    f = d.get("flight")
+    if f and f["commit"]:                             # handed to its check: the check, the push and the release
+        lines.append(f"Being shipped: {f['item']} ({f['commit']}): " + ", ".join(ship_words(x) for x in f["stages"][1:])
+                     + (f"; release about {f['release_eta']}" if f["release_eta"] else "") + ".")
     if d["building"]:
         b = d["building"]
         lines.append(f"Being built: {b['item']} ({b['minutes']} min in){': ' + b['note'][:140] if b['note'] else ''}")
     if d["waiting"]:
-        lines.append("Built, next to test: " + d["waiting"])
+        lines.append("Built, next to ship: " + d["waiting"])
+    if d["tests_job"]:
+        lines.append(TJ.words(d["tests_job"]))
     if d["inbox"]:
         lines.append("Inbox (joins the queue at the next build): " + "; ".join(d["inbox"]))
     r = d["runner"]

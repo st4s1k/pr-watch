@@ -1,7 +1,8 @@
 // devboard's board: what the pane draws, as a tree of plain nodes (col, row, card, line, paint, gap), and the status
 // line, from progress.py --json. Pure functions, no $: register.js turns the nodes into elements and paints the
 // bars. Every line fits the width it is given (cut with …, never wrapped). At 110 columns and more: In flight beside
-// Usage, then Next up · Released · Waiting on the side, then Sessions; narrower, one column in the same order.
+// the Tests job over Usage, then Next up · Released · Waiting on the side, then Sessions; narrower, one column in the
+// same order.
 import { card, eyebrow, inside, kindSeg, log, nextUp, released, sessions, units, waiting } from './lists.js'
 import { journeyShape, nowAt } from './paint.js'
 import { cut, line, pack, pad, plainBar, segsWidth, span } from './text.js'
@@ -70,6 +71,65 @@ function stuck(d, cols) {
   ], { edge: red ? 'error' : 'warning' })]
 }
 
+// The tests job: the full suite on each release tag, beside the builds (run-queue.sh tests). Running: the tag, its
+// minutes against the last full suite's, a bar; done: passed, or failed with the tests it queued as bug items.
+// Idle, its last result; not running, amber.
+const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
+function jobResult(j, iw) {
+  const took = [j.minutes != null ? j.minutes + ' min' : '', j.at].filter(Boolean).join(' · ')
+  const right = took ? { right: [{ t: took, c: 'inactive' }] } : {}
+  if (j.result === 'passed') {
+    const more = [j.tests ? j.tests + ' tests' : '', j.flaky ? plural(j.flaky, 'flaky test') + ', in flaky.log' : ''].filter(Boolean)
+    return [line('t-r', iw, [{ t: '✓', c: 'success', b: true }, { t: ' ' + j.tag + ' passed', c: 'success', b: true }], right),
+      ...(more.length ? [line('t-r2', iw, [{ t: more.join(' · '), ...(j.flaky ? { c: 'warning' } : { d: true }) }])] : [])]
+  }
+  if (j.result !== 'failed') return []
+  const n = j.failed.length
+  const inQueue = j.failed.filter((f) => f.queued || f.already).length      // queued now, or by an earlier release
+  const what = !n ? 'no test named · see the suite log' : plural(n, 'test') + ' → ' + plural(inQueue, 'bug item') + ' queued'
+  const shown = j.failed.slice(0, 3)
+  return [line('t-r', iw, [{ t: '✕', c: 'error', b: true }, { t: ' ' + j.tag + ' failed', c: 'error', b: true }], right),
+    line('t-r2', iw, [{ t: what, c: 'error' }]),
+    ...shown.map((f, i) => line('t-f' + i, iw, [{ t: '  ' + shortTest(f.test), d: true }],
+      { right: f.queued || f.already ? [{ t: f.queued ? 'queued' : 'already queued', c: 'inactive' }] : undefined })),
+    ...(n > shown.length ? [line('t-more', iw, [{ t: '  + ' + (n - shown.length) + ' more', d: true }])] : [])]
+}
+
+function testsJob(d, w) {
+  const iw = inside(w)
+  const j = d.tests_job
+  const head = (extra, tone) => line('t-h', iw, [{ t: 'TESTS JOB', d: true, b: true }, { t: '  ' + extra, c: tone || 'inactive' }])
+  if (!j) return card('tests', w, [head('the full suite on each release'), line('t-none', iw, [{ t: 'progress.py says nothing of it yet', d: true }])])
+  if (j.state === 'running') {
+    const shape = journeyShape([{ state: 'running', fraction: j.fraction || 0, weight: 1 }], iw)
+    const status = j.rerunning ? [{ t: 'rerunning ' + plural(j.rerunning, 'failed test') + ' alone', c: 'warning' }]
+      : j.failing_now ? [{ t: j.failing_now + ' failed so far, rerun later', c: 'error' }]
+        : [{ t: [j.ends ? 'ends ~' + j.ends : '', j.tests ? '~' + j.tests + ' tests' : ''].filter(Boolean).join(' · '), d: true }]
+    return card('tests', w, [
+      head('the full suite on each release'),
+      line('t-run', iw, [{ paint: 'spin', key: 'spin-job', color: 'blue' }, { t: ' ' + j.tag, b: true }, { t: '  running', c: 'inactive' }],
+        { right: j.minutes != null ? [{ t: String(j.minutes), b: true }, { t: j.expected ? ' of ~' + j.expected + ' min' : ' min', c: 'inactive' }] : undefined }),
+      { k: 'paint', key: 'job-bar', columns: iw, draw: { kind: 'journey', shape, live: true } },
+      line('t-x', iw, status, j.next ? { right: [{ t: j.next + ' waits', c: 'inactive' }] } : {}),
+    ])
+  }
+  const result = jobResult(j, iw)
+  if (j.state === 'off') {
+    return card('tests', w, [
+      head('not running', 'warning'),
+      line('t-off', iw, [{ t: 'New releases go untested.', c: 'warning' }]),
+      line('t-start', iw, [{ t: 'run-queue.sh start' }, { t: ' starts it.', c: 'inactive' }]),
+      ...(j.stopped ? [line('t-stop', iw, [{ t: 'It stopped during ' + j.tag + '.', d: true }])] : []),
+      ...result,
+    ], { edge: 'warning' })
+  }
+  return card('tests', w, [
+    head(j.state === 'idle' ? 'waits for the next release' : 'the full suite on each release'),
+    ...(result.length ? result : [line('t-none', iw, [{ t: 'Nothing tested yet.', d: true }])]),
+    ...(j.next ? [line('t-next', iw, [{ t: j.next + ' waits', c: 'inactive' }])] : []),
+  ])
+}
+
 const MARK = {
   done: (name) => [{ t: '✓', c: 'success', b: true }, { t: ' ' + name, c: 'success', b: true }],
   running: (name) => [{ paint: 'spin', key: 'spin-' + name.toLowerCase(), color: 'blue' }, { t: ' ' + name, b: true }],
@@ -133,7 +193,7 @@ function inFlight(d, w, wide) {
     : n.state === 'building'
       ? [line('next', iw, [{ t: '◐', c: 'permission' }, { t: ' Next build: ', c: 'permission' }, { t: n.item }],
         { right: [{ t: n.expected ? n.minutes + ' of ~' + n.expected + ' min' : span(n.minutes) + ' in', c: 'inactive' }] })]
-      : [line('next', iw, [{ t: '●', c: 'success' }, { t: ' Built, next to test: ', c: 'success' }, { t: n.item }])]
+      : [line('next', iw, [{ t: '●', c: 'success' }, { t: ' Built, next to ship: ', c: 'success' }, { t: n.item }])]
   return card('flight', w, [
     eyebrow('f-h', iw, 'In flight'),
     line('f-title', iw, [{ t: f.item, b: true }]),
@@ -205,10 +265,13 @@ export function board(d, cols, ui = {}, problem = '') {
   const third = Math.floor((cols - 2) / 3)
   const children = [...top, ...banner(d, cols), ...stuck(d, cols)]
   if (wide) {
-    children.push({ k: 'row', key: 'row-top', gap: 1, children: [inFlight(d, left, true), ...usage(d, cols - 1 - left, true)] })
+    const right = cols - 1 - left
+    const side = [testsJob(d, right), ...usage(d, right, true)]
+    side[side.length - 1] = { ...side[side.length - 1], grow: true }      // the column ends with In flight
+    children.push({ k: 'row', key: 'row-top', gap: 1, children: [inFlight(d, left, true), { k: 'col', key: 'side', width: right, children: side }] })
     children.push({ k: 'row', key: 'row-lists', gap: 1, children: [nextUp(d, third, ui.queueTop), released(d, third), waiting(d, cols - 2 - 2 * third)] })
   } else {
-    children.push(inFlight(d, cols, false), ...usage(d, cols, false), nextUp(d, cols, ui.queueTop), released(d, cols), waiting(d, cols))
+    children.push(inFlight(d, cols, false), testsJob(d, cols), ...usage(d, cols, false), nextUp(d, cols, ui.queueTop), released(d, cols), waiting(d, cols))
   }
   children.push(sessions(d, cols, ui, wide))
   if (ui.log) children.push(log(d, cols))
@@ -231,16 +294,21 @@ export function statusLine(d) {
     parts.push(run.name.toLowerCase() + ' ' + plainBar(run.fraction || 0, 10) + ' ' + run.value +
       (/^of /.test(run.unit) ? '/' + run.unit.slice(3) : run.unit ? ' ' + run.unit : ''))
     if (run.failed) parts.push(run.failed + ' failed')
-    if (f.release_eta) parts.push('release ~' + f.release_eta)
+    if (f.release_eta && run.name !== 'Release') parts.push('release ~' + f.release_eta)
   } else if (f) {
     const at = f.stages.find((x) => x.state !== 'done') || f.stages[f.stages.length - 1]
     parts.push(at.name.toLowerCase() + ' ' + (at.state === 'failed' ? '✕ ' : '') + at.detail)
   } else parts.push('idle')
+  const j = d.tests_job
+  if (j && j.state === 'running') parts.push('tests ' + j.tag + ' ' + (j.minutes != null ? j.minutes + (j.expected ? '/~' + j.expected : '') + ' min' : 'running'))
+  else if (j && j.state === 'off') parts.push('tests job off')
+  else if (j && j.result === 'failed') parts.push(j.tag + ' tests failed')
   if (d.usage) parts.push('week ' + d.usage.week + ' %')
   return parts.join(' · ')
 }
 
-// What deserves a toast: a stop, a failed test, a release, a new Stuck row; each with the key it is told once by
+// What deserves a toast: a stop, a failed test, a release, a tests job run that failed, a new Stuck row; each with
+// the key it is told once by. `quiet`: not said on a session's first read (a release that shipped before it)
 export function notes(d) {
   const out = []
   const r = d.runner
@@ -251,7 +319,14 @@ export function notes(d) {
     out.push({ key: 'failed:' + f.test, text: 'Test failed: ' + shortTest(f.test) + ': ' + cut(f.error, 80) })
   }
   const rel = (d.releases || [])[0]
-  if (rel) out.push({ key: 'release:' + rel.tag, release: true, text: 'Released ' + rel.tag + ': ' + rel.titles.join('; ') })
+  if (rel) out.push({ key: 'release:' + rel.tag, quiet: true, text: 'Released ' + rel.tag + ': ' + rel.titles.join('; ') })
+  const j = d.tests_job
+  if (j && j.result === 'failed') {
+    const names = j.failed.slice(0, 2).map((f) => shortTest(f.test)).join(', ') + (j.failed.length > 2 ? ' and ' + (j.failed.length - 2) + ' more' : '')
+    const inQueue = j.failed.filter((f) => f.queued || f.already).length
+    out.push({ key: 'tests-failed:' + j.tag,
+      text: 'Tests failed on ' + j.tag + (names ? ': ' + names : '') + (inQueue ? ' → ' + plural(inQueue, 'bug item') + ' queued' : '') })
+  }
   for (const x of d.stuck || []) if (!/^(stopped|failed):/.test(x.key)) out.push({ key: 'stuck:' + x.key, text: 'Stuck: ' + x.what })
   return out
 }

@@ -339,7 +339,8 @@ function channelRows(data, w) {
   const files = new Set(joined.map((c) => c.file))
   const story = (data.channels || []).filter((c) => !files.has(c.file))
   if (!joined.length && !story.length) return []
-  const rows = [{ key: 'chan-h', segs: spread([label('CHANNELS', 10)], [T(joined.length ? 'joined in this session' : 'in the story folder', { d: true })], w) }]
+  const ended = data.joined_ended ? ` · ${data.joined_ended} closed or left` : ''
+  const rows = [{ key: 'chan-h', segs: spread([label('CHANNELS', 10)], [T((joined.length ? 'joined in this session' : 'in the story folder') + ended, { d: true })], w) }]
   const nameW = Math.min(22, Math.max(...[...joined, ...story].map((c) => c.name.length)) + 2)
   // The sides with this session's own in full colour, the others dim; then when the last message came
   const facts = (c, room) => {

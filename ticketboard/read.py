@@ -99,8 +99,15 @@ class Facts:
                         'number,state,headRefName,baseRefName,url,title,headRefOid,mergedAt'], repo) or []
         return [p for p in prs if p.get('headRefName') == branch or p.get('headRefName', '').startswith(branch + '-')]
 
-    def checks(self, repo, number):
-        return self._gh(['pr', 'checks', str(number), '--json', 'name,bucket,workflow'], repo) or []
+    def pr_info(self, repo, pr):
+        """The PR's checks (each marked required or not), its reviews and its unresolved threads."""
+        m = re.match(r'https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)', (pr or {}).get('url', ''))
+        if not m:
+            return pr_info({})
+        host, owner, name, number = m.groups()
+        raw = self._gh(['api', 'graphql', '--hostname', host, '-f', 'query=' + PR_QUERY, '-F', 'owner=' + owner,
+                        '-F', 'name=' + name, '-F', 'number=' + number], repo)
+        return pr_info(raw or {})
 
     def runs(self, repo, branch):
         return self._gh(['run', 'list', '--branch', branch, '--limit', '10', '--json',
@@ -130,11 +137,81 @@ class FakeFacts:
         return [dict(p, headRefName=b) for b, p in self.f.get('prs', {}).items()
                 if b == branch or b.startswith(branch + '-')]
 
-    def checks(self, repo, number):
-        return self.f.get('checks', {}).get(str(number), [])
+    def pr_info(self, repo, pr):
+        n = str(pr['number'])
+        return dict(NO_REVIEW, checks=self.f.get('checks', {}).get(n, []), **self.f.get('reviews', {}).get(n, {}))
 
     def runs(self, repo, branch):
         return self.f.get('runs', {}).get(branch, [])
+
+
+PR_QUERY = '''query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
+pullRequest(number:$number){author{login} reviewDecision
+latestOpinionatedReviews(first:30){nodes{state author{login}}}
+reviewThreads(first:100){nodes{isResolved comments(last:1){nodes{author{login}}}}}
+commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename
+... on CheckRun{name status conclusion isRequired(pullRequestNumber:$number)}
+... on StatusContext{context state isRequired(pullRequestNumber:$number)}}}}}}}}}}'''
+
+NO_REVIEW = {'checks': [], 'decision': '', 'approvals': 0, 'changes': 0, 'threads': 0, 'comments': 0}
+
+
+def pr_info(raw):
+    """GraphQL's pullRequest as plain facts: checks as {name, bucket, required} (bucket as `gh pr checks` names
+    them), the review decision, approvals, change requests, unresolved threads, and of those the comments to answer
+    (unresolved, last word not the author's)."""
+    p = (((raw or {}).get('data') or {}).get('repository') or {}).get('pullRequest') or {}
+    if not p:
+        return dict(NO_REVIEW)
+    me = ((p.get('author') or {}).get('login') or '')
+    checks = []
+    commits = (p.get('commits') or {}).get('nodes') or []
+    rollup = ((commits[-1].get('commit') or {}).get('statusCheckRollup') or {}) if commits else {}
+    for c in ((rollup.get('contexts') or {}).get('nodes') or []):
+        if c.get('__typename') == 'StatusContext':
+            st = c.get('state')
+            bucket = 'pass' if st == 'SUCCESS' else 'pending' if st in ('PENDING', 'EXPECTED') else 'fail'
+            name = c.get('context')
+        else:
+            done, con = c.get('status') == 'COMPLETED', c.get('conclusion')
+            bucket = 'pending' if not done else 'pass' if con in ('SUCCESS', 'NEUTRAL', 'SKIPPED') else \
+                'cancel' if con in ('CANCELLED', 'STALE') else 'fail'
+            name = c.get('name')
+        checks.append({'name': name or '', 'bucket': bucket, 'required': bool(c.get('isRequired'))})
+    reviews = (p.get('latestOpinionatedReviews') or {}).get('nodes') or []
+    threads = [t for t in ((p.get('reviewThreads') or {}).get('nodes') or []) if not t.get('isResolved')]
+    last = lambda t: ((((t.get('comments') or {}).get('nodes') or [{}])[-1].get('author') or {}).get('login') or '')
+    return {
+        'checks': checks, 'decision': p.get('reviewDecision') or '',
+        'approvals': sum(1 for r in reviews if r.get('state') == 'APPROVED'),
+        'changes': sum(1 for r in reviews if r.get('state') == 'CHANGES_REQUESTED'),
+        'threads': len(threads), 'comments': sum(1 for t in threads if last(t) != me),
+    }
+
+
+# What one open PR needs, worst first: a word, its tone, and what to do next
+def pr_status(state, ci, rv):
+    n = rv.get('comments', 0)
+    if state == 'MERGED':
+        return 'merged', 'green', ''
+    if ci and ci['state'] == 'failed':
+        return 'CI failed', 'red', 'fix CI on PR #%d' + (' (' + ', '.join(ci['failed']) + ')' if ci.get('failed') else '')
+    if rv.get('changes'):
+        return 'changes asked', 'red', 'address the requested changes on PR #%d'
+    if n:
+        return '%d comment%s' % (n, '' if n == 1 else 's'), 'red', 'answer %d comment%s on PR #%%d' % (n, '' if n == 1 else 's')
+    if ci and ci['state'] == 'running':
+        return 'CI running', 'blue', 'CI on PR #%d finishes, then review'
+    if rv.get('decision') == 'APPROVED' or (not rv.get('decision') and rv.get('approvals')):
+        return 'approved', 'green', 'merge PR #%d'
+    return 'waits review', 'amber', 'get PR #%d reviewed'
+
+
+SEVERITY = {'CI failed': 0, 'changes asked': 1, 'CI running': 3, 'waits review': 4, 'approved': 5, 'merged': 6}
+
+
+def severity(word):
+    return 2 if word.endswith('comment') or word.endswith('comments') else SEVERITY.get(word, 4)
 
 
 # ---------- the tickets folder ----------
@@ -367,13 +444,19 @@ def kind(text):
 
 
 def ci_summary(checks, runs, pr):
-    """Checks on the PR plus workflow runs started by hand on its head: counts and the run id."""
+    """The PR's required checks (every check when none is required) plus workflow runs started by hand on its head:
+    counts, the failed names, the run id. A check that is not required and failed is counted apart."""
     passed = running = failed = 0
-    for c in checks:
+    failed_names = []
+    required = [c for c in checks if c.get('required')]
+    optional_failed = [c.get('name', '') for c in checks if required and not c.get('required') and c.get('bucket') == 'fail']
+    for c in required or checks:
         b = c.get('bucket')
         passed += b in ('pass', 'skipping')
         running += b == 'pending'
         failed += b == 'fail'             # 'cancel' is a check a newer push replaced, not a failure
+        if b == 'fail':
+            failed_names.append(c.get('name', ''))
     run_id = None
     head = (pr or {}).get('headRefOid')
     seen = set()
@@ -390,12 +473,16 @@ def ci_summary(checks, runs, pr):
             passed += 1
         elif r.get('conclusion') != 'cancelled':
             failed += 1
-    if not (passed or running or failed):
+            failed_names.append(r.get('workflowName', ''))
+    if not (passed or running or failed or optional_failed):
         return None
     state = 'failed' if failed else 'running' if running else 'passed'
     words = ', '.join(w for w in [f'{passed} passed' if passed else '', f'{running} running' if running else '',
                                   f'{failed} failed' if failed else ''] if w)
-    return {'state': state, 'text': (f'CI {run_id}: ' if run_id else 'CI: ') + words}
+    words += f' ({", ".join(failed_names)})' if failed_names else ''
+    words += f' · {len(optional_failed)} optional failed' if optional_failed else ''
+    return {'state': state, 'text': (f'CI {run_id}: ' if run_id else 'CI: ') + words, 'failed': failed_names,
+            'optional': len(optional_failed)}
 
 
 def first_clause(s):
@@ -443,26 +530,38 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
     merged = bool(pr and pr.get('state') == 'MERGED')
     has_pr = bool(pr)
     others = [p for p in found if p is not pr]
-    follows = [dict(p, branch=p['headRefName'], ci=ci_summary(facts.checks(repo, p['number']),
+    info = {p['number']: facts.pr_info(repo, p) for p in found if p.get('state') == 'OPEN'}
+    follows = [dict(p, branch=p['headRefName'], ci=ci_summary(info[p['number']]['checks'],
                                                             facts.runs(repo, p['headRefName']), p))
                for p in others if p.get('state') == 'OPEN']
-    rank = lambda f: {'failed': 0, 'running': 1}.get((f['ci'] or {}).get('state'), 2)
-    worst = min(follows, key=rank) if follows else None
+    for f in follows:
+        f['status'] = pr_status('OPEN', f['ci'], info[f['number']])
+    worst = min(follows, key=lambda f: severity(f['status'][0])) if follows else None
     follow = next((f for f in follows if f['branch'] == head), None) or worst
     nums = ', '.join('#%d' % f['number'] for f in follows)
     main_open = bool(pr and pr.get('state') == 'OPEN')
     # The steps and the row's CI are the subtask's own PR's; a follow-up's CI shows only on its own PR line
-    main_ci = ci_summary(facts.checks(repo, pr['number']), facts.runs(repo, branch), pr) if main_open else None
+    main_ci = ci_summary(info[pr['number']]['checks'], facts.runs(repo, branch), pr) if main_open else None
+    main_status = pr_status('OPEN', main_ci, info[pr['number']]) if main_open else None
     live = pr if main_open else follow
     ci = main_ci if main_open else (worst['ci'] if worst else None)
     cis = {f['number']: f['ci'] for f in follows}
     if main_open:
         cis[pr['number']] = main_ci
     listed = ([pr] if pr else []) + others
-    pr_list = [{'number': p['number'], 'url': p.get('url', ''), 'state': p.get('state'),
+    def entry(p):
+        rv = info.get(p['number'], NO_REVIEW)
+        word, tone_, todo_ = pr_status(p.get('state'), cis.get(p['number']), rv)
+        return {'number': p['number'], 'url': p.get('url', ''), 'state': p.get('state'),
                 'title': plain(re.sub(r'^\[[A-Z]+-\d+\]\s*', '', p.get('title', ''))),
                 'follow': p is not pr, 'ci': (cis.get(p['number']) or {}).get('text', ''),
-                'branch': p.get('headRefName', ''), 'base': p.get('baseRefName', '')} for p in listed]
+                'ci_state': (cis.get(p['number']) or {}).get('state', ''), 'ci_failed': (cis.get(p['number']) or {}).get('failed', []),
+                'ci_optional': (cis.get(p['number']) or {}).get('optional', 0),
+                'branch': p.get('headRefName', ''), 'base': p.get('baseRefName', ''),
+                'status': word, 'tone': tone_, 'todo': (todo_ % p['number']) if todo_ else '',
+                'approvals': rv.get('approvals', 0), 'changes': rv.get('changes', 0), 'comments': rv.get('comments', 0),
+                'threads': rv.get('threads', 0)}
+    pr_list = [entry(p) for p in listed]
     active = active and (not merged or bool(follow))
     drafted = os.path.isdir(os.path.join(folder, 'draft-' + key)) or \
         bool(re.search(r'^\**Drafted', todo.get('text', ''), re.M))
@@ -502,7 +601,7 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
                  f'{done_items} of {len(items)} todo items done' if items else ''),
         'Tests': tests_fact(notes),
         'Verify': 'full reactor green' if re.search(r'full reactor run green|full build green', notes) else '',
-        'Hand over': (f'PR #{pr["number"]} into {pr.get("baseRefName", "")}' + (' · ' + main_ci['text'] if main_ci else ''))
+        'Hand over': (f'PR #{pr["number"]} into {pr.get("baseRefName", "")}' + (' · CI ' + main_ci['state'] if main_ci else ''))
         if has_pr else '',
         'Merged': (f'#{pr["number"]} merged ' + (pr.get('mergedAt') or '')[:10] +
                    ((', follow-ups ' if len(follows) > 1 else ', follow-up ') + nums + ' open' if follows else '')) if merged else
@@ -514,12 +613,10 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
 
     waits_on = waits['pr'] or waits['version']
     prs = 'PR ' + (nums if follows and not main_open else '#%d' % live['number']) if live else ''
-    if main_open and main_ci and main_ci['state'] == 'failed':
-        group, tone, words, brief = 'failed', 'red', 'CI failed · ' + prs, 'CI failed'
-    elif main_open and main_ci and main_ci['state'] == 'running':
-        group, tone, words, brief = 'running', 'blue', 'CI running · ' + prs, 'CI running'
-    elif main_open:
-        group, tone, words, brief = 'waiting', 'amber', 'waits merge · ' + prs, 'waits merge'
+    GROUP = {'red': 'needs you', 'blue': 'running', 'green': 'approved', 'amber': 'waiting'}
+    if main_open:
+        word, tone = main_status[0], main_status[1]
+        group, words, brief = GROUP[tone], word + ' · ' + prs, word
     elif merged and follows:
         group, tone, words, brief = 'waiting', 'amber', 'follow-ups · ' + prs, 'follow-ups open'
     elif merged:
@@ -538,12 +635,10 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
     else:
         group, tone, words, brief = 'to do', 'dim', 'to do', ''
 
-    if live and ci and ci['state'] == 'failed':
-        next_line = 'fix CI on PR #%d' % (worst or live)['number']
-    elif live and ci and ci['state'] == 'running':
-        next_line = 'CI on PR #%d finishes, then review' % (worst or live)['number']
-    elif live:
-        next_line = 'review and merge ' + prs
+    if main_open:
+        next_line = main_status[2] % pr['number']
+    elif worst:
+        next_line = worst['status'][2] % worst['number']
     elif merged:
         next_line = ''
     else:
@@ -798,8 +893,8 @@ def build(cwd, key, tickets, facts, now, pin_head=None):
     done = sum(s['done'] for s in subs)
     nowc = sum(s['now'] for s in subs)
     legend = []
-    for group, tone in (('merged', 'green'), ('running', 'blue'), ('failed', 'red'), ('waiting', 'amber'),
-                        ('blocked', 'amber'), ('to do', 'dim')):
+    for group, tone in (('needs you', 'red'), ('running', 'blue'), ('waiting', 'amber'), ('blocked', 'amber'),
+                        ('approved', 'green'), ('merged', 'green'), ('to do', 'dim')):
         n = sum(1 for s in subs if s['group'] == group)
         if n:
             legend.append({'label': group, 'count': n, 'tone': tone})
@@ -820,6 +915,11 @@ def build(cwd, key, tickets, facts, now, pin_head=None):
             later = next((s for s in subs if s['group'] not in ('merged',) and s is not cur), None)
             next_line = later['key'] + ': ' + later['next'] if later and later['next'] else ''
     waits = '; '.join(s['key'] + ' waits ' + s['waits'] for s in subs if s['waits'])
+    # Every open PR of the story that needs you (required CI failed, changes asked, comments), and the approved ones
+    open_prs = [dict(p, key=s['key']) for s in subs for p in s['prs'] if p['state'] == 'OPEN']
+    attention = sorted((p for p in open_prs if p['tone'] == 'red'), key=lambda p: (severity(p['status']), p['number']))
+    approved = [p for p in open_prs if p['status'] == 'approved']
+    pick = lambda p: {'number': p['number'], 'url': p['url'], 'status': p['status'], 'key': p['key']}
 
     newest = max(chans, key=lambda c: (c['last'] or {}).get('day', '') + (c['last'] or {}).get('time', ''), default=None)
     status = ' · '.join([story_key, f'{done}/{total}'] + [
@@ -837,6 +937,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None):
         'acceptance': acceptance(subs, (work or {}).get('ac_total', 0)),
         'stack': stack(subs, facts),
         'next': next_line, 'waits': waits,
+        'attention': [pick(p) for p in attention], 'approved': [pick(p) for p in approved],
         'channels': [{'name': c['name'], 'sides': c['sides'], 'file': c['file'],
                       'last': (c['last'] or {}).get('time', ''), 'unanswered': c['unanswered']} for c in chans],
         'buttons': {'work': work_path if work else '', 'channel': newest['file'] if newest else ''},

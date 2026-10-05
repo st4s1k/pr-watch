@@ -355,8 +355,8 @@ shipped is in `CHANGELOG.md`.
   "I don't want my PR to block PR reviews by making them wait their turn". Every PR, not only one reviewed once:
   "why are my PRs not being reviewed?" (three never had a private review).
 - **Open channel on a My PRs card: the review that found the problems answers the session that fixes them.** A press
-  writes the channel the open-channel skill's way with the open findings as its first message (neutral, as Copy as
-  prompt) and copies the join line, its alias always in it. The review's own session joins: typed into its window,
+  writes the channel the open-channel skill's way with the open findings as its first message (each by its id,
+  neutral, as Copy as prompt) and copies the join line, its alias always in it. The review's own session joins: typed into its window,
   else reopened with its memory, else a new session with its record; it stays open while the channel is (held by its
   session id: a new pass is not it), may edit only `channels/CHANNEL-REVIEW-*.md`, and holds no folder. The channel
   closes by Close, by merge or close of the PR, or after `channel_hours` (24) with no message. Only on the Mac.
@@ -419,9 +419,15 @@ shipped is in `CHANGELOG.md`.
 - **Send to channel on a My PRs finding sends it, by id, from the review; a finding sent waits for an answer.** Next
   to Copy as prompt (Send all to channel next to Copy all as prompt), on the Mac only: one message from `review` in
   the words of Copy as prompt; with no channel open it opens one with only what was sent and copies the join line.
-  The finding shows "sent 20:58" until a message from another side (not the review, not pr-watch, not an ack, leave
-  or close) names its id; a press meanwhile sends nothing. Open channel stays.
-  Why: the maintainer: "queue first in line 'send to channel' in my prs, near the copy as prompt button".
+  Every finding pr-watch puts into the channel counts as sent at that moment: a press, the first message of a channel
+  opened by itself or by Open channel, a later review's new findings. The finding shows "in api-199 since 20:58",
+  muted, until a message from another side (not the review, not pr-watch, not an ack, leave or close) names its id or
+  the channel closes; a press meanwhile sends nothing. Send all sends only the others, and is gone while every open
+  finding is in the channel unanswered. Open channel stays.
+  Why: the maintainer: "queue first in line 'send to channel' in my prs, near the copy as prompt button". Then "do I
+  have to always press send all to channel with autofix on?", "should we gray out send (all) to channel if autofix is
+  on?" (by what the channel holds, not by the switch): a channel opened by itself held f1, the card still offered
+  Send, and a press sent f1 a second time.
 - **A channel never leaves a side waiting on nobody: leaving and closing are said in it and acknowledged.** The
   open-channel skill: a side that goes appends `<it> → all: leave`, "close the channel" `<it> → all: close`; every
   listener answers either with one line `<it> → <them>: ack`; the closer waits 30 s at most for the acks, then
@@ -924,6 +930,8 @@ shipped is in `CHANGELOG.md`.
   until it moves out (its own item).
   And by about 0.4 KB for a review's join that was never sent (`ui/channel/`: "the review was not told to join: Open
   terminal and press Enter", "idle, not watching", its gallery state): the channel box must never say joined for it.
+  And by about 0.15 KB for a finding already in the channel (`ui/channel/`: "in api-199 since 20:58" and Send all
+  gone when nothing is left to send): the words of every My PRs finding.
   And by about 0.4 KB for an update whose jobs all ended (`ui/updatejobs/`: the hover's "Nothing it waited for runs
   now" and Update installing at once): the Update button and its dialog must say it at once.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:

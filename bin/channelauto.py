@@ -24,6 +24,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import channel  # noqa: E402
 import channeltalk  # noqa: E402
+import channelwords  # noqa: E402
 import prwatch  # noqa: E402
 
 SOURCE = "channels"                                    # in the Errors panel
@@ -33,10 +34,6 @@ JOIN_AGAIN = timedelta(minutes=10)                     # a join that said nothin
 def on(config):
     """auto_review.open_channel: on unless turned off."""
     return (config.get("auto_review") or {}).get("open_channel", True) is not False
-
-
-def open_findings(record):
-    return [item for item in (record or {}).get("findings") or [] if isinstance(item, dict) and not item.get("mark")]
 
 
 def reviewed(config, repo, number, record, now=None):
@@ -53,7 +50,8 @@ def reviewed(config, repo, number, record, now=None):
 
 
 def open_after(config, repo, number, record, now):
-    if channeltalk.result(config, repo["name"], number, record, now) or not on(config) or not open_findings(record):
+    if channeltalk.result(config, repo["name"], number, record, now) or not on(config) \
+            or not channelwords.open_findings(record):
         return None
     if not (channel.opened(config, repo["name"], number) or {"closed": True}).get("closed"):
         return None                                       # one closing still waits for its acks: the next review opens
@@ -65,7 +63,7 @@ def open_after(config, repo, number, record, now):
     if opened.get("already"):
         return None
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: channel {opened['name']} opened by itself: "
-                       f"{len(open_findings(record))} open findings; the review joins once its pass has ended")
+                       f"{len(channelwords.open_findings(record))} open findings; the review joins once its pass has ended")
     return opened
 
 

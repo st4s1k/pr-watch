@@ -4327,8 +4327,9 @@ class OpenChannel(unittest.TestCase):
         self.assertIn("# Chat log `api-199`: review ⇄ api", text)
         self.assertIn("] review → api: the open findings of the private review of #199", text)
         self.assertIn('**PR:** https://github.com/acme/api/pull/199 "Retry the upload", head `1990000`', text)
-        self.assertIn("Review findings (2)\n\n1. src/app.py:3\n   The retry never stops.\n\n   Suggested fix:", text)
-        self.assertIn("2. src/db.py:9\n   The connection leaks.", text)
+        self.assertIn("Review findings (2)\n\nf1 · src/app.py:3\nThe retry never stops.\n\nSuggested fix:", text,
+                      "each by its id: the other side answers one by it")
+        self.assertIn("f2 · src/db.py:9\nThe connection leaks.", text)
         self.assertIn("Questions about a finding, or what was done about it, can go here.", text)
         for step in ("commit", "push", "run the tests"):
             self.assertNotIn(step, text.lower(), "no step: what to do is the other session's call")

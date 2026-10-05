@@ -2,7 +2,7 @@
 """What pr-watch says by itself in a PR's channel (bin/channel.py), so no side waits on nobody.
 
 - result(): every private review of a PR whose channel is open posts its result there, as review → <the repo>: new,
-  fixed and still open, each by id, in the words of Copy as prompt (selfreview.end()).
+  fixed and still open, each by id, in the words of Copy as prompt (selfreview.end()); the new ones count as sent.
 - marked(): a finding you mark on the card is final; the open channel hears it from pr-watch, so the review never
   marks it again and the other side knows.
 - turn(): the channels' turn (channeljoin.settle_channels()): a review side whose session ended gets its leave line
@@ -19,6 +19,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import channel  # noqa: E402
 import channelfile  # noqa: E402
+import channelwords  # noqa: E402
 import prwatch  # noqa: E402
 
 NO_ANSWER = 5                                          # min: a message to the review with no answer gets one line
@@ -37,22 +38,31 @@ def append(path, now, sender, to, what, body=""):
 
 
 def result(config, repo_name, number, record, now=None):
-    """A private review's result into the PR's open channel: what is new, fixed and still open, by id. False when no
+    """A private review's result into the PR's open channel: what is new, fixed and still open, by id; the new ones
+    count as sent (bin/channelsend.py: the card offers no Send for them until the other side answers). False when no
     channel is open."""
-    ours = channel.opened(config, repo_name, number)
-    if not ours or ours.get("closing") or not isinstance(record, dict):
+    if not isinstance(record, dict):
         return False
-    findings = [item for item in record.get("findings") or [] if isinstance(item, dict)]
-    new = [item for item in findings if item.get("since") == "new" and not item.get("mark")]
-    left = [item for item in findings if item.get("since") != "new" and not item.get("mark")]
+    now = now or prwatch.clock()
+    findings = channelwords.open_findings(record)
+    new = [item for item in findings if item.get("since") == "new"]
+    left = [item for item in findings if item.get("since") != "new"]
     fixed = record.get("fixed") or [] if record.get("previousHead") else []
-    parts = [channel.by_id(new)] if new else []
+    parts = [channelwords.by_id(new)] if new else []
     parts += [f"Still open: {', '.join(item['id'] for item in left)}"] if left else []
     parts += [f"Fixed: {', '.join(str(item.get('id')) for item in fixed)}"] if fixed else []
     head = str(record.get("head") or "")[:7]
     what = f"private review at {head}: {len(new)} new, {len(fixed)} fixed, {len(left)} still open"
-    return append(ours["file"], now or prwatch.clock(), channel.ALIAS, ours["repo"], what,
-                  "\n\n".join(parts) or "Nothing left open.")
+    with channel.locked(config):                          # the message and its marks together, as a press sends
+        data = channel.records(config)
+        ours = data.get(channel.key_of(repo_name, number))
+        if not ours or ours.get("closing") or not append(ours["file"], now, channel.ALIAS, ours["repo"], what,
+                                                         "\n\n".join(parts) or "Nothing left open."):
+            return False
+        if new:
+            ours.setdefault("sent", {}).update(channel.sent_marks(new, now, len(channelfile.sent(ours["file"]))))
+            channel.save(config, data)
+    return True
 
 
 def marked(config, repo_name, number, finding, mark, now=None):

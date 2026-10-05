@@ -47,18 +47,20 @@ const channelUi = (() => {
 
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const opens = c => !c || !!c.closing || !!c.closed;   // a press opens a channel: its join line is copied
-  function sendButton(pr, finding, local) {             // a finding: "sent 20:58" while the channel has not answered it
+  const inChannel = (pr, f) => !opens(pr.channel) && (pr.channel.sent || {})[f.id];   // and not answered
+  function sendButton(pr, finding, local) {             // "in api-199 since 20:58" until the channel answers it
     if (!local || finding.mark) return "";
-    const c = pr.channel, at = !opens(c) && (c.sent || {})[finding.id];
+    const c = pr.channel, at = inChannel(pr, finding);
     return `<button class="linkbtn${at ? " fsent" : ""}" data-chan-send="${esc(keyOf(pr))}" data-id="${esc(finding.id)}" title="${at
-      ? `In ${esc(c.name)} since ${esc(when(at))}, not answered yet: a press sends nothing`
+      ? "In the channel, not answered yet: a press sends nothing"
       : opens(c) ? "Opens a channel with this finding alone and copies its join line; the review joins to answer"
-      : `Into channel ${esc(c.name)}, from the review`}">${at ? `sent ${esc(when(at))}` : "Send to channel"}</button>`;
+      : `Into channel ${esc(c.name)}, from the review`}">${at ? `in ${esc(c.name)} since ${esc(when(at))}` : "Send to channel"}</button>`;
   }
-  function sendAllButton(pr, local) {                   // the card's foot: every open finding in one message
-    return local ? `<button class="linkbtn" data-chan-send="${esc(keyOf(pr))}" title="${opens(pr.channel)
+  function sendAllButton(pr, local) {                   // the card's foot: the open findings not in the channel
+    if (!local || pr.review.findings.every(f => f.mark || inChannel(pr, f))) return "";
+    return `<button class="linkbtn" data-chan-send="${esc(keyOf(pr))}" title="${opens(pr.channel)
       ? "Opens a channel with the open findings and copies its join line; the review joins to answer"
-      : `The open findings not sent yet, into ${esc(pr.channel.name)} in one message`}">Send all to channel</button>` : "";
+      : `The open findings not sent yet, into ${esc(pr.channel.name)} in one message`}">Send all to channel</button>`;
   }
 
   // Open channel or Send to channel: the join line is copied at once when the press opens a channel (the clipboard

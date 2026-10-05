@@ -963,7 +963,8 @@ class Pages(unittest.TestCase):
 
     def test_send_to_channel_with_none_open_opens_it_and_copies_its_join_line(self):
         """The maintainer: "'send to channel' in my prs, near the copy as prompt button". With no channel open, Send
-        to channel on a finding opens one with that finding alone and copies its join line; the finding shows "sent"."""
+        to channel on a finding opens one with that finding alone and copies its join line; the finding shows "in
+        api-199 since 18:40", muted, and Send all stays for the one not sent."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
@@ -982,8 +983,14 @@ class Pages(unittest.TestCase):
         page.click("#fside-api-199-f2 [data-chan-send]")
         page.wait("copied.length > 0 && !!document.querySelector('.minecard .chan')")
         self.assertEqual(page.js("copied"), ["/open-channel join api-199 api"])
-        self.assertRegex(page.js("document.querySelector('#fside-api-199-f2 [data-chan-send]').textContent"), r"^sent \d\d:\d\d$")
+        self.assertRegex(page.js("document.querySelector('#fside-api-199-f2 [data-chan-send]').textContent"),
+                         r"^in api-199 since \d\d:\d\d$")
+        self.assertEqual(page.js("(b => [b.title, getComputedStyle(b).color === getComputedStyle(document.body).color])"
+                                 "(document.querySelector('#fside-api-199-f2 [data-chan-send]'))"),
+                         ["In the channel, not answered yet: a press sends nothing", False], "muted, with its hover")
         self.assertEqual(page.js("document.querySelector('#fside-api-199-f1 [data-chan-send]').textContent"), "Send to channel")
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
+                         ["Copy all as prompt", "Send all to channel"], "f1 is not in the channel: Send all sends it")
         self.assertEqual(page.js("document.querySelectorAll('.minecard [data-chan-open]').length"), 0, "open: Open channel goes")
         text = open(os.path.join(box.state, "channels", "CHANNEL-REVIEW-API-api-199.md")).read()
         self.assertIn("review → api: finding f2 of the private review of #199", text)
@@ -1028,11 +1035,18 @@ class Pages(unittest.TestCase):
                          ["Copy", "Close"])
         self.assertTrue(page.js("document.querySelector('.minecard .chan .clast').textContent")
                         .startswith("review → api: the open findings of the private review of #199 · "))
+        f1 = "document.querySelector('#fside-api-199-f1 [data-chan-send]').textContent"
+        self.assertRegex(page.js(f1), r"^in api-199 since \d\d:\d\d$", "the first message holds f1: in the channel")
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
+                         ["Copy all as prompt"], "every open finding is in the channel unanswered: no Send all")
+        path = os.path.join(box.state, "channels", "CHANNEL-REVIEW-API-api-199.md")
+        with open(path, "a") as out:                       # the other side answers f1: Send is back
+            out.write("\n### [2026-10-03 18:41] api → review: looking at it\n\nf1: the loop has no bound, right?\n")
+        page.js("load(); 0")
+        page.wait(f"{f1} === 'Send to channel'")
         page.click("#fside-api-199-f1 [data-chan-send]")   # the channel is open: into it, nothing copied
-        page.wait("document.querySelector('#fside-api-199-f1 [data-chan-send]').textContent.startsWith('sent ')")
-        self.assertRegex(page.js("document.querySelector('#fside-api-199-f1 [data-chan-send]').textContent"), r"^sent \d\d:\d\d$")
-        self.assertIn("review → api: finding f1 of the private review of #199", open(os.path.join(
-            box.state, "channels", "CHANNEL-REVIEW-API-api-199.md")).read())
+        page.wait(f"{f1}.startsWith('in api-199 since ')")
+        self.assertIn("review → api: finding f1 of the private review of #199", open(path).read())
         drawn = ("(c => { const d = document.createElement('div'); channelUi.draw(d, {when, local: true, onCopy() {}, onClose() {},"
                  " channel: Object.assign({name: 'api-199', line: '/open-channel join api-199'}, c)}); return d; })")
         chead = f"(c => {drawn}(c).querySelector('.chead').textContent)"

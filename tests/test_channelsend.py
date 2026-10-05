@@ -52,8 +52,14 @@ class SendToChannel(unittest.TestCase):
             self.assertNotIn(step, text.lower(), "no step: what to do is the other session's call")
         self.assertEqual(channelsend.waiting(self.config, "api", 199), {"f2": "2026-10-03T18:58:00Z"})
 
+    def open_with(self, *ids, at=T0):
+        """A channel opened as Open channel or by itself opens it, its first message holding the findings `ids`."""
+        held = [item for item in self.review["findings"] if item["id"] in ids]
+        return channel.open_channel(self.config, self.config["repos"][0], 199, "Retry the upload",
+                                    dict(self.review, findings=held), "/r", at)
+
     def test_one_finding_into_an_open_channel_is_one_message_by_id_and_a_second_press_sends_nothing(self):
-        channel.open_channel(self.config, self.config["repos"][0], 199, "Retry the upload", self.review, "/r", T0)
+        self.open_with()
         before = len(channelfile.sent(channel.opened(self.config, "api", 199)["file"]))
         ok, message, _, opened = self.send(["f1"], T0 + timedelta(minutes=2))
         self.assertEqual((ok, message, opened), (True, "Sent to api-199", False))
@@ -76,7 +82,7 @@ class SendToChannel(unittest.TestCase):
         self.assertEqual(self.send(["f1"], T0 + timedelta(minutes=9))[1], "Sent to api-199")
 
     def test_send_all_sends_the_open_ones_in_one_message_and_skips_the_ones_waiting(self):
-        channel.open_channel(self.config, self.config["repos"][0], 199, "Retry the upload", self.review, "/r", T0)
+        self.open_with()
         self.send(["f1"])
         ok, message, _, _ = self.send(None, T0 + timedelta(minutes=1))
         self.assertEqual((ok, message), (True, "Sent to api-199 (f1 already there)"))
@@ -96,10 +102,60 @@ class SendToChannel(unittest.TestCase):
         self.assertEqual(sorted(channelsend.waiting(self.config, "api", 199)), ["f1", "f2"])
 
     def test_a_closing_channel_is_not_sent_to_a_new_one_opens(self):
-        channel.open_channel(self.config, self.config["repos"][0], 199, "Retry the upload", self.review, "/r", T0)
+        self.open_with("f1", "f2")
         channel.close(self.config, "api", 199, "closed on its card", T0)
+        self.assertEqual(channelsend.waiting(self.config, "api", 199), {}, "its channel closed: Send is back")
         ok, _, record, opened = self.send(["f1"])
         self.assertEqual((ok, opened, record["name"]), (True, True, "api-199-2"))
+
+    # Every finding pr-watch puts into the channel counts as sent. Seen on a PR: the channel opened by itself with f1
+    # in its first message, the card still offered Send to channel, and a press sent f1 a second time.
+
+    def test_a_channel_opened_by_itself_counts_its_findings_sent_and_a_press_sends_nothing(self):
+        record = channel.open_channel(self.config, self.config["repos"][0], 199, "Retry the upload", self.review, "/r",
+                                      T0, more={"auto": True})
+        self.assertEqual(channelsend.waiting(self.config, "api", 199),
+                         {"f1": "2026-10-03T18:58:00Z", "f2": "2026-10-03T18:58:00Z"}, "f3 is marked: not in it")
+        ok, message, _, opened = self.send(None, T0 + timedelta(minutes=20))
+        self.assertEqual((ok, message, opened), (True, f"Already in api-199 since {channel.local_time(T0)[11:]}", False))
+        self.assertEqual(len(channelfile.sent(record["file"])), 1, "f1 and f2 are not sent a second time")
+        self.assertIn("Review findings (2)\n\nf1 · src/retry.py:42\nThe retry never stops.", self.text(),
+                      "by id: the other side answers one by it")
+        self.assertIn("\n\nf2 · src/db.py:9\nThe connection leaks.", self.text())
+
+    def test_an_answered_finding_may_go_again_the_others_stay_in_the_channel(self):
+        record = self.open_with("f1", "f2")
+        channeltalk.append(record["file"], T0, "api", "review", "not relevant", "f2: the pool closes it.")
+        self.assertEqual(list(channelsend.waiting(self.config, "api", 199)), ["f1"])
+        ok, message, _, _ = self.send(None, T0 + timedelta(minutes=1))
+        self.assertEqual((ok, message), (True, "Sent to api-199 (f1 already there)"))
+        self.assertEqual(channelfile.sent(record["file"])[-1], ("review", "api", "finding f2 of the private review of #199"))
+
+    def test_a_later_reviews_new_finding_posted_into_the_channel_counts_as_sent(self):
+        record = self.open_with("f1")
+        channeltalk.append(record["file"], T0, "api", "review", "fixed", "f1: pushed.")
+        later = {"head": "2" * 40, "previousHead": "1" * 40, "fixed": [], "findings": [
+            dict(self.review["findings"][0], since="still"),
+            {"id": "f4", "file": "src/up.py", "line": 3, "problem": "The size is read twice.", "fix": "", "since": "new"},
+            {"id": "f5", "file": "src/up.py", "line": 9, "problem": "Old.", "fix": "", "since": "new", "mark": "done"}]}
+        later_at = T0 + timedelta(minutes=30)
+        self.assertTrue(channeltalk.result(self.config, "api", 199, later, later_at))
+        self.assertEqual(channelsend.waiting(self.config, "api", 199), {"f4": "2026-10-03T19:28:00Z"},
+                         "f4 went in by id; f1 is only named as still open, its answer stands; f5 is marked")
+        self.assertIn("f4 · src/up.py:3\nThe size is read twice.", self.text())
+        self.review = later
+        self.assertEqual(self.send(["f4"], later_at)[1], f"Already in api-199 since {channel.local_time(later_at)[11:]}")
+        self.assertEqual(self.send(["f1"], later_at)[1], "Sent to api-199", "answered: it may go again")
+        channeltalk.append(record["file"], later_at, "api", "review", "on it", "f4 next.")
+        self.assertEqual(list(channelsend.waiting(self.config, "api", 199)), ["f1"], "f4 answered after it went in")
+
+    def test_a_review_result_with_no_channel_open_marks_nothing(self):
+        later = {"head": "2" * 40, "findings": [{"id": "f4", "problem": "x", "since": "new"}], "fixed": []}
+        self.assertFalse(channeltalk.result(self.config, "api", 199, later, T0))
+        self.open_with("f1")
+        channel.close(self.config, "api", 199, "closed on its card", T0)
+        self.assertFalse(channeltalk.result(self.config, "api", 199, later, T0))
+        self.assertNotIn("f4", channel.opened(self.config, "api", 199).get("sent") or {})
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import background  # noqa: E402
 import channel  # noqa: E402
 import channelsend  # noqa: E402
+import channelwords  # noqa: E402
 import selfreview  # noqa: E402
 
 
@@ -28,7 +29,7 @@ def target(config, repos, request):
     if pr is None:
         raise Refused(f"{name} #{number} is not one of your open PRs")
     review = selfreview.read(config, name, number) or {}
-    if not any(isinstance(f, dict) and not f.get("mark") for f in review.get("findings") or []):
+    if not channelwords.open_findings(review):
         raise Refused(f"{name} #{number}: no open findings to talk about")
     live = background.listing(config)["sessions"].get(f"{name}#{number}")
     if live and live.get("phase") == "reviewing":

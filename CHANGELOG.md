@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A finding already in the PR's channel says "in api-199 since 11:56", not Send to channel
+- **Fixed** A finding pr-watch already put into the PR's channel no longer offers Send to channel. That covers the
+  first message of a channel opened by itself or by Open channel, and a later review's new findings. The finding
+  shows "in api-199 since 11:56", muted; a press sends nothing. Before, a press sent it a second time.
+- **Changed** Send all to channel is gone while every open finding is in the channel and not answered yet. Otherwise
+  it sends only the others.
+- **Changed** A channel's first message names each finding by its id ("f1 · src/retry.py:42 …"), so the other side
+  can answer one by id. Once it does, or the channel closes, that finding gets its Send back.
+
 ## v1.73.5 · 2026-10-05
 
 ### The review really joins its channel

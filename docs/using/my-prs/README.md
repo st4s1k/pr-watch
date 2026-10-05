@@ -49,11 +49,13 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   suggested fix (several: *"Review findings (2)"*, numbered). It tells the session nothing to do: no fix, test, commit
   or push steps; that is your session's and your call.
 - **Send to channel** next to it, or **Send all to channel** at the card's foot: the finding (or the open ones not
-  sent yet) goes into the PR's channel as one message from `review`, each by its id, in the words of **Copy as
-  prompt**. With no channel open, the press opens one first, as **Open channel** does, with only what was sent, and
-  copies its join line. The toast says *"Sent to api-199"*; the finding shows *"sent 20:58"* until a message from the
-  other side names its id. A second press meanwhile sends nothing (*"Already in api-199 since 20:58"*). Only on the
-  Mac itself.
+  in the channel yet) goes into the PR's channel as one message from `review`, each by its id, in the words of **Copy
+  as prompt**. With no channel open, the press opens one first, as **Open channel** does, with only what was sent,
+  and copies its join line. The toast says *"Sent to api-199"*. A finding already in the channel, sent by a press, in
+  the first message of a channel opened by itself or by **Open channel**, or posted by a later review, shows *"in
+  api-199 since 20:58"*, muted, in place of Send, until the other side names its id or the channel closes; a press
+  meanwhile sends nothing (*"Already in api-199 since 20:58"*). **Send all to channel** is gone while every open
+  finding is in the channel unanswered. Only on the Mac itself.
 - While findings are open the card ends with *"The next private review starts after a push."* (with the repo's Auto
   review off: *"After a push, Review now starts the next private review."*). The review reads GitHub, so a fix only
   on your Mac is one it cannot see.
@@ -100,8 +102,8 @@ without the button.
 
 - A press writes the channel (the open-channel skill's file, in pr-watch's `channels` folder), named after the PR
   (`api-199`; taken: `api-199-2`). Its first message, from `review` to the repo, holds the PR, the head reviewed and
-  every open finding in the words of **Copy as prompt**, then *"Questions about a finding, or what was done about it,
-  can go here."* No steps.
+  every open finding by its id (*"f1 · src/retry.py:42 …"*) in the words of **Copy as prompt**, then *"Questions
+  about a finding, or what was done about it, can go here."* No steps. The other side answers a finding by its id.
 - The join line, `/open-channel join api-199 api`, is copied at once. Paste it in a Claude session open in that repo.
   The card keeps it, with **Copy**, while the channel is open.
 - The review joins as the other side: typed into its session while that is still open; else its session reopened

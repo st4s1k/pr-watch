@@ -1,6 +1,10 @@
 # Runtime state the runner, watchdog and progress.py write
 .progress-*
 .shipped
+.full-tested
+.tested-tag
+.test-later
+tests-job.json
 STOP
 .watchdog-*
 .session-size-reminded.json

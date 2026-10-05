@@ -57,8 +57,14 @@ each build's cost when it ships; a new Claude session every 2–3 queue items (l
 
 `run-queue.sh start` works through WORK.md's queue in tmux (`tmux attach -t pr-watch-queue`), one item at a time:
 the usage gate; a fresh headless session builds and commits the first item in ../pr-watch-dev (prompt:
-`runner-prompt.md`) and ends with `READY <sha>`; the script (no tokens) runs the full suite in ../pr-watch-test,
-reruns failed modules alone once (flakes under load; `runner/failed-tests.py` names each failed test and its first error line in queue.log), pushes, and releases (minor with an **Added**, else patch).
+`runner-prompt.md`) and ends with `READY <sha>`; the script (no tokens) checks that the item's changed Python and
+shell scripts parse (`syntax_check`, from git, seconds), pushes and releases (minor with an **Added**, else patch):
+shipping never waits for tests. The tests job (tmux `pr-watch-tests`, started by `start`; the maintainer, 2026-10-06:
+"tests can be a separate parallel job on the release tag or something, and you can add bugfixes to the queue later")
+runs the full suite on each new release tag in ../pr-watch-test, one at a time (a newer tag waits; the tags in between
+are covered by it), reruns failed tests alone, puts flakes in `flaky.log` and queues each real failure as an S · bug
+item ("<test> fails on vX.Y.Z", at most 8 per run). Its state, for the devboard: `tests-job.json`; the last tag tested:
+`.tested-tag`; `stop-tests` ends it. While `.test-later` exists the build prompt says to write tests and run none.
 A real failure gets one short fix session. `run-queue.sh stop` stops after the current item; `status` shows the
 log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
